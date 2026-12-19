@@ -8,8 +8,10 @@ import {
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted } from './audio.js';
+import { CARDS, RARITY, rewardChoices, randomDeck } from './cards.js';
+import { createProfile } from './profile.js';
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------- settings ----------------------------- */
@@ -18,6 +20,8 @@ const settings = { difficulty: 'normal', map: 'classic', muted: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
+let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
+const profile = createProfile(store);
 
 /* ------------------------------ renderer ------------------------------ */
 let renderer;
@@ -87,7 +91,7 @@ function tileTexture() {
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
-const OV_COLOR = { move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a };
+const OV_COLOR = { move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff };
 let tileTex = null;
 function buildOverlays() {
   overlayGroup.clear(); overlays = new Map();
@@ -102,7 +106,7 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) m.material.color.setHex(OV_COLOR[mode]);
+    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' ? 0.95 : 0.6; }
   }
 }
 
@@ -217,6 +221,7 @@ function updateCard() {
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait;
+  const sk = $('cSkill'); sk.textContent = c.special ? '◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc : ''; sk.style.display = c.special ? '' : 'none';
   card.classList.remove('hidden');
   document.documentElement.style.setProperty('--cardH', (card.offsetHeight + 10) + 'px');
 }
@@ -226,7 +231,8 @@ function refreshUI() {
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
   if (act && s && s.alive) {
-    for (const m of movableTiles(state, s)) { map.set(key(m.x, m.z), 'move'); moveMap.set(key(m.x, m.z), m); }
+    const sp = reachable(state, s).special;
+    for (const m of movableTiles(state, s)) { map.set(key(m.x, m.z), sp.has(key(m.x, m.z)) ? 'special' : 'move'); moveMap.set(key(m.x, m.z), m); }
     if (state.ap >= CONFIG.attackCost) for (const t of attackTargets(state, s)) map.set(key(t.x, t.z), 'attack');
   } else if (act && U(insp) && U(insp).team === 'enemy' && U(insp).alive) {
     const e = U(insp), c = cfgOf(e);
@@ -273,7 +279,7 @@ function refreshUI() {
   else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue = move · Red = attack · Tap foes to inspect';
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Purple special move · Red attack';
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap one of your blue capsules to select it';
   $('hint').textContent = h;
@@ -290,16 +296,46 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
+  const dest = world(ev.to.x, ev.to.z);
   let prev = world(ev.from.x, ev.from.z);
-  for (const step of ev.path) {
-    const to = world(step.x, step.z), from = prev.clone();
-    faceTo(v, from, to, 100); sfx.move();
-    await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
-    prev = to; fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
+  const color = elemColor(U(ev.unitId).type);
+  if (ev.style === 'leap' || ev.style === 'fly') {
+    const from = prev.clone(), high = ev.style === 'fly' ? 1.5 : 1.15;
+    await faceTo(v, from, dest, 90);
+    sfx.windup(); fx.ring(from, color, { max: 1.4, life: 0.4 });
+    await tween(110, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.22 * k, 1 + 0.12 * k));
+    fx.burst(up(from, 0.1), color, { count: 14, speed: 1.6, size: 0.18, life: 0.5 });
+    const dur = 300 + from.distanceTo(dest) * 70;
+    await tween(dur, (k) => {
+      v.root.position.lerpVectors(from, dest, ease.out(k) * 0.6 + k * 0.4);
+      v.root.position.y += Math.sin(k * Math.PI) * high;
+      const s = 1 - 0.22 * Math.min(k * 6, 1) * (1 - k); v.body.scale.set(1 - 0.12 * (1 - s), 1 + 0.1 * Math.sin(k * Math.PI), 1 - 0.12 * (1 - s));
+    });
+    v.root.position.copy(dest); sfx.hit();
+    fx.ring(dest, color, { max: 1.9, life: 0.5 }); fx.burst(up(dest, 0.1), color, { count: 22, speed: 2.2, size: 0.2, life: 0.55 }); fx.kick(0.1);
+    await tween(150, (k) => v.body.scale.set(1 + 0.15 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.15 * (1 - k)));
+    v.body.scale.set(1, 1, 1);
+    prev = dest;
+  } else if (ev.style === 'slide') {
+    sfx.move();
+    for (const step of ev.path) {
+      const to = world(step.x, step.z), from = prev.clone();
+      faceTo(v, from, to, 60);
+      await tween(95, (k) => { v.root.position.lerpVectors(from, to, k); });
+      fx.burst(up(to, 0.08), color, { count: 6, speed: 0.9, size: 0.16, life: 0.45, gravity: 0.2 }); prev = to;
+    }
+    fx.ring(dest, color, { max: 1.3, life: 0.4 });
+  } else {
+    for (const step of ev.path) {
+      const to = world(step.x, step.z), from = prev.clone();
+      faceTo(v, from, to, 100); sfx.move();
+      await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
+      prev = to; fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
+    }
   }
   v.root.position.copy(prev);
+  if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
-  if (!U(ev.unitId).alive) return;
 }
 
 function setFrac(v, frac) { v.frac = Math.max(0, frac); }
@@ -441,6 +477,38 @@ async function runEnemyTurn(tk) {
   await beginTurn(endTurn(state), tk);
 }
 
+let rewardGiven = false;
+function cardTile(id, level, o = {}) {
+  const c = CARDS[id], r = RARITY[c.rarity], el = document.createElement(o.tag || 'button');
+  el.className = 'ctile' + (o.pick ? ' pick' : '') + (o.on ? ' on' : '') + (o.isNew ? ' new' : '');
+  el.style.setProperty('--rc', r.color);
+  let pips = ''; for (let i = 1; i <= c.max; i++) pips += '<b class="' + (i <= level ? 'on' : '') + '"></b>';
+  el.innerHTML = '<span class="ico">' + c.icon + '</span><span class="tx"><span class="nm">' + c.name + '<i>' + c.rarity.toUpperCase() + '</i></span><span class="ds" style="display:block">' + c.text(level) + '</span></span>' + (c.max > 1 ? '<span class="lv">' + pips + '</span>' : '');
+  return el;
+}
+function showReward(w) {
+  const box = $('reward'), list = $('rewardList'), btns = $('resultBtns');
+  list.innerHTML = ''; $('rewardNote').textContent = '';
+  if (w === 'draw' || rewardGiven) { box.classList.add('hidden'); btns.classList.remove('hidden'); return; }
+  rewardGiven = true;
+  const { slotUnlocked } = profile.recordResult(w === 'player');
+  const picks = rewardChoices(w === 'player' ? 3 : 2, Math.random, profile.collection);
+  $('rewardTitle').textContent = w === 'player' ? 'VICTORY REWARD — CHOOSE 1' : 'CONSOLATION CARD — CHOOSE 1';
+  if (!picks.length) { box.classList.add('hidden'); btns.classList.remove('hidden'); return; }
+  box.classList.remove('hidden'); btns.classList.add('hidden');
+  for (const id of picks) {
+    const have = profile.level(id), t = cardTile(id, have + 1, { pick: true });
+    if (have) t.querySelector('.nm').insertAdjacentHTML('beforeend', '<i style="color:#7be0a2"> · LEVEL UP</i>');
+    t.addEventListener('click', () => {
+      sfx.select(); const res = profile.addCard(id);
+      list.innerHTML = ''; list.appendChild(cardTile(id, res.level, { tag: 'div', isNew: true, on: true }));
+      $('rewardTitle').textContent = res.isNew ? 'NEW CARD!' : 'CARD LEVELED UP!';
+      $('rewardNote').textContent = (res.equipped ? 'Equipped in your deck.' : 'Added to your collection — your deck is full, swap it in from the Deck screen.') + (slotUnlocked ? ' New deck slot unlocked!' : '');
+      btns.classList.remove('hidden');
+    });
+    list.appendChild(t);
+  }
+}
 function finishGame() {
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken;
@@ -451,6 +519,7 @@ function finishGame() {
     if (w === 'player') { res.classList.add('win'); $('resultTitle').textContent = 'VICTORY'; $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : 'The enemy Symbol has been destroyed. The coliseum is yours.'; sfx.win(); }
     else if (w === 'enemy') { res.classList.add('lose'); $('resultTitle').textContent = 'DEFEAT'; $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.'; sfx.lose(); }
     else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
+    showReward(w);
     $('resultStats').textContent = 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + (settings.map === 'random' ? 'RANDOM MAP' : 'CLASSIC MAP');
   }, 1100);
 }
@@ -575,12 +644,37 @@ $('btnHow').addEventListener('click', () => $('how').classList.toggle('hidden'))
 
 const NOTES = {
   easy: 'A forgiving enemy that misses good moves and ignores danger.',
-  normal: 'A balanced opponent: focuses fire, uses terrain, protects its Symbol.',
-  hard: 'Precise and threat-aware. Rarely wastes a move.',
+  normal: 'A balanced opponent that focuses fire and protects its Symbol. Brings about half as many cards as you.',
+  hard: 'Precise and threat-aware, and brings as many random cards as you equip.',
   classic: 'The handcrafted symmetric arena.',
   random: 'A fresh, fair (mirrored) battlefield every match.'
 };
+function paintDeckSummary() {
+  const eq = profile.equipped();
+  $('deckSum').innerHTML = (eq.length ? eq.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + ' ' + c.level).join(' · ') : 'No cards equipped') + '<br><span style="color:#8ea3c0">' + eq.length + '/' + profile.slots + ' slots · ' + profile.wins + ' win' + (profile.wins === 1 ? '' : 's') + '</span>';
+}
+function paintDeck() {
+  const slots = $('deckSlots'), coll = $('deckColl'); slots.innerHTML = ''; coll.innerHTML = '';
+  const eq = profile.deck;
+  for (let i = 0; i < profile.slots; i++) {
+    if (eq[i]) { const t = cardTile(eq[i], profile.level(eq[i]), { pick: true, on: true }); t.addEventListener('click', () => { profile.toggle(eq[i]); sfx.deselect(); paintDeck(); }); slots.appendChild(t); }
+    else { const e = document.createElement('div'); e.className = 'ctile empty'; e.textContent = 'Empty slot — tap a card below'; slots.appendChild(e); }
+  }
+  const owned = Object.keys(profile.collection).filter((id) => !eq.includes(id));
+  if (!owned.length) { const e = document.createElement('div'); e.className = 'note2'; e.textContent = 'Everything you own is equipped. Win matches to find more cards.'; coll.appendChild(e); }
+  for (const id of owned) {
+    const t = cardTile(id, profile.level(id), { pick: true });
+    t.addEventListener('click', () => { if (profile.toggle(id)) sfx.select(); else { sfx.error(); $('deckInfo').textContent = 'Deck is full — remove a card first.'; return; } paintDeck(); });
+    coll.appendChild(t);
+  }
+  const next = profile.slots >= 5 ? '' : ' · next slot at ' + (profile.slots === 3 ? 2 : 5) + ' wins';
+  $('deckInfo').textContent = eq.length + '/' + profile.slots + ' slots · ' + profile.wins + ' wins' + next + ' · duplicates level cards up';
+  paintDeckSummary();
+}
+$('btnDeck').addEventListener('click', () => { unlock(); sfx.select(); $('deck').classList.remove('hidden'); paintDeck(); });
+$('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').classList.add('hidden'); paintMenu(); });
 function paintMenu() {
+  paintDeckSummary();
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
   $('diffNote').textContent = NOTES[settings.difficulty];
@@ -596,12 +690,15 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  state = createState({ map: settings.map, seed: (Math.random() * 1e9) | 0 });
+  const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
+  const enemyCards = randomDeck(nEnemy, Math.random);
+  state = createState({ map: settings.map, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards } });
+  rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
-  logLine('Duel begins. Protect your Symbol.');
+  logLine('Duel begins. Protect your Symbol.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   refreshUI();
   const tk = runToken;
   banner('YOUR TURN', 'p', 'DESTROY THE ENEMY SYMBOL').then(() => { if (tk === runToken) checkAutoEnd(); });
@@ -618,6 +715,7 @@ const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta()); T += dt;
+  for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
   for (const v of views.values()) {

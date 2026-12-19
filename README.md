@@ -31,3 +31,11 @@ node --test tests/rules.test.mjs tests/ai.test.mjs
 ## History
 The original single-file version is commit `e8695ef`. To get it back:
 `git checkout e8695ef -- index.html`
+
+
+## v2.1 — special moves, rewards, deck
+
+- **Special moves (purple tiles, 2 AP):** Flame Dragon flies in straight lines 2–4 tiles over anything; Iron Knight leaps in an L; Sea Serpent slides diagonally up to 3; Shadow Fiend skips diagonally over a block; Forest Golem vaults 2 tiles straight. Rules live in `src/rules.js` (`specialMoves`).
+- **Cards and deck (`src/cards.js`, `src/profile.js`):** after each match pick a reward card (3 choices for a win, 2 for a loss). Duplicates level a card up (max 3). Equip cards in the Deck screen; slots grow from 3 to 5 with wins. Progress is saved in the browser (`localStorage`, key `capsule.profile.v1`).
+- **Scaling:** Easy enemy has no cards, Normal brings about half as many as you, Hard brings as many (random).
+- Tests: `node --test tests/*.test.mjs`

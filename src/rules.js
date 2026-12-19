@@ -1,6 +1,11 @@
 // Capsule Coliseum — pure game rules.
+import { modFor, isEmptyMod } from './cards.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
+
+const KNIGHT = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const DIAG2 = [[2,2],[2,-2],[-2,2],[-2,-2]];
+const ORTH2 = [[2,0],[-2,0],[0,2],[0,-2]];
 
 export const CONFIG = {
   boardSize: 8,
@@ -23,17 +28,18 @@ export const CONFIG = {
     Dark: { strong: ['Light'], weak: ['Light'], color: 0xa98aff }
   },
   monsters: {
-    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 92, atk: 29, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'Hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
-    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.' },
-    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 96, atk: 23, def: 18, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'Only unit that can cross water. +20% DEF in water.' },
-    shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.' },
-    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.' },
+    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 92, atk: 29, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'Hits from 2 tiles away. +20% ATK on lava, immune to lava.', special: { name: 'Wing Dash', kind: 'slide', dirs: 'orth', min: 2, max: 4, cost: 2, fly: true, desc: 'Flies in a straight line up to 4 tiles, over anything.' } },
+    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', special: { name: 'Knight Leap', kind: 'leap', offsets: KNIGHT, cost: 2, desc: 'Jumps in an L-shape (2+1), over anything.' } },
+    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 96, atk: 23, def: 18, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'Only unit that can cross water. +20% DEF in water.', special: { name: 'Tide Slide', kind: 'slide', dirs: 'diag', min: 1, max: 3, cost: 2, desc: 'Slithers diagonally up to 3 tiles in a clear line.' } },
+    shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
+    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', special: { name: 'Earth Vault', kind: 'leap', offsets: ORTH2, cost: 2, desc: 'Vaults 2 tiles straight, over a block.' } },
     symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol to win. It cannot attack.' }
   }
 };
 
 export const SIZE = CONFIG.boardSize;
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const DIAGS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /* ------------------------------ board ------------------------------ */
 
@@ -106,13 +112,18 @@ export function generateBoard(seed) {
 
 /* ------------------------------ state ------------------------------ */
 
-export function createState({ map = 'classic', seed = 1 } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {} } = {}) {
   const board = map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
   const units = [];
   for (const team of ['player', 'enemy']) {
     for (const [type, x, z] of SPAWNS[team]) {
       const c = CONFIG.monsters[type];
-      units.push({ id: team + '-' + type, type, team, x, z, hp: c.hp, maxHp: c.hp, alive: true });
+      const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
+      const mod = m && !isEmptyMod(m) ? m : null;
+      const hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
+      const unit = { id: team + '-' + type, type, team, x, z, hp, maxHp: hp, alive: true };
+      if (mod) unit.mod = mod;
+      units.push(unit);
     }
   }
   return { board, units, turn: 'player', ap: CONFIG.startingAP, turnNumber: 1, winner: null, winReason: null, map, seed };
@@ -122,7 +133,27 @@ export const cloneState = (s) => JSON.parse(JSON.stringify(s));
 export const key = (x, z) => x + ',' + z;
 export const inBounds = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 export const terrainAt = (s, x, z) => s.board[z][x];
-export const cfgOf = (u) => CONFIG.monsters[u.type];
+// Effective stats of a unit: base config plus any card modifiers (u.mod). Cached per type+mod.
+const cfgCache = new Map();
+export function cfgOf(u) {
+  const base = CONFIG.monsters[u.type];
+  if (!u.mod) return base;
+  const k = u.type + '|' + JSON.stringify(u.mod);
+  let c = cfgCache.get(k);
+  if (!c) {
+    const m = u.mod;
+    c = { ...base };
+    if (base.atk > 0) c.atk = base.atk + (m.atk || 0);
+    c.def = base.def + (m.def || 0);
+    c.crit = Math.min(0.9, base.crit + (m.crit || 0));
+    if (base.counter) c.counter = base.counter + (m.counter || 0);
+    if (base.forestHeal) c.forestHeal = base.forestHeal + (m.forestHeal || 0);
+    if (!base.isSymbol) c.move = base.move + (m.move || 0);
+    if (base.special && m.specialCost != null) c.special = { ...base.special, cost: m.specialCost };
+    cfgCache.set(k, c);
+  }
+  return c;
+}
 export const unitById = (s, id) => s.units.find((u) => u.id === id) || null;
 export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && u.x === x && u.z === z) || null;
 export const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -159,7 +190,42 @@ export function reachable(state, unit, maxCost = cfgOf(unit).move) {
       if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); prev.set(k, key(cur.x, cur.z)); open.push({ x, z, c }); }
     }
   }
-  return { dist, prev };
+  // Special moves (slides / leaps) for a flat AP cost, on top of walking.
+  const special = new Map();
+  const origin = key(unit.x, unit.z);
+  for (const sp of specialMoves(state, unit)) {
+    if (sp.cost > maxCost) continue;
+    const k = key(sp.x, sp.z);
+    if (!dist.has(k) || sp.cost < dist.get(k)) { dist.set(k, sp.cost); prev.set(k, origin); special.set(k, sp); }
+  }
+  return { dist, prev, special };
+}
+
+// Landing tiles of the unit's signature movement (empty, enterable terrain).
+export function specialMoves(state, unit) {
+  const sp = cfgOf(unit).special;
+  if (!sp) return [];
+  const out = [];
+  const land = (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit) && Number.isFinite(enterCost(unit, terrainAt(state, x, z)));
+  if (sp.kind === 'leap') {
+    for (const [dx, dz] of sp.offsets) {
+      const x = unit.x + dx, z = unit.z + dz;
+      if (land(x, z)) out.push({ x, z, cost: sp.cost, style: 'leap', name: sp.name, path: [{ x, z }] });
+    }
+  } else if (sp.kind === 'slide') {
+    for (const [dx, dz] of (sp.dirs === 'diag' ? DIAGS : DIRS)) {
+      const path = [];
+      for (let i = 1; i <= sp.max; i++) {
+        const x = unit.x + dx * i, z = unit.z + dz * i;
+        if (!inBounds(x, z)) break;
+        const blocked = unitAt(state, x, z, unit) || !Number.isFinite(enterCost(unit, terrainAt(state, x, z)));
+        if (blocked && !sp.fly) break;
+        path.push({ x, z });
+        if (i >= (sp.min || 1) && land(x, z)) out.push({ x, z, cost: sp.cost, style: sp.fly ? 'fly' : 'slide', name: sp.name, path: path.slice() });
+      }
+    }
+  }
+  return out;
 }
 
 export function pathTo(prev, from, x, z) {
@@ -267,13 +333,14 @@ export function performMove(state, unit, x, z) {
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   if (cost === undefined || cost <= 0 || cost > state.ap) return null;
-  const path = pathTo(r.prev, unit, x, z);
+  const sp = r.special.get(key(x, z));
+  const path = sp ? sp.path : pathTo(r.prev, unit, x, z);
   const from = { x: unit.x, z: unit.z };
   state.ap -= cost; unit.x = x; unit.z = z;
   let heal = 0;
   const c = cfgOf(unit);
   if (terrainAt(state, x, z) === 'Forest' && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
