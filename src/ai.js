@@ -5,7 +5,7 @@
 
 import {
   CONFIG, SIZE, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
-  enterCost, reachable, movableTiles, attackTargets, previewDamage, DIRS, inBounds
+  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds
 } from './rules.js';
 
 export const DIFFICULTY = {
@@ -95,6 +95,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   if (certainKill) s += 10 + tc.hp / 25;
   else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
+  if (!tc.isSymbol && monstersLeft(state, target.team) === 1) s += certainKill ? 500 : critKill ? 500 * p.critChance : 0; // last monster = win
   s += (p.mult - 1) * 6;                                   // elemental advantage
   s += (1 - target.hp / target.maxHp) * 4;                 // focus the wounded
   if (ctx.ownSymbol && chebyshev(target, ctx.ownSymbol) <= 3) s += 2.5;  // clear threats near our Symbol

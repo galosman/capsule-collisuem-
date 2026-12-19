@@ -33,7 +33,7 @@ export const CONFIG = {
     seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 96, atk: 23, def: 18, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'Only unit that can cross water. +20% DEF in water.', special: { name: 'Tide Slide', kind: 'slide', dirs: 'diag', min: 1, max: 3, cost: 2, desc: 'Slithers diagonally up to 3 tiles in a clear line.' } },
     shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
     forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', special: { name: 'Earth Vault', kind: 'leap', offsets: ORTH2, cost: 2, desc: 'Vaults 2 tiles straight, over a block.' } },
-    symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol to win. It cannot attack.' }
+    symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
   }
 };
 
@@ -313,6 +313,7 @@ function resolveHit(state, a, d, counter, rng) {
   if (killed) {
     d.alive = false;
     if (cfgOf(d).isSymbol) { state.winner = a.team; state.winReason = 'symbol'; }
+    else checkWipeout(state);
   }
   return {
     type: 'attack', attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
@@ -359,13 +360,22 @@ export function endTurn(state) {
     if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire') {
       u.hp = Math.max(0, u.hp - CONFIG.lavaDamage);
       const killed = u.hp <= 0;
-      if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } }
+      if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
       events.push({ type: 'lava', unitId: u.id, damage: CONFIG.lavaDamage, killed, hpAfter: u.hp });
       if (state.winner) break;
     }
   }
   if (!state.winner && next === 'player' && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
   return events;
+}
+
+// Monsters (everything but the Symbol) still alive for a team.
+export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol).length;
+
+// A team that loses all of its monsters loses the match, even if its Symbol still stands.
+export function checkWipeout(state) {
+  if (state.winner) return;
+  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
 }
 
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.

@@ -13,7 +13,7 @@ import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.j
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------- settings ----------------------------- */
@@ -85,7 +85,7 @@ const tgtRing = mkRing(0.52, 0.64, 0xff4d6a);
 let state = createState({ map: 'classic', seed: 1 });
 let started = false, menuOpen = true, busy = false, runToken = 0;
 let sel = null, insp = null, target = null, ringId = null, ringColor = 0xffe08a;
-let undoStack = [], autoEnd = null, confirmEnd = null;
+let undoStack = [], autoEnd = null, confirmEnd = null, confirmQuit = null;
 const views = new Map(), hitboxes = [];
 let board = null, overlays = new Map(), moveMap = new Map();
 const focusGoal = new THREE.Vector3();
@@ -546,15 +546,15 @@ function finishGame() {
       if (stage) {
         const last = nxt === null;
         $('resultTitle').textContent = last ? 'LADDER CHAMPION' : 'STAGE CLEARED';
-        $('resultText').textContent = last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : '');
+        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
-        $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
+        $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
       }
     } else if (w === 'enemy') {
       res.classList.add('lose'); sfx.lose();
       $('resultTitle').textContent = 'DEFEAT';
-      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
+      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     $('btnNext').classList.toggle('hidden', nxt === null);
     $('btnAgain').textContent = stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
@@ -761,6 +761,8 @@ function paintMenu() {
   const inGame = started && !state.winner;
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame);
+  $('btnQuit').classList.toggle('hidden', !inGame);
+  if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -798,6 +800,21 @@ function newGame() {
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else newGame(); });
 $('btnRestart').addEventListener('click', newGame);
+// Quit: leave the fight and go back to the menu. No reward, no result recorded. Needs a second tap.
+$('btnQuit').addEventListener('click', () => {
+  unlock();
+  if (!started || state.winner) return;
+  if (!confirmQuit) { $('btnQuit').textContent = 'TAP AGAIN TO QUIT'; sfx.select(); confirmQuit = setTimeout(() => { confirmQuit = null; paintMenu(); }, 2500); return; }
+  clearTimeout(confirmQuit); confirmQuit = null; quitFight();
+});
+function quitFight() {
+  runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  state = createState({ map: 'classic', seed: 1 });
+  started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
+  buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
+  userMoved = false; fitCamera(true); sfx.undo();
+  openMenu();
+}
 $('btnAgain').addEventListener('click', newGame);
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && isUnlocked(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } newGame(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
@@ -857,5 +874,6 @@ window.__capsule = {
     const r = renderer.domElement.getBoundingClientRect();
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
-  select: (id) => select(id)
+  select: (id) => select(id),
+  quit: () => quitFight()
 };

@@ -308,3 +308,35 @@ test('special moves never land on water for non-swimmers or on occupied tiles', 
   assert.ok(!tiles(r).has('5,3'), 'water');
   assert.ok(!tiles(r).has('3,5'), 'occupied');
 });
+
+test('killing the last enemy monster wins even if its Symbol stands', () => {
+  const s = flat();
+  for (const u of s.units) if (u.team === 'enemy' && u.type !== 'symbol' && u.type !== 'ironKnight') { u.alive = false; u.hp = 0; }
+  const k = place(s, 'enemy-ironKnight', 4, 4); k.hp = 1;
+  const d = place(s, 'player-flameDragon', 4, 2);
+  const ev = performAttack(s, d, k, () => 0.99);
+  assert.ok(ev && ev[0].killed);
+  assert.equal(s.winner, 'player');
+  assert.equal(s.winReason, 'wipeout');
+  assert.equal(unitById(s, 'enemy-symbol').alive, true);
+});
+
+test('a counterattack that kills the last attacker wins for the defender', () => {
+  const s = flat();
+  for (const u of s.units) if (u.team === 'player' && u.type !== 'symbol' && u.type !== 'shadowFiend') { u.alive = false; u.hp = 0; }
+  const f = place(s, 'player-shadowFiend', 4, 4); f.hp = 1;
+  const k = place(s, 'enemy-ironKnight', 4, 5);
+  const ev = performAttack(s, f, k, () => 0.99);
+  assert.equal(ev.length, 2);
+  assert.equal(s.winner, 'enemy');
+  assert.equal(s.winReason, 'wipeout');
+});
+
+test('lava killing the last monster ends the match', () => {
+  const s = flat();
+  for (const u of s.units) if (u.team === 'enemy' && u.type !== 'symbol' && u.type !== 'ironKnight') { u.alive = false; u.hp = 0; }
+  const k = place(s, 'enemy-ironKnight', 3, 3); k.hp = 2; s.board[3][3] = 'Lava';
+  endTurn(s);
+  assert.equal(s.winner, 'player');
+  assert.equal(s.winReason, 'wipeout');
+});

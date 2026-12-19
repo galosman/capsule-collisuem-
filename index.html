@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.3.0">
+<meta name="game-version" content="2.4.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -227,7 +227,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
   <div class="sheet panel">
     <div class="logo-kicker">TACTICAL DUEL</div>
     <div class="logo">CAPSULE<br>COLISEUM</div>
-    <p class="tag">Command five capsules. Destroy the enemy Symbol.</p>
+    <p class="tag">Command five capsules. Destroy the enemy Symbol — or every monster.</p>
     <div class="group"><label>MODE</label>
       <div class="seg" id="segMode"><button data-v="skirmish">SKIRMISH</button><button data-v="ladder">COLISEUM LADDER</button></div></div>
     <div id="skirmishOpts">
@@ -243,16 +243,10 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <div id="ladderBar"></div>
         <div id="stageInfo"></div></div>
     </div>
-    <div class="group"><label>MUSIC</label>
-      <div class="seg" id="segMusic"><button data-v="on">ON</button><button data-v="off">OFF</button></div>
-      <div class="vol"><span>VOLUME</span><input id="musicVol" type="range" min="0" max="100" step="5" value="60" aria-label="Music volume"><b id="musicVolNum">60%</b></div>
-      <p>Each arena has its own theme. Sound effects have their own button (♪) at the top.</p></div>
-    <div class="group"><label>YOUR DECK</label>
-      <p id="deckSum"></p>
-      <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
     <div class="stack">
       <button id="btnStart" class="primary">START DUEL</button>
       <button id="btnRestart" class="hidden">RESTART MATCH</button>
+      <button id="btnQuit" class="danger hidden">QUIT FIGHT</button>
       <button id="btnHow">HOW TO PLAY</button>
     </div>
     <div id="how" class="hidden">
@@ -260,6 +254,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <li><b>Tap</b> a blue capsule to select it. <b>Blue tiles</b> are where it can walk, <b>red</b> enemies are in attack range.</li>
         <li>You have <b>6 AP</b> per turn, shared by all units. Moving costs the terrain cost (forest 2), an attack costs 2.</li>
         <li>Tap a red enemy once to see the <b>damage forecast</b>, tap again (or press Attack) to strike. Tap any enemy to see its threat range.</li>
+        <li><b>Win</b> by destroying the enemy Symbol <b>or</b> defeating all five enemy monsters. Lose all of yours and you lose. Quit a fight any time from the ☰ menu.</li>
         <li><b>Elements:</b> Fire &gt; Wood &gt; Water &gt; Fire. Light and Dark hit each other hard.</li>
         <li><b>Lava</b> burns non-Fire units each turn. Only the Serpent crosses <b>water</b>. Golems heal in forests.</li>
         <li><b>Special moves:</b> every monster can also use a <b style="color:#d9b8ff">purple</b> move for 2 AP. Dragon flies in straight lines over anything, Knight leaps in an L, Serpent slides diagonally, Fiend skips diagonally over a block, Golem vaults 2 tiles.</li>
@@ -268,7 +263,14 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
-    <div id="ver">VERSION 2.3.0</div>
+    <div class="group"><label>MUSIC</label>
+      <div class="seg" id="segMusic"><button data-v="on">ON</button><button data-v="off">OFF</button></div>
+      <div class="vol"><span>VOLUME</span><input id="musicVol" type="range" min="0" max="100" step="5" value="60" aria-label="Music volume"><b id="musicVolNum">60%</b></div>
+      <p>Each arena has its own theme. Sound effects have their own button (♪) at the top.</p></div>
+    <div class="group"><label>YOUR DECK</label>
+      <p id="deckSum"></p>
+      <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
+    <div id="ver">VERSION 2.4.0</div>
   </div>
 </div>
 

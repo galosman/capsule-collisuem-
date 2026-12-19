@@ -2,26 +2,27 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.3.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.4.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
-- Git tags cannot be pushed (HTTP 403). Restore points are commits: original game = `e8695ef`, v2.0 = `c36feab`, v2.1 = `5b7ba02`, v2.2 = `f6d230c` (handoff notes `eacac13`), v2.3 = see `git log` ("v2.3.0").
+- Git tags cannot be pushed (HTTP 403). Restore points are commits: original game = `e8695ef`, v2.0 = `c36feab`, v2.1 = `5b7ba02`, v2.2 = `f6d230c` (handoff notes `eacac13`), v2.3 = `1640f5e`, v2.4 = see `git log` ("v2.4.0").
 - Commit trailers: Co-Authored-By + Claude-Session lines as given by the session reminder.
 - Keep replies short (phone). Test before every push.
 
 ## Architecture (all ES modules, no build step, Three.js r160 vendored in `vendor/`)
-- `src/rules.js` pure rules (no DOM): board, Dijkstra movement + special moves (`specialMoves`), combat, AP pool (`apBy` per team), `cfgOf(unit)` applies card modifiers.
+- `src/rules.js` pure rules (no DOM): board, Dijkstra movement + special moves (`specialMoves`), combat (win by Symbol kill OR wipeout: `checkWipeout` / `monstersLeft`, winReason `'wipeout'`; AI gives +500 for killing the last monster), AP pool (`apBy` per team), `cfgOf(unit)` applies card modifiers.
 - `src/ai.js` greedy utility AI. `planAction(state, team, level, rng, style)`; `style` = per-unit-type personality used by ladder stages.
 - `src/cards.js` card definitions, reward odds (`rewardChoices`, `grantLevels`). `src/profile.js` saved progress (key `capsule.profile.v1`: collection, deck, wins, ladder.cleared). Settings key: `capsule.settings.v2`.
 - `src/ladder.js` the 5 ladder stages (maps, enemy decks, AI styles, boss AP/HP, reward odds).
 - `src/main.js` rendering, input, UI, turn flow. `src/models.js`, `src/fx.js`, `src/audio.js` (WebAudio sfx), `src/music.js` (generated music, "mix by stage": themes menu / arena (skirmish) / stage1-5; step sequencer with lookahead; `playTheme(id, delay)` crossfades). Settings: `music`, `musicVol`. Theme choice is `updateMusic()` in main.js (called from refreshUI and on every first pointerdown).
-- Test hook: `window.__capsule` (state, views, select, screenOf, profile, match).
+- Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
+- Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
 ## Testing
-- Unit/AI/sim tests: `node --test tests/*.test.mjs` (58 tests).
+- Unit/AI/sim tests: `node --test tests/*.test.mjs` (61 tests).
 - Balance sims: `node tools/sim.mjs 30`, `node tools/ladder-sim.mjs 60 normal`, `node tools/cards-sim.mjs`.
-- Phone-size browser tests (headless Chrome via Playwright, e.g. `/opt/npm-tools`): `SCRATCH=/tmp/capsule-scratch node tools/e2e21.mjs 390 844 portrait` (skirmish, special moves, deck, rewards) `tools/e2e22.mjs` (ladder) and `tools/e2e23.mjs` (music: themes per stage, toggle, volume, persistence, measures loudness via an analyser tap). Not tested on a real iPhone.
+- Phone-size browser tests (headless Chrome via Playwright, e.g. `/opt/npm-tools`): `SCRATCH=/tmp/capsule-scratch node tools/e2e21.mjs 390 844 portrait` (skirmish, special moves, deck, rewards) `tools/e2e22.mjs` (ladder) and `tools/e2e23.mjs` (music: themes per stage, toggle, volume, persistence, measures loudness via an analyser tap), `tools/e2e24.mjs` (Quit Fight, wipeout win/loss). Not tested on a real iPhone.
 
 ## Known caveats
 - Hard AI is only modestly stronger than Normal. Ladder stage difficulty was tuned in simulation (AI stand-in wins ≈ 63/65/42/41/44% on stages 1-5); stage 5 may need tuning from real play.
