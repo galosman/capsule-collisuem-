@@ -9,7 +9,7 @@ export const AVATARS = {
   kael: {
     name: "Kael",
     avatar: "assets/avatars/kael.webp",
-    colors: null,
+    colors: { primary: "#3C6D6E", accent: "#7A5544" }, // teal-lit jacket edges, rust-stained leather
   },
   seraphina: {
     name: "Seraphina",
