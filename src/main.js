@@ -12,9 +12,11 @@ import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme 
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
+import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
 const VERSION = '2.4.0';
 const $ = (id) => document.getElementById(id);
+injectRivalStyles(); preloadRivals();
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2';
@@ -208,9 +210,9 @@ function logLine(html, cls = '') {
 }
 const nm = (u) => cfgOf(u).name;
 let bannerTimer = null;
-async function banner(text, cls, sub = '') {
+async function banner(text, cls, sub = '', pre = '') {
   const b = $('banner'); b.className = ''; void b.offsetWidth;
-  b.innerHTML = text + (sub ? '<small>' + sub + '</small>' : ''); b.className = 'show ' + cls;
+  b.innerHTML = pre + text + (sub ? '<small>' + sub + '</small>' : ''); b.className = 'show ' + cls;
   await sleep(900);
 }
 function terrainNote(u) {
@@ -540,6 +542,10 @@ function finishGame() {
     const mine = livingUnits(state, 'player').length;
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
     const firstClear = showReward(w);
+    let rvBox = $('resultRival');
+    if (!rvBox) { rvBox = document.createElement('div'); rvBox.id = 'resultRival'; $('resultTitle').after(rvBox); }
+    const rv = stage ? rivalOf(match.stage) : null;
+    rvBox.innerHTML = rv && w === 'player' ? rivalQuoteHTML(rv, rv.defeatLine) : rv && w === 'enemy' ? rivalQuoteHTML(rv, rv.victoryLine) : '';
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     if (w === 'player') {
       res.classList.add('win'); sfx.win();
@@ -746,7 +752,7 @@ function paintLadder() {
   });
   $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED';
   const st = STAGES[settings.stage], r = st.reward;
-  $('stageInfo').innerHTML = '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
+  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
 function paintMenu() {
   paintDeckSummary();
@@ -793,9 +799,10 @@ function newGame() {
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
   logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your Symbol.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
-  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL', ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else newGame(); });

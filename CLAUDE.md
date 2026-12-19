@@ -16,6 +16,7 @@ Current version: **2.4.0** (marker: `<meta name="game-version">`, "VERSION x.y.z
 - `src/cards.js` card definitions, reward odds (`rewardChoices`, `grantLevels`). `src/profile.js` saved progress (key `capsule.profile.v1`: collection, deck, wins, ladder.cleared). Settings key: `capsule.settings.v2`.
 - `src/ladder.js` the 5 ladder stages (maps, enemy decks, AI styles, boss AP/HP, reward odds).
 - `src/main.js` rendering, input, UI, turn flow. `src/models.js`, `src/fx.js`, `src/audio.js` (WebAudio sfx), `src/music.js` (generated music, "mix by stage": themes menu / arena (skirmish) / stage1-5; step sequencer with lookahead; `playTheme(id, delay)` crossfades). Settings: `music`, `musicVol`. Theme choice is `updateMusic()` in main.js (called from refreshUI and on every first pointerdown).
+- Rival portraits: `src/rivals.js` maps ladder stage i to `COLISEUM_STAGES[i].rival` (`src/stagesData.js`) + colors from `src/avatarManifest.js`; shown in the stage info panel, the fight-start banner, the battle log (intro lines) and the result screen (defeat/victory line). CSS is injected from JS. Only the rival art/text is used; stagesData maps/themes/passives are not wired in.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
