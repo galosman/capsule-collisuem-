@@ -1,0 +1,44 @@
+// Character avatar manifest for Capsule Coliseum.
+// Paths match the `avatar` fields in src/stagesData.js.
+// Colors are pulled from each character's reference art:
+//   primary -> VS banner glow, portrait border
+//   accent  -> secondary trim, stage lighting tint
+// Entries with `colors: null` are waiting on reference art.
+
+export const AVATARS = {
+  kael: {
+    name: "Kael",
+    avatar: "assets/avatars/kael.webp",
+    colors: null,
+  },
+  seraphina: {
+    name: "Seraphina",
+    avatar: "assets/avatars/seraphina.webp",
+    colors: null,
+  },
+  therma: {
+    name: "Therma",
+    avatar: "assets/avatars/therma.webp",
+    colors: null,
+  },
+  cleo: {
+    name: "Cleo",
+    avatar: "assets/avatars/cleo.webp",
+    colors: { primary: "#CEA04B", accent: "#3A7559" }, // pharaoh gold, emerald inlay
+  },
+  orphan_man: {
+    name: "Orphan Man",
+    avatar: "assets/avatars/orphan_man.webp",
+    colors: null,
+  },
+};
+
+// Look up by rival name as written in stagesData.js (e.g. "Orphan Man").
+export function avatarFor(name) {
+  return Object.values(AVATARS).find((a) => a.name === name) || null;
+}
+
+// Convert "#RRGGBB" to a Three.js-style number (0xRRGGBB).
+export function hexToInt(hex) {
+  return hex ? parseInt(hex.slice(1), 16) : null;
+}
