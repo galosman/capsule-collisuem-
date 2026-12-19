@@ -1,0 +1,208 @@
+// Capsule Coliseum — 3D models and board visuals (Three.js).
+import * as THREE from '../vendor/three.module.min.js';
+import { CONFIG, SIZE } from './rules.js';
+
+export const TS = 1.35;
+export const HALF = (SIZE - 1) / 2;
+export const terrainHeight = (x, z) => Math.sin(x * 1.7 + z * 0.6) * 0.055 + Math.cos(z * 1.3 - x * 0.35) * 0.045;
+export const world = (x, z) => new THREE.Vector3((x - HALF) * TS, terrainHeight(x, z), (z - HALF) * TS);
+
+export const mat = (color, roughness = 0.55, metalness = 0.05, emissive = 0x000000, ei = 0.45) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: ei });
+
+const shared = {
+  gold: mat(0xffd77b, 0.3, 0.65, 0x8a5412),
+  dark: mat(0x17243a, 0.4, 0.55),
+  white: mat(0xe8f2ff, 0.3, 0.15),
+  blue: mat(0x258cff, 0.28, 0.5, 0x064caa),
+  red: mat(0xf04458, 0.28, 0.5, 0x8e1020)
+};
+
+let softTex = null;
+export function softTexture() {
+  if (softTex) return softTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.35, 'rgba(255,255,255,.55)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  softTex = new THREE.CanvasTexture(c);
+  return softTex;
+}
+
+/* ------------------------------ units ------------------------------ */
+
+export function createModel(type, team) {
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];
+  const primary = mat(element.color, 0.35, 0.35, element.color);
+  const accent = mat(team === 'player' ? 0x7bc7ff : 0xff8995, 0.28, 0.6, team === 'player' ? 0x0c5cbb : 0x790d25);
+  const metal = mat(type === 'ironKnight' ? 0x9caebe : 0x34455b, 0.3, 0.8), dark = mat(0x172033, 0.48, 0.4);
+  const spin = [];
+  const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
+  const cone = (r, h, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(x, y, z); o.rotation.z = rot; o.castShadow = true; body.add(o); return o; };
+  const cyl = (r1, r2, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
+  sphere(0.24, dark, 0, 0.25, 0, 1.15, 0.8, 1);
+  switch (type) {
+    case 'flameDragon':
+      sphere(0.29, primary, 0, 0.64, 0, 1.05, 1.15, 1.25); sphere(0.19, primary, 0, 0.93, 0.16, 1, 1, 0.9);
+      cone(0.12, 0.45, accent, -0.18, 1.17, 0.1, -0.45); cone(0.12, 0.45, accent, 0.18, 1.17, 0.1, 0.45);
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.8, 3), primary);
+        wing.position.set(s * 0.42, 0.67, -0.08); wing.rotation.z = s * -1.15; wing.rotation.x = -0.3; body.add(wing); spin.push({ o: wing, kind: 'flap', s });
+        cone(0.08, 0.27, shared.gold, s * 0.11, 0.91, 0.34);
+      }
+      sphere(0.055, shared.gold, -0.08, 0.94, 0.32); sphere(0.055, shared.gold, 0.08, 0.94, 0.32); break;
+    case 'ironKnight': {
+      cyl(0.24, 0.3, 0.58, metal, 0, 0.58, 0); sphere(0.25, metal, 0, 0.99, 0); cone(0.09, 0.35, shared.gold, 0, 1.27, 0);
+      for (const s of [-1, 1]) { cyl(0.09, 0.12, 0.4, metal, s * 0.29, 0.59, 0); cyl(0.08, 0.1, 0.38, metal, s * 0.14, 0.23, 0); }
+      const sword = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.72, 0.1), shared.white); sword.position.set(0.48, 0.72, 0.08); sword.rotation.z = -0.25; body.add(sword); break;
+    }
+    case 'seaSerpent':
+      sphere(0.24, primary, 0, 0.56, 0, 1.2, 0.75, 1.5); sphere(0.19, primary, 0, 0.9, 0.35, 1, 0.8, 1.1);
+      for (let i = 0; i < 3; i++) cone(0.12, 0.42, accent, 0, 0.68, -0.25 - i * 0.19, Math.PI);
+      for (const s of [-1, 1]) sphere(0.045, shared.white, s * 0.09, 0.96, 0.51); break;
+    case 'shadowFiend': {
+      sphere(0.25, primary, 0, 0.66, 0, 0.9, 1.2, 0.8); sphere(0.2, dark, 0, 1.02, 0, 1, 0.9, 0.8);
+      for (const s of [-1, 1]) { cone(0.12, 0.48, primary, s * 0.17, 1.28, -0.02, s * 0.28); sphere(0.045, shared.gold, s * 0.09, 1.05, 0.17); }
+      const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.65, 7), dark); cloak.position.set(0, 0.37, -0.1); body.add(cloak); break;
+    }
+    case 'forestGolem':
+      sphere(0.32, primary, 0, 0.64, 0, 1.2, 1.1, 0.95); sphere(0.24, primary, 0, 1.04, 0, 1, 1, 1);
+      for (const s of [-1, 1]) { cyl(0.12, 0.17, 0.45, mat(0x755536), s * 0.35, 0.6, 0); sphere(0.07, shared.gold, s * 0.1, 1.08, 0.2); cone(0.1, 0.32, mat(0x4c8c4c), s * 0.2, 1.32, -0.02, s * 0.35); }
+      break;
+    case 'symbol': {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.065, 8, 24), shared.gold); ring.rotation.x = Math.PI / 2; ring.position.y = 0.28; body.add(ring);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 1), primary); crystal.position.y = 0.78; crystal.rotation.y = 0.4; crystal.castShadow = true; body.add(crystal); spin.push({ o: crystal, kind: 'spin', speed: 1.1 });
+      const shards = new THREE.Group(); shards.position.y = 0.7;
+      for (let i = 0; i < 4; i++) { const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), shared.gold); const a = i * Math.PI / 2; shard.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4); shards.add(shard); }
+      body.add(shards); spin.push({ o: shards, kind: 'spin', speed: -1.6 }); break;
+    }
+  }
+  const teamMat = team === 'player' ? shared.blue : shared.red;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.47, 0.11, 32), teamMat); base.position.y = 0.09; base.receiveShadow = true; root.add(base);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.025, 8, 32), mat(team === 'player' ? 0x7dcaff : 0xffa1ad, 0.3, 0.5, team === 'player' ? 0x2a7fd0 : 0xd0455a, 0.8));
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.15; root.add(rim);
+  // Generous invisible tap target (raycastable, never drawn).
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  hit.position.y = 0.65; root.add(hit);
+  root.userData = { body, spin, hit, rim, base };
+  return root;
+}
+
+export function makeHpBar(team, elementColor) {
+  const c = document.createElement('canvas'); c.width = 160; c.height = 32;
+  const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.scale.set(1.0, 0.2, 1); sprite.position.y = 1.7; sprite.renderOrder = 10;
+  const hex = '#' + elementColor.toString(16).padStart(6, '0');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const draw = (frac, ghost) => {
+    g.clearRect(0, 0, 160, 32);
+    g.fillStyle = '#0b1220e6'; rr(16, 6, 140, 20, 8); g.fill();
+    if (ghost > frac) { g.fillStyle = '#ffffffcc'; rr(20, 10, 132 * Math.max(0.02, ghost), 12, 5); g.fill(); }
+    const col = frac > 0.5 ? (team === 'player' ? '#3fb0ff' : '#ff5a72') : frac > 0.25 ? '#ffc247' : '#ff4040';
+    g.fillStyle = col; rr(20, 10, 132 * Math.max(0.02, frac), 12, 5); g.fill();
+    g.strokeStyle = '#dbeafe'; g.lineWidth = 2; rr(16, 6, 140, 20, 8); g.stroke();
+    g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#0b1220'; g.lineWidth = 3; g.stroke();
+    tex.needsUpdate = true;
+  };
+  return { sprite, draw, tex };
+}
+
+/* ------------------------------ board ------------------------------ */
+
+function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) | 0; return ((a >>> 0) / 4294967296); }; }
+
+export function buildBoard(board) {
+  const group = new THREE.Group();
+  const anim = [];            // per-frame animators: (t) => void
+  const tileMeshes = [];
+  const base = new THREE.Mesh(new THREE.BoxGeometry(SIZE * TS + 0.55, 0.42, SIZE * TS + 0.55), mat(0x17243a, 0.65, 0.3));
+  base.position.y = -0.28; base.receiveShadow = true; group.add(base);
+  // Gold frame around the edge (four bars, so it never pokes through the tiles).
+  const S = SIZE * TS + 0.55, fm = mat(0xb8934d, 0.35, 0.7, 0x3a280a, 0.5);
+  for (const [w, d, px, pz] of [[S + 0.2, 0.2, 0, S / 2], [S + 0.2, 0.2, 0, -S / 2], [0.2, S + 0.2, S / 2, 0], [0.2, S + 0.2, -S / 2, 0]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), fm); bar.position.set(px, -0.12, pz); bar.castShadow = true; group.add(bar);
+  }
+  const rnd = seeded(7);
+  const stones = [];
+  for (let z = 0; z < SIZE; z++) {
+    for (let x = 0; x < SIZE; x++) {
+      const type = board[z][x], cfg = CONFIG.terrain[type], h = terrainHeight(x, z);
+      const geo = new THREE.BoxGeometry(TS - 0.045, 0.18, TS - 0.045);
+      const color = new THREE.Color(cfg.color); color.offsetHSL(0, 0, (x + z) % 2 ? 0.018 : -0.018);
+      const m = mat(color, 0.88, 0.02, type === 'Lava' ? 0x6b1a06 : type === 'Water' ? 0x0b3c66 : 0x000000, type === 'Lava' ? 0.7 : 0.4);
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set((x - HALF) * TS, h - 0.06, (z - HALF) * TS);
+      mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData = { x, z, type };
+      group.add(mesh); tileMeshes.push(mesh);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xb5d4df, transparent: true, opacity: 0.13 }));
+      edge.position.copy(mesh.position); group.add(edge);
+      const p = world(x, z);
+      if (type === 'Forest') {
+        for (let i = 0; i < 3; i++) {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.32, 5), mat(0x64452c));
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 6), mat(0x286b43));
+          trunk.position.set(p.x - 0.25 + i * 0.22, h + 0.15, p.z - 0.18 + (i % 2) * 0.3);
+          crown.position.set(trunk.position.x, h + 0.48, trunk.position.z);
+          trunk.castShadow = crown.castShadow = true; group.add(trunk, crown);
+          const ph = rnd() * 6; anim.push((t) => { crown.rotation.z = Math.sin(t * 1.3 + ph) * 0.05; });
+        }
+      } else if (type === 'Lava') {
+        const glow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), new THREE.MeshBasicMaterial({ color: 0xff6a20, transparent: true, opacity: 0.4, depthWrite: false }));
+        glow.rotation.x = -Math.PI / 2; glow.position.set(p.x, h + 0.04, p.z); group.add(glow);
+        const ph = rnd() * 6;
+        anim.push((t) => { const k = 0.5 + 0.5 * Math.sin(t * 1.8 + ph); m.emissiveIntensity = 0.55 + k * 0.55; glow.material.opacity = 0.25 + k * 0.3; glow.scale.setScalar(0.85 + k * 0.3); });
+      } else if (type === 'Water') {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.24, 24), new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, h + 0.045, p.z); group.add(ring);
+        const ph = rnd() * 6;
+        anim.push((t) => { const k = ((t * 0.45 + ph) % 1); ring.scale.setScalar(0.7 + k * 2.2); ring.material.opacity = 0.32 * (1 - k); m.emissiveIntensity = 0.35 + Math.sin(t * 1.4 + ph) * 0.12; });
+      } else {
+        for (let i = 0; i < 2; i++) stones.push({ x: p.x + (rnd() - 0.5) * 1.0, y: h + 0.03, z: p.z + (rnd() - 0.5) * 1.0, s: 0.04 + rnd() * 0.05, r: rnd() * 6 });
+      }
+    }
+  }
+  if (stones.length) {
+    const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8fa08a, 0.95, 0), stones.length);
+    const d = new THREE.Object3D();
+    stones.forEach((s, i) => { d.position.set(s.x, s.y, s.z); d.rotation.set(s.r, s.r * 2, 0); d.scale.set(s.s, s.s * 0.6, s.s); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); });
+    inst.receiveShadow = true; group.add(inst);
+  }
+  return { group, tileMeshes, anim };
+}
+
+// Coliseum dressing: pillars with braziers, a glowing floor ring, drifting embers.
+export function buildArena() {
+  const group = new THREE.Group(), anim = [];
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), mat(0x0b1322, 0.9, 0.1));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.52; floor.receiveShadow = true; group.add(floor);
+  for (const [r, c, o] of [[9.2, 0x2b6cb0, 0.35], [10.2, 0xc9a35a, 0.25], [14, 0x1b3a63, 0.18]]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.08, 64), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = -0.5; group.add(ring);
+  }
+  const stone = mat(0x26364f, 0.8, 0.2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + Math.PI / 12, R = 9.8;
+    const pil = new THREE.Group(); pil.position.set(Math.cos(a) * R, -0.5, Math.sin(a) * R);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 2.4, 10), stone); col.position.y = 1.2; col.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.2, 10), stone); cap.position.y = 2.5;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.16, 0.2, 10), mat(0x3b2a1a, 0.6, 0.5)); bowl.position.y = 2.72;
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: i % 2 ? 0xff9a3c : 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    flame.position.y = 3.0; flame.scale.set(1.0, 1.3, 1);
+    pil.add(col, cap, bowl, flame); group.add(pil);
+    const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08 + Math.sin(t * 13 + ph) * 0.05; flame.scale.set(1.0 * k, 1.3 * k, 1); });
+  }
+  // embers
+  const n = 90, pos = new Float32Array(n * 3), seed = [];
+  const rnd = seeded(99);
+  for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = 3 + rnd() * 9; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = rnd() * 6; pos[i * 3 + 2] = Math.sin(a) * r; seed.push(rnd() * 6); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: softTexture(), color: 0xffc98a, size: 0.16, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+  group.add(pts);
+  anim.push((t) => { const p = geo.attributes.position; for (let i = 0; i < n; i++) { let y = p.array[i * 3 + 1] + 0.004 + Math.sin(t + seed[i]) * 0.0015; if (y > 6) y = 0; p.array[i * 3 + 1] = y; p.array[i * 3] += Math.sin(t * 0.6 + seed[i]) * 0.0015; } p.needsUpdate = true; });
+  return { group, anim };
+}
+
+export { THREE };

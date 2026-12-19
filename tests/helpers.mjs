@@ -1,0 +1,79 @@
+import {
+  CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
+  opposing, SIZE, terrainAt, cfgOf
+} from '../src/rules.js';
+import { planAction } from '../src/ai.js';
+
+// Check invariants that must hold after every action.
+export function assertInvariants(state) {
+  const seen = new Set();
+  for (const u of state.units) {
+    if (!(u.hp >= 0 && u.hp <= u.maxHp)) throw new Error('hp out of range for ' + u.id + ': ' + u.hp);
+    if (u.alive !== (u.hp > 0)) throw new Error('alive flag mismatch for ' + u.id);
+    if (!u.alive) continue;
+    if (u.x < 0 || u.z < 0 || u.x >= SIZE || u.z >= SIZE) throw new Error('out of bounds ' + u.id);
+    const k = u.x + ',' + u.z;
+    if (seen.has(k)) throw new Error('two units on ' + k);
+    seen.add(k);
+    const t = terrainAt(state, u.x, u.z);
+    const c = cfgOf(u);
+    if (t === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk && !c.isSymbol && u.moved) {
+      throw new Error(u.id + ' entered water illegally');
+    }
+  }
+  if (state.ap < 0 || state.ap > CONFIG.startingAP) throw new Error('ap out of range ' + state.ap);
+}
+
+// Apply one planned action; returns false when the AI ends its turn.
+export function applyAction(state, action, rng) {
+  if (action.type === 'end') return false;
+  if (action.type === 'move') {
+    const u = unitById(state, action.unitId);
+    const ev = performMove(state, u, action.x, action.z);
+    if (!ev) throw new Error('AI proposed an illegal move: ' + JSON.stringify(action));
+    u.moved = true;
+  } else if (action.type === 'attack') {
+    const ev = performAttack(state, unitById(state, action.attackerId), unitById(state, action.defenderId), rng);
+    if (!ev) throw new Error('AI proposed an illegal attack: ' + JSON.stringify(action));
+  }
+  return true;
+}
+
+export function playAiTurn(state, team, level, rng) {
+  let guard = 0;
+  while (!state.winner && state.turn === team) {
+    if (guard++ > 60) throw new Error('AI never ended its turn');
+    const action = planAction(state, team, level, rng);
+    if (!applyAction(state, action, rng)) break;
+    assertInvariants(state);
+  }
+}
+
+// A deliberately dumb opponent: random legal actions.
+export function playRandomTurn(state, team, rng) {
+  let guard = 0;
+  while (!state.winner && state.turn === team && state.ap > 0 && guard++ < 40) {
+    const options = [];
+    for (const u of livingUnits(state, team)) {
+      if (state.ap >= CONFIG.attackCost) for (const t of attackTargets(state, u)) options.push({ type: 'attack', attackerId: u.id, defenderId: t.id });
+      for (const m of movableTiles(state, u)) options.push({ type: 'move', unitId: u.id, x: m.x, z: m.z });
+    }
+    if (!options.length || rng() < 0.08) break;
+    applyAction(state, options[Math.floor(rng() * options.length)], rng);
+    assertInvariants(state);
+  }
+}
+
+// Plays a whole game. policies: {player:(state)=>void, enemy:(state)=>void} each plays that side's turn.
+export function playGame(state, policies, maxTurns = 200) {
+  let n = 0;
+  while (!state.winner && n++ < maxTurns * 2) {
+    policies[state.turn](state);
+    if (state.winner) break;
+    endTurn(state);
+    assertInvariants(state);
+  }
+  return state;
+}
+
+export { opposing };

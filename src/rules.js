@@ -1,0 +1,319 @@
+// Capsule Coliseum — pure game rules.
+// No DOM and no Three.js in here, so everything can be unit-tested in Node.
+// Stats, formulas and costs are carried over unchanged from the original game.
+
+export const CONFIG = {
+  boardSize: 8,
+  startingAP: 6,
+  attackCost: 2,
+  lavaDamage: 5,
+  critMultiplier: 1.55,
+  turnLimit: 60,
+  terrain: {
+    Plains: { move: 1, color: 0x6f936e },
+    Forest: { move: 2, color: 0x285d48 },
+    Lava: { move: 1, color: 0x9d4930 },
+    Water: { move: 1, color: 0x285f91, impassableTo: ['Fire', 'Light', 'Dark', 'Wood'] }
+  },
+  elements: {
+    Fire: { strong: ['Wood'], weak: ['Water'], color: 0xff633d },
+    Wood: { strong: ['Water'], weak: ['Fire'], color: 0x72c77c },
+    Water: { strong: ['Fire'], weak: ['Wood'], color: 0x55b9f2 },
+    Light: { strong: ['Dark'], weak: ['Dark'], color: 0xffdf8a },
+    Dark: { strong: ['Light'], weak: ['Light'], color: 0xa98aff }
+  },
+  monsters: {
+    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 92, atk: 29, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'Hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
+    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.' },
+    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 96, atk: 23, def: 18, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'Only unit that can cross water. +20% DEF in water.' },
+    shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.' },
+    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.' },
+    symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol to win. It cannot attack.' }
+  }
+};
+
+export const SIZE = CONFIG.boardSize;
+export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/* ------------------------------ board ------------------------------ */
+
+// board[z][x]. . plains  F forest  L lava  ~ water. 180-degree symmetric, spawn zones are plains.
+export const CLASSIC_MAP = [
+  '.F.~....',
+  '..F.L...',
+  '~....F..',
+  '.L.F.~..',
+  '..~.F.L.',
+  '..F....~',
+  '...L.F..',
+  '....~.F.'
+];
+const GLYPH = { '.': 'Plains', F: 'Forest', L: 'Lava', '~': 'Water' };
+export const parseMap = (rows) => rows.map((r) => [...r].map((c) => GLYPH[c]));
+
+export const SPAWNS = {
+  player: [['symbol', 0, 7], ['flameDragon', 1, 7], ['ironKnight', 0, 6], ['seaSerpent', 2, 7], ['shadowFiend', 1, 6], ['forestGolem', 2, 6]],
+  enemy: [['symbol', 7, 0], ['flameDragon', 6, 0], ['ironKnight', 7, 1], ['seaSerpent', 5, 0], ['shadowFiend', 6, 1], ['forestGolem', 5, 1]]
+};
+
+export function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const inHomeZone = (x, z) => (z >= 6 && x <= 2) || (z <= 1 && x >= 5);
+
+// Can a ground unit that cannot swim (e.g. Fire) walk from the player Symbol to the enemy Symbol,
+// and from there to every spawn tile?
+export function isBoardFair(board) {
+  const seen = new Set(['0,7']);
+  const queue = [[0, 7]];
+  while (queue.length) {
+    const [x, z] = queue.shift();
+    for (const [dx, dz] of DIRS) {
+      const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE || seen.has(k) || board[nz][nx] === 'Water') continue;
+      seen.add(k); queue.push([nx, nz]);
+    }
+  }
+  for (const side of Object.values(SPAWNS)) for (const [, x, z] of side) if (!seen.has(x + ',' + z)) return false;
+  let water = 0, lava = 0;
+  for (const row of board) for (const t of row) { if (t === 'Water') water++; if (t === 'Lava') lava++; }
+  return water <= 10 && lava <= 8;
+}
+
+// Random battlefield, mirrored by 180 degrees so neither side gets an edge.
+export function generateBoard(seed) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const rng = mulberry32((seed * 7919 + attempt * 104729 + 17) | 0);
+    const board = Array.from({ length: SIZE }, () => Array(SIZE).fill('Plains'));
+    for (let z = 0; z < SIZE / 2; z++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (inHomeZone(x, z)) continue;
+        const r = rng();
+        const t = r < 0.17 ? 'Forest' : r < 0.27 ? 'Lava' : r < 0.39 ? 'Water' : 'Plains';
+        board[z][x] = t; board[SIZE - 1 - z][SIZE - 1 - x] = t;
+      }
+    }
+    if (isBoardFair(board)) return board;
+  }
+  return parseMap(CLASSIC_MAP);
+}
+
+/* ------------------------------ state ------------------------------ */
+
+export function createState({ map = 'classic', seed = 1 } = {}) {
+  const board = map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
+  const units = [];
+  for (const team of ['player', 'enemy']) {
+    for (const [type, x, z] of SPAWNS[team]) {
+      const c = CONFIG.monsters[type];
+      units.push({ id: team + '-' + type, type, team, x, z, hp: c.hp, maxHp: c.hp, alive: true });
+    }
+  }
+  return { board, units, turn: 'player', ap: CONFIG.startingAP, turnNumber: 1, winner: null, winReason: null, map, seed };
+}
+
+export const cloneState = (s) => JSON.parse(JSON.stringify(s));
+export const key = (x, z) => x + ',' + z;
+export const inBounds = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
+export const terrainAt = (s, x, z) => s.board[z][x];
+export const cfgOf = (u) => CONFIG.monsters[u.type];
+export const unitById = (s, id) => s.units.find((u) => u.id === id) || null;
+export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && u.x === x && u.z === z) || null;
+export const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+export const opposing = (team) => (team === 'player' ? 'enemy' : 'player');
+export const livingUnits = (s, team = null) => s.units.filter((u) => u.alive && (!team || u.team === team));
+export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgOf(u).isSymbol) || null;
+
+/* ---------------------------- movement ---------------------------- */
+
+export function enterCost(unit, terrain) {
+  const c = cfgOf(unit);
+  if (c.isSymbol) return 1;
+  if (terrain === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk) return Infinity;
+  return CONFIG.terrain[terrain].move;
+}
+
+// Dijkstra over terrain cost. Units block movement. maxCost defaults to the unit's Move stat.
+export function reachable(state, unit, maxCost = cfgOf(unit).move) {
+  const dist = new Map([[key(unit.x, unit.z), 0]]);
+  const prev = new Map();
+  const open = [{ x: unit.x, z: unit.z, c: 0 }];
+  while (open.length) {
+    open.sort((a, b) => a.c - b.c);
+    const cur = open.shift();
+    if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
+    for (const [dx, dz] of DIRS) {
+      const x = cur.x + dx, z = cur.z + dz;
+      if (!inBounds(x, z) || unitAt(state, x, z, unit)) continue;
+      const step = enterCost(unit, terrainAt(state, x, z));
+      if (!Number.isFinite(step)) continue;
+      const c = cur.c + step;
+      if (c > maxCost) continue;
+      const k = key(x, z);
+      if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); prev.set(k, key(cur.x, cur.z)); open.push({ x, z, c }); }
+    }
+  }
+  return { dist, prev };
+}
+
+export function pathTo(prev, from, x, z) {
+  const path = [];
+  let k = key(x, z);
+  const start = key(from.x, from.z);
+  let guard = 0;
+  while (k !== start && k !== undefined && guard++ < 64) {
+    const [px, pz] = k.split(',').map(Number);
+    path.unshift({ x: px, z: pz });
+    k = prev.get(k);
+  }
+  return path;
+}
+
+// Tiles the unit may move to right now (respects the AP pool).
+export function movableTiles(state, unit) {
+  if (state.winner || state.turn !== unit.team || !unit.alive) return [];
+  const r = reachable(state, unit);
+  const out = [];
+  for (const [k, cost] of r.dist) {
+    if (cost <= 0 || cost > state.ap) continue;
+    const [x, z] = k.split(',').map(Number);
+    out.push({ x, z, cost });
+  }
+  return out;
+}
+
+/* ------------------------------ combat ------------------------------ */
+
+// `from` lets the AI ask "what could I hit if I stood over there?"
+export function attackTargets(state, unit, from = unit) {
+  const c = cfgOf(unit);
+  if (c.isSymbol || c.atk === 0) return [];
+  return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, from) <= c.range);
+}
+
+export function elementalMultiplier(aType, dType) {
+  const a = CONFIG.monsters[aType].element, d = CONFIG.monsters[dType].element;
+  if (CONFIG.elements[a].strong.includes(d)) return 1.3;
+  if (CONFIG.elements[a].weak.includes(d)) return 0.75;
+  return 1;
+}
+export function defenseMultiplier(type, terrain) {
+  const c = CONFIG.monsters[type];
+  if (terrain === 'Forest') return c.element === 'Wood' ? 1.2 : 0.9;
+  if (terrain === 'Water' && c.element === 'Water') return 1.2;
+  return 1;
+}
+export const attackMultiplier = (type, terrain) => (terrain === 'Lava' && CONFIG.monsters[type].element === 'Fire' ? 1.2 : 1);
+
+// Damage forecast. attackerAt / defenderAt let callers evaluate hypothetical positions.
+export function previewDamage(state, attacker, defender, o = {}) {
+  const ac = cfgOf(attacker), dc = cfgOf(defender);
+  const aPos = o.attackerAt || attacker, dPos = o.defenderAt || defender;
+  const aT = terrainAt(state, aPos.x, aPos.z), dT = terrainAt(state, dPos.x, dPos.z);
+  let atk = ac.atk;
+  if (o.counter && ac.counter) atk = Math.round(atk * ac.counter);
+  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * defenseMultiplier(defender.type, dT) * 0.42);
+  const mult = elementalMultiplier(attacker.type, defender.type);
+  raw *= mult;
+  return {
+    normal: Math.max(1, Math.round(raw)),
+    crit: Math.max(1, Math.round(raw * CONFIG.critMultiplier)),
+    mult,
+    critChance: ac.crit
+  };
+}
+
+export function canAttack(state, attacker, defender) {
+  return !state.winner && attacker.alive && defender.alive && state.turn === attacker.team && attacker.team !== defender.team &&
+    state.ap >= CONFIG.attackCost && attackTargets(state, attacker).includes(defender);
+}
+
+function resolveHit(state, a, d, counter, rng) {
+  const p = previewDamage(state, a, d, { counter });
+  const crit = rng() < cfgOf(a).crit;
+  const damage = crit ? p.crit : p.normal;
+  d.hp = Math.max(0, d.hp - damage);
+  const killed = d.hp <= 0;
+  if (killed) {
+    d.alive = false;
+    if (cfgOf(d).isSymbol) { state.winner = a.team; state.winReason = 'symbol'; }
+  }
+  return {
+    type: 'attack', attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
+    ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
+  };
+}
+
+// Returns the list of events (hit, then optional counterattack) or null if the attack is illegal.
+export function performAttack(state, attacker, defender, rng = Math.random) {
+  if (!canAttack(state, attacker, defender)) return null;
+  state.ap -= CONFIG.attackCost;
+  const events = [resolveHit(state, attacker, defender, false, rng)];
+  if (!state.winner && defender.alive && attacker.alive) {
+    const dc = cfgOf(defender);
+    if (!dc.isSymbol && dc.atk > 0 && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
+  }
+  return events;
+}
+
+export function performMove(state, unit, x, z) {
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z)) return null;
+  const r = reachable(state, unit);
+  const cost = r.dist.get(key(x, z));
+  if (cost === undefined || cost <= 0 || cost > state.ap) return null;
+  const path = pathTo(r.prev, unit, x, z);
+  const from = { x: unit.x, z: unit.z };
+  state.ap -= cost; unit.x = x; unit.z = z;
+  let heal = 0;
+  const c = cfgOf(unit);
+  if (terrainAt(state, x, z) === 'Forest' && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal };
+}
+
+// Switches the active team, refills AP, applies start-of-turn lava damage.
+export function endTurn(state) {
+  if (state.winner) return [];
+  const next = opposing(state.turn);
+  state.turn = next; state.ap = CONFIG.startingAP;
+  if (next === 'player') state.turnNumber++;
+  const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
+  for (const u of livingUnits(state, next)) {
+    const c = cfgOf(u);
+    if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire') {
+      u.hp = Math.max(0, u.hp - CONFIG.lavaDamage);
+      const killed = u.hp <= 0;
+      if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } }
+      events.push({ type: 'lava', unitId: u.id, damage: CONFIG.lavaDamage, killed, hpAfter: u.hp });
+      if (state.winner) break;
+    }
+  }
+  if (!state.winner && next === 'player' && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
+  return events;
+}
+
+// Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.
+export function decideByHealth(state) {
+  const frac = (t) => { const s = symbolOf(state, t); return s && s.alive ? s.hp / s.maxHp : 0; };
+  const total = (t) => livingUnits(state, t).reduce((n, u) => n + u.hp, 0);
+  const a = frac('player'), b = frac('enemy');
+  let w = 'draw';
+  if (Math.abs(a - b) > 1e-9) w = a > b ? 'player' : 'enemy';
+  else if (total('player') !== total('enemy')) w = total('player') > total('enemy') ? 'player' : 'enemy';
+  state.winner = w; state.winReason = 'limit';
+}
+
+// Any action left for the active team? (Used to hint that the turn can be ended.)
+export function hasUsefulAction(state, team = state.turn) {
+  if (state.winner || state.turn !== team) return false;
+  for (const u of livingUnits(state, team)) {
+    if (state.ap >= CONFIG.attackCost && attackTargets(state, u).length) return true;
+    if (movableTiles(state, u).length) return true;
+  }
+  return false;
+}

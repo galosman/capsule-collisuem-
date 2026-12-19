@@ -1,0 +1,163 @@
+// Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
+// planAction() looks at the current state and returns ONE next action for `team`:
+//   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'end'}
+// The caller applies it with the normal rules and asks again until it says 'end'.
+
+import {
+  CONFIG, SIZE, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
+  enterCost, reachable, movableTiles, attackTargets, previewDamage, DIRS, inBounds
+} from './rules.js';
+
+export const DIFFICULTY = {
+  easy: { noise: 4.0, danger: 0.0, counterCare: 0.35, aggression: 0.8, patience: 0.0 },
+  normal: { noise: 1.0, danger: 0.55, counterCare: 1.0, aggression: 1.0, patience: 0.06 },
+  hard: { noise: 0.2, danger: 0.9, counterCare: 1.2, aggression: 1.15, patience: 0.08 }
+};
+
+// Cost for a unit type to walk from every tile to `target`, ignoring other units.
+function distanceField(state, type, target) {
+  const dist = new Map([[key(target.x, target.z), 0]]);
+  const open = [{ x: target.x, z: target.z, c: 0 }];
+  const probe = { type };
+  while (open.length) {
+    open.sort((a, b) => a.c - b.c);
+    const cur = open.shift();
+    if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
+    const stepCost = enterCost(probe, terrainAt(state, cur.x, cur.z));
+    if (!Number.isFinite(stepCost)) continue;
+    for (const [dx, dz] of DIRS) {
+      const x = cur.x + dx, z = cur.z + dz;
+      if (!inBounds(x, z)) continue;
+      const c = cur.c + stepCost, k = key(x, z);
+      if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); open.push({ x, z, c }); }
+    }
+  }
+  return dist;
+}
+
+function buildContext(state, team, prof) {
+  const opp = opposing(team);
+  const foes = livingUnits(state, opp);
+  const ownSymbol = symbolOf(state, team);
+  const foeSymbol = symbolOf(state, opp);
+  const ctx = {
+    team, opp, foes, ownSymbol, foeSymbol, fields: new Map(), threats: [],
+    urgency: Math.min(2.5, 1 + state.turnNumber * prof.patience),
+    guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && chebyshev(f, ownSymbol) <= 3) : []
+  };
+  // Where can each enemy hit next turn? (move + range)
+  for (const f of foes) {
+    const c = cfgOf(f);
+    if (c.isSymbol || c.atk === 0) continue;
+    const r = reachable(state, f);
+    const tiles = new Set();
+    for (const k of r.dist.keys()) {
+      const [fx, fz] = k.split(',').map(Number);
+      for (let x = Math.max(0, fx - c.range); x <= Math.min(SIZE - 1, fx + c.range); x++) {
+        for (let z = Math.max(0, fz - c.range); z <= Math.min(SIZE - 1, fz + c.range); z++) tiles.add(key(x, z));
+      }
+    }
+    ctx.threats.push({ unit: f, tiles });
+  }
+  ctx.distTo = (unit, x, z) => {
+    if (!foeSymbol) return 0;
+    let f = ctx.fields.get(unit.type);
+    if (!f) { f = distanceField(state, unit.type, foeSymbol); ctx.fields.set(unit.type, f); }
+    const d = f.get(key(x, z));
+    return d === undefined ? 99 : d;
+  };
+  return ctx;
+}
+
+// Expected damage this unit could take next turn if it stands on (x, z).
+function dangerAt(state, ctx, unit, x, z) {
+  let dmg = 0;
+  const k = key(x, z);
+  for (const th of ctx.threats) {
+    if (!th.tiles.has(k)) continue;
+    const p = previewDamage(state, th.unit, unit, { defenderAt: { x, z } });
+    dmg += p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
+  }
+  return dmg;
+}
+
+function attackScore(state, ctx, prof, attacker, at, target) {
+  const p = previewDamage(state, attacker, target, { attackerAt: at });
+  const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
+  const tc = cfgOf(target);
+  const certainKill = p.normal >= target.hp;
+  const critKill = !certainKill && p.crit >= target.hp;
+  let s = exp * 0.3;
+  if (certainKill) s += 10 + tc.hp / 25;
+  else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
+  if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
+  s += (p.mult - 1) * 6;                                   // elemental advantage
+  s += (1 - target.hp / target.maxHp) * 4;                 // focus the wounded
+  if (ctx.ownSymbol && chebyshev(target, ctx.ownSymbol) <= 3) s += 2.5;  // clear threats near our Symbol
+  if (!certainKill && !tc.isSymbol && tc.atk > 0 && chebyshev(target, at) <= tc.range) {
+    const cp = previewDamage(state, target, attacker, { counter: true, attackerAt: target, defenderAt: at });
+    s -= cp.normal * 0.25 * prof.counterCare;
+    if (cp.normal >= attacker.hp) s -= 15 * prof.counterCare;
+  }
+  return s;
+}
+
+function positionValue(state, ctx, prof, unit, x, z, apAfter) {
+  const c = cfgOf(unit);
+  let v = 0;
+  const t = terrainAt(state, x, z);
+  if (t === 'Lava') v += c.element === 'Fire' ? 1.5 : -7;
+  if (t === 'Forest') v += c.element === 'Wood' ? 2.5 : -0.8;
+  if (t === 'Water' && c.element === 'Water') v += 1.2;
+  v -= dangerAt(state, ctx, unit, x, z) * prof.danger * 0.1;
+  if (c.isSymbol) return v;
+  // press toward the enemy Symbol (ranged units are happy a tile short)
+  const d = ctx.distTo(unit, x, z);
+  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * ctx.urgency;
+  // value of the best attack available from here, if AP remains
+  if (apAfter >= CONFIG.attackCost) {
+    let best = 0;
+    for (const target of attackTargets(state, unit, { x, z })) best = Math.max(best, attackScore(state, ctx, prof, unit, { x, z }, target));
+    v += best * 0.9;
+  }
+  // intercept anything closing in on our Symbol
+  if (ctx.guardThreats.length) {
+    let nearest = 99;
+    for (const g of ctx.guardThreats) nearest = Math.min(nearest, chebyshev(g, { x, z }));
+    v -= nearest * 0.7;
+  }
+  return v;
+}
+
+// All sensible actions for `team` right now, best first (scores include the profile's noise).
+function candidates(state, team, prof, rng) {
+  const ctx = buildContext(state, team, prof);
+  if (!ctx.foes.length) return [];
+  const list = [];
+  const consider = (score, action) => list.push({ ...action, score: score + (rng() - 0.5) * 2 * prof.noise });
+  for (const u of livingUnits(state, team)) {
+    const c = cfgOf(u);
+    if (state.ap >= CONFIG.attackCost) {
+      for (const t of attackTargets(state, u)) consider(attackScore(state, ctx, prof, u, u, t), { type: 'attack', attackerId: u.id, defenderId: t.id });
+    }
+    if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
+    const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
+    for (const m of movableTiles(state, u)) {
+      const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - m.cost);
+      consider(there - here - 0.25 * m.cost, { type: 'move', unitId: u.id, x: m.x, z: m.z });
+    }
+  }
+  return list.filter((c) => c.score >= 0.4).sort((a, b) => b.score - a.score);
+}
+
+function greedyAction(state, team, prof, rng) {
+  let best = null;
+  for (const c of candidates(state, team, prof, rng)) { best = c; break; }
+  return best || { type: 'end' };
+}
+
+export function planAction(state, team, level = 'normal', rng = Math.random) {
+  if (state.winner || state.turn !== team || state.ap <= 0) return { type: 'end' };
+  const prof = DIFFICULTY[level] || DIFFICULTY.normal;
+  return greedyAction(state, team, prof, rng);
+}
