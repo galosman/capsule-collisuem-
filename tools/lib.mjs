@@ -1,0 +1,53 @@
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+
+const require = createRequire('/opt/npm-tools/noop.js');
+export const { chromium } = require('playwright');
+
+export const SCRATCH = process.env.SCRATCH || '/tmp/capsule-scratch';
+export const THREE_DIR = SCRATCH + '/three-dl/three-src';
+
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json'
+};
+
+export async function launch() {
+  return chromium.launch({
+    executablePath: '/usr/bin/google-chrome',
+    headless: true,
+    args: ['--no-sandbox', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl']
+  });
+}
+
+// Serve `root` at http://game.test/ and stub the jsdelivr Three.js URLs from the local r160 checkout.
+export async function installRoutes(page, root) {
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => {
+    const u = new URL(r.request().url());
+    const rel = u.pathname.replace('/npm/three@0.160.0/', '');
+    const f = path.join(THREE_DIR, rel);
+    if (fs.existsSync(f)) {
+      r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
+    } else {
+      r.fulfill({ status: 404, body: 'not found' });
+    }
+  });
+  await page.route('http://game.test/**', (r) => {
+    const u = new URL(r.request().url());
+    let rel = decodeURIComponent(u.pathname.replace(/^\//, '')) || 'index.html';
+    if (rel.endsWith('/')) rel += 'index.html';
+    const f = path.join(root, rel);
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) {
+      r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+    } else {
+      r.fulfill({ status: 404, body: 'not found: ' + rel });
+    }
+  });
+}
+
+export function watch(page, sink) {
+  page.on('console', (m) => sink.push('[' + m.type() + '] ' + m.text()));
+  page.on('pageerror', (e) => sink.push('[pageerror] ' + e.message));
+}
