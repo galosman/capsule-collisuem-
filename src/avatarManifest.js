@@ -31,14 +31,9 @@ export const AVATARS = {
     avatar: "assets/avatars/phattra.webp",
     colors: { primary: "#44915D", accent: "#BC944B" }, // jade earrings, brass studs
   },
-  orphan_man: {
-    name: "Orphan Man",
-    avatar: "assets/avatars/orphan_man.webp",
-    colors: null,
-  },
 };
 
-// Look up by rival name as written in stagesData.js (e.g. "Orphan Man").
+// Look up by rival name as written in stagesData.js (e.g. "Phattra").
 export function avatarFor(name) {
   return Object.values(AVATARS).find((a) => a.name === name) || null;
 }

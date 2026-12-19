@@ -219,11 +219,11 @@ export const COLISEUM_STAGES = [
       [P, P, P, P, P, P, P, P], // 7  player
     ],
     rival: {
-      name: "Orphan Man",
-      title: "Lord of the Quota",
-      avatar: "assets/avatars/orphan_man.webp",
+      name: "Phattra",
+      title: "Lady of the Quota",
+      avatar: "assets/avatars/phattra.webp",
       passiveName: "Overtime",
-      passiveDesc: "Whenever one of Orphan Man's units is defeated, he gains +1 AP next turn (max 9).",
+      passiveDesc: "Whenever one of Phattra's units is defeated, she gains +1 AP next turn (max 9).",
       aiStyle: "boss_planner",
       introDialogue: [
         "Every champion is just a number to me.",
