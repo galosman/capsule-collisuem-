@@ -1,6 +1,7 @@
 // Capsule Coliseum — 3D models and board visuals (Three.js).
 import * as THREE from '../vendor/three.module.min.js';
 import { CONFIG, SIZE } from './rules.js';
+import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 
 export const TS = 1.35;
 export const HALF = (SIZE - 1) / 2;
@@ -42,7 +43,12 @@ export function createModel(type, team) {
   const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
   const cone = (r, h, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(x, y, z); o.rotation.z = rot; o.castShadow = true; body.add(o); return o; };
   const cyl = (r1, r2, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
-  sphere(0.24, dark, 0, 0.25, 0, 1.15, 0.8, 1);
+  if (NEW_MONSTERS[type]) {
+    // Newer capsules: shared low-poly parts from newMonstersData.js (it brings its own base sphere).
+    const built = buildNewMonsterMesh(THREE, type, team), inner = built.children[0];
+    for (const o of [...inner.children]) body.add(o);
+    for (const a of built.userData.anim) if (a.kind === 'flap') spin.push({ o: a.o, kind: 'flap', s: a.s });
+  } else sphere(0.24, dark, 0, 0.25, 0, 1.15, 0.8, 1);
   switch (type) {
     case 'flameDragon':
       sphere(0.29, primary, 0, 0.64, 0, 1.05, 1.15, 1.25); sphere(0.19, primary, 0, 0.93, 0.16, 1, 1, 0.9);

@@ -1,12 +1,19 @@
 // Capsule Coliseum — saved progress (collection, deck, win count). Storage is injected so Node tests work.
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
+import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE } from './rules.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
 
 export function createProfile(storage) {
   let data = null;
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 } });
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice() });
+  // Keeps known monsters, no repeats, max 5; tops up from the original team if short.
+  const fixTeam = (t) => {
+    const team = (Array.isArray(t) ? t : []).filter((id, i, a) => ROSTER.includes(id) && a.indexOf(id) === i).slice(0, TEAM_SIZE);
+    for (const id of ORIGINAL_TEAM) if (team.length < TEAM_SIZE && !team.includes(id)) team.push(id);
+    return team;
+  };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: stays in memory */ } };
   const sanitize = (d) => {
@@ -17,7 +24,7 @@ export function createProfile(storage) {
     const wins = Math.max(0, Math.floor(d.wins) || 0);
     const deck = (Array.isArray(d.deck) ? d.deck : []).filter((id, i, a) => collection[id] && a.indexOf(id) === i).slice(0, slotsForWins(wins));
     const ladder = { cleared: Math.max(0, Math.min(LADDER_STAGES, Math.floor(d.ladder && d.ladder.cleared) || 0)) };
-    return { wins, ladder, losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    return { wins, ladder, team: fixTeam(d.team), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -27,6 +34,14 @@ export function createProfile(storage) {
     get collection() { return data.collection; },
     get deck() { return data.deck; },
     get ladderCleared() { return data.ladder.cleared; },
+    // The 5 monsters taken into battle, in spawn order.
+    get team() { return data.team.slice(); },
+    inTeam: (id) => data.team.includes(id),
+    // Replaces the whole team; must be 5 different roster monsters. Returns true if saved.
+    setTeam(list) {
+      if (!Array.isArray(list) || list.length !== TEAM_SIZE || new Set(list).size !== TEAM_SIZE || !list.every((id) => ROSTER.includes(id))) return false;
+      data.team = list.slice(); write(); return true;
+    },
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.
     clearStage(i) {
       const first = i >= data.ladder.cleared && i < LADDER_STAGES;

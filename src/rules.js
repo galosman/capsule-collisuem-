@@ -1,5 +1,6 @@
 // Capsule Coliseum — pure game rules.
 import { modFor, isEmptyMod } from './cards.js';
+import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS } from './newMonstersData.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -36,6 +37,13 @@ export const CONFIG = {
     symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
   }
 };
+
+// The 5 newer capsules (Valkyrie, Wraith, Pyroclast, Tidewarden, Briarbow) live in newMonstersData.js.
+Object.assign(CONFIG.monsters, NEW_MONSTERS_CONFIG);
+export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
+// Every playable monster (all but the Symbol), originals first.
+export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol);
+export const TEAM_SIZE = 5;
 
 export const SIZE = CONFIG.boardSize;
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -112,12 +120,22 @@ export function generateBoard(seed) {
 
 /* ------------------------------ state ------------------------------ */
 
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null } = {}) {
+// Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
+const spawnsFor = (team, types) => {
+  if (!types) return SPAWNS[team];
+  const slots = SPAWNS[team];
+  return [slots[0], ...types.slice(0, TEAM_SIZE).map((t, i) => [t, slots[i + 1][1], slots[i + 1][2]])];
+};
+export const isValidTeam = (types) => Array.isArray(types) && types.length === TEAM_SIZE && new Set(types).size === TEAM_SIZE && types.every((t) => ROSTER.includes(t));
+
+// teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null } = {}) {
   const board = mapRows ? parseMap(mapRows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
   const ap = { player: CONFIG.startingAP, enemy: CONFIG.startingAP, ...(apBy || {}) };
   const units = [];
   for (const team of ['player', 'enemy']) {
-    for (const [type, x, z] of SPAWNS[team]) {
+    const picked = teams && isValidTeam(teams[team]) ? teams[team] : null;
+    for (const [type, x, z] of spawnsFor(team, picked)) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
@@ -205,6 +223,8 @@ export function reachable(state, unit, maxCost = cfgOf(unit).move) {
   return { dist, prev, special };
 }
 
+const NEW_MOVE_STYLE = { radiantDive: 'fly', phaseThrough: 'leap', magmaSurge: 'slide', undertow: 'slide', canopyVault: 'leap' };
+
 // Landing tiles of the unit's signature movement (empty, enterable terrain).
 export function specialMoves(state, unit) {
   const sp = cfgOf(unit).special;
@@ -215,6 +235,11 @@ export function specialMoves(state, unit) {
     for (const [dx, dz] of sp.offsets) {
       const x = unit.x + dx, z = unit.z + dz;
       if (land(x, z)) out.push({ x, z, cost: sp.cost, style: 'leap', name: sp.name, path: [{ x, z }] });
+    }
+  } else if (NEW_SPECIAL_KINDS.includes(sp.kind)) {
+    const style = NEW_MOVE_STYLE[sp.kind];
+    for (const t of NEW_MONSTERS[unit.type].purpleMoveTiles(unit, { board: state.board, units: state.units })) {
+      out.push({ x: t.x, z: t.z, cost: sp.cost, style, name: sp.name, path: t.path });
     }
   } else if (sp.kind === 'slide') {
     for (const [dx, dz] of (sp.dirs === 'diag' ? DIAGS : DIRS)) {
@@ -289,6 +314,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   let atk = ac.atk;
   if (o.counter && ac.counter) atk = Math.round(atk * ac.counter);
   let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * defenseMultiplier(defender.type, dT) * 0.42);
+  if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker.type, defender.type);
   raw *= mult;
   return {
@@ -357,7 +383,7 @@ export function endTurn(state) {
   const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
   for (const u of livingUnits(state, next)) {
     const c = cfgOf(u);
-    if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire') {
+    if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire' && !c.lavaImmune) {
       u.hp = Math.max(0, u.hp - CONFIG.lavaDamage);
       const killed = u.hp <= 0;
       if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }

@@ -3,7 +3,8 @@ import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softT
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack
+  movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  ROSTER, TEAM_SIZE
 } from './rules.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -14,7 +15,7 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.4.0';
+const VERSION = '2.5.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -742,6 +743,82 @@ function paintDeck() {
 }
 $('btnDeck').addEventListener('click', () => { unlock(); sfx.select(); $('deck').classList.remove('hidden'); paintDeck(); });
 $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').classList.add('hidden'); paintMenu(); });
+/* ------------------------------ team (monster roster) ------------------------------ */
+// Portraits: each monster rendered once into a small render target with the main renderer
+// (no extra WebGL context), then cached as data URLs.
+const thumbs = {};
+function monsterThumb(type) {
+  if (thumbs[type]) return thumbs[type];
+  try {
+    const N = 128, rt = new THREE.WebGLRenderTarget(N, N);
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xcfe3ff, 0x2a3020, 2.6));
+    const d = new THREE.DirectionalLight(0xffe9cc, 3.2); d.position.set(2, 4, 3); sc.add(d);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0);
+    const model = createModel(type, 'player'); model.rotation.y = -0.45; sc.add(model);
+    const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+    const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px);
+    renderer.setRenderTarget(null); renderer.shadowMap.enabled = prevShadow; renderer.setClearColor(0x000000, prevClear);
+    rt.dispose();
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) img.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); // flip rows
+    g.putImageData(img, 0, 0);
+    thumbs[type] = c.toDataURL('image/png');
+  } catch (e) { thumbs[type] = ''; }
+  return thumbs[type];
+}
+const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
+const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
+let teamDraft = null;
+function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
+function paintTeamSummary() { $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">10 monsters available · tap Edit Team to see stats</span>'; }
+function monsterTile(type, on) {
+  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color);
+  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : ''); t.style.setProperty('--rc', col);
+  const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.round(100 * c[k] / STAT_MAX[k]) + '%"></b></span><span>' + c[k] + '</span>';
+  const perks = [c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
+  t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
+    '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
+    '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
+    (c.special ? '<div class="sp">◆ ' + c.special.name + ' (2 AP): ' + c.special.desc + '</div>' : '') + '</div>' +
+    '<span class="badge">' + (on ? 'IN' : 'ADD') + '</span>';
+  return t;
+}
+function paintTeam() {
+  const slots = $('teamSlots'), list = $('teamRoster'); slots.innerHTML = ''; list.innerHTML = '';
+  for (let i = 0; i < TEAM_SIZE; i++) {
+    const type = teamDraft[i], b = document.createElement('button'); b.className = 'tslot' + (type ? ' full' : '');
+    if (type) {
+      b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
+      b.innerHTML = '<img alt="' + CONFIG.monsters[type].name + '" src="' + monsterThumb(type) + '">';
+      b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
+    } else b.textContent = 'EMPTY';
+    slots.appendChild(b);
+  }
+  for (const type of ROSTER) {
+    const on = teamDraft.includes(type), t = monsterTile(type, on);
+    t.addEventListener('click', () => {
+      if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
+      else if (teamDraft.length < TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
+      else { sfx.error(); $('teamInfo').textContent = 'Team is full — tap a fighter above to bench it first.'; return; }
+      paintTeam();
+    });
+    list.appendChild(t);
+  }
+  const n = teamDraft.length;
+  $('teamInfo').textContent = n === TEAM_SIZE ? 'Ready: ' + teamSummaryText(teamDraft) : 'Pick ' + (TEAM_SIZE - n) + ' more (' + n + '/' + TEAM_SIZE + ')';
+  $('btnTeamDone').textContent = n === TEAM_SIZE ? 'DONE' : 'PICK ' + (TEAM_SIZE - n) + ' MORE';
+}
+$('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); teamDraft = profile.team; $('team').classList.remove('hidden'); paintTeam(); });
+$('btnTeamDone').addEventListener('click', () => {
+  if (!profile.setTeam(teamDraft)) { sfx.error(); return; }
+  sfx.select(); $('team').classList.add('hidden'); paintMenu();
+  if (started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
+});
+
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
   const cl = profile.ladderCleared;
@@ -760,7 +837,7 @@ function paintLadder() {
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
 function paintMenu() {
-  paintDeckSummary();
+  paintDeckSummary(); paintTeamSummary();
   const lad = settings.mode === 'ladder';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
   $('skirmishOpts').classList.toggle('hidden', lad); $('ladderOpts').classList.toggle('hidden', !lad);
@@ -797,7 +874,7 @@ function newGame() {
     enemyCards = randomDeck(nEnemy, Math.random);
     opts = { map: settings.map };
   }
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards } });
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team } });
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
