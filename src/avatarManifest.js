@@ -26,6 +26,11 @@ export const AVATARS = {
     avatar: "assets/avatars/cleo.webp",
     colors: { primary: "#CEA04B", accent: "#3A7559" }, // pharaoh gold, emerald inlay
   },
+  phattra: {
+    name: "Phattra",
+    avatar: "assets/avatars/phattra.webp",
+    colors: { primary: "#44915D", accent: "#BC944B" }, // jade earrings, brass studs
+  },
   orphan_man: {
     name: "Orphan Man",
     avatar: "assets/avatars/orphan_man.webp",
