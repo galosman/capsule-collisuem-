@@ -19,7 +19,7 @@ export const AVATARS = {
   therma: {
     name: "Therma",
     avatar: "assets/avatars/therma.webp",
-    colors: null,
+    colors: { primary: "#EAAE4E", accent: "#97B7B2" }, // amber eyes/lamplight, pale steam wisps
   },
   cleo: {
     name: "Cleo",
