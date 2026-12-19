@@ -14,7 +14,7 @@ export const AVATARS = {
   seraphina: {
     name: "Seraphina",
     avatar: "assets/avatars/seraphina.webp",
-    colors: null,
+    colors: { primary: "#C03B31", accent: "#4595BA" }, // crimson cape, sky-blue suit
   },
   therma: {
     name: "Therma",
