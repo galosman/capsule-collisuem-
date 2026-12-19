@@ -17,9 +17,13 @@ import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, in
 const VERSION = '2.4.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
+// Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
+// cards and settings are saved separately ("dev." keys) so the real save is never touched.
+const DEV = new URLSearchParams(location.search).has('dev');
+const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
 
 /* ----------------------------- settings ----------------------------- */
-const SKEY = 'capsule.settings.v2';
+const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
 const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
@@ -34,6 +38,7 @@ function updateMusic() {
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
+if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store);
 
 /* ------------------------------ renderer ------------------------------ */
@@ -740,17 +745,17 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
   const cl = profile.ladderCleared;
-  if (settings.stage > cl) settings.stage = cl;
+  if (!DEV && settings.stage > cl) settings.stage = cl;
   STAGES.forEach((st, i) => {
     const b = document.createElement('button');
-    const un = isUnlocked(cl, i), done = i < cl;
+    const un = stageOpen(cl, i), done = i < cl;
     b.className = 'node ' + (done ? 'cleared' : un ? 'open' : 'locked') + (i === settings.stage ? ' sel' : '') + (i === STAGES.length - 1 ? ' boss' : '');
     b.dataset.i = i; b.setAttribute('aria-label', 'Stage ' + st.id + ' ' + st.name + (done ? ' cleared' : un ? '' : ' locked'));
     b.innerHTML = '<span class="dot">' + (done ? '✓' : un ? st.id : '🔒') + '</span><span>' + st.short.toUpperCase() + '</span>';
     b.addEventListener('click', () => { if (!un) { sfx.error(); return; } settings.stage = i; saveSettings(); sfx.select(); paintMenu(); });
     bar.appendChild(b);
   });
-  $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED';
+  $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
   const st = STAGES[settings.stage], r = st.reward;
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
@@ -779,7 +784,7 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const ladder = settings.mode === 'ladder';
-  const stageIdx = Math.max(0, Math.min(STAGES.length - 1, profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
+  const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
   let enemyCards, opts;
   if (ladder) {
@@ -823,7 +828,7 @@ function quitFight() {
   openMenu();
 }
 $('btnAgain').addEventListener('click', newGame);
-$('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && isUnlocked(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } newGame(); });
+$('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } newGame(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
 
 /* ------------------------------ main loop ------------------------------ */
@@ -871,7 +876,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  version: VERSION,
+  version: VERSION, dev: DEV,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; },
@@ -884,3 +889,4 @@ window.__capsule = {
   select: (id) => select(id),
   quit: () => quitFight()
 };
+if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
