@@ -2,11 +2,11 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.2.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.3.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
-- Git tags cannot be pushed (HTTP 403). Restore points are commits: original game = `e8695ef`, v2.0 = `c36feab`, v2.1 = `5b7ba02`, v2.2 = `f6d230c`.
+- Git tags cannot be pushed (HTTP 403). Restore points are commits: original game = `e8695ef`, v2.0 = `c36feab`, v2.1 = `5b7ba02`, v2.2 = `f6d230c` (handoff notes `eacac13`), v2.3 = see `git log` ("v2.3.0").
 - Commit trailers: Co-Authored-By + Claude-Session lines as given by the session reminder.
 - Keep replies short (phone). Test before every push.
 
@@ -15,17 +15,17 @@ Current version: **2.2.0** (marker: `<meta name="game-version">`, "VERSION x.y.z
 - `src/ai.js` greedy utility AI. `planAction(state, team, level, rng, style)`; `style` = per-unit-type personality used by ladder stages.
 - `src/cards.js` card definitions, reward odds (`rewardChoices`, `grantLevels`). `src/profile.js` saved progress (key `capsule.profile.v1`: collection, deck, wins, ladder.cleared). Settings key: `capsule.settings.v2`.
 - `src/ladder.js` the 5 ladder stages (maps, enemy decks, AI styles, boss AP/HP, reward odds).
-- `src/main.js` rendering, input, UI, turn flow. `src/models.js`, `src/fx.js`, `src/audio.js` (WebAudio sfx).
+- `src/main.js` rendering, input, UI, turn flow. `src/models.js`, `src/fx.js`, `src/audio.js` (WebAudio sfx), `src/music.js` (generated music, "mix by stage": themes menu / arena (skirmish) / stage1-5; step sequencer with lookahead; `playTheme(id, delay)` crossfades). Settings: `music`, `musicVol`. Theme choice is `updateMusic()` in main.js (called from refreshUI and on every first pointerdown).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match).
 
 ## Testing
 - Unit/AI/sim tests: `node --test tests/*.test.mjs` (58 tests).
 - Balance sims: `node tools/sim.mjs 30`, `node tools/ladder-sim.mjs 60 normal`, `node tools/cards-sim.mjs`.
-- Phone-size browser tests (headless Chrome via Playwright, e.g. `/opt/npm-tools`): `SCRATCH=/tmp/capsule-scratch node tools/e2e21.mjs 390 844 portrait` (skirmish, special moves, deck, rewards) and `tools/e2e22.mjs` (ladder). Not tested on a real iPhone.
+- Phone-size browser tests (headless Chrome via Playwright, e.g. `/opt/npm-tools`): `SCRATCH=/tmp/capsule-scratch node tools/e2e21.mjs 390 844 portrait` (skirmish, special moves, deck, rewards) `tools/e2e22.mjs` (ladder) and `tools/e2e23.mjs` (music: themes per stage, toggle, volume, persistence, measures loudness via an analyser tap). Not tested on a real iPhone.
 
 ## Known caveats
 - Hard AI is only modestly stronger than Normal. Ladder stage difficulty was tuned in simulation (AI stand-in wins ≈ 63/65/42/41/44% on stages 1-5); stage 5 may need tuning from real play.
 - Card effects are strongly non-linear (a +2 ATK step swings win rate a lot); retune ladder enemy decks with care.
 
 ## Pending
-- Music: Justin asked for options (synth styles: Epic arena / Chiptune / Dark ambient / per-stage mix; or his own audio files). Waiting for his pick. Plan: Web Audio generated score, separate Music toggle + volume next to the sound button, starts on first tap.
+- Nothing queued. Music (v2.3) is untested on a real iPhone: check it starts on first tap, iPhone silent switch mutes Web Audio, and the volume feels right next to sfx.

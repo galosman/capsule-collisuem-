@@ -14,11 +14,11 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
-export async function launch() {
+export async function launch(extra = []) {
   return chromium.launch({
     executablePath: '/usr/bin/google-chrome',
     headless: true,
-    args: ['--no-sandbox', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl']
+    args: ['--no-sandbox', '--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', ...extra]
   });
 }
 

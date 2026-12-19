@@ -1,4 +1,5 @@
 // Capsule Coliseum — tiny synthesized sound effects (no audio files to download).
+import { attachMusic } from './music.js';
 let ctx = null;
 let muted = false;
 
@@ -10,6 +11,7 @@ export function unlock() {
   try {
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) ctx = new C(); }
     if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx) attachMusic(ctx);
   } catch (e) { /* audio is optional */ }
 }
 

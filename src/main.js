@@ -8,19 +8,29 @@ import {
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted } from './audio.js';
+import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2';
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0 };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
+setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
+// One theme per arena: menu, skirmish arena, or the ladder stage being fought.
+function updateMusic() {
+  if (!started) { playTheme('menu'); return; }
+  if (state && state.winner) { playTheme('menu', 3.5); return; }
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : 'arena');
+}
+// Browsers only allow sound after a tap, so start music on the first touch anywhere.
+document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 const profile = createProfile(store);
 
@@ -272,6 +282,8 @@ function refreshUI() {
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
   if (!confirmEnd) $('btnEnd').textContent = 'END TURN';
   $('btnUndo').disabled = !act || !undoStack.length; $('btnSound').textContent = isMuted() ? '🔇' : '🔊';
+  $('btnMusic').classList.toggle('off', !musicEnabled()); $('btnMusic').setAttribute('aria-pressed', String(musicEnabled()));
+  updateMusic();
 
   // hint
   let h;
@@ -666,8 +678,26 @@ $('btnEnd').addEventListener('click', () => {
 $('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); userMoved = false; fitCamera(true); });
-$('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
+$('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
+setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
+// One theme per arena: menu, skirmish arena, or the ladder stage being fought.
+function updateMusic() {
+  if (!started) { playTheme('menu'); return; }
+  if (state && state.winner) { playTheme('menu', 3.5); return; }
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : 'arena');
+}
+// Browsers only allow sound after a tap, so start music on the first touch anywhere.
+document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true }); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
+function setMusic(on) { unlock(); settings.music = !!on; setMusicEnabled(on); saveSettings(); sfx.select(); paintMusic(); refreshUI(); }
+$('btnMusic').addEventListener('click', () => setMusic(!musicEnabled()));
+$('segMusic').addEventListener('click', (e) => { const v = e.target.closest('button'); if (v) setMusic(v.dataset.v === 'on'); });
+$('musicVol').addEventListener('input', (e) => { unlock(); settings.musicVol = (+e.target.value) / 100; setMusicVolume(settings.musicVol); saveSettings(); paintMusic(); });
+function paintMusic() {
+  for (const b of $('segMusic').children) b.classList.toggle('on', (b.dataset.v === 'on') === musicEnabled());
+  $('musicVol').value = Math.round(settings.musicVol * 100); $('musicVolNum').textContent = Math.round(settings.musicVol * 100) + '%';
+}
+paintMusic();
 $('btnHow').addEventListener('click', () => $('how').classList.toggle('hidden'));
 
 const NOTES = {
@@ -821,6 +851,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; },
+  get musicTheme() { return currentTheme(); },
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);
     const r = renderer.domElement.getBoundingClientRect();

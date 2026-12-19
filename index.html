@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.2.0">
+<meta name="game-version" content="2.3.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -46,6 +46,9 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 #apDots{display:flex;gap:4px}
 .apdot{width:9px;height:9px;border-radius:50%;background:#29415e;border:1px solid #537294;transition:all .2s}
 @media (max-width:460px){#turnNo{display:none}#apDots{gap:3px}.apdot{width:8px;height:8px}#turnChip{gap:8px;padding:6px 10px}#apNum{font-size:14px}}
+@media (max-width:460px){#topbar{gap:6px}#topbar button{width:40px}#turnChip{gap:6px;padding:6px 8px}#turnBadge{padding:7px 7px;letter-spacing:.05em}#apWrap{gap:6px}}
+@media (max-width:380px){#apDots{gap:2px}.apdot{width:6px;height:6px}#turnBadge{font-size:11px}}
+@media (max-width:360px){#apDots{display:none}}
 .apdot.on{background:#58baff;box-shadow:0 0 9px #39a7ff}
 #turnNo{font-size:11px;color:var(--dim);font-weight:800;letter-spacing:.08em;white-space:nowrap}
 
@@ -91,6 +94,10 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 .group label{display:block;font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fa7c5;margin-bottom:6px}
 .seg{display:flex;gap:6px}
 .seg button{flex:1;min-height:42px;font-size:12px;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
+#btnMusic.off{opacity:.45;filter:grayscale(1)}
+.vol{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;letter-spacing:.08em;color:#9fb6d3}
+.vol input{flex:1;accent-color:#3fa2ff;height:32px}
+.vol b{min-width:40px;text-align:right;color:#e8f2ff}
 .seg button.on{background:linear-gradient(#1b7ac8,#125e9e);border-color:#5cb8ff}
 .group p{margin:6px 2px 0;font-size:11.5px;color:#8ea3c0;min-height:30px}
 .stack{display:flex;flex-direction:column;gap:8px;margin-top:14px}
@@ -192,7 +199,8 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
       <span id="turnNo">TURN 1</span>
       <span id="apWrap"><span id="apNum">6 AP</span><span id="apDots"></span></span>
     </div>
-    <button id="btnSound" class="panel" aria-label="Sound">♪</button>
+    <button id="btnMusic" class="panel" aria-label="Music" aria-pressed="true">🎵</button>
+    <button id="btnSound" class="panel" aria-label="Sound effects">♪</button>
   </div>
   <div id="ticker"></div>
   <div id="preview" class="panel hidden"></div>
@@ -235,6 +243,10 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <div id="ladderBar"></div>
         <div id="stageInfo"></div></div>
     </div>
+    <div class="group"><label>MUSIC</label>
+      <div class="seg" id="segMusic"><button data-v="on">ON</button><button data-v="off">OFF</button></div>
+      <div class="vol"><span>VOLUME</span><input id="musicVol" type="range" min="0" max="100" step="5" value="60" aria-label="Music volume"><b id="musicVolNum">60%</b></div>
+      <p>Each arena has its own theme. Sound effects have their own button (♪) at the top.</p></div>
     <div class="group"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
@@ -256,7 +268,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
-    <div id="ver">VERSION 2.2.0</div>
+    <div id="ver">VERSION 2.3.0</div>
   </div>
 </div>
 
