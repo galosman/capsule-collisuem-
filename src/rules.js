@@ -75,7 +75,7 @@ const inHomeZone = (x, z) => (z >= 6 && x <= 2) || (z <= 1 && x >= 5);
 
 // Can a ground unit that cannot swim (e.g. Fire) walk from the player Symbol to the enemy Symbol,
 // and from there to every spawn tile?
-export function isBoardFair(board) {
+export function isBoardFair(board, { maxWater = 10, maxLava = 8 } = {}) {
   const seen = new Set(['0,7']);
   const queue = [[0, 7]];
   while (queue.length) {
@@ -89,7 +89,7 @@ export function isBoardFair(board) {
   for (const side of Object.values(SPAWNS)) for (const [, x, z] of side) if (!seen.has(x + ',' + z)) return false;
   let water = 0, lava = 0;
   for (const row of board) for (const t of row) { if (t === 'Water') water++; if (t === 'Lava') lava++; }
-  return water <= 10 && lava <= 8;
+  return water <= maxWater && lava <= maxLava;
 }
 
 // Random battlefield, mirrored by 180 degrees so neither side gets an edge.
@@ -112,23 +112,27 @@ export function generateBoard(seed) {
 
 /* ------------------------------ state ------------------------------ */
 
-export function createState({ map = 'classic', seed = 1, cards = {} } = {}) {
-  const board = map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null } = {}) {
+  const board = mapRows ? parseMap(mapRows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
+  const ap = { player: CONFIG.startingAP, enemy: CONFIG.startingAP, ...(apBy || {}) };
   const units = [];
   for (const team of ['player', 'enemy']) {
     for (const [type, x, z] of SPAWNS[team]) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
-      const hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
+      let hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
+      if (c.isSymbol && symbolHpMult && symbolHpMult[team]) hp = Math.round(hp * symbolHpMult[team]);
       const unit = { id: team + '-' + type, type, team, x, z, hp, maxHp: hp, alive: true };
       if (mod) unit.mod = mod;
       units.push(unit);
     }
   }
-  return { board, units, turn: 'player', ap: CONFIG.startingAP, turnNumber: 1, winner: null, winReason: null, map, seed };
+  return { board, units, turn: 'player', ap: ap.player, apBy: ap, turnNumber: 1, winner: null, winReason: null, map: mapRows ? 'custom' : map, seed };
 }
 
+// AP a team receives at the start of each of its turns (7 for the ladder boss, otherwise 6).
+export const apMaxOf = (s, team) => (s.apBy && s.apBy[team]) || CONFIG.startingAP;
 export const cloneState = (s) => JSON.parse(JSON.stringify(s));
 export const key = (x, z) => x + ',' + z;
 export const inBounds = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
@@ -347,7 +351,7 @@ export function performMove(state, unit, x, z) {
 export function endTurn(state) {
   if (state.winner) return [];
   const next = opposing(state.turn);
-  state.turn = next; state.ap = CONFIG.startingAP;
+  state.turn = next; state.ap = apMaxOf(state, next);
   if (next === 'player') state.turnNumber++;
   const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
   for (const u of livingUnits(state, next)) {

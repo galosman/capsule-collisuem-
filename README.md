@@ -39,3 +39,17 @@ The original single-file version is commit `e8695ef`. To get it back:
 - **Cards and deck (`src/cards.js`, `src/profile.js`):** after each match pick a reward card (3 choices for a win, 2 for a loss). Duplicates level a card up (max 3). Equip cards in the Deck screen; slots grow from 3 to 5 with wins. Progress is saved in the browser (`localStorage`, key `capsule.profile.v1`).
 - **Scaling:** Easy enemy has no cards, Normal brings about half as many as you, Hard brings as many (random).
 - Tests: `node --test tests/*.test.mjs`
+
+## v2.2 — Coliseum Ladder
+
+A second mode next to Skirmish (menu → MODE → COLISEUM LADDER). Five stages, each unlocked by beating the one before it; any unlocked stage can be replayed. Progress is saved in the browser (`capsule.profile.v1`, field `ladder.cleared`).
+
+| # | Opponent | Arena | AI |
+|---|----------|-------|----|
+| 1 | The Gatekeeper | Classic map | Standard AI |
+| 2 | Tidecaller | Heavy water (24 tiles) | Sea Serpent hunts from the water |
+| 3 | Ashborn | Lava corridors (18 tiles) | Aggressive Fire units, at home on lava |
+| 4 | Ironwood | Dense forest (30 tiles) | Golems hold forests, retreat there to heal |
+| 5 | Coliseum Champion (boss) | Mixed hazards | 7 AP per turn, Symbol with +50% HP |
+
+Every win gives a pick of 3 cards. Later stages boost uncommon/rare odds and the chance of bonus levels; stages 2–5 guarantee at least one uncommon-or-better offer. Stage data lives in `src/ladder.js`; AI personalities are per-unit style weights passed to `planAction`.

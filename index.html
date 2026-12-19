@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.1.0">
+<meta name="game-version" content="2.2.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -103,6 +103,27 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 #resultText{color:#b8c9df;font-size:14px;margin:0 0 6px}
 #resultStats{color:#8ea3c0;font-size:12px;margin:0 0 16px}
 
+
+
+/* ladder */
+#ladderBar{display:flex;align-items:flex-start;justify-content:space-between;position:relative;margin:4px 2px 0}
+#ladderBar::before{content:'';position:absolute;left:10%;right:10%;top:19px;height:3px;background:#1e3452;z-index:0}
+.node{position:relative;z-index:1;flex:1;min-height:0;padding:0;background:none;border:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:8.5px;letter-spacing:0;min-width:0;color:#6f87a8;font-weight:800}
+.node>span:last-child{max-width:100%;text-align:center;white-space:nowrap}
+.node .dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:950;background:#0b1527;border:2px solid #2a4a6d;color:#6f87a8;box-shadow:0 3px 10px #0008}
+.node.cleared .dot{background:linear-gradient(#e6b84c,#b98a22);border-color:#ffd77b;color:#2a1c00}
+.node.open .dot{background:linear-gradient(#1b7ac8,#125e9e);border-color:#7cc6ff;color:#fff;animation:pulse 1.6s ease-in-out infinite}
+.node.locked{opacity:.55}
+.node.sel .dot{box-shadow:0 0 0 3px #ffffff55,0 3px 10px #0008}
+.node.sel{color:#fff}
+.node.boss .dot{border-radius:12px;width:44px;height:44px;margin-top:-2px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #5cb8ff66}50%{box-shadow:0 0 0 7px #5cb8ff00}}
+#stageInfo{margin-top:12px;padding:12px;border-radius:12px;background:#0b1527;border:1px solid #1e3452;text-align:left}
+#stageInfo h3{margin:0;font-size:16px;letter-spacing:.04em}
+#stageInfo .th{font-size:10px;letter-spacing:.16em;color:#8dbfff;font-weight:900;margin:2px 0 6px}
+#stageInfo p{margin:0 0 6px;min-height:0;font-size:12.5px;color:#c6d5e9}
+#stageInfo .meta{font-size:11px;color:#8ea3c0;line-height:1.5}
+#stageInfo .meta b{color:#ffd77b}
 
 /* cards / deck / rewards */
 .ctile{display:flex;align-items:center;gap:11px;width:100%;min-height:62px;padding:9px 12px;text-align:left;border-radius:13px;background:linear-gradient(#10243f,#0b1a30);border:1.5px solid var(--rc,#2a4a6d);box-shadow:0 3px 12px #0006;font-weight:600;letter-spacing:0}
@@ -199,12 +220,21 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
     <div class="logo-kicker">TACTICAL DUEL</div>
     <div class="logo">CAPSULE<br>COLISEUM</div>
     <p class="tag">Command five capsules. Destroy the enemy Symbol.</p>
+    <div class="group"><label>MODE</label>
+      <div class="seg" id="segMode"><button data-v="skirmish">SKIRMISH</button><button data-v="ladder">COLISEUM LADDER</button></div></div>
+    <div id="skirmishOpts">
     <div class="group"><label>DIFFICULTY</label>
       <div class="seg" id="segDiff"><button data-v="easy">EASY</button><button data-v="normal">NORMAL</button><button data-v="hard">HARD</button></div>
       <p id="diffNote"></p></div>
     <div class="group"><label>BATTLEFIELD</label>
       <div class="seg" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button></div>
       <p id="mapNote"></p></div>
+    </div>
+    <div id="ladderOpts" class="hidden">
+      <div class="group"><label>COLISEUM LADDER — <span id="ladderCount"></span></label>
+        <div id="ladderBar"></div>
+        <div id="stageInfo"></div></div>
+    </div>
     <div class="group"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
@@ -221,11 +251,12 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
         <li><b>Elements:</b> Fire &gt; Wood &gt; Water &gt; Fire. Light and Dark hit each other hard.</li>
         <li><b>Lava</b> burns non-Fire units each turn. Only the Serpent crosses <b>water</b>. Golems heal in forests.</li>
         <li><b>Special moves:</b> every monster can also use a <b style="color:#d9b8ff">purple</b> move for 2 AP. Dragon flies in straight lines over anything, Knight leaps in an L, Serpent slides diagonally, Fiend skips diagonally over a block, Golem vaults 2 tiles.</li>
+        <li><b>Coliseum Ladder:</b> 5 stages, each with its own opponent and arena. Win to unlock the next and earn a better card reward. Replay any unlocked stage.</li>
         <li><b>Rewards:</b> after every match pick a card. Equip cards in your <b>Deck</b> to boost your team. Duplicates level a card up. Win more to unlock slots.</li>
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
-    <div id="ver">VERSION 2.1.0</div>
+    <div id="ver">VERSION 2.2.0</div>
   </div>
 </div>
 
@@ -236,6 +267,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
     <p id="resultStats"></p>
     <div id="reward" class="hidden"><h2 id="rewardTitle">CHOOSE A REWARD</h2><div id="rewardList" class="clist"></div><p id="rewardNote" class="note2"></p></div>
     <div class="stack" id="resultBtns">
+      <button id="btnNext" class="primary hidden">NEXT STAGE ▶</button>
       <button id="btnAgain" class="primary">PLAY AGAIN</button>
       <button id="btnToMenu">MENU</button>
     </div>

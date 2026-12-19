@@ -21,7 +21,7 @@ export function assertInvariants(state) {
       throw new Error(u.id + ' entered water illegally');
     }
   }
-  if (state.ap < 0 || state.ap > CONFIG.startingAP) throw new Error('ap out of range ' + state.ap);
+  if (state.ap < 0 || state.ap > Math.max(CONFIG.startingAP, ...Object.values(state.apBy || {}))) throw new Error('ap out of range ' + state.ap);
 }
 
 // Apply one planned action; returns false when the AI ends its turn.
@@ -39,11 +39,11 @@ export function applyAction(state, action, rng) {
   return true;
 }
 
-export function playAiTurn(state, team, level, rng) {
+export function playAiTurn(state, team, level, rng, style = null) {
   let guard = 0;
   while (!state.winner && state.turn === team) {
     if (guard++ > 60) throw new Error('AI never ended its turn');
-    const action = planAction(state, team, level, rng);
+    const action = planAction(state, team, level, rng, style);
     if (!applyAction(state, action, rng)) break;
     assertInvariants(state);
   }

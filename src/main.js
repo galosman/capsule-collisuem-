@@ -2,21 +2,22 @@
 import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
-  CONFIG, SIZE, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
+  CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack
 } from './rules.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted } from './audio.js';
-import { CARDS, RARITY, rewardChoices, randomDeck } from './cards.js';
+import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
+import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2';
-const settings = { difficulty: 'normal', map: 'classic', muted: false };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -266,7 +267,7 @@ function refreshUI() {
   $('turnBadge').textContent = mine ? 'YOUR TURN' : 'ENEMY TURN'; $('turnBadge').className = mine ? '' : 'enemy';
   $('turnNo').textContent = 'TURN ' + state.turnNumber; $('apNum').textContent = state.ap + ' AP';
   const dots = $('apDots'); dots.innerHTML = '';
-  for (let i = 0; i < CONFIG.startingAP; i++) { const d = document.createElement('i'); d.className = 'apdot' + (i < state.ap ? ' on' : ''); dots.appendChild(d); }
+  for (let i = 0, n = apMaxOf(state, state.turn); i < n; i++) { const d = document.createElement('i'); d.className = 'apdot' + (i < state.ap ? ' on' : ''); dots.appendChild(d); }
   const stuck = act && !hasUsefulAction(state);
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
   if (!confirmEnd) $('btnEnd').textContent = 'END TURN';
@@ -431,7 +432,7 @@ async function beginTurn(events, tk) {
     await runEnemyTurn(tk);
   } else {
     sfx.turn(); busy = false; ringId = null; refreshUI();
-    await banner('YOUR TURN', 'p', 'TURN ' + state.turnNumber + ' · 6 AP');
+    await banner('YOUR TURN', 'p', 'TURN ' + state.turnNumber + ' · ' + apMaxOf(state, 'player') + ' AP');
     refreshUI(); checkAutoEnd();
   }
 }
@@ -449,7 +450,7 @@ async function runEnemyTurn(tk) {
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
-    const a = planAction(state, 'enemy', settings.difficulty);
+    const a = planAction(state, 'enemy', match.ai, Math.random, match.style);
     if (a.type === 'end') break;
     if (a.type === 'move') {
       const u = U(a.unitId), ev = performMove(state, u, a.x, a.z);
@@ -478,6 +479,7 @@ async function runEnemyTurn(tk) {
 }
 
 let rewardGiven = false;
+let match = { mode: 'skirmish', stage: null, ai: 'normal', style: null };
 function cardTile(id, level, o = {}) {
   const c = CARDS[id], r = RARITY[c.rarity], el = document.createElement(o.tag || 'button');
   el.className = 'ctile' + (o.pick ? ' pick' : '') + (o.on ? ' on' : '') + (o.isNew ? ' new' : '');
@@ -489,18 +491,25 @@ function cardTile(id, level, o = {}) {
 function showReward(w) {
   const box = $('reward'), list = $('rewardList'), btns = $('resultBtns');
   list.innerHTML = ''; $('rewardNote').textContent = '';
-  if (w === 'draw' || rewardGiven) { box.classList.add('hidden'); btns.classList.remove('hidden'); return; }
+  if (w === 'draw' || rewardGiven) { box.classList.add('hidden'); btns.classList.remove('hidden'); return false; }
   rewardGiven = true;
-  const { slotUnlocked } = profile.recordResult(w === 'player');
-  const picks = rewardChoices(w === 'player' ? 3 : 2, Math.random, profile.collection);
-  $('rewardTitle').textContent = w === 'player' ? 'VICTORY REWARD — CHOOSE 1' : 'CONSOLATION CARD — CHOOSE 1';
-  if (!picks.length) { box.classList.add('hidden'); btns.classList.remove('hidden'); return; }
+  const ladder = match.mode === 'ladder' ? STAGES[match.stage] : null;
+  const won = w === 'player';
+  const firstClear = ladder && won ? profile.clearStage(match.stage) : false;
+  const { slotUnlocked } = profile.recordResult(won);
+  const rw = ladder && won ? ladder.reward : null;
+  const picks = rewardChoices(won ? 3 : 2, Math.random, profile.collection, rw ? { boost: rw.boost, guaranteeUncommon: rw.guaranteeUncommon } : {});
+  const offers = picks.map((id) => ({ id, levels: rw ? grantLevels(Math.random, rw.bonusLevelChance) : 1 }));
+  $('rewardTitle').textContent = ladder && won ? 'STAGE REWARD — CHOOSE 1' : won ? 'VICTORY REWARD — CHOOSE 1' : 'CONSOLATION CARD — CHOOSE 1';
+  if (!offers.length) { box.classList.add('hidden'); btns.classList.remove('hidden'); $('rewardNote').textContent = ''; return firstClear; }
   box.classList.remove('hidden'); btns.classList.add('hidden');
-  for (const id of picks) {
-    const have = profile.level(id), t = cardTile(id, have + 1, { pick: true });
-    if (have) t.querySelector('.nm').insertAdjacentHTML('beforeend', '<i style="color:#7be0a2"> · LEVEL UP</i>');
+  for (const { id, levels } of offers) {
+    const have = profile.level(id), after = Math.min(CARDS[id].max, have + levels), gain = after - have;
+    const t = cardTile(id, after, { pick: true });
+    const tag = have ? ' · LEVEL UP' + (gain > 1 ? ' +' + gain : '') : (after > 1 ? ' · NEW AT LV ' + after : '');
+    if (tag) t.querySelector('.nm').insertAdjacentHTML('beforeend', '<i style="color:#7be0a2">' + tag + '</i>');
     t.addEventListener('click', () => {
-      sfx.select(); const res = profile.addCard(id);
+      sfx.select(); const res = profile.addCard(id, levels);
       list.innerHTML = ''; list.appendChild(cardTile(id, res.level, { tag: 'div', isNew: true, on: true }));
       $('rewardTitle').textContent = res.isNew ? 'NEW CARD!' : 'CARD LEVELED UP!';
       $('rewardNote').textContent = (res.equipped ? 'Equipped in your deck.' : 'Added to your collection — your deck is full, swap it in from the Deck screen.') + (slotUnlocked ? ' New deck slot unlocked!' : '');
@@ -508,6 +517,7 @@ function showReward(w) {
     });
     list.appendChild(t);
   }
+  return firstClear;
 }
 function finishGame() {
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
@@ -516,11 +526,29 @@ function finishGame() {
     if (tk !== runToken) return;
     const res = $('result'); res.classList.remove('hidden', 'win', 'lose');
     const mine = livingUnits(state, 'player').length;
-    if (w === 'player') { res.classList.add('win'); $('resultTitle').textContent = 'VICTORY'; $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : 'The enemy Symbol has been destroyed. The coliseum is yours.'; sfx.win(); }
-    else if (w === 'enemy') { res.classList.add('lose'); $('resultTitle').textContent = 'DEFEAT'; $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.'; sfx.lose(); }
-    else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
-    showReward(w);
-    $('resultStats').textContent = 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + (settings.map === 'random' ? 'RANDOM MAP' : 'CLASSIC MAP');
+    const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
+    const firstClear = showReward(w);
+    const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
+    if (w === 'player') {
+      res.classList.add('win'); sfx.win();
+      if (stage) {
+        const last = nxt === null;
+        $('resultTitle').textContent = last ? 'LADDER CHAMPION' : 'STAGE CLEARED';
+        $('resultText').textContent = last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : '');
+      } else {
+        $('resultTitle').textContent = 'VICTORY';
+        $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
+      }
+    } else if (w === 'enemy') {
+      res.classList.add('lose'); sfx.lose();
+      $('resultTitle').textContent = 'DEFEAT';
+      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
+    } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
+    $('btnNext').classList.toggle('hidden', nxt === null);
+    $('btnAgain').textContent = stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
+    $('resultStats').textContent = stage
+      ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
+      : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + (settings.map === 'random' ? 'RANDOM MAP' : 'CLASSIC MAP');
   }, 1100);
 }
 
@@ -673,16 +701,38 @@ function paintDeck() {
 }
 $('btnDeck').addEventListener('click', () => { unlock(); sfx.select(); $('deck').classList.remove('hidden'); paintDeck(); });
 $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').classList.add('hidden'); paintMenu(); });
+function paintLadder() {
+  const bar = $('ladderBar'); bar.innerHTML = '';
+  const cl = profile.ladderCleared;
+  if (settings.stage > cl) settings.stage = cl;
+  STAGES.forEach((st, i) => {
+    const b = document.createElement('button');
+    const un = isUnlocked(cl, i), done = i < cl;
+    b.className = 'node ' + (done ? 'cleared' : un ? 'open' : 'locked') + (i === settings.stage ? ' sel' : '') + (i === STAGES.length - 1 ? ' boss' : '');
+    b.dataset.i = i; b.setAttribute('aria-label', 'Stage ' + st.id + ' ' + st.name + (done ? ' cleared' : un ? '' : ' locked'));
+    b.innerHTML = '<span class="dot">' + (done ? '✓' : un ? st.id : '🔒') + '</span><span>' + st.short.toUpperCase() + '</span>';
+    b.addEventListener('click', () => { if (!un) { sfx.error(); return; } settings.stage = i; saveSettings(); sfx.select(); paintMenu(); });
+    bar.appendChild(b);
+  });
+  $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED';
+  const st = STAGES[settings.stage], r = st.reward;
+  $('stageInfo').innerHTML = '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
+}
 function paintMenu() {
   paintDeckSummary();
+  const lad = settings.mode === 'ladder';
+  for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
+  $('skirmishOpts').classList.toggle('hidden', lad); $('ladderOpts').classList.toggle('hidden', !lad);
+  if (lad) paintLadder();
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
   $('diffNote').textContent = NOTES[settings.difficulty];
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
-  $('btnStart').textContent = inGame ? 'RESUME' : 'START DUEL';
+  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame);
 }
+$('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segMap').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.map = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 function openMenu() { menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
@@ -690,23 +740,36 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
-  const enemyCards = randomDeck(nEnemy, Math.random);
-  state = createState({ map: settings.map, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards } });
+  const ladder = settings.mode === 'ladder';
+  const stageIdx = Math.max(0, Math.min(STAGES.length - 1, profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
+  const stage = ladder ? STAGES[stageIdx] : null;
+  let enemyCards, opts;
+  if (ladder) {
+    match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
+    enemyCards = stage.cards;
+    opts = { mapRows: stage.map, apBy: apFor(stage), symbolHpMult: symbolHpMult(stage) };
+  } else {
+    match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
+    const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
+    enemyCards = randomDeck(nEnemy, Math.random);
+    opts = { map: settings.map };
+  }
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards } });
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
-  logLine('Duel begins. Protect your Symbol.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your Symbol.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   refreshUI();
   const tk = runToken;
-  banner('YOUR TURN', 'p', 'DESTROY THE ENEMY SYMBOL').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL').then(() => { if (tk === runToken) checkAutoEnd(); });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else newGame(); });
 $('btnRestart').addEventListener('click', newGame);
 $('btnAgain').addEventListener('click', newGame);
+$('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && isUnlocked(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } newGame(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
 
 /* ------------------------------ main loop ------------------------------ */
@@ -756,7 +819,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   version: VERSION,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
-  settings,
+  settings, profile, get match() { return match; },
   get selected() { return sel; },
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);

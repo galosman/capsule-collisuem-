@@ -81,6 +81,10 @@ function dangerAt(state, ctx, unit, x, z) {
   return dmg;
 }
 
+// Per-unit-type personality for ladder opponents: {atk, aggression, danger, lava, forest, water, healForest}.
+const NO_STYLE = {};
+const styleOf = (prof, unit) => (prof.style && prof.style[unit.type]) || NO_STYLE;
+
 function attackScore(state, ctx, prof, attacker, at, target) {
   const p = previewDamage(state, attacker, target, { attackerAt: at });
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
@@ -99,6 +103,8 @@ function attackScore(state, ctx, prof, attacker, at, target) {
     s -= cp.normal * 0.25 * prof.counterCare;
     if (cp.normal >= attacker.hp) s -= 15 * prof.counterCare;
   }
+  const st = styleOf(prof, attacker);
+  if (st.atk && s > 0) s *= st.atk;           // themed opponents favour certain units' attacks
   return s;
 }
 
@@ -106,14 +112,18 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   const c = cfgOf(unit);
   let v = 0;
   const t = terrainAt(state, x, z);
-  if (t === 'Lava') v += c.element === 'Fire' ? 1.5 : -7;
-  if (t === 'Forest') v += c.element === 'Wood' ? 2.5 : -0.8;
-  if (t === 'Water' && c.element === 'Water') v += 1.2;
-  v -= dangerAt(state, ctx, unit, x, z) * prof.danger * 0.1;
+  const st = styleOf(prof, unit);
+  if (t === 'Lava') v += c.element === 'Fire' ? 1.5 + (st.lava || 0) : -7;
+  if (t === 'Forest') {
+    v += c.element === 'Wood' ? 2.5 + (st.forest || 0) : -0.8;
+    if (st.healForest && unit.hp < unit.maxHp * 0.9) v += st.healForest * (1 - unit.hp / unit.maxHp);   // wounded units fall back to heal
+  }
+  if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
+  v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
   if (c.isSymbol) return v;
   // press toward the enemy Symbol (ranged units are happy a tile short)
   const d = ctx.distTo(unit, x, z);
-  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * ctx.urgency;
+  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * ctx.urgency;
   // value of the best attack available from here, if AP remains
   if (apAfter >= CONFIG.attackCost) {
     let best = 0;
@@ -156,8 +166,8 @@ function greedyAction(state, team, prof, rng) {
   return best || { type: 'end' };
 }
 
-export function planAction(state, team, level = 'normal', rng = Math.random) {
+export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   if (state.winner || state.turn !== team || state.ap <= 0) return { type: 'end' };
-  const prof = DIFFICULTY[level] || DIFFICULTY.normal;
+  const prof = { ...(DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }

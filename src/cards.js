@@ -39,16 +39,33 @@ export function modFor(cards, type) {
 export const isEmptyMod = (m) => !m.hpPct && !m.atk && !m.def && !m.crit && !m.counter && !m.forestHeal && !m.move && m.specialCost === null;
 
 // n distinct card offers, weighted by rarity, skipping cards already at max level.
-export function rewardChoices(n, rng, collection) {
+// opts.boost {uncommon, rare}: multiplies those rarities' weights (ladder stages). opts.guaranteeUncommon:
+// at least one offer is uncommon or better whenever the pool has one.
+export function rewardChoices(n, rng, collection, opts = {}) {
   const pool = CARD_IDS.filter((id) => (collection[id] || 0) < CARDS[id].max);
+  const boost = opts.boost || {};
+  const weight = (id) => RARITY[CARDS[id].rarity].weight * (boost[CARDS[id].rarity] || 1);
+  const draw = (from) => {
+    const total = from.reduce((t, id) => t + weight(id), 0);
+    let r = rng() * total, pick = from[from.length - 1];
+    for (const id of from) { r -= weight(id); if (r <= 0) { pick = id; break; } }
+    pool.splice(pool.indexOf(pick), 1);
+    return pick;
+  };
   const out = [];
-  while (out.length < n && pool.length) {
-    const total = pool.reduce((t, id) => t + RARITY[CARDS[id].rarity].weight, 0);
-    let r = rng() * total, pick = pool[pool.length - 1];
-    for (const id of pool) { r -= RARITY[CARDS[id].rarity].weight; if (r <= 0) { pick = id; break; } }
-    out.push(pick); pool.splice(pool.indexOf(pick), 1);
+  if (opts.guaranteeUncommon && n > 0) {
+    const good = pool.filter((id) => CARDS[id].rarity !== 'common');
+    if (good.length) out.push(draw(good));
   }
+  while (out.length < n && pool.length) out.push(draw(pool));
+  // shuffle so the guaranteed card is not always first
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
+}
+
+// How many levels a picked reward grants: always 1, with a chance of +1 and a smaller chance of a further +1.
+export function grantLevels(rng, bonusChance = 0) {
+  return 1 + (rng() < bonusChance ? 1 : 0) + (rng() < bonusChance * 0.4 ? 1 : 0);
 }
 
 // Random cards for the Hard AI, scaled to the player's deck size.
