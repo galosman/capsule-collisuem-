@@ -59,7 +59,7 @@ await shot('cine');
 ok(await waitFor(async () => (await info()).phase === 'splash', 5000), 'splash card follows the cinematic');
 await page.waitForTimeout(450);
 const txt = await page.textContent('#ufOv .card');
-ok(txt.includes('ULTIMATE FINISH') && !txt.includes('anything for my world'), 'ULTIMATE FINISH banner (quote is lettered into Cleo\'s art, not printed twice)');
+ok(txt.includes('ULTIMATE FINISH') && await ev(() => !!document.querySelector('#ufOv .card q.noq')), 'ULTIMATE FINISH banner (Cleo\'s lettered quote only printed where portrait crops it)');
 ok((await info()).last.art === true && await ev(() => /cleo_finish\.jpg/.test(document.querySelector('#ufOv .frame img').src)), 'Cleo splash art used');
 await shot('splash');
 ok(await waitFor(idle, 5000), 'finish ends by itself, battle resumes');

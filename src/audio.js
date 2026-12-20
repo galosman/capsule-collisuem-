@@ -102,3 +102,112 @@ export function playClip(url, vol = 1) {
   })();
   return () => { stopped = true; try { if (src) src.stop(); } catch (e) { /* already stopped */ } };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// v2.37.3 cinematic sound kit for the Ultimate Finish (Justin: the first finish sounds were weak). Everything runs
+// through one bus: a compressor (loud, punchy) + a generated convolution reverb (big hall tail). Each cue first
+// looks for a real recording in assets/audio/sfx/{name}.mp3 (drop a file in, no code change) and otherwise plays
+// the layered synth version below.
+let bus = null;
+function cineBus() {
+  if (!ctx) return null;
+  if (bus && bus.ctx === ctx) return bus;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
+  const out = ctx.createGain(); out.gain.value = 1.15; comp.connect(out).connect(ctx.destination);
+  const dry = ctx.createGain(); dry.connect(comp);
+  const verb = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.55; verb.connect(wet).connect(comp);
+  bus = { ctx, dry, verb };
+  return bus;
+}
+// one voice: source -> (filter) -> gain envelope -> dry + reverb send
+function voice(src, { at = 0, dur = 1, vol = 0.3, attack = 0.01, send = 0.5, filter = null } = {}) {
+  const b = cineBus(); if (!b) return;
+  const t = ctx.currentTime + at, g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node = src; if (filter) { node.connect(filter); node = filter; }
+  node.connect(g); g.connect(b.dry); if (send > 0) { const sg = ctx.createGain(); sg.gain.value = send; g.connect(sg).connect(b.verb); }
+  src.start(t); src.stop(t + dur + 0.05);
+  return { t, g };
+}
+function noiseSrc(dur) {
+  const n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = ctx.createBufferSource(); s.buffer = buf; return s;
+}
+function osc(type, f0, f1, at, dur) { const o = ctx.createOscillator(); o.type = type; const t = ctx.currentTime + at; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); return o; }
+const distCurve = (() => { let c = null; return () => { if (c) return c; c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 3.2); } return c; }; })();
+const SYNTH = {
+  // rising tension: noise swept up through a band-pass + a climbing detuned saw pair
+  riser(d = 1.3) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3; const t = ctx.currentTime;
+    bp.frequency.setValueAtTime(250, t); bp.frequency.exponentialRampToValueAtTime(7000, t + d);
+    const v = voice(noiseSrc(d + 0.1), { dur: d, vol: 0.28, attack: d * 0.9, send: 0.6, filter: bp });
+    for (const det of [0, 7]) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(400, t); lp.frequency.exponentialRampToValueAtTime(4000, t + d);
+      const o = osc('sawtooth', 110 + det, 440 + det * 2, 0, d); voice(o, { dur: d, vol: 0.07, attack: d * 0.85, send: 0.5, filter: lp }); }
+    return v;
+  },
+  // the cinema "braam": detuned low brass through distortion, filter opening then closing, long tail
+  braam(at = 0, root = 49) {
+    const t = ctx.currentTime + at;
+    for (const [f, v] of [[root, 0.16], [root * 1.004, 0.14], [root * 1.5, 0.1], [root * 2.003, 0.07], [root / 2, 0.16]]) {
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
+      lp.frequency.setValueAtTime(140, t); lp.frequency.exponentialRampToValueAtTime(1900, t + 0.12); lp.frequency.exponentialRampToValueAtTime(260, t + 2.2);
+      const sh = ctx.createWaveShaper(); sh.curve = distCurve(); lp.connect(sh);
+      const o = osc('sawtooth', f, f * 0.985, at, 2.4);
+      const b = cineBus(), g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      o.connect(lp); sh.connect(g); g.connect(b.dry); const sg = ctx.createGain(); sg.gain.value = 0.45; g.connect(sg).connect(b.verb);
+      o.start(t); o.stop(t + 2.5);
+    }
+  },
+  // the hit: sub drop + body thump + crunchy noise burst + metallic ring
+  impact(at = 0) {
+    voice(osc('sine', 140, 32, at, 1.3), { at, dur: 1.4, vol: 0.9, attack: 0.004, send: 0.15 });
+    voice(osc('triangle', 90, 40, at, 0.5), { at, dur: 0.55, vol: 0.45, attack: 0.002, send: 0.2 });
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    voice(noiseSrc(0.9), { at, dur: 0.8, vol: 0.55, attack: 0.002, send: 0.7, filter: lp });
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+    voice(noiseSrc(0.3), { at, dur: 0.18, vol: 0.3, attack: 0.001, send: 0.4, filter: hp });
+    for (const f of [523, 784, 1046]) voice(osc('sine', f, f * 0.98, at, 1.6), { at, dur: 1.6, vol: 0.04, attack: 0.005, send: 0.8 });
+  },
+  // camera whoosh
+  whoosh(at = 0, d = 0.5) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; const t = ctx.currentTime + at;
+    bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(3200, t + d * 0.6); bp.frequency.exponentialRampToValueAtTime(700, t + d);
+    voice(noiseSrc(d + 0.1), { at, dur: d, vol: 0.35, attack: d * 0.45, send: 0.35, filter: bp });
+  },
+  // splash card: impact + braam + a bright choir-ish chord
+  stinger(at = 0) {
+    SYNTH.impact(at); SYNTH.braam(at + 0.02, 55);
+    for (const f of [440, 554, 659, 880]) { const o = osc('sawtooth', f, f, at, 1.9), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
+      voice(o, { at: at + 0.05, dur: 1.9, vol: 0.025, attack: 0.25, send: 0.9, filter: lp }); }
+  },
+  // glass shatter: high noise crack + scattered bell partials
+  glass(at = 0) {
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200;
+    voice(noiseSrc(0.6), { at, dur: 0.5, vol: 0.4, attack: 0.001, send: 0.6, filter: hp });
+    for (let i = 0; i < 9; i++) { const f = 2200 + Math.random() * 4200, a = at + Math.random() * 0.22; voice(osc('sine', f, f, a, 0.4), { at: a, dur: 0.25 + Math.random() * 0.3, vol: 0.05, attack: 0.001, send: 0.7 }); }
+  }
+};
+const fileClips = new Map();   // name -> AudioBuffer | null (no file) | Promise (loading)
+function loadSfxFile(name) {
+  if (!ctx || fileClips.has(name)) return;
+  const p = (async () => {
+    try { const r = await fetch('assets/audio/sfx/' + name + '.mp3'); if (!r.ok) return null; const data = await r.arrayBuffer();
+      return await new Promise((ok, bad) => { const q = ctx.decodeAudioData(data, ok, bad); if (q && q.catch) q.catch(bad); }); } catch (e) { return null; }
+  })();
+  fileClips.set(name, p); p.then((b) => fileClips.set(name, b || null));
+}
+export const CINE_CUES = ['riser', 'whoosh', 'impact', 'braam', 'stinger', 'glass'];
+export function preloadCine() { for (const n of CINE_CUES) loadSfxFile(n); }
+export const cine = {};
+for (const name of CINE_CUES) cine[name] = (...args) => {
+  if (!ctx || muted) return;
+  try {
+    const f = fileClips.get(name);
+    if (f && !(f instanceof Promise)) { const b = cineBus(), s = ctx.createBufferSource(); s.buffer = f; s.connect(b.dry); s.start(ctx.currentTime + (args[0] && name !== 'riser' ? args[0] : 0)); return; }
+    SYNTH[name](...args);
+  } catch (e) { /* sound is optional */ }
+};

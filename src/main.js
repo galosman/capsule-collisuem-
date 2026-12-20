@@ -18,7 +18,7 @@ import { portraitURL as rivalPortraitURL } from './rivalSprites.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
-import { sfx, unlock, setMuted, isMuted, audioState, playClip } from './audio.js';
+import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
@@ -35,7 +35,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.37.2';
+const VERSION = '2.37.3';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1020,6 +1020,7 @@ function noteTurn() {
 }
 function armFinish(team, src) {
   const foe = team === 'player' ? 'enemy' : 'player', b = turnBase && turnBase.st === state && turnBase.key === turnKey() ? turnBase : null;
+  preloadCine();
   finishArm[team] = { st: state, key: turnKey(), hp: b ? b.hp[team] : foeHp(team), foes: b ? b.mons[foe] : monCount(foe), light: false, ...src };
   if (uf) { const L = leaderOf(team), mu = src.unitId && U(src.unitId); uf.prefetch([mu ? mu.type : L && (L.rival ? L.rival.id : L.cmd)]); }
 }
@@ -1061,8 +1062,8 @@ function cinematic(cp, tp, color, tv, light = false) {
     const d = new THREE.Vector3(tp.x - cp.x, 0, tp.z - cp.z); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize();
     cine.dir = d; cine.base = Math.atan2(d.x, d.z);
     if (light) cine.hits = 1;   // the light tier starts straight on the target shot
+    if (light) cineSfx.whoosh(0, 0.35); else { cineSfx.whoosh(0, 0.6); cineSfx.riser(1.3); }
     const me = cine; setTimeout(() => { if (cine === me) stopCine(); }, (me.dur - me.t) * 1000 + 1500);   // never hangs (e.g. WebGL context lost)
-    sfx.swoosh();
   });
 }
 function stopCine() {
@@ -1075,28 +1076,38 @@ function stopCine() {
 function updateCine(rdt) {
   const c = cine; c.t += rdt;
   const t = c.t, cp = c.cp, tp = c.tp, col = c.color;
-  if (t < 1.1) {   // shot 1: low-angle swoop around the caster, pushing in
-    const k = ease.inOut(t / 1.1), ang = c.base + 1.0 - 1.25 * k, R = 7.2 - 2.2 * k;
-    camera.position.set(cp.x + Math.sin(ang) * R, cp.y + 0.3 + 0.3 * k, cp.z + Math.cos(ang) * R);
-    camera.lookAt(cp.x, cp.y + 1.9 + 0.2 * k, cp.z); camera.fov = 56 - 12 * k; camera.updateProjectionMatrix();
+  // v2.37.3 (Justin: the first version looked bad): medium, slightly high framing instead of a lens-on-the-floor
+  // close-up (the toy-like pieces fall apart up close), a light-pillar strike that reads at a glance, and a
+  // camera that never dips below the board.
+  if (t < 1.1) {   // shot 1: slow orbit around the caster, pushing in as power gathers
+    const k = ease.inOut(t / 1.1), ang = c.base + 0.95 - 1.35 * k, R = 6.6 - 2.0 * k;
+    camera.position.set(cp.x + Math.sin(ang) * R, cp.y + 2.5 - 0.9 * k, cp.z + Math.cos(ang) * R);
+    camera.lookAt(cp.x, cp.y + 1.15, cp.z); camera.fov = 48 - 8 * k; camera.updateProjectionMatrix();
     c.scale = 1;
-    if (c.hits === 0 && t > 0.75) { c.hits = 1; sfx.windup(); fx.flash(up(cp, 1.2), col, { size: 4 }); fx.burst(up(cp, 1.0), col, { count: 40, speed: 3.4, size: 0.28 }); fx.ring(cp, col, { max: 2.8, life: 0.6 }); }
-  } else {         // shot 2: hard cut to the target tile, slow motion, eruption + shake
-    const k = Math.min(1, (t - 1.1) / (c.dur - 1.1)), side = new THREE.Vector3(c.dir.z, 0, -c.dir.x);
-    const back = 4.6 - 1.2 * k;
-    camera.position.set(tp.x + c.dir.x * back + side.x * 1.5, tp.y + 0.55 + 0.9 * k, tp.z + c.dir.z * back + side.z * 1.5);
-    camera.lookAt(tp.x, tp.y + 0.8, tp.z); camera.fov = 46 - 6 * k; camera.updateProjectionMatrix();
-    c.scale = t > 1.35 && t < 2.3 ? 0.3 : 1;   // time dilation around the impact
-    if (c.hits === 1 && t > 1.35) {
-      c.hits = c.light ? 3 : 2; sfx.crit(); sfx.hit();
-      fx.flash(up(tp, 0.8), 0xffffff, { size: 5 }); fx.flash(up(tp, 0.6), col, { size: 6 });
-      fx.burst(up(tp, 0.4), col, { count: 90, speed: 4.6, size: 0.34, life: 1.1 });
-      for (let i = 0; i < 4; i++) fx.burst(up(tp, 0.4 + i * 0.7), i % 2 ? 0xffffff : col, { count: 18, speed: 1.6, size: 0.3, life: 0.9 });
-      fx.ring(tp, col, { max: 3.4, life: 0.8 }); fx.ring(tp, 0xffffff, { max: 2.0, life: 0.5 });
-      fx.kick(c.light ? 0.55 : 0.9); if (c.tv) flashUnit(c.tv);
+    if (c.hits === 0) { c.hits = 0.5; fx.ring(cp, col, { max: 2.2, life: 1.0 }); fx.burst(up(cp, 0.3), col, { count: 26, speed: 1.2, size: 0.22, life: 1.2 }); }
+    if (c.hits === 0.5 && t > 0.7) { c.hits = 1; sfx.windup(); fx.flash(up(cp, 1.3), col, { size: 3 }); fx.burst(up(cp, 1.2), col, { count: 46, speed: 3.6, size: 0.26 }); fx.ring(cp, col, { max: 3.2, life: 0.6 }); }
+  } else {         // shot 2: cut to a raised 3/4 view of the target, slow motion, the strike lands
+    const k = Math.min(1, (t - 1.1) / (c.dur - 1.1)), e = ease.out(k), side = new THREE.Vector3(c.dir.z, 0, -c.dir.x);
+    const back = 7.2 - 2.0 * e;
+    camera.position.set(tp.x + c.dir.x * back + side.x * 2.2, tp.y + 4.6 - 1.2 * e, tp.z + c.dir.z * back + side.z * 2.2);
+    camera.lookAt(tp.x, tp.y + 0.6, tp.z); camera.fov = 44 - 6 * e; camera.updateProjectionMatrix();
+    c.scale = t > 1.3 && t < 2.25 ? 0.3 : 1;   // time dilation around the impact
+    if (c.hits === 1 && t > 1.22) {            // the pillar comes down from the sky
+      c.hits = 1.5; beam(up(tp, 11), up(tp, 0.1), col, c.light ? 0.26 : 0.38);
     }
-    if (c.hits === 2 && t > 1.75) { c.hits = 3; fx.ring(tp, col, { max: 4.4, life: 0.9 }); fx.burst(up(tp, 0.2), col, { count: 50, speed: 3.2, size: 0.3, life: 1.0 }); fx.kick(0.6); }
+    if (c.hits === 1.5 && t > 1.32) {
+      c.hits = c.light ? 3 : 2;
+      cineSfx.impact(); if (!c.light) cineSfx.braam(0.02);
+      fx.flash(up(tp, 0.7), col, { size: c.light ? 2.2 : 3 });
+      fx.burst(up(tp, 0.4), col, { count: c.light ? 50 : 80, speed: 4.2, size: 0.3, life: 1.1 });
+      for (let i = 0; i < (c.light ? 2 : 5); i++) fx.burst(up(tp, 0.3 + i * 0.8), i % 2 ? 0xfff4d0 : col, { count: 14, speed: 1.3, size: 0.28, life: 1.0 });
+      fx.ring(tp, col, { max: 3.0, life: 0.8 }); fx.ring(tp, 0xfff4d0, { max: 1.8, life: 0.5 });
+      fx.kick(c.light ? 0.45 : 0.75); if (c.tv) flashUnit(c.tv);
+    }
+    if (c.hits === 2 && t > 1.7) { c.hits = 3; fx.ring(tp, col, { max: 4.6, life: 0.9 }); fx.burst(up(tp, 0.2), col, { count: 44, speed: 3.0, size: 0.28, life: 1.0 }); fx.kick(0.5); }
   }
+  // never below the board surface
+  const floor = (board ? world(0, 0).y : 0) + 1.0; if (camera.position.y < floor) camera.position.y = floor;
   if (t >= c.dur) stopCine();
 }
 
@@ -2058,7 +2069,7 @@ $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
-uf = initUltFinish({ sfx, playClip, isMuted });
+uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 ui2 = initPolish({ settings, saveSettings, sfx, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
@@ -2547,7 +2558,7 @@ function frame() {
   const hidCine = [];
   if (cine) for (const v of views.values()) {   // HP bars off, and pieces right in front of the lens step aside
     if (v.hp.sprite.visible) { v.hp.sprite.visible = false; hidHp.push(v); }
-    if (v.root.visible && v !== cine.tv && v.root.position.distanceToSquared(cine.cp) > 0.05 && v.root.position.distanceToSquared(camera.position) < 7.5) { v.root.visible = false; hidCine.push(v); }
+    if (v.root.visible && v !== cine.tv && v.root.position.distanceToSquared(cine.cp) > 0.05 && v.root.position.distanceToSquared(camera.position) < 9) { v.root.visible = false; hidCine.push(v); }
   }
   else if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
   renderer.render(scene, camera);
@@ -2656,7 +2667,7 @@ function buildGallery() {
 async function galPlay(list, tier) {
   if (galBusy || started || !uf) return;
   galBusy = true;
-  const gal = $('ufGal'); gal.classList.add('hidden'); $('menu').classList.add('hidden');
+  const gal = $('ufGal'); gal.classList.add('hidden'); $('menu').classList.add('hidden'); document.body.classList.add('ufOn'); preloadCine();
   const juice = settings.juice; settings.juice = true;
   try {
     for (const [kind, id] of list) {
@@ -2670,11 +2681,11 @@ async function galPlay(list, tier) {
       const tgt = foes.sort((p, q) => chebyshev(p, caster) - chebyshev(q, caster))[0];
       const a = kind === 'mult' ? { kind: 'mult', unitId: caster.id } : { kind: 'cmd' };
       lastFinish = { team: 'player', tier, preview: id };
-      await playFinish('player', a, views.get(tgt.id), tier);
+      await playFinish('player', a, views.get(tgt.id), tier); document.body.classList.add('ufOn');
       await sleep(250);
     }
   } finally {
-    settings.juice = juice; galBusy = false;
+    settings.juice = juice; galBusy = false; document.body.classList.remove('ufOn');
     idleKey = null; state = idleState(); buildWorld(); fitCamera(false);
     openMenu(); gal.classList.remove('hidden');
   }

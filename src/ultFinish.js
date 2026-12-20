@@ -35,6 +35,12 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 #ufOv .bar.t{top:0;transform:translateY(-100%)}
 #ufOv .bar.b{bottom:0;transform:translateY(100%)}
 #ufOv.cine .bar{transform:none}
+#ufOv .vig{position:absolute;inset:0;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,transparent 38%,#000b 100%);pointer-events:none}
+#ufOv .spd{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,#ffffff00 0deg 3.2deg,#ffffff2e 3.4deg 3.7deg,#ffffff00 3.9deg 7deg);-webkit-mask:radial-gradient(circle,transparent 16%,#000 42%);mask:radial-gradient(circle,transparent 16%,#000 42%);animation:ufSpin 1.6s linear infinite}
+#ufOv.cine .vig{opacity:1}
+#ufOv.cine .spd{opacity:.55;transition:opacity .4s .9s}
+@keyframes ufSpin{to{transform:rotate(7deg)}}
 #ufOv video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:none;z-index:2}
 #ufOv.vid video{display:block}
 #ufOv .card{position:absolute;inset:0;display:none;z-index:3}
@@ -46,9 +52,13 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 #ufOv.out .half.b{visibility:visible;transform:translate(14%,12%) rotate(5deg);opacity:0}
 #ufOv .blur{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(14px) brightness(.45) saturate(1.3)}
 #ufOv .frame{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);height:min(56.25vw,100vh);transform:translate(-50%,-50%);overflow:hidden;box-shadow:0 0 0 2px #fff4,0 0 40px #000}
-#ufOv .frame.sq{width:min(92vw,62vh);height:min(92vw,62vh)}
-@media (orientation:landscape){#ufOv .ban.hi{top:22%}}
-@media (orientation:portrait){#ufOv .frame{top:40%}#ufOv .ban{top:74%}}
+#ufOv .half .frame.sq{width:min(92vw,62vh);height:min(92vw,62vh)}
+@media (orientation:landscape){#ufOv .half .ban.hi{top:15%}#ufOv .ban.hi b{font-size:clamp(28px,min(8.5vw,14vh),84px)}}
+@media (orientation:portrait){#ufOv .frame{top:38%}#ufOv .half .ban{top:79%}
+  #ufOv .frame.art{width:100vw;height:68vh;top:34%;box-shadow:none;-webkit-mask:linear-gradient(#000 74%,transparent 89%);mask:linear-gradient(#000 74%,transparent 89%)}
+  #ufOv .frame.art img{object-position:46% 40%}
+  #ufOv .ban.hi .noq{display:block}}
+#ufOv .ban .noq{display:none}
 #ufOv .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.18) saturate(1.2);animation:ufZoom 2.2s ease-out forwards}
 #ufOv .frame img.fit{object-fit:contain;filter:contrast(1.15) saturate(1.2) drop-shadow(0 0 30px var(--uc))}
 #ufOv .frame img.px{image-rendering:pixelated}
@@ -80,10 +90,10 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function initUltFinish({ sfx, playClip, isMuted, base = 'assets/' }) {
+export function initUltFinish({ sfx, cineSfx, playClip, isMuted, base = 'assets/' }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ov = document.createElement('div'); ov.id = 'ufOv'; ov.setAttribute('aria-hidden', 'true');
-  ov.innerHTML = '<div class="bar t"></div><div class="bar b"></div><div class="card"></div><div class="flash"></div><div class="skip">PRESS A / TAP TO SKIP</div>';
+  ov.innerHTML = '<div class="vig"></div><div class="spd"></div><div class="bar t"></div><div class="bar b"></div><div class="card"></div><div class="flash"></div><div class="skip">PRESS A / TAP TO SKIP</div>';
   const vid = document.createElement('video');
   vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', ''); vid.playsInline = true;
   vid.preload = 'metadata'; vid.controls = false; vid.disablePictureInPicture = true; vid.setAttribute('disablepictureinpicture', '');
@@ -161,11 +171,11 @@ export function initUltFinish({ sfx, playClip, isMuted, base = 'assets/' }) {
 
   // --- splash card ---
   function paintCard({ art, portrait, pixel, quote, name, kind, id }) {
-    if (art && ART_HAS_CAPTION.has(id)) quote = '';
+    const lettered = art && ART_HAS_CAPTION.has(id);   // the art carries the line; portrait crops it, so print it there
     const pic = art || portrait;
     const img = pic ? '<img class="' + (art ? '' : 'fit') + (pixel && !art ? ' px' : '') + '" alt="" src="' + esc(pic) + '">' : '';
-    const half = (k) => '<div class="half ' + k + '">' + (pic ? '<img class="blur" alt="" src="' + esc(pic) + '">' : '') + '<div class="frame' + (art ? '' : ' sq') + '">' + img + '</div>' +
-      '<div class="ban' + (art ? ' hi' : '') + '"><div class="stripe"></div><b>ULTIMATE FINISH</b>' + (quote ? '<q>' + esc(quote) + '</q>' : '') + '<small>' + esc(name.toUpperCase()) + (kind ? ' · ' + esc(kind) : '') + '</small></div></div>';
+    const half = (k) => '<div class="half ' + k + '">' + (pic ? '<img class="blur" alt="" src="' + esc(pic) + '">' : '') + '<div class="frame' + (art ? ' art' : ' sq') + '">' + img + '</div>' +
+      '<div class="ban' + (art ? ' hi' : '') + '"><div class="stripe"></div><b>ULTIMATE FINISH</b>' + (quote ? '<q' + (lettered ? ' class="noq"' : '') + '>' + esc(quote) + '</q>' : '') + '<small>' + esc(name.toUpperCase()) + (kind ? ' · ' + esc(kind) : '') + '</small></div></div>';
     card.innerHTML = half('a') + half('b');
   }
 
@@ -203,9 +213,9 @@ export function initUltFinish({ sfx, playClip, isMuted, base = 'assets/' }) {
         if (!full) ov.classList.add('lite');
         rec.art = !!art;
         paintCard({ art, portrait: opts.portrait && opts.portrait.src, pixel: opts.portrait && opts.portrait.pixel, quote: opts.quote || DEFAULT_QUOTE, name: opts.name || '', kind: opts.kind || '', id: opts.id });
-        info.phase = 'splash'; ov.classList.add('splash', 'boom'); if (full) sfx.finishDrop(); else sfx.ultDrop();
+        info.phase = 'splash'; ov.classList.add('splash', 'boom'); if (full) cineSfx.stinger(); else cineSfx.impact();
         await Promise.race([wait(full ? 1800 : 1100), skipP]);
-        if (!skipped()) { info.phase = 'shatter'; sfx.shatter(); ov.classList.add('out'); await wait(380); }
+        if (!skipped()) { info.phase = 'shatter'; cineSfx.glass(); ov.classList.add('out'); await wait(380); }
       }
     } catch (e) { /* fall through to cleanup: the battle must go on */ }
     stopVoice(); stopVideo(); if (stopCine) stopCine();
