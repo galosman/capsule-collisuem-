@@ -9,7 +9,8 @@ import {
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam
 } from './rules.js';
-import { COMMANDERS, COMMANDER_IDS, LADDER_COMMANDERS, ultCharge } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge } from './commanders.js';
+import { rivalById, rivalSetup } from './ladderRivals.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -22,9 +23,9 @@ import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
-import { setRivalImgFallback, rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
+import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.18.0';
+const VERSION = '2.19.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -201,11 +202,11 @@ function posAt(type, x, z) {
 }
 const uPos = (u) => posAt(u.type, u.x, u.z);
 function createView(u) {
-  const root = createModel(u.type, u.team, u.cmd || null);
+  const root = createModel(u.type, u.team, u.cmd || null, u.rival || null);
   const hp = makeHpBar(u.team, elemColor(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
-  if (u.cmd) { v.cmd = u.cmd; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = 2.05; }
+  if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival ? 3.2 : 2.05; }   // a rival billboard looks taller from above
   if (v.giant) { hp.sprite.position.y = 2.35; hp.sprite.scale.set(1.5, 0.26, 1); }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
@@ -474,7 +475,7 @@ function refreshUI() {
   if (cu) cu.sync();
   if (state.cmd && started) for (const t of ['player', 'enemy']) if (state.cmd[t] && ultReady(state, t) && !ultAnnounced[t]) {
     ultAnnounced[t] = true;
-    logLine(t === 'player' ? '★ ' + COMMANDERS[state.cmd.player].ult.name + ' is ready — tap the gold ULT button.' : '⚠ Enemy ' + COMMANDERS[state.cmd.enemy].name + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
+    logLine(t === 'player' ? '★ ' + leaderOf('player').ult + ' is ready — tap the gold ULT button.' : '⚠ Enemy ' + leaderOf('enemy').name + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
   }
   if (pf) pf.syncChip(started && !menuOpen && match && match.mode === 'ladder' && !state.winner ? match.stage : -1);
 
@@ -607,23 +608,25 @@ async function playerUlt(target) {
   busy = false; refreshUI(); checkAutoEnd();
 }
 async function playUlt(ev) {
-  const c = COMMANDERS[ev.cmd], col = c.colors.glow, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
-  const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player';
-  logLine('<b>' + c.name + '</b> unleashes <b>' + ev.name + '</b>!', mine ? 'p' : 'e');
+  const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
+  const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
+  logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
   if (sv) { sv.flashT = 0.5; focusGoal.set(sp.x * 0.5, 0, sp.z * 0.5); }
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
-  banner(ev.name.toUpperCase(), mine ? 'p' : 'e', c.name.toUpperCase() + ' · ULTIMATE');
+  banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
   await sleep(700);
   if (ev.id === 'sands') {
-    for (let x = 0; x < SIZE; x++) { const p = world(x, ev.z); fx.burst(up(p, 0.2), x % 2 ? 0xff7a1a : 0xffc04a, { count: 14, speed: 2.4, size: 0.24, life: 0.8 }); fx.ring(p, 0xff6a20, { max: 1.1, life: 0.5 }); if (x % 3 === 2) await sleep(40); }
-    sfx.lava();
-    for (const h of ev.hits) { if (h.fogged) continue; await abilityHitFx(h, 0xff7a1a, true); await sleep(90); }
-    await finishHits(ev.hits.filter((h) => !h.fogged), 0xff6a20);
-    logLine('A molten rift splits row ' + (ev.z + 1) + (ev.hits.length ? ' — ' + ev.hits.length + ' caught burning.' : '.'), mine ? 'p' : 'e');
+    const [c1, c2] = F.row || [0xff7a1a, 0xffc04a];
+    for (let x = 0; x < SIZE; x++) { const p = world(x, ev.z); fx.burst(up(p, 0.2), x % 2 ? c1 : c2, { count: 14, speed: 2.4, size: 0.24, life: 0.8 }); fx.ring(p, c1, { max: 1.1, life: 0.5 }); if (x % 3 === 2) await sleep(40); }
+    if (F.row) sfx.hit(); else sfx.lava();
+    for (const h of ev.hits) { if (h.fogged) continue; await abilityHitFx(h, c1, true); await sleep(90); }
+    await finishHits(ev.hits.filter((h) => !h.fogged), c1);
+    logLine((F.rowText || 'A molten rift splits row') + ' ' + (ev.z + 1) + (ev.hits.length ? ' — ' + ev.hits.length + ' ' + (F.caught || 'caught burning') + '.' : '.'), mine ? 'p' : 'e');
   } else if (ev.id === 'resurrection') {
     const u = U(ev.unitId), v = views.get(u.id), p = uPos(u);
     v.root.position.copy(p); v.root.visible = true; v.hp.sprite.visible = true; v.frac = v.shown = v.ghost = 0; v.dirty = true;
-    fx.burst(up(p, 0.6), 0xfff0b0, { count: 50, speed: 3, size: 0.28 }); fx.ring(p, 0xfff0b0, { max: 2.4 }); sfx.select();
+    const rc = F.revive || 0xfff0b0;
+    fx.burst(up(p, 0.6), rc, { count: 50, speed: 3, size: 0.28 }); fx.ring(p, rc, { max: 2.4 }); sfx.select();
     await tween(520, (k) => { v.root.scale.setScalar(Math.max(0.001, ease.out(k))); v.root.position.y = p.y + (1 - k) * 0.8; });
     v.root.scale.setScalar(1); v.root.position.copy(p); setFrac(v, u.hp / u.maxHp); syncStatus();
     fx.text('REVIVED', up(p, 0.2), { color: '#fff0b0', size: 0.9, life: 1.2 });
@@ -631,13 +634,13 @@ async function playUlt(ev) {
   } else if (ev.id === 'overclock') {
     fx.text('×2 AP', up(sp, 1.4), { color: '#38e6f0', size: 1.3, life: 1.3 });
     for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.ring(p, 0x38e6f0, { max: 1.2, life: 0.5 }); }
-    logLine('Overclock: ' + state.ap + ' AP this turn.', mine ? 'p' : 'e');
+    logLine(ultName + ': ' + state.ap + ' AP this turn.', mine ? 'p' : 'e');
   } else if (ev.id === 'lastMarch') {
     for (const u of livingUnits(state, ev.team)) if (u.free) { const p = uPos(u); fx.ring(p, 0xd8f0ff, { max: 1.6, life: 0.6 }); fx.text('FREE MOVE + ATTACK', up(p, 1.1), { color: '#d8f0ff', size: 0.5, life: 1.3 }); await sleep(60); }
-    logLine('Last March: every monster gets one free move and one free attack.', mine ? 'p' : 'e');
+    logLine(ultName + ': every monster gets one free move and one free attack.', mine ? 'p' : 'e');
   } else if (ev.id === 'fogfall') {
-    for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.burst(up(p, 0.5), 0xbfdcff, { count: 20, speed: 1.4, size: 0.4, life: 1.2 }); }
-    logLine('Fogfall: ' + (mine ? 'your units are' : 'the enemy is') + ' hidden until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
+    for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.burst(up(p, 0.5), F.fog || 0xbfdcff, { count: 20, speed: 1.4, size: 0.4, life: 1.2 }); }
+    logLine(ultName + ': ' + (mine ? 'your units are' : 'the enemy is') + ' hidden until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
   }
   await sleep(300);
 }
@@ -645,16 +648,17 @@ async function playCmdEvent(ev) {
   if (ev.type === 'burn') {
     const v = views.get(ev.unitId); if (!v) return;
     const p = uPos(U(ev.unitId));
-    sfx.lava(); fx.text('-' + ev.damage, p, { color: '#ff8a4a' }); fx.burst(up(p, 0.4), 0xff7a1a, { count: 18, speed: 2.2 });
+    const bc = burnColor(ev.unitId);
+    sfx.lava(); fx.text('-' + ev.damage, p, { color: '#' + bc.toString(16).padStart(6, '0') }); fx.burst(up(p, 0.4), bc, { count: 18, speed: 2.2 });
     setFrac(v, ev.hpAfter / U(ev.unitId).maxHp); v.dirty = true;
     await sleep(340);
     if (ev.killed) await deathAnim(v, 0xff6a20);
   } else if (ev.type === 'passive' && ev.id === 'grace') {
     for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue; const p = uPos(u); fx.text('+' + h.heal, p, { color: '#7fe0a2' }); fx.ring(p, 0xfff0b0, { max: 1.1, life: 0.5 }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; }
-    if (ev.heals.length) { sfx.select(); logLine('Seraphina\'s Grace heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
+    if (ev.heals.length) { sfx.select(); const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ' heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
   } else if (ev.type === 'passive' && ev.id === 'uplink') {
     const sym = symbolOf(state, ev.team); if (sym) fx.text('+1 AP', up(uPos(sym), 1.4), { color: '#38e6f0', size: 1.0 });
-    logLine('Kael\'s Uplink: +1 AP this turn.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
+    const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ': +1 AP this turn.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
   }
 }
 
@@ -735,7 +739,7 @@ async function deathAnim(v, color) {
   const p = v.root.position.clone();
   if (v.cmd) {
     // A commander falls: white flash, topples backwards and sinks into a burst of its own colour.
-    const cc = COMMANDERS[v.cmd].ult && commanderGlow(v.cmd);
+    const cc = v.glow || commanderGlow(v.cmd);
     v.flashT = 0.6; fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit();
     if (v.aura) v.aura.visible = false;
     await tween(700, (k) => { v.body.rotation.x = -ease.out(k) * 1.35; v.root.position.y = p.y - k * 0.35; });
@@ -1417,7 +1421,6 @@ pf = initProfiles({
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team) } : null,
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
 });
-setRivalImgFallback((id) => monsterThumb('symbol', 'enemy', 256, id));
 cu = initCommanderUI({
   profile, sfx, thumb: monsterThumb,
   status: () => {
@@ -1499,8 +1502,10 @@ function newGame() {
     opts = { map: settings.map };
   }
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
-  const enemyCmd = wild ? null : ladder ? LADDER_COMMANDERS[stageIdx] : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd } });
+  // Ladder (v2.19): the stage's rival leads with its borrowed kit under its own name (ladderRivals.js).
+  const rs = ladder && !wild ? rivalSetup(stageIdx) : null;
+  const enemyCmd = wild ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
@@ -1508,12 +1513,12 @@ function newGame() {
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
   if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
-  else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + COMMANDERS[enemyCmd].name + '</b>. Their fall ends the match.');
+  else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. Their fall ends the match.');
   if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your commander.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
-  banner(wild ? 'WILD ENCOUNTER' : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + COMMANDERS[enemyCmd].name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(wild ? 'WILD ENCOUNTER' : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
@@ -1552,13 +1557,21 @@ $('btnExplore').addEventListener('click', () => { unlock(); if (started && !stat
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
 const commanderGlow = (id) => (COMMANDERS[id] && COMMANDERS[id].colors.glow) || 0xffd36b;
+// Who leads a team as the player sees it: a ladder rival (own name, passive, ULT, colours, effects) or a commander.
+function leaderOf(team) {
+  const id = state && state.cmd && state.cmd[team]; if (!id) return null;
+  const c = COMMANDERS[id], r = state.rival && state.rival.team === team ? rivalById(state.rival.id) : null;
+  if (!r) return { cmd: id, name: c.name, passive: c.passive.name, ult: c.ult.name, glow: c.colors.glow, fx: {} };
+  return { cmd: id, rival: r, name: r.name, passive: r.passive.name, ult: r.ult.name, glow: r.glow, fx: r.fx || {} };
+}
+const burnColor = (unitId) => { const u = U(unitId), by = u && u.burn ? u.burn.by : (u && u.team === 'player' ? 'enemy' : 'player'); const L = leaderOf(by); return (L && L.fx.burn) || 0xff7a1a; };
 const fxSprite = (color, sx, sy, y) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.set(sx, sy, 1); s.position.y = y; return s; };
 // Fogfall wraps the team's units in mist; Sands of the Dead leaves a flame on burning units.
 function syncCmdFx(v, T) {
   const u = U(v.id); if (!u || !state.cmd) { if (v.fogFx) v.fogFx.visible = false; if (v.burnFx) v.burnFx.visible = false; return; }
   const fog = u.alive && fogged(state, u), burn = u.alive && !!u.burn;
-  if (fog && !v.fogFx) { v.fogFx = fxSprite(0xbfdcff, 1.6, 1.3, 0.7); v.root.add(v.fogFx); }
-  if (burn && !v.burnFx) { v.burnFx = fxSprite(0xff7a1a, 0.6, 0.9, 0.45); v.root.add(v.burnFx); }
+  if (fog && !v.fogFx) { const L = leaderOf(u.team); v.fogFx = fxSprite((L && L.fx.fog) || 0xbfdcff, 1.6, 1.3, 0.7); v.root.add(v.fogFx); }
+  if (burn && !v.burnFx) { v.burnFx = fxSprite(burnColor(v.id), 0.6, 0.9, 0.45); v.root.add(v.burnFx); }
   if (v.fogFx) { v.fogFx.visible = fog; if (fog) v.fogFx.material.opacity = 0.42 + 0.14 * Math.sin(T * 1.7 + v.phase); }
   if (v.burnFx) { v.burnFx.visible = burn; if (burn) { const k = 0.5 + 0.5 * Math.sin(T * 11 + v.phase); v.burnFx.material.opacity = 0.55 + 0.35 * k; v.burnFx.scale.set(0.55 + 0.1 * k, 0.8 + 0.25 * k, 1); } }
 }

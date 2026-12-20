@@ -3,6 +3,8 @@
 // All markup and CSS are created here so index.html needs no changes.
 import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
+import { rivalById } from './ladderRivals.js';
+import { fullURL, portraitURL } from './rivalSprites.js';
 import { bioOf } from './bios.js';
 import { COMMANDERS } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
@@ -16,6 +18,7 @@ const CSS = `
 .pfOv{z-index:30}
 .pfSheet{position:relative;text-align:center}
 .pfX{position:absolute;right:10px;top:10px;width:38px;height:38px;padding:0;font-size:18px;border-radius:50%}
+.pfSprite{display:block;width:120px;height:168px;margin:12px auto 10px;border-radius:16px;border:3px solid #8dbfff;image-rendering:pixelated;object-fit:contain;padding:6px 10px}
 .pfBig{width:132px;height:132px;border-radius:50%;border:4px solid #8dbfff;object-fit:cover;background:#0b1527;display:block;margin:4px auto 10px}
 .pfName{font-size:22px;font-weight:900;letter-spacing:.08em}
 .pfSub{font-size:12px;color:#a9c4e6;letter-spacing:.06em;margin-top:2px}
@@ -100,9 +103,11 @@ export function initProfiles(ctx) {
     const r = rivalOf(i), stage = STAGES[i];
     const beaten = profile.ladderCleared > i;
     return '<div class="pfKick">STAGE ' + stage.id + ' · ' + esc(stage.name.toUpperCase()) + (i === STAGES.length - 1 ? ' · BOSS' : '') + '</div>' +
-      '<img class="pfBig" alt="' + esc(r.name) + '" src="' + esc(r.img) + '" style="' + ring(r) + ';margin-top:12px">' +
+      '<img class="pfSprite" alt="' + esc(r.name) + '" src="' + esc(r.full) + '" style="' + ring(r) + ';background:radial-gradient(circle at 50% 40%,' + r.bg[0] + ',' + r.bg[1] + ')">' +
       '<div class="pfName">' + esc(r.name.toUpperCase()) + '</div><div class="pfSub">' + esc(r.title) + '</div>' +
       '<div class="pfQuote">“' + esc(r.introDialogue.join(' ')) + '”</div>' +
+      '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + ':</b> ' + esc(r.ult.desc) + '</div>' +
       '<div class="pfStats"><div><b>' + esc(stage.theme) + '</b><span>STYLE</span></div><div><b>' + (stage.cards || []).length + '</b><span>CARDS</span></div><div><b class="' + (beaten ? 'up' : '') + '">' + (beaten ? 'YES' : 'NO') + '</b><span>BEATEN</span></div></div>' +
       (beaten ? '<div class="pfQuote" style="font-size:12px;color:#9fb2cc">After you won: “' + esc(r.defeatLine) + '”</div>' : '') +
       (withFight ? '<div class="pfRow"><button id="pfBack">BACK</button><button id="pfFight" class="primary">FIGHT!</button></div>' : '');
@@ -195,6 +200,8 @@ export function initProfiles(ctx) {
 
   // Commander card (tap the Commander's info card in a fight): passive, ULT and its meter.
   function openCommander(u) {
+    const rv = cfgOf(u).rival && rivalById(cfgOf(u).rival);
+    if (rv) return openRivalLeader(u, rv);
     const cm = COMMANDERS[cfgOf(u).commander], st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
     const ph = portraitEntry(cm.id);
     show((ph ? '<img class="pfBig" alt="' + esc(cm.name) + '" src="' + esc(ph.src) + '" style="margin-top:12px;border-color:' + cm.colors.primary + (ph.pixel ? ';image-rendering:pixelated' : '') + '">'
@@ -204,6 +211,17 @@ export function initProfiles(ctx) {
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
       '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(cm.ult.name) + '</b> · 0 AP, once per match<br>' + esc(cm.ult.desc) + '</div>' +
       '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>', null, true);
+  }
+
+  // A ladder rival on the board (tap its info card): sprite, HP, meter, its own passive and ULT.
+  function openRivalLeader(u, r) {
+    const st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
+    show('<img class="pfSprite" alt="' + esc(r.name) + '" src="' + esc(fullURL(r.id)) + '" style="' + ring(r) + ';background:radial-gradient(circle at 50% 40%,' + r.bg[0] + ',' + r.bg[1] + ')">' +
+      '<div class="pfName">' + esc(r.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + r.colors.primary + '">' + esc(r.title.toUpperCase()) + ' · RIVAL</div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + '</b> · once per match<br>' + esc(r.ult.desc) + '</div>' +
+      '<div class="pfQuote">The rival never moves or attacks. Bring them down and the stage is yours.</div>');
   }
 
   /* ---------------- in-fight rival chip ---------------- */
@@ -242,7 +260,7 @@ export function initProfiles(ctx) {
     const more = document.createElement('span'); more.id = 'cMore'; more.textContent = 'ⓘ INFO'; top.appendChild(more);
     card.addEventListener('click', () => { const u = ctx.inspected(); if (u) { click(); openMonster(u); } });
   }
-  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const src = thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) p.src = src; } }
+  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const rv = cfgOf(u).rival; const src = rv ? portraitURL(rv) : thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) { p.src = src; p.style.imageRendering = rv ? 'pixelated' : ''; p.style.borderRadius = rv ? '50%' : ''; } } }
 
   return { showRival, openRivals, openProfile, openMonster, syncChip, paintMenuChip, syncCardPic, isOpen: () => !ov.classList.contains('hidden'), close };
 }

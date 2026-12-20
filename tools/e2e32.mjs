@@ -95,22 +95,23 @@ await page.tap('#btnEnd'); await page.waitForTimeout(400); if (await page.isVisi
 for (let i = 0; i < 40 && await ev(() => window.__capsule.state.turn === 'enemy'); i++) await page.waitForTimeout(500);
 ok(await ev(() => window.__capsule.state.ult.enemy.used && window.__capsule.state.units.find((v) => v.id === 'enemy-flameDragon').alive), 'enemy AI used Resurrection');
 
-// Ladder: stage 1 is Therma, stage 5 Orphan Man.
+// Ladder (v2.19): rivals are pixel sprites, not commanders. Stage 1 Brakka (Therma's kit), stage 5 Valen (Orphan Man's kit).
 await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 await page.tap('#segMode button[data-v=ladder]'); await page.waitForTimeout(200);
 await page.tap('#btnStart'); await page.waitForTimeout(400);
-ok((await page.textContent('#pfBody')).includes('THERMA'), 'stage 1 rival is Therma');
+ok((await page.textContent('#pfBody')).includes('BRAKKA') && !(await page.textContent('#pfBody')).includes('THERMA'), 'stage 1 rival is Brakka');
 await page.tap('#pfFight'); await page.waitForTimeout(2600);
-ok(await ev(() => window.__capsule.state.cmd.enemy) === 'therma', 'stage 1 enemy commander is Therma');
+ok(await ev(() => window.__capsule.state.cmd.enemy === 'therma' && window.__capsule.state.rival.id === 'gatekeeper'), 'stage 1 enemy leads with Brakka (Therma kit)');
+ok(await ev(() => { const v = window.__capsule.views.get('enemy-symbol'); return !!(v && v.cmd && v.root.userData.rival === 'gatekeeper' && v.aura); }), 'Brakka stands on the board as a sprite');
 await shot('ladder1');
 await ev(() => window.__capsule.quit()); await page.waitForTimeout(500);
 await page.tap('#ladderBar .node >> nth=4'); await page.waitForTimeout(200);
 await page.tap('#btnStart'); await page.waitForTimeout(400);
-ok((await page.textContent('#pfBody')).includes('ORPHAN MAN'), 'stage 5 rival is Orphan Man');
-ok((await ev(() => document.querySelector('#pfBody .pfBig').src)).startsWith('data:image/png'), 'Orphan Man card shows his model');
-await shot('orphan');
+ok((await page.textContent('#pfBody')).includes('VALEN SKYREIGN') && !(await page.textContent('#pfBody')).includes('ORPHAN'), 'stage 5 rival is Valen Skyreign');
+ok((await ev(() => document.querySelector('#pfBody .pfSprite').src)).startsWith('data:image/png'), 'Valen card shows his sprite');
+await shot('champion');
 await page.tap('#pfFight'); await page.waitForTimeout(2600);
-ok(await ev(() => window.__capsule.state.cmd.enemy) === 'orphan', 'final boss commander is Orphan Man');
-await shot('orphan-board');
+ok(await ev(() => window.__capsule.state.cmd.enemy === 'orphan' && window.__capsule.state.rival.name === 'Valen Skyreign'), 'final boss is Valen (Orphan Man kit)');
+await shot('champion-board');
 console.log('errors:', logs.filter((l) => /error/i.test(l)).join(' | ') || 'none');
 await browser.close();

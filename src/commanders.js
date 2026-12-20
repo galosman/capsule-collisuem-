@@ -39,9 +39,8 @@ export const COMMANDERS = {
   }
 };
 export const COMMANDER_IDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan'];
-// Ladder opponents, stage 1..5 (Orphan Man is the final boss). unlockAt = stages cleared, so beating a
-// commander on the ladder unlocks them: Therma + Cleo (stages 1-2) are the starters.
-export const LADDER_COMMANDERS = ['therma', 'cleo', 'kael', 'seraphina', 'orphan'];
+// unlockAt = ladder stages cleared (Therma + Cleo are the starters). Since v2.14 the ladder opponents are
+// their own rivals (ladderRivals.js), which borrow these kits under their own names.
 // Later: Phattra, Silas, Kai, Jacob.
 export const STARTER_COMMANDERS = COMMANDER_IDS.filter((id) => COMMANDERS[id].unlockAt === 0);
 export const commanderOf = (id) => COMMANDERS[id] || null;

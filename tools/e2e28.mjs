@@ -38,7 +38,7 @@ await page.tap('#pfBody .pfList button.lk >> nth=0'); await page.waitForTimeout(
 ok((await body()).includes('RIVALS'), 'locked rival does not open');
 await shot('rivals');
 await page.tap('#pfBody .pfList button >> nth=0'); await page.waitForTimeout(300);
-ok((await body()).includes('THERMA') && !(await page.$('#pfFight')), 'Therma card from list (no fight button)');
+ok((await body()).includes('BRAKKA') && !(await page.$('#pfFight')), 'Brakka card from list (no fight button)');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
 ok((await body()).includes('RIVALS'), 'X goes back to the list');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
@@ -54,9 +54,9 @@ await page.tap('#pfBack'); await page.waitForTimeout(200);
 ok(!(await ovOpen()) && !(await ev(() => window.__capsule.started)), 'BACK cancels');
 await page.tap('#btnStart'); await page.waitForTimeout(300); await page.tap('#pfFight'); await page.waitForTimeout(2800);
 ok(await ev(() => window.__capsule.started && window.__capsule.match.stage === 0), 'FIGHT starts stage 1');
-ok(await page.isVisible('#rivalChip') && (await page.textContent('#rivalChip')).includes('THERMA'), 'rival chip in fight');
+ok(await page.isVisible('#rivalChip') && (await page.textContent('#rivalChip')).includes('BRAKKA'), 'rival chip in fight');
 await page.tap('#rivalChip'); await page.waitForTimeout(300);
-ok((await body()).includes('THERMA') && !(await page.$('#pfFight')), 'chip opens rival card');
+ok((await body()).includes('BRAKKA') && !(await page.$('#pfFight')), 'chip opens rival card');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
 
 // Monster card

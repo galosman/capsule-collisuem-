@@ -231,7 +231,7 @@ export const isValidTeam = (types) => Array.isArray(types) && teamSlots(types) =
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -251,6 +251,12 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
       // Commanders (v2.12): every unit of the team carries its leader (`lead`); the Symbol becomes the Commander.
       const cmd = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
       if (cmd) { unit.lead = cmd; if (c.isSymbol) unit.cmd = cmd; }
+      // Ladder rival (v2.19): leads with a commander kit under its own name; `element` retargets a +ATK% passive.
+      if (cmd && rival && rival.team === team) {
+        if (c.isSymbol) { unit.alias = rival.name; unit.rival = rival.id; }
+        if (rival.element) unit.leadEl = rival.element;
+        if (rival.pct) unit.leadPct = rival.pct;
+      }
       units.push(unit);
     }
   }
@@ -259,6 +265,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const cm = {};
   for (const t of ['player', 'enemy']) if (commanders && COMMANDERS[commanders[t]]) cm[t] = commanders[t];
   if (Object.keys(cm).length) { st.cmd = cm; st.ult = { player: { meter: 0, used: false }, enemy: { meter: 0, used: false } }; st.fog = {}; }
+  if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   return st;
 }
 
@@ -274,14 +281,14 @@ export function cfgOf(u) {
   if (!u.lead) return modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.rage || 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
   c = { ...b };
-  if (u.cmd) { c.name = COMMANDERS[u.cmd].name; c.commander = u.cmd; }
+  if (u.cmd) { c.name = u.alias || COMMANDERS[u.cmd].name; c.commander = u.cmd; if (u.rival) c.rival = u.rival; }
   else {
-    if (u.lead === 'cleo' && b.element === 'Fire' && b.atk > 0) c.atk = Math.round(b.atk * (1 + CMD.cleoFireAtk));
+    if (u.lead === 'cleo' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
     if (u.lead === 'therma' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
   }

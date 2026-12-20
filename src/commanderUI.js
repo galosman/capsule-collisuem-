@@ -1,6 +1,6 @@
 // Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
-import { COMMANDERS, COMMANDER_IDS, LADDER_COMMANDERS, ultCharge } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -102,13 +102,13 @@ export function initCommanderUI(ctx) {
     let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.</div><div class="cmList">';
     for (const id of COMMANDER_IDS) {
       const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, p = portrait(id, 128);
-      const stage = LADDER_COMMANDERS.indexOf(id) + 1;
+      const stage = c.unlockAt;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
         '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
         '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + '</span>' +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">ULT · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(charges ' + speed(id) + ')</i></span>' +
-        (un ? '' : '<span class="lock">🔒 Beat ' + esc(c.name) + ' on ladder stage ' + stage + ' to unlock</span>') + '</div></div>';
+        (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + ' to unlock</span>') + '</div></div>';
     }
     $('cmBody').innerHTML = html + '</div><div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
     ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;

@@ -5,6 +5,8 @@ import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
 import { lookOf, buildObstacle } from './arenaLook.js';
 import { buildCommanderBody } from './commanderModels.js';
+import { rivalById } from './ladderRivals.js';
+import { fullCanvas } from './rivalSprites.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -52,9 +54,9 @@ function createGiantModel(type, team) {
   return root;
 }
 
-export function createModel(type, team, cmd = null) {
+export function createModel(type, team, cmd = null, rival = null) {
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
-  if (type === 'symbol' && cmd) return createCommanderModel(cmd, team);
+  if (type === 'symbol' && cmd) return createCommanderModel(cmd, team, rival);
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];
@@ -271,9 +273,28 @@ export { THREE };
 
 // Commanders (v2.12) take the Symbol's place: a low-poly leader on the team base, with an idle animation
 // (userData.cmdAnim), a ULT-ready aura and a white hit-flash sprite (opacity driven by main.js).
-function createCommanderModel(cmd, team) {
+// Ladder rival (v2.19): a pixel-art billboard sprite (always faces the camera, crisp pixels, unlit) on the
+// same team base as a commander, with the same ULT aura / hit flash hooks. One quad, one texture: cheap on phones.
+function buildRivalBody(id) {
+  const r = rivalById(id), body = new THREE.Group(), anims = [];
+  const tex = new THREE.CanvasTexture(fullCanvas(id, 4));
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.5, toneMapped: false }));
+  spr.center.set(0.5, 0); spr.scale.set(1.2, 1.68, 1); spr.position.y = 0.15; body.add(spr);
+  // Idle: a two-frame pixel bob (steps, not smooth) like an old-school sprite.
+  anims.push((T) => { spr.position.y = 0.15 + (Math.sin(T * 3.2) > 0 ? 0.03 : 0); });
+  const auraColor = r ? r.glow : 0xffd36b;
+  const aura = new THREE.Group(); aura.visible = false;
+  const ringM = new THREE.MeshBasicMaterial({ color: auraColor, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 8, 40), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.2; aura.add(ring);
+  const pillar = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: auraColor, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pillar.scale.set(1.5, 2.4, 1); pillar.position.y = 1.0; aura.add(pillar);
+  anims.push((T) => { if (!aura.visible) return; const k = 0.5 + 0.5 * Math.sin(T * 4); ring.scale.setScalar(1 + 0.12 * k); ringM.opacity = 0.45 + 0.45 * k; pillar.material.opacity = 0.25 + 0.25 * k; });
+  return { body, aura, anim: (T, dt) => { for (const f of anims) f(T, dt); } };
+}
+function createCommanderModel(cmd, team, rival = null) {
   const root = new THREE.Group();
-  const built = buildCommanderBody(THREE, cmd, { mat, softTexture });
+  const built = rival && rivalById(rival) ? buildRivalBody(rival) : buildCommanderBody(THREE, cmd, { mat, softTexture });
   const body = built.body; root.add(body);
   root.add(built.aura);
   const teamMat = team === 'player' ? shared.blue : shared.red;
@@ -284,6 +305,6 @@ function createCommanderModel(cmd, team) {
   flash.scale.set(1.3, 2.0, 1); flash.position.y = 0.95; root.add(flash);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.7, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   hit.position.y = 0.85; root.add(hit);
-  root.userData = { body, spin: [], hit, rim, base, cmd, cmdAnim: built.anim, aura: built.aura, flash };
+  root.userData = { body, spin: [], hit, rim, base, cmd, rival, cmdAnim: built.anim, aura: built.aura, flash };
   return root;
 }

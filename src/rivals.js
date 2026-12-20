@@ -1,22 +1,13 @@
-// Rival portraits for the ladder: stage i (0-based) is fought against COLISEUM_STAGES[i].rival.
+// Ladder rivals (v2.19): stage i (0-based) is fought against RIVALS[i] (ladderRivals.js), drawn as pixel sprites.
 // Styles are injected here so index.html stays untouched.
-import { COLISEUM_STAGES } from './stagesData.js';
-import { avatarFor } from './avatarManifest.js';
-import { COMMANDERS, LADDER_COMMANDERS } from './commanders.js';
+import { RIVALS, rivalForStage } from './ladderRivals.js';
+import { portraitURL, fullURL } from './rivalSprites.js';
 
-// v2.12: the ladder rivals are the commanders (LADDER_COMMANDERS: Therma, Cleo, Kael, Seraphina, Orphan Man).
-// Text comes from the stagesData rival of the same name; Orphan Man uses the stage 5 lines (originally his).
-let imgFallback = () => '';
-export const setRivalImgFallback = (fn) => { imgFallback = fn; };
+// img = round head portrait, full = whole-body sprite; px = draw with crisp pixels.
 export function rivalOf(i) {
-  const id = LADDER_COMMANDERS[i], cm = id && COMMANDERS[id];
-  if (!cm) return null;
-  const src = COLISEUM_STAGES.map((s) => s.rival).find((r) => r && r.name.toLowerCase() === cm.name.toLowerCase()) ||
-    (id === 'orphan' ? { ...COLISEUM_STAGES[4].rival, title: 'Wanderer of the Outskirts' } : null);
-  if (!src) return null;
-  const a = avatarFor(cm.name);
-  const colors = (a && a.colors) || { primary: cm.colors.primary, accent: cm.colors.accent };
-  return { ...src, name: cm.name, cmd: id, img: (a && a.avatar) || imgFallback(id) || '', colors };
+  const r = rivalForStage(i);
+  if (!r) return null;
+  return { ...r, rival: r.id, img: portraitURL(r.id), full: fullURL(r.id), px: true };
 }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +16,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function portraitHTML(r, size = 64) {
   if (!r) return '';
   return '<img class="rvImg" src="' + esc(r.img) + '" alt="' + esc(r.name) + '" width="' + size + '" height="' + size +
-    '" style="width:' + size + 'px;height:' + size + 'px;border-color:' + r.colors.primary + ';box-shadow:0 0 0 2px ' + r.colors.accent + ',0 0 14px ' + r.colors.primary + '99">';
+    '" style="width:' + size + 'px;height:' + size + 'px;' + (r.px ? 'image-rendering:pixelated;' : '') + 'border-color:' + r.colors.primary + ';box-shadow:0 0 0 2px ' + r.colors.accent + ',0 0 14px ' + r.colors.primary + '99">';
 }
 
 // Name + title row for the stage info panel.
@@ -43,7 +34,7 @@ export function rivalQuoteHTML(r, line) {
 }
 
 export function preloadRivals() {
-  LADDER_COMMANDERS.forEach((_, i) => { const r = rivalOf(i); if (r && r.img) { const im = new Image(); im.src = r.img; } });
+  RIVALS.forEach((_, i) => rivalOf(i));   // draws and caches every sprite once
 }
 
 export function injectRivalStyles() {
@@ -51,7 +42,7 @@ export function injectRivalStyles() {
   const s = document.createElement('style');
   s.id = 'rivalStyles';
   s.textContent =
-    '.rvImg{border-radius:50%;border:3px solid;object-fit:cover;flex:none;background:#0b1527}' +
+    '.rvImg{border-radius:50%;border:3px solid;object-fit:cover;flex:none;background:#0b1527;image-rendering:pixelated}' +
     '.rvCard{display:flex;gap:10px;align-items:center;margin:0 0 10px}' +
     '.rvTxt{display:flex;flex-direction:column;min-width:0;text-align:left}' +
     '.rvTxt b{font-size:14px;letter-spacing:.08em;color:#eef4ff}' +
