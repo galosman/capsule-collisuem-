@@ -165,6 +165,28 @@ ok(!(await ev(() => window.__capsule.explore().save.cleared('ash-tide'))), 'Sea 
 await page.waitForTimeout(500);
 ok(!(await ev(() => window.__capsule.started)), 'no instant re-aggro on the return spot');
 
+// Shoulder (first-person style) camera: the CAM button, walking relative to the view, drag to look, shared setting.
+await tp(13.5, 10.5);
+ok((await page.textContent('#xCam')).includes('ISO'), 'CAM button shows ISO');
+await page.tap('#xCam'); await page.waitForTimeout(500);
+ok(await ev(() => window.__capsule.explore().pov) && (await page.textContent('#xCam')).includes('BEHIND'), 'CAM switches to the shoulder view');
+ok(await ev(() => window.__capsule.settings.cam) === 'pov', 'same camera setting as the battle CAM button');
+await page.waitForTimeout(600); await shot('pov');
+a = await me(); const yaw = await ev(() => window.__capsule.explore().camYaw);
+await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.up('w');
+b = await me();
+const dx = b.x - a.x, dz = b.z - a.z, along = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.hypot(dx, dz);
+ok(Math.hypot(dx, dz) > 0.5 && along > 0.9, 'W walks where the camera looks (' + along.toFixed(2) + ')');
+const cdp2 = await ctx.newCDPSession(page);
+const t2 = (type, x, y) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 2 }] });
+const y0 = await ev(() => window.__capsule.explore().camYaw);
+await t2('touchStart', w / 2, h / 2); for (let i = 1; i <= 6; i++) { await t2('touchMove', w / 2 + i * 20, h / 2); await page.waitForTimeout(30); } await t2('touchEnd', 0, 0);
+ok(Math.abs((await ev(() => window.__capsule.explore().camYaw)) - y0) > 0.3, 'drag looks around');
+await tp(16.5, 21.5); await page.waitForTimeout(500); await shot('pov-canal');
+ok(await ev(() => window.__capsule.explore().renderInfo().calls) < 200, 'shoulder view draw calls ' + await ev(() => window.__capsule.explore().renderInfo().calls));
+await page.tap('#xCam'); await page.waitForTimeout(300);
+ok(!(await ev(() => window.__capsule.explore().pov)) && await ev(() => window.__capsule.settings.cam) === 'tac', 'CAM back to isometric');
+
 const errs = logs.filter((l) => l.includes('pageerror') || l.includes('[error]'));
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''));
 await browser.close();

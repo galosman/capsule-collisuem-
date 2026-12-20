@@ -292,6 +292,7 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xCount{font-size:10px;font-weight:900;letter-spacing:.08em;margin-top:5px;color:#d9e6f5}
 #xGold{font-size:12px;font-weight:900;color:#ffd36b;margin-top:2px}
 #xMenu{position:absolute;right:calc(8px + var(--sar));top:calc(166px + var(--sat));width:112px;min-height:38px;font-size:12px;pointer-events:auto}
+#xCam{position:absolute;right:calc(8px + var(--sar));top:calc(210px + var(--sat));width:112px;min-height:38px;font-size:11px;pointer-events:auto}
 #xStick{position:absolute;left:calc(18px + var(--sal));bottom:calc(22px + var(--sab));width:124px;height:124px;border-radius:50%;background:radial-gradient(#ffffff14,#ffffff06 70%);border:2px solid #ffffff2a;pointer-events:auto;touch-action:none}
 #xStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(#cfe6ff,#6f9ccc);box-shadow:0 4px 14px #0009;opacity:.85}
 #xAct{position:absolute;right:calc(18px + var(--sar));bottom:calc(30px + var(--sab));min-width:128px;min-height:64px;border-radius:32px;font-size:14px;font-weight:950;letter-spacing:.06em;background:linear-gradient(#ffcf4d,#d8961a);color:#1d1400;border:2px solid #ffe7a6;pointer-events:auto;box-shadow:0 0 0 3px #ffc23a44,0 6px 18px #0009}
@@ -314,7 +315,7 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xShop .buy{flex:none;min-width:78px;min-height:42px;font-size:12px}
 #xShop .gold{color:#ffd36b;font-weight:900}
 @media (orientation:landscape) and (max-height:540px){
-  #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}
+  #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}#xCam{top:calc(188px + var(--sat));width:100px}
   #xStick{width:108px;height:108px;bottom:calc(14px + var(--sab))}#xAct{bottom:calc(18px + var(--sab))}#xToast{bottom:calc(20px + var(--sab))}
 }`;
 
@@ -323,6 +324,7 @@ const HUD_HTML = `
 <div id="xSquad"></div>
 <div id="xMap" class="xp"><div id="xRadar"><canvas width="102" height="78"></canvas></div><div id="xCount"></div><div id="xGold"></div></div>
 <button id="xMenu" class="panel">☰ MENU</button>
+<button id="xCam" class="panel" aria-label="Camera view">CAM · ISO</button>
 <div id="xStick" aria-label="Move"><i></i></div>
 <button id="xAct" class="hidden">INTERACT</button>
 <div id="xToast"></div>
@@ -374,10 +376,12 @@ export function initExplore(deps) {
     const npcs = zone.npcs.map((n, i) => { const p = townsperson(n.coat, n.hat); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = townsperson(0x6a4a2a, 0x2a1e14); trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root);
     // Labels over the exits and the wild yard.
-    for (const ex of zone.exits) { const l = labelSprite(ex.label + ' 🔒'); l.position.set(X(ex.x), 3.2, Z(ex.z) - 0.6); scene.add(l); }
-    const wl = labelSprite('⚠ WILD ENCOUNTER', { color: '#fff', bg: 'rgba(120,14,28,.88)', border: '#ff5a6e', h: 0.55 }); wl.position.set(X(22.5), 2.2, Z(7)); scene.add(wl);
-    const tl = labelSprite('TRADER · CARDS FOR GOLD', { h: 0.42 }); tl.position.set(X(17.5), 3.0, Z(5.6)); scene.add(tl);
-    for (const s of zone.signs) { const l = labelSprite(s.text, { color: '#ffe3a0', bg: 'rgba(42,30,20,.95)', border: '#8a6a3a', h: 0.42 }); l.position.set(X(s.x), s.y, Z(s.z) + 0.1); scene.add(l); }
+    const labels = [];
+    const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
+    for (const ex of zone.exits) { const l = labelSprite(ex.label + ' 🔒'); l.position.set(X(ex.x), 3.2, Z(ex.z) - 0.6); addLabel(l); }
+    const wl = labelSprite('⚠ WILD ENCOUNTER', { color: '#fff', bg: 'rgba(120,14,28,.88)', border: '#ff5a6e', h: 0.55 }); wl.position.set(X(22.5), 2.2, Z(7)); addLabel(wl);
+    const tl = labelSprite('TRADER · CARDS FOR GOLD', { h: 0.42 }); tl.position.set(X(17.5), 3.0, Z(5.6)); addLabel(tl);
+    for (const s of zone.signs) { const l = labelSprite(s.text, { color: '#ffe3a0', bg: 'rgba(42,30,20,.95)', border: '#8a6a3a', h: 0.42 }); l.position.set(X(s.x), s.y, Z(s.z) + 0.1); addLabel(l); }
     // Tap-to-move target marker.
     const marker = ringMesh(0x5fe0ff, 0.3, 0.07); marker.visible = false; scene.add(marker);
     // Falling snow around the player.
@@ -386,7 +390,8 @@ export function initExplore(deps) {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false }));
     snow.frustumCulled = false; scene.add(snow);
-    built = { scene, camera, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20 };
+    const persp = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 90);
+    built = { labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20 };
     paintRadarBase();
   }
   function syncEntities() {
@@ -395,22 +400,51 @@ export function initExplore(deps) {
   }
 
   /* ---------- camera ---------- */
+  // Two views, shared with the battle CAM button (settings.cam): 'tac' = 3/4 isometric, 'pov' = over Orphan Man's
+  // shoulder (the game's Valkyria-style view). Shoulder: stick/keys move relative to where you look, drag looks around.
   const CAM_DIR = new THREE.Vector3(1, 1.15, 1).normalize();
+  let pov = deps.getCam ? deps.getCam() === 'pov' : false, camYaw = 0, lookPitch = 0;
+  const cam = () => (pov ? built.persp : built.ortho);
+  function applyView() {
+    if (!built) return;
+    built.scene.fog.near = pov ? 9 : 52; built.scene.fog.far = pov ? 40 : 80;
+    const g = built.city.glow.material; g.sizeAttenuation = pov; g.needsUpdate = true;
+    $('xCam').innerHTML = 'CAM · ' + (pov ? 'BEHIND' : 'ISO');
+    for (const l of built.labels) { l.scale.copy(l.userData.base).multiplyScalar(pov ? 0.45 : 1); l.material.depthTest = pov; l.material.needsUpdate = true; }
+    fit();
+  }
+  function setPov(on) {
+    pov = !!on; camYaw = me.face; lookPitch = 0;
+    if (deps.setCam) deps.setCam(pov ? 'pov' : 'tac');
+    applyView(); placeCamera(true);
+  }
   function fit() {
     if (!built) return;
-    const a = innerWidth / innerHeight, cam = built.camera;
+    built.persp.aspect = innerWidth / innerHeight; built.persp.updateProjectionMatrix();
+    const a = innerWidth / innerHeight, cam = built.ortho;
     const viewW = a < 1 ? 11.5 : Math.max(16, 13 * a), viewH = viewW / a;
     cam.left = -viewW / 2; cam.right = viewW / 2; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.updateProjectionMatrix();
     built.viewH = viewH;
     const pxPerUnit = innerHeight / viewH * Math.min(devicePixelRatio || 1, 2);
-    built.city.glow.material.size = pxPerUnit * 1.5;
+    built.city.glow.material.size = pov ? 1.6 : pxPerUnit * 1.5;
     built.snow.material.size = Math.max(2, pxPerUnit * 0.06);
   }
-  const camTarget = new THREE.Vector3();
+  const camTarget = new THREE.Vector3(), povPos = new THREE.Vector3(), povDir = new THREE.Vector3(), tmp = new THREE.Vector3();
+  const tall = (wx, wz) => { const c = cellAt(grid, Math.floor(wx + W / 2), Math.floor(wz + H / 2)); return c === '#' || c === 'G'; };
   function placeCamera(snap, dt = 0) {
     const goal = _p.set(X(me.x), 0.6, Z(me.z));
     if (snap || camTarget.distanceTo(goal) > 8) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 7));
-    built.camera.position.copy(camTarget).addScaledVector(CAM_DIR, 60); built.camera.lookAt(camTarget);
+    if (!pov) { cam().position.copy(camTarget).addScaledVector(CAM_DIR, 60); cam().lookAt(camTarget); return; }
+    // Shoulder view: behind Orphan Man and a little to his right, pulled in so a building never sits between.
+    const pitch = Math.max(-1.0, Math.min(0.35, -0.3 + lookPitch));
+    povDir.set(Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(camYaw) * Math.cos(pitch));
+    const head = tmp.set(X(me.x), 1.25, Z(me.z)), wide = Math.min(1, (innerWidth / innerHeight) * 1.4);
+    const sx = -Math.cos(camYaw) * 0.55 * wide, sz = Math.sin(camYaw) * 0.55 * wide;
+    const B = 3.6 + (1 - wide) * 1.0; let back = B;
+    for (let d = 0.3; d <= back; d += 0.15) if (tall(head.x - povDir.x * d + sx * d / back, head.z - povDir.z * d + sz * d / back)) { back = Math.max(0.6, d - 0.35); break; }
+    const want = _s.set(head.x - povDir.x * back + sx * Math.min(1, back / B), head.y - povDir.y * back + 0.5, head.z - povDir.z * back + sz * Math.min(1, back / B));
+    if (snap) povPos.copy(want); else povPos.lerp(want, 1 - Math.exp(-dt * 9));
+    const c = built.persp; c.position.copy(povPos); c.lookAt(_p.copy(povPos).add(povDir));
   }
   addEventListener('resize', () => { if (active) fit(); });
 
@@ -443,6 +477,9 @@ export function initExplore(deps) {
     dot(zone.trader.x, zone.trader.z, '#ffd36b');
     for (const ex of zone.exits) dot(ex.x, ex.z, '#c8d4e8', 1.8);
     dot(me.x, me.z, '#5fe0ff', 3);
+    // Turn the map so "up" is where the camera looks (45° for the isometric view, your heading in the shoulder view).
+    const ang = pov ? Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw)) : Math.PI / 4;
+    cv.style.transform = 'rotate(' + ang.toFixed(3) + 'rad)';
   }
   let toastT = null;
   function toast(html, ms = 2200) {
@@ -463,7 +500,8 @@ export function initExplore(deps) {
     let el = bubbles.get(key);
     if (!el) { el = document.createElement('div'); el.className = 'xb'; $('xBubbles').appendChild(el); bubbles.set(key, el); }
     el.className = 'xb ' + cls; if (el.textContent !== text) el.textContent = text;
-    _v.set(x, y, z).project(built.camera);
+    _v.set(x, y, z).project(cam());
+    el.style.display = _v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2 ? 'none' : '';
     el.style.left = ((_v.x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((-_v.y * 0.5 + 0.5) * innerHeight) + 'px';
     el.dataset.seen = '1';
   }
@@ -550,7 +588,8 @@ export function initExplore(deps) {
     for (const x of zone.exits) cands.push({ kind: 'exit', e: x, c: entityCentre(x), y: 1.2 });
     let best = null, bd = 34;
     for (const k of cands) {
-      _v.set(X(k.c.x), k.y, Z(k.c.z)).project(built.camera);
+      _v.set(X(k.c.x), k.y, Z(k.c.z)).project(cam());
+      if (_v.z > 1) continue;
       const d = Math.hypot((_v.x * 0.5 + 0.5) * r.width + r.left - cx, (-_v.y * 0.5 + 0.5) * r.height + r.top - cy);
       if (d < bd) { bd = d; best = k; }
     }
@@ -560,7 +599,7 @@ export function initExplore(deps) {
       tx = Math.floor(best.c.x); tz = Math.floor(best.c.z); pending = best;
     } else {
       ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(ndc, built.camera);
+      raycaster.setFromCamera(ndc, cam());
       const hit = raycaster.ray.intersectPlane(ground, _p); if (!hit) return;
       tx = Math.floor(hit.x + W / 2); tz = Math.floor(hit.z + H / 2); pending = null;
     }
@@ -574,8 +613,19 @@ export function initExplore(deps) {
   }
   const dom = renderer.domElement;
   let tap = null;
-  dom.addEventListener('pointerdown', (e) => { if (active) tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+  let drag = null;
+  dom.addEventListener('pointerdown', (e) => { if (active) { tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; drag = pov ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null; } });
+  dom.addEventListener('pointermove', (e) => {
+    if (!active || !drag || e.pointerId !== drag.id) return;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap = null;   // a drag is never a tap
+    if (tap) return;
+    camYaw -= (e.clientX - drag.x) * 0.008; lookPitch = Math.max(-0.8, Math.min(0.55, lookPitch - (e.clientY - drag.y) * 0.005));
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  dom.addEventListener('pointercancel', endDrag);
   dom.addEventListener('pointerup', (e) => {
+    endDrag(e);
     if (!active || !tap || e.pointerId !== tap.id) return;
     if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 14 && performance.now() - tap.t < 600) onTap(e.clientX, e.clientY);
     tap = null;
@@ -593,6 +643,7 @@ export function initExplore(deps) {
   stickEl.addEventListener('pointerup', stickEnd); stickEl.addEventListener('pointercancel', stickEnd);
   $('xAct').addEventListener('click', () => interact());
   $('xMenu').addEventListener('click', () => { sfx.select(); exitHub(); });
+  $('xCam').addEventListener('click', () => { sfx.select(); setPov(!pov); });
   addEventListener('keydown', (e) => {
     if (!active) return;
     const k = e.key.toLowerCase();
@@ -600,6 +651,7 @@ export function initExplore(deps) {
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); }
     else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); interact(); }
     else if (k === 'escape') exitHub();
+    else if (k === 'c') setPov(!pov);
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
@@ -619,8 +671,8 @@ export function initExplore(deps) {
     const canMove = !busy && shop.classList.contains('hidden');
     if (canMove && mag > 0.15) {
       // Screen directions on the ground: right = camera right, up = away from the camera.
-      right.setFromMatrixColumn(built.camera.matrixWorld, 0).setY(0).normalize();
-      fwd.set(-CAM_DIR.x, 0, -CAM_DIR.z).normalize();
+      right.setFromMatrixColumn(cam().matrixWorld, 0).setY(0).normalize();
+      if (pov) fwd.set(Math.sin(camYaw), 0, Math.cos(camYaw)); else fwd.set(-CAM_DIR.x, 0, -CAM_DIR.z).normalize();
       const l = Math.hypot(ix, iy);
       mx = (right.x * ix - fwd.x * iy) / l; mz = (right.z * ix - fwd.z * iy) / l;
       path = null; pending = null; built.marker.visible = false;
@@ -636,6 +688,7 @@ export function initExplore(deps) {
       if (path && Math.hypot(me.x - before.x, me.z - before.z) < step * 0.05) { path = null; built.marker.visible = false; }   // stuck on a corner
       let a = Math.atan2(mx, mz), d = a - me.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
       me.face += d * Math.min(1, dt * 12);
+      if (pov && !drag) { let e = me.face - camYaw; while (e > Math.PI) e -= Math.PI * 2; while (e < -Math.PI) e += Math.PI * 2; camYaw += e * (1 - Math.exp(-dt * (iy < -0.3 || path ? 2.4 : 0.6))); }
       if (T - lastSave > 3) { lastSave = T; save.setPos(zone.id, me.x, me.z, me.face); }
     }
     // Player model.
@@ -674,7 +727,7 @@ export function initExplore(deps) {
     placeCamera(false, dt);
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
-    renderer.render(built.scene, built.camera);
+    renderer.render(built.scene, cam());
   }
   function arrive() {
     if (!pending) return;
@@ -693,7 +746,8 @@ export function initExplore(deps) {
     path = null; pending = null; busy = false; built.marker.visible = false;
     active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
     prevClear = renderer.getClearAlpha(); renderer.setClearColor(ASH.clear, 1);
-    syncEntities(); paintSquad(); paintCounts(); fit(); placeCamera(true);
+    pov = deps.getCam ? deps.getCam() === 'pov' : pov; camYaw = me.face; lookPitch = 0;
+    syncEntities(); paintSquad(); paintCounts(); applyView(); placeCamera(true);
     if (deps.onActive) deps.onActive(true);
   }
   const gridSolidAt = (x, z) => !['.', 'D', 'P', '='].includes(cellAt(grid, Math.floor(x), Math.floor(z)));
@@ -719,8 +773,8 @@ export function initExplore(deps) {
     save, zone,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
-    get me() { return me; }, get near() { return near; }, get busy() { return busy; },
-    screenOf(x, z, y = 0.3) { if (!built) return null; _v.set(X(x), y, Z(z)).project(built.camera); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; },
+    get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },
+    screenOf(x, z, y = 0.3) { if (!built) return null; _v.set(X(x), y, Z(z)).project(cam()); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; },
     renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })
   };
 }

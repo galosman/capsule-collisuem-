@@ -25,7 +25,7 @@ import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } fro
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.19.0';
+const VERSION = '2.20.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1642,7 +1642,9 @@ ex = initExplore({
   thumb: monsterThumb, portrait: portraitOf,
   onBattle: (enc) => startWild(enc),
   onExit: () => { wildEnc = null; openMenu(); updateMusic(); },
-  onActive: (on) => { controls.enabled = !on; }
+  onActive: (on) => { controls.enabled = !on; },
+  getCam: () => camMode,
+  setCam: (m) => { camMode = CAM_MODES.includes(m) ? m : 'tac'; settings.cam = camMode; saveSettings(); paintCam(); }
 });
 
 /* ------------------------------ boot ------------------------------ */
