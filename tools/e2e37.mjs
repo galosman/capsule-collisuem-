@@ -53,6 +53,7 @@ const player = (style, mode) => ev(([style, mode]) => new Promise((res) => {
 await page.goto(URL ? URL + '?dev' : 'http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version:', await page.textContent('#ver'));
 const btn = await page.$('#btnDevShot'); ok(!!btn, 'DEV SHOT button on the dev menu');
+ok(await ev(() => { const r = document.getElementById('btnDevShot').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'DEV SHOT button visible without scrolling');
 const seen = [];
 for (let i = 0; i < 6; i++) { seen.push(await page.textContent('#btnDevShot')); await page.tap('#btnDevShot'); await page.waitForTimeout(80); }
 ok(seen[0].includes('AUTO') && seen.some((s) => s.includes('LOCK-ON · standby')) && seen.some((s) => s.includes('WEAK SPOT')) && seen.some((s) => s.includes('DRAW & RELEASE')), 'button cycles AUTO + every style: ' + seen.join(' | '));
@@ -89,6 +90,14 @@ for (const [style, name] of [['ring', 'LOCK-ON'], ['hold', 'DRAW & RELEASE'], ['
   await page.screenshot({ path: `${SCRATCH}/v37-${tag}-${style}.png` }); await waitIdle();
 }
 await ev(() => { window.__capsule.timing.aim = null; window.__capsule.timing.delay = 0; });
+// a melee unit also gets the forced style in dev mode (so any team can try it)
+await choose('LOCK-ON');
+await put('player-ironKnight', 4, 4); await put('enemy-seaSerpent', 4, 3);
+await ev(() => { const c = window.__capsule; c.state.ap = 9; c.timing.aim = 'green'; c.timing.delay = 600; c.refresh(); });
+await ev(() => window.__capsule.select('player-ironKnight')); await page.waitForTimeout(200);
+await tapUnit('enemy-seaSerpent'); await page.tap('#btnAttack'); await page.waitForTimeout(250);
+ok(await page.$('#tmOv .lk') !== null, 'dev LOCK-ON also plays on a melee attack (Iron Knight)');
+await waitIdle(); await ev(() => { window.__capsule.timing.aim = null; window.__capsule.timing.delay = 0; });
 ok(await choose('AUTO'), 'back to AUTO');
 await ev(() => { const c = window.__capsule; c.state.ap = 9; c.timing.aim = 'green'; c.timing.delay = 600; c.refresh(); });
 await ev(() => window.__capsule.select('player-valkyrie')); await page.waitForTimeout(200);

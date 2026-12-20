@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.27.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.27.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -76,7 +76,7 @@ Current version: **2.27.0** (marker: `<meta name="game-version">`, "VERSION x.y.
 - Shot minigames (v2.26 Duck Shoot, v2.27 registry + standby styles; Justin: "make it easier to add more mechanics, I want them on standby, then run them back to me when we add more range characters" — OFFER THE STANDBY STYLES WHEN A NEW RANGED UNIT IS ADDED). `src/shots.js` (pure; header explains how to add a style): `SHOT_STYLES` {id: name, how, status live|standby, tough, plan(atk, def, acc, rng)}, `SHOT_IDS`, `shotStyle(cfg)` (monster `shot`, default bar), `shotPlan`, `aimZone`, `zoneResult`, `duckPlan`/`duckResult`, `ringPlan`, `holdPlan`, `reticlePlan`/`reticleAt`/`reticleResult`; rules.js re-exports them. Players: timing.js `SHOTS` {id: (plan, sub) => Promise<'miss'|'green'|'gold'>}; main.js playerAttack just does `SHOTS[style](shotPlan(...), sub)`. Results stay miss/green/gold, so bonuses/AI/sims never change.
   - Live: bar (TIMING SHOT: Briarbow, Pyroclast, Solarion), duck (DUCK SHOOT: Valkyrie, Bounty Hunter). Duck v2.27 (Justin: too easy, low accuracy should be harder): n = clamp(round(2 + 3·DEF/ATK), 3, 7); life 380+500·acc ms, gap 220+220·acc, size 34+36·acc px, drift 140·(1−acc) px; all = gold, ≥75% = green; every stray tap = MISFIRE (−1 hit).
   - Standby (built + tested, on nobody): ring LOCK-ON (ring shrinks onto a target circle, tap at 72%; faster vs tough foes), hold DRAW & RELEASE (hold to fill a vertical meter, release in green near the top; full = misfire; idle 2.5 s = miss), reticle WEAK SPOT (reticle on a Lissajous path from the clock, weak spot placed on the path; 2.6 s). Unbuilt ideas: rhythm taps, swipe slash.
-  - Dev mode: menu button `#btnDevShot` cycles AUTO / every style (`settings.devShot`, dev settings only) and forces it on every player ranger.
+  - Dev mode: menu button `#btnDevShot` (under the tagline at the top of the menu, v2.27.1: it was off-screen below the version line) cycles AUTO / every style (`settings.devShot`, dev settings only) and forces it on EVERY player attack, melee too, so any team can try it.
   - Tests: `tests/duckShot.test.mjs`, `tools/e2e36.mjs` (Duck Shoot), `tools/e2e37.mjs` (dev switch + each standby style perfect/miss). URL env for live.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).

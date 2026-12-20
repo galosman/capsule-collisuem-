@@ -28,7 +28,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.27.0';
+const VERSION = '2.27.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1260,7 +1260,9 @@ async function playerMove(unit, x, z) {
 async function playerAttack(attackerId, defenderId) {
   const at = U(attackerId), df = U(defenderId), tk = runToken;
   let timing = {};
-  if (at && df && cfgOf(at).unitClass === 'ranger' && canAttack(state, at, df)) {
+  // Dev mode: a forced DEV SHOT style plays on EVERY player attack (melee too) so it can be tried with any team.
+  const devTry = DEV && SHOT_STYLES[settings.devShot];
+  if (at && df && (cfgOf(at).unitClass === 'ranger' || devTry) && canAttack(state, at, df)) {
     busy = true; refreshUI();
     const am = cfgOf(at).aim || { acc: 0.6, miss: 1 };
     // Shot style: the monster's own (shots.js), or the DEV SHOT override in dev mode.
@@ -1847,5 +1849,8 @@ if (DEV) {
   b.style.cssText = 'display:block;margin:6px auto 0;padding:6px 12px;border-radius:10px;border:1px solid #ffb347;background:#2a1d08;color:#ffd9a0;font:800 11px system-ui,-apple-system,sans-serif;letter-spacing:.08em';
   const paint = () => { const id = SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'; b.textContent = 'DEV SHOT: ' + (id === 'auto' ? 'AUTO (each monster)' : SHOT_STYLES[id].name + (SHOT_STYLES[id].status === 'standby' ? ' · standby' : '')); };
   b.onclick = (e) => { e.stopPropagation(); const i = ids.indexOf(SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'); settings.devShot = ids[(i + 1) % ids.length]; saveSettings(); paint(); };
-  paint(); if (v && v.parentNode) v.parentNode.insertBefore(b, v.nextSibling);
+  // Near the top of the menu (under the tagline) so it is on screen without scrolling.
+  const tagP = document.querySelector('#menu .tag'), at = tagP || v;
+  b.style.margin = '4px auto 10px'; b.style.padding = '10px 14px'; b.style.fontSize = '12px';
+  paint(); if (at && at.parentNode) at.parentNode.insertBefore(b, at.nextSibling);
 }
