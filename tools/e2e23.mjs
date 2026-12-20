@@ -1,5 +1,6 @@
 // v2.3 music test: per-stage themes, Music toggle + volume, persistence, audio actually produced.
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+const fightIfAsked = (pg) => pg.evaluate(() => { const b = document.getElementById('pfFight'); if (b && !document.getElementById('pfOv').classList.contains('hidden')) b.click(); }); // v2.7 rival card before ladder fights
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const [w,h,tag]=[Number(process.argv[2]||390),Number(process.argv[3]||844),process.argv[4]||'portrait'];
 const browser = await launch(['--autoplay-policy=no-user-gesture-required']);
@@ -57,6 +58,7 @@ for (let i = 0; i < 5; i++) {
   if (await ev(() => !document.getElementById('menu').classList.contains('hidden')) === false) { await page.tap('#btnMenu'); await page.waitForTimeout(300); }
   await page.tap(`#ladderBar .node >> nth=${i}`); await page.waitForTimeout(150);
   await ev(() => document.getElementById('btnRestart').classList.contains('hidden') ? document.getElementById('btnStart').click() : document.getElementById('btnRestart').click());
+  await page.waitForTimeout(200); await fightIfAsked(page);
   await page.waitForTimeout(1500);
   const th = await ev(() => window.__capsule.musicTheme); const l = await loud(1200);
   ok(th === 'stage' + (i + 1) && l > 0.0005, `ladder stage ${i + 1} -> ${th} rms=${l}`);

@@ -1,4 +1,5 @@
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+const fightIfAsked = (pg) => pg.evaluate(() => { const b = document.getElementById('pfFight'); if (b && !document.getElementById('pfOv').classList.contains('hidden')) b.click(); }); // v2.7 rival card before ladder fights
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const [w,h,tag]=[Number(process.argv[2]||390),Number(process.argv[3]||844),process.argv[4]||'portrait'];
 const browser = await launch();
@@ -15,7 +16,7 @@ await page.screenshot({ path: `${SCRATCH}/v22-${tag}-menu-fresh.png` });
 await page.tap('#ladderBar .node >> nth=3'); await page.waitForTimeout(200);
 console.log('tap locked stage 4 -> selected stays:', await ev(() => window.__capsule.settings.stage));
 console.log('start label:', await page.textContent('#btnStart'));
-await page.tap('#btnStart'); await page.waitForTimeout(2600);
+await page.tap('#btnStart'); await page.waitForTimeout(300); await fightIfAsked(page); await page.waitForTimeout(2600);
 console.log('match:', JSON.stringify(await ev(() => ({ ...window.__capsule.match, map: window.__capsule.state.map, apBy: window.__capsule.state.apBy }))));
 // force a win
 await ev(async () => {
@@ -33,7 +34,7 @@ await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
 console.log('picked:', await page.textContent('#rewardTitle'), '| next visible:', await ev(() => !document.getElementById('btnNext').classList.contains('hidden')), '| again label:', await page.textContent('#btnAgain'));
 console.log('cleared:', await ev(() => window.__capsule.profile.ladderCleared), '| saved:', await ev(() => JSON.parse(localStorage.getItem('capsule.profile.v1')).ladder.cleared));
 await page.screenshot({ path: `${SCRATCH}/v22-${tag}-picked.png` });
-await page.tap('#btnNext'); await page.waitForTimeout(2800);
+await page.tap('#btnNext'); await page.waitForTimeout(300); await fightIfAsked(page); await page.waitForTimeout(2800);
 console.log('next ->', JSON.stringify(await ev(() => ({ stage: window.__capsule.match.stage, map: window.__capsule.state.map, water: window.__capsule.state.board.flat().filter(t => t === 'Water').length, alive: window.__capsule.state.units.filter(u => u.alive).length }))));
 await page.screenshot({ path: `${SCRATCH}/v22-${tag}-stage2.png` });
 // reload: progress persists
@@ -52,7 +53,7 @@ await installRoutes(pg, ROOT);
 await pg.goto('http://game.test/index.html', { waitUntil: 'load' }); await pg.waitForTimeout(1200);
 console.log('boss menu:', await pg.textContent('#ladderCount'), '|', await pg.textContent('#btnStart'));
 await pg.screenshot({ path: `${SCRATCH}/v22-${tag}-menu-boss.png` });
-await pg.tap('#btnStart'); await pg.waitForTimeout(2800);
+await pg.tap('#btnStart'); await pg.waitForTimeout(300); await fightIfAsked(pg); await pg.waitForTimeout(2800);
 console.log('boss state:', JSON.stringify(await pg.evaluate(() => { const s = window.__capsule.state; return { apBy: s.apBy, enemySymbolHp: s.units.find(u => u.id === 'enemy-symbol').maxHp, ap: s.ap, dots: document.querySelectorAll('#apDots i').length }; })));
 await pg.tap('#btnEnd'); await pg.waitForTimeout(250); await pg.tap('#btnEnd').catch(() => {});
 await pg.waitForTimeout(2300);

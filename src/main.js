@@ -13,6 +13,7 @@ import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme 
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
+import { initProfiles } from './profiles.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
 const VERSION = '2.7.0';
@@ -21,6 +22,7 @@ injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
 const DEV = new URLSearchParams(location.search).has('dev');
+let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists
 const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
 
 /* ----------------------------- settings ----------------------------- */
@@ -274,6 +276,7 @@ function updateCard() {
   if (c.ability) lines.push('✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc);
   if (!c.special && !c.ability && !c.isSymbol) lines.push('No ability — relies on raw stats.');
   const sk = $('cSkill'); sk.textContent = lines.join('\n'); sk.style.display = lines.length ? '' : 'none'; sk.style.whiteSpace = 'pre-line';
+  if (pf) pf.syncCardPic(u);
   card.classList.remove('hidden');
   document.documentElement.style.setProperty('--cardH', (card.offsetHeight + 10) + 'px');
 }
@@ -306,6 +309,7 @@ function refreshUI() {
   }
   setOverlays(map);
   updateCard();
+  if (pf) pf.syncChip(started && !menuOpen && match && match.mode === 'ladder' && !state.winner ? match.stage : -1);
 
   // action bar
   const t = U(target);
@@ -720,7 +724,7 @@ function showReward(w) {
   const ladder = match.mode === 'ladder' ? STAGES[match.stage] : null;
   const won = w === 'player';
   const firstClear = ladder && won ? profile.clearStage(match.stage) : false;
-  const { slotUnlocked } = profile.recordResult(won);
+  const { slotUnlocked } = profile.recordResult(won, state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type));
   const rw = ladder && won ? ladder.reward : null;
   const picks = rewardChoices(won ? 3 : 2, Math.random, profile.collection, rw ? { boost: rw.boost, guaranteeUncommon: rw.guaranteeUncommon } : {});
   const offers = picks.map((id) => ({ id, levels: rw ? grantLevels(Math.random, rw.bonusLevelChance) : 1 }));
@@ -956,16 +960,17 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 // Portraits: each monster rendered once into a small render target with the main renderer
 // (no extra WebGL context), then cached as data URLs.
 const thumbs = {};
-function monsterThumb(type) {
-  if (thumbs[type]) return thumbs[type];
+function monsterThumb(type, team = 'player', N = 128) {
+  const tk = type + '|' + team + '|' + N;
+  if (thumbs[tk]) return thumbs[tk];
   try {
-    const N = 128, rt = new THREE.WebGLRenderTarget(N, N);
+    const rt = new THREE.WebGLRenderTarget(N, N);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xcfe3ff, 0x2a3020, 2.6));
     const d = new THREE.DirectionalLight(0xffe9cc, 3.2); d.position.set(2, 4, 3); sc.add(d);
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0);
-    const model = createModel(type, 'player'); model.rotation.y = -0.45; sc.add(model);
+    const model = createModel(type, team); model.rotation.y = -0.45; sc.add(model);
     const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px);
@@ -975,9 +980,9 @@ function monsterThumb(type) {
     const g = c.getContext('2d'), img = g.createImageData(N, N);
     for (let y = 0; y < N; y++) img.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); // flip rows
     g.putImageData(img, 0, 0);
-    thumbs[type] = c.toDataURL('image/png');
-  } catch (e) { thumbs[type] = ''; }
-  return thumbs[type];
+    thumbs[tk] = c.toDataURL('image/png');
+  } catch (e) { thumbs[tk] = ''; }
+  return thumbs[tk];
 }
 const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
 const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop' };
@@ -1037,6 +1042,16 @@ $('btnTeamDone').addEventListener('click', () => {
   if (started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
 });
 
+pf = initProfiles({
+  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb,
+  isReached: (i) => stageOpen(profile.ladderCleared, i),
+  inspected: () => U(insp),
+  onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
+});
+// Ladder fights open with the rival's profile card; FIGHT! starts the match.
+const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
+function startFight() { if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
   const cl = profile.ladderCleared;
@@ -1055,7 +1070,7 @@ function paintLadder() {
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
 function paintMenu() {
-  paintDeckSummary(); paintTeamSummary();
+  paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip();
   const lad = settings.mode === 'ladder';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
   $('skirmishOpts').classList.toggle('hidden', lad); $('ladderOpts').classList.toggle('hidden', !lad);
@@ -1105,7 +1120,7 @@ function newGame() {
   banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL', ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
   sfx.turn();
 }
-$('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else newGame(); });
+$('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
 $('btnRestart').addEventListener('click', newGame);
 // Quit: leave the fight and go back to the menu. No reward, no result recorded. Needs a second tap.
 $('btnQuit').addEventListener('click', () => {
@@ -1123,7 +1138,7 @@ function quitFight() {
   openMenu();
 }
 $('btnAgain').addEventListener('click', newGame);
-$('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } newGame(); });
+$('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
 
 /* ------------------------------ main loop ------------------------------ */
@@ -1178,7 +1193,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  version: VERSION, dev: DEV,
+  version: VERSION, dev: DEV, pf: () => pf,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; },

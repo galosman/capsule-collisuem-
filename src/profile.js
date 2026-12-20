@@ -4,13 +4,19 @@ import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE } from './rules.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
+export const NAME_MAX = 16;
+// Player title from ladder progress (0..5 stages cleared).
+export const TITLES = ['Rookie', 'Challenger', 'Contender', 'Gladiator', 'Veteran', 'Champion'];
+export const titleFor = (cleared) => TITLES[Math.max(0, Math.min(TITLES.length - 1, Math.floor(cleared) || 0))];
+// Keeps printable characters only, trims, and caps the length.
+export const cleanName = (n) => String(n == null ? '' : n).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
 // opts.unlockAll: dev mode, every monster available.
 export function createProfile(storage, opts = {}) {
   let data = null;
   // Rare monsters (Solarion) unlock when all 5 ladder stages are cleared.
   const isUnlocked = (id, d = data) => !RARE.includes(id) || !!opts.unlockAll || (d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice() });
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {} });
   // Keeps known monsters, no repeats, max 5; tops up from the original team if short.
   const fixTeam = (t, d) => {
     const team = (Array.isArray(t) ? t : []).filter((id, i, a) => ROSTER.includes(id) && isUnlocked(id, d) && a.indexOf(id) === i).slice(0, TEAM_SIZE);
@@ -27,7 +33,11 @@ export function createProfile(storage, opts = {}) {
     const wins = Math.max(0, Math.floor(d.wins) || 0);
     const deck = (Array.isArray(d.deck) ? d.deck : []).filter((id, i, a) => collection[id] && a.indexOf(id) === i).slice(0, slotsForWins(wins));
     const ladder = { cleared: Math.max(0, Math.min(LADDER_STAGES, Math.floor(d.ladder && d.ladder.cleared) || 0)) };
-    return { wins, ladder, team: fixTeam(d.team, { ladder }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    const p = d.player && typeof d.player === 'object' ? d.player : {};
+    const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) ? p.avatar : '' };
+    const used = {};
+    for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
+    return { wins, ladder, player, used, team: fixTeam(d.team, { ladder }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -37,6 +47,16 @@ export function createProfile(storage, opts = {}) {
     get collection() { return data.collection; },
     get deck() { return data.deck; },
     get ladderCleared() { return data.ladder.cleared; },
+    get name() { return data.player.name; },
+    get avatar() { return data.player.avatar; },
+    get title() { return titleFor(data.ladder.cleared); },
+    // Matches each monster has been taken into (finished fights only).
+    get used() { return { ...data.used }; },
+    // Most-used monster, or '' before the first finished fight. Ties go to roster order.
+    get favorite() { let best = '', n = 0; for (const id of ROSTER) if ((data.used[id] || 0) > n) { best = id; n = data.used[id]; } return best; },
+    setName(n) { data.player.name = cleanName(n); write(); return data.player.name; },
+    // Avatar is any unlocked roster monster's portrait, or '' for the default.
+    setAvatar(id) { if (id !== '' && !(ROSTER.includes(id) && isUnlocked(id))) return false; data.player.avatar = id; write(); return true; },
     // The 5 monsters taken into battle, in spawn order.
     get team() { return data.team.slice(); },
     inTeam: (id) => data.team.includes(id),
@@ -74,9 +94,11 @@ export function createProfile(storage, opts = {}) {
       if (!equipped && data.deck.length < api.slots) { data.deck.push(id); equipped = true; }
       write(); return { level: data.collection[id], isNew, equipped };
     },
-    recordResult(won) {
+    // team: monster types that fought (counted toward the favorite monster).
+    recordResult(won, team = []) {
       const before = api.slots;
       if (won) data.wins++; else data.losses++;
+      for (const id of new Set(team)) if (ROSTER.includes(id)) data.used[id] = (data.used[id] || 0) + 1;
       write(); return { slotUnlocked: api.slots > before };
     },
     reset() { data = fresh(); write(); }
