@@ -67,9 +67,38 @@ export const sfx = {
   step: () => { noise(0.05, { vol: 0.07, freq: 500 }); tone(120, 0.05, { vol: 0.05, slide: -30 }); },
   swoosh: () => { noise(0.16, { vol: 0.08, freq: 2400 }); tone(500, 0.14, { vol: 0.025, slide: 600 }); },
   ap: (n = 1) => { for (let i = 0; i < Math.min(n, 6); i++) tone(880 - i * 70, 0.05, { type: 'triangle', vol: 0.045, delay: i * 0.045 }); },
+  // v2.37 Ultimate Finish: a long sub-bass drop under the splash card, then the shatter.
+  finishDrop: () => { tone(110, 1.9, { vol: 0.42, slide: -80 }); tone(55, 2.0, { type: 'triangle', vol: 0.3, slide: -24, delay: 0.02 }); tone(82, 0.9, { type: 'sawtooth', vol: 0.07, slide: -45 }); noise(0.9, { vol: 0.2, freq: 420 }); tone(2637, 0.4, { type: 'triangle', vol: 0.05, delay: 0.05 }); },
+  shatter: () => { noise(0.45, { vol: 0.22, freq: 7000 }); tone(3136, 0.25, { type: 'triangle', vol: 0.05 }); tone(2349, 0.3, { type: 'triangle', vol: 0.05, delay: 0.04 }); },
   ultDrop: () => { tone(180, 1.0, { vol: 0.3, slide: -140 }); tone(90, 1.1, { type: 'sawtooth', vol: 0.08, slide: -55, delay: 0.05 }); noise(0.6, { vol: 0.12, freq: 900 }); tone(1320, 0.18, { type: 'triangle', vol: 0.06 }); },
   error: () => tone(160, 0.14, { type: 'square', vol: 0.06 }),
   undo: () => tone(500, 0.12, { type: 'triangle', vol: 0.07, slide: -200 }),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, { type: 'triangle', vol: 0.11, delay: i * 0.14 })),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.34, { type: 'triangle', vol: 0.1, delay: i * 0.18 }))
 };
+
+// v2.37: play a voice-line file through the same (already unlocked) Web Audio context, so it works on iPhone
+// after the tap that started the ULT is long gone. Respects the sound toggle. Returns a stop() function;
+// a missing or broken file just stays silent.
+const clipCache = new Map();
+export function playClip(url, vol = 1) {
+  let src = null, stopped = false;
+  if (!ctx || muted) return () => {};
+  (async () => {
+    try {
+      let buf = clipCache.get(url);
+      if (buf === null) return;
+      if (!buf) {
+        const r = await fetch(url);
+        if (!r.ok) { clipCache.set(url, null); return; }
+        const data = await r.arrayBuffer();
+        buf = await new Promise((ok, bad) => { const p = ctx.decodeAudioData(data, ok, bad); if (p && p.catch) p.catch(bad); });
+        clipCache.set(url, buf);
+      }
+      if (stopped || muted) return;
+      const g = ctx.createGain(); g.gain.value = vol;
+      src = ctx.createBufferSource(); src.buffer = buf; src.connect(g).connect(ctx.destination); src.start();
+    } catch (e) { clipCache.set(url, null); }
+  })();
+  return () => { stopped = true; try { if (src) src.stop(); } catch (e) { /* already stopped */ } };
+}

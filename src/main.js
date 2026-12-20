@@ -18,7 +18,8 @@ import { portraitURL as rivalPortraitURL } from './rivalSprites.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
-import { sfx, unlock, setMuted, isMuted, audioState } from './audio.js';
+import { sfx, unlock, setMuted, isMuted, audioState, playClip } from './audio.js';
+import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx } from './wideLayout.js';
@@ -34,7 +35,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.36.0';
+const VERSION = '2.37.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -84,7 +85,7 @@ $('scene').appendChild(renderer.domElement);
 // v2.33 iPhone Safari stability: switching apps / locking the phone can take the WebGL context away.
 // three.js stops drawing while it is lost and re-uploads geometry/textures once it is restored; we rebuild
 // the one GPU-only resource (the units' PMREM environment map) and, if the context never comes back, offer a reload.
-let glLost = false, glLostTimer = null, ui2 = null;
+let glLost = false, glLostTimer = null, ui2 = null, uf = null;
 renderer.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault(); glLost = true;
   if (ui2) ui2.glNote('restoring');
@@ -838,6 +839,7 @@ async function playerMUlt(unitId, t) {
   busy = false; refreshUI(); checkAutoEnd();
 }
 async function playMonsterUlt(ev) {
+  armFinish(ev.team, { kind: 'mult', unitId: ev.unitId });
   const u = U(ev.unitId), v = views.get(ev.unitId), m = monsterUltOf(u.type), col = m.color, mine = ev.team === 'player';
   const p = uPos(u), at = world(ev.at.x, ev.at.z);
   ringId = u.id; ringColor = 0xffc23a; focusGoal.set(at.x * 0.5, 0, at.z * 0.5);
@@ -919,6 +921,7 @@ function leaderPortrait(L, team) {
   return { src: monsterThumb('symbol', team, 128, L.cmd), pixel: false };
 }
 async function playUlt(ev) {
+  armFinish(ev.team, { kind: 'cmd' });
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
   const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
@@ -987,6 +990,111 @@ async function playCmdEvent(ev) {
     const sym = symbolOf(state, ev.team); if (sym) fx.text('+1 AP', up(uPos(sym), 1.4), { color: '#38e6f0', size: 1.0 });
     const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ': +1 AP this turn.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
   }
+}
+
+/* ------------------------------ Ultimate Finish (v2.35) ------------------------------ */
+// A ULT "arms" a finish window for the rest of that turn (Justin: two tiers, scored with points). Every KO the ULT's
+// side lands in it scores the turn so far (FINISH_PTS): KOs, damage dealt, and the monster-count lead it leaves.
+//   FULL finish (video or 3D cinematic + full splash card): the match-winning blow, or the score reaching FULL_AT
+//     (2-3 KOs, a KO with massive damage, or a KO that leaves a big lead). Once per window, then it disarms.
+//   LIGHT finish (~2.5 s: quick slow-mo punch-in on the target + a banner over the board): any other KO, once per window.
+// Commander ULTs don't deal damage themselves, so the KOs come from the turn the ULT powers up; monster ULTs that KO on
+// cast count too. Purely visual: the rules have already resolved everything, and a skip just ends the show early.
+const FINISH_PTS = { ko: 3, dmgPer: 15, lead2: 2, lead3: 3 };
+const FULL_AT = 9;
+const finishArm = { player: null, enemy: null };
+const turnKey = () => state && state.turnNumber + ':' + state.turn;
+const foeHp = (team) => state.units.filter((u) => u.team !== team && !isProp(u)).reduce((a, u) => a + Math.max(0, u.alive ? u.hp : 0), 0);
+const monCount = (team) => livingUnits(state, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol).length;
+function finishScore(team, a) {
+  const foe = team === 'player' ? 'enemy' : 'player';
+  const kos = Math.max(0, a.foes - monCount(foe)), dmg = Math.max(0, a.hp - foeHp(team)), lead = monCount(team) - monCount(foe);
+  const pts = kos * FINISH_PTS.ko + Math.floor(dmg / FINISH_PTS.dmgPer) + (lead >= 3 ? FINISH_PTS.lead3 : lead >= 2 ? FINISH_PTS.lead2 : 0);
+  return { kos, dmg, lead, pts };
+}
+// Scores count from the start of the turn (the ULT itself has already resolved when its animation starts).
+let turnBase = null;
+function noteTurn() {
+  if (!state || !state.units || (turnBase && turnBase.st === state && turnBase.key === turnKey())) return;
+  turnBase = { st: state, key: turnKey(), hp: { player: foeHp('player'), enemy: foeHp('enemy') }, mons: { player: monCount('player'), enemy: monCount('enemy') } };
+}
+function armFinish(team, src) {
+  const foe = team === 'player' ? 'enemy' : 'player', b = turnBase && turnBase.st === state && turnBase.key === turnKey() ? turnBase : null;
+  finishArm[team] = { st: state, key: turnKey(), hp: b ? b.hp[team] : foeHp(team), foes: b ? b.mons[foe] : monCount(foe), light: false, ...src };
+  if (uf) { const L = leaderOf(team), mu = src.unitId && U(src.unitId); uf.prefetch([mu ? mu.type : L && (L.rival ? L.rival.id : L.cmd)]); }
+}
+async function maybeFinish(v) {
+  const u = U(v.id); if (!u || isProp(u) || !uf) return;
+  const team = u.team === 'player' ? 'enemy' : 'player', a = finishArm[team];
+  if (!a || a.st !== state || a.key !== turnKey()) return;
+  const sc = finishScore(team, a), tier = state.winner === team || sc.pts >= FULL_AT ? 'full' : 'light';
+  lastFinish = { team, tier, ...sc };
+  if (tier === 'light' && a.light) return;
+  if (tier === 'full') finishArm[team] = null; else a.light = true;
+  if (!settings.juice || fx.reduced) return;
+  let id, name, quote, kind, color, portrait, from;
+  const mu = a.kind === 'mult' && U(a.unitId);
+  if (mu) {
+    const m = monsterUltOf(mu.type); id = mu.type; name = nm(mu); kind = m.name; color = m.color;
+    quote = FINISH_QUOTES[id] || DEFAULT_QUOTE; portrait = { src: portraitOf(mu.type) || monsterThumb(mu.type, mu.team, 128), pixel: false }; from = uPos(mu);
+  } else {
+    const L = leaderOf(team); if (!L) return;
+    const sym = symbolOf(state, team);
+    id = L.rival ? L.rival.id : L.cmd; name = L.name; kind = L.ult; color = L.glow;
+    quote = FINISH_QUOTES[id] || DEFAULT_QUOTE; portrait = leaderPortrait(L, team); from = sym ? uPos(sym) : world(0, 0);
+  }
+  const hex = '#' + (color >>> 0).toString(16).padStart(6, '0');
+  if (tier === 'full') logLine('<b>ULTIMATE FINISH</b> — ' + name + ': “' + quote + '”', team === 'player' ? 'p' : 'e');
+  await uf.play({ id, name, kind, tier, color: hex, quote, portrait, cinematic: () => cinematic(from, v.root.position.clone(), color, v, tier === 'light'), stopCinematic: stopCine });
+}
+// The 3D fallback: ~2.7 s scripted camera. Low swoop around the caster, cut to the target, slow motion while the
+// element erupts on its tile, heavy shake on impact. The camera is saved and put back exactly where it was.
+let cine = null, lastFinish = null;
+function cinematic(cp, tp, color, tv, light = false) {
+  stopCine();
+  return new Promise((res) => {
+    cine = { t: light ? 1.1 : 0, dur: light ? 2.35 : 2.7, light, cp: cp.clone(), tp: tp.clone(), color, tv, res, scale: 1, hits: 0,
+      saved: { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, target: controls.target.clone() } };
+    const d = new THREE.Vector3(tp.x - cp.x, 0, tp.z - cp.z); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize();
+    cine.dir = d; cine.base = Math.atan2(d.x, d.z);
+    if (light) cine.hits = 1;   // the light tier starts straight on the target shot
+    const me = cine; setTimeout(() => { if (cine === me) stopCine(); }, (me.dur - me.t) * 1000 + 1500);   // never hangs (e.g. WebGL context lost)
+    sfx.swoosh();
+  });
+}
+function stopCine() {
+  if (!cine) return;
+  const c = cine; cine = null;
+  camera.position.copy(c.saved.pos); camera.quaternion.copy(c.saved.quat); camera.fov = c.saved.fov; camera.updateProjectionMatrix();
+  controls.target.copy(c.saved.target); fx.shake = Math.min(fx.shake, 0.05);
+  c.res();
+}
+function updateCine(rdt) {
+  const c = cine; c.t += rdt;
+  const t = c.t, cp = c.cp, tp = c.tp, col = c.color;
+  if (t < 1.1) {   // shot 1: low-angle swoop around the caster, pushing in
+    const k = ease.inOut(t / 1.1), ang = c.base + 1.0 - 1.25 * k, R = 7.2 - 2.2 * k;
+    camera.position.set(cp.x + Math.sin(ang) * R, cp.y + 0.3 + 0.3 * k, cp.z + Math.cos(ang) * R);
+    camera.lookAt(cp.x, cp.y + 1.9 + 0.2 * k, cp.z); camera.fov = 56 - 12 * k; camera.updateProjectionMatrix();
+    c.scale = 1;
+    if (c.hits === 0 && t > 0.75) { c.hits = 1; sfx.windup(); fx.flash(up(cp, 1.2), col, { size: 4 }); fx.burst(up(cp, 1.0), col, { count: 40, speed: 3.4, size: 0.28 }); fx.ring(cp, col, { max: 2.8, life: 0.6 }); }
+  } else {         // shot 2: hard cut to the target tile, slow motion, eruption + shake
+    const k = Math.min(1, (t - 1.1) / (c.dur - 1.1)), side = new THREE.Vector3(c.dir.z, 0, -c.dir.x);
+    const back = 4.6 - 1.2 * k;
+    camera.position.set(tp.x + c.dir.x * back + side.x * 1.5, tp.y + 0.55 + 0.9 * k, tp.z + c.dir.z * back + side.z * 1.5);
+    camera.lookAt(tp.x, tp.y + 0.8, tp.z); camera.fov = 46 - 6 * k; camera.updateProjectionMatrix();
+    c.scale = t > 1.35 && t < 2.3 ? 0.3 : 1;   // time dilation around the impact
+    if (c.hits === 1 && t > 1.35) {
+      c.hits = c.light ? 3 : 2; sfx.crit(); sfx.hit();
+      fx.flash(up(tp, 0.8), 0xffffff, { size: 5 }); fx.flash(up(tp, 0.6), col, { size: 6 });
+      fx.burst(up(tp, 0.4), col, { count: 90, speed: 4.6, size: 0.34, life: 1.1 });
+      for (let i = 0; i < 4; i++) fx.burst(up(tp, 0.4 + i * 0.7), i % 2 ? 0xffffff : col, { count: 18, speed: 1.6, size: 0.3, life: 0.9 });
+      fx.ring(tp, col, { max: 3.4, life: 0.8 }); fx.ring(tp, 0xffffff, { max: 2.0, life: 0.5 });
+      fx.kick(c.light ? 0.55 : 0.9); if (c.tv) flashUnit(c.tv);
+    }
+    if (c.hits === 2 && t > 1.75) { c.hits = 3; fx.ring(tp, col, { max: 4.4, life: 0.9 }); fx.burst(up(tp, 0.2), col, { count: 50, speed: 3.2, size: 0.3, life: 1.0 }); fx.kick(0.6); }
+  }
+  if (t >= c.dur) stopCine();
 }
 
 /* ------------------------------ animation of events ------------------------------ */
@@ -1077,6 +1185,7 @@ const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mul
 function setFrac(v, frac) { if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
+  if (v) await maybeFinish(v);
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
   if (v.cmd) {
@@ -1895,7 +2004,8 @@ function gpFrame(raw) {
   const dt = Math.min(0.05, raw);
   let cursor = false;
   const tm = $('tmOv');
-  if (f.on && tm && document.body.classList.contains('tmOn') && !tm.classList.contains('hidden')) { gp.clearFocus(); gp.timing(tm, f, dt); }
+  if (f.on && uf && uf.info.active) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) uf.skip(); }   // v2.37 Ultimate Finish: A skips, nothing else
+  else if (f.on && tm && document.body.classList.contains('tmOn') && !tm.classList.contains('hidden')) { gp.clearFocus(); gp.timing(tm, f, dt); }
   else if (f.on) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
@@ -1945,6 +2055,7 @@ $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
+uf = initUltFinish({ sfx, playClip, isMuted });
 ui2 = initPolish({ settings, saveSettings, sfx, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
@@ -2365,9 +2476,10 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta();
   gpFrame(raw);
-  const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
+  const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw) * (cine ? cine.scale : 1); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
+  noteTurn();
   const tl = syncTitle();
   menuLive.update(dt, tl);
   for (const v of views.values()) if (v.status) {
@@ -2418,7 +2530,8 @@ function frame() {
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
   { const kv = koTarget && koTarget === target && views.get(koTarget); koMark.visible = !!(kv && kv.root.visible); if (koMark.visible) { koMark.position.copy(kv.root.position); koMark.position.y += (kv.giant ? 2.9 : kv.cmd ? 3.6 : 2.45) + Math.sin(T * 4) * 0.06; } }
   selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
-  if (!updateCam(dt)) {
+  if (cine) updateCine(Math.min(0.25, raw));   // real time: slow phones must not stretch the cutscene
+  else if (!updateCam(dt)) {
     controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
     controls.autoRotate = menuOpen && !started; controls.autoRotateSpeed = 0.9;
     controls.update();
@@ -2428,9 +2541,15 @@ function frame() {
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
   // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
   const hidHp = [];
-  if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
+  const hidCine = [];
+  if (cine) for (const v of views.values()) {   // HP bars off, and pieces right in front of the lens step aside
+    if (v.hp.sprite.visible) { v.hp.sprite.visible = false; hidHp.push(v); }
+    if (v.root.visible && v !== cine.tv && v.root.position.distanceToSquared(cine.cp) > 0.05 && v.root.position.distanceToSquared(camera.position) < 7.5) { v.root.visible = false; hidCine.push(v); }
+  }
+  else if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
   renderer.render(scene, camera);
   for (const v of hidHp) v.hp.sprite.visible = true;
+  for (const v of hidCine) v.root.visible = true;
   if (sh > 0.001) camera.position.sub(tmpV);
 }
 
@@ -2456,7 +2575,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  version: VERSION, dev: DEV, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },

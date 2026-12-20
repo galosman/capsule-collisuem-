@@ -58,7 +58,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange }) {
     '<div class="srow"><div class="tx">Sound effects<small>Taps, steps, hits, ULTs</small></div></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
-    row('setJuice', 'Impact effects', 'Hit-stop on crits/KOs and ULT cut-ins');
+    row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish');
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
 
