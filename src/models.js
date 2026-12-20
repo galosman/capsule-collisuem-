@@ -4,6 +4,7 @@ import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
 import { lookOf, buildObstacle } from './arenaLook.js';
+import { tileTexture, lavaEmissiveTexture } from './arenaTex.js';
 import { buildCommanderBody } from './commanderModels.js';
 import { rivalById } from './ladderRivals.js';
 import { fullCanvas } from './rivalSprites.js';
@@ -61,8 +62,8 @@ export function createModel(type, team, cmd = null, rival = null) {
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];
-  const primary = mat(element.color, 0.35, 0.35, element.color);
-  const accent = mat(team === 'player' ? 0x7bc7ff : 0xff8995, 0.28, 0.6, team === 'player' ? 0x0c5cbb : 0x790d25);
+  const primary = mat(element.color, 0.38, 0.22, element.color, 0.2);   // v2.23: less self-glow, more real shading
+  const accent = mat(team === 'player' ? 0x7bc7ff : 0xff8995, 0.22, 0.7, team === 'player' ? 0x0c5cbb : 0x790d25);
   const metal = mat(type === 'ironKnight' ? 0x9caebe : 0x34455b, 0.3, 0.8), dark = mat(0x172033, 0.48, 0.4);
   const spin = [];
   const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
@@ -155,6 +156,8 @@ export function makeHpBar(team, elementColor, gear = false) {
 
 /* ------------------------------ board ------------------------------ */
 
+let spillGeo = null;
+const lavaSpillGeo = () => spillGeo || (spillGeo = Object.assign(new THREE.PlaneGeometry(TS * 1.9, TS * 1.9), { userData: { shared: true } }));
 function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) | 0; return ((a >>> 0) / 4294967296); }; }
 
 // theme: 'coliseum' | 'khemet' | 'ashford' | 'azurea' (arenaLook.js). Tiles share geometry and materials
@@ -179,12 +182,14 @@ export function buildBoard(board, theme = 'coliseum') {
   const stones = [];
   const tileGeo = new THREE.BoxGeometry(TS - 0.045, depth, TS - 0.045);
   const mats = new Map();
+  const baseOf = (type) => (look.tiles[type] !== undefined ? look.tiles[type] : CONFIG.terrain[type].color);
   const tileMat = (type, odd) => {
     const k = type + odd;
     if (!mats.has(k)) {
-      const color = new THREE.Color(look.tiles[type] !== undefined ? look.tiles[type] : CONFIG.terrain[type].color); color.offsetHSL(0, 0, odd ? 0.018 : -0.018);
-      const ice = type === 'Ice';
-      mats.set(k, mat(color, ice ? 0.18 : 0.88, ice ? 0.15 : 0.02, ice ? 0x2a5a7a : 0x000000, ice ? 0.35 : 0.4));
+      // v2.23: procedural texture (grain, cracks, cobbles, seams + grout/bevel) carries the colour; odd tiles a touch lighter.
+      const ice = type === 'Ice', m = mat(odd ? 0xffffff : 0xe6e6e6, ice ? 0.2 : 0.86, ice ? 0.15 : 0.02, ice ? 0x2a5a7a : 0x000000, ice ? 0.35 : 0.4);
+      m.map = tileTexture(theme, type, baseOf(type), odd);
+      mats.set(k, m);
     }
     return mats.get(k);
   };
@@ -195,11 +200,16 @@ export function buildBoard(board, theme = 'coliseum') {
       if (type === 'Void') continue;            // a gap: no tile at all (Azurea shows the clouds below)
       const groundType = type === 'Pillar' || type === 'Crate' ? 'Plains' : type;
       const animated = groundType === 'Lava' || groundType === 'Water';
-      const m = animated ? mat(new THREE.Color(look.tiles[groundType] !== undefined ? look.tiles[groundType] : CONFIG.terrain[groundType].color),
-        0.88, 0.02, groundType === 'Lava' ? (look.lavaEmissive || 0x6b1a06) : 0x0b3c66, groundType === 'Lava' ? 0.7 : 0.4) : tileMat(groundType, (x + z) % 2);
+      let m;
+      if (animated) {   // own material (pulses), shared textures
+        const lava = groundType === 'Lava', v = (x + z) % 2;
+        m = mat(0xffffff, lava ? 0.7 : 0.35, lava ? 0.05 : 0.2, lava ? (look.lavaEmissive || 0xff5a1a) : 0x0b3c66, lava ? 1.0 : 0.4);
+        m.map = tileTexture(theme, groundType, baseOf(groundType), v);
+        if (lava) { m.emissive.setHex(0xff6a2a); m.emissiveMap = lavaEmissiveTexture(theme, v); }
+      } else m = tileMat(groundType, (x + z) % 2);
       const mesh = new THREE.Mesh(tileGeo, m);
       mesh.position.set((x - HALF) * TS, h + 0.03 - depth / 2, (z - HALF) * TS);
-      mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData = { x, z, type };
+      mesh.receiveShadow = true; mesh.userData = { x, z, type };   // flat tiles don't cast: saves a shadow draw per tile
       group.add(mesh); tileMeshes.push(mesh);
       const cx = (x - HALF) * TS, cz = (z - HALF) * TS, y = h + 0.035, e = (TS - 0.045) / 2;
       edgePts.push(cx - e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz + e, cx + e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz - e);
@@ -219,10 +229,13 @@ export function buildBoard(board, theme = 'coliseum') {
         }
       } else if (type === 'Lava') {
         const glowColor = theme === 'khemet' ? 0xff2a4a : 0xff6a20;
-        const glow = new THREE.Mesh(new THREE.CircleGeometry(theme === 'khemet' ? 0.5 : 0.3, 14), new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.4, depthWrite: false }));
-        glow.rotation.x = -Math.PI / 2; glow.position.set(p.x, h + 0.04, p.z); group.add(glow);
+        // additive heat haze over the rift + a soft red underglow that spills onto neighbouring tiles
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: glowColor, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+        glow.position.set(p.x, h + 0.35, p.z); glow.scale.set(1.3, 0.9, 1); group.add(glow);
+        const spill = new THREE.Mesh(lavaSpillGeo(), new THREE.MeshBasicMaterial({ map: softTexture(), color: glowColor, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        spill.rotation.x = -Math.PI / 2; spill.position.set(p.x, h + 0.045, p.z); group.add(spill);
         const ph = rnd() * 6;
-        anim.push((t) => { const k = 0.5 + 0.5 * Math.sin(t * 1.8 + ph); m.emissiveIntensity = 0.55 + k * 0.55; glow.material.opacity = 0.25 + k * 0.3; glow.scale.setScalar(0.85 + k * 0.3); });
+        anim.push((t) => { const k = 0.5 + 0.5 * Math.sin(t * 1.8 + ph); m.emissiveIntensity = 0.7 + k * 0.9; glow.material.opacity = 0.18 + k * 0.25; spill.material.opacity = 0.22 + k * 0.2; glow.position.y = h + 0.3 + k * 0.12; });
       } else if (type === 'Water') {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.24, 24), new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, h + 0.045, p.z); group.add(ring);

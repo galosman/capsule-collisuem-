@@ -2,6 +2,7 @@
 import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
+import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
@@ -27,7 +28,7 @@ import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } fro
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.24.1';
+const VERSION = '2.25.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -87,12 +88,33 @@ const hemi = new THREE.HemisphereLight(0xa9cfff, 0x25301f, 2.0); scene.add(hemi)
 const key1 = new THREE.DirectionalLight(0xffe5c2, 3.0);
 key1.position.set(-7, 13, 8); key1.castShadow = true;
 const lowPower = Math.min(innerWidth, innerHeight) < 520;
-key1.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
+key1.shadow.mapSize.set(1024, 1024);   // v2.23: capped at 1024 for iPhone; units also get contact shadows
 Object.assign(key1.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); key1.shadow.bias = -0.0004;
 scene.add(key1);
 const fill = new THREE.PointLight(0x398cff, 30, 24); fill.position.set(4, 5, -5); scene.add(fill);
+// v2.23: a shadowless back/rim light per arena (cyan neon in Azurea, ember in Khemet) so pieces separate from the board.
+const rim = new THREE.DirectionalLight(0x8fb0ff, 0.6); rim.position.set(8, 6, -9); scene.add(rim);
+// Small per-arena environment map, used only by unit materials (metal/gloss highlights). Board materials stay unlit by it.
+const pmrem = new THREE.PMREMGenerator(renderer);
+let unitEnv = null;
+function makeUnitEnv(look) {
+  const sc = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 16, 8), cols = [];
+  const top = new THREE.Color(look.hemi[0]), bot = new THREE.Color(look.hemi[1]), mid = new THREE.Color(look.key[0]);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 10, c = y > 0 ? mid.clone().lerp(top, y) : mid.clone().lerp(bot, Math.min(1, -y * 2)); cols.push(c.r, c.g, c.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  sc.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const panel = (color, x, y, z, s) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); };
+  panel(new THREE.Color(look.key[0]).multiplyScalar(3), -5, 7, 5, 5);          // the sun/moon
+  if (look.rim) panel(new THREE.Color(look.rim[0]).multiplyScalar(2), 6, 3, -6, 4);
+  const rt = pmrem.fromScene(sc, 0, 0.1, 30);
+  sc.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  if (unitEnv) unitEnv.dispose();
+  unitEnv = rt;
+}
 
 let arena = buildArena(); scene.add(arena.group);
+makeUnitEnv(lookOf('coliseum'));
 // v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
 let arenaKey = 'coliseum|8';
 const themeOf = (s) => arenaOf(s && s.arena).theme || 'coliseum';
@@ -109,7 +131,10 @@ function applyArena(theme, size) {
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
   fill.color.setHex(look.fill[0]); fill.intensity = look.fill[1];
-  scene.fog = look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
+  scene.fog = look.fogExp ? new THREE.FogExp2(look.fogExp[0], look.fogExp[1]) : look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
+  rim.color.setHex(look.rim ? look.rim[0] : 0x8fb0ff); rim.intensity = look.rim ? look.rim[1] : 0.6;
+  fill.position.set(look.fillY !== undefined ? 0 : 4, look.fillY !== undefined ? look.fillY : 5, look.fillY !== undefined ? 0 : -5); fill.distance = size * TS * 1.3 + 8;
+  makeUnitEnv(look);
   const ext = size * TS / 2 + 1.2;
   Object.assign(key1.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 80 }); key1.shadow.camera.updateProjectionMatrix();
   const kk = Math.max(1, size / 8); key1.position.set(-7 * kk, 13 * kk, 8 * kk);
@@ -125,6 +150,9 @@ const mkRing = (inner, outer, color) => {
 };
 const selRing = mkRing(0.5, 0.6, 0xffe08a);
 const tgtRing = mkRing(0.52, 0.64, 0xff4d6a);
+// soft additive glow disc under the active unit (follows the selection ring)
+const selGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softTexture(), color: 0xffe08a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+selGlow.rotation.x = -Math.PI / 2; selGlow.visible = false; selGlow.renderOrder = 4; scene.add(selGlow);
 
 /* ------------------------------ game state ------------------------------ */
 let state = createState({ map: 'classic', seed: 1 });
@@ -231,8 +259,23 @@ function posAt(type, x, z) {
   return p;
 }
 const uPos = (u) => posAt(u.type, u.x, u.z);
+// v2.23: one shared soft contact shadow quad under every piece (grounds them even where the shadow map is soft),
+// and the arena's small environment map on unit materials for glossy/metal highlights.
+const contactGeo = new THREE.PlaneGeometry(1, 1); contactGeo.rotateX(-Math.PI / 2); contactGeo.userData.shared = true;
+const contactMat = new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, opacity: 0.62, depthWrite: false, color: 0x000000 });
+contactMat.userData.shared = true;
+function polishUnit(root) {
+  root.traverse((o) => {
+    const m = o.material;
+    if (!m || !m.isMeshStandardMaterial || !unitEnv) return;
+    if (m.envMap !== unitEnv.texture) { m.envMap = unitEnv.texture; m.envMapIntensity = 0.75; m.needsUpdate = true; }
+  });
+}
 function createView(u) {
   const root = createModel(u.type, u.team, u.cmd || null, u.rival || null);
+  polishUnit(root);
+  const fpC = CONFIG.monsters[u.type] && CONFIG.monsters[u.type].footprint, cs = new THREE.Mesh(contactGeo, contactMat);
+  cs.scale.set(fpC ? fpC.cols * TS * 0.95 : 1.25, 1, fpC ? fpC.rows * TS * 0.8 : 1.25); cs.position.y = 0.045; cs.renderOrder = 1; root.add(cs);
   const hp = makeHpBar(u.team, elemColor(u.type), isGear(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
@@ -1705,7 +1748,8 @@ function frame() {
   for (const f of arena.anim) f(T);
   for (const v of views.values()) {
     if (!v.root.visible) continue;
-    v.body.position.y = Math.sin(T * 2.1 + v.phase) * 0.028;
+    // the active unit floats a little higher with a quicker bob so it reads at a glance
+    v.body.position.y = v.id === ringId && !v.giant ? 0.06 + Math.sin(T * 3.4) * 0.05 : Math.sin(T * 2.1 + v.phase) * 0.028;
     if (v.cmd) {
       v.cmdAnim(T, dt);
       const cu = U(v.id); v.aura.visible = !!(cu && cu.alive && ultReady(state, cu.team));
@@ -1735,6 +1779,7 @@ function frame() {
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
+  selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
   if (!updateCam(dt)) {
     controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
     controls.autoRotate = menuOpen && !started; controls.autoRotateSpeed = 0.9;

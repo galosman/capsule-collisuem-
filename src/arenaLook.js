@@ -1,37 +1,43 @@
 // Capsule Coliseum — arena looks (v2.11): sky, light, tile palettes, obstacles and surroundings per theme.
 // Low-poly and instanced where it matters, so a 12x12 board stays smooth on an iPhone.
 import * as THREE from '../vendor/three.module.min.js';
+import { obstacleTexture } from './arenaTex.js';
 
 export const LOOKS = {
   coliseum: {
     bg: 'radial-gradient(120% 90% at 50% 18%,#16294a 0%,#0a1224 55%,#050810 100%)',
-    hemi: [0xa9cfff, 0x25301f, 2.0], key: [0xffe5c2, 3.0], fill: [0x398cff, 30], fog: null,
+    hemi: [0xa9cfff, 0x25301f, 2.0], key: [0xffe5c2, 3.0], fill: [0x398cff, 30], rim: [0x8fb0ff, 0.6], fog: null,
     tiles: {}, frame: true, edge: 0xb5d4df, stone: 0x8fa08a
   },
   khemet: {
     bg: 'radial-gradient(120% 95% at 50% 12%,#ff8a3d 0%,#c2341c 28%,#5a1210 62%,#1c0606 100%)',
-    hemi: [0xffb07a, 0x3a1206, 1.7], key: [0xffc28a, 3.2], fill: [0xff4a1a, 34], fog: [0x4a120c, 22, 60],
+    // v2.23 moods: warm golden sun, red lava underglow (low fill + red ground bounce), ember haze
+    hemi: [0xffb07a, 0x5a1006, 1.55], key: [0xffc066, 3.5], fill: [0xff3a14, 46], fillY: 0.9, rim: [0xff7a3a, 0.9], fog: [0x4a120c, 22, 60], fogExp: [0x5a1a10, 0.0095],
     tiles: { Plains: 0xc89156, Lava: 0x5c0f1e, Forest: 0x7a5a2a, Water: 0x2b4f6a },
     laneGlow: 0xff2a3a, lavaEmissive: 0xd4102a, frame: true, frameColor: 0x2a1a14, baseColor: 0x3a2214, edge: 0xffd2a0, stone: 0xa87b4a,
     floor: 0x6e3c1e
   },
   ashford: {
     bg: 'linear-gradient(180deg,#0d1420 0%,#1d2838 40%,#2a3442 70%,#0b0f16 100%)',
-    hemi: [0x8fb4e0, 0x1a2230, 1.35], key: [0xbcd6ff, 2.4], fill: [0x6fb8ff, 26], fog: [0x1c2533, 18, 55],
+    // cold overcast sky, warm gaslamp fill
+    hemi: [0xa4b8d0, 0x1a2230, 1.45], key: [0xc4d2e6, 2.1], fill: [0xffa448, 34], fillY: 2.4, rim: [0x9fc0e8, 0.55], fog: [0x1c2533, 18, 55], fogExp: [0x283240, 0.012],
     tiles: { Plains: 0x5a6170, Ice: 0xa6d6f2, Water: 0x2a4d6e, Forest: 0x3d5a4a, Lava: 0x7a3a2a },
     frame: true, frameColor: 0x2b2f36, baseColor: 0x161a22, edge: 0xcfe6ff, stone: 0x7c8494, floor: 0x262c36
   },
   azurea: {
     bg: 'linear-gradient(180deg,#05060f 0%,#11163a 38%,#2a1f55 66%,#3a2d63 82%,#1a1a2e 100%)',
-    hemi: [0x7a8cff, 0x14102a, 1.3], key: [0xb4c4ff, 2.6], fill: [0xff4fd8, 28], fog: [0x22204a, 24, 70],
+    // cool moonlight, magenta neon fill, cyan neon rim from behind
+    hemi: [0x7a8cff, 0x14102a, 1.25], key: [0xaabeff, 2.5], fill: [0xff4fd8, 36], rim: [0x4fe8ff, 1.7], fog: [0x22204a, 24, 70], fogExp: [0x22204a, 0.0075],
     tiles: { Plains: 0x66708e, Lava: 0x7a3a2a, Ice: 0x9cc8e6, Water: 0x2a4d6e, Forest: 0x3d5a4a },
-    frame: false, tileDepth: 0.9, edge: 0xc8d4ff, edgeOpacity: 0.4, stone: 0x8a92aa
+    frame: false, tileDepth: 0.9, edge: 0x4fe8ff, edgeOpacity: 0.32, stone: 0x8a92aa
   }
 };
 export const lookOf = (theme) => LOOKS[theme] || LOOKS.coliseum;
 
 const M = (color, roughness = 0.7, metalness = 0.05, emissive = 0x000000, ei = 0.5) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: ei });
+// Same, with a procedural detail map (arenaTex.js) that multiplies the colour.
+const MT = (tex, color, roughness = 0.8, metalness = 0.05, emissive = 0x000000, ei = 0.5) => { const m = M(color, roughness, metalness, emissive, ei); m.map = obstacleTexture(tex); return m; };
 const cache = new Map();
 // Cached across boards; marked so the board teardown never disposes them.
 const shared = (k, make) => { if (!cache.has(k)) { const v = make(); if (v && v.userData) v.userData.shared = true; cache.set(k, v); } return cache.get(k); };
@@ -59,7 +65,7 @@ export function buildObstacle(kind, theme, x, z) {
   let anim = null;
   if (theme === 'khemet') {
     if (kind === 'Pillar') {
-      const sand = shared('kh.sand', () => M(0xd2a064, 0.85)), obs = shared('kh.obs', () => M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4));
+      const sand = shared('kh.sand', () => MT('sandstone', 0xe0ae70, 0.85)), obs = shared('kh.obs', () => M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4));
       const gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
       const base = new THREE.Mesh(shared('g.kh.base', () => new THREE.BoxGeometry(1.05, 0.3, 1.05)), sand); base.position.y = 0.15;
       const col = new THREE.Mesh(shared('g.kh.col', () => new THREE.CylinderGeometry(0.34, 0.4, 1.9, 8)), sand); col.position.y = 1.25;
@@ -70,7 +76,7 @@ export function buildObstacle(kind, theme, x, z) {
       g.add(base, col, band, cap, eye);
       const ph = x + z; anim = (t) => { eye.material.opacity = 0.45 + 0.35 * Math.sin(t * 2.2 + ph); };
     } else {
-      const stone = shared('kh.relic', () => M(0x9a6a3a, 0.8)), gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
+      const stone = shared('kh.relic', () => MT('sandstone', 0xa87442, 0.8)), gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
       const b = new THREE.Mesh(shared('g.kh.relic', () => new THREE.BoxGeometry(0.82, 0.55, 0.82)), stone); b.position.y = 0.28; b.rotation.y = alt ? 0.2 : -0.15;
       const trim = new THREE.Mesh(shared('g.kh.trim', () => new THREE.BoxGeometry(0.86, 0.08, 0.86)), gold); trim.position.y = 0.5; trim.rotation.y = b.rotation.y;
       const glyph = glowSprite(0xffb347, 0.4, 0.4, 0.6); glyph.position.set(0, 0.3, 0.45);
@@ -78,26 +84,26 @@ export function buildObstacle(kind, theme, x, z) {
     }
   } else if (theme === 'ashford') {
     if (kind === 'Pillar') {
-      const iron = shared('as.iron', () => M(0x1c2026, 0.45, 0.7));
+      const iron = shared('as.iron', () => MT('iron', 0x2a3038, 0.45, 0.7));
       const post = new THREE.Mesh(shared('g.as.post', () => new THREE.CylinderGeometry(0.07, 0.11, 2.3, 6)), iron); post.position.y = 1.15;
       const foot = new THREE.Mesh(shared('g.as.foot', () => new THREE.CylinderGeometry(0.22, 0.28, 0.3, 6)), iron); foot.position.y = 0.15;
       const arm = new THREE.Mesh(shared('g.as.arm', () => new THREE.BoxGeometry(0.5, 0.05, 0.05)), iron); arm.position.set(0.16, 2.2, 0);
-      const lamp = new THREE.Mesh(shared('g.as.lamp', () => new THREE.BoxGeometry(0.24, 0.32, 0.24)), shared('as.lampm', () => M(0x9fd8ff, 0.2, 0.1, 0x7fc8ff, 1.6)));
+      const lamp = new THREE.Mesh(shared('g.as.lamp', () => new THREE.BoxGeometry(0.24, 0.32, 0.24)), shared('as.lampm', () => M(0xffd59a, 0.2, 0.1, 0xffb050, 1.8)));
       lamp.position.set(0.36, 2.0, 0);
-      const halo = glowSprite(0x8fd0ff, 1.5, 1.5, 0.7); halo.position.set(0.36, 2.0, 0);
-      const pool = new THREE.Mesh(shared('g.as.pool', () => new THREE.CircleGeometry(0.75, 16)), shared('as.poolm', () => new THREE.MeshBasicMaterial({ color: 0x6fb8ff, transparent: true, opacity: 0.16, depthWrite: false })));
+      const halo = glowSprite(0xff9a3a, 1.6, 1.6, 0.75); halo.position.set(0.36, 2.0, 0);
+      const pool = new THREE.Mesh(shared('g.as.pool', () => new THREE.CircleGeometry(0.75, 16)), shared('as.poolm', () => new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xffa040, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })));
       pool.rotation.x = -Math.PI / 2; pool.position.set(0.2, 0.035, 0);
       g.add(post, foot, arm, lamp, halo, pool);
       g.rotation.y = alt ? 0 : Math.PI;
       const ph = x * 1.3 + z; anim = (t) => { halo.material.opacity = 0.6 + 0.12 * Math.sin(t * 9 + ph) * Math.sin(t * 3.1 + ph); };
     } else if (alt) {
-      const wood = shared('as.wood', () => M(0x6b4a2a, 0.85)), band = shared('as.band', () => M(0x2a2a2e, 0.5, 0.6));
+      const wood = shared('as.wood', () => MT('wood', 0x7a5530, 0.85)), band = shared('as.band', () => M(0x2a2a2e, 0.5, 0.6));
       const b = new THREE.Mesh(shared('g.as.crate', () => new THREE.BoxGeometry(0.78, 0.62, 0.78)), wood); b.position.y = 0.31; b.rotation.y = 0.25;
       const s1 = new THREE.Mesh(shared('g.as.strap', () => new THREE.BoxGeometry(0.82, 0.07, 0.82)), band); s1.position.y = 0.48; s1.rotation.y = 0.25;
       const snow = new THREE.Mesh(shared('g.as.snowcap', () => new THREE.BoxGeometry(0.7, 0.06, 0.7)), shared('as.snow', () => M(0xeef6ff, 0.9))); snow.position.y = 0.65; snow.rotation.y = 0.25;
       g.add(b, s1, snow);
     } else {
-      const brick = shared('as.brick', () => M(0x6a4a42, 0.9));
+      const brick = shared('as.brick', () => MT('brick', 0x7a5248, 0.9));
       for (let i = 0; i < 5; i++) {
         const r = new THREE.Mesh(shared('g.as.rub', () => new THREE.DodecahedronGeometry(0.24, 0)), brick);
         r.position.set(Math.cos(i * 1.3) * 0.22, 0.16 + (i === 4 ? 0.22 : 0), Math.sin(i * 1.3) * 0.22); r.rotation.set(i, i * 2, 0); g.add(r);
@@ -106,15 +112,17 @@ export function buildObstacle(kind, theme, x, z) {
   } else if (theme === 'azurea') {
     if (kind === 'Pillar') {
       if (alt) {   // water tower
-        const wood = shared('az.wood', () => M(0x5a3a2a, 0.8)), iron = shared('az.iron', () => M(0x2a2e3a, 0.5, 0.6));
+        const wood = shared('az.wood', () => MT('wood', 0x6a4430, 0.8)), iron = shared('az.iron', () => MT('iron', 0x3a3f4e, 0.42, 0.75));
         for (const [lx, lz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
           const leg = new THREE.Mesh(shared('g.az.leg', () => new THREE.CylinderGeometry(0.04, 0.04, 1.0, 4)), iron); leg.position.set(lx, 0.5, lz); g.add(leg);
         }
         const tank = new THREE.Mesh(shared('g.az.tank', () => new THREE.CylinderGeometry(0.48, 0.48, 1.0, 10)), wood); tank.position.y = 1.5;
         const roof = new THREE.Mesh(shared('g.az.troof', () => new THREE.ConeGeometry(0.55, 0.5, 10)), iron); roof.position.y = 2.25;
-        g.add(tank, roof);
+        const beacon = glowSprite(0x4fe8ff, 0.5, 0.5, 0.9); beacon.position.y = 2.62;
+        g.add(tank, roof, beacon);
+        const ph = x + z * 2; anim = (t) => { const k = 0.5 + 0.5 * Math.sin(t * 2 + ph); beacon.material.opacity = 0.35 + 0.6 * k; beacon.scale.setScalar(0.4 + 0.25 * k); };
       } else {     // Gothic spire
-        const stone = shared('az.stone', () => M(0x3a3f55, 0.6, 0.2));
+        const stone = shared('az.stone', () => MT('slate', 0x464c66, 0.6, 0.2));
         const b = new THREE.Mesh(shared('g.az.sbase', () => new THREE.BoxGeometry(0.8, 1.2, 0.8)), stone); b.position.y = 0.6;
         const sp = new THREE.Mesh(shared('g.az.spire', () => new THREE.ConeGeometry(0.42, 1.6, 4)), stone); sp.position.y = 2.0; sp.rotation.y = Math.PI / 4;
         const win = new THREE.Mesh(shared('g.az.win', () => new THREE.PlaneGeometry(0.22, 0.42)), shared('az.winm', () => new THREE.MeshBasicMaterial({ color: 0xffd07a })));
@@ -124,7 +132,7 @@ export function buildObstacle(kind, theme, x, z) {
         const ph = x * 2 + z; anim = (t) => { beacon.material.opacity = (Math.sin(t * 2.4 + ph) > 0.2) ? 0.95 : 0.15; };
       }
     } else {       // rooftop AC unit
-      const metal = shared('az.ac', () => M(0x8a93a6, 0.45, 0.6)), dark = shared('az.acd', () => M(0x1e222c, 0.6, 0.4));
+      const metal = shared('az.ac', () => MT('metal', 0x99a2b6, 0.38, 0.75)), dark = shared('az.acd', () => M(0x1e222c, 0.6, 0.4));
       const b = new THREE.Mesh(shared('g.az.acb', () => new THREE.BoxGeometry(0.85, 0.5, 0.7)), metal); b.position.y = 0.25;
       const fan = new THREE.Mesh(shared('g.az.fan', () => new THREE.CylinderGeometry(0.24, 0.24, 0.04, 12)), dark); fan.position.y = 0.52;
       const blade = new THREE.Mesh(shared('g.az.blade', () => new THREE.BoxGeometry(0.42, 0.02, 0.06)), metal); blade.position.y = 0.55;
@@ -179,14 +187,15 @@ export function buildSurroundings(theme, size, ts) {
     const dune = M(0x5e2c16, 1);
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rnd() * 0.3, R = half + 15 + rnd() * 12; const d = new THREE.Mesh(shared('g.dune', () => new THREE.SphereGeometry(1, 14, 6, 0, 6.28, 0, 1.2)), dune); d.position.set(Math.cos(a) * R, -0.7, Math.sin(a) * R); d.scale.set(5 + rnd() * 4, 0.8 + rnd() * 1.0, 3 + rnd() * 3); d.rotation.y = a; group.add(d); }
     // citadel obelisks around the arena with molten braziers
-    const sand = M(0xc8915a, 0.85), obsid = M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4), R = half + 3.4;
+    const sand = MT('sandstone', 0xd49c60, 0.85), obsid = M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4), R = half + 3.4;
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * 6.28 + 0.26, o = new THREE.Group(); o.position.set(Math.cos(a) * R, -0.5, Math.sin(a) * R);
       const col = new THREE.Mesh(shared('g.kh.ob', () => new THREE.BoxGeometry(0.7, 3.4, 0.7)), sand); col.position.y = 1.7; col.castShadow = true;
       const tip = new THREE.Mesh(shared('g.kh.tip', () => new THREE.ConeGeometry(0.55, 0.9, 4)), obsid); tip.position.y = 3.85; tip.rotation.y = Math.PI / 4;
-      const flame = glowSprite(i % 2 ? 0xff5a1a : 0xff2a4a, 1.1, 1.5); flame.position.y = 4.5;
-      o.add(col, tip, flame); group.add(o);
-      const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08; flame.scale.set(1.1 * k, 1.5 * k, 1); });
+      const flame = glowSprite(i % 2 ? 0xff5a1a : 0xff2a4a, 1.4, 1.9); flame.position.y = 4.6;
+      const core = glowSprite(0xffe2a0, 0.55, 0.8, 1); core.position.y = 4.45;
+      o.add(col, tip, flame, core); group.add(o);
+      const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08 + Math.sin(t * 13 + ph) * 0.05; flame.scale.set(1.4 * k, 1.9 * k, 1); core.material.opacity = 0.75 + 0.25 * Math.sin(t * 11 + ph); });
     }
     // distant pyramids
     for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(shared('g.pyr', () => new THREE.ConeGeometry(1, 1, 4)), M(0x5a2a18, 1)); const a = 3.6 + i * 0.7; p.position.set(Math.cos(a) * 38, 4, Math.sin(a) * 38); p.scale.set(9 + i * 3, 10 + i * 3, 9 + i * 3); p.rotation.y = Math.PI / 4; group.add(p); }
@@ -218,10 +227,10 @@ export function buildSurroundings(theme, size, ts) {
       const ph = i; anim.push((t) => { puff.position.y = 12.5 + ((t * 0.4 + ph) % 3); puff.material.opacity = 0.35 * (1 - ((t * 0.4 + ph) % 3) / 3); });
     }
     // perimeter gaslamps (glow only, no extra real lights)
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.39, R = half + 2.2; const s = glowSprite(0x8fd0ff, 1.6, 1.6, 0.55); s.position.set(Math.cos(a) * R, 2.3, Math.sin(a) * R); group.add(s);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.39, R = half + 2.2; const s = glowSprite(0xff9a3a, 1.7, 1.7, 0.6); s.position.set(Math.cos(a) * R, 2.3, Math.sin(a) * R); group.add(s);
       const post = new THREE.Mesh(shared('g.as.post2', () => new THREE.CylinderGeometry(0.06, 0.09, 2.8, 6)), M(0x15181d, 0.5, 0.6)); post.position.set(s.position.x, 0.9, s.position.z); group.add(post); }
     // heavy snowfall through the smog
-    const snow = particles(260, 0xffffff, 0.14, half + 7, 9, (a, i, t, s, h) => { let y = a[i * 3 + 1] - 0.022 - (s % 1) * 0.01; if (y < -0.4) y = h; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 1.3 + s) * 0.006; a[i * 3 + 2] += Math.cos(t * 1.1 + s) * 0.004; }, 0.85, false);
+    const snow = particles(200, 0xffffff, 0.14, half + 7, 9, (a, i, t, s, h) => { let y = a[i * 3 + 1] - 0.022 - (s % 1) * 0.01; if (y < -0.4) y = h; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 1.3 + s) * 0.006; a[i * 3 + 2] += Math.cos(t * 1.1 + s) * 0.004; }, 0.85, false);
     group.add(snow.pts); anim.push(snow.anim);
   } else if (theme === 'azurea') {
     // cloud sea far below the rooftops
@@ -245,7 +254,13 @@ export function buildSurroundings(theme, size, ts) {
       spires.push({ x, y: y0 + h + 1.2, z, w: w * 0.35, h: 2.4, d: w * 0.35, r: -a + 0.785 });
       for (let k = 0; k < 6; k++) if (rnd() < 0.6) wins.push({ x: x - Math.cos(a) * (w / 2 + 0.02) + Math.sin(a) * (rnd() - 0.5) * w * 0.7, y: y0 + 1 + rnd() * (h - 2), z: z - Math.sin(a) * (w / 2 + 0.02) - Math.cos(a) * (rnd() - 0.5) * w * 0.7, s: 0.3 });
     }
-    group.add(boxes(blds, M(0x161a2c, 0.7, 0.3)), boxes(spires, M(0x22263a, 0.6, 0.3)), windows(wins, 0x9fd0ff));
+    const neon = wins.filter((w, i) => i % 3 === 0), cool = wins.filter((w, i) => i % 3 !== 0);
+    group.add(boxes(blds, M(0x161a2c, 0.7, 0.3)), boxes(spires, M(0x22263a, 0.6, 0.3)), windows(cool, 0x7fe8ff), windows(neon, 0xff5ad8));
+    // city bokeh: big soft neon dots drifting slowly around the rooftops (one draw call per colour)
+    for (const [col, n0] of [[0x4fe8ff, 22], [0xff5ad8, 18]]) {
+      const b = particles(n0, col, 0.9, half + 9, 6, (a, i, t, s) => { a[i * 3 + 1] = 0.5 + ((s * 7 + t * 0.12) % 1) * 6; a[i * 3] += Math.sin(t * 0.2 + s) * 0.004; }, 0.22);
+      group.add(b.pts); anim.push(b.anim);
+    }
     // stars
     const n = 160, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const a = rnd() * 6.28, e = 0.25 + rnd() * 1.1, R = 90; pos[i * 3] = Math.cos(a) * Math.cos(e) * R; pos[i * 3 + 1] = Math.sin(e) * R; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * R; }
