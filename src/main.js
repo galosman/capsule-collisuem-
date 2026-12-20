@@ -28,7 +28,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.27.1';
+const VERSION = '2.28.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -378,7 +378,7 @@ function paintCam() { const b = $('btnView'); if (b) { b.querySelector('small').
 const aliveId = (id) => { const u = U(id); return u && u.alive && views.has(id) ? u : null; };
 // Who the shoulder camera follows: the unit acting now, else the selected one, else the last one, else the side to move.
 function povUnit() {
-  let u = aliveId(ringId) || aliveId(sel) || aliveId(aim);
+  let u = aliveId(ringId) || aliveId(sel) || aliveId(lockId) || aliveId(aim);
   if (!u) { const l = aliveId(povId); if (l && (busy || l.team === state.turn)) u = l; }
   if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
   return u;
@@ -510,6 +510,7 @@ function updateCard() {
 function playerCanAct() { return started && !menuOpen && !busy && !state.winner && state.turn === 'player'; }
 
 function refreshUI() {
+  syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
@@ -621,9 +622,10 @@ function refreshUI() {
 }
 
 /* ------------------------------ selection ------------------------------ */
-function select(id) { sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
-function inspectEnemy(id) { sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
-function deselect() { if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
+let lockId = null;   // a piece the d-pad locked the camera on (enemies: no selection, the camera still follows it)
+function select(id) { lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
+function inspectEnemy(id) { lockId = null; sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
+function deselect() { lockId = null; if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
 
 /* ------------------------------ abilities (player side) ------------------------------ */
 // What the picked target will do, for the preview pill above the dock.
@@ -1299,6 +1301,67 @@ function undo() {
   refreshUI();
 }
 
+/* ------------------------------ TEAM jump menu ------------------------------ */
+// v2.28 (Justin: "easiest way to shuffle between your pieces without seeing them, especially in first person";
+// a quick pop-up is fine). One round TEAM button (right side, mirrors the ULT button) opens a strip of portraits:
+// your monsters (tap = select it, the camera jumps there) and the enemies (tap = lock the camera on it).
+// Works in both cameras. Arrow keys: ◀ ▶ your monsters, ▲ ▼ enemies.
+function jumpList(team) { return state.units.filter((u) => u.alive && u.team === team && views.has(u.id) && !isProp(u) && !(team === 'player' && cfgOf(u).isSymbol)); }
+function jumpTo(u) {
+  if (!u || !u.alive || !started || menuOpen || state.winner) return;
+  if (u.team === 'player' && playerCanAct()) select(u.id);
+  else { if (aim) aim = aimPick = null; sel = null; target = null; insp = u.id; ringId = null; sfx.select(); refreshUI(); lockId = u.id; }
+  const p = views.get(u.id).root.position; focusGoal.set(p.x * 0.65, 0, p.z * 0.65);
+}
+function jump(team, step) {
+  if (!started || menuOpen || state.winner || (ex && ex.active)) return;
+  const list = jumpList(team); if (!list.length) return;
+  const cur = team === 'player' ? (sel || lockId) : (lockId || insp);
+  let i = list.findIndex((u) => u.id === cur);
+  i = i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
+  jumpTo(list[i]);
+}
+let jumpOpen = false;
+(function buildJump() {
+  const st = document.createElement('style');
+  st.textContent = '#jumpBtn{position:fixed;right:calc(10px + var(--sar,0px));bottom:calc(var(--ultB,96px));z-index:7;width:56px;height:56px;padding:0;border-radius:50%;border:1.5px solid #58baff;background:#0c1626e6;color:#cfe3ff;font:900 11px system-ui,-apple-system,sans-serif;letter-spacing:.08em;touch-action:manipulation;box-shadow:0 4px 14px #0008}' +
+    '#jumpBtn.on{background:#1d4f86;color:#fff}' +
+    '#jumpBar{position:fixed;left:calc(8px + var(--sal,0px));right:calc(8px + var(--sar,0px));bottom:calc(var(--ultB,96px) + 64px);z-index:8;max-width:520px;margin-left:auto;padding:8px 10px 9px;border-radius:16px;background:#08111df2;border:1px solid #ffffff22;box-shadow:0 8px 28px #000a}' +
+    '#jumpBar .jr{display:flex;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}#jumpBar .jr+.jl{margin-top:7px}' +
+    '#jumpBar .jl{font:900 9.5px system-ui,sans-serif;letter-spacing:.12em;color:#8ea3c0;margin:0 0 4px 2px}' +
+    '#jumpBar .jc{flex:none;width:62px;padding:4px 3px 5px;border-radius:11px;border:1.5px solid #ffffff1c;background:#122036;color:#e8f1ff;text-align:center;touch-action:manipulation;min-height:0}' +
+    '#jumpBar .jc.e{background:#2a1420}#jumpBar .jc.cur{border-color:#ffe08a;box-shadow:0 0 10px #ffe08a66}' +
+    '#jumpBar .jc img{display:block;width:44px;height:44px;margin:0 auto 2px;object-fit:contain;pointer-events:none}' +
+    '#jumpBar .jc b{display:block;font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}' +
+    '#jumpBar .jc s{display:block;height:4px;margin:3px 2px 0;border-radius:3px;background:#263348;overflow:hidden;text-decoration:none;pointer-events:none}#jumpBar .jc s i{display:block;height:100%;background:#4fd08f}#jumpBar .jc.e s i{background:#ff7f93}' +
+    '@media (orientation:landscape) and (max-height:540px){#jumpBar{top:calc(56px + var(--sat,0px));bottom:auto;left:auto;right:calc(76px + var(--sar,0px));width:min(520px,62vw);padding:6px 8px 7px}#jumpBar .jc{width:56px}#jumpBar .jc img{width:38px;height:38px}}' +
+    '#jumpBtn.hidden,#jumpBar.hidden,body.tmOn #jumpBtn,body.tmOn #jumpBar,body.exploring #jumpBtn,body.exploring #jumpBar{display:none}';
+  document.head.appendChild(st);
+  const btn = document.createElement('button'); btn.id = 'jumpBtn'; btn.className = 'hidden'; btn.textContent = 'TEAM'; btn.setAttribute('aria-label', 'Jump to a piece');
+  const bar = document.createElement('div'); bar.id = 'jumpBar'; bar.className = 'hidden';
+  document.body.append(btn, bar);
+  btn.addEventListener('click', () => { unlock(); sfx.select(); setJump(!jumpOpen); });
+  bar.addEventListener('click', (e) => { const c = e.target.closest('.jc'); if (!c) return; unlock(); jumpTo(U(c.dataset.id)); setJump(false); });
+  addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    const m = { ArrowLeft: ['player', -1], ArrowRight: ['player', 1], ArrowUp: ['enemy', -1], ArrowDown: ['enemy', 1] }[e.key];
+    if (m && started && !menuOpen && !(ex && ex.active)) { e.preventDefault(); jump(m[0], m[1]); }
+  });
+})();
+function paintJump() {
+  const cur = sel || lockId || insp, nameOf = (u) => cfgOf(u).name;
+  const chip = (u) => '<button class="jc' + (u.team === 'enemy' ? ' e' : '') + (u.id === cur ? ' cur' : '') + '" data-id="' + u.id + '"><img alt="" src="' + monsterThumb(u.type, u.team, 96) + '"><b>' + nameOf(u) + '</b><s><i style="width:' + Math.round(100 * u.hp / u.maxHp) + '%"></i></s></button>';
+  const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol);
+  $('jumpBar').innerHTML = '<div class="jl">YOUR MONSTERS</div><div class="jr">' + jumpList('player').map(chip).join('') + '</div>' +
+    (foes.length ? '<div class="jl">ENEMIES</div><div class="jr">' + foes.map(chip).join('') + '</div>' : '');
+}
+function setJump(open) { jumpOpen = !!open; $('jumpBtn').classList.toggle('on', jumpOpen); if (jumpOpen) paintJump(); $('jumpBar').classList.toggle('hidden', !jumpOpen); }
+const syncDpad = () => {
+  const show = started && !menuOpen && !state.winner && !(ex && ex.active);
+  $('jumpBtn').classList.toggle('hidden', !show);
+  if (!show && jumpOpen) setJump(false); else if (jumpOpen) paintJump();
+};
+
 /* ------------------------------ input ------------------------------ */
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick(cx, cy) {
@@ -1324,6 +1387,7 @@ function pick(cx, cy) {
 }
 
 function onTap(cx, cy) {
+  if (jumpOpen) { setJump(false); return; }   // a tap on the board just closes the TEAM strip
   if (!playerCanAct()) return;
   const hit = pick(cx, cy);
   if (ultMode === 'row') {   // picking a row for Sands of the Dead
@@ -1826,7 +1890,7 @@ window.__capsule = {
   version: VERSION, dev: DEV, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
-  get selected() { return sel; }, get insp() { return insp; },
+  get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   get cam() { return { ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },

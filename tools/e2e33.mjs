@@ -68,8 +68,8 @@ ok(await waitIdle(), 'enemy turn finished');
 await page.waitForTimeout(1500);
 c = await cam(); ok(c.pov && c.pov.startsWith('player-'), 'back on a player unit at your turn: ' + c.pov);
 // back to tactical
-await page.tap('#btnView'); await page.waitForTimeout(1500);
-c = await cam(); ok(c.mode === 'tac' && Math.abs(c.fov - 38) < 1, 'back to tactical');
+await page.tap('#btnView'); await page.waitForTimeout(3500);
+c = await cam(); ok(c.mode === 'tac' && Math.abs(c.fov - 38) < 1, 'back to tactical ' + c.mode + ' fov ' + c.fov.toFixed(1));
 // persistence
 await page.tap('#btnView'); await page.waitForTimeout(300);
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1200);

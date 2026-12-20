@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.27.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.28.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -78,6 +78,7 @@ Current version: **2.27.1** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Standby (built + tested, on nobody): ring LOCK-ON (ring shrinks onto a target circle, tap at 72%; faster vs tough foes), hold DRAW & RELEASE (hold to fill a vertical meter, release in green near the top; full = misfire; idle 2.5 s = miss), reticle WEAK SPOT (reticle on a Lissajous path from the clock, weak spot placed on the path; 2.6 s). Unbuilt ideas: rhythm taps, swipe slash.
   - Dev mode: menu button `#btnDevShot` (under the tagline at the top of the menu, v2.27.1: it was off-screen below the version line) cycles AUTO / every style (`settings.devShot`, dev settings only) and forces it on EVERY player attack, melee too, so any team can try it.
   - Tests: `tests/duckShot.test.mjs`, `tools/e2e36.mjs` (Duck Shoot), `tools/e2e37.mjs` (dev switch + each standby style perfect/miss). URL env for live.
+- TEAM jump menu (v2.28, Justin: "easiest way to shuffle between your pieces without seeing them, especially in first person", both cameras): round `#jumpBtn` (TEAM, right side at `--ultB`, mirrors the ULT button) toggles `#jumpBar`, a portrait strip (YOUR MONSTERS / ENEMIES, HP bars, current piece outlined; CSS + DOM injected in main.js `buildJump`). Tap yours = `select()` (shoulder camera follows), tap an enemy = inspect + `lockId` (povUnit order: ringId → sel → lockId → aim; select/inspectEnemy/deselect clear it); tactical pans `focusGoal` to the piece. A board tap while open only closes it. Arrow keys: ◀ ▶ your monsters, ▲ ▼ enemies (`jump`). Landscape phones: strip top-right. Hidden on menu/result/hub and during timing prompts. Test: `tools/e2e-jump.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
