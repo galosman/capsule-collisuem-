@@ -58,6 +58,14 @@ export const THEMES = {
     drums: { k: 'x.....x...x.....', w: '..w..w....w..w.w', h: '', vol: 0.65 },
     lead: { vol: 0.04, type: 'triangle', density: 0.4, oct: 2 }
   },
+  explore: { // Ashford streets — slow, cold, a music box in the snow
+    name: 'Ashford Streets', bpm: 72, root: 50, mode: 'dorian', prog: [0, 3, 5, 4],
+    pad: { type: 'triangle', vol: 0.05, cutoff: 1100 },
+    bass: { p: '0.......2...1...', vol: 0.09, type: 'sine' },
+    arp: { p: '0.2.3.+0.3.2.1.2.', vol: 0.03, type: 'triangle', oct: 1, echo: true, pluck: true },
+    drums: { k: 'x.......x.......', h: '......h.......h.', vol: 0.35 },
+    lead: { vol: 0.025, type: 'sine', density: 0.2, oct: 2 }
+  },
   stage5: { // Coliseum Champion — dark boss
     name: 'Champion', bpm: 128, root: 47, mode: 'harmonic', prog: [0, 5, 6, 4],
     pad: { type: 'sawtooth', vol: 0.035, cutoff: 700 },

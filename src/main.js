@@ -21,14 +21,17 @@ import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
+import { initExplore } from './explore.js';
 import { setRivalImgFallback, rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.16.0';
+const VERSION = '2.17.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
 const DEV = new URLSearchParams(location.search).has('dev');
+let ex = null; // exploration hub (explore.js), set up after the renderer exists
+let wildEnc = null; // the wild encounter being fought (exploration mode), else null
 let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists
 const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
 
@@ -41,9 +44,10 @@ setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
+  if (ex && ex.active) { playTheme('explore'); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : 'arena');
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? 'stage3' : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
@@ -1071,7 +1075,12 @@ function finishGame() {
     const rv = stage ? rivalOf(match.stage) : null;
     rvBox.innerHTML = rv && w === 'player' ? rivalQuoteHTML(rv, rv.defeatLine) : rv && w === 'enemy' ? rivalQuoteHTML(rv, rv.victoryLine) : '';
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
-    if (w === 'player') {
+    const wild = match.mode === 'wild' ? wildEnc : null;
+    if (wild) {
+      const r = ex.battleResult(wild, w === 'player');
+      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'ENCOUNTER CLEARED'; $('resultText').textContent = 'The ' + wild.name + ' scatters into the snow.' + (r.gold ? ' +' + r.gold + ' GOLD.' : ''); }
+      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = 'The ' + wild.name + ' is still out there. Regroup and try again.'; }
+    } else if (w === 'player') {
       res.classList.add('win'); sfx.win();
       if (stage) {
         const last = nxt === null;
@@ -1088,8 +1097,8 @@ function finishGame() {
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
     $('btnNext').classList.toggle('hidden', nxt === null);
-    $('btnAgain').textContent = stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
-    $('resultStats').textContent = stage
+    $('btnAgain').textContent = wild ? 'BACK TO ASHFORD' : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
+    $('resultStats').textContent = wild ? 'Wild encounter · ' + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
       : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + arenaOf(state.arena).name.toUpperCase();
   }, 1100);
@@ -1258,9 +1267,10 @@ $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMu
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
+  if (ex && ex.active) { playTheme('explore'); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : 'arena');
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? 'stage3' : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true }); saveSettings(); sfx.select(); refreshUI(); });
@@ -1424,7 +1434,7 @@ cu = initCommanderUI({
 });
 // Ladder fights open with the rival's profile card; FIGHT! starts the match.
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-function startFight() { if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+function startFight() { wildEnc = null; if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
 
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
@@ -1457,6 +1467,7 @@ function paintMenu() {
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
+  $('btnExplore').classList.toggle('hidden', inGame);
   if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -1467,11 +1478,16 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  const ladder = settings.mode === 'ladder';
+  const wild = wildEnc;
+  const ladder = !wild && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
   let enemyCards, opts;
-  if (ladder) {
+  if (wild) {
+    match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
+    enemyCards = wild.cards || [];
+    opts = { arena: ex.zone.theme };
+  } else if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
     opts = { mapRows: stage.map, arena: stage.arena || null, apBy: apFor(stage), symbolHpMult: symbolHpMult(stage) };
@@ -1482,20 +1498,21 @@ function newGame() {
     opts = { map: settings.map };
   }
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
-  const enemyCmd = ladder ? LADDER_COMMANDERS[stageIdx] : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team }, commanders: { player: profile.commander, enemy: enemyCmd } });
+  const enemyCmd = wild ? null : ladder ? LADDER_COMMANDERS[stageIdx] : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd } });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
-  logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + COMMANDERS[enemyCmd].name + '</b>. Their fall ends the match.');
-  logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your commander.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
+  else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + COMMANDERS[enemyCmd].name + '</b>. Their fall ends the match.');
+  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your commander.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
-  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DEFEAT ' + COMMANDERS[enemyCmd].name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(wild ? 'WILD ENCOUNTER' : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + COMMANDERS[enemyCmd].name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
@@ -1508,16 +1525,29 @@ $('btnQuit').addEventListener('click', () => {
   clearTimeout(confirmQuit); confirmQuit = null; quitFight();
 });
 function quitFight() {
+  const toHub = match.mode === 'wild' && wildEnc;
+  resetToIdle(); sfx.undo();
+  if (toHub) backToHub(); else openMenu();
+}
+function resetToIdle() {
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   state = createState({ map: 'classic', seed: 1 });
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
-  userMoved = false; fitCamera(true); sfx.undo();
-  openMenu();
+  userMoved = false; fitCamera(true);
 }
-$('btnAgain').addEventListener('click', newGame);
+// Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
+function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
+function backToHub() {
+  if (started) resetToIdle();
+  wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
+  menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
+  ex.enter(); updateMusic();
+}
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
-$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
+$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'wild') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } openMenu(); });
+$('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
 const commanderGlow = (id) => (COMMANDERS[id] && COMMANDERS[id].colors.glow) || 0xffd36b;
@@ -1537,7 +1567,8 @@ const clock = new THREE.Clock(); let T = 0;
 const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, clock.getDelta()); T += dt;
+  const raw = clock.getDelta(), dt = Math.min(0.05, raw); T += dt;
+  if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   for (const v of views.values()) if (v.status) {
     if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }
     if (v.status.aegis) v.status.aegis.rotation.y += dt * 0.8;
@@ -1591,6 +1622,15 @@ function frame() {
   if (sh > 0.001) camera.position.sub(tmpV);
 }
 
+/* ------------------------------ exploration hub ------------------------------ */
+ex = initExplore({
+  renderer, store, profile, sfx, dev: DEV,
+  thumb: monsterThumb, portrait: portraitOf,
+  onBattle: (enc) => startWild(enc),
+  onExit: () => { wildEnc = null; openMenu(); updateMusic(); },
+  onActive: (on) => { controls.enabled = !on; }
+});
+
 /* ------------------------------ boot ------------------------------ */
 buildWorld(); fitCamera(false); layout(); paintMenu(); refreshUI(); frame();
 window.__capsuleReady = true;
@@ -1599,7 +1639,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  version: VERSION, dev: DEV, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  version: VERSION, dev: DEV, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get insp() { return insp; },
