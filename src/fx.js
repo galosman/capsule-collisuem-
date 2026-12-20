@@ -1,7 +1,9 @@
 // Capsule Coliseum — combat effects: particles, shockwaves, glows, floating text, projectiles.
 import { THREE, softTexture } from './models.js';
 
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Game speed (v2.12): 1 = normal, 2 = fast forward. Every animation wait and tween is divided by it.
+export const speed = { k: 1 };
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms / speed.k));
 export const ease = {
   out: (k) => 1 - Math.pow(1 - k, 3),
   inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
@@ -11,9 +13,9 @@ export const ease = {
 // Runs fn(k) for k in 0..1 over `ms`, once per animation frame.
 export function tween(ms, fn) {
   return new Promise((resolve) => {
-    const t0 = performance.now();
+    const t0 = performance.now(), dur = ms / speed.k;
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / ms);
+      const k = Math.min(1, (now - t0) / dur);
       fn(k);
       if (k < 1) requestAnimationFrame(step); else resolve();
     };

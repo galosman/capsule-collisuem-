@@ -11,7 +11,7 @@ const ev = (f, a) => page.evaluate(f, a);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const waitIdle = async (ms = 30000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(() => !window.__capsule.busy && window.__capsule.state.turn === 'player')) return true; await page.waitForTimeout(150); } return false; };
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
-ok((await page.textContent('#ver')).includes('2.11.0'), 'version 2.11.0');
+ok(/VERSION 2\.1\d\./.test(await page.textContent('#ver')), 'version ' + await page.textContent('#ver'));
 const labels = await ev(() => [...document.querySelectorAll('#segMap button')].map((b) => b.textContent));
 ok(['KHEMET', 'ASHFORD', 'AZUREA'].every((l) => labels.includes(l)), 'picker has the 3 new arenas: ' + labels.join(','));
 await page.screenshot({ path: `${SCRATCH}/v31-${tag}-menu.png` });

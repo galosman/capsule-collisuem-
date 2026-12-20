@@ -1,5 +1,6 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
 import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { speed as fxSpeed } from './fx.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
@@ -20,7 +21,7 @@ import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.11.0';
+const VERSION = '2.12.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -31,7 +32,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6 };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, speed: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -418,6 +419,7 @@ function refreshUI() {
   let h;
   if (!started) h = 'Choose a difficulty and start the duel';
   else if (state.winner) h = 'Match over';
+  else if (state.turn === 'player' && autoPlay) h = match.spectate ? 'Watching AI vs AI — tap WATCH to take over' : 'AUTO is playing your turn — tap AUTO to take over';
   else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
@@ -427,6 +429,7 @@ function refreshUI() {
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap one of your blue capsules to select it';
   $('hint').textContent = h;
+  paintPlayCtl();
   layout();
 }
 
@@ -767,9 +770,11 @@ async function beginTurn(events, tk) {
     sfx.enemyTurn(); refreshUI(); await banner('ENEMY TURN', 'e', 'THEY ARE PLANNING');
     await runEnemyTurn(tk);
   } else {
-    sfx.turn(); busy = false; ringId = null; refreshUI();
-    await banner('YOUR TURN', 'p', 'TURN ' + state.turnNumber + ' · ' + apMaxOf(state, 'player') + ' AP');
-    refreshUI(); checkAutoEnd();
+    sfx.turn(); busy = autoPlay; ringId = null; refreshUI();
+    await banner('YOUR TURN', 'p', 'TURN ' + state.turnNumber + ' · ' + apMaxOf(state, 'player') + ' AP' + (autoPlay ? ' · AUTO' : ''));
+    if (tk !== runToken) return;
+    if (autoPlay) { await runAiTurn('player', tk); return; }
+    busy = false; refreshUI(); checkAutoEnd();
   }
 }
 
@@ -781,19 +786,24 @@ async function endPlayerTurn() {
   await beginTurn(endTurn(state), tk);
 }
 
-async function runEnemyTurn(tk) {
+// v2.12: the AI plays a whole turn for `team`. For the player that is AUTO mode (or WATCH AI): it plays at
+// normal difficulty, never gets timing bonuses, and stops as soon as AUTO is switched off (you take over).
+async function runEnemyTurn(tk) { return runAiTurn('enemy', tk); }
+async function runAiTurn(team, tk) {
   busy = true; let guard = 0;
-  while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
+  const mine = team === 'player', col = mine ? 0xffe08a : 0xff5a72, cls = mine ? 'p' : 'e';
+  while (tk === runToken && !state.winner && state.turn === team && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
-    const a = planAction(state, 'enemy', match.ai, Math.random, match.style);
+    if (mine && !autoPlay) { busy = false; ringId = null; refreshUI(); checkAutoEnd(); return; }   // player took over
+    const a = mine ? planAction(state, 'player', 'normal', Math.random, null) : planAction(state, 'enemy', match.ai, Math.random, match.style);
     if (a.type === 'end') break;
     if (a.type === 'move') {
       const u = U(a.unitId), ev = performMove(state, u, a.x, a.z);
       if (!ev) break;
-      ringId = u.id; ringColor = 0xff5a72; focusGoal.set(u.x * 0.2 - FO(), 0, u.z * 0.2 - FO());
+      ringId = u.id; ringColor = col; focusGoal.set(u.x * 0.2 - FO(), 0, u.z * 0.2 - FO());
       refreshUI(); await animateMove(ev);
-      logLine('<b>' + nm(u) + '</b> advances.', 'e');
+      logLine('<b>' + nm(u) + '</b> advances.', cls);
     } else if (a.type === 'ability') {
       const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
       if (!evs) break;
@@ -803,7 +813,7 @@ async function runEnemyTurn(tk) {
     } else if (a.type === 'attack') {
       const at = U(a.attackerId), df = U(a.defenderId);
       let timing = {};
-      if (df && df.team === 'player' && parriesLeft(df) > 0 && canAttack(state, at, df)) {
+      if (df && df.team === 'player' && !autoPlay && parriesLeft(df) > 0 && canAttack(state, at, df)) {
         ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
         refreshUI(); await sleep(260); if (tk !== runToken) return;
         const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
@@ -813,7 +823,7 @@ async function runEnemyTurn(tk) {
       }
       const evs = performAttack(state, at, df, Math.random, timing);
       if (!evs) break;
-      ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
+      ringId = at.id; ringColor = col; focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
       refreshUI();
       for (const ev of evs) {
         await playAttack(ev);
@@ -826,10 +836,30 @@ async function runEnemyTurn(tk) {
   if (tk !== runToken) return;
   ringId = null;
   if (state.winner) { finishGame(); return; }
+  if (mine) { cancelAuto(); undoStack = []; sel = insp = target = null; }
   await beginTurn(endTurn(state), tk);
 }
 
 let rewardGiven = false;
+// v2.12 AUTO (AI plays your turns) and fast forward. autoPlay resets each fight; WATCH AI starts with it on.
+let autoPlay = false;
+fxSpeed.k = settings.speed === 2 ? 2 : 1;
+function paintPlayCtl() {
+  const a = $('btnAuto'), sp = $('btnSpeed');
+  $('playCtl').classList.toggle('hidden', !started || menuOpen || !!(state && state.winner));
+  a.classList.toggle('on', autoPlay); a.setAttribute('aria-pressed', String(autoPlay));
+  a.textContent = match && match.spectate ? (autoPlay ? 'WATCH' : 'AUTO') : 'AUTO';
+  sp.textContent = fxSpeed.k === 2 ? '2×' : '1×'; sp.classList.toggle('on', fxSpeed.k === 2); sp.setAttribute('aria-pressed', String(fxSpeed.k === 2));
+}
+function setAuto(on) {
+  autoPlay = on; sfx.select(); paintPlayCtl();
+  if (on && playerCanAct()) {   // take over the current turn right away
+    cancelAuto(); confirmEnd = null; undoStack = []; sel = insp = target = null; aim = aimPick = null; ringId = null;
+    runAiTurn('player', runToken);
+  } else refreshUI();
+}
+$('btnAuto').addEventListener('click', () => { unlock(); if (!started || state.winner) return; setAuto(!autoPlay); });
+$('btnSpeed').addEventListener('click', () => { unlock(); fxSpeed.k = fxSpeed.k === 2 ? 1 : 2; settings.speed = fxSpeed.k; saveSettings(); sfx.select(); paintPlayCtl(); });
 let match = { mode: 'skirmish', stage: null, ai: 'normal', style: null };
 function cardTile(id, level, o = {}) {
   const c = CARDS[id], r = RARITY[c.rarity], el = document.createElement(o.tag || 'button');
@@ -842,7 +872,7 @@ function cardTile(id, level, o = {}) {
 function showReward(w) {
   const box = $('reward'), list = $('rewardList'), btns = $('resultBtns');
   list.innerHTML = ''; $('rewardNote').textContent = '';
-  if (w === 'draw' || rewardGiven) { box.classList.add('hidden'); btns.classList.remove('hidden'); return false; }
+  if (w === 'draw' || rewardGiven || match.spectate) { box.classList.add('hidden'); btns.classList.remove('hidden'); return false; }
   rewardGiven = true;
   const ladder = match.mode === 'ladder' ? STAGES[match.stage] : null;
   const won = w === 'player';
@@ -899,7 +929,8 @@ function finishGame() {
       $('resultTitle').textContent = 'DEFEAT';
       $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
-    $('btnNext').classList.toggle('hidden', nxt === null);
+    if (match.spectate) { $('resultTitle').textContent = w === 'player' ? 'YOUR SIDE WINS' : w === 'enemy' ? 'ENEMY WINS' : 'DRAW'; $('resultText').textContent += ' AI vs AI — not counted.'; }
+    $('btnNext').classList.toggle('hidden', nxt === null || !!match.spectate);
     $('btnAgain').textContent = stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
     $('resultStats').textContent = stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
@@ -1218,6 +1249,7 @@ function paintMenu() {
   const inGame = started && !state.winner;
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame);
+  $('btnWatch').classList.toggle('hidden', inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
 }
@@ -1227,24 +1259,25 @@ $('segMap').addEventListener('click', (e) => { const v = e.target.closest('butto
 function openMenu() { menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
 function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
 
-function newGame() {
+function newGame(opt = {}) {
+  const spectate = opt === true || !!(opt && opt.spectate) || (opt && opt.again && match && match.spectate);
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const ladder = settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
   let enemyCards, opts;
   if (ladder) {
-    match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
+    match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style, spectate };
     enemyCards = stage.cards;
     opts = { mapRows: stage.map, arena: stage.arena || null, apBy: apFor(stage), symbolHpMult: symbolHpMult(stage) };
   } else {
-    match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
+    match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null, spectate };
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
     opts = { map: settings.map };
   }
   state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team } });
-  rewardGiven = false;
+  rewardGiven = false; autoPlay = !!spectate;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
@@ -1253,11 +1286,13 @@ function newGame() {
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
-  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL', ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(ladder ? 'STAGE ' + stage.id : 'YOUR TURN', ladder && stage.id === 5 ? 'e' : 'p', ladder ? stage.name.toUpperCase() : 'DESTROY THE ENEMY SYMBOL', ladder ? portraitHTML(rivalOf(stageIdx), 96) : '').then(() => { if (tk !== runToken) return; if (autoPlay) runAiTurn('player', tk); else checkAutoEnd(); });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
-$('btnRestart').addEventListener('click', newGame);
+// WATCH AI vs AI: your team and settings, both sides played by the AI. Uses the selected mode (skirmish or ladder stage).
+$('btnWatch').addEventListener('click', () => { unlock(); newGame({ spectate: true }); });
+$('btnRestart').addEventListener('click', () => newGame({ again: true }));
 // Quit: leave the fight and go back to the menu. No reward, no result recorded. Needs a second tap.
 $('btnQuit').addEventListener('click', () => {
   unlock();
@@ -1273,7 +1308,7 @@ function quitFight() {
   userMoved = false; fitCamera(true); sfx.undo();
   openMenu();
 }
-$('btnAgain').addEventListener('click', newGame);
+$('btnAgain').addEventListener('click', () => newGame({ again: true }));
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); openMenu(); });
 
@@ -1330,7 +1365,7 @@ window.__capsuleReady = true;
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
-  get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
+  get arenaKey() { return arenaKey; }, get autoPlay() { return autoPlay; }, get speed() { return fxSpeed.k; }, setAuto: (on) => setAuto(on), renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   version: VERSION, dev: DEV, pf: () => pf,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
