@@ -1,0 +1,32 @@
+// v2.34 test: live title screen. The idle board behind the menu follows the picked battlefield, the pieces move,
+// the HUD is hidden, and everything stops (HP bars back, HUD back) once a fight starts; Quit brings it back.
+import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
+const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'];
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+const page = await ctx.newPage(); const logs = []; watch(page, logs);
+if (!process.env.URL) await installRoutes(page, ROOT);
+const ev = (f, a) => page.evaluate(f, a);
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+await page.goto(process.env.URL || 'http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(2500);
+console.log('version:', await page.textContent('#ver'));
+ok(await ev(() => document.body.classList.contains('titleOn') && document.getElementById('menu').classList.contains('title')), 'title screen is live');
+ok(await ev(() => getComputedStyle(document.getElementById('hud')).display === 'none'), 'battle HUD hidden behind the title');
+const snap = () => ev(() => [...window.__capsule.views.values()].map((v) => v.root.position.x.toFixed(2) + ',' + v.root.position.z.toFixed(2)).join(' '));
+const a = await snap(); await page.waitForTimeout(3500);
+ok(a !== await snap(), 'pieces move on the title screen');
+ok(await ev(() => [...window.__capsule.views.values()].every((v) => !v.root.visible || !v.hp.sprite.visible)), 'HP bars hidden on the title');
+await page.tap('#segMap [data-v="khemet"]'); await page.waitForTimeout(1500);
+ok(await ev(() => window.__capsule.arenaKey) === 'khemet|10', 'background follows the battlefield picker (' + await ev(() => window.__capsule.arenaKey) + ')');
+await page.screenshot({ path: `${SCRATCH}/title-${tag}.png` });
+await page.tap('#btnStart'); await page.waitForTimeout(2600);
+ok(await ev(() => window.__capsule.started && !document.body.classList.contains('titleOn')), 'fight start turns the title off');
+ok(await ev(() => getComputedStyle(document.getElementById('hud')).display !== 'none'), 'HUD back in the fight');
+ok(await ev(() => [...window.__capsule.views.values()].every((v) => !v.root.visible || v.hp.sprite.visible)), 'HP bars back in the fight');
+const s = await ev(() => window.__capsule.state.units.filter((u) => u.alive).every((u) => { const v = window.__capsule.views.get(u.id); return v; }));
+ok(s, 'fight has a view for every unit');
+await ev(() => window.__capsule.quit()); await page.waitForTimeout(1500);
+ok(await ev(() => !window.__capsule.started && document.body.classList.contains('titleOn')), 'quit brings the live title back');
+const errs = logs.filter((l) => /error/i.test(l) && !/GL Driver/.test(l)); ok(!errs.length, 'no console errors ' + errs.join(' | '));
+await browser.close();

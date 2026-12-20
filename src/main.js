@@ -29,9 +29,10 @@ import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
+import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.33.0';
+const VERSION = '2.34.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -192,6 +193,16 @@ selGlow.rotation.x = -Math.PI / 2; selGlow.visible = false; selGlow.renderOrder 
 
 /* ------------------------------ game state ------------------------------ */
 let state = createState({ map: 'classic', seed: 1 });
+let titleLive = false, idleKey = '';   // v2.34: title menu with the live arena behind it
+const hero = { top: 0, end: 0 };   // portrait title: the clear gap under the logo where the arena shows
+function paintHero() {
+  const m = document.getElementById('menu'), sh = m && m.querySelector('.sheet'), tag = m && m.querySelector('.tag');
+  if (!sh || !tag) return;
+  const gap = parseFloat(getComputedStyle(tag).marginBottom) || 0, top = tag.offsetTop + tag.offsetHeight;
+  sh.style.setProperty('--heroEnd', Math.round(top + gap - 8) + 'px');
+  const r = sh.getBoundingClientRect();
+  hero.top = Math.max(0, r.top + top - sh.scrollTop - 30); hero.end = r.top + top + gap - sh.scrollTop;
+}
 let started = false, menuOpen = true, busy = false, runToken = 0;
 let sel = null, insp = null, target = null, ringId = null, ringColor = 0xffe08a;
 let cu = null, ultMode = null, ultAnnounced = {};   // commander UI, 'row' while picking a Sands row, ULT-ready log once per team
@@ -361,6 +372,8 @@ function faceTo(v, from, to, ms = 130) {
 // Screen space taken by HUD panels, so the board is framed in the free area between them.
 function reserves() {
   const W = innerWidth, H = innerHeight, dockH = $('dock').offsetHeight + 8;
+  // v2.33 live title screen: portrait shows the arena in the gap under the logo, landscape left of the menu sheet
+  if (titleLive) return W > H || W >= 900 ? { L: 0, R: Math.min(460, W * 0.55), T: 0, B: 0 } : { L: 0, R: 0, T: hero.top, B: Math.max(0, H - hero.end) };
   if (W >= 900 && H >= 600) return { L: 0, R: 0, T: 76, B: 0 };
   if (W > H) return { L: 250, R: Math.min(W * 0.34, 280) + 14, T: 52, B: 10 };
   return { L: 0, R: 0, T: 72, B: dockH + 120 };
@@ -378,7 +391,7 @@ function fitCamera(animated) {
   const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const freeW = Math.max(160, innerWidth - r.L - r.R), freeH = Math.max(140, innerHeight - r.T - r.B);
   const needW = span, needH = span * Math.sin(el) + 2.0 * Math.cos(el) + 0.6;
-  const d = 1.02 * Math.max(needW * innerHeight / (2 * tanH * freeW), needH * innerHeight / (2 * tanH * freeH));
+  const d = (titleLive ? 0.86 : 1.02) * Math.max(needW * innerHeight / (2 * tanH * freeW), needH * innerHeight / (2 * tanH * freeH));
   controls.minDistance = d * 0.5; controls.maxDistance = d * 1.25;
   const goal = new THREE.Vector3(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
   focusGoal.set(0, 0, 0);
@@ -395,6 +408,7 @@ function onResize() {
   applyViewOffset();
   if (!userMoved || portrait !== wasPortrait) fitCamera(false);
   wasPortrait = portrait; layout();
+  if (titleLive) { paintHero(); applyViewOffset(); fitCamera(false); }
 }
 /* --------------------------- camera modes (CAM button) --------------------------- */
 // tac = orbit view (default); pov = over-the-shoulder view behind the acting/selected unit (Valkyria-style).
@@ -2014,6 +2028,7 @@ function paintLadder() {
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
 function paintMenu() {
+  refreshIdle();
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
   const lad = settings.mode === 'ladder';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
@@ -2095,9 +2110,28 @@ function quitFight() {
   resetToIdle(); sfx.undo();
   if (toHub) backToHub(); else openMenu();
 }
+// v2.34: the board behind the title menu shows the battlefield you picked (ladder: the stage's arena and rival),
+// your own team and commander. Visual only; menuLive.js makes the pieces wander and spar.
+function idleSpec() {
+  const lad = settings.mode === 'ladder';
+  const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
+  return { lad, si, key: [lad ? 'L' + si : settings.map, profile.team.join('.'), profile.commander].join('|') };
+}
+function idleState() {
+  const { lad, si, key } = idleSpec(); idleKey = key;
+  const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
+  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: settings.map };
+  const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
+  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: profile.team }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null }); }
+  catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
+}
+function refreshIdle() {
+  if (started || (ex && ex.active) || idleSpec().key === idleKey) return;
+  state = idleState(); buildWorld(); fitCamera(false);
+}
 function resetToIdle() {
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  state = createState({ map: 'classic', seed: 1 });
+  state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   userMoved = false; fitCamera(true);
@@ -2114,7 +2148,7 @@ function backToHub() {
 }
 $('btnAgain').addEventListener('click', () => { if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
-$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'wild') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } openMenu(); });
+$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'wild') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
@@ -2148,6 +2182,9 @@ function frame() {
   const raw = clock.getDelta(), frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
+  const tl = menuOpen && !started && !$('menu').classList.contains('hidden');
+  if (tl !== titleLive) { titleLive = tl; $('menu').classList.toggle('title', tl); document.body.classList.toggle('titleOn', tl); paintHero(); applyViewOffset(); if (!userMoved) fitCamera(true); }
+  menuLive.update(dt, tl);
   for (const v of views.values()) if (v.status) {
     if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }
     if (v.status.aegis) v.status.aegis.rotation.y += dt * 0.8;
@@ -2225,6 +2262,8 @@ ex = initExplore({
 });
 
 /* ------------------------------ boot ------------------------------ */
+const menuLive = initMenuLive({ THREE, scene, fx, posAt, softTexture, getState: () => state, getViews: () => views });
+state = idleState();
 buildWorld(); fitCamera(false); layout(); paintMenu(); refreshUI(); frame();
 window.__capsuleReady = true;
 
