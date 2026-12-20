@@ -1,7 +1,7 @@
 // Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
 import { COMMANDERS, COMMANDER_IDS, LADDER_COMMANDERS, ultCharge } from './commanders.js';
-import { COMMANDER_PORTRAITS } from './commanderPortraits.js';
+import { portraitEntry } from './commanderPortraits.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `
@@ -23,7 +23,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmCard{display:flex;gap:10px;text-align:left;padding:10px;border-radius:14px;border:1.5px solid #ffffff1c;background:#0c1a2e;align-items:flex-start;cursor:pointer}
 .cmCard.on{border-color:#ffc23a;box-shadow:0 0 0 2px #ffc23a55}.cmCard.lk{opacity:.55}
 .cmPic{width:84px;height:84px;flex:none;border-radius:12px;background:#08111d;object-fit:contain}
-.cmPic.px{image-rendering:pixelated;image-rendering:crisp-edges}
+.cmPic.px{image-rendering:pixelated;image-rendering:crisp-edges}.cmPic.ph{object-fit:cover}
 .cmTxt{min-width:0;font-size:11.5px;line-height:1.4;color:#c6d5e9}.cmTxt b.n{display:block;font-size:15px;letter-spacing:.08em;color:#eef4ff}
 .cmTxt .d{font-size:10px;letter-spacing:.12em;font-weight:900}.cmTxt .t{display:block;margin-top:5px}.cmTxt .t em{font-style:normal;font-weight:900}
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
@@ -38,8 +38,7 @@ export function initCommanderUI(ctx) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // Portrait for a commander: Justin's pixel art if supplied, else a snapshot of the 3D model.
-  const portrait = (id, size = 128) => COMMANDER_PORTRAITS[id]
-    ? { src: COMMANDER_PORTRAITS[id], px: true } : { src: thumb('symbol', 'player', size, id), px: false };
+  const portrait = (id, size = 128) => { const e = portraitEntry(id); return e ? { src: e.src, px: e.pixel, photo: true } : { src: thumb('symbol', 'player', size, id), px: false, photo: false }; };
 
   /* ---------- ULT button + panel ---------- */
   const btn = document.createElement('button'); btn.id = 'ultBtn'; btn.className = 'hidden'; btn.setAttribute('aria-label', 'Commander ultimate');
@@ -105,7 +104,7 @@ export function initCommanderUI(ctx) {
       const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, p = portrait(id, 128);
       const stage = LADDER_COMMANDERS.indexOf(id) + 1;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
-        '<img class="cmPic' + (p.px ? ' px' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
+        '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
         '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + '</span>' +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">ULT · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(charges ' + speed(id) + ')</i></span>' +
@@ -128,7 +127,7 @@ export function initCommanderUI(ctx) {
   function paintMenu() {
     const id = profile.commander, c = COMMANDERS[id], p = portrait(id, 128);
     const img = $('cmSumPic'); if (img.getAttribute('src') !== p.src) img.src = p.src;
-    img.style.imageRendering = p.px ? 'pixelated' : '';
+    img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
     $('cmSumName').textContent = c.name;
     $('cmSumSub').textContent = c.district + ' · ULT: ' + c.ult.name;
   }
