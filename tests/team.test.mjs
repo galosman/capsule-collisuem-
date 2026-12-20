@@ -73,9 +73,9 @@ test('Pyroclast is lava-proof and gets +2 attacking from lava; Tidewarden swims'
 
 test('Briarbow heals in forest and shoots 3 tiles', () => {
   const s = flat({ player: NEW });
-  const b = unitById(s, 'player-briarbow'); b.hp = 50;
-  s.board[5][2] = 'Forest';
-  const ev = performMove(s, b, 2, 5);
+  const b = unitById(s, 'player-briarbow'); b.hp = 50; b.x = 4; b.z = 5;
+  s.board[3][4] = 'Forest';
+  const ev = performMove(s, b, 4, 3);   // Briarbow hops 2 tiles
   assert.equal(ev.heal, 8);
   assert.equal(CONFIG.monsters.briarbow.range, 3);
 });

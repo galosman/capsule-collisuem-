@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CONFIG, CLASSIC_MAP, SPAWNS, SIZE, parseMap, createState, generateBoard, isBoardFair, mulberry32,
   reachable, movableTiles, attackTargets, previewDamage, elementalMultiplier, performMove, performAttack,
-  endTurn, unitById, unitAt, terrainAt, decideByHealth, hasUsefulAction, key, cloneState
+  endTurn, unitById, unitAt, terrainAt, decideByHealth, hasUsefulAction, key, cloneState, specialMoves, performAbility
 } from '../src/rules.js';
 
 const fresh = () => createState({ map: 'classic' });
@@ -70,14 +70,15 @@ test('the start formation boxes the Dragon in until a neighbour steps aside', ()
   assert.ok(movableTiles(s, dragon).length > 0);
 });
 
-test('forest costs 2 and caps golem to a single forest step', () => {
+test('forest costs 2 for walkers and uses up their Move', () => {
   const s = flat();
-  for (const u of s.units) if (u.id !== 'player-forestGolem') u.alive = false;
-  s.board[5][2] = 'Forest';
-  const golem = unitById(s, 'player-forestGolem'); // 2,6 move 2
-  const r = reachable(s, golem);
-  assert.equal(r.dist.get(key(2, 5)), 2);
-  assert.ok(!r.dist.has(key(2, 4)) || r.special.has(key(2, 4)), 'cannot WALK past a forest with move 2 (only vault)');
+  for (const u of s.units) if (u.id !== 'player-flameDragon') u.alive = false;
+  s.board[6][1] = 'Forest';
+  const d = unitById(s, 'player-flameDragon'); // 1,7 move 3
+  const r = reachable(s, d);
+  assert.equal(r.dist.get(key(1, 6)), 2);
+  assert.equal(r.dist.get(key(1, 5)), 3, 'forest 2 + plains 1');
+  assert.ok(!r.dist.has(key(1, 4)), 'move 3 used up');
 });
 
 test('units block movement', () => {
@@ -93,15 +94,14 @@ test('move deducts AP, rejects over-budget moves and heals golem in forest', () 
   s.board[4][2] = 'Forest';
   const golem = unitById(s, 'player-forestGolem'); golem.hp = 100;
   place(s, 'player-ironKnight', 0, 0); place(s, 'player-shadowFiend', 7, 0);
-  golem.x = 2; golem.z = 5;
-  const ev = performMove(s, golem, 2, 4);
+  golem.x = 2; golem.z = 6;
+  const ev = performMove(s, golem, 2, 4);   // golems hop: 2 tiles for 2 AP
   assert.equal(ev.cost, 2);
   assert.equal(s.ap, 4);
   assert.equal(ev.heal, 10);
   assert.equal(golem.hp, 110);
-  s.board[3][2] = 'Forest';
   s.ap = 1;
-  assert.equal(performMove(s, golem, 2, 3), null, 'forest step costs 2, only 1 AP left');
+  assert.equal(performMove(s, golem, 2, 2), null, 'a hop costs 2, only 1 AP left');
 });
 
 test('damage formula and elemental multipliers match the original', () => {
@@ -259,11 +259,12 @@ function lone(id, x, z, mutate) {
   return { s, u, r: reachable(s, u) };
 }
 const tiles = (r) => new Set([...r.special.keys()]);
+const spTiles = (s, u) => new Set(specialMoves(s, u).map((m) => key(m.x, m.z)));
 
 test('Shadow Fiend skips diagonally over a block, exactly two tiles', () => {
-  const { r } = lone('player-shadowFiend', 3, 3);
-  for (const k of ['5,5', '1,1', '5,1', '1,5']) assert.ok(tiles(r).has(k), k);
-  assert.ok(!tiles(r).has('4,4'));
+  const { s, u } = lone('player-shadowFiend', 3, 3);
+  for (const k of ['5,5', '1,1', '5,1', '1,5']) assert.ok(spTiles(s, u).has(k), k);
+  assert.ok(!spTiles(s, u).has('4,4'));
 });
 
 test('only the assassins keep a movement special', () => {
@@ -273,7 +274,8 @@ test('only the assassins keep a movement special', () => {
 });
 
 test('special moves cost 2 AP, respect AP, and the event describes the style', () => {
-  const { s, u } = lone('player-shadowFiend', 3, 3);
+  // boxed in on all four sides so the diagonal skip is the only way to reach 5,5
+  const { s, u } = lone('player-shadowFiend', 3, 3, (s) => { for (const [id, x, z] of [['enemy-ironKnight', 4, 3], ['enemy-forestGolem', 2, 3], ['enemy-seaSerpent', 3, 4], ['enemy-flameDragon', 3, 2]]) { const f = unitById(s, id); f.alive = true; f.x = x; f.z = z; } });
   s.ap = 1; assert.equal(performMove(s, u, 5, 5), null);
   s.ap = 6;
   const ev = performMove(s, u, 5, 5);
@@ -282,10 +284,10 @@ test('special moves cost 2 AP, respect AP, and the event describes the style', (
 });
 
 test('special moves never land on water for non-swimmers or on occupied tiles', () => {
-  const { r } = lone('player-shadowFiend', 3, 3, (s) => { s.board[5][5] = 'Water'; const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 1; f.z = 1; });
-  assert.ok(!tiles(r).has('5,5'), 'water');
-  assert.ok(!tiles(r).has('1,1'), 'occupied');
-  assert.ok(tiles(r).has('5,1'));
+  const L = lone('player-shadowFiend', 3, 3, (s) => { s.board[5][5] = 'Water'; const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 1; f.z = 1; });
+  assert.ok(!spTiles(L.s, L.u).has('5,5'), 'water');
+  assert.ok(!spTiles(L.s, L.u).has('1,1'), 'occupied');
+  assert.ok(spTiles(L.s, L.u).has('5,1'));
 });
 
 test('killing the last enemy monster wins even if its Symbol stands', () => {
@@ -318,4 +320,56 @@ test('lava killing the last monster ends the match', () => {
   endTurn(s);
   assert.equal(s.winner, 'player');
   assert.equal(s.winReason, 'wipeout');
+});
+
+/* ---------------------------- natural movement styles ---------------------------- */
+test('movement styles: stride, hop, walk', () => {
+  const M = (t) => CONFIG.monsters[t].movement || 'walk';
+  assert.deepEqual(['shadowFiend', 'wraith', 'seaSerpent', 'valkyrie'].map(M), ['stride', 'stride', 'stride', 'stride']);
+  assert.deepEqual(['forestGolem', 'briarbow', 'ironKnight'].map(M), ['hop', 'hop', 'hop']);
+  assert.deepEqual(['flameDragon', 'pyroclast', 'tidewarden', 'solarion'].map(M), ['walk', 'walk', 'walk', 'walk']);
+});
+
+test('stride: 2 straight tiles for 1 AP, still capped by Move, blocked by units in between', () => {
+  const { s, u, r } = lone('player-seaSerpent', 3, 3); // move 3
+  assert.equal(r.dist.get('3,1'), 1, '2 tiles for 1 AP');
+  assert.equal(r.dist.get('3,2'), 1, 'single steps allowed');
+  assert.equal(r.dist.get('4,1'), 2, 'stride + step');
+  assert.ok(!r.dist.has('3,7') && !r.dist.has('7,3'), 'Move 3 caps distance');
+  const ev = performMove(s, u, 3, 1);
+  assert.equal(ev.cost, 1); assert.equal(s.ap, 5);
+  assert.deepEqual(ev.path.map((p) => [p.x, p.z]), [[3, 2], [3, 1]]);
+  const b = lone('player-seaSerpent', 3, 3, (s) => { const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 3; f.z = 2; });
+  assert.notEqual(b.r.dist.get('3,1'), 1, 'cannot stride through a unit');
+  const f = lone('player-seaSerpent', 3, 3, (s) => { s.board[2][3] = 'Forest'; });
+  assert.equal(f.r.dist.get('3,1'), 2, 'forest in the stride costs ceil(3/2) = 2');
+});
+
+test('hop: only 2-tile jumps over anything for 2 AP, never single steps', () => {
+  const { s, u, r } = lone('player-forestGolem', 3, 3, (s) => { s.board[3][4] = 'Water'; const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 3; f.z = 2; });
+  assert.ok(!r.dist.has('3,4') && !r.dist.has('2,3'), 'no single steps');
+  assert.equal(r.dist.get('5,3'), 2, 'over water');
+  assert.equal(r.dist.get('3,1'), 2, 'over a unit');
+  assert.ok(!r.dist.has('5,5'), 'Move 2 = one hop per move');
+  const ev = performMove(s, u, 5, 3);
+  assert.ok(ev.path[0].hop); assert.equal(s.ap, 4);
+  const w = lone('player-forestGolem', 3, 3, (s) => { s.board[3][5] = 'Water'; });
+  assert.ok(!w.r.dist.has('5,3'), 'cannot land in water');
+});
+
+test('Solarion can move while charging, at double AP; the beam fires from where it ends up', () => {
+  const s = createState({ teams: { player: ['solarion', 'valkyrie', 'ironKnight', 'forestGolem', 'briarbow'] } });
+  s.board = s.board.map((r) => r.map(() => 'Plains'));
+  for (const u of s.units) if (u.type !== 'symbol' && u.id !== 'player-solarion' && u.id !== 'enemy-flameDragon') u.alive = false;
+  const sol = unitById(s, 'player-solarion'); sol.x = 3; sol.z = 6;
+  const d = unitById(s, 'enemy-flameDragon'); d.x = 4; d.z = 1;
+  assert.ok(performAbility(s, sol, 3, 3));
+  endTurn(s); endTurn(s);
+  assert.equal(reachable(s, sol).dist.get('4,6'), 2, '1 tile costs 2 AP while charging');
+  assert.equal(attackTargets(s, sol).length, 0, 'no attacks while charging');
+  assert.ok(performMove(s, sol, 4, 6)); assert.equal(s.ap, 4);
+  endTurn(s); const evs = endTurn(s);
+  const fire = evs.find((e) => e.type === 'ability' && e.phase === 'fire');
+  assert.deepEqual(fire.lane[0], { x: 4, z: 5 }, 'lane follows Solarion');
+  assert.deepEqual(fire.hits.map((h) => h.unitId), ['enemy-flameDragon']);
 });

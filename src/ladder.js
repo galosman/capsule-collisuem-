@@ -20,7 +20,7 @@ export const STAGES = [
     map: mirror(['..~~....', '.~~~~...', '~~~..F.~', '~..F..~.']), ai: 'normal',
     style: { seaSerpent: { atk: 1.4, aggression: 1.5, water: 3, danger: 0.5 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'tidalVeil', level: 2 }, { id: 'vitality', level: 1 }, { id: 'bulwark', level: 1 }],
+    cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 1 }],
     reward: { boost: { uncommon: 1.3, rare: 1.5 }, bonusLevelChance: 0.15, guaranteeUncommon: true }
   },
   {
@@ -30,7 +30,7 @@ export const STAGES = [
     map: mirror(['...L....', '.LL.....', '..LL.LL.', 'F..LL..F']), ai: 'hard',
     style: { flameDragon: { atk: 1.3, aggression: 1.5, lava: 3, danger: 0.4 }, shadowFiend: { aggression: 1.1 }, ironKnight: { aggression: 1.05 }, seaSerpent: { aggression: 1.05 }, forestGolem: { aggression: 1.05 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }, { id: 'keenEye', level: 1 }],
+    cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'keenEye', level: 1 }, { id: 'vitality', level: 2 }],
     reward: { boost: { uncommon: 1.6, rare: 2.2 }, bonusLevelChance: 0.3, guaranteeUncommon: true }
   },
   {
@@ -40,7 +40,7 @@ export const STAGES = [
     map: mirror(['..F.F...', '.FF.F...', 'FF.FF.F.', '.FFF.FF.']), ai: 'hard',
     style: { forestGolem: { aggression: 0.35, forest: 5, healForest: 14, danger: 0.6, atk: 1.2 }, flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, seaSerpent: { aggression: 1.1 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
+    cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
     reward: { boost: { uncommon: 2, rare: 3 }, bonusLevelChance: 0.45, guaranteeUncommon: true }
   },
   {

@@ -30,10 +30,10 @@ export const CONFIG = {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
     flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
-    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
-    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
-    shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
-    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
+    ironKnight: { movement: 'hop', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
+    seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
+    shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
+    forestGolem: { movement: 'hop', name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
     symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
   }
 };
@@ -195,35 +195,67 @@ export function enterCost(unit, terrain) {
   return CONFIG.terrain[terrain].move;
 }
 
-// Dijkstra over terrain cost. Units block movement. maxCost defaults to the unit's Move stat.
-export function reachable(state, unit, maxCost = cfgOf(unit).move) {
-  const dist = new Map([[key(unit.x, unit.z), 0]]);
-  const prev = new Map();
-  const open = [{ x: unit.x, z: unit.z, c: 0 }];
+// Natural movement styles (cfg.movement):
+//   walk   (default) 1 tile per step, AP = terrain cost (forest 2).
+//   stride may cover 2 tiles in a straight line for one step: AP = ceil((cost1 + cost2) / 2), so plains = 1 AP for 2 tiles.
+//          Both tiles must be clear. Single steps are allowed too.
+//   hop    only jumps: skips over 1 tile (anything: units, water) and lands 2 away. 2 AP per hop.
+// `maxTiles` (the Move stat) caps the terrain-weighted distance of one move; AP is charged per step.
+// A charging Nova Cannon doubles the AP cost of every step.
+export const movementOf = (u) => cfgOf(u).movement || 'walk';
+export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
+  const mode = cfgOf(unit).isSymbol ? 'walk' : movementOf(unit);
+  const apMult = unit.status && unit.status.charge ? 2 : 1;
+  const start = key(unit.x, unit.z);
+  const dist = new Map([[start, 0]]), prev = new Map(), paths = new Map([[start, []]]), used = new Map([[start, 0]]);
+  const free = (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit);
+  const costAt = (x, z) => enterCost(unit, terrainAt(state, x, z));
+  // Nodes are (tile, tiles used) so a cheaper-in-AP but longer route never hides a shorter one.
+  const seen = new Map([[start + ',0', 0]]);
+  const open = [{ x: unit.x, z: unit.z, used: 0, ap: 0, path: [] }];
   while (open.length) {
-    open.sort((a, b) => a.c - b.c);
+    open.sort((a, b) => a.ap - b.ap || a.used - b.used);
     const cur = open.shift();
-    if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
+    if (seen.get(key(cur.x, cur.z) + ',' + cur.used) !== cur.ap) continue;
+    const steps = [];
     for (const [dx, dz] of DIRS) {
-      const x = cur.x + dx, z = cur.z + dz;
-      if (!inBounds(x, z) || unitAt(state, x, z, unit)) continue;
-      const step = enterCost(unit, terrainAt(state, x, z));
-      if (!Number.isFinite(step)) continue;
-      const c = cur.c + step;
-      if (c > maxCost) continue;
-      const k = key(x, z);
-      if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); prev.set(k, key(cur.x, cur.z)); open.push({ x, z, c }); }
+      const x1 = cur.x + dx, z1 = cur.z + dz, x2 = cur.x + 2 * dx, z2 = cur.z + 2 * dz;
+      if (mode !== 'hop' && free(x1, z1)) {
+        const c1 = costAt(x1, z1);
+        if (Number.isFinite(c1)) {
+          steps.push({ x: x1, z: z1, tiles: c1, ap: c1, path: [{ x: x1, z: z1 }] });
+          if (mode === 'stride' && free(x2, z2)) {
+            const c2 = costAt(x2, z2);
+            if (Number.isFinite(c2)) steps.push({ x: x2, z: z2, tiles: c1 + c2, ap: Math.ceil((c1 + c2) / 2), path: [{ x: x1, z: z1, stride: true }, { x: x2, z: z2, stride: true }] });
+          }
+        }
+      }
+      if (mode === 'hop' && free(x2, z2) && Number.isFinite(costAt(x2, z2))) steps.push({ x: x2, z: z2, tiles: 2, ap: 2, path: [{ x: x2, z: z2, hop: true }] });
+    }
+    for (const st of steps) {
+      const u2 = cur.used + st.tiles;
+      if (u2 > maxTiles) continue;
+      const ap = cur.ap + st.ap * apMult, nk = key(st.x, st.z) + ',' + u2;
+      if (seen.has(nk) && seen.get(nk) <= ap) continue;
+      seen.set(nk, ap);
+      const path = cur.path.concat(st.path);
+      open.push({ x: st.x, z: st.z, used: u2, ap, path });
+      const k = key(st.x, st.z);
+      if (!dist.has(k) || ap < dist.get(k) || (ap === dist.get(k) && u2 < used.get(k))) {
+        dist.set(k, ap); used.set(k, u2); paths.set(k, path);
+        prev.set(k, path.length > 1 ? key(path[path.length - 2].x, path[path.length - 2].z) : start);
+      }
     }
   }
   // Special moves (slides / leaps) for a flat AP cost, on top of walking.
   const special = new Map();
   const origin = key(unit.x, unit.z);
   for (const sp of specialMoves(state, unit)) {
-    if (sp.cost > maxCost) continue;
+    sp.cost *= apMult;
     const k = key(sp.x, sp.z);
     if (!dist.has(k) || sp.cost < dist.get(k)) { dist.set(k, sp.cost); prev.set(k, origin); special.set(k, sp); }
   }
-  return { dist, prev, special };
+  return { dist, prev, special, paths };
 }
 
 const NEW_MOVE_STYLE = { radiantDive: 'fly', phaseThrough: 'leap', magmaSurge: 'slide', undertow: 'slide', canopyVault: 'leap' };
@@ -274,7 +306,7 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
-export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.charge));
+export const isRooted = (u) => !!(u.status && u.status.fortify);   // a charging Solarion may still move (double AP)
 export function movableTiles(state, unit) {
   if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit)) return [];
   const r = reachable(state, unit);
@@ -373,7 +405,7 @@ export function performMove(state, unit, x, z) {
   const cost = r.dist.get(key(x, z));
   if (cost === undefined || cost <= 0 || cost > state.ap) return null;
   const sp = r.special.get(key(x, z));
-  const path = sp ? sp.path : pathTo(r.prev, unit, x, z);
+  const path = sp ? sp.path : r.paths.get(key(x, z));
   const from = { x: unit.x, z: unit.z };
   state.ap -= cost; unit.x = x; unit.z = z;
   let heal = 0;

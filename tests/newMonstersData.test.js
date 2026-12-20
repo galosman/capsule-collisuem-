@@ -19,7 +19,7 @@ test('six newer monsters: one per element plus the rare Solarion', () => {
 
 test('exact stats', () => {
   const s = (id) => { const m = NEW_MONSTERS[id]; return [m.hp, m.atk, m.def, m.move, m.range]; };
-  assert.deepEqual(s('valkyrie'), [96, 24, 17, 3, 2]);
+  assert.deepEqual(s('valkyrie'), [90, 21, 15, 3, 2]);
   assert.deepEqual(s('wraith'), [68, 28, 8, 4, 1]);
   assert.deepEqual(s('pyroclast'), [100, 30, 14, 2, 2]);
   assert.deepEqual(s('tidewarden'), [128, 21, 25, 2, 1]);

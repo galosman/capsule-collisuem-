@@ -103,7 +103,7 @@ test('Piercing Volley hits every enemy in a 5-tile lane, skips allies, needs an 
   assert.equal(s.ap, 2);
 });
 
-test('Nova Cannon: needs all 6 AP, charges 2 turns rooted, then blasts the whole lane, allies too', () => {
+test('Nova Cannon: needs all 6 AP, charges 2 turns, then blasts the whole lane, allies too', () => {
   const s = arena({ player: ['solarion', ...NEW.slice(0, 4)] }, {
     'player-solarion': [3, 7], 'player-wraith': [3, 5], 'enemy-ironKnight': [3, 3], 'enemy-flameDragon': [3, 0], 'enemy-seaSerpent': [5, 5]
   });
@@ -116,7 +116,7 @@ test('Nova Cannon: needs all 6 AP, charges 2 turns rooted, then blasts the whole
   assert.equal(sol.status.charge.turns, 2);
   endTurn(s); endTurn(s); // our next turn: 1 left
   assert.equal(sol.status.charge.turns, 1);
-  assert.equal(movableTiles(s, sol).length, 0); assert.equal(attackTargets(s, sol).length, 0);
+  assert.equal(attackTargets(s, sol).length, 0, 'no attacks while charging');
   assert.equal(abilityBlocked(s, sol), 'charging');
   const exp = { w: novaDamage(sol, w), k: novaDamage(sol, k), d: novaDamage(sol, d) };
   const hp = { w: w.hp, k: k.hp, d: d.hp, serp: U(s, 'enemy-seaSerpent').hp };

@@ -70,14 +70,14 @@ const NO_PERKS = { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttac
 
 export const NEW_MONSTERS = {
   valkyrie: {
-    id: 'valkyrie', name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
-    hp: 96, atk: 24, def: 17, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
+    id: 'valkyrie', movement: 'stride', name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
+    hp: 90, atk: 21, def: 15, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
     terrain: { ...NO_PERKS },
     trait: 'Strikes from 2 tiles away and shields allies.',
     ability: { id: 'aegis', name: 'Aegis', kind: 'ally', cost: 2, range: 2, desc: 'Shields an ally within 2 tiles: the next hit on them does half damage (lasts until your next turn).' }
   },
   wraith: {
-    id: 'wraith', name: 'Wraith', element: 'Dark', role: 'Assassin',
+    id: 'wraith', movement: 'stride', name: 'Wraith', element: 'Dark', role: 'Assassin',
     hp: 68, atk: 28, def: 8, move: 4, range: 1, crit: 0.22, model: 'wraith',
     terrain: { ...NO_PERKS },
     trait: 'Fast and deadly, but fragile. 22% critical chance.',
@@ -98,7 +98,7 @@ export const NEW_MONSTERS = {
     trait: 'No ability — just enormous HP and DEF, and it can cross water.'
   },
   briarbow: {
-    id: 'briarbow', name: 'Briarbow', element: 'Wood', role: 'Ranger',
+    id: 'briarbow', movement: 'hop', name: 'Briarbow', element: 'Wood', role: 'Ranger',
     hp: 78, atk: 22, def: 10, move: 3, range: 3, crit: 0.07, model: 'briarbow',
     terrain: { ...NO_PERKS, forestHeal: 8 },
     trait: 'Shoots from 3 tiles away. Heals 8 HP when entering a forest.',
@@ -109,7 +109,7 @@ export const NEW_MONSTERS = {
     hp: 110, atk: 18, def: 16, move: 1, range: 1, crit: 0.03, model: 'solarion',
     terrain: { ...NO_PERKS },
     trait: 'Rare. Slow, but its Nova Cannon can wipe out a whole lane.',
-    ability: { id: 'nova', name: 'Nova Cannon', kind: 'line', cost: 6, charge: 2, power: 70, desc: 'Costs all 6 AP. Charges for 2 turns (can\'t move or attack, lane is shown), then blasts everything in that straight line to the edge — allies too.' }
+    ability: { id: 'nova', name: 'Nova Cannon', kind: 'line', cost: 6, charge: 2, power: 70, desc: 'Costs all 6 AP. Charges for 2 turns: it can still move (double AP, the lane moves with it) but cannot attack. Then it blasts everything in that straight line to the edge — allies too.' }
   }
 };
 

@@ -15,7 +15,7 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.6.0';
+const VERSION = '2.7.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -266,7 +266,7 @@ function updateCard() {
   const tm = $('cTeam'); tm.textContent = u.team === 'player' ? 'Yours' : 'Enemy'; tm.className = 'chip ' + (u.team === 'player' ? 'p' : 'e');
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
-  $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait;
+  $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
   const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : '')].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
@@ -351,6 +351,7 @@ function refreshUI() {
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap one of your blue capsules to select it';
@@ -452,9 +453,21 @@ async function animateMove(ev) {
   } else {
     for (const step of ev.path) {
       const to = world(step.x, step.z), from = prev.clone();
-      faceTo(v, from, to, 100); sfx.move();
-      await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
-      prev = to; fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
+      if (step.hop) {   // Hop: a high arc over the skipped tile
+        await faceTo(v, from, to, 80); sfx.windup();
+        await tween(90, (k) => v.body.scale.set(1 + 0.1 * k, 1 - 0.18 * k, 1 + 0.1 * k));
+        await tween(300, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.95; v.body.scale.set(1, 1 + 0.08 * Math.sin(k * Math.PI), 1); });
+        v.body.scale.set(1, 1, 1); sfx.move(); fx.ring(to, color, { max: 1.3, life: 0.35 }); fx.burst(up(to, 0.08), 0xcfe3ff, { count: 8, speed: 1, size: 0.15, life: 0.4, gravity: 0.5 });
+      } else if (step.stride) {   // Stride: a quick dash
+        faceTo(v, from, to, 60); sfx.move();
+        await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
+        fx.burst(up(to, 0.08), color, { count: 5, speed: 0.8, size: 0.14, life: 0.35, gravity: 0.3 });
+      } else {
+        faceTo(v, from, to, 100); sfx.move();
+        await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
+        fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
+      }
+      prev = to;
     }
   }
   v.root.position.copy(prev);
@@ -967,6 +980,8 @@ function monsterThumb(type) {
   return thumbs[type];
 }
 const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
+const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop' };
+const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : MOVE_LABEL[c.movement || 'walk'];
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null;
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
@@ -981,6 +996,7 @@ function monsterTile(type, on) {
   const perks = [c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
   t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
+    '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
     (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc + '</div>' : '') +
     (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + c.special.desc + '</div>' : '') +
