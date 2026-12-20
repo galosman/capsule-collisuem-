@@ -94,34 +94,8 @@ const CLASSES = {
   solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
   bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' }
 };
-// v2.25 shot minigames. Every ranger result is still 'miss' | 'green' | 'gold' (same bonuses), only the way you earn
-// it changes. `shot` on a monster picks the style: 'bar' (default, tap in the green) or 'duck' (Duck Shoot: tap the
-// targets as they pop up). New styles: add an entry here + a player in timing.js SHOTS.
-export const SHOT_STYLES = {
-  bar: { name: 'TIMING SHOT', how: 'Tap when the cursor is in the green bar.' },
-  duck: { name: 'DUCK SHOOT', how: 'Tap every target before it vanishes. Tougher foes (higher DEF vs your ATK) throw up more targets.' }
-};
-export function shotStyle(c) { return (c && c.shot && SHOT_STYLES[c.shot]) ? c.shot : 'bar'; }
-// Duck Shoot plan: target count from the defender's DEF vs the attacker's ATK (3-7), target life/size from accuracy.
-export function duckPlan(atk, def, acc = 0.6) {
-  const r = def / Math.max(1, atk);
-  const n = Math.max(3, Math.min(7, Math.round(2 + 3 * r)));
-  return { n, life: Math.round(700 + 500 * acc), gap: 380, size: Math.round(50 + 30 * acc) };
-}
-// All targets = gold (BULLSEYE), 60%+ = green (CRITICAL), fewer = miss.
-export function duckResult(hits, n) {
-  if (hits >= n) return 'gold';
-  return hits >= Math.ceil(n * 0.6) ? 'green' : 'miss';
-}
-// Green/gold zones for one shot, as fractions of the bar. Higher accuracy = wider and closer to the centre;
-// lower accuracy = narrower and the zone jumps around more from shot to shot.
-export function aimZone(acc = 0.6, rng = Math.random) {
-  const gw = 0.14 + 0.2 * acc, kw = 0.03 + 0.05 * acc;
-  const spread = (1 - acc) * 0.7;
-  let c = 0.5 + (rng() - 0.5) * spread;
-  c = Math.max(0.1 + gw / 2, Math.min(0.92 - gw / 2, c));
-  return { green: [c - gw / 2, c + gw / 2], gold: [c - kw / 2, c + kw / 2] };
-}
+// Shot minigames live in shots.js (pure): styles, plans, judges. Re-exported here for older imports.
+export { aimZone, SHOT_STYLES, shotStyle, shotPlan, duckPlan, duckResult } from './shots.js';
 // Parries left this enemy turn for a timed-parry defender (0 for everyone else).
 export function parriesLeft(u) {
   const c = CONFIG.monsters[u.type];

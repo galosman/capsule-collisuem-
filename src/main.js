@@ -6,7 +6,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, aimZone, shotStyle, duckPlan, duckResult, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT
 } from './rules.js';
@@ -24,11 +24,11 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
-import { aimBar, duckShoot, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
+import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.26.0';
+const VERSION = '2.27.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1263,11 +1263,12 @@ async function playerAttack(attackerId, defenderId) {
   if (at && df && cfgOf(at).unitClass === 'ranger' && canAttack(state, at, df)) {
     busy = true; refreshUI();
     const am = cfgOf(at).aim || { acc: 0.6, miss: 1 };
-    const ac = cfgOf(at);
-    if (shotStyle(ac) === 'duck') {
-      const dc = cfgOf(df), plan = duckPlan(ac.atk, dc.def, am.acc);
-      timing = { aim: await duckShoot(plan, duckResult, 'DEF ' + dc.def + ' vs ATK ' + ac.atk + ' · ' + aimSub(ac)) };
-    } else timing = { aim: await aimBar(aimZone(am.acc, Math.random), aimSub(ac)) };
+    // Shot style: the monster's own (shots.js), or the DEV SHOT override in dev mode.
+    const ac = cfgOf(at), dc = cfgOf(df);
+    const style = DEV && SHOT_STYLES[settings.devShot] ? settings.devShot : shotStyle(ac);
+    const plan = shotPlan(style, ac.atk, dc.def, am.acc, Math.random);
+    const sub = (SHOT_STYLES[style].tough ? 'DEF ' + dc.def + ' vs ATK ' + ac.atk + ' · ' : '') + aimSub(ac);
+    timing = { aim: await SHOTS[style](plan, sub) };
     if (tk !== runToken) return;
     busy = false;
   }
@@ -1839,3 +1840,12 @@ window.__capsule = {
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode])
 };
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
+// Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
+if (DEV) {
+  const v = $('ver'), b = document.createElement('button'), ids = ['auto', ...Object.keys(SHOT_STYLES)];
+  b.id = 'btnDevShot';
+  b.style.cssText = 'display:block;margin:6px auto 0;padding:6px 12px;border-radius:10px;border:1px solid #ffb347;background:#2a1d08;color:#ffd9a0;font:800 11px system-ui,-apple-system,sans-serif;letter-spacing:.08em';
+  const paint = () => { const id = SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'; b.textContent = 'DEV SHOT: ' + (id === 'auto' ? 'AUTO (each monster)' : SHOT_STYLES[id].name + (SHOT_STYLES[id].status === 'standby' ? ' · standby' : '')); };
+  b.onclick = (e) => { e.stopPropagation(); const i = ids.indexOf(SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'); settings.devShot = ids[(i + 1) % ids.length]; saveSettings(); paint(); };
+  paint(); if (v && v.parentNode) v.parentNode.insertBefore(b, v.nextSibling);
+}

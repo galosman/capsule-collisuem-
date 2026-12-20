@@ -40,12 +40,13 @@ ok(await ev(() => window.__capsule.profile.setTeam(['valkyrie', 'briarbow', 'for
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 await ev(() => { const s = window.__capsule.state; s.board = s.board.map((r) => r.map(() => 'Plains')); delete s.cmd; delete s.ult; delete s.fog; for (const u of s.units) { delete u.lead; delete u.cmd; } });
 await put('player-valkyrie', 3, 5); await put('player-briarbow', 4, 5); await put('enemy-ironKnight', 3, 3); await put('enemy-seaSerpent', 4, 3);
-const shoot = async (take, shotTag) => {
+const shoot = async (take, shotTag, strays = 0) => {
   await ev(() => { const c = window.__capsule; c.state.ap = 9; c.refresh(); });
   await ev(() => window.__capsule.select('player-valkyrie')); await page.waitForTimeout(200);
   await tapUnit('enemy-ironKnight');
   const hp0 = await hp('enemy-ironKnight'), p = shooter(take);
   await page.tap('#btnAttack');
+  if (strays) { await page.waitForTimeout(400); for (let i = 0; i < strays; i++) await ev(([x, y]) => document.getElementById('tmOv').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y })), [8, h / 2]); }
   if (shotTag) { await page.waitForTimeout(1100); await page.screenshot({ path: `${SCRATCH}/v36-${tag}-${shotTag}.png` });
     ok(await ev(() => getComputedStyle(document.getElementById('card')).visibility === 'hidden'), 'unit card hidden during Duck Shoot'); }
   const r = await p; await waitIdle();
@@ -57,8 +58,12 @@ let r = await shoot(99);
 ok(r.plan && r.plan.n === 5, 'DEF 25 vs ATK 22 = 5 targets (' + (r.plan && r.plan.n) + ')');
 ok(r.seen === 5 && r.inside, 'all 5 targets popped up on screen');
 ok(r.res === 'BULLSEYE!' && /BULLSEYE \+3/.test(r.line), 'all hit = BULLSEYE +3: ' + r.line.slice(0, 120));
+r = await shoot(4);
+ok(r.res === 'CRITICAL!' && /CRITICAL \+2/.test(r.line), '4 of 5 = CRITICAL +2: ' + r.line.slice(0, 120));
 r = await shoot(3);
-ok(r.res === 'CRITICAL!' && /CRITICAL \+2/.test(r.line), '3 of 5 = CRITICAL +2: ' + r.line.slice(0, 120));
+ok(r.res === 'MISS', '3 of 5 = MISS: ' + r.res);
+r = await shoot(99, null, 1);
+ok(r.res === 'CRITICAL!', 'all 5 hit + 1 misfire = CRITICAL (not BULLSEYE): ' + r.res);
 r = await shoot(0, 'duck');
 ok(r.res === 'MISS' && /missed shot/.test(r.line), 'no taps = MISS: ' + r.line.slice(0, 120));
 // a weak target throws fewer: Valkyrie vs Sea Serpent DEF 19 -> 5; vs Fiend-like DEF 9 -> 3 (checked via plan)

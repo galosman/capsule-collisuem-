@@ -23,13 +23,21 @@ test('duckPlan: more targets the tougher the defender vs the attacker ATK, clamp
   assert.ok(duckPlan(20, 20, 0.9).size > duckPlan(20, 20, 0.4).size);
 });
 
-test('duckResult: all = gold, 60%+ = green, else miss', () => {
+test('duckResult: all = gold, 75%+ = green, else miss; misfires cancel hits', () => {
   assert.equal(duckResult(5, 5), 'gold');
-  assert.equal(duckResult(3, 5), 'green');
-  assert.equal(duckResult(2, 5), 'miss');
-  assert.equal(duckResult(5, 7), 'green');
-  assert.equal(duckResult(4, 7), 'miss');
+  assert.equal(duckResult(4, 5), 'green');
+  assert.equal(duckResult(3, 5), 'miss');
+  assert.equal(duckResult(6, 7), 'green');
+  assert.equal(duckResult(5, 7), 'miss');
   assert.equal(duckResult(0, 3), 'miss');
+  assert.equal(duckResult(5, 5, 1), 'green');
+  assert.equal(duckResult(5, 5, 2), 'miss');
+});
+
+test('duckPlan: low accuracy = smaller, shorter, faster, more drift', () => {
+  const lo = duckPlan(20, 20, 0.4), hi = duckPlan(20, 20, 0.75);
+  assert.ok(lo.size < hi.size && lo.life < hi.life && lo.gap < hi.gap && lo.drift > hi.drift);
+  assert.ok(hi.life < 800 && lo.life < 600);
 });
 
 test('duck results feed the same ranger bonuses', () => {
@@ -37,4 +45,23 @@ test('duck results feed the same ranger bonuses', () => {
   const a = s.units.find((u) => u.id === 'player-valkyrie'), d = s.units.find((u) => u.team === 'enemy' && u.type === 'ironKnight');
   const base = previewDamage(s, a, d, {}).normal, gold = previewDamage(s, a, d, { aim: duckResult(5, 5) }).normal;
   assert.ok(gold > base);
+});
+
+test('standby styles: plans + judges are fair and scale with toughness/accuracy', async () => {
+  const S = await import('../src/shots.js');
+  for (const id of S.SHOT_IDS) { const st = S.SHOT_STYLES[id]; assert.ok(st.name && st.how && ['live', 'standby'].includes(st.status), id); assert.ok(st.plan(22, 25, 0.6, Math.random), id); }
+  assert.deepEqual(S.SHOT_IDS.filter((id) => S.SHOT_STYLES[id].status === 'standby'), ['ring', 'hold', 'reticle']);
+  // ring: perfect at `at`, faster vs tougher foes, thinner window at low acc
+  const r = S.ringPlan(22, 25, 0.65);
+  assert.equal(S.zoneResult(r.at, r), 'gold'); assert.equal(S.zoneResult(0.2, r), 'miss');
+  assert.ok(S.ringPlan(20, 30, 0.6).ms < S.ringPlan(20, 10, 0.6).ms);
+  assert.ok(S.ringPlan(20, 20, 0.4).green[1] - S.ringPlan(20, 20, 0.4).green[0] < r.green[1] - r.green[0]);
+  // hold: zone inside the meter, gold inside green
+  for (let i = 0; i < 200; i++) { const h = S.holdPlan(18, 30, Math.random()); assert.ok(h.green[0] > 0.4 && h.green[1] < 1 && h.gold[0] >= h.green[0] && h.gold[1] <= h.green[1]); }
+  // reticle: the weak spot is always on the path (gold reachable), and late taps miss
+  for (let i = 0; i < 100; i++) {
+    const p = S.reticlePlan(22, 25, 0.4 + 0.4 * Math.random()); let gold = false;
+    for (let t = 0; t <= p.ms && !gold; t += 2) gold = S.reticleResult(p, t) === 'gold';
+    assert.ok(gold); assert.equal(S.reticleResult(p, p.ms + 10), 'miss');
+  }
 });
