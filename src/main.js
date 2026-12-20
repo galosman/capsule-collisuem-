@@ -9,7 +9,7 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT,
-  MONSTER_ULTS, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf
+  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
@@ -29,7 +29,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.32.0';
+const VERSION = '2.32.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -513,6 +513,7 @@ function updateCard() {
 function playerCanAct() { return started && !menuOpen && !busy && !state.winner && state.turn === 'player'; }
 
 function refreshUI() {
+  devUltFill();
   syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
@@ -2129,4 +2130,20 @@ if (DEV) {
   const tagP = document.querySelector('#menu .tag'), at = tagP || v;
   b.style.margin = '4px auto 10px'; b.style.padding = '10px 14px'; b.style.fontSize = '12px';
   paint(); if (at && at.parentNode) at.parentNode.insertBefore(b, at.nextSibling);
+}
+// Dev mode (v2.32.1, Justin: "a dev version where the ult is always available"): DEV ULT: ALWAYS READY keeps your
+// ULT meter full (commander or monster ULTs; used monster ULTs come back) so ULTs can be practised. Dev saves only.
+if (DEV) {
+  const b = document.createElement('button'), shotB = $('btnDevShot');
+  b.id = 'btnDevUlt'; b.style.cssText = shotB ? shotB.style.cssText : '';
+  const paint = () => { b.textContent = 'DEV ULT: ' + (settings.devUlt ? 'ALWAYS READY' : 'NORMAL'); };
+  b.onclick = (e) => { e.stopPropagation(); settings.devUlt = !settings.devUlt; saveSettings(); paint(); refreshUI(); };
+  paint(); if (shotB && shotB.parentNode) shotB.parentNode.insertBefore(b, shotB.nextSibling);
+}
+function devUltFill() {
+  if (!DEV || !settings.devUlt || !started || !state.ult || !state.ult.player || state.winner) return;
+  const g = state.ult.player;
+  if (g.mode === 'monsters') { g.meter = MONSTER_ULT_CHARGE; g.spent = {}; return; }
+  const id = state.cmd && state.cmd.player; if (!id) return;
+  g.used = false; g.cd = 0; g.meter = ultCharge(id);
 }
