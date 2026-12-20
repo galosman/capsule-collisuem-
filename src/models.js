@@ -3,11 +3,13 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
+import { lookOf, buildObstacle } from './arenaLook.js';
 
 export const TS = 1.35;
-export const HALF = (SIZE - 1) / 2;
+// Board centre offset; follows the live board size (8 to 12).
+export const half = () => (SIZE - 1) / 2;
 export const terrainHeight = (x, z) => Math.sin(x * 1.7 + z * 0.6) * 0.055 + Math.cos(z * 1.3 - x * 0.35) * 0.045;
-export const world = (x, z) => new THREE.Vector3((x - HALF) * TS, terrainHeight(x, z), (z - HALF) * TS);
+export const world = (x, z) => { const h = half(); return new THREE.Vector3((x - h) * TS, terrainHeight(x, z), (z - h) * TS); };
 
 export const mat = (color, roughness = 0.55, metalness = 0.05, emissive = 0x000000, ei = 0.45) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: ei });
@@ -138,33 +140,58 @@ export function makeHpBar(team, elementColor) {
 
 function seeded(n) { let a = n; return () => { a = (a * 1664525 + 1013904223) | 0; return ((a >>> 0) / 4294967296); }; }
 
-export function buildBoard(board) {
+// theme: 'coliseum' | 'khemet' | 'ashford' | 'azurea' (arenaLook.js). Tiles share geometry and materials
+// (only animated lava/water tiles get their own), and all tile outlines are one line mesh, so a 12x12 board
+// costs about the same number of draw calls as the old 8x8 one.
+export function buildBoard(board, theme = 'coliseum') {
+  const look = lookOf(theme), n = board.length, HALF = (n - 1) / 2;
   const group = new THREE.Group();
   const anim = [];            // per-frame animators: (t) => void
   const tileMeshes = [];
-  const base = new THREE.Mesh(new THREE.BoxGeometry(SIZE * TS + 0.55, 0.42, SIZE * TS + 0.55), mat(0x17243a, 0.65, 0.3));
-  base.position.y = -0.28; base.receiveShadow = true; group.add(base);
-  // Gold frame around the edge (four bars, so it never pokes through the tiles).
-  const S = SIZE * TS + 0.55, fm = mat(0xb8934d, 0.35, 0.7, 0x3a280a, 0.5);
-  for (const [w, d, px, pz] of [[S + 0.2, 0.2, 0, S / 2], [S + 0.2, 0.2, 0, -S / 2], [0.2, S + 0.2, S / 2, 0], [0.2, S + 0.2, -S / 2, 0]]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), fm); bar.position.set(px, -0.12, pz); bar.castShadow = true; group.add(bar);
+  const depth = look.tileDepth || 0.18;
+  if (look.frame) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(n * TS + 0.55, 0.42, n * TS + 0.55), mat(look.baseColor || 0x17243a, 0.65, 0.3));
+    base.position.y = -0.28; base.receiveShadow = true; group.add(base);
+    // Gold frame around the edge (four bars, so it never pokes through the tiles).
+    const S = n * TS + 0.55, fm = look.frameColor ? mat(look.frameColor, 0.6, 0.5) : mat(0xb8934d, 0.35, 0.7, 0x3a280a, 0.5);
+    for (const [w, d, px, pz] of [[S + 0.2, 0.2, 0, S / 2], [S + 0.2, 0.2, 0, -S / 2], [0.2, S + 0.2, S / 2, 0], [0.2, S + 0.2, -S / 2, 0]]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), fm); bar.position.set(px, -0.12, pz); bar.castShadow = true; group.add(bar);
+    }
   }
-  const rnd = seeded(7);
+  const rnd = seeded(7 + n);
   const stones = [];
-  for (let z = 0; z < SIZE; z++) {
-    for (let x = 0; x < SIZE; x++) {
-      const type = board[z][x], cfg = CONFIG.terrain[type], h = terrainHeight(x, z);
-      const geo = new THREE.BoxGeometry(TS - 0.045, 0.18, TS - 0.045);
-      const color = new THREE.Color(cfg.color); color.offsetHSL(0, 0, (x + z) % 2 ? 0.018 : -0.018);
-      const m = mat(color, 0.88, 0.02, type === 'Lava' ? 0x6b1a06 : type === 'Water' ? 0x0b3c66 : 0x000000, type === 'Lava' ? 0.7 : 0.4);
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set((x - HALF) * TS, h - 0.06, (z - HALF) * TS);
+  const tileGeo = new THREE.BoxGeometry(TS - 0.045, depth, TS - 0.045);
+  const mats = new Map();
+  const tileMat = (type, odd) => {
+    const k = type + odd;
+    if (!mats.has(k)) {
+      const color = new THREE.Color(look.tiles[type] !== undefined ? look.tiles[type] : CONFIG.terrain[type].color); color.offsetHSL(0, 0, odd ? 0.018 : -0.018);
+      const ice = type === 'Ice';
+      mats.set(k, mat(color, ice ? 0.18 : 0.88, ice ? 0.15 : 0.02, ice ? 0x2a5a7a : 0x000000, ice ? 0.35 : 0.4));
+    }
+    return mats.get(k);
+  };
+  const edgePts = [];
+  for (let z = 0; z < n; z++) {
+    for (let x = 0; x < n; x++) {
+      const type = board[z][x], h = terrainHeight(x, z);
+      if (type === 'Void') continue;            // a gap: no tile at all (Azurea shows the clouds below)
+      const groundType = type === 'Pillar' || type === 'Crate' ? 'Plains' : type;
+      const animated = groundType === 'Lava' || groundType === 'Water';
+      const m = animated ? mat(new THREE.Color(look.tiles[groundType] !== undefined ? look.tiles[groundType] : CONFIG.terrain[groundType].color),
+        0.88, 0.02, groundType === 'Lava' ? (look.lavaEmissive || 0x6b1a06) : 0x0b3c66, groundType === 'Lava' ? 0.7 : 0.4) : tileMat(groundType, (x + z) % 2);
+      const mesh = new THREE.Mesh(tileGeo, m);
+      mesh.position.set((x - HALF) * TS, h + 0.03 - depth / 2, (z - HALF) * TS);
       mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData = { x, z, type };
       group.add(mesh); tileMeshes.push(mesh);
-      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xb5d4df, transparent: true, opacity: 0.13 }));
-      edge.position.copy(mesh.position); group.add(edge);
+      const cx = (x - HALF) * TS, cz = (z - HALF) * TS, y = h + 0.035, e = (TS - 0.045) / 2;
+      edgePts.push(cx - e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz + e, cx + e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz - e);
       const p = world(x, z);
-      if (type === 'Forest') {
+      if (type === 'Pillar' || type === 'Crate') {
+        const o = buildObstacle(type, theme, x, z);
+        o.obj.position.set(p.x, h + 0.03, p.z); group.add(o.obj);
+        if (o.anim) anim.push(o.anim);
+      } else if (type === 'Forest') {
         for (let i = 0; i < 3; i++) {
           const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.32, 5), mat(0x64452c));
           const crown = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 6), mat(0x286b43));
@@ -174,7 +201,8 @@ export function buildBoard(board) {
           const ph = rnd() * 6; anim.push((t) => { crown.rotation.z = Math.sin(t * 1.3 + ph) * 0.05; });
         }
       } else if (type === 'Lava') {
-        const glow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), new THREE.MeshBasicMaterial({ color: 0xff6a20, transparent: true, opacity: 0.4, depthWrite: false }));
+        const glowColor = theme === 'khemet' ? 0xff2a4a : 0xff6a20;
+        const glow = new THREE.Mesh(new THREE.CircleGeometry(theme === 'khemet' ? 0.5 : 0.3, 14), new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.4, depthWrite: false }));
         glow.rotation.x = -Math.PI / 2; glow.position.set(p.x, h + 0.04, p.z); group.add(glow);
         const ph = rnd() * 6;
         anim.push((t) => { const k = 0.5 + 0.5 * Math.sin(t * 1.8 + ph); m.emissiveIntensity = 0.55 + k * 0.55; glow.material.opacity = 0.25 + k * 0.3; glow.scale.setScalar(0.85 + k * 0.3); });
@@ -183,13 +211,21 @@ export function buildBoard(board) {
         ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, h + 0.045, p.z); group.add(ring);
         const ph = rnd() * 6;
         anim.push((t) => { const k = ((t * 0.45 + ph) % 1); ring.scale.setScalar(0.7 + k * 2.2); ring.material.opacity = 0.32 * (1 - k); m.emissiveIntensity = 0.35 + Math.sin(t * 1.4 + ph) * 0.12; });
+      } else if (type === 'Ice') {
+        // two pale streaks so ice reads as slippery even in screenshots
+        for (let i = 0; i < 2; i++) {
+          const st = new THREE.Mesh(new THREE.PlaneGeometry(0.75 - i * 0.3, 0.07), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+          st.rotation.x = -Math.PI / 2; st.rotation.z = 0.6; st.position.set(p.x - 0.1 + i * 0.25, h + 0.04, p.z - 0.15 + i * 0.3); group.add(st);
+        }
       } else {
         for (let i = 0; i < 2; i++) stones.push({ x: p.x + (rnd() - 0.5) * 1.0, y: h + 0.03, z: p.z + (rnd() - 0.5) * 1.0, s: 0.04 + rnd() * 0.05, r: rnd() * 6 });
       }
     }
   }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
+  group.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.edgeOpacity || 0.13 })));
   if (stones.length) {
-    const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8fa08a, 0.95, 0), stones.length);
+    const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(look.stone, 0.95, 0), stones.length);
     const d = new THREE.Object3D();
     stones.forEach((s, i) => { d.position.set(s.x, s.y, s.z); d.rotation.set(s.r, s.r * 2, 0); d.scale.set(s.s, s.s * 0.6, s.s); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); });
     inst.receiveShadow = true; group.add(inst);
@@ -198,8 +234,8 @@ export function buildBoard(board) {
 }
 
 // Coliseum dressing: pillars with braziers, a glowing floor ring, drifting embers.
-export function buildArena() {
-  const group = new THREE.Group(), anim = [];
+export function buildArena(size = 8) {
+  const group = new THREE.Group(), anim = [], k8 = (size * TS / 2 + 4.4) / 9.8;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48), mat(0x0b1322, 0.9, 0.1));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.52; floor.receiveShadow = true; group.add(floor);
   for (const [r, c, o] of [[9.2, 0x2b6cb0, 0.35], [10.2, 0xc9a35a, 0.25], [14, 0x1b3a63, 0.18]]) {
@@ -208,7 +244,7 @@ export function buildArena() {
   }
   const stone = mat(0x26364f, 0.8, 0.2);
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + Math.PI / 12, R = 9.8;
+    const a = (i / 12) * Math.PI * 2 + Math.PI / 12, R = 9.8 * k8;
     const pil = new THREE.Group(); pil.position.set(Math.cos(a) * R, -0.5, Math.sin(a) * R);
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 2.4, 10), stone); col.position.y = 1.2; col.castShadow = true;
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.2, 10), stone); cap.position.y = 2.5;

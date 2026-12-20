@@ -4,7 +4,7 @@
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import {
-  CONFIG, SIZE, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
+  CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds,
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById
 } from './rules.js';
@@ -15,8 +15,33 @@ export const DIFFICULTY = {
   hard: { noise: 0.2, danger: 0.9, counterCare: 1.2, aggression: 1.15, patience: 0.08 }
 };
 
+// Hop units only ever jump 2 tiles, so they reach a quarter of the board. Their guide (v2.11) is a hop-graph
+// distance to the nearest tile they could attack the target from (within range), so they never chase a tile
+// they cannot land on. Returned distances are already "to an attack position".
+function hopField(state, type, target) {
+  const c = CONFIG.monsters[type], probe = { type }, dist = new Map(), open = [];
+  const ok = (x, z) => inBounds(x, z) && Number.isFinite(enterCost(probe, terrainAt(state, x, z)));
+  for (let x = target.x - c.range; x <= target.x + c.range; x++) for (let z = target.z - c.range; z <= target.z + c.range; z++) {
+    if (ok(x, z) && !(x === target.x && z === target.z)) { dist.set(key(x, z), 0); open.push({ x, z, c: 0 }); }
+  }
+  while (open.length) {
+    open.sort((a, b) => a.c - b.c);
+    const cur = open.shift();
+    if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
+    for (const [dx, dz] of DIRS) {
+      const x = cur.x + 2 * dx, z = cur.z + 2 * dz, mx = cur.x + dx, mz = cur.z + dz;
+      if (!ok(x, z) || CONFIG.terrain[terrainAt(state, mx, mz)].tall) continue;
+      const nc = cur.c + 2, k = key(x, z);
+      if (!dist.has(k) || nc < dist.get(k)) { dist.set(k, nc); open.push({ x, z, c: nc }); }
+    }
+  }
+  dist.hop = true;
+  return dist;
+}
+
 // Cost for a unit type to walk from every tile to `target`, ignoring other units.
 function distanceField(state, type, target) {
+  if (CONFIG.monsters[type].movement === 'hop') return hopField(state, type, target);
   const dist = new Map([[key(target.x, target.z), 0]]);
   const open = [{ x: target.x, z: target.z, c: 0 }];
   const probe = { type };
@@ -65,7 +90,7 @@ function buildContext(state, team, prof) {
     let f = ctx.fields.get(unit.type);
     if (!f) { f = distanceField(state, unit.type, foeSymbol); ctx.fields.set(unit.type, f); }
     const d = f.get(key(x, z));
-    return d === undefined ? 99 : d;
+    return d === undefined ? 99 : f.hop ? d + (CONFIG.monsters[unit.type].range > 1 ? CONFIG.monsters[unit.type].range - 1 : 0) : d;
   };
   return ctx;
 }
@@ -236,6 +261,7 @@ function greedyAction(state, team, prof, rng) {
 }
 
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
+  useBoard(state);
   if (state.winner || state.turn !== team || state.ap <= 0) return { type: 'end' };
   const prof = { ...(DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);

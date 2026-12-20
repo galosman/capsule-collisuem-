@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from '../src/ladder.js';
-import { createState, endTurn, parseMap, isBoardFair, SPAWNS, unitById, symbolOf, cfgOf, mulberry32, CLASSIC_MAP, apMaxOf, performMove, movableTiles } from '../src/rules.js';
+import { createState, endTurn, parseMap, isBoardFair, SPAWNS, spawnTable, unitById, symbolOf, cfgOf, mulberry32, CLASSIC_MAP, apMaxOf, performMove, movableTiles } from '../src/rules.js';
 import { rewardChoices, grantLevels, CARDS, starterCollection } from '../src/cards.js';
 import { createProfile } from '../src/profile.js';
 import { playAiTurn, playGame } from './helpers.mjs';
@@ -14,22 +14,24 @@ test('five stages with the requested names and themes', () => {
   assert.deepEqual(STAGES.map((s) => s.id), [1, 2, 3, 4, 5]);
 });
 
-test('every stage map is 8x8, 180-degree symmetric, has plains spawns and a land route', () => {
+test('every stage map is square (8-12), 180-degree symmetric, has plains spawns and a land route', () => {
   for (const st of STAGES) {
-    assert.equal(st.map.length, 8, st.name); for (const r of st.map) assert.equal(r.length, 8, st.name);
-    for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) assert.equal(st.map[z][x], st.map[7 - z][7 - x], `${st.name} symmetric at ${x},${z}`);
+    const n = st.map.length;
+    assert.ok(n >= 8 && n <= 12, st.name); for (const r of st.map) assert.equal(r.length, n, st.name);
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) assert.equal(st.map[z][x], st.map[n - 1 - z][n - 1 - x], `${st.name} symmetric at ${x},${z}`);
     const b = parseMap(st.map);
-    for (const side of Object.values(SPAWNS)) for (const [, x, z] of side) assert.equal(b[z][x], 'Plains', `${st.name} spawn ${x},${z}`);
-    assert.ok(isBoardFair(b, { maxWater: 30, maxLava: 30 }), st.name + ' fair');
+    for (const side of Object.values(spawnTable(n))) for (const [, x, z] of side) assert.equal(b[z][x], 'Plains', `${st.name} spawn ${x},${z}`);
+    if (n === 8) assert.ok(isBoardFair(b, { maxWater: 30, maxLava: 30 }), st.name + ' fair');   // arena maps: see arenas.test.mjs
+    if (st.arena) assert.equal(createState({ mapRows: st.map, arena: st.arena }).arena, st.arena);
   }
 });
 
 test('stage themes show up in the terrain', () => {
   assert.deepEqual(STAGES[0].map, CLASSIC_MAP);
   assert.ok(count(STAGES[1].map, '~') >= 18, 'Tidecaller: heavy water');
-  assert.ok(count(STAGES[2].map, 'L') >= 14, 'Ashborn: lava corridors');
+  assert.ok(count(STAGES[2].map, 'L') >= 8 && STAGES[2].arena === 'khemet', 'Ashborn: Khemet Citadel rifts');
   assert.ok(count(STAGES[3].map, 'F') >= 24, 'Ironwood: dense forest');
-  const m = STAGES[4].map; assert.ok(count(m, '~') >= 6 && count(m, 'L') >= 6 && count(m, 'F') >= 4, 'Champion: mixed hazards');
+  const m = STAGES[4].map; assert.ok(STAGES[4].arena === 'azurea' && count(m, '_') >= 10 && m.length === 12, 'Champion: Azurea Sky-Grid');
 });
 
 test('boss: 7 AP every enemy turn, 6 for the player, Symbol has 50% more HP', () => {

@@ -14,7 +14,7 @@ for (const [i, st] of STAGES.entries()) {
   let w = 0, lim = 0, turns = 0;
   for (let g = 0; g < N; g++) {
     const rng = mulberry32(300 + g * 7 + i);
-    const s = createState({ mapRows: st.map, seed: g, cards: { player: deckAt(i), enemy: st.cards }, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
+    const s = createState({ mapRows: st.map, arena: st.arena || null, seed: g, cards: { player: deckAt(i), enemy: st.cards }, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
     playGame(s, { player: (x) => playAiTurn(x, 'player', plLevel, rng), enemy: (x) => playAiTurn(x, 'enemy', st.ai, rng, st.style) });
     if (s.winner === 'player') w++; if (s.winReason === 'limit') lim++; turns += s.turnNumber;
   }

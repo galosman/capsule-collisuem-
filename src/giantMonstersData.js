@@ -14,7 +14,8 @@
 // - Attack range uses the same rule as rules.js (Chebyshev distance, so diagonals count),
 //   measured from the nearest tile of each footprint.
 
-export const GRID_SIZE = 8;
+export let GRID_SIZE = 8;   // follows the live board size (rules.js setBoardSize)
+export const setGridSize = (n) => { GRID_SIZE = n; };
 export const TILE_SIZE = 1.35;                    // = TS in models.js, so meshes span whole tiles
 const TERRAIN_COST = { Plains: 1, Forest: 2, Lava: 1, Water: 1 };
 const WATER_BLOCKS = ['Fire', 'Light', 'Dark', 'Wood']; // = CONFIG.terrain.Water.impassableTo
@@ -81,6 +82,7 @@ const elementOf = (u) => (u && (u.element || (GIANT_MONSTERS[u.type] || {}).elem
 
 // Can this element stand on that terrain? (Water blocks Fire/Light/Dark/Wood, like rules.js.)
 export function canStandOn(element, terrain, opts = {}) {
+  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void') return false;   // v2.11 obstacles and gaps
   if (terrain === 'Water') return !!opts.waterWalk || !WATER_BLOCKS.includes(element);
   return true;
 }

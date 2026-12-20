@@ -31,7 +31,7 @@ const tapAim = () => ev(() => new Promise((res) => {
 const hp = (id) => ev((id) => window.__capsule.state.units.find((u) => u.id === id).hp, id);
 
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
-const ver = await page.textContent('#ver'); console.log('version:', ver); ok(ver.includes('2.10.0'), 'version 2.10.0');
+const ver = await page.textContent('#ver'); console.log('version:', ver); ok(/VERSION 2\.(1\d|9)\./.test(ver), 'version ' + ver);
 await page.tap('#btnTeam'); await page.waitForTimeout(500);
 const names = await page.$$eval('#teamRoster .mtile', (ts) => ts.map((t) => t.textContent));
 const has = (n, s) => names.find((x) => x.includes(n)).includes(s);
@@ -83,6 +83,7 @@ await ev(() => { const s = window.__capsule.state; s.apBy.enemy = 2; s.units.fin
 await put('player-tidewarden', 4, 4); await put('enemy-seaSerpent', 4, 3); await put('player-symbol', 0, 7); await put('enemy-symbol', 7, 0);
 await ev(() => window.__capsule.refresh());
 const tw0 = await hp('player-tidewarden'), sp0 = await hp('enemy-seaSerpent');
+await ev(() => { Math.random = () => 0.5; });   // AI noise off, so the Serpent reliably attacks
 const parryP = Promise.race([tapIn('#tmOv .ring.run', 620), new Promise((r) => setTimeout(() => r(-1), 20000))]);
 console.log('  before end:', JSON.stringify(await ev(() => { const c = window.__capsule; return { t: c.state.turn, busy: c.busy, ap: c.state.ap, w: c.state.winner }; })));
 await ev(() => window.__capsule.endTurn());

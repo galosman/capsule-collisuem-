@@ -1,5 +1,7 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
 import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
+import { lookOf, buildSurroundings } from './arenaLook.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
@@ -18,7 +20,7 @@ import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -71,7 +73,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 let userMoved = false;
 controls.addEventListener('start', () => { userMoved = true; });
 
-scene.add(new THREE.HemisphereLight(0xa9cfff, 0x25301f, 2.0));
+const hemi = new THREE.HemisphereLight(0xa9cfff, 0x25301f, 2.0); scene.add(hemi);
 const key1 = new THREE.DirectionalLight(0xffe5c2, 3.0);
 key1.position.set(-7, 13, 8); key1.castShadow = true;
 const lowPower = Math.min(innerWidth, innerHeight) < 520;
@@ -80,7 +82,28 @@ Object.assign(key1.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); k
 scene.add(key1);
 const fill = new THREE.PointLight(0x398cff, 30, 24); fill.position.set(4, 5, -5); scene.add(fill);
 
-const arena = buildArena(); scene.add(arena.group);
+let arena = buildArena(); scene.add(arena.group);
+// v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
+let arenaKey = 'coliseum|8';
+const themeOf = (s) => arenaOf(s && s.arena).theme || 'coliseum';
+function applyArena(theme, size) {
+  const k = theme + '|' + size;
+  const look = lookOf(theme);
+  document.documentElement.style.background = look.bg; document.body.style.background = look.bg;
+  if (k === arenaKey) return;
+  arenaKey = k;
+  scene.remove(arena.group);
+  disposeTree(arena.group);
+  arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
+  scene.add(arena.group);
+  hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
+  key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
+  fill.color.setHex(look.fill[0]); fill.intensity = look.fill[1];
+  scene.fog = look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
+  const ext = size * TS / 2 + 1.2;
+  Object.assign(key1.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 80 }); key1.shadow.camera.updateProjectionMatrix();
+  const kk = Math.max(1, size / 8); key1.position.set(-7 * kk, 13 * kk, 8 * kk);
+}
 const boardHolder = new THREE.Group(); scene.add(boardHolder);
 const overlayGroup = new THREE.Group(); scene.add(overlayGroup);
 const unitGroup = new THREE.Group(); scene.add(unitGroup);
@@ -102,6 +125,7 @@ let undoStack = [], autoEnd = null, confirmEnd = null, confirmQuit = null;
 const views = new Map(), hitboxes = [];
 let board = null, overlays = new Map(), moveMap = new Map();
 const focusGoal = new THREE.Vector3();
+const FO = () => (SIZE - 1) * 0.1;   // focus maths below assumes the board centre; follows the board size
 const U = (id) => (id ? unitById(state, id) : null);
 const elemColor = (type) => CONFIG.elements[CONFIG.monsters[type].element].color;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -156,7 +180,7 @@ function syncStatus() {
 // Lanes of charging Nova Cannons, shown to both players.
 function chargeLanes() {
   const out = [];
-  for (const u of state.units) if (u.alive && u.status && u.status.charge) out.push({ u, lane: laneTiles(u, u.status.charge.dir), turns: u.status.charge.turns });
+  for (const u of state.units) if (u.alive && u.status && u.status.charge) out.push({ u, lane: laneTiles(u, u.status.charge.dir, SIZE, state.board), turns: u.status.charge.turns });
   return out;
 }
 
@@ -188,9 +212,18 @@ function syncViews() {
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = true; v.dirty = true;
   }
 }
+// Frees the old board's GPU buffers on rebuild (cached obstacle parts are marked shared and kept).
+function disposeTree(root) {
+  root.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) if (!m.userData.shared) m.dispose();
+  });
+}
 function buildWorld() {
-  boardHolder.clear(); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
-  board = buildBoard(state.board); boardHolder.add(board.group);
+  disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
+  applyArena(themeOf(state), state.board.length);
+  board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
   buildOverlays();
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
   syncViews();
@@ -270,8 +303,9 @@ function terrainNote(u) {
   if (t === 'Forest') note = c.element === 'Wood' ? '+20% DEF, heals on entry' : '−10% DEF, costs 2 AP to enter';
   else if (t === 'Lava') note = c.element === 'Fire' ? '+20% ATK, immune to burns' : 'Burns 5 HP at turn start';
   else if (t === 'Water') note = c.element === 'Water' ? '+20% DEF' : 'Water';
+  else if (t === 'Ice') note = 'Ice — stop here and you slide 1 tile';
   else note = 'Open ground';
-  return t + ' · ' + note;
+  return (t === 'Lava' && themeOf(state) === 'khemet' ? 'Cursed rift' : t) + ' · ' + note;
 }
 // Class badge: icon + class + skill tag (v2.9).
 function classBadge(c) {
@@ -497,6 +531,11 @@ async function animateMove(ev) {
         await tween(90, (k) => v.body.scale.set(1 + 0.1 * k, 1 - 0.18 * k, 1 + 0.1 * k));
         await tween(300, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.95; v.body.scale.set(1, 1 + 0.08 * Math.sin(k * Math.PI), 1); });
         v.body.scale.set(1, 1, 1); sfx.move(); fx.ring(to, color, { max: 1.3, life: 0.35 }); fx.burst(up(to, 0.08), 0xcfe3ff, { count: 8, speed: 1, size: 0.15, life: 0.4, gravity: 0.5 });
+      } else if (step.slide) {   // Ice: a frictionless glide
+        sfx.move();
+        await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); });
+        fx.burst(up(to, 0.06), 0xdff4ff, { count: 10, speed: 1.2, size: 0.14, life: 0.45, gravity: 0.3 });
+        fx.text('SLIDE', up(to, 0.2), { color: '#bfe8ff', size: 0.5, life: 0.6 });
       } else if (step.stride) {   // Stride: a quick dash
         faceTo(v, from, to, 60); sfx.move();
         await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
@@ -659,6 +698,12 @@ async function playAbility(ev) {
     await Promise.all((ev.pushes || []).map((pu) => {
       const w = views.get(pu.unitId), t = U(pu.unitId); if (!w) return null;
       const a = posAt(t.type, pu.from.x, pu.from.z), b = posAt(t.type, pu.to.x, pu.to.z);
+      if (pu.fell) {   // Azurea: over the ledge and down into the clouds
+        return tween(240, (k) => { w.root.position.lerpVectors(a, b, ease.out(k)); }).then(() => {
+          fx.text('FELL!', up(b, 0.6), { color: '#c9b8ff', size: 0.9, life: 1.1 });
+          return tween(520, (k) => { w.root.position.set(b.x, b.y - 7 * k * k, b.z); w.root.rotation.z = k * 1.4; });
+        }).then(() => { w.root.visible = false; w.root.rotation.z = 0; w.hp.sprite.visible = false; });
+      }
       return tween(240, (k) => { w.root.position.lerpVectors(a, b, ease.out(k)); w.root.position.y += Math.sin(k * Math.PI) * 0.35; }).then(() => w.root.position.copy(b));
     }));
     await finishHits(ev.hits, 0xffdf8a);
@@ -671,7 +716,7 @@ async function playAbility(ev) {
     logLine('<b>' + nm(u) + '</b> starts charging the <b>Nova Cannon</b>! It fires in 2 turns — get out of the red lane.', side);
   } else if (ev.id === 'nova') {
     const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
-    focusGoal.set((u.x + ev.lane[ev.lane.length - 1].x) * 0.1 - 0.7, 0, (u.z + ev.lane[ev.lane.length - 1].z) * 0.1 - 0.7);
+    focusGoal.set((u.x + ev.lane[ev.lane.length - 1].x) * 0.1 - FO(), 0, (u.z + ev.lane[ev.lane.length - 1].z) * 0.1 - FO());
     await faceTo(v, p, end, 200); sfx.windup();
     await tween(500, (k) => v.body.scale.setScalar(1 + 0.25 * k));
     syncStatus(); refreshUI();
@@ -746,20 +791,20 @@ async function runEnemyTurn(tk) {
     if (a.type === 'move') {
       const u = U(a.unitId), ev = performMove(state, u, a.x, a.z);
       if (!ev) break;
-      ringId = u.id; ringColor = 0xff5a72; focusGoal.set(u.x * 0.2 - 0.7, 0, u.z * 0.2 - 0.7);
+      ringId = u.id; ringColor = 0xff5a72; focusGoal.set(u.x * 0.2 - FO(), 0, u.z * 0.2 - FO());
       refreshUI(); await animateMove(ev);
       logLine('<b>' + nm(u) + '</b> advances.', 'e');
     } else if (a.type === 'ability') {
       const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
       if (!evs) break;
-      focusGoal.set((u.x + a.x) * 0.1 - 0.7, 0, (u.z + a.z) * 0.1 - 0.7);
+      focusGoal.set((u.x + a.x) * 0.1 - FO(), 0, (u.z + a.z) * 0.1 - FO());
       refreshUI();
       for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
     } else if (a.type === 'attack') {
       const at = U(a.attackerId), df = U(a.defenderId);
       let timing = {};
       if (df && df.team === 'player' && parriesLeft(df) > 0 && canAttack(state, at, df)) {
-        ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
+        ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
         refreshUI(); await sleep(260); if (tk !== runToken) return;
         const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
         const r = renderer.domElement.getBoundingClientRect();
@@ -768,7 +813,7 @@ async function runEnemyTurn(tk) {
       }
       const evs = performAttack(state, at, df, Math.random, timing);
       if (!evs) break;
-      ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
+      ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
       refreshUI();
       for (const ev of evs) {
         await playAttack(ev);
@@ -858,7 +903,7 @@ function finishGame() {
     $('btnAgain').textContent = stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
     $('resultStats').textContent = stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
-      : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + (settings.map === 'random' ? 'RANDOM MAP' : 'CLASSIC MAP');
+      : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + arenaOf(state.arena).name.toUpperCase();
   }, 1100);
 }
 
@@ -886,7 +931,7 @@ async function playerAttack(attackerId, defenderId) {
   const evs = performAttack(state, at, df, Math.random, timing);
   if (!evs) { sfx.error(); return; }
   undoStack = []; target = null; busy = true; refreshUI();
-  focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
+  focusGoal.set((at.x + df.x) * 0.1 - FO(), 0, (at.z + df.z) * 0.1 - FO());
   for (const ev of evs) {
     await playAttack(ev);
     if (tk !== runToken) return;
@@ -1018,7 +1063,8 @@ const NOTES = {
   normal: 'A balanced opponent that focuses fire and protects its Symbol. Brings about half as many cards as you.',
   hard: 'Precise and threat-aware, and brings as many random cards as you equip.',
   classic: 'The handcrafted symmetric arena.',
-  random: 'A fresh, fair (mirrored) battlefield every match.'
+  random: 'A fresh, fair (mirrored) battlefield every match.',
+  khemet: ARENAS.khemet.note, ashford: ARENAS.ashford.note, azurea: ARENAS.azurea.note
 };
 function paintDeckSummary() {
   const eq = profile.equipped();
@@ -1190,7 +1236,7 @@ function newGame() {
   if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
-    opts = { mapRows: stage.map, apBy: apFor(stage), symbolHpMult: symbolHpMult(stage) };
+    opts = { mapRows: stage.map, arena: stage.arena || null, apBy: apFor(stage), symbolHpMult: symbolHpMult(stage) };
   } else {
     match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
@@ -1284,6 +1330,7 @@ window.__capsuleReady = true;
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
+  get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   version: VERSION, dev: DEV, pf: () => pf,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },

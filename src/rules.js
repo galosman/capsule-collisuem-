@@ -1,7 +1,9 @@
 // Capsule Coliseum — pure game rules.
 import { modFor, isEmptyMod } from './cards.js';
 import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } from './newMonstersData.js';
-import { ENFORCER, slamTargetTiles, resolveLockdownSlam } from './giantMonstersData.js';
+import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiantGrid } from './giantMonstersData.js';
+import { setGridSize as setNewGrid } from './newMonstersData.js';
+import { ARENAS } from './arenas.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -18,7 +20,12 @@ export const CONFIG = {
     Plains: { move: 1, color: 0x6f936e },
     Forest: { move: 2, color: 0x285d48 },
     Lava: { move: 1, color: 0x9d4930 },
-    Water: { move: 1, color: 0x285f91, impassableTo: ['Fire', 'Light', 'Dark', 'Wood'] }
+    Water: { move: 1, color: 0x285f91, impassableTo: ['Fire', 'Light', 'Dark', 'Wood'] },
+    // v2.11 arena terrain. Obstacles can't be entered; tall ones also block line of sight and can't be hopped.
+    Pillar: { move: Infinity, color: 0x5a4a3a, obstacle: true, tall: true },
+    Crate: { move: Infinity, color: 0x6f936e, obstacle: true, short: true },
+    Void: { move: Infinity, color: 0x000000, gap: true },
+    Ice: { move: 1, color: 0x9cc8e6, ice: true }
   },
   elements: {
     Fire: { strong: ['Wood'], weak: ['Water'], color: 0xff633d },
@@ -114,7 +121,11 @@ export const teamSlots = (types) => (types || []).reduce((n, t) => n + squadCost
 export const isGiantType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].footprint);
 export const RARE = RARE_MONSTERS.slice(); // unlocked by clearing the ladder
 
-export const SIZE = CONFIG.boardSize;
+// Live board size (8 to 12). Every state carries its own board; useBoard(state) re-syncs SIZE (and the
+// helper modules' grid size) whenever a state of another size comes in. ES live bindings keep importers current.
+export let SIZE = CONFIG.boardSize;
+export function setBoardSize(n) { if (n === SIZE) return; SIZE = n; setGiantGrid(n); setNewGrid(n); }
+export const useBoard = (s) => { if (s && s.board && s.board.length !== SIZE) setBoardSize(s.board.length); };
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const DIAGS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -131,13 +142,15 @@ export const CLASSIC_MAP = [
   '...L.F..',
   '....~.F.'
 ];
-const GLYPH = { '.': 'Plains', F: 'Forest', L: 'Lava', '~': 'Water' };
+const GLYPH = { '.': 'Plains', F: 'Forest', L: 'Lava', '~': 'Water', P: 'Pillar', C: 'Crate', _: 'Void', I: 'Ice' };
 export const parseMap = (rows) => rows.map((r) => [...r].map((c) => GLYPH[c]));
 
-export const SPAWNS = {
-  player: [['symbol', 0, 7], ['flameDragon', 1, 7], ['ironKnight', 0, 6], ['seaSerpent', 2, 7], ['shadowFiend', 1, 6], ['forestGolem', 2, 6]],
-  enemy: [['symbol', 7, 0], ['flameDragon', 6, 0], ['ironKnight', 7, 1], ['seaSerpent', 5, 0], ['shadowFiend', 6, 1], ['forestGolem', 5, 1]]
-};
+// Spawn tiles for an N x N board: player in the bottom-left corner, enemy mirrored in the top-right.
+export function spawnTable(n = 8) {
+  const p = [['symbol', 0, n - 1], ['flameDragon', 1, n - 1], ['ironKnight', 0, n - 2], ['seaSerpent', 2, n - 1], ['shadowFiend', 1, n - 2], ['forestGolem', 2, n - 2]];
+  return { player: p, enemy: p.map(([t, x, z]) => [t, n - 1 - x, n - 1 - z]) };
+}
+export const SPAWNS = spawnTable(8);
 
 export function mulberry32(a) {
   return function () {
@@ -153,17 +166,18 @@ const inHomeZone = (x, z) => (z >= 6 && x <= 2) || (z <= 1 && x >= 5);
 // Can a ground unit that cannot swim (e.g. Fire) walk from the player Symbol to the enemy Symbol,
 // and from there to every spawn tile?
 export function isBoardFair(board, { maxWater = 10, maxLava = 8 } = {}) {
-  const seen = new Set(['0,7']);
-  const queue = [[0, 7]];
+  const n = board.length;
+  const seen = new Set(['0,' + (n - 1)]);
+  const queue = [[0, n - 1]];
   while (queue.length) {
     const [x, z] = queue.shift();
     for (const [dx, dz] of DIRS) {
       const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
-      if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE || seen.has(k) || board[nz][nx] === 'Water') continue;
+      if (nx < 0 || nz < 0 || nx >= n || nz >= n || seen.has(k) || board[nz][nx] === 'Water' || !Number.isFinite(CONFIG.terrain[board[nz][nx]].move)) continue;
       seen.add(k); queue.push([nx, nz]);
     }
   }
-  for (const side of Object.values(SPAWNS)) for (const [, x, z] of side) if (!seen.has(x + ',' + z)) return false;
+  for (const side of Object.values(spawnTable(n))) for (const [, x, z] of side) if (!seen.has(x + ',' + z)) return false;
   let water = 0, lava = 0;
   for (const row of board) for (const t of row) { if (t === 'Water') water++; if (t === 'Lava') lava++; }
   return water <= maxWater && lava <= maxLava;
@@ -171,6 +185,7 @@ export function isBoardFair(board, { maxWater = 10, maxLava = 8 } = {}) {
 
 // Random battlefield, mirrored by 180 degrees so neither side gets an edge.
 export function generateBoard(seed) {
+  const SIZE = 8;   // random battlefields are always 8x8
   for (let attempt = 0; attempt < 300; attempt++) {
     const rng = mulberry32((seed * 7919 + attempt * 104729 + 17) | 0);
     const board = Array.from({ length: SIZE }, () => Array(SIZE).fill('Plains'));
@@ -191,15 +206,16 @@ export function generateBoard(seed) {
 
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
 // A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
-const GIANT_ANCHOR = { player: [1, 6], enemy: [5, 1] };
-const spawnsFor = (team, types) => {
-  if (!types) return SPAWNS[team];
-  const slots = SPAWNS[team].slice(1).map(([, x, z]) => [x, z]);
-  const out = [SPAWNS[team][0]];
+const giantAnchor = (team, n) => (team === 'player' ? [1, n - 2] : [n - 3, 1]);
+const spawnsFor = (team, types, n = 8) => {
+  const table = spawnTable(n)[team];
+  if (!types) return table;
+  const slots = table.slice(1).map(([, x, z]) => [x, z]);
+  const out = [table[0]];
   const giant = types.find(isGiantType);
   let free = slots;
   if (giant) {
-    const [ax, az] = GIANT_ANCHOR[team], fp = CONFIG.monsters[giant].footprint;
+    const [ax, az] = giantAnchor(team, n), fp = CONFIG.monsters[giant].footprint;
     const covered = (x, z) => x >= ax && x < ax + fp.cols && z >= az && z < az + fp.rows;
     out.push([giant, ax, az]);
     free = slots.filter(([x, z]) => !covered(x, z));
@@ -211,13 +227,17 @@ export const isValidTeam = (types) => Array.isArray(types) && teamSlots(types) =
   types.every((t) => ROSTER.includes(t)) && types.filter(isGiantType).length <= 1;
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null } = {}) {
-  const board = mapRows ? parseMap(mapRows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
+// map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null } = {}) {
+  const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
+  setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
+  const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
+  const n = board.length;
   const ap = { player: CONFIG.startingAP, enemy: CONFIG.startingAP, ...(apBy || {}) };
   const units = [];
   for (const team of ['player', 'enemy']) {
     const picked = teams && isValidTeam(teams[team]) ? teams[team] : null;
-    for (const [type, x, z] of spawnsFor(team, picked)) {
+    for (const [type, x, z] of spawnsFor(team, picked, n)) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
@@ -228,7 +248,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
       units.push(unit);
     }
   }
-  return { board, units, turn: 'player', ap: ap.player, apBy: ap, turnNumber: 1, winner: null, winReason: null, map: mapRows ? 'custom' : map, seed };
+  return { board, units, turn: 'player', ap: ap.player, apBy: ap, turnNumber: 1, winner: null, winReason: null, map: mapRows ? 'custom' : map, seed,
+    arena: ar ? (arena || map) : (map === 'random' ? 'random' : 'classic'), fall: !!(ar && ar.fall) };
 }
 
 // AP a team receives at the start of each of its turns (7 for the ladder boss, otherwise 6).
@@ -290,6 +311,7 @@ export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgO
 
 export function enterCost(unit, terrain) {
   const c = cfgOf(unit);
+  if (!Number.isFinite(CONFIG.terrain[terrain].move)) return Infinity;   // obstacles and gaps, even for the Symbol
   if (c.isSymbol) return 1;
   if (terrain === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk) return Infinity;
   return CONFIG.terrain[terrain].move;
@@ -304,6 +326,7 @@ export function enterCost(unit, terrain) {
 // A charging Nova Cannon doubles the AP cost of every step.
 export const movementOf = (u) => cfgOf(u).movement || 'walk';
 export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
+  useBoard(state);
   const mode = cfgOf(unit).isSymbol ? 'walk' : movementOf(unit);
   const apMult = unit.status && unit.status.charge ? 2 : 1;
   const start = key(unit.x, unit.z);
@@ -339,7 +362,8 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
           }
         }
       }
-      if (mode === 'hop' && free(x2, z2) && Number.isFinite(costAt(x2, z2))) steps.push({ x: x2, z: z2, tiles: 2, ap: 2, path: [{ x: x2, z: z2, hop: true }] });
+      // Hop jumps anything short (units, water, crates, a 1-tile gap) but not a tall obstacle.
+      if (mode === 'hop' && free(x2, z2) && Number.isFinite(costAt(x2, z2)) && !(inBounds(x1, z1) && CONFIG.terrain[terrainAt(state, x1, z1)].tall)) steps.push({ x: x2, z: z2, tiles: 2, ap: 2, path: [{ x: x2, z: z2, hop: true }] });
     }
     for (const st of steps) {
       const u2 = cur.used + st.tiles;
@@ -356,6 +380,7 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
       }
     }
   }
+  if (!giant) iceSlide(state, unit, free, costAt, dist, prev, paths, used, start);
   // Special moves (slides / leaps) for a flat AP cost, on top of walking.
   const special = new Map();
   const origin = key(unit.x, unit.z);
@@ -367,10 +392,35 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   return { dist, prev, special, paths };
 }
 
+// Ice (v2.11): a move that ends on ice slides 1 more tile in the direction of its last step, if that tile is
+// free and enterable. So an ice tile is only a final destination when the slide is blocked.
+function iceSlide(state, unit, free, costAt, dist, prev, paths, used, start) {
+  const ice = (x, z) => CONFIG.terrain[terrainAt(state, x, z)].ice;
+  const moved = [];
+  for (const [k, path] of paths) {
+    if (k === start || !path.length) continue;
+    const last = path[path.length - 1];
+    if (!ice(last.x, last.z)) continue;
+    const before = path.length > 1 ? path[path.length - 2] : { x: unit.x, z: unit.z };
+    const dx = Math.sign(last.x - before.x), dz = Math.sign(last.z - before.z);
+    const nx = last.x + dx, nz = last.z + dz;
+    if (free(nx, nz) && Number.isFinite(costAt(nx, nz))) moved.push({ k, to: key(nx, nz), path: path.concat([{ x: nx, z: nz, slide: true }]), ap: dist.get(k), u: used.get(k) });
+  }
+  for (const m of moved) { dist.delete(m.k); paths.delete(m.k); prev.delete(m.k); used.delete(m.k); }
+  for (const m of moved) {
+    if (m.to === start) continue;
+    if (!dist.has(m.to) || m.ap < dist.get(m.to)) {
+      dist.set(m.to, m.ap); paths.set(m.to, m.path); used.set(m.to, m.u);
+      const pl = m.path[m.path.length - 2]; prev.set(m.to, key(pl.x, pl.z));
+    }
+  }
+}
+
 const NEW_MOVE_STYLE = { radiantDive: 'fly', phaseThrough: 'leap', magmaSurge: 'slide', undertow: 'slide', canopyVault: 'leap' };
 
 // Landing tiles of the unit's signature movement (empty, enterable terrain).
 export function specialMoves(state, unit) {
+  useBoard(state);
   const sp = cfgOf(unit).special;
   if (!sp) return [];
   const out = [];
@@ -383,6 +433,7 @@ export function specialMoves(state, unit) {
   } else if (NEW_SPECIAL_KINDS.includes(sp.kind)) {
     const style = NEW_MOVE_STYLE[sp.kind];
     for (const t of NEW_MONSTERS[unit.type].purpleMoveTiles(unit, { board: state.board, units: state.units })) {
+      if (!land(t.x, t.z)) continue;
       out.push({ x: t.x, z: t.z, cost: sp.cost, style, name: sp.name, path: t.path });
     }
   } else if (sp.kind === 'slide') {
@@ -435,7 +486,30 @@ export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
   if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
-  return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, at) <= c.range);
+  return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
+}
+
+// Line of sight (v2.11): a shot from tile a to tile b is blocked if the straight line between the tile centres
+// passes through the inside of a tall obstacle. Adjacent tiles always see each other.
+export function clearLine(state, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, steps = Math.max(Math.abs(dx), Math.abs(dz)) * 6;
+  if (steps <= 6) return true;
+  for (let i = 1; i < steps; i++) {
+    const px = a.x + dx * i / steps, pz = a.z + dz * i / steps;
+    const tx = Math.round(px), tz = Math.round(pz);
+    if ((tx === a.x && tz === a.z) || (tx === b.x && tz === b.z)) continue;
+    if (Math.abs(px - tx) > 0.42 || Math.abs(pz - tz) > 0.42) continue;   // only the tile's inside, not its corners
+    if (inBounds(tx, tz) && CONFIG.terrain[terrainAt(state, tx, tz)].tall) return false;
+  }
+  return true;
+}
+// Can unit/position A hit B within `range`? Multi-tile units use any pair of tiles in range with a clear line.
+export function canSee(state, A, B, range) {
+  for (const p of tilesOf(A)) for (const q of tilesOf(B)) {
+    const d = Math.max(Math.abs(p.x - q.x), Math.abs(p.z - q.z));
+    if (d <= range && (d <= 1 || clearLine(state, p, q))) return true;
+  }
+  return false;
 }
 
 export function elementalMultiplier(aType, dType) {
@@ -518,6 +592,7 @@ function guardLabel(d, parry) {
 // timing: { aim: 'miss'|'green'|'gold' (ranger attacker), parry: 'perfect'|'miss' (timed-parry defender) }.
 // Missing timing = no tap (AI turns, sims): rangers get no bonus, timed defenders take the miss result.
 export function performAttack(state, attacker, defender, rng = Math.random, timing = {}) {
+  useBoard(state);
   if (!canAttack(state, attacker, defender)) return null;
   state.ap -= CONFIG.attackCost;
   const dc0 = cfgOf(defender);
@@ -545,6 +620,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
 }
 
 export function performMove(state, unit, x, z) {
+  useBoard(state);
   if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
@@ -561,6 +637,7 @@ export function performMove(state, unit, x, z) {
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
 export function endTurn(state) {
+  useBoard(state);
   if (state.winner) return [];
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
@@ -632,9 +709,15 @@ const consumeAegis = (u) => { if (u.status && u.status.aegis) { delete u.status.
 const setStatus = (u, k, v) => { u.status = u.status || {}; u.status[k] = v; };
 
 // Tiles of a straight lane from the unit (exclusive) in direction d, up to `len` tiles (or the board edge).
-export function laneTiles(from, d, len = SIZE) {
+// Tiles in a straight line from `from`. With a board, the line stops at a tall obstacle (it soaks the shot).
+export function laneTiles(from, d, len = SIZE, board = null) {
   const out = [];
-  for (let i = 1; i <= len; i++) { const x = from.x + d[0] * i, z = from.z + d[1] * i; if (!inBounds(x, z)) break; out.push({ x, z }); }
+  for (let i = 1; i <= len; i++) {
+    const x = from.x + d[0] * i, z = from.z + d[1] * i;
+    if (!inBounds(x, z)) break;
+    if (board && CONFIG.terrain[board[z][x]].tall) break;
+    out.push({ x, z });
+  }
   return out;
 }
 
@@ -652,6 +735,7 @@ export function abilityBlocked(state, u) {
 const SLAM_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
 export function abilityTargets(state, u) {
+  useBoard(state);
   if (abilityBlocked(state, u)) return [];
   const ab = abilityOf(u), out = [];
   const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team));
@@ -661,7 +745,7 @@ export function abilityTargets(state, u) {
   } else if (ab.kind === 'ally') {
     for (const a of allies) if (a !== u && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.kind === 'enemy') {
-    for (const f of foes) if (chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
+    for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'slam') {
     for (const [name, d] of Object.entries(SLAM_DIRS)) {
       const tiles = slamTargetTiles(u, name).map(([r, c]) => ({ x: c, z: r }));
@@ -670,7 +754,7 @@ export function abilityTargets(state, u) {
     }
   } else if (ab.kind === 'line') {
     for (const d of DIRS) {
-      const lane = laneTiles(u, d, ab.length || SIZE);
+      const lane = laneTiles(u, d, ab.length || SIZE, state.board);
       if (!lane.length) continue;
       if (ab.id === 'volley' && !lane.some((t) => foes.some((f) => f.x === t.x && f.z === t.z))) continue;
       for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
@@ -706,7 +790,7 @@ export function novaDamage(source, target) {
 function fireNova(state, u) {
   const { dir } = u.status.charge;
   delete u.status.charge;
-  const lane = laneTiles(u, dir);
+  const lane = laneTiles(u, dir, SIZE, state.board);
   const hits = [];
   for (const t of lane) {
     const v = unitAt(state, t.x, t.z);
@@ -719,6 +803,7 @@ function fireNova(state, u) {
 
 // Uses the unit's ability on tile (x, z). Returns [event] or null if illegal.
 export function performAbility(state, u, x, z) {
+  useBoard(state);
   const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z);
   if (!t) return null;
   const ab = abilityOf(u);
@@ -759,11 +844,19 @@ export function performAbility(state, u, x, z) {
       r.crashed = h.crashed; r.crash = h.crashDamage;
       ev.hits.push(r);
       if (f.alive && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
+      // Azurea (v2.11): knocked into a gap or off the edge = falls and is out. The Symbol and Colossi never fall.
+      if (state.fall && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
+        const tx = f.x + t.dir[0], tz = f.z + t.dir[1];
+        if (!inBounds(tx, tz) || terrainAt(state, tx, tz) === 'Void') {
+          ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: tx, z: tz }, fell: true });
+          r.fell = true; r.damage += f.hp; f.hp = 0; f.alive = false; r.killed = true; r.hpAfter = 0; checkWipeout(state);
+        }
+      }
       if (state.winner) break;
     }
   } else if (ab.id === 'nova') {
     setStatus(u, 'charge', { dir: t.dir, turns: ab.charge });
-    ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir);
+    ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir, SIZE, state.board);
   }
   return [ev];
 }

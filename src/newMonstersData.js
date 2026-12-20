@@ -6,7 +6,8 @@
 // Grid conventions match rules.js: 8x8, board[z][x], terrain names 'Plains' | 'Forest' | 'Lava' | 'Water'.
 // Units are plain objects with { x, z } and an optional `alive` flag (dead units never block).
 
-export const GRID_SIZE = 8;
+export let GRID_SIZE = 8;   // follows the live board size (rules.js setBoardSize)
+export const setGridSize = (n) => { GRID_SIZE = n; };
 export const PURPLE_MOVE_COST = 2;
 
 const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -27,6 +28,7 @@ const occupant = (units, x, z, self) =>
 
 // Can a monster with this config stand on that terrain?
 export function canEnterTerrain(cfg, terrain) {
+  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void') return false;   // v2.11 obstacles and gaps
   if (terrain === 'Water') return !!cfg.waterWalk || !WATER_BLOCKS.includes(cfg.element);
   return true;
 }
