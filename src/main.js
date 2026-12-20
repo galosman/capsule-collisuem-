@@ -34,7 +34,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6 };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -267,17 +267,100 @@ function fitCamera(animated) {
   controls.minDistance = d * 0.5; controls.maxDistance = d * 1.25;
   const goal = new THREE.Vector3(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
   focusGoal.set(0, 0, 0);
+  if (camEff() !== 'tac') return;   // first-person / top-down place the camera themselves
   if (!animated) { camera.position.copy(goal); controls.target.set(0, 0, 0); controls.update(); return; }
   const p0 = camera.position.clone(), t0 = controls.target.clone();
-  tween(520, (k) => { const e = ease.inOut(k); camera.position.lerpVectors(p0, goal, e); controls.target.lerpVectors(t0, new THREE.Vector3(), e); });
+  tween(520, (k) => { if (camEff() !== 'tac') return; const e = ease.inOut(k); camera.position.lerpVectors(p0, goal, e); controls.target.lerpVectors(t0, new THREE.Vector3(), e); });
 }
 let wasPortrait = innerWidth < innerHeight;
 function onResize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   const portrait = innerWidth < innerHeight;
+  applyViewOffset();
   if (!userMoved || portrait !== wasPortrait) fitCamera(false);
   wasPortrait = portrait; layout();
+}
+/* --------------------------- camera modes (CAM button) --------------------------- */
+// tac = orbit view (default); pov = over-the-shoulder view behind the acting/selected unit (Valkyria-style).
+// top (straight overhead) is built but left out of the cycle for now (Justin: shoulder view only).
+const CAM_MODES = ['tac', 'pov'], CAM_LABEL = { tac: 'TACTICAL', pov: 'SHOULDER', top: 'TOP-DOWN' };
+let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'tac';
+const camEff = () => (started && !menuOpen && !(state && state.winner) ? camMode : 'tac');
+let camLast = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
+const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPrev = new THREE.Vector3();
+const POV_PITCH = -0.26;
+function cycleCam() {
+  camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length];
+  settings.cam = camMode; saveSettings(); sfx.select();
+  if (camMode === 'tac') userMoved = false;
+  lookYaw = lookPitch = 0; paintCam();
+}
+function paintCam() { const b = $('btnView'); if (b) { b.querySelector('small').textContent = { tac: 'TACT', pov: 'BEHIND', top: 'TOP' }[camMode]; b.setAttribute('aria-label', 'Camera: ' + CAM_LABEL[camMode]); } }
+const aliveId = (id) => { const u = U(id); return u && u.alive && views.has(id) ? u : null; };
+// Who the shoulder camera follows: the unit acting now, else the selected one, else the last one, else the side to move.
+function povUnit() {
+  let u = aliveId(ringId) || aliveId(sel) || aliveId(aim);
+  if (!u) { const l = aliveId(povId); if (l && (busy || l.team === state.turn)) u = l; }
+  if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
+  return u;
+}
+function topGoal() {
+  const r = reserves(), W = innerWidth, H = innerHeight, half = SIZE * TS / 2 + 0.7;
+  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fitH = Math.max(0.2, (H - r.T - r.B) / H), fitW = Math.max(0.2, (W - r.L - r.R) / W) * (W / H);
+  const h = 1.06 * half / (tanH * Math.min(fitH, fitW)) + 1.5;
+  camGoal.set(0, h, h * 0.05); dirGoal.copy(camGoal).negate().normalize();
+}
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function povGoal(dt) {
+  const u = povUnit(); if (!u) return false;
+  const v = views.get(u.id), p = v.root.position;
+  if (u.id !== povId) {   // new subject: forget the old look offsets, measure its eye height once
+    povId = u.id; lookYaw = lookPitch = 0; povPrev.copy(p); povYaw = null;
+    if (v.eyeH == null) { const b = new THREE.Box3().setFromObject(v.body); v.eyeH = THREE.MathUtils.clamp((b.max.y - p.y) * 0.85, 0.7, 2.6); }
+  }
+  // face where it is walking, else the nearest living foe
+  let base = null;
+  const vx = p.x - povPrev.x, vz = p.z - povPrev.z; povPrev.copy(p);
+  if (Math.hypot(vx, vz) > dt * 0.6) base = Math.atan2(vx, vz);
+  else {
+    let best = Infinity;
+    for (const e of state.units) if (e.alive && e.team !== u.team) { const w = views.get(e.id); if (!w) continue; const d = w.root.position.distanceToSquared(p); if (d < best) { best = d; base = Math.atan2(w.root.position.x - p.x, w.root.position.z - p.z); } }
+    if (base === null) base = u.team === 'player' ? Math.PI : 0;
+  }
+  if (povYaw === null) povYaw = base; else povYaw += wrapA(base - povYaw) * (1 - Math.exp(-dt * 4));
+  const yaw = povYaw + lookYaw, pitch = THREE.MathUtils.clamp(POV_PITCH + lookPitch, -1.25, 0.6);
+  dirGoal.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  // behind the unit's head and a little to its right shoulder; looking down swings the camera up
+  const wide = Math.min(1, camera.aspect * 1.4), back = (v.giant ? 5 : 3.8) + (1 - wide) * 0.8, side = (v.giant ? 0.9 : 0.65) * wide * wide, ph = v.eyeH * 0.75 + 0.35;
+  camGoal.set(p.x, p.y + ph, p.z).addScaledVector(dirGoal, -back);
+  camGoal.x += -Math.cos(yaw) * side; camGoal.z += Math.sin(yaw) * side;
+  if (camGoal.y < p.y + 0.5) camGoal.y = p.y + 0.5;
+  return true;
+}
+// Runs every frame instead of the orbit controls when the view is first person or top-down.
+function updateCam(dt) {
+  const eff = camEff();
+  if (eff !== camLast) {
+    if (eff === 'tac') {   // hand back to the orbit controls from wherever we are looking
+      const t = camDir.y < -0.05 ? -camera.position.y / camDir.y : 8;
+      controls.target.copy(camera.position).addScaledVector(camDir, Math.min(t, 40));
+      controls.enabled = true; camera.near = 0.5; camera.updateProjectionMatrix(); camLast = eff; fitCamera(true);
+    } else {
+      if (camLast === 'tac') camDir.copy(controls.target).sub(camera.position).normalize();
+      controls.enabled = false; camera.near = eff === 'pov' ? 0.3 : 0.5; camera.updateProjectionMatrix();
+      povId = null; camLast = eff;
+    }
+  }
+  const fovGoal = eff === 'pov' ? 50 : 38;
+  if (Math.abs(camera.fov - fovGoal) > 0.05) { camera.fov += (fovGoal - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
+  if (eff === 'tac') return false;
+  if (eff === 'top') topGoal(); else if (!povGoal(dt)) topGoal();
+  camera.position.lerp(camGoal, 1 - Math.exp(-dt * (eff === 'pov' ? 6 : 4)));
+  camDir.lerp(dirGoal, 1 - Math.exp(-dt * (looking ? 30 : 6))).normalize();
+  camera.lookAt(tmpV.copy(camera.position).add(camDir));
+  return true;
 }
 addEventListener('resize', onResize);
 addEventListener('orientationchange', () => setTimeout(onResize, 250));
@@ -1060,7 +1143,8 @@ function pick(cx, cy) {
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   // Capsules overlap on screen, so among everything under the finger pick the unit whose centre is nearest to it.
-  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive; });
+  // In the shoulder view the followed unit stands in front of the lens: taps pass through it to the tiles beyond.
+  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(camLast === 'pov' && u.id === povId); });
   if (hits.length) {
     let best = hits[0], bd = Infinity;
     for (const h of hits) {
@@ -1115,15 +1199,24 @@ dom.addEventListener('pointerdown', (e) => {
   if (pts.size === 1) tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
   else if (tapInfo) tapInfo.ok = false;
 });
+let lookFrom = null;
 dom.addEventListener('pointermove', (e) => {
+  if (camLast === 'pov' && pts.size === 1 && pts.has(e.pointerId)) {
+    if (lookFrom && lookFrom.id === e.pointerId) {
+      lookYaw -= (e.clientX - lookFrom.x) * 0.006;
+      lookPitch = THREE.MathUtils.clamp(lookPitch - (e.clientY - lookFrom.y) * 0.005, -1.05, 0.8);
+      looking = true;
+    }
+    lookFrom = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  } else lookFrom = null;
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10) tapInfo.ok = false;
 });
 dom.addEventListener('pointerup', (e) => {
-  pts.delete(e.pointerId);
+  pts.delete(e.pointerId); lookFrom = null; looking = false;
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) onTap(e.clientX, e.clientY);
   if (!pts.size) tapInfo = null;
 });
-dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); if (tapInfo) tapInfo.ok = false; });
+dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); lookFrom = null; looking = false; if (tapInfo) tapInfo.ok = false; });
 
 /* ------------------------------ buttons & menu ------------------------------ */
 $('btnEnd').addEventListener('click', () => {
@@ -1139,7 +1232,8 @@ $('btnEnd').addEventListener('click', () => {
 $('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
 $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
-$('btnView').addEventListener('click', () => { unlock(); userMoved = false; fitCamera(true); });
+$('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
+paintCam();
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
@@ -1460,12 +1554,19 @@ function frame() {
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
-  controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
-  controls.autoRotate = menuOpen && !started; controls.autoRotateSpeed = 0.9;
-  controls.update(); fx.update(dt);
+  if (!updateCam(dt)) {
+    controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
+    controls.autoRotate = menuOpen && !started; controls.autoRotateSpeed = 0.9;
+    controls.update();
+  }
+  fx.update(dt);
   const sh = fx.shake;
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
+  // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
+  const hidHp = [];
+  if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 16)) { v.hp.sprite.visible = false; hidHp.push(v); }
   renderer.render(scene, camera);
+  for (const v of hidHp) v.hp.sprite.visible = true;
   if (sh > 0.001) camera.position.sub(tmpV);
 }
 
@@ -1481,6 +1582,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; },
+  get cam() { return { ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },
   screenOf(x, z, yOff = 0.3) {
