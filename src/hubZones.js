@@ -224,7 +224,8 @@ export function floodFrom(grid, x, z) {
 export const RANGE = { encounter: 2.3, aggro: 1.15, cache: 1.7, trader: 2.0, npc: 1.9, exit: 2.2, bubble: 3.4 };
 const centre = (e, solidCell) => (solidCell ? { x: e.x + 0.5, z: e.z + 0.5 } : { x: e.x, z: e.z });
 // Story gates: an exit or a boss opens once every encounter it `requires` is cleared.
-export const isOpen = (e, done) => !e.requires || e.requires.every((id) => done.cleared(id));
+// done.dev (?dev mode): every story gate and boss is open, for testing.
+export const isOpen = (e, done) => !e.requires || !!done.dev || e.requires.every((id) => done.cleared(id));
 export const exitOpen = (x, done) => !!x.to && isOpen(x, done);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

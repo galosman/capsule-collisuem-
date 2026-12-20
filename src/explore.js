@@ -496,7 +496,7 @@ export function initExplore(deps) {
   const X = (x) => x - W / 2, Z = (z) => z - H / 2;
   function useZone(id) { zone = zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford; }
   useZone(save.where);
-  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id) };
+  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), dev: !!deps.dev };
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
