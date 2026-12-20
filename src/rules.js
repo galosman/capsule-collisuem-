@@ -101,7 +101,7 @@ const CLASSES = {
   valkyrie: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.valkyrie, shot: 'duck' },
   solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
   bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' },
-  veiledSpy: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.veiledSpy }
+  veiledSpy: { unitClass: 'ranger', skillTag: 'WEAK SPOT', aim: AIM.veiledSpy, shot: 'reticle' }
 };
 // Shot minigames live in shots.js (pure): styles, plans, judges. Re-exported here for older imports.
 export { aimZone, SHOT_STYLES, shotStyle, shotPlan, duckPlan, duckResult } from './shots.js';

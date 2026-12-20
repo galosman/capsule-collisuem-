@@ -117,6 +117,24 @@ console.log('  shifted', shifted.join(','));
 ok(shifted.includes('enemy-ironKnight') && shifted.includes('player-horusBlade'), 'Knight + Blade turned Water');
 ok(await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.id === 'enemy-ironKnight'); return !!c.views.get(u.id).status['el-Water']; }), 'Water ring shown on the Knight');
 await page.screenshot({ path: `${SCRATCH}/dev-${tag}-rewrite.png` });
+// v2.38.1: the Spy shoots with WEAK SPOT (reticle) instead of the timing bar
+{
+  const moved = await ev(() => {
+    const c = window.__capsule, s = c.state, n = s.board.length, spy = s.units.find((u) => u.id === 'player-veiledSpy');
+    const foes = s.units.filter((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol');
+    const used = new Set(s.units.filter((u) => u.alive).map((u) => u.x + ',' + u.z));
+    for (const f of foes) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const x = f.x + dx, z = f.z + dz; if (Math.max(Math.abs(dx), Math.abs(dz)) !== 2 || x < 0 || z < 0 || x >= n || z >= n) continue;
+      if (used.has(x + ',' + z) || s.board[z][x] !== 'Plains') continue;
+      spy.x = x; spy.z = z; c.views.get(spy.id).root.position.copy(c.world(x, z)); s.ap = 20; spy.attackedAt = null;
+      void c.attack(spy.id, f.id); return f.id;
+    }
+    return null;
+  });
+  const seen = moved && await until(() => !!document.querySelector('.ws .ret'), 4000);
+  ok(!!seen, 'Veiled Spy attack opens the WEAK SPOT reticle (target ' + moved + ')');
+  await until(() => !window.__capsule.busy, 9000); await page.waitForTimeout(300);
+}
 // Enemy turn runs clean
 await ev(() => window.__capsule.endTurn()); await page.waitForTimeout(400); await ev(() => window.__capsule.endTurn());
 ok(await until(() => window.__capsule.state.turn === 'player' || !!window.__capsule.state.winner, 40000), 'enemy turn finished');

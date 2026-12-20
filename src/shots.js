@@ -92,7 +92,7 @@ export const SHOT_STYLES = {
     plan: (atk, def, acc) => ringPlan(atk, def, acc) },
   hold: { name: 'DRAW & RELEASE', status: 'standby', tough: true, how: 'Hold to draw the shot, let go in the green. Hold too long and it misfires.',
     plan: (atk, def, acc, rng) => holdPlan(atk, def, acc, rng) },
-  reticle: { name: 'WEAK SPOT', status: 'standby', tough: true, how: 'The reticle wanders. Tap when it covers the glowing weak spot.',
+  reticle: { name: 'WEAK SPOT', status: 'live', tough: true, how: 'The reticle wanders. Tap when it covers the glowing weak spot.',
     plan: (atk, def, acc, rng) => reticlePlan(atk, def, acc, rng) }
 };
 export const SHOT_IDS = Object.keys(SHOT_STYLES);

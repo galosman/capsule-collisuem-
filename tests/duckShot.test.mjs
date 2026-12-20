@@ -50,7 +50,7 @@ test('duck results feed the same ranger bonuses', () => {
 test('standby styles: plans + judges are fair and scale with toughness/accuracy', async () => {
   const S = await import('../src/shots.js');
   for (const id of S.SHOT_IDS) { const st = S.SHOT_STYLES[id]; assert.ok(st.name && st.how && ['live', 'standby'].includes(st.status), id); assert.ok(st.plan(22, 25, 0.6, Math.random), id); }
-  assert.deepEqual(S.SHOT_IDS.filter((id) => S.SHOT_STYLES[id].status === 'standby'), ['ring', 'hold', 'reticle']);
+  assert.deepEqual(S.SHOT_IDS.filter((id) => S.SHOT_STYLES[id].status === 'standby'), ['ring', 'hold']);
   // ring: perfect at `at`, faster vs tougher foes, thinner window at low acc
   const r = S.ringPlan(22, 25, 0.65);
   assert.equal(S.zoneResult(r.at, r), 'gold'); assert.equal(S.zoneResult(0.2, r), 'miss');
