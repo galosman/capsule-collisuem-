@@ -37,11 +37,11 @@ for (const [id, [n, theme, twist]] of Object.entries(want)) {
   ok(await waitIdle(), id + ': enemy turn finished, back to the player');
   await page.screenshot({ path: `${SCRATCH}/v31-${tag}-${id}-after.png` });
 }
-// ice slide in the browser: put the player Fire Dragon next to an ice tile on Ashford and move onto it
+// ice slide in the browser: put the player Iron Knight (the Dragon flies, so it never slides) next to an ice tile on Ashford and move onto it
 if (await ev(() => window.__capsule.started)) { await ev(() => window.__capsule.quit()); await page.waitForTimeout(600); }
 await page.tap('#segMap button[data-v="ashford"]'); await page.tap('#btnStart'); await page.waitForTimeout(3000);
 const slid = await ev(async () => {
-  const c = window.__capsule, s = c.state, u = s.units.find((v) => v.id === 'player-flameDragon');
+  const c = window.__capsule, s = c.state, u = s.units.find((v) => v.id === 'player-ironKnight');
   s.board[5][3] = 'Ice'; s.board[5][2] = 'Plains'; s.board[5][4] = 'Plains';
   for (const v of s.units) if (v.alive && v !== u && v.x >= 1 && v.x <= 5 && v.z === 5) return 'blocked';
   u.x = 2; u.z = 5; c.views.get(u.id).root.position.copy(c.world(2, 5)); s.ap = 6;

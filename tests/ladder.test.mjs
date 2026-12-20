@@ -34,20 +34,20 @@ test('stage themes show up in the terrain', () => {
   const m = STAGES[4].map; assert.ok(STAGES[4].arena === 'azurea' && count(m, '_') >= 10 && m.length === 12, 'Champion: Azurea Sky-Grid');
 });
 
-test('boss: 7 AP every enemy turn, 6 for the player, Symbol has 50% more HP', () => {
+test('boss: 7 AP every enemy turn, 6 for the player, Symbol has double HP', () => {
   const st = STAGES[4];
   const s = createState({ mapRows: st.map, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
   assert.equal(s.ap, 6); assert.equal(apMaxOf(s, 'player'), 6); assert.equal(apMaxOf(s, 'enemy'), 7);
-  assert.equal(symbolOf(s, 'enemy').maxHp, 270); assert.equal(symbolOf(s, 'player').maxHp, 180);
+  assert.equal(symbolOf(s, 'enemy').maxHp, 360); assert.equal(symbolOf(s, 'player').maxHp, 180);
   endTurn(s); assert.equal(s.turn, 'enemy'); assert.equal(s.ap, 7);
   endTurn(s); assert.equal(s.turn, 'player'); assert.equal(s.ap, 6);
   endTurn(s); assert.equal(s.ap, 7, 'every enemy turn');
 });
 
-test('other stages keep the standard 6 AP and Symbol HP', () => {
+test('other stages keep the standard Symbol HP; only Ironwood gets 7 AP', () => {
   for (const st of STAGES.slice(0, 4)) {
     const s = createState({ mapRows: st.map, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
-    assert.equal(apMaxOf(s, 'enemy'), 6); assert.equal(symbolOf(s, 'enemy').maxHp, 180);
+    assert.equal(apMaxOf(s, 'enemy'), st.id === 4 ? 7 : 6, 'Ironwood has 7 AP since v2.14'); assert.equal(symbolOf(s, 'enemy').maxHp, 180);
   }
   assert.equal(createState().apBy.enemy, 6, 'skirmish unchanged');
 });
@@ -55,7 +55,7 @@ test('other stages keep the standard 6 AP and Symbol HP', () => {
 test('Symbol HP bonus survives cards and cloning', () => {
   const st = STAGES[4];
   const s = createState({ mapRows: st.map, apBy: apFor(st), symbolHpMult: symbolHpMult(st), cards: { enemy: [{ id: 'vitality', level: 2 }] } });
-  assert.equal(symbolOf(s, 'enemy').maxHp, Math.round(Math.round(180 * 1.12) * 1.5));
+  assert.equal(symbolOf(s, 'enemy').maxHp, Math.round(Math.round(180 * 1.12) * 2));
   assert.equal(apMaxOf(JSON.parse(JSON.stringify(s)), 'enemy'), 7);
 });
 

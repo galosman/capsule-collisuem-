@@ -23,7 +23,7 @@ import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { setRivalImgFallback, rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.13.0';
+const VERSION = '2.14.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -701,6 +701,11 @@ async function animateMove(ev) {
         await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); });
         fx.burst(up(to, 0.06), 0xdff4ff, { count: 10, speed: 1.2, size: 0.14, life: 0.45, gravity: 0.3 });
         fx.text('SLIDE', up(to, 0.2), { color: '#bfe8ff', size: 0.5, life: 0.6 });
+      } else if (step.fly) {   // Flying: a glide that clears water, trees and low walls
+        faceTo(v, from, to, 60); sfx.move();
+        const i = ev.path.indexOf(step), h0 = i === 0 ? 0 : 0.6, h1 = i === ev.path.length - 1 ? 0 : 0.6;
+        if (i === 0) fx.burst(up(from, 0.08), color, { count: 8, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.3 });
+        await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += h0 + (h1 - h0) * k + Math.sin(k * Math.PI) * 0.12; });
       } else if (step.stride) {   // Stride: a quick dash
         faceTo(v, from, to, 60); sfx.move();
         await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
@@ -1320,8 +1325,9 @@ function monsterThumb(type, team = 'player', N = 128, cmd = null) {
   return thumbs[tk];
 }
 const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
-const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop' };
-const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks · moves its whole 2-tile body, 1 tile per AP' : MOVE_LABEL[c.movement || 'walk'];
+const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop', march: 'Marches · any direction, diagonals too' };
+const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks · moves its whole 2-tile body, 1 tile per AP' :
+  (c.flying ? 'Flies · over water, trees and low walls · ' : '') + MOVE_LABEL[c.movement || 'walk'] + (c.move > 2 ? ' · max 2 AP a move' : '');
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null;
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }

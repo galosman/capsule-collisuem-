@@ -11,7 +11,7 @@ export const STAGES = [
     blurb: 'The classic arena and a well-rounded opponent. Learn the ropes.',
     rules: 'Classic map · standard AI',
     map: CLASSIC_MAP, ai: 'normal', style: null, enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }],
+    cards: [{ id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1, rare: 1 }, bonusLevelChance: 0, guaranteeUncommon: false }
   },
   {
@@ -21,7 +21,7 @@ export const STAGES = [
     map: mirror(['..~~....', '.~~~~...', '~~~..F.~', '~..F..~.']), ai: 'normal',
     style: { seaSerpent: { atk: 1.4, aggression: 1.5, water: 3, danger: 0.5 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 1 }],
+    cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1.3, rare: 1.5 }, bonusLevelChance: 0.15, guaranteeUncommon: true }
   },
   {
@@ -37,20 +37,20 @@ export const STAGES = [
   {
     id: 4, name: 'Ironwood', short: 'Ironwood', theme: 'Dense forest',
     blurb: 'A thick wood. Her Golems dig in, stall, and heal faster than you can hurt them.',
-    rules: 'Dense forest · stalling, healing Golem AI',
+    rules: 'Dense forest · 7 AP per turn · stalling, healing Golem AI',
     map: mirror(['..F.F...', '.FF.F...', 'FF.FF.F.', '.FFF.FF.']), ai: 'hard',
     style: { forestGolem: { aggression: 0.35, forest: 5, healForest: 14, danger: 0.6, atk: 1.2 }, flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, seaSerpent: { aggression: 1.1 } },
-    enemyAP: 6, symbolHp: 1,
+    enemyAP: 7, symbolHp: 1,
     cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
     reward: { boost: { uncommon: 2, rare: 3 }, bonusLevelChance: 0.45, guaranteeUncommon: true }
   },
   {
     id: 5, name: 'Coliseum Champion', short: 'Champion', theme: 'Boss · Azurea Sky-Grid',
-    blurb: 'The undefeated champion, on the rooftops above the clouds. 7 AP every turn and a Symbol with 50% more health. Gaps are deadly.',
-    rules: 'Azurea Sky-Grid 12×12 · 7 AP per turn · Symbol +50% HP',
+    blurb: 'The undefeated champion, on the rooftops above the clouds. 7 AP every turn and a Symbol with double health. Gaps are deadly.',
+    rules: 'Azurea Sky-Grid 12×12 · 7 AP per turn · Symbol double HP',
     map: ARENAS.azurea.rows, arena: 'azurea', ai: 'hard',
     style: { flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, ironKnight: { aggression: 1.1 }, seaSerpent: { aggression: 1.1 }, forestGolem: { aggression: 1.0 } },
-    enemyAP: 7, symbolHp: 1.5,
+    enemyAP: 7, symbolHp: 2,
     cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
     reward: { boost: { uncommon: 2.5, rare: 4 }, bonusLevelChance: 0.6, guaranteeUncommon: true }
   }

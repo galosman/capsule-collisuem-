@@ -72,10 +72,10 @@ const NO_PERKS = { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttac
 
 export const NEW_MONSTERS = {
   valkyrie: {
-    id: 'valkyrie', movement: 'stride', name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
+    id: 'valkyrie', movement: 'stride', flying: true, name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
     hp: 94, atk: 22, def: 15, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
     terrain: { ...NO_PERKS },
-    trait: 'Strikes from 2 tiles away and shields allies.',
+    trait: 'Strikes from 2 tiles away, flies over water, trees and low walls, and shields allies.',
     ability: { id: 'aegis', name: 'Aegis', kind: 'ally', cost: 2, range: 2, desc: 'Shields an ally within 2 tiles: the next hit on them does half damage (lasts until your next turn).' }
   },
   wraith: {

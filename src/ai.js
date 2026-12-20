@@ -5,7 +5,7 @@
 
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
-  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds,
+  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam
 } from './rules.js';
@@ -46,14 +46,16 @@ function distanceField(state, type, target) {
   if (CONFIG.monsters[type].movement === 'hop') return hopField(state, type, target);
   const dist = new Map([[key(target.x, target.z), 0]]);
   const open = [{ x: target.x, z: target.z, c: 0 }];
-  const probe = { type };
+  const probe = { type }, fly = !!CONFIG.monsters[type].flying, march = CONFIG.monsters[type].movement === 'march';
   while (open.length) {
     open.sort((a, b) => a.c - b.c);
     const cur = open.shift();
     if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
-    const stepCost = enterCost(probe, terrainAt(state, cur.x, cur.z));
+    const t = terrainAt(state, cur.x, cur.z);
+    let stepCost = enterCost(probe, t);
+    if (fly && !CONFIG.terrain[t].tall) stepCost = Math.min(stepCost, t === 'Forest' ? 1 : CONFIG.flyOverCost);   // flyers pass over water/trees/crates/gaps
     if (!Number.isFinite(stepCost)) continue;
-    for (const [dx, dz] of DIRS) {
+    for (const [dx, dz] of (march ? DIRS.concat(DIAGS) : DIRS)) {
       const x = cur.x + dx, z = cur.z + dz;
       if (!inBounds(x, z)) continue;
       const c = cur.c + stepCost, k = key(x, z);

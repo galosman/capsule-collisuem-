@@ -71,14 +71,14 @@ test('the start formation boxes the Dragon in until a neighbour steps aside', ()
 });
 
 test('forest costs 2 for walkers and uses up their Move', () => {
-  const s = flat();
-  for (const u of s.units) if (u.id !== 'player-flameDragon') u.alive = false;
+  const s = createState({ map: 'classic', teams: { player: ['pyroclast', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] } });
+  s.board = s.board.map((r) => r.map(() => 'Plains'));
+  for (const u of s.units) if (u.id !== 'player-pyroclast') u.alive = false;
+  const p = unitById(s, 'player-pyroclast'); p.x = 1; p.z = 7;   // move 2, walks
   s.board[6][1] = 'Forest';
-  const d = unitById(s, 'player-flameDragon'); // 1,7 move 3
-  const r = reachable(s, d);
+  const r = reachable(s, p);
   assert.equal(r.dist.get(key(1, 6)), 2);
-  assert.equal(r.dist.get(key(1, 5)), 3, 'forest 2 + plains 1');
-  assert.ok(!r.dist.has(key(1, 4)), 'move 3 used up');
+  assert.ok(!r.dist.has(key(1, 5)), 'forest 2 uses up Move 2');
 });
 
 test('units block movement', () => {
@@ -326,10 +326,10 @@ test('lava killing the last monster ends the match', () => {
 });
 
 /* ---------------------------- natural movement styles ---------------------------- */
-test('movement styles: stride, hop, walk', () => {
+test('movement styles: stride, hop, march, walk', () => {
   const M = (t) => CONFIG.monsters[t].movement || 'walk';
   assert.deepEqual(['shadowFiend', 'wraith', 'seaSerpent', 'valkyrie'].map(M), ['stride', 'stride', 'stride', 'stride']);
-  assert.deepEqual(['forestGolem', 'briarbow', 'ironKnight'].map(M), ['hop', 'hop', 'hop']);
+  assert.deepEqual(['forestGolem', 'briarbow', 'ironKnight'].map(M), ['hop', 'hop', 'march']);
   assert.deepEqual(['flameDragon', 'pyroclast', 'tidewarden', 'solarion'].map(M), ['walk', 'walk', 'walk', 'walk']);
 });
 
@@ -388,4 +388,60 @@ test('Root Breaker: Wood ignores half of a Water target DEF', async () => {
   assert.equal(p.normal, Math.round((g.atk - d.def * 0.5 * 0.42) * 1.3));
   const knight = s.units.find((u) => u.type === 'ironKnight' && u.team === golem.team);
   assert.ok(!previewDamage(s, knight, serp).pierce);
+});
+
+/* ---------------------------- v2.12: AP cap, march, flying ---------------------------- */
+test('one move never costs more than 2 AP (a full Move 3 walk is 2 AP)', () => {
+  const s = createState({ map: 'classic', teams: { player: ['tidewarden', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] } });
+  s.board = s.board.map((r) => r.map(() => 'Plains'));
+  for (const u of s.units) if (u.id !== 'player-flameDragon') u.alive = false;
+  const d = place(s, 'player-flameDragon', 3, 5);   // move 3
+  const r = reachable(s, d);
+  assert.equal(r.dist.get(key(3, 4)), 1);
+  assert.equal(r.dist.get(key(3, 3)), 2);
+  assert.equal(r.dist.get(key(3, 2)), 2, '3 tiles for 2 AP');
+  assert.ok(!r.dist.has(key(3, 1)), 'still capped by Move');
+  const ev = performMove(s, d, 3, 2); assert.equal(ev.cost, 2); assert.equal(s.ap, 4);
+});
+
+test('Iron Knight marches: 1 tile per AP in any of 8 directions, no squeezing between blocks', () => {
+  const s = flat();
+  for (const u of s.units) if (u.id !== 'player-ironKnight') u.alive = false;
+  const k = place(s, 'player-ironKnight', 3, 3);
+  let r = reachable(s, k);
+  assert.equal(r.dist.get(key(4, 4)), 1, 'diagonal step');
+  assert.equal(r.dist.get(key(5, 5)), 2, '2 diagonals');
+  assert.equal(r.dist.get(key(3, 4)), 1, 'straight step');
+  assert.ok(!r.dist.has(key(6, 6)), 'Move 2');
+  s.board[3][4] = 'Water'; s.board[4][3] = 'Water';
+  r = reachable(s, k);
+  assert.ok(!r.dist.has(key(4, 4)) || r.dist.get(key(4, 4)) > 1, 'no diagonal squeeze between two blocked tiles');
+});
+
+test('flyers cross water, trees, crates and gaps but never land on them; tall pillars and units still block', () => {
+  const mk = () => {
+    const s = createState({ map: 'khemet', teams: { player: ['valkyrie', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] } });
+    s.board = s.board.map((r) => r.map(() => 'Plains'));
+    for (const u of s.units) if (u.id !== 'player-flameDragon') u.alive = false;
+    return s;
+  };
+  let s = mk(); let d = place(s, 'player-flameDragon', 4, 4);
+  s.board[4][5] = 'Water';
+  let r = reachable(s, d);
+  assert.ok(!r.dist.has(key(5, 4)), 'cannot land in water');
+  assert.equal(r.dist.get(key(6, 4)), 2, 'flies over water (2 + 1 of Move 3, capped at 2 AP)');
+  assert.ok(!r.dist.has(key(7, 4)), 'crossing costs 2 of the Move');
+  assert.ok(r.paths.get(key(6, 4)).every((p) => p.fly));
+  s.board[4][5] = 'Crate'; r = reachable(s, d); assert.equal(r.dist.get(key(6, 4)), 2, 'over a crate');
+  s.board[4][5] = 'Void'; r = reachable(s, d); assert.equal(r.dist.get(key(6, 4)), 2, 'over a gap');
+  s.board[4][5] = 'Pillar'; r = reachable(s, d); assert.ok(!r.dist.has(key(6, 4)) || r.paths.get(key(6, 4)).length > 2, 'not straight through a pillar');
+  s.board[4][5] = 'Forest'; r = reachable(s, d);
+  assert.equal(r.dist.get(key(5, 4)), 1, 'trees cost 1 for a flyer');
+  assert.ok(r.dist.has(key(7, 4)), 'forest does not eat the Move');
+  s = mk(); d = place(s, 'player-flameDragon', 4, 4); s.board[4][5] = 'Ice';
+  r = reachable(s, d); assert.ok(r.dist.has(key(5, 4)), 'flyers can stop on ice (no slide)');
+  const v = unitById(s, 'player-valkyrie'); v.alive = true; v.x = 4; v.z = 3;
+  s.board[3][5] = 'Water'; s.board[3][6] = 'Plains'; r = reachable(s, v);
+  assert.ok(r.dist.has(key(6, 3)) && !r.dist.has(key(5, 3)), 'Valkyrie flies too');
+  assert.ok(!CONFIG.monsters.seaSerpent.flying && !CONFIG.monsters.wraith.flying);
 });

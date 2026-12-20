@@ -84,8 +84,8 @@ test('obstacles: nobody can enter Pillar, Crate or Void tiles (not even the Symb
 });
 
 test('Hop jumps short obstacles and gaps, never tall ones', () => {
-  const s = flat('khemet', ['player-ironKnight']);
-  const k = put(s, 'player-ironKnight', 4, 4);
+  const s = flat('khemet', ['player-forestGolem']);
+  const k = put(s, 'player-forestGolem', 4, 4);
   s.board[4][5] = 'Crate'; s.board[3][4] = 'Void'; s.board[4][3] = 'Pillar';
   const r = reachable(s, k);
   assert.ok(r.dist.has('6,4'), 'over a crate'); assert.ok(r.dist.has('4,2'), 'over a gap'); assert.ok(!r.dist.has('2,4'), 'not over a pillar');
@@ -116,9 +116,9 @@ test('lanes stop at tall obstacles (Volley / Nova)', () => {
 });
 
 test('ice: a move ending on ice slides 1 more tile in the move direction; blocked slide stops on the ice', () => {
-  const s = flat('ashford', ['player-flameDragon', 'enemy-seaSerpent']);
+  const s = flat('ashford', ['player-ironKnight', 'enemy-seaSerpent']);
   s.turn = 'player'; s.ap = 6;
-  const f = put(s, 'player-flameDragon', 3, 5);
+  const f = put(s, 'player-ironKnight', 3, 5);
   s.board[5][4] = 'Ice';
   let r = reachable(s, f);
   assert.ok(!r.dist.has('4,5'), 'cannot stop on the ice');
@@ -126,9 +126,9 @@ test('ice: a move ending on ice slides 1 more tile in the move direction; blocke
   const ev = performMove(s, f, 5, 5);
   assert.ok(ev && ev.path[ev.path.length - 1].slide, 'slide step in the path');
   // blocked by a unit: stops on the ice
-  const s2 = flat('ashford', ['player-flameDragon', 'enemy-seaSerpent']);
+  const s2 = flat('ashford', ['player-ironKnight', 'enemy-seaSerpent']);
   s2.turn = 'player'; s2.ap = 6;
-  const f2 = put(s2, 'player-flameDragon', 3, 5); put(s2, 'enemy-seaSerpent', 5, 5); s2.board[5][4] = 'Ice';
+  const f2 = put(s2, 'player-ironKnight', 3, 5); put(s2, 'enemy-seaSerpent', 5, 5); s2.board[5][4] = 'Ice';
   r = reachable(s2, f2);
   assert.ok(r.dist.has('4,5'));
 });

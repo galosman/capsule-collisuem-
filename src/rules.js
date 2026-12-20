@@ -14,6 +14,8 @@ export const CONFIG = {
   boardSize: 8,
   startingAP: 6,
   attackCost: 2,
+  moveApCap: 2,
+  flyOverCost: 2,         // flyers pay this (Move used) to pass over water / crates / gaps, like a walker in forest. Trees cost them 1.          // v2.12: one move never costs more than 2 AP, so a high Move stat is worth having
   lavaDamage: 5,
   critMultiplier: 1.55,
   turnLimit: 60,
@@ -38,8 +40,8 @@ export const CONFIG = {
   monsters: {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
-    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
-    ironKnight: { movement: 'hop', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage).', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
+    flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls. +20% ATK on lava, immune to lava.' },
+    ironKnight: { movement: 'march', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage).', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
     forestGolem: { movement: 'hop', name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one. Root Breaker: ignores half the DEF of Water monsters.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
@@ -432,8 +434,12 @@ export function enterCost(unit, terrain) {
 //   stride may cover 2 tiles in a straight line for one step: AP = ceil((cost1 + cost2) / 2), so plains = 1 AP for 2 tiles.
 //          Both tiles must be clear. Single steps are allowed too.
 //   hop    only jumps: skips over 1 tile (anything: units, water) and lands 2 away. 2 AP per hop.
-// `maxTiles` (the Move stat) caps the terrain-weighted distance of one move; AP is charged per step.
-// A charging Nova Cannon doubles the AP cost of every step.
+//   march  (Iron Knight, v2.12) 1 tile per step in any of 8 directions, diagonals included.
+// `maxTiles` (the Move stat) caps the terrain-weighted distance of one move; AP is charged per step, but one
+// move never costs more than CONFIG.moveApCap (2) AP, so a fast monster's full move is worth it (v2.12).
+// Flying (cfg.flying, v2.12: Flame Dragon, Valkyrie): forest costs 1; water, low obstacles (crates) and gaps
+// cost CONFIG.flyOverCost (2) to pass over, and it must land on a tile it could stand on. Never over units or tall obstacles. Flyers don't slide on ice.
+// A charging Nova Cannon doubles the AP cost of every step (and the cap).
 export const movementOf = (u) => cfgOf(u).movement || 'walk';
 export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   useBoard(state);
@@ -445,7 +451,15 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   // A Colossus moves its whole body: every tile must be clear, and a step costs the dearest tile it newly enters.
   const free = giant ? (x, z) => tilesOf(unit, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(state, t.x, t.z, unit))
     : (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit);
-  const costAt = (x, z) => enterCost(unit, terrainAt(state, x, z));
+  const flying = !!cfgOf(unit).flying && !giant;
+  // Flyers: water/forest/crates/gaps cost 1 to pass over; `land` says where the move may end.
+  const overCost = (x, z) => {
+    const t = CONFIG.terrain[terrainAt(state, x, z)];
+    return t.tall ? Infinity : terrainAt(state, x, z) === 'Forest' ? 1 : CONFIG.flyOverCost;
+  };
+  const costAt = flying ? (x, z) => Math.min(enterCost(unit, terrainAt(state, x, z)), overCost(x, z))
+    : (x, z) => enterCost(unit, terrainAt(state, x, z));
+  const land = flying ? (x, z) => Number.isFinite(enterCost(unit, terrainAt(state, x, z))) : () => true;
   const stepCost = giant ? (fx, fz, x, z) => {
     const had = new Set(tilesOf(unit, fx, fz).map((t) => key(t.x, t.z)));
     let c = 1;
@@ -460,8 +474,10 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
     const cur = open.shift();
     if (seen.get(key(cur.x, cur.z) + ',' + cur.used) !== cur.ap) continue;
     const steps = [];
-    for (const [dx, dz] of DIRS) {
+    for (const [dx, dz] of (mode === 'march' ? DIRS.concat(DIAGS) : DIRS)) {
       const x1 = cur.x + dx, z1 = cur.z + dz, x2 = cur.x + 2 * dx, z2 = cur.z + 2 * dz;
+      // March: no squeezing diagonally between two blocked tiles.
+      if (dx && dz && !(inBounds(cur.x + dx, cur.z) && Number.isFinite(costAt(cur.x + dx, cur.z))) && !(inBounds(cur.x, cur.z + dz) && Number.isFinite(costAt(cur.x, cur.z + dz)))) continue;
       if (mode !== 'hop' && free(x1, z1)) {
         const c1 = stepCost(cur.x, cur.z, x1, z1);
         if (Number.isFinite(c1)) {
@@ -484,20 +500,22 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
       const path = cur.path.concat(st.path);
       open.push({ x: st.x, z: st.z, used: u2, ap, path });
       const k = key(st.x, st.z);
-      if (!dist.has(k) || ap < dist.get(k) || (ap === dist.get(k) && u2 < used.get(k))) {
-        dist.set(k, ap); used.set(k, u2); paths.set(k, path);
+      if (!land(st.x, st.z)) continue;   // a flyer passing over water / trees-free / crates / a gap
+      const cost = Math.min(ap, CONFIG.moveApCap * apMult);
+      if (!dist.has(k) || cost < dist.get(k) || (cost === dist.get(k) && u2 < used.get(k))) {
+        dist.set(k, cost); used.set(k, u2); paths.set(k, flying ? path.map((p) => ({ ...p, fly: true })) : path);
         prev.set(k, path.length > 1 ? key(path[path.length - 2].x, path[path.length - 2].z) : start);
       }
     }
   }
-  if (!giant) iceSlide(state, unit, free, costAt, dist, prev, paths, used, start);
+  if (!giant && !flying) iceSlide(state, unit, free, costAt, dist, prev, paths, used, start);
   // Special moves (slides / leaps) for a flat AP cost, on top of walking.
   const special = new Map();
   const origin = key(unit.x, unit.z);
   for (const sp of specialMoves(state, unit)) {
     sp.cost *= apMult;
     const k = key(sp.x, sp.z);
-    if (!dist.has(k) || sp.cost < dist.get(k)) { dist.set(k, sp.cost); prev.set(k, origin); special.set(k, sp); }
+    if (!dist.has(k) || sp.cost <= dist.get(k)) { dist.set(k, sp.cost); prev.set(k, origin); special.set(k, sp); }
   }
   return { dist, prev, special, paths };
 }
