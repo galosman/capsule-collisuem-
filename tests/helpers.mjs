@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, terrainAt, cfgOf
+  opposing, SIZE, terrainAt, cfgOf, performAbility
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 
@@ -35,7 +35,10 @@ export function applyAction(state, action, rng) {
   } else if (action.type === 'attack') {
     const ev = performAttack(state, unitById(state, action.attackerId), unitById(state, action.defenderId), rng);
     if (!ev) throw new Error('AI proposed an illegal attack: ' + JSON.stringify(action));
-  }
+  } else if (action.type === 'ability') {
+    const ev = performAbility(state, unitById(state, action.unitId), action.x, action.z);
+    if (!ev) throw new Error('AI proposed an illegal ability: ' + JSON.stringify(action));
+  } else throw new Error('unknown AI action ' + JSON.stringify(action));
   return true;
 }
 

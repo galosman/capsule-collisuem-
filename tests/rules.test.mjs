@@ -11,11 +11,11 @@ const place = (s, id, x, z) => { const u = unitById(s, id); u.x = x; u.z = z; re
 // Empty, all-plains board for isolated mechanics tests.
 const flat = () => { const s = fresh(); s.board = s.board.map((r) => r.map(() => 'Plains')); return s; };
 
-test('original unit stats are unchanged', () => {
+test('original unit stats (v2.6: stat-only monsters got a boost)', () => {
   const m = CONFIG.monsters;
-  assert.deepEqual([m.flameDragon.hp, m.flameDragon.atk, m.flameDragon.def, m.flameDragon.move, m.flameDragon.range], [92, 29, 13, 3, 2]);
+  assert.deepEqual([m.flameDragon.hp, m.flameDragon.atk, m.flameDragon.def, m.flameDragon.move, m.flameDragon.range], [98, 30, 13, 3, 2]);
   assert.deepEqual([m.ironKnight.hp, m.ironKnight.atk, m.ironKnight.def, m.ironKnight.move, m.ironKnight.range], [112, 22, 25, 2, 1]);
-  assert.deepEqual([m.seaSerpent.hp, m.seaSerpent.atk, m.seaSerpent.def, m.seaSerpent.move], [96, 23, 18, 3]);
+  assert.deepEqual([m.seaSerpent.hp, m.seaSerpent.atk, m.seaSerpent.def, m.seaSerpent.move], [102, 24, 19, 3]);
   assert.deepEqual([m.shadowFiend.hp, m.shadowFiend.atk, m.shadowFiend.def, m.shadowFiend.move, m.shadowFiend.crit], [70, 26, 9, 4, 0.28]);
   assert.deepEqual([m.forestGolem.hp, m.forestGolem.atk, m.forestGolem.def, m.forestGolem.forestHeal], [125, 19, 24, 10]);
   assert.deepEqual([m.symbol.hp, m.symbol.def, m.symbol.atk], [180, 20, 0]);
@@ -61,14 +61,13 @@ test('water blocks non-swimmers but not the Sea Serpent', () => {
   assert.ok(reachable(s, dragon).dist.has(key(3, 5)), 'but can walk elsewhere');
 });
 
-test('the start formation boxes the Dragon in on foot, but it can fly out with Wing Dash', () => {
+test('the start formation boxes the Dragon in until a neighbour steps aside', () => {
   const s = fresh();
   const dragon = unitById(s, 'player-flameDragon');
-  const r = reachable(s, dragon);
-  const walking = [...r.dist.keys()].filter((k) => !r.special.has(k) && r.dist.get(k) > 0);
-  assert.equal(walking.length, 0);
-  assert.ok(movableTiles(s, dragon).every((m) => r.special.get(key(m.x, m.z))?.style === 'fly'));
+  assert.equal(movableTiles(s, dragon).length, 0);
   assert.ok(movableTiles(s, unitById(s, 'player-shadowFiend')).length > 0);
+  assert.ok(performMove(s, unitById(s, 'player-shadowFiend'), 1, 5));
+  assert.ok(movableTiles(s, dragon).length > 0);
 });
 
 test('forest costs 2 and caps golem to a single forest step', () => {
@@ -109,8 +108,8 @@ test('damage formula and elemental multipliers match the original', () => {
   const s = flat();
   const dragon = unitById(s, 'player-flameDragon'), knight = unitById(s, 'enemy-ironKnight');
   const p = previewDamage(s, dragon, knight);
-  assert.equal(p.normal, Math.round(Math.max(3, 29 - 25 * 0.42)));
-  assert.equal(p.crit, Math.round(Math.max(3, 29 - 25 * 0.42) * 1.55));
+  assert.equal(p.normal, Math.round(Math.max(3, 30 - 25 * 0.42)));
+  assert.equal(p.crit, Math.round(Math.max(3, 30 - 25 * 0.42) * 1.55));
   assert.equal(elementalMultiplier('flameDragon', 'forestGolem'), 1.3);
   assert.equal(elementalMultiplier('flameDragon', 'seaSerpent'), 0.75);
   assert.equal(elementalMultiplier('seaSerpent', 'flameDragon'), 1.3);
@@ -261,52 +260,32 @@ function lone(id, x, z, mutate) {
 }
 const tiles = (r) => new Set([...r.special.keys()]);
 
-test('Iron Knight leaps in an L-shape over units', () => {
-  const { s, u, r } = lone('player-ironKnight', 3, 3, (s) => { const f = unitById(s, 'enemy-shadowFiend'); f.alive = true; f.x = 3; f.z = 2; });
-  assert.ok(tiles(r).has(key(4, 1)) && tiles(r).has(key(2, 1)), 'jumps over the unit north of it');
-  assert.equal(r.special.get(key(4, 1)).style, 'leap');
-  assert.equal(r.dist.get(key(4, 1)), 2);
-});
-
 test('Shadow Fiend skips diagonally over a block, exactly two tiles', () => {
   const { r } = lone('player-shadowFiend', 3, 3);
   for (const k of ['5,5', '1,1', '5,1', '1,5']) assert.ok(tiles(r).has(k), k);
   assert.ok(!tiles(r).has('4,4'));
 });
 
-test('Sea Serpent slides diagonally up to 3 and is blocked by units', () => {
-  const open = lone('player-seaSerpent', 0, 0);
-  assert.ok(tiles(open.r).has('3,3'), 'full 3-tile diagonal slide');
-  assert.ok(!tiles(open.r).has('4,4'), 'max 3');
-  const blocked = lone('player-seaSerpent', 0, 0, (s) => { const f = unitById(s, 'enemy-flameDragon'); f.alive = true; f.x = 2; f.z = 2; });
-  assert.ok(!tiles(blocked.r).has('3,3') && !tiles(blocked.r).has('2,2'), 'blocked at the unit');
-});
-
-test('Flame Dragon flies straight 2-4 tiles over units, never onto them', () => {
-  const { r } = lone('player-flameDragon', 3, 3, (s) => { const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 5; f.z = 3; });
-  assert.ok(tiles(r).has('6,3'), 'flies over the knight');
-  assert.ok(!tiles(r).has('5,3'), 'cannot land on it');
-  assert.equal(r.special.get('6,3').style, 'fly');
-});
-
-test('Forest Golem vaults two tiles straight', () => {
-  const { r } = lone('player-forestGolem', 3, 3, (s) => { for (const [x, z] of [[4, 3], [2, 3], [3, 4], [3, 2]]) s.board[z][x] = 'Forest'; });
-  for (const k of ['5,3', '1,3', '3,5', '3,1']) assert.ok(tiles(r).has(k), k + ' (walking there would cost 3+)');
+test('only the assassins keep a movement special', () => {
+  const withSpecial = Object.keys(CONFIG.monsters).filter((t) => CONFIG.monsters[t].special);
+  assert.deepEqual(withSpecial.sort(), ['shadowFiend', 'wraith']);
+  for (const t of ['flameDragon', 'seaSerpent', 'ironKnight', 'forestGolem']) assert.equal(tiles(lone('player-' + t, 3, 3).r).size, 0, t);
 });
 
 test('special moves cost 2 AP, respect AP, and the event describes the style', () => {
-  const { s, u } = lone('player-ironKnight', 3, 3);
-  s.ap = 1; assert.equal(performMove(s, u, 4, 1), null);
+  const { s, u } = lone('player-shadowFiend', 3, 3);
+  s.ap = 1; assert.equal(performMove(s, u, 5, 5), null);
   s.ap = 6;
-  const ev = performMove(s, u, 4, 1);
-  assert.equal(s.ap, 4); assert.equal(ev.style, 'leap'); assert.equal(ev.skill, 'Knight Leap');
-  assert.deepEqual([u.x, u.z], [4, 1]);
+  const ev = performMove(s, u, 5, 5);
+  assert.equal(s.ap, 4); assert.equal(ev.style, 'leap'); assert.equal(ev.skill, 'Shadow Step');
+  assert.deepEqual([u.x, u.z], [5, 5]);
 });
 
 test('special moves never land on water for non-swimmers or on occupied tiles', () => {
-  const { r } = lone('player-forestGolem', 3, 3, (s) => { s.board[3][5] = 'Water'; const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 3; f.z = 5; });
-  assert.ok(!tiles(r).has('5,3'), 'water');
-  assert.ok(!tiles(r).has('3,5'), 'occupied');
+  const { r } = lone('player-shadowFiend', 3, 3, (s) => { s.board[5][5] = 'Water'; const f = unitById(s, 'enemy-ironKnight'); f.alive = true; f.x = 1; f.z = 1; });
+  assert.ok(!tiles(r).has('5,5'), 'water');
+  assert.ok(!tiles(r).has('1,1'), 'occupied');
+  assert.ok(tiles(r).has('5,1'));
 });
 
 test('killing the last enemy monster wins even if its Symbol stands', () => {

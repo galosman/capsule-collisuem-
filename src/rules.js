@@ -1,12 +1,10 @@
 // Capsule Coliseum — pure game rules.
 import { modFor, isEmptyMod } from './cards.js';
-import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS } from './newMonstersData.js';
+import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } from './newMonstersData.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
-const KNIGHT = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
 const DIAG2 = [[2,2],[2,-2],[-2,2],[-2,-2]];
-const ORTH2 = [[2,0],[-2,0],[0,2],[0,-2]];
 
 export const CONFIG = {
   boardSize: 8,
@@ -29,11 +27,13 @@ export const CONFIG = {
     Dark: { strong: ['Light'], weak: ['Light'], color: 0xa98aff }
   },
   monsters: {
-    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 92, atk: 29, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'Hits from 2 tiles away. +20% ATK on lava, immune to lava.', special: { name: 'Wing Dash', kind: 'slide', dirs: 'orth', min: 2, max: 4, cost: 2, fly: true, desc: 'Flies in a straight line up to 4 tiles, over anything.' } },
-    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', special: { name: 'Knight Leap', kind: 'leap', offsets: KNIGHT, cost: 2, desc: 'Jumps in an L-shape (2+1), over anything.' } },
-    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 96, atk: 23, def: 18, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'Only unit that can cross water. +20% DEF in water.', special: { name: 'Tide Slide', kind: 'slide', dirs: 'diag', min: 1, max: 3, cost: 2, desc: 'Slithers diagonally up to 3 tiles in a clear line.' } },
+    // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
+    // and simply carry better stats. Only the two assassins keep a movement `special`.
+    flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
+    ironKnight: { name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
+    seaSerpent: { name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
-    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', special: { name: 'Earth Vault', kind: 'leap', offsets: ORTH2, cost: 2, desc: 'Vaults 2 tiles straight, over a block.' } },
+    forestGolem: { name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
     symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
   }
 };
@@ -44,6 +44,7 @@ export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadow
 // Every playable monster (all but the Symbol), originals first.
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol);
 export const TEAM_SIZE = 5;
+export const RARE = RARE_MONSTERS.slice(); // unlocked by clearing the ladder
 
 export const SIZE = CONFIG.boardSize;
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -172,6 +173,8 @@ export function cfgOf(u) {
     if (base.forestHeal) c.forestHeal = base.forestHeal + (m.forestHeal || 0);
     if (!base.isSymbol) c.move = base.move + (m.move || 0);
     if (base.special && m.specialCost != null) c.special = { ...base.special, cost: m.specialCost };
+    // Windrunner: abilities cost 1 AP less (min 1). The Nova Cannon always needs the full 6.
+    if (base.ability && m.specialCost != null && base.ability.id !== 'nova') c.ability = { ...base.ability, cost: Math.max(1, base.ability.cost - 1) };
     cfgCache.set(k, c);
   }
   return c;
@@ -271,8 +274,9 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
+export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.charge));
 export function movableTiles(state, unit) {
-  if (state.winner || state.turn !== unit.team || !unit.alive) return [];
+  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit)) return [];
   const r = reachable(state, unit);
   const out = [];
   for (const [k, cost] of r.dist) {
@@ -288,7 +292,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
-  if (c.isSymbol || c.atk === 0) return [];
+  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge)) return [];
   return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, from) <= c.range);
 }
 
@@ -313,13 +317,16 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const aT = terrainAt(state, aPos.x, aPos.z), dT = terrainAt(state, dPos.x, dPos.z);
   let atk = ac.atk;
   if (o.counter && ac.counter) atk = Math.round(atk * ac.counter);
-  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * defenseMultiplier(defender.type, dT) * 0.42);
+  const fort = defender.status && defender.status.fortify ? dc.ability.defMult : 1;
+  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * fort * defenseMultiplier(defender.type, dT) * 0.42);
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker.type, defender.type);
   raw *= mult;
+  if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
+  const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   return {
-    normal: Math.max(1, Math.round(raw)),
-    crit: Math.max(1, Math.round(raw * CONFIG.critMultiplier)),
+    normal: Math.max(1, Math.round(raw * shield)),
+    crit: Math.max(1, Math.round(raw * CONFIG.critMultiplier * shield)),
     mult,
     critChance: ac.crit
   };
@@ -334,6 +341,7 @@ function resolveHit(state, a, d, counter, rng) {
   const p = previewDamage(state, a, d, { counter });
   const crit = rng() < cfgOf(a).crit;
   const damage = crit ? p.crit : p.normal;
+  const shielded = consumeAegis(d);
   d.hp = Math.max(0, d.hp - damage);
   const killed = d.hp <= 0;
   if (killed) {
@@ -342,7 +350,7 @@ function resolveHit(state, a, d, counter, rng) {
     else checkWipeout(state);
   }
   return {
-    type: 'attack', attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
+    type: 'attack', shielded, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
 }
@@ -360,7 +368,7 @@ export function performAttack(state, attacker, defender, rng = Math.random) {
 }
 
 export function performMove(state, unit, x, z) {
-  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z)) return null;
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   if (cost === undefined || cost <= 0 || cost > state.ap) return null;
@@ -381,6 +389,15 @@ export function endTurn(state) {
   state.turn = next; state.ap = apMaxOf(state, next);
   if (next === 'player') state.turnNumber++;
   const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
+  // Buffs last "until your next turn"; a charging Nova Cannon counts down and fires.
+  for (const u of livingUnits(state, next)) {
+    if (!u.status) continue;
+    delete u.status.fortify; delete u.status.aegis;
+    if (u.status.charge) {
+      u.status.charge.turns--;
+      if (u.status.charge.turns <= 0) { events.push(fireNova(state, u)); if (state.winner) return events; }
+    }
+  }
   for (const u of livingUnits(state, next)) {
     const c = cfgOf(u);
     if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire' && !c.lavaImmune) {
@@ -421,6 +438,133 @@ export function hasUsefulAction(state, team = state.turn) {
   for (const u of livingUnits(state, team)) {
     if (state.ap >= CONFIG.attackCost && attackTargets(state, u).length) return true;
     if (movableTiles(state, u).length) return true;
+    if (abilityTargets(state, u).length) return true;
   }
   return false;
+}
+
+/* ------------------------------ abilities ------------------------------ */
+// ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).
+// One ability per unit per turn. Damage abilities never trigger counterattacks and never crit.
+
+export const abilityOf = (u) => cfgOf(u).ability || null;
+const turnStamp = (state) => state.turnNumber + ':' + state.turn;
+const consumeAegis = (u) => { if (u.status && u.status.aegis) { delete u.status.aegis; return true; } return false; };
+const setStatus = (u, k, v) => { u.status = u.status || {}; u.status[k] = v; };
+
+// Tiles of a straight lane from the unit (exclusive) in direction d, up to `len` tiles (or the board edge).
+export function laneTiles(from, d, len = SIZE) {
+  const out = [];
+  for (let i = 1; i <= len; i++) { const x = from.x + d[0] * i, z = from.z + d[1] * i; if (!inBounds(x, z)) break; out.push({ x, z }); }
+  return out;
+}
+
+// Why the ability can't be used right now, or null if it can.
+export function abilityBlocked(state, u) {
+  const ab = abilityOf(u);
+  if (!ab) return 'none';
+  if (state.winner || state.turn !== u.team || !u.alive) return 'turn';
+  if (u.status && u.status.charge) return 'charging';
+  if (u.abilityUsed === turnStamp(state)) return 'used';
+  if (state.ap < ab.cost) return 'ap';
+  return null;
+}
+
+// Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
+export function abilityTargets(state, u) {
+  if (abilityBlocked(state, u)) return [];
+  const ab = abilityOf(u), out = [];
+  const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team));
+  if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
+  else if (ab.id === 'regrowth') {
+    if (allies.some((a) => a !== u && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.kind === 'ally') {
+    for (const a of allies) if (a !== u && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.kind === 'enemy') {
+    for (const f of foes) if (chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.kind === 'line') {
+    for (const d of DIRS) {
+      const lane = laneTiles(u, d, ab.length || SIZE);
+      if (!lane.length) continue;
+      if (ab.id === 'volley' && !lane.some((t) => foes.some((f) => f.x === t.x && f.z === t.z))) continue;
+      for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
+    }
+  }
+  return out;
+}
+
+// Damage an ability hit would do (no crit, no counter). Exported for the forecast and the AI.
+export function abilityDamage(state, attacker, defender, scale = 1) {
+  return previewDamage(state, attacker, defender, { scale }).normal;
+}
+
+function hit(state, source, d, damage) {
+  const shielded = consumeAegis(d);
+  d.hp = Math.max(0, d.hp - damage);
+  const killed = d.hp <= 0;
+  if (killed) {
+    d.alive = false;
+    if (cfgOf(d).isSymbol) { state.winner = opposing(d.team); state.winReason = 'symbol'; }
+    else checkWipeout(state);
+  }
+  return { unitId: d.id, damage, killed, shielded, hpAfter: d.hp, at: { x: d.x, z: d.z } };
+}
+
+// Nova Cannon damage: a flat blast reduced by DEF, then elements and shields.
+export function novaDamage(source, target) {
+  const ab = CONFIG.monsters[source.type].ability, c = cfgOf(target);
+  const shield = target.status && target.status.aegis ? 0.5 : 1;
+  return Math.max(1, Math.round(Math.max(12, ab.power - c.def * 0.5) * elementalMultiplier(source.type, target.type) * shield));
+}
+
+function fireNova(state, u) {
+  const { dir } = u.status.charge;
+  delete u.status.charge;
+  const lane = laneTiles(u, dir);
+  const hits = [];
+  for (const t of lane) {
+    const v = unitAt(state, t.x, t.z);
+    if (!v) continue;
+    hits.push(hit(state, u, v, novaDamage(u, v)));
+    if (state.winner) break;
+  }
+  return { type: 'ability', id: 'nova', phase: 'fire', unitId: u.id, dir, lane, hits };
+}
+
+// Uses the unit's ability on tile (x, z). Returns [event] or null if illegal.
+export function performAbility(state, u, x, z) {
+  const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z);
+  if (!t) return null;
+  const ab = abilityOf(u);
+  state.ap -= ab.cost;
+  u.abilityUsed = turnStamp(state);
+  const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
+  if (ab.id === 'fortify') setStatus(u, 'fortify', true);
+  else if (ab.id === 'regrowth') {
+    for (const a of livingUnits(state, u.team)) {
+      if (a === u || chebyshev(a, u) !== 1 || a.hp >= a.maxHp) continue;
+      const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal;
+      ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+    }
+  } else if (ab.id === 'aegis') {
+    const a = unitById(state, t.unitId); setStatus(a, 'aegis', true); ev.targetId = a.id;
+  } else if (ab.id === 'eruption') {
+    const target = unitById(state, t.unitId), main = abilityDamage(state, u, target, ab.mult);
+    const near = livingUnits(state, opposing(u.team)).filter((f) => f !== target && chebyshev(f, target) === 1);
+    const splash = near.map((f) => [f, Math.max(1, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash))]);
+    ev.hits.push(hit(state, u, target, main));
+    for (const [f, dmg] of splash) { if (state.winner) break; ev.hits.push(hit(state, u, f, dmg)); }
+  } else if (ab.id === 'volley') {
+    ev.dir = t.dir; ev.lane = t.lane;
+    for (const p of t.lane) {
+      const f = unitAt(state, p.x, p.z);
+      if (!f || f.team === u.team) continue;
+      ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+      if (state.winner) break;
+    }
+  } else if (ab.id === 'nova') {
+    setStatus(u, 'charge', { dir: t.dir, turns: ab.charge });
+    ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir);
+  }
+  return [ev];
 }

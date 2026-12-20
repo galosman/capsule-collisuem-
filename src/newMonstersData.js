@@ -1,13 +1,7 @@
-// Capsule Coliseum — 5 new playable capsules (one per element), standalone and not wired in yet.
-//
-// Plug-and-play: this module imports nothing from the game, so it can be merged without touching
-// rules.js / models.js / main.js. Wiring it in later is roughly:
-//   1. Object.assign(CONFIG.monsters, NEW_MONSTERS_CONFIG) in rules.js (same shape as the originals).
-//   2. In specialMoves(), when cfg.special.kind is one of NEW_SPECIAL_KINDS, return
-//      NEW_MONSTERS[type].purpleMoveTiles(unit, { board: state.board, units: state.units })
-//      mapped to { x, z, cost: 2, style, name, path }.
-//   3. In createModel(), call buildNewMonsterMesh(THREE, type, team) for the new types.
-//   4. Honour the terrain perks: lavaImmune, waterWalk, forestHeal, lavaAttackBonus.
+// Capsule Coliseum — the newer capsules: 5 elemental monsters plus the rare Solarion.
+// Imports nothing from the game. rules.js merges NEW_MONSTERS_CONFIG into CONFIG.monsters,
+// models.js builds their meshes with buildNewMonsterMesh(THREE, type, team).
+// Abilities (`ability`) are resolved in rules.js; only Wraith keeps a movement move (`special`).
 //
 // Grid conventions match rules.js: 8x8, board[z][x], terrain names 'Plains' | 'Forest' | 'Lava' | 'Water'.
 // Units are plain objects with { x, z } and an optional `alive` flag (dead units never block).
@@ -16,7 +10,6 @@ export const GRID_SIZE = 8;
 export const PURPLE_MOVE_COST = 2;
 
 const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const DIAG2 = [[2, 2], [2, -2], [-2, 2], [-2, -2]];
 // Same rule as CONFIG.terrain.Water.impassableTo in rules.js.
 const WATER_BLOCKS = ['Fire', 'Light', 'Dark', 'Wood'];
 
@@ -51,23 +44,7 @@ const sortTiles = (tiles) => tiles.sort((a, b) => a.z - b.z || a.x - b.x);
 // Each takes (pos, ctx) where pos = { x, z } (the unit itself, so it never blocks itself)
 // and ctx = { board, units }. Each returns [{ x, z, path: [{x,z}...] }] sorted by z then x.
 
-// Valkyrie — Radiant Dive: 1-3 tiles in a straight cardinal line, flying over units and terrain.
-export function radiantDiveTiles(pos, ctx = {}) {
-  const cfg = NEW_MONSTERS.valkyrie;
-  const out = [];
-  for (const [dx, dz] of ORTH) {
-    const path = [];
-    for (let i = 1; i <= 3; i++) {
-      const x = pos.x + dx * i, z = pos.z + dz * i;
-      if (!inBounds(x, z)) break;
-      path.push({ x, z });
-      if (canLand(cfg, pos, ctx, x, z)) out.push({ x, z, path: path.slice() });
-    }
-  }
-  return sortTiles(out);
-}
-
-// Wraith — Shadow Step: phases through an orthogonally adjacent unit (ally or enemy)
+// Wraith — Phase Step: phases through an orthogonally adjacent unit (ally or enemy)
 // and lands on the tile directly behind it.
 export function shadowStepTiles(pos, ctx = {}) {
   const cfg = NEW_MONSTERS.wraith;
@@ -81,95 +58,58 @@ export function shadowStepTiles(pos, ctx = {}) {
   return sortTiles(out);
 }
 
-// Pyroclast — Magma Surge: slides 1-2 tiles orthogonally along a clear line (no jumping).
-export function magmaSurgeTiles(pos, ctx = {}) {
-  const cfg = NEW_MONSTERS.pyroclast;
-  const out = [];
-  for (const [dx, dz] of ORTH) {
-    const path = [];
-    for (let i = 1; i <= 2; i++) {
-      const x = pos.x + dx * i, z = pos.z + dz * i;
-      if (!canLand(cfg, pos, ctx, x, z)) break;
-      path.push({ x, z });
-      out.push({ x, z, path: path.slice() });
-    }
-  }
-  return sortTiles(out);
-}
-
-// Pyroclast passive tied to Magma Surge: +2 flat damage when attacking from a Lava tile.
+// Pyroclast passive: +2 flat damage when attacking from a Lava tile.
 export function magmaSurgeBonus(board, attackerPos) {
   return terrainOf(board, attackerPos.x, attackerPos.z) === 'Lava' ? NEW_MONSTERS.pyroclast.lavaAttackBonus : 0;
 }
 
-// Tidewarden — Undertow: moves exactly 2 tiles in a cardinal direction along a clear line.
-// Forest costs nothing extra and Water is crossable; units still block.
-export function undertowTiles(pos, ctx = {}) {
-  const cfg = NEW_MONSTERS.tidewarden;
-  const out = [];
-  for (const [dx, dz] of ORTH) {
-    const x1 = pos.x + dx, z1 = pos.z + dz, x2 = pos.x + dx * 2, z2 = pos.z + dz * 2;
-    if (!canLand(cfg, pos, ctx, x1, z1) || !canLand(cfg, pos, ctx, x2, z2)) continue;
-    out.push({ x: x2, z: z2, path: [{ x: x1, z: z1 }, { x: x2, z: z2 }] });
-  }
-  return sortTiles(out);
-}
-
-// Briarbow — Canopy Vault: jumps exactly 2 tiles diagonally, over anything.
-export function canopyVaultTiles(pos, ctx = {}) {
-  const cfg = NEW_MONSTERS.briarbow;
-  const out = [];
-  for (const [dx, dz] of DIAG2) {
-    const x = pos.x + dx, z = pos.z + dz;
-    if (canLand(cfg, pos, ctx, x, z)) out.push({ x, z, path: [{ x, z }] });
-  }
-  return sortTiles(out);
-}
-
 /* ------------------------------ monster definitions ------------------------------ */
-// Stats sit inside the existing roster's ranges: hp 70-125, atk 19-29, def 9-25, move 2-4, range 1-2
-// (Briarbow's range 3 is paid for with the second-lowest HP and DEF in the game).
+// Stats sit inside the existing roster's ranges: hp 70-130, atk 18-30, def 8-25, move 1-4, range 1-3.
+// Monsters without an ability get a little more raw stats instead (Tidewarden).
+const NO_PERKS = { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttackBonus: 0 };
 
 export const NEW_MONSTERS = {
   valkyrie: {
-    id: 'valkyrie', name: 'Valkyrie', element: 'Light', role: 'Mid-Range Striker',
+    id: 'valkyrie', name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
     hp: 96, atk: 24, def: 17, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
-    terrain: { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttackBonus: 0, ignoresForestPenalty: false },
-    trait: 'Balanced fighter that strikes from 2 tiles away.',
-    purpleMove: { name: 'Radiant Dive', kind: 'radiantDive', cost: PURPLE_MOVE_COST, desc: 'Leaps up to 3 tiles in a straight line, over anything.' },
-    purpleMoveTiles: radiantDiveTiles
+    terrain: { ...NO_PERKS },
+    trait: 'Strikes from 2 tiles away and shields allies.',
+    ability: { id: 'aegis', name: 'Aegis', kind: 'ally', cost: 2, range: 2, desc: 'Shields an ally within 2 tiles: the next hit on them does half damage (lasts until your next turn).' }
   },
   wraith: {
     id: 'wraith', name: 'Wraith', element: 'Dark', role: 'Assassin',
     hp: 68, atk: 28, def: 8, move: 4, range: 1, crit: 0.22, model: 'wraith',
-    terrain: { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttackBonus: 0, ignoresForestPenalty: false },
+    terrain: { ...NO_PERKS },
     trait: 'Fast and deadly, but fragile. 22% critical chance.',
-    purpleMove: { name: 'Shadow Step', kind: 'phaseThrough', cost: PURPLE_MOVE_COST, desc: 'Phases through an adjacent unit to land on its far side.' },
+    purpleMove: { name: 'Phase Step', kind: 'phaseThrough', cost: PURPLE_MOVE_COST, desc: 'Phases through an adjacent unit to land on its far side.' },
     purpleMoveTiles: shadowStepTiles
   },
   pyroclast: {
     id: 'pyroclast', name: 'Pyroclast', element: 'Fire', role: 'Heavy Artillery',
     hp: 100, atk: 30, def: 14, move: 2, range: 2, crit: 0.05, model: 'pyroclast',
-    terrain: { waterWalk: false, lavaImmune: true, forestHeal: 0, lavaAttackBonus: 2, ignoresForestPenalty: false },
+    terrain: { ...NO_PERKS, lavaImmune: true, lavaAttackBonus: 2 },
     trait: 'Slow, hard-hitting, immune to lava. +2 damage when attacking from lava.',
-    purpleMove: { name: 'Magma Surge', kind: 'magmaSurge', cost: PURPLE_MOVE_COST, desc: 'Slides up to 2 tiles straight. +2 damage when attacking from lava.' },
-    purpleMoveTiles: magmaSurgeTiles
+    ability: { id: 'eruption', name: 'Eruption', kind: 'enemy', cost: 4, range: 3, mult: 1.1, splash: 0.3, desc: 'Blasts an enemy up to 3 tiles away for 1.1× damage and splashes 30% onto enemies next to it. No counter.' }
   },
   tidewarden: {
     id: 'tidewarden', name: 'Tidewarden', element: 'Water', role: 'Bruiser',
-    hp: 120, atk: 20, def: 24, move: 2, range: 1, crit: 0.04, model: 'tidewarden',
-    terrain: { waterWalk: true, lavaImmune: false, forestHeal: 0, lavaAttackBonus: 0, ignoresForestPenalty: false },
-    trait: 'Very tough and can cross water.',
-    purpleMove: { name: 'Undertow', kind: 'undertow', cost: PURPLE_MOVE_COST, ignoresForestPenalty: true, desc: 'Surges 2 tiles straight, ignoring the forest penalty.' },
-    purpleMoveTiles: undertowTiles
+    hp: 128, atk: 21, def: 25, move: 2, range: 1, crit: 0.04, model: 'tidewarden',
+    terrain: { ...NO_PERKS, waterWalk: true },
+    trait: 'No ability — just enormous HP and DEF, and it can cross water.'
   },
   briarbow: {
     id: 'briarbow', name: 'Briarbow', element: 'Wood', role: 'Ranger',
     hp: 78, atk: 22, def: 10, move: 3, range: 3, crit: 0.07, model: 'briarbow',
-    terrain: { waterWalk: false, lavaImmune: false, forestHeal: 8, lavaAttackBonus: 0, ignoresForestPenalty: false },
+    terrain: { ...NO_PERKS, forestHeal: 8 },
     trait: 'Shoots from 3 tiles away. Heals 8 HP when entering a forest.',
-    purpleMove: { name: 'Canopy Vault', kind: 'canopyVault', cost: PURPLE_MOVE_COST, desc: 'Jumps 2 tiles diagonally, over anything.' },
-    purpleMoveTiles: canopyVaultTiles
+    ability: { id: 'volley', name: 'Piercing Volley', kind: 'line', cost: 4, length: 5, mult: 1.25, desc: 'Fires down a straight line 5 tiles long and hits every enemy in it for 1.25× damage. No counter.' }
+  },
+  solarion: {
+    id: 'solarion', name: 'Solarion', element: 'Light', role: 'Rare · Siege Cannon', rare: true,
+    hp: 110, atk: 18, def: 16, move: 1, range: 1, crit: 0.03, model: 'solarion',
+    terrain: { ...NO_PERKS },
+    trait: 'Rare. Slow, but its Nova Cannon can wipe out a whole lane.',
+    ability: { id: 'nova', name: 'Nova Cannon', kind: 'line', cost: 6, charge: 2, power: 70, desc: 'Costs all 6 AP. Charges for 2 turns (can\'t move or attack, lane is shown), then blasts everything in that straight line to the edge — allies too.' }
   }
 };
 
@@ -177,18 +117,19 @@ export const NEW_MONSTERS = {
 for (const m of Object.values(NEW_MONSTERS)) Object.assign(m, m.terrain);
 
 export const NEW_MONSTER_IDS = Object.keys(NEW_MONSTERS);
-export const NEW_SPECIAL_KINDS = NEW_MONSTER_IDS.map((id) => NEW_MONSTERS[id].purpleMove.kind);
+export const NEW_SPECIAL_KINDS = NEW_MONSTER_IDS.filter((id) => NEW_MONSTERS[id].purpleMove).map((id) => NEW_MONSTERS[id].purpleMove.kind);
+export const RARE_MONSTERS = NEW_MONSTER_IDS.filter((id) => NEW_MONSTERS[id].rare);
 
 // Entries shaped like CONFIG.monsters in rules.js (purpleMove is mirrored as `special`).
 export const NEW_MONSTERS_CONFIG = Object.fromEntries(NEW_MONSTER_IDS.map((id) => {
   const { purpleMoveTiles, terrain, ...rest } = NEW_MONSTERS[id];
-  return [id, { ...rest, special: { ...rest.purpleMove } }];
+  return [id, rest.purpleMove ? { ...rest, special: { ...rest.purpleMove } } : rest];
 }));
 
 export function purpleMoveTilesFor(id, pos, ctx) {
   const m = NEW_MONSTERS[id];
   if (!m) throw new Error('unknown new monster: ' + id);
-  return m.purpleMoveTiles(pos, ctx);
+  return m.purpleMoveTiles ? m.purpleMoveTiles(pos, ctx) : [];
 }
 
 /* ------------------------------ 3D meshes ------------------------------ */
@@ -291,6 +232,19 @@ export function buildNewMonsterMesh(THREE, id, team = 'player') {
       add(K.torus(), K.mat(0x6b4a2b, 0.7, 0.05), [-0.3, 0.7, 0.1], [0.32, 0.32, 0.32], [0, Math.PI / 2, 0]).scale.z = 0.6;
       add(K.cyl(), accent, [-0.3, 0.7, 0.1], [0.008, 0.62, 0.008]);
       add(K.sphere(), accent, [0.13, 0.62, 0], [0.12, 0.2, 0.1]);
+      break;
+    }
+    case 'solarion': { // rare: armoured pedestal, blazing sun-core, forward cannon, orbiting rings
+      const core = K.mat(0xffc23a, 0.2, 0.2, 0xff8a00);
+      add(K.cyl(), dark, [0, 0.42, 0], [0.3, 0.3, 0.3]);
+      add(K.cyl(), gold, [0, 0.6, 0], [0.22, 0.08, 0.22]);
+      add(K.sphere(), core, [0, 0.92, 0], [0.27, 0.27, 0.27]);
+      add(K.cyl(), gold, [0, 0.92, 0.3], [0.08, 0.36, 0.08], [Math.PI / 2, 0, 0]);
+      add(K.torus(), accent, [0, 0.92, 0.48], [0.09, 0.09, 0.09]);
+      const ring1 = add(K.torus(), gold, [0, 0.92, 0], [0.42, 0.42, 0.42], [Math.PI / 2, 0, 0]);
+      const ring2 = add(K.torus(), primary, [0, 0.92, 0], [0.36, 0.36, 0.36], [0.6, 0, 0.5]);
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; add(K.cone(), gold, [Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3], [0.07, 0.2, 0.07]); }
+      anim.push({ o: ring1, kind: 'spin', speed: 1.4 }, { o: ring2, kind: 'spin', speed: -2.1 });
       break;
     }
   }

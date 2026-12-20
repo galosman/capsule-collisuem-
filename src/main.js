@@ -4,7 +4,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
-  ROSTER, TEAM_SIZE
+  ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt
 } from './rules.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -15,7 +15,7 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -40,7 +40,7 @@ function updateMusic() {
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
-const profile = createProfile(store);
+const profile = createProfile(store, { unlockAll: DEV });
 
 /* ------------------------------ renderer ------------------------------ */
 let renderer;
@@ -93,6 +93,7 @@ const tgtRing = mkRing(0.52, 0.64, 0xff4d6a);
 let state = createState({ map: 'classic', seed: 1 });
 let started = false, menuOpen = true, busy = false, runToken = 0;
 let sel = null, insp = null, target = null, ringId = null, ringColor = 0xffe08a;
+let aim = null, aimPick = null;   // ability targeting: unit id, and the tile picked (tap again to confirm)
 let undoStack = [], autoEnd = null, confirmEnd = null, confirmQuit = null;
 const views = new Map(), hitboxes = [];
 let board = null, overlays = new Map(), moveMap = new Map();
@@ -110,7 +111,7 @@ function tileTexture() {
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
-const OV_COLOR = { move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff };
+const OV_COLOR = { move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
 let tileTex = null;
 function buildOverlays() {
   overlayGroup.clear(); overlays = new Map();
@@ -125,8 +126,34 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' ? 0.95 : 0.6; }
+    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
   }
+}
+
+/* ------------------------------ status visuals ------------------------------ */
+// Shared bubble meshes: Fortify (steel blue), Aegis (gold), Nova charge (pulsing orange ring).
+const bubbleGeo = new THREE.SphereGeometry(0.62, 16, 12), chargeGeo = new THREE.TorusGeometry(0.55, 0.05, 6, 28);
+const glowMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
+const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 0.26), charge: glowMat(0xff8a2a, 0.9) };
+function syncStatus() {
+  for (const u of state.units) {
+    const v = views.get(u.id); if (!v) continue;
+    v.status = v.status || {};
+    for (const k of ['fortify', 'aegis', 'charge']) {
+      const on = u.alive && !!(u.status && u.status[k]);
+      if (on && !v.status[k]) {
+        const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
+        m.position.y = k === 'charge' ? 0.15 : 0.65; if (k === 'charge') m.rotation.x = Math.PI / 2; if (k === 'aegis') m.scale.setScalar(1.08);
+        m.userData.kind = k; v.root.add(m); v.status[k] = m;
+      } else if (!on && v.status[k]) { v.root.remove(v.status[k]); v.status[k] = null; }
+    }
+  }
+}
+// Lanes of charging Nova Cannons, shown to both players.
+function chargeLanes() {
+  const out = [];
+  for (const u of state.units) if (u.alive && u.status && u.status.charge) out.push({ u, lane: laneTiles(u, u.status.charge.dir), turns: u.status.charge.turns });
+  return out;
 }
 
 /* ------------------------------ unit views ------------------------------ */
@@ -150,7 +177,7 @@ function syncViews() {
   }
 }
 function buildWorld() {
-  boardHolder.clear(); unitGroup.clear(); views.clear(); hitboxes.length = 0;
+  boardHolder.clear(); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   board = buildBoard(state.board); boardHolder.add(board.group);
   buildOverlays();
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
@@ -240,7 +267,13 @@ function updateCard() {
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait;
-  const sk = $('cSkill'); sk.textContent = c.special ? '◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc : ''; sk.style.display = c.special ? '' : 'none';
+  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : '')].filter(Boolean);
+  if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
+  const lines = [];
+  if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
+  if (c.ability) lines.push('✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc);
+  if (!c.special && !c.ability && !c.isSymbol) lines.push('No ability — relies on raw stats.');
+  const sk = $('cSkill'); sk.textContent = lines.join('\n'); sk.style.display = lines.length ? '' : 'none'; sk.style.whiteSpace = 'pre-line';
   card.classList.remove('hidden');
   document.documentElement.style.setProperty('--cardH', (card.offsetHeight + 10) + 'px');
 }
@@ -249,7 +282,14 @@ function playerCanAct() { return started && !menuOpen && !busy && !state.winner 
 function refreshUI() {
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
-  if (act && s && s.alive) {
+  for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
+  if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; }
+  if (act && aim) {
+    const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
+    for (const t of tg) map.set(key(t.x, t.z), 'ability');
+    if (pick) for (const t of (pick.lane || [pick])) map.set(key(t.x, t.z), 'abilityPick');
+    if (abilityOf(s).id === 'regrowth') for (const a of livingUnits(state, s.team)) if (a !== s && chebyshev(a, s) === 1) map.set(key(a.x, a.z), 'abilityPick');
+  } else if (act && s && s.alive) {
     const sp = reachable(state, s).special;
     for (const m of movableTiles(state, s)) { map.set(key(m.x, m.z), sp.has(key(m.x, m.z)) ? 'special' : 'move'); moveMap.set(key(m.x, m.z), m); }
     if (state.ap >= CONFIG.attackCost) for (const t of attackTargets(state, s)) map.set(key(t.x, t.z), 'attack');
@@ -278,7 +318,17 @@ function refreshUI() {
     if (p.normal < t.hp && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
+  } else if (act && aim && s) {
+    prev.innerHTML = abilityPreview(s); prev.classList.remove('hidden'); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
+  const btnX = $('btnAbility'), ab = act && s && s.alive && s.team === 'player' ? abilityOf(s) : null;
+  if (ab) {
+    const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
+    btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim);
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : none ? ' (NO TARGET)' : '');
+    btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
+  } else btnX.classList.add('hidden');
+  syncStatus();
 
   // top bar
   const mine = state.turn === 'player';
@@ -300,7 +350,8 @@ function refreshUI() {
   else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Purple special move · Red attack';
+  else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap one of your blue capsules to select it';
   $('hint').textContent = h;
@@ -308,9 +359,61 @@ function refreshUI() {
 }
 
 /* ------------------------------ selection ------------------------------ */
-function select(id) { sel = id; insp = id; target = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
+function select(id) { sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
 function inspectEnemy(id) { sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
-function deselect() { if (sel || insp) sfx.deselect(); sel = insp = target = null; ringId = null; refreshUI(); }
+function deselect() { if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
+
+/* ------------------------------ abilities (player side) ------------------------------ */
+// What the picked target will do, for the preview pill above the dock.
+function abilityPreview(s) {
+  const ab = abilityOf(s), tg = abilityTargets(state, s);
+  const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
+  if (!pick) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — pick a gold tile';
+  const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= w.hp ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
+  if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
+  if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
+  if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
+  if (ab.id === 'eruption') {
+    const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
+    for (const f of livingUnits(state, opposing(s.team))) if (f !== t && chebyshev(f, t) === 1) list.push({ ...f, d: Math.max(1, Math.round(abilityDamage(state, s, f, ab.mult) * ab.splash)) });
+    return '<b>Eruption</b>: ' + dmgList(list.map((w) => ({ ...w, type: w.type }))) + ' · no counter';
+  }
+  const lane = pick.lane, hit = lane.map((p) => unitAt(state, p.x, p.z)).filter(Boolean);
+  if (ab.id === 'volley') { const f = hit.filter((w) => w.team !== s.team); return '<b>Volley</b>: ' + (f.length ? dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) : 'nobody') + ' · no counter'; }
+  const ff = hit.filter((w) => w.team === s.team).length;
+  return '<b>Nova Cannon</b>: fires in 2 turns down this lane' + (hit.length ? ' · now in it: ' + hit.length + (ff ? ' <span style="color:#ff6b81">(' + ff + ' yours!)</span>' : '') : '') + ' · uses all AP';
+}
+const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
+function startAim() {
+  const s = U(sel); if (!playerCanAct() || !s) return;
+  if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
+  const why = abilityBlocked(state, s), tg = abilityTargets(state, s);
+  if (why || !tg.length) { sfx.error(); return; }
+  aim = s.id; target = null;
+  aimPick = abilityOf(s).kind === 'self' ? { x: tg[0].x, z: tg[0].z } : null;
+  sfx.select(); refreshUI();
+}
+function aimTap(hit) {
+  const s = U(aim), tg = abilityTargets(state, s);
+  let x, z; if (hit.unitId) { const u = U(hit.unitId); x = u.x; z = u.z; } else { x = hit.x; z = hit.z; }
+  const t = tg.find((p) => p.x === x && p.z === z);
+  if (!t) return false;
+  if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && aimPick && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
+  aimPick = { x, z }; sfx.select(); refreshUI(); return true;
+}
+async function playerAbility(unitId, x, z) {
+  const u = U(unitId), tk = runToken;
+  const evs = performAbility(state, u, x, z);
+  if (!evs) { sfx.error(); return; }
+  undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
+  for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
+  focusGoal.set(0, 0, 0);
+  if (state.winner) { finishGame(); return; }
+  busy = false;
+  if (!U(sel) || !U(sel).alive) { sel = null; ringId = null; }
+  if (insp && U(insp) && !U(insp).alive) insp = sel;
+  refreshUI(); checkAutoEnd();
+}
 
 /* ------------------------------ animation of events ------------------------------ */
 const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
@@ -416,6 +519,87 @@ async function playAttack(ev) {
   await sleep(120);
 }
 
+// Damage / heal numbers and HP bars for one ability hit.
+async function abilityHitFx(h, color, big = false) {
+  const v = views.get(h.unitId); if (!v) return;
+  const p = world(h.at.x, h.at.z), mid = up(p, 0.8);
+  sfx[big ? 'crit' : 'hit']();
+  fx.burst(mid, color, { count: big ? 40 : 24, speed: big ? 3.6 : 2.6, size: big ? 0.3 : 0.22 }); fx.ring(p, color, { max: big ? 2.6 : 1.9 });
+  fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14);
+  fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big ? 1.3 : 1.0 });
+  if (h.shielded) fx.text('SHIELDED', up(p, -0.55), { color: '#ffd36b', size: 0.62, life: 1.1 });
+  setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true;
+}
+async function finishHits(hits, color) {
+  await sleep(260);
+  for (const h of hits) if (h.killed) await deathAnim(views.get(h.unitId), color);
+}
+function beam(from, to, color, width = 0.32) {
+  const len = from.distanceTo(to), m = new THREE.Mesh(new THREE.CylinderGeometry(width, width, len, 10, 1, true), glowMat(color, 0.9));
+  m.position.copy(from).lerp(to, 0.5); m.lookAt(to); m.rotateX(Math.PI / 2); scene.add(m);
+  const core = new THREE.Mesh(m.geometry, glowMat(0xffffff, 0.9)); core.scale.set(0.4, 1, 0.4); m.add(core);
+  return tween(650, (k) => { const w = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; m.scale.set(Math.max(0.01, w), 1, Math.max(0.01, w)); }).then(() => { scene.remove(m); m.geometry.dispose(); });
+}
+async function playAbility(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  const color = elemColor(u.type), p = world(u.x, u.z), side = u.team === 'player' ? 'p' : 'e';
+  ringId = u.id; ringColor = 0xffc23a;
+  fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
+  if (ev.id === 'fortify') {
+    sfx.windup(); fx.ring(p, 0x8fb8ff, { max: 2.2, life: 0.6 }); fx.burst(up(p, 0.7), 0x8fb8ff, { count: 20, speed: 1.6 });
+    syncStatus(); await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));
+    logLine('<b>' + nm(u) + '</b> fortifies (+60% DEF).', side);
+  } else if (ev.id === 'regrowth') {
+    sfx.heal(); fx.ring(p, 0x8df0a7, { max: 3.0, life: 0.8 });
+    for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
+    await sleep(450);
+    logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
+  } else if (ev.id === 'aegis') {
+    const t = U(ev.targetId), q = world(t.x, t.z);
+    sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
+    sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
+    logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side);
+  } else if (ev.id === 'eruption') {
+    const q = world(ev.at.x, ev.at.z);
+    await faceTo(v, p, q, 140); sfx.windup();
+    await tween(160, (k) => v.body.scale.set(1 + 0.15 * k, 1 - 0.2 * k, 1 + 0.15 * k));
+    sfx.shoot(); fx.flash(up(p, 1.0), 0xff7a1a, { size: 2.2 }); v.body.scale.set(1, 1, 1);
+    await fx.projectile(up(p, 1.1), up(q, 0.7), 0xff6a20, 420);
+    fx.ring(q, 0xff6a20, { max: 3.4, life: 0.7 }); fx.burst(up(q, 0.4), 0xffb347, { count: 50, speed: 4, size: 0.3 });
+    for (const [i, h] of ev.hits.entries()) await abilityHitFx(h, 0xff6a20, i === 0);
+    await finishHits(ev.hits, 0xff6a20);
+    logLine('<b>' + nm(u) + '</b> erupts: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', side);
+  } else if (ev.id === 'volley') {
+    const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
+    await faceTo(v, p, end, 140);
+    for (let i = 0; i < 3; i++) { sfx.shoot(); fx.projectile(up(p, 0.9), up(end, 0.7), color, 300 + i * 60); await sleep(70); }
+    await sleep(240);
+    for (const h of ev.hits) await abilityHitFx(h, color);
+    await finishHits(ev.hits, color);
+    logLine('<b>' + nm(u) + '</b> fires a Piercing Volley' + (ev.hits.length ? ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') : '') + '.', side);
+  } else if (ev.id === 'nova' && ev.phase === 'charge') {
+    const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
+    await faceTo(v, p, end, 200); sfx.windup();
+    fx.ring(p, 0xffb347, { max: 2.6, life: 0.9 }); fx.burst(up(p, 0.9), 0xffd36b, { count: 30, speed: 1.2, gravity: -0.6 });
+    syncStatus(); refreshUI(); await sleep(500);
+    logLine('<b>' + nm(u) + '</b> starts charging the <b>Nova Cannon</b>! It fires in 2 turns — get out of the red lane.', side);
+  } else if (ev.id === 'nova') {
+    const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
+    focusGoal.set((u.x + ev.lane[ev.lane.length - 1].x) * 0.1 - 0.7, 0, (u.z + ev.lane[ev.lane.length - 1].z) * 0.1 - 0.7);
+    await faceTo(v, p, end, 200); sfx.windup();
+    await tween(500, (k) => v.body.scale.setScalar(1 + 0.25 * k));
+    syncStatus(); refreshUI();
+    sfx.crit(); fx.flash(up(p, 0.9), 0xffffff, { size: 4 }); fx.kick(0.5);
+    const b = beam(up(p, 0.9), up(end, 0.6), 0xffb347, 0.38);
+    v.body.scale.set(1, 1, 1);
+    for (const t of ev.lane) fx.burst(up(world(t.x, t.z), 0.3), 0xffc23a, { count: 10, speed: 2, life: 0.5 });
+    for (const h of ev.hits) await abilityHitFx(h, 0xffb347, true);
+    await b; await finishHits(ev.hits, 0xffb347);
+    logLine('<b>' + nm(u) + '</b> fires the NOVA CANNON' + (ev.hits.length ? ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') : ' — nobody was in the lane') + '.', side);
+  }
+  await sleep(120);
+}
+
 async function playLava(ev) {
   const v = views.get(ev.unitId); if (!v) return;
   const p = world(U(ev.unitId).x, U(ev.unitId).z);
@@ -443,6 +627,7 @@ async function beginTurn(events, tk) {
   for (const ev of events) {
     if (tk !== runToken) return;
     if (ev.type === 'lava') await playLava(ev);
+    else if (ev.type === 'ability') await playAbility(ev);
   }
   if (tk !== runToken) return;
   if (state.winner) { finishGame(); return; }
@@ -478,6 +663,12 @@ async function runEnemyTurn(tk) {
       ringId = u.id; ringColor = 0xff5a72; focusGoal.set(u.x * 0.2 - 0.7, 0, u.z * 0.2 - 0.7);
       refreshUI(); await animateMove(ev);
       logLine('<b>' + nm(u) + '</b> advances.', 'e');
+    } else if (a.type === 'ability') {
+      const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
+      if (!evs) break;
+      focusGoal.set((u.x + a.x) * 0.1 - 0.7, 0, (u.z + a.z) * 0.1 - 0.7);
+      refreshUI();
+      for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
     } else if (a.type === 'attack') {
       const at = U(a.attackerId), df = U(a.defenderId);
       const evs = performAttack(state, at, df, Math.random);
@@ -558,7 +749,7 @@ function finishGame() {
       if (stage) {
         const last = nxt === null;
         $('resultTitle').textContent = last ? 'LADDER CHAMPION' : 'STAGE CLEARED';
-        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
+        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' + (firstClear ? ' ☀ RARE MONSTER UNLOCKED: Solarion — add it in Edit Team!' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
         $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
@@ -608,7 +799,7 @@ async function playerAttack(attackerId, defenderId) {
 
 function undo() {
   if (!playerCanAct() || !undoStack.length) return;
-  state = undoStack.pop(); sfx.undo(); cancelAuto(); target = null;
+  state = undoStack.pop(); sfx.undo(); cancelAuto(); target = null; aim = aimPick = null;
   syncViews();
   if (sel && !(U(sel) && U(sel).alive)) sel = null;
   refreshUI();
@@ -640,6 +831,10 @@ function pick(cx, cy) {
 function onTap(cx, cy) {
   if (!playerCanAct()) return;
   const hit = pick(cx, cy);
+  if (aim) {
+    if (hit && aimTap(hit)) return;
+    aim = aimPick = null; sfx.deselect(); refreshUI(); return;   // tapping elsewhere cancels the ability
+  }
   if (!hit) { deselect(); return; }
   const s = U(sel);
   if (hit.unitId) {
@@ -688,6 +883,7 @@ $('btnEnd').addEventListener('click', () => {
   endPlayerTurn();
 });
 $('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
+$('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); userMoved = false; fitCamera(true); });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
@@ -774,17 +970,22 @@ const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null;
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
-function paintTeamSummary() { $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">10 monsters available · tap Edit Team to see stats</span>'; }
+function paintTeamSummary() {
+  const n = ROSTER.filter((t) => profile.isUnlocked(t)).length, locked = ROSTER.length - n;
+  $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · 1 rare locked' : '') + ' · tap Edit Team to see stats</span>';
+}
 function monsterTile(type, on) {
-  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color);
-  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : ''); t.style.setProperty('--rc', col);
+  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
+  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.round(100 * c[k] / STAT_MAX[k]) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
   t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
-    (c.special ? '<div class="sp">◆ ' + c.special.name + ' (2 AP): ' + c.special.desc + '</div>' : '') + '</div>' +
-    '<span class="badge">' + (on ? 'IN' : 'ADD') + '</span>';
+    (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc + '</div>' : '') +
+    (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + c.special.desc + '</div>' : '') +
+    (!c.ability && !c.special ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
+    '<span class="badge">' + (locked ? '🔒' : on ? 'IN' : 'ADD') + '</span>';
   return t;
 }
 function paintTeam() {
@@ -801,6 +1002,7 @@ function paintTeam() {
   for (const type of ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     t.addEventListener('click', () => {
+      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = 'Rare monster — beat all 5 Coliseum Ladder stages to unlock ' + CONFIG.monsters[type].name + '.'; return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
       else if (teamDraft.length < TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
       else { sfx.error(); $('teamInfo').textContent = 'Team is full — tap a fighter above to bench it first.'; return; }
@@ -914,6 +1116,10 @@ const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta()); T += dt;
+  for (const v of views.values()) if (v.status) {
+    if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }
+    if (v.status.aegis) v.status.aegis.rotation.y += dt * 0.8;
+  }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
@@ -932,7 +1138,10 @@ function frame() {
     }
   }
   const pulse = 0.5 + 0.5 * Math.sin(T * 5);
-  for (const m of overlays.values()) if (m.visible) m.material.opacity = 0.42 + pulse * 0.28;
+  for (const m of overlays.values()) if (m.visible) {
+    const md = m.userData.mode;
+    m.material.opacity = md === 'charge' ? 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(T * 8)) : md === 'abilityPick' ? 0.8 + pulse * 0.2 : 0.42 + pulse * 0.28;
+  }
   const follow = (ring, id, y) => {
     const v = id && views.get(id), u = id && U(id);
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); ring.scale.setScalar(1 + pulse * 0.1); } else ring.visible = false;
@@ -957,6 +1166,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; },
+  get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);

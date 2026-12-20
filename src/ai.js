@@ -1,11 +1,12 @@
 // Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
 // planAction() looks at the current state and returns ONE next action for `team`:
-//   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'end'}
+//   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} | {type:'end'}
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import {
   CONFIG, SIZE, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
-  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds
+  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds,
+  abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById
 } from './rules.js';
 
 export const DIFFICULTY = {
@@ -140,6 +141,60 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   return v;
 }
 
+// Value of dealing `dmg` to `target` with an ability (no crit, no counter).
+function hitValue(state, target, dmg) {
+  const tc = cfgOf(target), kill = dmg >= target.hp;
+  let s = Math.min(dmg, target.hp) * 0.3;
+  if (kill) s += 10 + tc.hp / 25;
+  if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);
+  if (!tc.isSymbol && kill && monstersLeft(state, target.team) === 1) s += 500;
+  return s;
+}
+
+// Ability candidates for one unit: [{score, action}].
+function abilityOptions(state, ctx, prof, u) {
+  const targets = abilityTargets(state, u);
+  if (!targets.length) return [];
+  const ab = abilityOf(u), out = [];
+  const act = (t) => ({ type: 'ability', unitId: u.id, x: t.x, z: t.z });
+  if (ab.id === 'fortify') {
+    // Worth it when it is about to soak hits and has nothing better to do than hold.
+    const danger = dangerAt(state, ctx, u, u.x, u.z) * prof.danger;
+    const canHit = attackTargets(state, u).length > 0 && state.ap - ab.cost >= CONFIG.attackCost;
+    out.push({ score: danger * 0.12 - 1.5 - (canHit ? 0 : 0.5), action: act(targets[0]) });
+  } else if (ab.id === 'regrowth') {
+    let v = 0;
+    for (const a of livingUnits(state, u.team)) if (a !== u && chebyshev(a, u) === 1) v += Math.min(ab.heal, a.maxHp - a.hp) * (cfgOf(a).isSymbol ? 0.5 : 0.32);
+    out.push({ score: v, action: act(targets[0]) });
+  } else if (ab.id === 'aegis') {
+    for (const t of targets) {
+      const a = unitById(state, t.unitId);
+      out.push({ score: dangerAt(state, ctx, a, a.x, a.z) * prof.danger * 0.15 * (cfgOf(a).isSymbol ? 1.5 : 1) - 0.5, action: act(t) });
+    }
+  } else if (ab.id === 'eruption') {
+    for (const t of targets) {
+      const main = unitById(state, t.unitId);
+      let v = hitValue(state, main, abilityDamage(state, u, main, ab.mult));
+      for (const f of ctx.foes) if (f !== main && chebyshev(f, main) === 1) v += hitValue(state, f, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash));
+      out.push({ score: v - 3, action: act(t) });   // 4 AP: must beat roughly two normal attacks
+    }
+  } else if (ab.kind === 'line') {
+    const seen = new Set();
+    for (const t of targets) {
+      const k = t.dir.join(); if (seen.has(k)) continue; seen.add(k);
+      let v = 0;
+      for (const p of t.lane) {
+        const w = unitAt(state, p.x, p.z); if (!w) continue;
+        if (ab.id === 'volley') { if (w.team !== u.team) v += hitValue(state, w, abilityDamage(state, u, w, ab.mult)); }
+        else if (w.team !== u.team) v += hitValue(state, w, novaDamage(u, w)) * 0.5;   // they get 2 turns to dodge
+        else v -= novaDamage(u, w) * (cfgOf(w).isSymbol ? 3 : 0.6);                  // friendly fire
+      }
+      out.push({ score: v - (ab.id === 'volley' ? 2 : 6), action: act(t.lane[0]) });
+    }
+  }
+  return out;
+}
+
 // All sensible actions for `team` right now, best first (scores include the profile's noise).
 function candidates(state, team, prof, rng) {
   const ctx = buildContext(state, team, prof);
@@ -151,6 +206,7 @@ function candidates(state, team, prof, rng) {
     if (state.ap >= CONFIG.attackCost) {
       for (const t of attackTargets(state, u)) consider(attackScore(state, ctx, prof, u, u, t), { type: 'attack', attackerId: u.id, defenderId: t.id });
     }
+    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score, o.action);
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     for (const m of movableTiles(state, u)) {

@@ -30,7 +30,7 @@ export const STAGES = [
     map: mirror(['...L....', '.LL.....', '..LL.LL.', 'F..LL..F']), ai: 'hard',
     style: { flameDragon: { atk: 1.3, aggression: 1.5, lava: 3, danger: 0.4 }, shadowFiend: { aggression: 1.1 }, ironKnight: { aggression: 1.05 }, seaSerpent: { aggression: 1.05 }, forestGolem: { aggression: 1.05 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'emberCore', level: 1 }, { id: 'sharpened', level: 1 }, { id: 'keenEye', level: 1 }],
+    cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }, { id: 'keenEye', level: 1 }],
     reward: { boost: { uncommon: 1.6, rare: 2.2 }, bonusLevelChance: 0.3, guaranteeUncommon: true }
   },
   {
@@ -50,7 +50,7 @@ export const STAGES = [
     map: mirror(['..L~....', '.F..~...', '~.FL..L.', 'L..~.F.~']), ai: 'hard',
     style: { flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, ironKnight: { aggression: 1.1 }, seaSerpent: { aggression: 1.1 }, forestGolem: { aggression: 1.0 } },
     enemyAP: 7, symbolHp: 1.5,
-    cards: [{ id: 'vitality', level: 3 }, { id: 'sharpened', level: 1 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
+    cards: [{ id: 'vitality', level: 3 }, { id: 'sharpened', level: 3 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
     reward: { boost: { uncommon: 2.5, rare: 4 }, bonusLevelChance: 0.6, guaranteeUncommon: true }
   }
 ];

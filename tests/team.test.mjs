@@ -11,10 +11,9 @@ const NEW = ['valkyrie', 'wraith', 'pyroclast', 'tidewarden', 'briarbow'];
 const flat = (teams) => { const s = createState({ teams }); s.board = s.board.map((r) => r.map(() => 'Plains')); return s; };
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('roster has the 5 originals and the 5 new capsules', () => {
-  assert.deepEqual(ROSTER, [...ORIGINAL_TEAM, ...NEW]);
+test('roster has the 5 originals, the 5 newer capsules and rare Solarion', () => {
+  assert.deepEqual(ROSTER, [...ORIGINAL_TEAM, ...NEW, 'solarion']);
   assert.equal(TEAM_SIZE, 5);
-  for (const t of NEW) assert.equal(CONFIG.monsters[t].special.cost, 2);
 });
 
 test('createState uses the chosen team and falls back to the originals', () => {
@@ -31,16 +30,30 @@ test('createState uses the chosen team and falls back to the originals', () => {
   assert.deepEqual(createState().units.map((u) => u.id), createState({ teams: null }).units.map((u) => u.id));
 });
 
-test('new purple moves work through performMove for 2 AP', () => {
+test('Wraith Phase Step works through performMove for 2 AP', () => {
   const s = flat({ player: NEW });
   const wraith = unitById(s, 'player-wraith'), tide = unitById(s, 'player-tidewarden');
   wraith.x = 4; wraith.z = 4; tide.x = 4; tide.z = 3;
-  const sp = specialMoves(s, wraith);
-  assert.deepEqual(sp.map((m) => [m.x, m.z]), [[4, 2]], 'only phases through the adjacent Tidewarden');
+  assert.deepEqual(specialMoves(s, wraith).map((m) => [m.x, m.z]), [[4, 2]]);
   const ev = performMove(s, wraith, 4, 2);
-  assert.equal(ev.cost, 2); assert.equal(ev.skill, 'Shadow Step'); assert.equal(s.ap, 4);
-  const valk = unitById(s, 'player-valkyrie'); valk.x = 0; valk.z = 5;
-  assert.ok(specialMoves(s, valk).some((m) => m.x === 0 && m.z === 2 && m.style === 'fly'));
+  assert.equal(ev.cost, 2); assert.equal(ev.skill, 'Phase Step'); assert.equal(s.ap, 4);
+  assert.equal(specialMoves(s, unitById(s, 'player-valkyrie')).length, 0, 'Valkyrie has no dash any more');
+});
+
+test('Solarion is locked until the ladder is cleared (dev mode unlocks it)', () => {
+  const store = memStore();
+  const p = createProfile(store);
+  const withSol = ['solarion', ...ORIGINAL_TEAM.slice(0, 4)];
+  assert.ok(!p.isUnlocked('solarion'));
+  assert.ok(!p.setTeam(withSol));
+  for (let i = 0; i < 5; i++) p.clearStage(i);
+  assert.ok(p.isUnlocked('solarion'));
+  assert.ok(p.setTeam(withSol));
+  assert.deepEqual(createProfile(store).team, withSol);
+  // a locked Solarion in a hand-edited save is dropped
+  store.setItem('capsule.profile.v1', JSON.stringify({ team: withSol }));
+  assert.ok(!createProfile(store).team.includes('solarion'));
+  assert.ok(createProfile(memStore(), { unlockAll: true }).setTeam(withSol));
 });
 
 test('Pyroclast is lava-proof and gets +2 attacking from lava; Tidewarden swims', () => {

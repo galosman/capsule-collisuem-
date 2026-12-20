@@ -14,7 +14,7 @@ export const CARDS = {
   venomEdge:   { name: 'Venom Edge',    icon: '☠', rarity: 'uncommon', max: 3, target: 'shadowFiend', text: (l) => `Shadow Fiend +${7 * l}% crit, +${2 * l} ATK`, mod: (l) => ({ crit: 0.07 * l, atk: 2 * l }) },
   thornBark:   { name: 'Thorn Bark',    icon: '🌿', rarity: 'uncommon', max: 3, target: 'forestGolem', text: (l) => `Forest Golem +${3 * l} ATK, forest heal +${4 * l}`, mod: (l) => ({ atk: 3 * l, forestHeal: 4 * l }) },
   swiftWings:  { name: 'Swift Wings',   icon: '🪽', rarity: 'rare',     max: 1, target: 'all',         text: () => 'All units walk 1 tile further',             mod: () => ({ move: 1 }) },
-  windrunner:  { name: 'Windrunner',    icon: '💨', rarity: 'rare',     max: 1, target: 'all',         text: () => 'Special moves cost 1 AP instead of 2',      mod: () => ({ specialCost: 1 }) }
+  windrunner:  { name: 'Windrunner',    icon: '💨', rarity: 'rare',     max: 1, target: 'all',         text: () => 'Dashes cost 1 AP, abilities 1 AP less (not Nova)', mod: () => ({ specialCost: 1 }) }
 };
 
 export const CARD_IDS = Object.keys(CARDS);

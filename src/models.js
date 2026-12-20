@@ -47,7 +47,7 @@ export function createModel(type, team) {
     // Newer capsules: shared low-poly parts from newMonstersData.js (it brings its own base sphere).
     const built = buildNewMonsterMesh(THREE, type, team), inner = built.children[0];
     for (const o of [...inner.children]) body.add(o);
-    for (const a of built.userData.anim) if (a.kind === 'flap') spin.push({ o: a.o, kind: 'flap', s: a.s });
+    for (const a of built.userData.anim) if (a.kind === 'flap') spin.push({ o: a.o, kind: 'flap', s: a.s }); else if (a.kind === 'spin') spin.push({ o: a.o, kind: 'spin', speed: a.speed });
   } else sphere(0.24, dark, 0, 0.25, 0, 1.15, 0.8, 1);
   switch (type) {
     case 'flameDragon':
