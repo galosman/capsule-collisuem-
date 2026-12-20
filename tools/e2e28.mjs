@@ -20,7 +20,7 @@ ok((await page.textContent('#pfMenuName')) === 'Challenger' && (await page.textC
 // Player profile
 await page.tap('#btnProfile'); await page.waitForTimeout(300);
 ok(await ovOpen() && (await body()).includes('FAVORITE MONSTER'), 'profile opens');
-ok(await ev(() => document.querySelectorAll('#pfBody .pfGrid button').length) === 11, '10 unlocked monsters + default picture');
+ok(await ev(() => document.querySelectorAll('#pfBody .pfGrid button').length) === 12, '11 unlocked monsters + default picture');
 await page.fill('#pfNameIn', 'Justin'); await page.tap('#pfBody .pfGrid button[data-a=valkyrie]'); await page.waitForTimeout(300);
 ok((await body()).includes('JUSTIN'), 'name saved when picking a picture');
 ok(await ev(() => document.querySelector('#pfBody .pfGrid button.on').dataset.a) === 'valkyrie', 'picture selected');
