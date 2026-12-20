@@ -445,3 +445,19 @@ test('flyers cross water, trees, crates and gaps but never land on them; tall pi
   assert.ok(r.dist.has(key(6, 3)) && !r.dist.has(key(5, 3)), 'Valkyrie flies too');
   assert.ok(!CONFIG.monsters.seaSerpent.flying && !CONFIG.monsters.wraith.flying);
 });
+
+test('Iron Knight: heavy armor, moves once and attacks once per turn', () => {
+  const s = flat();
+  for (const u of s.units) if (!['player-ironKnight', 'enemy-seaSerpent', 'enemy-shadowFiend', 'player-symbol', 'enemy-symbol'].includes(u.id)) u.alive = false;
+  const k = place(s, 'player-ironKnight', 3, 3);
+  const a = place(s, 'enemy-seaSerpent', 3, 1), b = place(s, 'enemy-shadowFiend', 4, 1);
+  s.turn = 'player'; s.ap = 6;
+  assert.ok(performMove(s, k, 3, 2));
+  assert.equal(performMove(s, k, 2, 2), null, 'second move refused');
+  assert.ok(performAttack(s, k, a, () => 0.99));
+  assert.equal(performAttack(s, k, b, () => 0.99), null, 'second attack refused');
+  assert.equal(attackTargets(s, k).length, 0);
+  endTurn(s); endTurn(s);
+  assert.ok(attackTargets(s, k).length > 0 || performMove(s, k, 3, 3), 'fresh turn: can act again');
+  const f = unitById(s, 'player-flameDragon'); assert.ok(!CONFIG.monsters.flameDragon.oneMove, 'others unchanged');
+});

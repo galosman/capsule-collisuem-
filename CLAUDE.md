@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.17.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.18.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -62,6 +62,7 @@ Current version: **2.17.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Wild battles: walking within `RANGE.aggro` or ENGAGE -> `startWild(enc)` in main.js (`wildEnc`, `match.mode = 'wild'`): Ashford arena, enemy = enc.team + enc.cards, no enemy commander (wild Symbol = capsule nest), player commander as usual, music stage3. Result screen: ENCOUNTER CLEARED (+gold, first win only via `ex.battleResult`) / DRIVEN BACK, normal card reward, `BACK TO ASHFORD` -> `backToHub()` -> same spot (an encounter you stand next to on return does not re-aggro until you step away). Quit Fight in a wild battle also returns to the hub. Sims (AI stand-in, original 5 + starter deck): Ember Pack 80%, Canal Brood 65%, Rogue Enforcer 57% (`/tmp`-style sim: createState({arena:'ashford', teams:{enemy: enc.team}, cards:{enemy: enc.cards}, commanders:{player}})).
   - Adding a zone: new ZONES entry + spawn/entities, a look in explore.js (`ASH` palette / `buildCity` assume Ashford for now), unlock its exit. Music theme `explore` (Ashford Streets) in music.js.
   - Tests: `tests/explore.test.mjs` (grid, reachability, collision, paths, save, trader), `tools/e2e-explore.mjs W H tag` (set `URL=https://galosman.github.io/capsule-collisuem-/` to run against the live site).
+- Knight retune v2.18 (Justin: "the knight movement is way too good"; his idea: "one movement one attack" like the original game): per-monster action limits `cfg.oneMove` / `cfg.oneAttack` (rules.js `movedOut` / `attackedOut`, stamps `u.movedAt` / `u.attackedAt` = turnStamp; Last March free actions still work). Only the Iron Knight has them; it keeps 8-direction march at 1 AP per tile. UI hint says "already moved / attacked". Sims: newer 5 vs originals 52% (was 32% in v2.14, 55% before), monster-sim Knight 45.3% (lowest now), Dragon 57%; ladder 52/53/40/55/55%. Tried and rejected: diagonal costs 2 (46%), hop + diagonal (44%), stat trims (barely move it).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

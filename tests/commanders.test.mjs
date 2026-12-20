@@ -75,11 +75,11 @@ test('Seraphina: monsters heal 12 at the start of her turn (not the Commander, n
 });
 
 test('Orphan Man: allies gain +2 ATK per fallen monster, capped at +4', () => {
-  const s = arena({ player: 'orphan' }, { 'player-flameDragon': [3, 3], 'player-ironKnight': [4, 4], 'player-seaSerpent': [5, 5], 'player-shadowFiend': [6, 6], 'enemy-ironKnight': [3, 2] });
+  const s = arena({ player: 'orphan' }, { 'player-flameDragon': [3, 3], 'player-ironKnight': [4, 4], 'player-seaSerpent': [5, 5], 'player-shadowFiend': [6, 6], 'enemy-seaSerpent': [3, 2] });
   const fiend = U(s, 'player-shadowFiend'), base = cfgOf(fiend).atk;
   s.turn = 'enemy'; s.ap = 99;
   for (const id of ['player-flameDragon', 'player-ironKnight', 'player-seaSerpent']) {
-    const v = U(s, id); v.hp = 1; v.x = 3; v.z = 3; const e = U(s, 'enemy-ironKnight');
+    const v = U(s, id); v.hp = 1; v.x = 3; v.z = 3; const e = U(s, 'enemy-seaSerpent');
     assert.ok(performAttack(s, e, v, () => 0.99));
     assert.equal(v.alive, false);
   }

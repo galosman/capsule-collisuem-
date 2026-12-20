@@ -41,7 +41,7 @@ export const CONFIG = {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
     flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls. +20% ATK on lava, immune to lava.' },
-    ironKnight: { movement: 'march', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage).', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
+    ironKnight: { movement: 'march', oneMove: true, oneAttack: true, name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage). Heavy armor: moves once and attacks once per turn.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
     forestGolem: { movement: 'hop', name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one. Root Breaker: ignores half the DEF of Water monsters.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
@@ -595,8 +595,12 @@ export function pathTo(prev, from, x, z) {
 
 // Tiles the unit may move to right now (respects the AP pool).
 export const isRooted = (u) => !!(u.status && u.status.fortify);   // a charging Solarion may still move (double AP)
+// v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
+// = that monster may move / attack only once per turn (a Last March free action still works).
+export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
+export const attackedOut = (s, u) => !!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s) && !(u.free && u.free.attack);
 export function movableTiles(state, unit) {
-  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit)) return [];
+  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || movedOut(state, unit)) return [];
   const r = reachable(state, unit);
   const out = [];
   const budget = unit.free && unit.free.move ? Infinity : state.ap;   // Last March: one free move
@@ -613,7 +617,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
-  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge)) return [];
+  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || attackedOut(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
@@ -729,6 +733,7 @@ function guardLabel(d, parry) {
 export function performAttack(state, attacker, defender, rng = Math.random, timing = {}) {
   useBoard(state);
   if (!canAttack(state, attacker, defender)) return null;
+  attacker.attackedAt = turnStamp(state);
   if (attacker.free && attacker.free.attack) attacker.free.attack = false;   // Last March
   else state.ap -= CONFIG.attackCost;
   const dc0 = cfgOf(defender);
@@ -759,7 +764,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
 
 export function performMove(state, unit, x, z) {
   useBoard(state);
-  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit)) return null;
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || movedOut(state, unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   const freeMove = !!(unit.free && unit.free.move);
@@ -768,7 +773,7 @@ export function performMove(state, unit, x, z) {
   const path = sp ? sp.path : r.paths.get(key(x, z));
   const from = { x: unit.x, z: unit.z };
   if (freeMove) unit.free.move = false; else state.ap -= cost;
-  unit.x = x; unit.z = z;
+  unit.x = x; unit.z = z; unit.movedAt = turnStamp(state);
   let heal = 0;
   const c = cfgOf(unit);
   if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
