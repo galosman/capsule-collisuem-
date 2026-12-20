@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.28.0">
+<meta name="game-version" content="2.29.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -176,6 +176,40 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 .tslot.full{border-style:solid;border-color:var(--rc)}
 .tslot img{width:100%;height:100%;object-fit:cover}
 .tslot.wide{grid-column:span 2;aspect-ratio:auto}
+#team .sheet{padding:0 18px 18px}
+#team .thead{position:sticky;top:0;z-index:2;margin:0 -18px;padding:10px 18px 8px;background:#0b1628;border-bottom:1px solid #1d3352;box-shadow:0 8px 14px #04070d99}
+#team .tbar{display:flex;align-items:center;gap:10px}
+#team .tback{flex:none;width:44px;height:44px;border-radius:12px;font-size:30px;line-height:1;padding:0 0 4px;font-weight:900}
+#team .ttl{flex:1;text-align:left}#team .ttl .logo{font-size:24px;line-height:1.05}#team .ttl .logo-kicker{font-size:9px}
+#team .tdbl{flex:none;font-size:9px;letter-spacing:.08em;color:#58708f;text-align:right;line-height:1.3;text-transform:uppercase}
+#team #teamInfo{text-align:center;margin:4px 0 6px;min-height:1.2em}
+#team .tfind{display:flex;gap:6px}
+#teamSearch{flex:1;min-width:0;font-size:16px;padding:8px 12px;border-radius:12px;border:1px solid #2a4a6d;background:#07101e;color:#e8f1ff;outline:none;-webkit-appearance:none;appearance:none}
+#teamSearch:focus{border-color:#5aa9ff}
+#team .tview{flex:none;font-size:11px;font-weight:900;letter-spacing:.08em;padding:0 12px;border-radius:12px}
+#team .tchips{display:flex;gap:6px;overflow-x:auto;padding:7px 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#team .tchips::-webkit-scrollbar{display:none}
+#team .tchip{flex:none;font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:6px 10px;border-radius:999px;border:1px solid var(--cc,#2a4a6d);background:#07101e;color:var(--cc,#c6d5e9);white-space:nowrap}
+#team .tchip.on{background:var(--cc,#5aa9ff);color:#07101e}
+#team .tnone{color:#8fa7c5;font-size:13px;padding:18px 0}
+#teamRoster.compact .mtile .ds,#teamRoster.compact .mtile .mv,#teamRoster.compact .mtile .stats,#teamRoster.compact .mtile .ab,#teamRoster.compact .mtile .sp,#teamRoster.compact .mtile .na{display:none}
+#teamRoster.compact .mtile{align-items:center;padding-top:6px;padding-bottom:6px}
+#teamRoster.compact .mtile .pic{width:46px;height:46px}
+#teamRoster.compact .mtile .cl{display:block}
+.mtile .cl{display:none;font-size:11px;color:#9fb4cf;margin-top:2px}
+@media (max-height:520px) and (orientation:landscape){
+  #team .sheet{width:min(680px,100%)}
+  #team .thead{display:grid;grid-template-columns:40px auto 1fr auto;grid-template-areas:"back ttl info slots" "find find view chips";gap:6px 10px;align-items:center;padding:6px 18px 6px}
+  #team .tbar,#team .tfind{display:contents}
+  #team .tback{grid-area:back;width:40px;height:40px;font-size:26px}
+  #team .ttl{grid-area:ttl}#team .ttl .logo-kicker{display:none}#team .ttl .logo{font-size:18px}
+  #team .tdbl{display:none}
+  #team #teamInfo{grid-area:info;margin:0;font-size:11px;text-align:left;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #team #teamSlots{grid-area:slots;grid-template-columns:repeat(5,40px);margin:0}
+  #teamSearch{grid-area:find;padding:6px 10px}
+  #team .tview{grid-area:view;height:34px}
+  #team .tchips{grid-area:chips;padding:0;min-width:0}
+}
 #teamSum{font-size:12px;color:#c6d5e9;margin:0 2px 8px;text-align:left;line-height:1.5}
 .sub{font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fa7c5;text-align:left;margin:14px 2px 0}
 .note2{font-size:11.5px;color:#8ea3c0;margin:6px 2px 0;text-align:left}
@@ -315,7 +349,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
     <div class="group"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.28.0</div>
+    <div id="ver">VERSION 2.29.0</div>
   </div>
 </div>
 
@@ -335,13 +369,16 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 
 <div id="team" class="overlay hidden">
   <div class="sheet panel">
-    <div class="logo-kicker">CHOOSE 5 FIGHTERS</div>
-    <div class="logo" style="font-size:28px">YOUR TEAM</div>
-    <p class="note2" id="teamInfo" style="text-align:center"></p>
-    <div class="sub">IN BATTLE — TAP TO BENCH</div>
-    <div id="teamSlots" class="tslots"></div>
+    <div class="thead">
+      <div class="tbar"><button id="btnTeamBack" class="tback" aria-label="Back to menu">‹</button><div class="ttl"><div class="logo-kicker">CHOOSE 5 FIGHTERS</div><div class="logo">YOUR TEAM</div></div><span class="tdbl">double tap<br>to exit</span></div>
+      <div id="teamSlots" class="tslots"></div>
+      <p class="note2" id="teamInfo"></p>
+      <div class="tfind"><input id="teamSearch" type="search" placeholder="Search monsters, abilities…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnTeamView" class="tview">DETAILS</button></div>
+      <div id="teamChips" class="tchips"></div>
+    </div>
     <div class="sub">ALL MONSTERS — TAP TO ADD OR REMOVE</div>
     <div id="teamRoster" class="clist"></div>
+    <div id="teamNone" class="tnone hidden">No monsters match.</div>
     <div class="stack"><button id="btnTeamDone" class="primary">DONE</button></div>
   </div>
 </div>

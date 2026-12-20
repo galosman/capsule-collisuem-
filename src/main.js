@@ -28,7 +28,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.28.0';
+const VERSION = '2.29.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1586,6 +1586,7 @@ function monsterTile(type, on) {
   const perks = [c.human && 'human · no element', c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
   t.innerHTML = '<img class="pic' + (portraitOf(type) ? ' art' : '') + '" alt="" src="' + (portraitOf(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
     '<div class="clsrow">' + classBadge(c) + '</div>' +
+    '<div class="cl">' + (c.ability ? '✦ ' + c.ability.name : c.special ? '◆ ' + c.special.name : 'Raw stats') + ' · ' + c.hp + ' HP · ' + c.atk + ' ATK</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
@@ -1606,8 +1607,15 @@ function paintTeam() {
     slots.appendChild(b);
   });
   for (let i = teamSlots(teamDraft); i < TEAM_SIZE; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
+  list.classList.toggle('compact', settings.teamView !== 'details');
+  $('btnTeamView').textContent = settings.teamView === 'details' ? 'COMPACT' : 'DETAILS';
+  paintTeamChips();
+  const q = $('teamSearch').value.trim().toLowerCase(), chip = TEAM_CHIPS.find((c) => c.id === teamChip) || TEAM_CHIPS[0];
+  let shown = 0;
   for (const type of ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
+    const hit = chip.test(CONFIG.monsters[type], on) && (!q || q.split(/\s+/).every((w) => (t.textContent + ' ' + type).toLowerCase().includes(w)));
+    if (!hit) t.classList.add('hidden'); else shown++;
     t.addEventListener('click', () => {
       if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + ' is locked. ' + profile.unlockHint(type); return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
@@ -1617,11 +1625,61 @@ function paintTeam() {
     });
     list.appendChild(t);
   }
+  $('teamNone').classList.toggle('hidden', shown > 0);
   const n = teamSlots(teamDraft);
   $('teamInfo').textContent = n === TEAM_SIZE ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (TEAM_SIZE - n) + ' more slot' + (TEAM_SIZE - n > 1 ? 's' : '') + ' (' + n + '/' + TEAM_SIZE + ')';
   $('btnTeamDone').textContent = n === TEAM_SIZE ? 'DONE' : 'FILL ' + (TEAM_SIZE - n) + ' MORE';
 }
-$('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); teamDraft = profile.team; $('team').classList.remove('hidden'); paintTeam(); });
+// v2.28 quick filters: one active chip at a time; the search box matches any text on a tile (name, element,
+// class, ability, perks), every word must match.
+const TEAM_CHIPS = [
+  { id: 'all', label: 'ALL', test: () => true },
+  { id: 'in', label: 'IN TEAM', test: (c, on) => on },
+  ...['Fire', 'Water', 'Wood', 'Light', 'Dark'].map((el) => ({ id: el, label: el.toUpperCase(), color: hexOf(CONFIG.elements[el].color), test: (c) => c.element === el })),
+  { id: 'Neutral', label: '⚙ HUMAN', color: hexOf(CONFIG.elements.Neutral.color), test: (c) => c.element === 'Neutral' },
+  ...Object.entries(CLASS_INFO).map(([k, v]) => ({ id: k, label: v.icon + ' ' + v.label, color: v.color, test: (c) => c.unitClass === k })),
+  { id: 'ability', label: '✦ ABILITY', color: '#ffd36b', test: (c) => !!c.ability }
+];
+let teamChip = 'all';
+function paintTeamChips() {
+  const box = $('teamChips');
+  if (!box.childElementCount) {
+    for (const c of TEAM_CHIPS) {
+      const b = document.createElement('button'); b.className = 'tchip'; b.dataset.chip = c.id; b.textContent = c.label;
+      if (c.color) b.style.setProperty('--cc', c.color);
+      b.addEventListener('click', () => { teamChip = teamChip === c.id ? 'all' : c.id; sfx.select(); paintTeam(); });
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) b.classList.toggle('on', b.dataset.chip === teamChip);
+}
+function openTeam() {
+  teamDraft = profile.team; teamChip = 'all'; $('teamSearch').value = '';
+  $('team').classList.remove('hidden'); paintTeam(); $('teamChips').scrollLeft = 0;
+  document.querySelector('#team .sheet').scrollTop = 0;
+}
+// Back arrow / double tap / Esc: keeps the team if it is a full 5, otherwise leaves the saved team as it was.
+function exitTeam() {
+  if ($('team').classList.contains('hidden')) return;
+  const changed = JSON.stringify(teamDraft) !== JSON.stringify(profile.team), saved = changed && profile.setTeam(teamDraft);
+  sfx.deselect(); $('teamSearch').blur(); $('team').classList.add('hidden'); paintMenu();
+  if (saved && started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
+}
+$('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); openTeam(); });
+$('btnTeamBack').addEventListener('click', exitTeam);
+$('btnTeamView').addEventListener('click', () => { settings.teamView = settings.teamView === 'details' ? 'compact' : 'details'; saveSettings(); sfx.select(); paintTeam(); });
+$('teamSearch').addEventListener('input', () => paintTeam());
+$('teamSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+{
+  let lastUp = null;
+  $('team').addEventListener('pointerup', (e) => {
+    if (e.target.closest('button, input')) { lastUp = null; return; }
+    const now = performance.now();
+    if (lastUp && now - lastUp.t < 380 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 40) { lastUp = null; exitTeam(); return; }
+    lastUp = { t: now, x: e.clientX, y: e.clientY };
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('team').classList.contains('hidden') && document.activeElement !== $('teamSearch')) exitTeam(); });
+}
 $('btnTeamDone').addEventListener('click', () => {
   if (!profile.setTeam(teamDraft)) { sfx.error(); return; }
   sfx.select(); $('team').classList.add('hidden'); paintMenu();
