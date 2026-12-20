@@ -20,6 +20,7 @@ import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted, audioState } from './audio.js';
 import { initPolish } from './polish.js';
+import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
@@ -32,7 +33,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.34.0';
+const VERSION = '2.35.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -695,7 +696,7 @@ function refreshUI() {
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
-  $('hint').textContent = h;
+  $('hint').textContent = gp.on ? gpHint(h) : h;
   layout();
 }
 
@@ -1665,7 +1666,10 @@ function pick(cx, cy) {
 function onTap(cx, cy) {
   if (jumpOpen) { setJump(false); return; }   // a tap on the board just closes the TEAM strip
   if (!playerCanAct()) return;
-  const hit = pick(cx, cy);
+  handleHit(pick(cx, cy));
+}
+// What a tap (or the gamepad cursor's A press) on `hit` = {unitId} | {x, z} | null does in a fight.
+function handleHit(hit) {
   if (ultMode === 'mtile') {   // placing a Maelstrom
     const pu = cu && U(cu.unit()); let t = hit && (hit.unitId ? { x: U(hit.unitId).x, z: U(hit.unitId).z } : { x: hit.x, z: hit.z });
     if (t && pu && mUltTargets(state, pu).some((p) => p.x === t.x && p.z === t.z)) cu.setTile(t); else sfx.error();
@@ -1753,12 +1757,180 @@ dom.addEventListener('pointerup', (e) => {
 dom.addEventListener('contextmenu', (e) => e.preventDefault());
 dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold(); if (tapInfo) tapInfo.ok = false; });
 
+/* ------------------------------ gamepad / Xbox controller (v2.35) ------------------------------ */
+// src/gamepad.js reads the pad; this section maps it onto the fight. Battle: a glowing tile cursor (left stick /
+// d-pad, snaps onto gold targets while aiming), A = the tap on the cursor tile, B = back / deselect / undo,
+// X = ability, Y = ULT, LB/RB = squad, LT = danger zone, RT = camera, ☰ = END TURN (press twice), ⧉ = info / menu,
+// right stick = orbit (tactical) or look (shoulder). Menus and modals: stick/d-pad move a highlight ring, A / B.
+// Nothing here runs until a pad has been used (gp.poll() returns null without one).
+const gp = createGamepad({
+  onMode: (on) => { if (on) gpTag(); else if (gpCur.mesh) gpCur.mesh.visible = false; if (state) refreshUI(); },
+  onMove: () => sfx.tick()
+});
+const gpCur = { x: 0, z: 0, mesh: null, st: null, lastSel: null, looking: false };
+const GP_TAGS = { btnAttack: 'A', btnUndo: 'B', btnAbility: 'X', ultBtn: 'Y', btnView: 'RT', btnEnd: '☰', btnMenu: '⧉', jumpBtn: 'LB RB', btnDanger: 'LT', xAct: 'A', xCam: 'RT', xMenu: '☰' };
+function gpTag() {
+  for (const [id, g] of Object.entries(GP_TAGS)) {
+    const el = $(id); if (!el || el.dataset.gp) continue;
+    el.dataset.gp = g; if (getComputedStyle(el).position === 'static') el.classList.add('gpRel');
+  }
+}
+function gpCursorMesh() {
+  if (gpCur.mesh) return gpCur.mesh;
+  tileTex = tileTex || tileTexture();
+  const g = new THREE.Group(), mk = (s, o) => new THREE.Mesh(new THREE.PlaneGeometry(TS * s, TS * s), new THREE.MeshBasicMaterial({ map: tileTex, color: 0x9ff6ff, transparent: true, opacity: o, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const a = mk(1.04, 1), b = mk(1.32, 0.35); a.rotation.x = b.rotation.x = -Math.PI / 2;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0x9ff6ff, transparent: true, opacity: 0.95, depthTest: false }));
+  cone.rotation.x = Math.PI; cone.position.y = 1.5;
+  g.add(a, b, cone); g.userData = { a, b, cone }; g.renderOrder = 20; for (const m of g.children) m.renderOrder = 20;
+  g.visible = false; scene.add(g); gpCur.mesh = g;
+  return g;
+}
+const gpScr = (x, z) => { const p = world(x, z); p.y += 0.2; p.project(camera); return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight, back: p.z > 1 }; };
+function gpSetCur(x, z, quiet) {
+  if (x === gpCur.x && z === gpCur.z) return;
+  gpCur.x = x; gpCur.z = z; if (!quiet) sfx.tick();
+  // hovering a piece with nothing selected shows its strip (enemies: their orange reach)
+  if (playerCanAct() && !sel && !aim && !ultMode) { const o = unitAt(state, x, z); const id = o && !isProp(o) ? o.id : null; if (id !== insp) { insp = id; lockId = null; refreshUI(); } }
+  if (camEff() === 'tac') { const s = gpScr(x, z); if (s.x < innerWidth * 0.14 || s.x > innerWidth * 0.86 || s.y < innerHeight * 0.16 || s.y > innerHeight * 0.8) { const p = world(x, z); focusGoal.set(p.x * 0.6, 0, p.z * 0.6); } }
+}
+// While aiming an ability or a ULT the cursor only visits valid (gold) tiles.
+function gpSnapTiles() {
+  if (!(aim || ultMode === 'unit' || ultMode === 'mtile')) return null;
+  const out = [];
+  for (const [k, m] of overlays) if (m.visible && (m.userData.mode === 'ability' || m.userData.mode === 'abilityPick')) { const [x, z] = k.split(',').map(Number); out.push({ x, z }); }
+  return out.length ? out : null;
+}
+function gpMoveCur(dir) {
+  const from = gpScr(gpCur.x, gpCur.z), snap = gpSnapTiles();
+  if (snap) { const c = pickDir(from, snap.map((t) => ({ ...gpScr(t.x, t.z), t })), dir); if (c) gpSetCur(c.t.x, c.t.z); return; }
+  const v = DIRV[dir]; let best = null, bd = 0.3;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = gpCur.x + dx, z = gpCur.z + dz; if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) continue;
+    const p = gpScr(x, z), ex2 = p.x - from.x, ey = p.y - from.y, l = Math.hypot(ex2, ey) || 1, d = (ex2 * v.x + ey * v.y) / l;
+    if (d > bd) { bd = d; best = [x, z]; }
+  }
+  if (best) gpSetCur(best[0], best[1]);
+}
+function gpHit() { const o = unitAt(state, gpCur.x, gpCur.z); return o ? { unitId: o.id } : { x: gpCur.x, z: gpCur.z }; }
+function gpBack() {
+  if (cu && cu.isOpen()) { const b = $('ultBack') || $('ultCancel'); if (b) b.click(); else cu.close(); refreshUI(); return; }
+  if (aim) { aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
+  if (pendMove) { pendMove = null; sfx.deselect(); refreshUI(); return; }
+  if (target) { target = null; sfx.deselect(); refreshUI(); return; }
+  if (sel || insp) { deselect(); return; }
+  if (undoStack.length && playerCanAct()) undo();
+}
+function gpUseUlt() { const b = $('ultUse'); if (b && !b.disabled) { b.click(); return true; } return false; }
+function gpBattle(f, dt) {
+  if (gpCur.st !== state) {   // new fight: start on your first monster
+    gpCur.st = state; gpCur.lastSel = null;
+    const u = U(sel) || state.units.find((v) => v.alive && v.team === 'player' && !cfgOf(v).isSymbol && !isProp(v));
+    if (u) { gpCur.x = u.x; gpCur.z = u.z; }
+    if (gpCur.mesh) { const p = world(gpCur.x, gpCur.z); gpCur.mesh.position.set(p.x, p.y + 0.1, p.z); }
+  }
+  if (sel && sel !== gpCur.lastSel) { const u = U(sel); if (u) gpSetCur(u.x, u.z, true); }
+  gpCur.lastSel = sel;
+  // right stick: orbit the tactical camera, or look around in the shoulder view
+  const rx = f.rs.x, ry = f.rs.y;
+  if (rx || ry) {
+    if (camLast === 'pov') { lookYaw -= rx * dt * 2.4; lookPitch = THREE.MathUtils.clamp(lookPitch - ry * dt * 1.5, -1.05, 0.8); looking = gpCur.looking = true; }
+    else if (controls.enabled) {
+      const off = tmpV.copy(camera.position).sub(controls.target), sph = new THREE.Spherical().setFromVector3(off);
+      sph.theta -= rx * dt * 2.1; sph.phi = THREE.MathUtils.clamp(sph.phi + ry * dt * 1.3, 0.2, 1.45);
+      off.setFromSpherical(sph); camera.position.copy(controls.target).add(off); userMoved = true;
+    }
+  } else if (gpCur.looking) { looking = gpCur.looking = false; }
+  const snap = gpSnapTiles();
+  if (snap && !snap.some((t) => t.x === gpCur.x && t.z === gpCur.z)) {   // aiming started: jump onto the nearest valid target
+    let b = snap[0], bd = Infinity; for (const t of snap) { const d = Math.hypot(t.x - gpCur.x, t.z - gpCur.z); if (d < bd) { bd = d; b = t; } }
+    gpSetCur(b.x, b.z, true);
+  }
+  if (f.dir) gpMoveCur(f.dir);
+  const P = f.pressed, act = playerCanAct();
+  if (P.has('RT')) { cycleCam(); }
+  if (P.has('VIEW')) {
+    const o = unitAt(state, gpCur.x, gpCur.z) || U(insp);
+    if (o && pf && !isProp(o)) { sfx.select(); pf.openMonster(o); } else openMenu();
+    return;
+  }
+  if (P.has('LT') && started) { const b = $('setDanger'); if (b) { b.click(); gp.toast('Danger zone ' + (settings.danger ? 'ON' : 'OFF')); } }
+  if (!act) return;
+  if (P.has('LB') || P.has('RB')) { jump('player', P.has('LB') ? -1 : 1); return; }
+  if (P.has('A')) {
+    if (ultMode === 'mself') { gpUseUlt(); return; }
+    if (ultMode && cu) {   // ULT targeting: A on the already-picked spot fires it
+      const o = unitAt(state, gpCur.x, gpCur.z), t = cu.tile();
+      if ((ultMode === 'row' && cu.row() === gpCur.z) || (ultMode === 'unit' && o && cu.unit() === o.id) || (ultMode === 'mtile' && t && t.x === gpCur.x && t.z === gpCur.z)) { if (gpUseUlt()) return; }
+    }
+    handleHit(gpHit()); return;
+  }
+  if (P.has('B')) { gpBack(); return; }
+  if (P.has('X')) { if (sel) startAim(); else sfx.error(); return; }
+  if (P.has('Y')) { if (cu && cu.isOpen() && gpUseUlt()) return; const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); return; }
+  if (P.has('MENU')) { $('btnEnd').click(); }
+}
+// The menu or modal that currently owns the pad, top-most first, with what B does there.
+function gpRoot() {
+  const vis = (id) => { const e = $(id); return e && !e.classList.contains('hidden') && e.getClientRects().length ? e : null; };
+  const x = (e) => () => { const b = e.querySelector('.pfX'); if (b) b.click(); };
+  let e;
+  if ((e = vis('pfOv'))) return { el: e, back: x(e) };
+  if ((e = vis('cmOv'))) return { el: e, back: x(e) };
+  if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
+  if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
+  if ((e = vis('result'))) return { el: e, back: null };
+  if ((e = vis('menu'))) return { el: e, back: started && !state.winner ? () => { sfx.deselect(); closeMenu(); } : null };
+  if (jumpOpen) return { el: $('jumpBar'), back: () => setJump(false) };
+  if ((e = vis('setPanel'))) return { el: e, back: () => $('btnGear').click() };
+  if (cu && cu.isOpen() && !ultMode) return { el: $('ultPanel'), back: gpBack };
+  return null;
+}
+function gpFrame(raw) {
+  const f = gp.poll(); if (!f) return;
+  const dt = Math.min(0.05, raw);
+  let cursor = false;
+  const tm = $('tmOv');
+  if (f.on && tm && document.body.classList.contains('tmOn') && !tm.classList.contains('hidden')) { gp.clearFocus(); gp.timing(tm, f, dt); }
+  else if (f.on) {
+    gp.timingOff();
+    const sh = ex && ex.active && $('xShop');
+    if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
+    else if (ex && ex.active) { gp.clearFocus(); ex.pad(f, dt); }
+    else {
+      const r = gpRoot();
+      if (r) { gp.nav(r.el, f, r.back); if (f.pressed.has('VIEW') && r.back && !f.pressed.has('B')) r.back(); }
+      else { gp.clearFocus(); if (started && !state.winner && !menuOpen) { cursor = true; gpBattle(f, dt); } }
+    }
+  }
+  if (cursor || gpCur.mesh) {
+    const m = gpCursorMesh(); m.visible = cursor && !(ex && ex.active);
+    if (m.visible) {
+      const p = world(gpCur.x, gpCur.z), k = 1 - Math.exp(-dt * 18);
+      m.position.x += (p.x - m.position.x) * k; m.position.z += (p.z - m.position.z) * k; m.position.y = p.y + 0.1;
+      const t = performance.now() / 1000, u = m.userData, snap = !!(aim || ultMode);
+      const c = snap ? 0xffd75a : 0x9ff6ff; u.a.material.color.setHex(c); u.b.material.color.setHex(c); u.cone.material.color.setHex(c);
+      u.b.material.opacity = 0.25 + 0.2 * Math.sin(t * 6); u.cone.position.y = 1.45 + Math.sin(t * 4) * 0.12; u.cone.rotation.y = t * 1.5;
+    }
+  }
+}
+// Pad-mode hint line: the buttons that matter right now (replaces the touch wording).
+function gpHint(h) {
+  if (!started || state.winner || state.turn !== 'player' || busy) return h;
+  if (ultMode) return 'Ⓐ pick · Ⓐ again or Ⓨ to use · Ⓑ cancel';
+  if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
+  if (target) return 'Ⓐ again to attack · Ⓑ cancel';
+  if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
+  if (sel) return 'Ⓐ move / attack · Ⓧ skill · Ⓑ back · LB RB squad · ☰ end turn';
+  return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
+}
+
 /* ------------------------------ buttons & menu ------------------------------ */
 $('btnEnd').addEventListener('click', () => {
   unlock();
   if (!playerCanAct()) return;
   if (state.ap >= CONFIG.attackCost && hasUsefulAction(state) && !confirmEnd) {
-    $('btnEnd').textContent = 'TAP AGAIN TO END TURN'; sfx.select();
+    $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : 'TAP AGAIN TO END TURN'; sfx.select();
     confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); return;
   }
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
@@ -2179,7 +2351,9 @@ const clock = new THREE.Clock(); let T = 0;
 const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
-  const raw = clock.getDelta(), frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
+  const raw = clock.getDelta();
+  gpFrame(raw);
+  const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
   const tl = menuOpen && !started && !$('menu').classList.contains('hidden');
@@ -2290,7 +2464,9 @@ window.__capsule = {
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
   polish: () => ({ pend: pendMove, dots: pathGroup.userData.n || 0, ko: koMark.visible, koTarget, freezeUntil, glLost, flashing: [...views.values()].filter((v) => v.flashing).length, audio: audioState() }),
-  renderer: () => renderer
+  renderer: () => renderer,
+  // v2.35 gamepad hook
+  gp: () => ({ on: gp.on, connected: gp.connected, focus: gp.focus ? (gp.focus.id || gp.focus.textContent.trim().slice(0, 24)) : null, cur: { x: gpCur.x, z: gpCur.z, vis: !!(gpCur.mesh && gpCur.mesh.visible) }, pend: pendMove, aim, ultMode, danger: !!settings.danger })
 };
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.

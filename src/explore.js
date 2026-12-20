@@ -926,6 +926,22 @@ export function initExplore(deps) {
     else if (k === 'c') setPov(!pov);
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  // Gamepad (v2.35, main.js calls this each frame while a pad is in use): left stick / d-pad walk, right stick
+  // looks around in the shoulder view, A interact, RT camera, ☰ menu; in a cut scene A = next line, B = skip.
+  let padMove = { x: 0, y: 0 }, padLook = false;
+  function pad(f, dt) {
+    padMove = { x: 0, y: 0 }; padLook = false;
+    if (!active) return;
+    if (scene) { if (f.pressed.has('A')) advance(); else if (f.pressed.has('B') || f.pressed.has('MENU')) { sfx.deselect(); endScene(); } return; }
+    const P = f.pressed, h = f.held;
+    padMove.x = Math.max(-1, Math.min(1, f.ls.x + (h.has('LEFT') ? -1 : h.has('RIGHT') ? 1 : 0)));
+    padMove.y = Math.max(-1, Math.min(1, f.ls.y + (h.has('UP') ? -1 : h.has('DOWN') ? 1 : 0)));
+    if (pov && (f.rs.x || f.rs.y)) { camYaw -= f.rs.x * dt * 2.4; lookPitch = Math.max(-0.8, Math.min(0.55, lookPitch - f.rs.y * dt * 1.4)); padLook = true; }
+    if (busy) return;
+    if (P.has('A')) interact();
+    else if (P.has('RT')) { sfx.select(); setPov(!pov); }
+    else if (P.has('MENU') || P.has('VIEW')) { sfx.select(); exitHub(); }
+  }
   addEventListener('blur', () => keys.clear());
 
   /* ---------- per-frame ---------- */
@@ -934,7 +950,8 @@ export function initExplore(deps) {
   function frame(dt) {
     if (!built) return;
     T += dt;
-    let ix = stick.x, iy = stick.y;
+    let ix = stick.x + padMove.x, iy = stick.y + padMove.y;
+    const padL = padLook; padLook = false; padMove = { x: 0, y: 0 };   // the pad sets it again next frame (a tap switches the pad off mid-walk)
     if (keys.has('a') || keys.has('arrowleft')) ix -= 1;
     if (keys.has('d') || keys.has('arrowright')) ix += 1;
     if (keys.has('w') || keys.has('arrowup')) iy -= 1;
@@ -961,7 +978,7 @@ export function initExplore(deps) {
       if (path && Math.hypot(me.x - before.x, me.z - before.z) < step * 0.05) { path = null; built.marker.visible = false; }   // stuck on a corner
       let a = Math.atan2(mx, mz), d = a - me.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
       me.face += d * Math.min(1, dt * 12);
-      if (pov && !drag) { let e = me.face - camYaw; while (e > Math.PI) e -= Math.PI * 2; while (e < -Math.PI) e += Math.PI * 2; camYaw += e * (1 - Math.exp(-dt * (iy < -0.3 || path ? 2.4 : 0.6))); }
+      if (pov && !drag && !padL) { let e = me.face - camYaw; while (e > Math.PI) e -= Math.PI * 2; while (e < -Math.PI) e += Math.PI * 2; camYaw += e * (1 - Math.exp(-dt * (iy < -0.3 || path ? 2.4 : 0.6))); }
       if (T - lastSave > 3) { lastSave = T; save.setPos(zone.id, me.x, me.z, me.face); }
     }
     // Player model.
@@ -1041,7 +1058,7 @@ export function initExplore(deps) {
   function leave() {
     if (scene) endScene();
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
-    for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear();
+    for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
     renderer.setClearColor(0x000000, prevClear);
     if (deps.onActive) deps.onActive(false);
   }
@@ -1049,7 +1066,7 @@ export function initExplore(deps) {
 
   return {
     get active() { return active; },
-    enter, frame, exit: exitHub,
+    enter, frame, exit: exitHub, pad,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
       if (!won) return { gold: 0, first: false, recruit: null };
