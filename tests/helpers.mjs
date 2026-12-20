@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf, performUlt
+  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 
@@ -44,6 +44,9 @@ export function applyAction(state, action, rng) {
   } else if (action.type === 'ult') {
     const ev = performUlt(state, state.turn, action.target || {});
     if (!ev) throw new Error('AI proposed an illegal ULT: ' + JSON.stringify(action));
+  } else if (action.type === 'mult') {
+    const ev = performMonsterUlt(state, unitById(state, action.unitId), action.x, action.z);
+    if (!ev) throw new Error('AI proposed an illegal monster ULT: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
   return true;
 }

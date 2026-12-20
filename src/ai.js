@@ -7,7 +7,8 @@ import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
-  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost
+  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
+  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -323,6 +324,8 @@ function candidates(state, team, prof, rng) {
   const consider = (score, action) => list.push({ ...action, score: score + (rng() - 0.5) * 2 * prof.noise });
   const ult = ultOption(state, team);
   if (ult) consider(ult.score, ult.action);
+  const mu = mUltOption(state, team);
+  if (mu) consider(mu.score, mu.action);
   for (const u of livingUnits(state, team)) {
     const c = cfgOf(u);
     if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
@@ -398,6 +401,49 @@ function ultOption(state, team) {
     }
   }
   return null;
+}
+/* ---------------- monster ULTs (v2.30) ---------------- */
+// Best monster ULT to fire now, or null. Values are rough HP-equivalents of what it should be worth.
+function mUltOption(state, team) {
+  if (!mUltReady(state, team)) return null;
+  const foesAll = livingUnits(state, opposing(team)).filter((f) => !isProp(f));
+  const start = turnStart(state, team);
+  let best = null;
+  const take = (v, action) => { if (!best || v > best.v) best = { v, action }; };
+  for (const u of mUltUnits(state, team)) {
+    if (mUltBlocked(state, u)) continue;
+    const m = monsterUltOf(u.type), act = (x, z) => ({ type: 'mult', unitId: u.id, x, z });
+    if (m.id === 'infernoAura') {
+      // Worth it when foes are already next to the Dragon or it can dive into a crowd this turn.
+      let v = 0;
+      for (const f of foesAll) {
+        const d = chebyshev(f, u), dmg = Math.min(f.hp, Math.round(m.dmg * elementalMultiplier(u.type, f.type)));
+        if (d <= 1) v += dmg * 1.8 + (f.hp <= dmg ? 20 : 0) + (cfgOf(f).isSymbol ? 8 : 0);
+        else if (d <= 2 && start) v += dmg * 0.6;
+      }
+      if (v >= 26) take(v, act(u.x, u.z));
+    } else if (m.id === 'sanctuary') {
+      let v = 0, n = 0;
+      for (const a of monsters(state, team)) {
+        if (Math.max(Math.abs(a.x - u.x), Math.abs(a.z - u.z)) > m.radius) continue;
+        n++; v += Math.min(m.heal * 2, a.maxHp - a.hp) + (threatened(state, team, a) ? 10 : 0);
+      }
+      if (n >= 2 && v >= 30) take(v, act(u.x, u.z));
+    } else if (m.id === 'bloodFrenzy') {
+      if (u.hp > u.maxHp * 0.45 && state.ap >= CONFIG.attackCost && attackTargets(state, u).length && !stunned(state, u)) take(32, act(u.x, u.z));
+    } else if (m.id === 'maelstrom') {
+      for (const t of mUltTargets(state, u)) {
+        let v = 0, n = 0;
+        for (const f of foesAll) {
+          if (!(Math.abs(f.x - t.x) <= m.radius && Math.abs(f.z - t.z) <= m.radius)) continue;
+          const dmg = Math.min(f.hp, Math.round(m.dmg * elementalMultiplier(u.type, f.type)));
+          n++; v += dmg * 1.6 + (f.hp <= dmg ? 20 : 0) + (cfgOf(f).isSymbol ? 0 : 5);
+        }
+        if (n >= 2 && v >= 30) take(v, act(t.x, t.z));
+      }
+    }
+  }
+  return best ? { score: 30 + best.v / 3, action: best.action } : null;
 }
 // Therma's Fogfall: cast as the last thing in a turn, when the Commander or 2+ monsters are in reach.
 function fogOption(state, team) {
