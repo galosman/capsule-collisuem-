@@ -399,6 +399,7 @@ function refreshUI() {
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
     if (p.normal >= t.hp) txt = '<b style="color:#ff6b81">LETHAL</b> · ' + txt;
     if (p.mult > 1) txt += ' · <span class="adv">SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">RESISTED ×' + p.mult + '</span>';
+    if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto') txt += ' · guard −20%';
     if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
