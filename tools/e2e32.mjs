@@ -1,0 +1,105 @@
+// v2.12 commanders: Choose Commander screen + locks, commander models on the board, ULT button/meter,
+// Fogfall / Sands (row pick) / Resurrection (fallen pick) from the UI, enemy AI ULT, ladder rival order.
+// Usage: node tools/e2e32.mjs 390 844 portrait
+import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
+const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'];
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const page = await ctx.newPage(); const logs = []; watch(page, logs);
+await installRoutes(page, ROOT);
+const ev = (f, a) => page.evaluate(f, a);
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = (n) => page.screenshot({ path: `${SCRATCH}/v32-${tag}-${n}.png` });
+const fightIfAsked = () => ev(() => { const b = document.getElementById('pfFight'); if (b && !document.getElementById('pfOv').classList.contains('hidden')) b.click(); });
+const fill = (team) => ev((t) => { const c = window.__capsule; c.state.ult[t].meter = 999; c.refresh(); }, team);
+async function start(url, mode = 'skirmish') {
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(1200);
+  await page.tap(`#segMode button[data-v=${mode}]`); await page.waitForTimeout(200);
+  await page.tap('#btnStart'); await page.waitForTimeout(300); await fightIfAsked(); await page.waitForTimeout(2600);
+}
+
+// Choose Commander (normal save): Cleo default, Therma open, Kael / Seraphina / Orphan Man locked.
+await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
+ok((await page.textContent('#cmSumName')) === 'Cleo', 'menu shows Cleo as the default commander');
+await page.tap('#btnCommander'); await page.waitForTimeout(400);
+ok(await ev(() => document.querySelectorAll('.cmCard').length) === 5, '5 commanders listed');
+ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
+ok(!(await ev(() => document.body.innerText.includes('Orin'))), 'no Orin anywhere');
+await shot('chooser');
+await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
+ok(await ev(() => window.__capsule.profile.commander) === 'cleo', 'locked Kael cannot be picked');
+await page.tap('.cmCard[data-id=therma]'); await page.waitForTimeout(300);
+await page.tap('#cmDone'); await page.waitForTimeout(300);
+ok((await page.textContent('#cmSumName')) === 'Therma', 'Therma picked');
+
+// Skirmish with Therma: commander on the board, meter, Fogfall from the button.
+await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2600);
+ok(await ev(() => window.__capsule.state.cmd.player) === 'therma' && !!(await ev(() => window.__capsule.state.cmd.enemy)), 'both sides have commanders');
+ok(await ev(() => { const v = window.__capsule.views.get('player-symbol'); return !!(v && v.cmd === 'therma' && v.aura); }), 'Therma model replaces the Symbol');
+ok(await page.isVisible('#ultBtn') && (await page.textContent('#ultBtn')).includes('0%'), 'ULT button with empty meter');
+await page.tap('#ultBtn'); await page.waitForTimeout(200);
+ok(!(await page.isVisible('#ultPanel')), 'empty meter: no panel');
+await fill('player'); await page.waitForTimeout(300);
+ok(await ev(() => document.getElementById('ultBtn').classList.contains('ready')), 'button lights up when full');
+ok(await ev(() => window.__capsule.views.get('player-symbol').aura.visible), 'aura shows when ready');
+await shot('ready');
+await page.tap('#ultBtn'); await page.waitForTimeout(300);
+ok((await page.textContent('#ultPanel')).includes('FOGFALL'), 'panel describes Fogfall');
+await page.tap('#ultUse'); await page.waitForTimeout(2200);
+ok(await ev(() => window.__capsule.state.fog.player === true && window.__capsule.state.ult.player.used), 'Fogfall applied, ULT used');
+ok((await page.textContent('#ultBtn')).includes('USED'), 'button shows USED');
+await shot('fog');
+
+// Dev mode (all unlocked): Cleo's Sands of the Dead with a row pick on the board.
+await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1200);
+await ev(() => window.__capsule.profile.setCommander('cleo'));
+await start('http://game.test/index.html?dev');
+const row = await ev(() => { const s = window.__capsule.state, e = s.units.find((u) => u.team === 'enemy' && u.alive && u.type !== 'symbol'); return { x: e.x, z: e.z, id: e.id, hp: e.hp }; });
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
+ok(await ev(() => document.getElementById('ultUse').disabled), 'Sands needs a row first');
+const pt = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [row.x, row.z]);
+await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(300);
+ok((await page.textContent('#ultPanel')).includes('Row ' + (row.z + 1)), 'tapping the board picks that row');
+await shot('sands-pick');
+await page.tap('#ultUse'); await page.waitForTimeout(3500);
+ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !u.alive || !!u.burn; }, row.id), 'enemy in the row burned');
+ok(await ev(() => window.__capsule.state.ult.player.used), 'Sands used');
+
+// Seraphina: Resurrection picks a fallen monster.
+await ev(() => window.__capsule.profile.setCommander('seraphina'));
+await start('http://game.test/index.html?dev');
+await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.id === 'player-ironKnight'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; });
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
+ok(await ev(() => document.querySelectorAll('#ultPanel .fallen button').length) === 1, 'fallen Knight offered');
+await page.tap('#ultPanel .fallen button'); await page.waitForTimeout(200);
+await shot('revive-pick');
+await page.tap('#ultUse'); await page.waitForTimeout(2500);
+ok(await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return u.alive && u.hp === Math.ceil(u.maxHp / 2); }), 'Knight revived at 50%');
+ok(await ev(() => window.__capsule.views.get('player-ironKnight').root.visible), 'revived model visible');
+
+// Enemy AI: a Seraphina enemy with a fallen monster revives it at the start of its turn.
+await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'seraphina'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = false; });
+await page.tap('#btnEnd'); await page.waitForTimeout(400); if (await page.isVisible('#btnEnd')) { await page.tap('#btnEnd').catch(() => {}); }
+for (let i = 0; i < 40 && await ev(() => window.__capsule.state.turn === 'enemy'); i++) await page.waitForTimeout(500);
+ok(await ev(() => window.__capsule.state.ult.enemy.used && window.__capsule.state.units.find((v) => v.id === 'enemy-flameDragon').alive), 'enemy AI used Resurrection');
+
+// Ladder: stage 1 is Therma, stage 5 Orphan Man.
+await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1200);
+await page.tap('#segMode button[data-v=ladder]'); await page.waitForTimeout(200);
+await page.tap('#btnStart'); await page.waitForTimeout(400);
+ok((await page.textContent('#pfBody')).includes('THERMA'), 'stage 1 rival is Therma');
+await page.tap('#pfFight'); await page.waitForTimeout(2600);
+ok(await ev(() => window.__capsule.state.cmd.enemy) === 'therma', 'stage 1 enemy commander is Therma');
+await shot('ladder1');
+await ev(() => window.__capsule.quit()); await page.waitForTimeout(500);
+await page.tap('#ladderBar .node >> nth=4'); await page.waitForTimeout(200);
+await page.tap('#btnStart'); await page.waitForTimeout(400);
+ok((await page.textContent('#pfBody')).includes('ORPHAN MAN'), 'stage 5 rival is Orphan Man');
+ok((await ev(() => document.querySelector('#pfBody .pfBig').src)).startsWith('data:image/png'), 'Orphan Man card shows his model');
+await shot('orphan');
+await page.tap('#pfFight'); await page.waitForTimeout(2600);
+ok(await ev(() => window.__capsule.state.cmd.enemy) === 'orphan', 'final boss commander is Orphan Man');
+await shot('orphan-board');
+console.log('errors:', logs.filter((l) => /error/i.test(l)).join(' | ') || 'none');
+await browser.close();

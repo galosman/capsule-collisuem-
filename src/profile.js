@@ -1,5 +1,6 @@
 // Capsule Coliseum — saved progress (collection, deck, win count). Storage is injected so Node tests work.
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
+import { COMMANDERS } from './commanders.js';
 import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam } from './rules.js';
 
 const KEY = 'capsule.profile.v1';
@@ -16,8 +17,10 @@ export function createProfile(storage, opts = {}) {
   let data = null;
   // Rare monsters (Solarion) unlock when all 5 ladder stages are cleared.
   const isUnlocked = (id, d = data) => !RARE.includes(id) || !!opts.unlockAll || (d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {} });
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo' });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
+  // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
+  const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
   const fixTeam = (t, d) => {
     const team = [];
     for (const id of (Array.isArray(t) ? t : [])) {
@@ -42,7 +45,8 @@ export function createProfile(storage, opts = {}) {
     const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
-    return { wins, ladder, player, used, team: fixTeam(d.team, { ladder }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    const commander = cmdUnlocked(d.commander, { ladder }) ? d.commander : 'cleo';
+    return { wins, ladder, player, used, commander, team: fixTeam(d.team, { ladder }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -64,6 +68,10 @@ export function createProfile(storage, opts = {}) {
     setAvatar(id) { if (id !== '' && !(ROSTER.includes(id) && isUnlocked(id))) return false; data.player.avatar = id; write(); return true; },
     // The 5 monsters taken into battle, in spawn order.
     get team() { return data.team.slice(); },
+    // The commander that leads the player's team (replaces the Symbol on the board).
+    get commander() { return data.commander; },
+    isCommanderUnlocked: (id) => cmdUnlocked(id),
+    setCommander(id) { if (!cmdUnlocked(id)) return false; data.commander = id; write(); return true; },
     inTeam: (id) => data.team.includes(id),
     isUnlocked: (id) => isUnlocked(id),
     // Replaces the whole team; must fill exactly 5 slots with different roster monsters. Returns true if saved.

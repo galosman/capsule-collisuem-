@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf
+  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf, performUlt
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 
@@ -23,7 +23,8 @@ export function assertInvariants(state) {
       throw new Error(u.id + ' entered water illegally');
     } }
   }
-  if (state.ap < 0 || state.ap > Math.max(CONFIG.startingAP, ...Object.values(state.apBy || {}))) throw new Error('ap out of range ' + state.ap);
+  // Overclock doubles the pool, Kael's Uplink adds 1.
+  if (state.ap < 0 || state.ap > 2 * Math.max(CONFIG.startingAP, ...Object.values(state.apBy || {})) + 1) throw new Error('ap out of range ' + state.ap);
 }
 
 // Apply one planned action; returns false when the AI ends its turn.
@@ -40,6 +41,9 @@ export function applyAction(state, action, rng) {
   } else if (action.type === 'ability') {
     const ev = performAbility(state, unitById(state, action.unitId), action.x, action.z);
     if (!ev) throw new Error('AI proposed an illegal ability: ' + JSON.stringify(action));
+  } else if (action.type === 'ult') {
+    const ev = performUlt(state, state.turn, action.target || {});
+    if (!ev) throw new Error('AI proposed an illegal ULT: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
   return true;
 }

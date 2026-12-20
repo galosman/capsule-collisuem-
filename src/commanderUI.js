@@ -1,0 +1,136 @@
+// Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
+// pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
+import { COMMANDERS, COMMANDER_IDS, LADDER_COMMANDERS, ultCharge } from './commanders.js';
+import { COMMANDER_PORTRAITS } from './commanderPortraits.js';
+
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CSS = `
+#ultBtn{position:fixed;left:calc(10px + var(--sal,0px));bottom:calc(var(--ultB,96px));z-index:7;width:64px;height:64px;padding:0;border-radius:50%;border:0;
+  background:conic-gradient(#ffc23a calc(var(--m,0)*1%),#2a2f3d 0);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px #0008}
+#ultBtn i{position:absolute;inset:5px;border-radius:50%;background:#101828;display:flex;flex-direction:column;align-items:center;justify-content:center;font-style:normal}
+#ultBtn b{font-size:13px;font-weight:900;letter-spacing:.1em;color:#ffe7a6}#ultBtn small{font-size:9.5px;color:#a9b6c9;font-weight:800}
+#ultBtn.ready{animation:ultPulse 1.1s ease-in-out infinite}#ultBtn.ready i{background:linear-gradient(#ffcf4d,#e0a21a)}#ultBtn.ready b,#ultBtn.ready small{color:#1d1400}
+#ultBtn.used{opacity:.45}#ultBtn.used i{background:#161b24}
+@keyframes ultPulse{0%,100%{box-shadow:0 0 0 0 #ffc23a99,0 4px 14px #0008}50%{box-shadow:0 0 0 10px #ffc23a00,0 4px 14px #0008}}
+#ultPanel{position:fixed;left:8px;right:8px;bottom:calc(var(--ultB,96px) + 72px);z-index:8;max-width:420px;margin:0 auto;padding:12px 14px;text-align:left}
+#ultPanel h4{margin:0;font-size:15px;letter-spacing:.08em;color:#ffd75a}#ultPanel .who{font-size:10.5px;letter-spacing:.12em;color:#a9c4e6;font-weight:900}
+#ultPanel p{font-size:12.5px;line-height:1.45;margin:6px 0 8px;color:#d5e2f4}#ultPanel .pick{font-size:12px;font-weight:800;color:#ffe7a6;margin-bottom:8px}
+#ultPanel .row{display:flex;gap:8px}#ultPanel .row button{flex:1}
+#ultPanel .fallen{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#ultPanel .fallen button{width:64px;padding:2px;border-radius:10px;font-size:9px}
+#ultPanel .fallen img{width:56px;height:56px;object-fit:contain;display:block}#ultPanel .fallen button.on{outline:3px solid #ffc23a;outline-offset:-2px}
+body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
+.cmOv{z-index:30}.cmList{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.cmCard{display:flex;gap:10px;text-align:left;padding:10px;border-radius:14px;border:1.5px solid #ffffff1c;background:#0c1a2e;align-items:flex-start;cursor:pointer}
+.cmCard.on{border-color:#ffc23a;box-shadow:0 0 0 2px #ffc23a55}.cmCard.lk{opacity:.55}
+.cmPic{width:84px;height:84px;flex:none;border-radius:12px;background:#08111d;object-fit:contain}
+.cmPic.px{image-rendering:pixelated;image-rendering:crisp-edges}
+.cmTxt{min-width:0;font-size:11.5px;line-height:1.4;color:#c6d5e9}.cmTxt b.n{display:block;font-size:15px;letter-spacing:.08em;color:#eef4ff}
+.cmTxt .d{font-size:10px;letter-spacing:.12em;font-weight:900}.cmTxt .t{display:block;margin-top:5px}.cmTxt .t em{font-style:normal;font-weight:900}
+.cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
+.cmSum{display:flex;align-items:center;gap:10px;margin-top:8px;text-align:left}.cmSum img{width:42px;height:42px;border-radius:10px;background:#08111d;object-fit:contain}
+.cmSum b{display:block;font-size:13px}.cmSum span{font-size:10.5px;color:#a9c4e6}.cmSum button{margin-left:auto}
+`;
+
+export function initCommanderUI(ctx) {
+  const { profile, sfx, thumb } = ctx;
+  const $ = (id) => document.getElementById(id);
+  const click = () => { try { sfx.select(); } catch (e) { /* audio locked */ } };
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  // Portrait for a commander: Justin's pixel art if supplied, else a snapshot of the 3D model.
+  const portrait = (id, size = 128) => COMMANDER_PORTRAITS[id]
+    ? { src: COMMANDER_PORTRAITS[id], px: true } : { src: thumb('symbol', 'player', size, id), px: false };
+
+  /* ---------- ULT button + panel ---------- */
+  const btn = document.createElement('button'); btn.id = 'ultBtn'; btn.className = 'hidden'; btn.setAttribute('aria-label', 'Commander ultimate');
+  btn.innerHTML = '<i><b>ULT</b><small>0%</small></i>'; document.body.appendChild(btn);
+  const panel = document.createElement('div'); panel.id = 'ultPanel'; panel.className = 'panel hidden'; document.body.appendChild(panel);
+  let open = false, pickRow = null, pickUnit = null;
+  const close = () => { open = false; pickRow = pickUnit = null; panel.classList.add('hidden'); ctx.onMode(null); };
+  btn.addEventListener('click', () => {
+    const s = ctx.status(); if (!s) return;
+    if (!s.ready) { try { sfx.error(); } catch (e) { /* */ } ctx.log(s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.'); return; }
+    if (open) { click(); close(); return; }
+    click(); open = true; pickRow = pickUnit = null; ctx.onMode(COMMANDERS[s.cmd].ult.kind === 'row' ? 'row' : null); paint();
+  });
+  function paint() {
+    const s = ctx.status();
+    if (!open || !s || !s.ready) { if (open) close(); return; }
+    const c = COMMANDERS[s.cmd], u = c.ult;
+    let pick = '', ok = true;
+    if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.'; ok = pickRow != null; }
+    if (u.kind === 'fallen') {
+      const list = ctx.fallen();
+      pick = list.length ? '<div class="fallen">' + list.map((f) => '<button data-id="' + esc(f.id) + '" class="' + (pickUnit === f.id ? 'on' : '') + '"><img alt="" src="' + thumb(f.type, 'player', 128) + '">' + esc(f.name) + '</button>').join('') + '</div>' : 'No fallen monster can return yet.';
+      ok = !!pickUnit;
+    }
+    panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
+      (pick ? '<div class="pick">' + pick + '</div>' : '') + '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
+    panel.classList.remove('hidden');
+    $('ultCancel').addEventListener('click', () => { click(); close(); });
+    $('ultUse').addEventListener('click', () => {
+      const target = u.kind === 'row' ? { z: pickRow } : u.kind === 'fallen' ? { unitId: pickUnit } : {};
+      close(); ctx.use(target);
+    });
+    panel.querySelectorAll('.fallen button').forEach((b) => b.addEventListener('click', () => { click(); pickUnit = b.dataset.id; paint(); }));
+  }
+  // Called by main.js when the board is tapped while picking a row.
+  const setRow = (z) => { if (!open) return; pickRow = z; click(); paint(); ctx.refresh(); };
+
+  // Meter / visibility, called from refreshUI.
+  function sync() {
+    const s = ctx.status();
+    if (!s) { btn.classList.add('hidden'); if (open) close(); return; }
+    const dock = $('dock'), card = $('card');
+    const b = (dock ? dock.offsetHeight : 70) + 14 + (card && !card.classList.contains('hidden') ? card.offsetHeight + 8 : 0);
+    document.documentElement.style.setProperty('--ultB', 'calc(' + b + 'px + env(safe-area-inset-bottom, 0px))');
+    btn.classList.remove('hidden');
+    btn.style.setProperty('--m', s.used ? 0 : s.pct);
+    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used);
+    btn.querySelector('small').textContent = s.used ? 'USED' : s.ready ? 'READY' : s.pct + '%';
+    if (open && (!s.ready || !s.canAct)) close();
+  }
+
+  /* ---------- Choose Commander screen ---------- */
+  const ov = document.createElement('div'); ov.className = 'overlay cmOv hidden'; ov.id = 'cmOv';
+  ov.innerHTML = '<div class="sheet panel pfSheet"><button class="pfX" aria-label="Close">✕</button><div id="cmBody"></div></div>';
+  document.body.appendChild(ov);
+  const closeChooser = () => { ov.classList.add('hidden'); ctx.onChange(); };
+  ov.querySelector('.pfX').addEventListener('click', () => { click(); closeChooser(); });
+  ov.addEventListener('click', (e) => { if (e.target === ov) { click(); closeChooser(); } });
+  const speed = (id) => { const c = ultCharge(id); return c <= 60 ? 'fast' : c <= 110 ? 'medium' : c <= 150 ? 'slow' : 'very slow'; };
+  function openChooser() {
+    let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.</div><div class="cmList">';
+    for (const id of COMMANDER_IDS) {
+      const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, p = portrait(id, 128);
+      const stage = LADDER_COMMANDERS.indexOf(id) + 1;
+      html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
+        '<img class="cmPic' + (p.px ? ' px' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
+        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + '</span>' +
+        '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
+        '<span class="t"><em style="color:#ffd75a">ULT · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(charges ' + speed(id) + ')</i></span>' +
+        (un ? '' : '<span class="lock">🔒 Beat ' + esc(c.name) + ' on ladder stage ' + stage + ' to unlock</span>') + '</div></div>';
+    }
+    $('cmBody').innerHTML = html + '</div><div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
+    ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;
+    $('cmDone').addEventListener('click', () => { click(); closeChooser(); });
+    ov.querySelectorAll('.cmCard').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.id;
+      if (!profile.setCommander(id)) { try { sfx.error(); } catch (e) { /* */ } return; }
+      click(); openChooser();
+    }));
+  }
+  // Menu: a line under EDIT TEAM showing the current commander, with a COMMANDER button.
+  const sum = document.createElement('div'); sum.className = 'cmSum'; sum.id = 'cmSum';
+  sum.innerHTML = '<img id="cmSumPic" alt=""><div><b id="cmSumName"></b><span id="cmSumSub"></span></div><button id="btnCommander">COMMANDER</button>';
+  const tb = $('btnTeam'); if (tb) tb.parentNode.insertBefore(sum, tb.nextSibling);
+  $('btnCommander').addEventListener('click', () => { click(); openChooser(); });
+  function paintMenu() {
+    const id = profile.commander, c = COMMANDERS[id], p = portrait(id, 128);
+    const img = $('cmSumPic'); if (img.getAttribute('src') !== p.src) img.src = p.src;
+    img.style.imageRendering = p.px ? 'pixelated' : '';
+    $('cmSumName').textContent = c.name;
+    $('cmSumSub').textContent = c.district + ' · ULT: ' + c.ult.name;
+  }
+  return { sync, paint, setRow, paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), portrait, close };
+}

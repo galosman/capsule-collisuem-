@@ -4,6 +4,7 @@ import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
 import { lookOf, buildObstacle } from './arenaLook.js';
+import { buildCommanderBody } from './commanderModels.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -51,8 +52,9 @@ function createGiantModel(type, team) {
   return root;
 }
 
-export function createModel(type, team) {
+export function createModel(type, team, cmd = null) {
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
+  if (type === 'symbol' && cmd) return createCommanderModel(cmd, team);
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];
@@ -266,3 +268,22 @@ export function buildArena(size = 8) {
 }
 
 export { THREE };
+
+// Commanders (v2.12) take the Symbol's place: a low-poly leader on the team base, with an idle animation
+// (userData.cmdAnim), a ULT-ready aura and a white hit-flash sprite (opacity driven by main.js).
+function createCommanderModel(cmd, team) {
+  const root = new THREE.Group();
+  const built = buildCommanderBody(THREE, cmd, { mat, softTexture });
+  const body = built.body; root.add(body);
+  root.add(built.aura);
+  const teamMat = team === 'player' ? shared.blue : shared.red;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.11, 32), teamMat); base.position.y = 0.09; base.receiveShadow = true; root.add(base);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 8, 32), mat(team === 'player' ? 0x7dcaff : 0xffa1ad, 0.3, 0.5, team === 'player' ? 0x2a7fd0 : 0xd0455a, 0.8));
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.15; root.add(rim);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  flash.scale.set(1.3, 2.0, 1); flash.position.y = 0.95; root.add(flash);
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.7, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  hit.position.y = 0.85; root.add(hit);
+  root.userData = { body, spin: [], hit, rim, base, cmd, cmdAnim: built.anim, aura: built.aura, flash };
+  return root;
+}

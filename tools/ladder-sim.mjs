@@ -1,5 +1,8 @@
 import { createState, mulberry32 } from '../src/rules.js';
 import { STAGES, apFor, symbolHpMult } from '../src/ladder.js';
+import { LADDER_COMMANDERS } from '../src/commanders.js';
+// v2.12: the player leads with PCMD (default Cleo, a starter; 'none' = no commanders), the stage with its rival.
+const PCMD = process.env.PCMD || 'cleo';
 import { playAiTurn, playGame } from '../tests/helpers.mjs';
 const lv = (n) => Math.max(1, Math.min(3, n));
 // A typical player deck after clearing `i` stages.
@@ -14,7 +17,7 @@ for (const [i, st] of STAGES.entries()) {
   let w = 0, lim = 0, turns = 0;
   for (let g = 0; g < N; g++) {
     const rng = mulberry32(300 + g * 7 + i);
-    const s = createState({ mapRows: st.map, arena: st.arena || null, seed: g, cards: { player: deckAt(i), enemy: st.cards }, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
+    const s = createState({ mapRows: st.map, arena: st.arena || null, seed: g, cards: { player: deckAt(i), enemy: st.cards }, apBy: apFor(st), symbolHpMult: symbolHpMult(st), commanders: PCMD === 'none' ? null : { player: PCMD, enemy: LADDER_COMMANDERS[i] } });
     playGame(s, { player: (x) => playAiTurn(x, 'player', plLevel, rng), enemy: (x) => playAiTurn(x, 'enemy', st.ai, rng, st.style) });
     if (s.winner === 'player') w++; if (s.winReason === 'limit') lim++; turns += s.turnNumber;
   }

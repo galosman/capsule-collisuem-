@@ -6,8 +6,10 @@
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, inBounds,
-  abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById
+  abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam
 } from './rules.js';
+import { COMMANDERS, CMD } from './commanders.js';
 
 export const DIFFICULTY = {
   easy: { noise: 4.0, danger: 0.0, counterCare: 0.35, aggression: 0.8, patience: 0.0 },
@@ -238,17 +240,21 @@ function candidates(state, team, prof, rng) {
   if (!ctx.foes.length) return [];
   const list = [];
   const consider = (score, action) => list.push({ ...action, score: score + (rng() - 0.5) * 2 * prof.noise });
+  const ult = ultOption(state, team);
+  if (ult) consider(ult.score, ult.action);
   for (const u of livingUnits(state, team)) {
     const c = cfgOf(u);
-    if (state.ap >= CONFIG.attackCost) {
+    if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
       for (const t of attackTargets(state, u)) consider(attackScore(state, ctx, prof, u, u, t), { type: 'attack', attackerId: u.id, defenderId: t.id });
     }
     for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score, o.action);
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
+    const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
     for (const m of movableTiles(state, u)) {
-      const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - m.cost);
-      consider(there - here - 0.25 * m.cost, { type: 'move', unitId: u.id, x: m.x, z: m.z });
+      const cost = freeMove ? 0 : m.cost;
+      const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - cost);
+      consider(there - here - 0.25 * cost, { type: 'move', unitId: u.id, x: m.x, z: m.z });
     }
   }
   return list.filter((c) => c.score >= 0.4).sort((a, b) => b.score - a.score);
@@ -257,12 +263,58 @@ function candidates(state, team, prof, rng) {
 function greedyAction(state, team, prof, rng) {
   let best = null;
   for (const c of candidates(state, team, prof, rng)) { best = c; break; }
-  return best || { type: 'end' };
+  return best || fogOption(state, team) || { type: 'end' };
+}
+
+/* ---------------- commander ULTs (v2.12) ---------------- */
+const monsters = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol);
+// Foes that could reach and hit `u` next turn (rough: move + range, ignoring terrain).
+const threatened = (state, team, u) => monsters(state, opposing(team)).some((f) => chebyshev(f, u) <= cfgOf(f).move + cfgOf(f).range + 1);
+const turnStart = (state, team) => state.ap >= apMaxOf(state, team);
+// Score for using the ULT now, or null. Fogfall is handled separately, at the end of the turn.
+function ultOption(state, team) {
+  if (!ultReady(state, team)) return null;
+  const id = commanderOfTeam(state, team), mine = monsters(state, team), foes = monsters(state, opposing(team));
+  if (id === 'kael') {
+    // Double AP is best spent at the start of a turn with foes close enough to fight.
+    if (turnStart(state, team) && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
+  } else if (id === 'orphan') {
+    if (turnStart(state, team) && mine.length >= 2 && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
+  } else if (id === 'cleo') {
+    let best = null;
+    for (const { z } of ultTargets(state, team)) {
+      const v = sandsVictims(state, team, z);
+      let sc = 0;
+      for (const f of v) {
+        const dmg = Math.min(f.hp, CMD.sandsHit), burn = Math.min(Math.max(0, f.hp - dmg), CMD.sandsBurn * CMD.sandsTurns);
+        sc += dmg + 0.6 * burn + (f.hp <= CMD.sandsHit ? 25 : 0) + (cfgOf(f).isSymbol ? 12 : 0);
+      }
+      if (v.length && (!best || sc > best.sc)) best = { z, sc, n: v.length };
+    }
+    // Worth it on 2+ victims, a kill, or a late game; never wasted on a single scratch.
+    if (best && (best.n >= 2 || best.sc >= 45 || (foes.length <= 2 && best.sc >= 30))) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { z: best.z } } };
+  } else if (id === 'seraphina') {
+    const fallen = ultTargets(state, team).map((t) => unitById(state, t.unitId));
+    if (fallen.length && turnStart(state, team)) {
+      fallen.sort((a, b) => cfgOf(b).atk * b.maxHp - cfgOf(a).atk * a.maxHp);
+      return { score: 60, action: { type: 'ult', target: { unitId: fallen[0].id } } };
+    }
+  }
+  return null;
+}
+// Therma's Fogfall: cast as the last thing in a turn, when the Commander or 2+ monsters are in reach.
+function fogOption(state, team) {
+  if (commanderOfTeam(state, team) !== 'therma' || !ultReady(state, team)) return null;
+  const sym = symbolOf(state, team), mine = monsters(state, team);
+  const atRisk = mine.filter((u) => threatened(state, team, u) && u.hp < u.maxHp * 0.7).length;
+  if ((sym && threatened(state, team, sym) && sym.hp < sym.maxHp * 0.75) || atRisk >= 2 || (mine.length && mine.every((u) => threatened(state, team, u)) && mine.length <= 2)) return { type: 'ult' };
+  return null;
 }
 
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
-  if (state.winner || state.turn !== team || state.ap <= 0) return { type: 'end' };
+  const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
+  if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (fogOption(state, team) || { type: 'end' });
   const prof = { ...(DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }

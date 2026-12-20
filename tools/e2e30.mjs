@@ -45,6 +45,8 @@ await page.tap('#btnTeamDone'); await page.waitForTimeout(300);
 ok(await ev(() => window.__capsule.profile.setTeam(['briarbow', 'tidewarden', 'forestGolem', 'ironKnight', 'seaSerpent'])), 'team set');
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 await ev(() => { const s = window.__capsule.state; s.board = s.board.map((r) => r.map(() => 'Plains')); });
+// v2.12: this test is about classes, so commander passives / ULTs are switched off (no heals, fog or burn).
+await ev(() => { const s = window.__capsule.state; delete s.cmd; delete s.ult; delete s.fog; for (const u of s.units) { delete u.lead; delete u.cmd; } });
 
 // Ranger shot, real tap in the green zone (~0.5 s into a 0.9 s sweep)
 await put('player-briarbow', 3, 6); await put('enemy-seaSerpent', 3, 3);

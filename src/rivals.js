@@ -2,14 +2,21 @@
 // Styles are injected here so index.html stays untouched.
 import { COLISEUM_STAGES } from './stagesData.js';
 import { avatarFor } from './avatarManifest.js';
+import { COMMANDERS, LADDER_COMMANDERS } from './commanders.js';
 
+// v2.12: the ladder rivals are the commanders (LADDER_COMMANDERS: Therma, Cleo, Kael, Seraphina, Orphan Man).
+// Text comes from the stagesData rival of the same name; Orphan Man uses the stage 5 lines (originally his).
+let imgFallback = () => '';
+export const setRivalImgFallback = (fn) => { imgFallback = fn; };
 export function rivalOf(i) {
-  const s = COLISEUM_STAGES[i];
-  const r = s && s.rival;
-  if (!r) return null;
-  const a = avatarFor(r.name);
-  const colors = (a && a.colors) || { primary: '#8dbfff', accent: '#1e3452' };
-  return { ...r, img: (a && a.avatar) || r.avatar, colors };
+  const id = LADDER_COMMANDERS[i], cm = id && COMMANDERS[id];
+  if (!cm) return null;
+  const src = COLISEUM_STAGES.map((s) => s.rival).find((r) => r && r.name.toLowerCase() === cm.name.toLowerCase()) ||
+    (id === 'orphan' ? { ...COLISEUM_STAGES[4].rival, title: 'Wanderer of the Outskirts' } : null);
+  if (!src) return null;
+  const a = avatarFor(cm.name);
+  const colors = (a && a.colors) || { primary: cm.colors.primary, accent: cm.colors.accent };
+  return { ...src, name: cm.name, cmd: id, img: (a && a.avatar) || imgFallback(id) || '', colors };
 }
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -36,7 +43,7 @@ export function rivalQuoteHTML(r, line) {
 }
 
 export function preloadRivals() {
-  COLISEUM_STAGES.forEach((_, i) => { const r = rivalOf(i); if (r) { const im = new Image(); im.src = r.img; } });
+  LADDER_COMMANDERS.forEach((_, i) => { const r = rivalOf(i); if (r && r.img) { const im = new Image(); im.src = r.img; } });
 }
 
 export function injectRivalStyles() {

@@ -4,6 +4,7 @@
 import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
 import { bioOf } from './bios.js';
+import { COMMANDERS } from './commanders.js';
 import { NAME_MAX, TITLES } from './profile.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -154,6 +155,7 @@ export function initProfiles(ctx) {
   const MAX = { hp: 200, atk: 30, def: 25, move: 4, range: 3 };
   function openMonster(u) {
     if (!u) return;
+    if (cfgOf(u).commander) { openCommander(u); return; }
     const base = CONFIG.monsters[u.type], c = cfgOf(u), el = CONFIG.elements[c.element] || {}, col = el.color != null ? hexOf(el.color) : '#8dbfff';
     let rows = '';
     for (const [lab, k] of LABELS) {
@@ -179,6 +181,17 @@ export function initProfiles(ctx) {
       (c.trait ? '<div class="pfBox" style="color:#c6d5e9">' + esc(c.trait) + '</div>' : '') +
       '<div class="pfQuote">' + esc(bioOf(u.type)) + '</div>';
     show(html);
+  }
+
+  // Commander card (tap the Commander's info card in a fight): passive, ULT and its meter.
+  function openCommander(u) {
+    const cm = COMMANDERS[cfgOf(u).commander], st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
+    show('<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">' +
+      '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(cm.ult.name) + '</b> · 0 AP, once per match<br>' + esc(cm.ult.desc) + '</div>' +
+      '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>');
   }
 
   /* ---------------- in-fight rival chip ---------------- */
