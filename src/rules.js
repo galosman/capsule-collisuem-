@@ -50,6 +50,37 @@ CONFIG.monsters.enforcer = {
   ability: { id: 'slam', name: 'Lockdown Slam', kind: 'slam', cost: ENFORCER.ability.cost, power: ENFORCER.ability.power, crashBonus: ENFORCER.ability.crashBonus,
     desc: 'Slams the 2 tiles on one side: heavy damage and knocks enemies back 1 tile. +2 damage if they crash into an edge, water or a unit.' }
 };
+// v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
+// Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
+export const CLASS_INFO = {
+  defender: { label: 'DEFENDER', icon: '🛡', color: '#7fb8ff' },
+  ranger: { label: 'RANGER', icon: '🏹', color: '#8df0a7' },
+  melee: { label: 'MELEE', icon: '⚔', color: '#ffb36b' }
+};
+export const PARRY = { autoGuard: 0.2, perfect: 0.4 };          // damage cut: auto guard 20%, perfect parry 40%
+export const AIM_BONUS = { miss: 0, green: 2, gold: 3 };          // flat ranger bonus
+const CLASSES = {
+  forestGolem: { unitClass: 'defender', parryType: 'auto', skillTag: 'AUTO GUARD' },
+  tidewarden: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 2 },
+  enforcer: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 3, guardFallback: 0.15 },
+  briarbow: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
+  pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
+  valkyrie: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
+  solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT' }
+};
+for (const [t, c] of Object.entries(CONFIG.monsters)) {
+  if (c.isSymbol) continue;
+  Object.assign(c, { unitClass: 'melee', parryType: null, skillTag: 'STANDARD' }, CLASSES[t] || {});
+}
+// Fraction of damage that gets through on a defender's main hit. parry: 'perfect' | 'miss' (default = no tap).
+export function guardFactor(defType, parry = 'miss') {
+  const c = CONFIG.monsters[defType];
+  if (!c || c.unitClass !== 'defender') return 1;
+  if (c.parryType === 'auto') return 1 - PARRY.autoGuard;
+  if (parry === 'perfect') return 1 - PARRY.perfect;
+  return 1 - (c.guardFallback || 0);
+}
+export const guarded = (dmg, f) => (f >= 1 ? dmg : Math.max(1, Math.floor(dmg * f)));
 export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
 // Every playable monster (all but the Symbol), originals first.
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol);
@@ -411,9 +442,15 @@ export function previewDamage(state, attacker, defender, o = {}) {
   raw *= mult;
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
+  // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
+  const basic = !o.counter && !o.ability;
+  const bonus = basic && ac.unitClass === 'ranger' ? (AIM_BONUS[o.aim] || 0) : 0;
+  const gf = basic ? guardFactor(defender.type, o.parry) : 1;
+  const fin = (v) => guarded(Math.max(1, Math.round(v * shield)) + bonus, gf);
   return {
-    normal: Math.max(1, Math.round(raw * shield)),
-    crit: Math.max(1, Math.round(raw * CONFIG.critMultiplier * shield)),
+    normal: fin(raw),
+    crit: fin(raw * CONFIG.critMultiplier),
+    guard: gf, bonus,
     mult,
     critChance: ac.crit
   };
@@ -424,8 +461,8 @@ export function canAttack(state, attacker, defender) {
     state.ap >= CONFIG.attackCost && attackTargets(state, attacker).includes(defender);
 }
 
-function resolveHit(state, a, d, counter, rng) {
-  const p = previewDamage(state, a, d, { counter });
+function resolveHit(state, a, d, counter, rng, t = {}) {
+  const p = previewDamage(state, a, d, { counter, aim: t.aim, parry: t.parry });
   const crit = rng() < cfgOf(a).crit;
   const damage = crit ? p.crit : p.normal;
   const shielded = consumeAegis(d);
@@ -438,15 +475,36 @@ function resolveHit(state, a, d, counter, rng) {
   }
   return {
     type: 'attack', shielded, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
+    guard: counter ? null : guardLabel(d, t.parry), aim: !counter && p.bonus ? t.aim : null, bonus: counter ? 0 : p.bonus,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
 }
 
-// Returns the list of events (hit, then optional counterattack) or null if the attack is illegal.
-export function performAttack(state, attacker, defender, rng = Math.random) {
+function guardLabel(d, parry) {
+  const c = cfgOf(d);
+  if (c.unitClass !== 'defender') return null;
+  if (c.parryType === 'auto') return 'guard';
+  if (parry === 'perfect') return 'parry';
+  return c.guardFallback ? 'fallback' : 'missed';
+}
+
+// Returns the list of events (hit, Counter-Strike after a perfect parry, then optional counterattack) or null.
+// timing: { aim: 'miss'|'green'|'gold' (ranger attacker), parry: 'perfect'|'miss' (timed-parry defender) }.
+// Missing timing = no tap (AI turns, sims): rangers get no bonus, timed defenders take the miss result.
+export function performAttack(state, attacker, defender, rng = Math.random, timing = {}) {
   if (!canAttack(state, attacker, defender)) return null;
   state.ap -= CONFIG.attackCost;
-  const events = [resolveHit(state, attacker, defender, false, rng)];
+  const events = [resolveHit(state, attacker, defender, false, rng, timing)];
+  const dc0 = cfgOf(defender);
+  if (!state.winner && defender.alive && attacker.alive && timing.parry === 'perfect' && dc0.parryType === 'timed' &&
+      dc0.counterStrike && chebyshev(defender, attacker) <= dc0.range) {
+    const damage = Math.min(attacker.hp, dc0.counterStrike);
+    attacker.hp -= damage;
+    const killed = attacker.hp <= 0;
+    if (killed) { attacker.alive = false; if (cfgOf(attacker).isSymbol) { state.winner = defender.team; state.winReason = 'symbol'; } else checkWipeout(state); }
+    events.push({ type: 'attack', strike: true, attackerId: defender.id, defenderId: attacker.id, damage, crit: false, counter: true, killed, mult: 1,
+      ranged: false, hpAfter: attacker.hp, from: { x: defender.x, z: defender.z }, to: { x: attacker.x, z: attacker.z } });
+  }
   if (!state.winner && defender.alive && attacker.alive) {
     const dc = cfgOf(defender);
     if (!dc.isSymbol && dc.atk > 0 && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
@@ -589,7 +647,7 @@ export function abilityTargets(state, u) {
 
 // Damage an ability hit would do (no crit, no counter). Exported for the forecast and the AI.
 export function abilityDamage(state, attacker, defender, scale = 1) {
-  return previewDamage(state, attacker, defender, { scale }).normal;
+  return previewDamage(state, attacker, defender, { scale, ability: true }).normal;
 }
 
 function hit(state, source, d, damage) {

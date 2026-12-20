@@ -1,0 +1,105 @@
+// Capsule Coliseum v2.9 — action-timing overlays (DOM + CSS only, compositor-friendly transforms).
+// aimBar():      Ranger shot. A cursor sweeps the bar once (~0.9 s); tap anywhere to lock. → 'miss' | 'green' | 'gold'
+// parryPrompt(): Timed-parry defender. A ring shrinks onto the unit (~0.8 s); tap when it closes. → 'perfect' | 'miss'
+// The result is decided from elapsed time at the tap, not from what was painted, so a dropped frame never costs a hit.
+
+export const AIM = { ms: 900, green: [0.36, 0.64], gold: [0.47, 0.53] };
+export const PARRY_T = { ms: 800, window: [0.5, 1.0], grace: 90 };  // perfect window = last half of the shrink (+ a little grace)
+
+export function aimResult(f) {
+  if (f >= AIM.gold[0] && f <= AIM.gold[1]) return 'gold';
+  if (f >= AIM.green[0] && f <= AIM.green[1]) return 'green';
+  return 'miss';
+}
+export function parryResult(elapsedMs) {
+  const f = elapsedMs / PARRY_T.ms;
+  return f >= PARRY_T.window[0] && elapsedMs <= PARRY_T.ms + PARRY_T.grace ? 'perfect' : 'miss';
+}
+
+const CSS = `
+#tmOv{position:fixed;inset:0;z-index:40;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#tmOv.hidden{display:none}
+body.tmOn #hint{visibility:hidden}
+#tmOv .track{background:#0e1828}
+#tmOv .aim{position:absolute;left:50%;bottom:calc(var(--dockH,72px) + 34px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(82vw,360px);text-align:center;pointer-events:none}
+#tmOv .aim .lab{font:800 15px system-ui,-apple-system,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 2px 6px #000;margin-bottom:8px}
+#tmOv .track{position:relative;height:26px;border-radius:13px;background:#0e1828;border:2px solid #ffffff55;overflow:hidden;box-shadow:0 4px 18px #0009}
+#tmOv .green{position:absolute;top:0;bottom:0;background:#3ddc84cc}
+#tmOv .gold{position:absolute;top:0;bottom:0;background:#ffd75a;box-shadow:0 0 10px #ffd75a}
+#tmOv .cur{position:absolute;top:-3px;bottom:-3px;left:0;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff;will-change:transform}
+#tmOv .cur.run{animation:tmSweep var(--ms) linear forwards}
+@keyframes tmSweep{from{transform:translateX(0)}to{transform:translateX(var(--w))}}
+#tmOv .res{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:900 34px system-ui,-apple-system,sans-serif;letter-spacing:.06em;text-shadow:0 3px 10px #000;pointer-events:none}
+#tmOv .pr{position:absolute;width:0;height:0;pointer-events:none}
+#tmOv .pr .ring{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;border:5px solid #7fd4ff;box-shadow:0 0 14px #7fd4ff;will-change:transform,opacity}
+#tmOv .pr .ring.run{animation:tmShrink var(--ms) linear forwards}
+#tmOv .pr .core{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;border:3px solid #ffffffcc;background:#7fd4ff22}
+#tmOv .pr .tx{position:absolute;left:-120px;width:240px;top:-128px;text-align:center;font:900 20px system-ui,-apple-system,sans-serif;color:#fff;letter-spacing:.08em;text-shadow:0 2px 8px #000}
+@keyframes tmShrink{from{transform:scale(1);opacity:.55}to{transform:scale(.38);opacity:1}}
+`;
+
+let ov = null;
+function overlay() {
+  if (ov) return ov;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  ov = document.createElement('div'); ov.id = 'tmOv'; ov.className = 'hidden'; document.body.appendChild(ov);
+  return ov;
+}
+
+// Test hook: force a result instead of waiting for a tap ({ aim: 'gold', parry: 'perfect' }).
+export const forced = { aim: null, parry: null };
+export const clock = { t0: null };  // test hook: when the current prompt's clock started
+
+function run(build, durMs, decide, idle, show) {
+  const o = overlay();
+  return new Promise((resolve) => {
+    o.innerHTML = ''; build(o); o.classList.remove('hidden'); document.body.classList.add('tmOn');
+    // The clock starts on the frame the animation starts, so the math matches what the player sees.
+    let t0 = null, done = false, to = null;
+    const finish = (r) => {
+      if (done) return; done = true;
+      o.removeEventListener('pointerdown', tap); clearTimeout(to);
+      show(o, r);
+      setTimeout(() => { document.body.classList.remove('tmOn'); o.classList.add('hidden'); o.innerHTML = ''; resolve(r); }, 380);
+    };
+    const tap = (e) => { e.preventDefault(); e.stopPropagation(); finish(decide(t0 === null ? 0 : performance.now() - t0)); };
+    o.addEventListener('pointerdown', tap);
+    requestAnimationFrame(() => {
+      const el = o.querySelector('.anim'); if (el) el.classList.add('run');
+      t0 = clock.t0 = performance.now(); to = setTimeout(() => finish(idle), durMs + 120);
+    });
+    const f = forced[build.kind];
+    if (f) setTimeout(() => finish(f), Math.min(450, durMs * 0.6));
+  });
+}
+
+export function aimBar(label = 'TAP IN THE GREEN!') {
+  const build = (o) => {
+    const w = Math.min(innerWidth * 0.82, 360) - 4;
+    o.innerHTML = '<div class="aim"><div class="lab">' + label + '</div><div class="track">' +
+      '<i class="green" style="left:' + AIM.green[0] * 100 + '%;width:' + (AIM.green[1] - AIM.green[0]) * 100 + '%"></i>' +
+      '<i class="gold" style="left:' + AIM.gold[0] * 100 + '%;width:' + (AIM.gold[1] - AIM.gold[0]) * 100 + '%"></i>' +
+      '<i class="cur anim" style="--ms:' + AIM.ms + 'ms;--w:' + w + 'px"></i></div></div>';
+  };
+  build.kind = 'aim';
+  return run(build, AIM.ms, (ms) => aimResult(ms / AIM.ms), 'miss', (o, r) => {
+    const c = o.querySelector('.cur'); if (c) { const m = getComputedStyle(c).transform; c.classList.remove('run'); c.style.transform = m === 'none' ? '' : m; }
+    const t = document.createElement('div'); t.className = 'res';
+    t.textContent = r === 'gold' ? 'BULLSEYE!' : r === 'green' ? 'CRITICAL!' : 'OK';
+    t.style.color = r === 'gold' ? '#ffd75a' : r === 'green' ? '#5df0a0' : '#c9d6ea';
+    o.appendChild(t);
+  });
+}
+
+// x, y = screen position of the defending unit.
+export function parryPrompt(x, y) {
+  const build = (o) => {
+    const cx = Math.max(80, Math.min(innerWidth - 80, x)), cy = Math.max(150, Math.min(innerHeight - 120, y));
+    o.innerHTML = '<div class="pr" style="left:' + cx + 'px;top:' + cy + 'px"><div class="core"></div><div class="ring anim" style="--ms:' + PARRY_T.ms + 'ms"></div><div class="tx">TAP TO PARRY!</div></div>';
+  };
+  build.kind = 'parry';
+  return run(build, PARRY_T.ms, parryResult, 'miss', (o, r) => {
+    const t = o.querySelector('.tx'); if (t) { t.textContent = r === 'perfect' ? 'PARRY!' : 'MISSED'; t.style.color = r === 'perfect' ? '#7fd4ff' : '#c9d6ea'; }
+    const ring = o.querySelector('.ring'); if (ring && r === 'perfect') { ring.style.borderColor = '#fff'; }
+  });
+}

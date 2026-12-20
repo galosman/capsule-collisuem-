@@ -3,7 +3,7 @@ import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softT
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam
 } from './rules.js';
 import { planAction } from './ai.js';
@@ -14,9 +14,10 @@ import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.j
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
+import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.8.0';
+const VERSION = '2.9.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -247,7 +248,9 @@ function layout() {
 }
 
 /* ------------------------------ HUD ------------------------------ */
+const logHist = [];
 function logLine(html, cls = '') {
+  logHist.push(html.replace(/<[^>]+>/g, '')); if (logHist.length > 40) logHist.shift();
   const t = $('ticker'), d = document.createElement('div');
   d.className = 'tick ' + cls; d.innerHTML = html; t.appendChild(d);
   while (t.children.length > 3) t.firstChild.remove();
@@ -269,12 +272,26 @@ function terrainNote(u) {
   else note = 'Open ground';
   return t + ' · ' + note;
 }
+// Class badge: icon + class + skill tag (v2.9).
+function classBadge(c) {
+  const k = CLASS_INFO[c.unitClass]; if (!k) return '';
+  return '<span class="clsb" style="--cc:' + k.color + '">' + k.icon + ' ' + k.label + '<i>' + c.skillTag + '</i></span>';
+}
+(function injectClassCss() {
+  const st = document.createElement('style');
+  st.textContent = '.clsb{display:inline-flex;align-items:center;gap:5px;font:800 10px system-ui,-apple-system,sans-serif;letter-spacing:.06em;color:var(--cc);border:1px solid var(--cc);border-radius:9px;padding:1px 7px;line-height:16px;white-space:nowrap;background:#0b122099}' +
+    '.clsb i{font-style:normal;color:#e8eef8;opacity:.85}#cClass{margin-top:4px}#cClass:empty{display:none}.mtile .clsrow{margin:2px 0 3px}';
+  document.head.appendChild(st);
+})();
 function updateCard() {
   const u = U(insp), card = $('card');
   if (!u || !u.alive) { card.classList.add('hidden'); document.documentElement.style.setProperty('--cardH', '0px'); return; }
   const c = cfgOf(u);
   $('cName').textContent = c.name;
   const e = $('cElem'); e.textContent = c.element; e.className = 'chip ' + c.element;
+  let cc = $('cClass');
+  if (!cc) { cc = document.createElement('div'); cc.id = 'cClass'; $('card').querySelector('.c-top').after(cc); }
+  cc.innerHTML = classBadge(c);
   const tm = $('cTeam'); tm.textContent = u.team === 'player' ? 'Yours' : 'Enemy'; tm.className = 'chip ' + (u.team === 'player' ? 'p' : 'e');
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
@@ -332,6 +349,8 @@ function refreshUI() {
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
     if (p.normal >= t.hp) txt = '<b style="color:#ff6b81">LETHAL</b> · ' + txt;
     if (p.mult > 1) txt += ' · <span class="adv">SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">RESISTED ×' + p.mult + '</span>';
+    if (cfgOf(s).unitClass === 'ranger') txt += ' · <span class="adv">+2/+3 on a timed shot</span>';
+    if (tc.parryType === 'auto') txt += ' · guard −20%';
     if (p.normal < t.hp && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
@@ -505,17 +524,29 @@ async function deathAnim(v, color) {
   v.root.visible = false; v.root.position.copy(p);
 }
 
+function attackLine(ev) {
+  const a = '<b>' + nm(U(ev.attackerId)) + '</b> ', d = nm(U(ev.defenderId));
+  if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
+  const tag = [ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +3', ev.aim === 'green' && 'CRITICAL +2', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
+  return a + (ev.counter ? 'counters' : 'hits') + ' ' + d + ' for ' + ev.damage + (tag.length ? ' (' + tag.join(', ') + ')' : '') + '.';
+}
 async function playAttack(ev) {
   const A = views.get(ev.attackerId), D = views.get(ev.defenderId); if (!A || !D) return;
   const a = U(ev.attackerId), color = elemColor(a.type);
   const pa = posAt(a.type, ev.from.x, ev.from.z), pd = posAt(U(ev.defenderId).type, ev.to.x, ev.to.z);
   ringId = ev.attackerId; ringColor = ev.counter ? 0xffb347 : (a.team === 'player' ? 0xffe08a : 0xff5a72);
-  if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
+  if (ev.strike) { fx.text('COUNTER-STRIKE', pd, { color: '#7fd4ff', size: 0.85, life: 0.9 }); await sleep(220); }
+  else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   await faceTo(A, pa, pd, 140);
   sfx.windup();
   await tween(130, (k) => A.body.scale.set(1 + 0.1 * k, 1 - 0.15 * k, 1 + 0.1 * k));
   const impact = () => {
     sfx[ev.crit ? 'crit' : 'hit']();
+    if (ev.aim) sfx.bright();
+    if (ev.guard === 'parry') { sfx.parry(); fx.text('PARRY!', up(pd, 0.5), { color: '#7fd4ff', size: 0.9, life: 0.9 }); fx.ring(pd, 0x7fd4ff, { max: 2.2, life: 0.45 }); }
+    else if (ev.guard === 'guard' || ev.guard === 'fallback') { sfx.block(); fx.text('GUARD', up(pd, 0.5), { color: '#a9c8ff', size: ev.guard === 'guard' ? 0.75 : 0.6, life: 0.8 }); }
+    if (ev.aim === 'gold') fx.text('BULLSEYE!', up(pd, 0.5), { color: '#ffd75a', size: 0.9, life: 1.0 });
+    else if (ev.aim === 'green') fx.text('CRITICAL!', up(pd, 0.5), { color: '#5df0a0', size: 0.85, life: 1.0 });
     const mid = up(pd, 0.8);
     fx.burst(mid, color, { count: ev.crit ? 42 : 24, speed: ev.crit ? 3.8 : 2.7, size: ev.crit ? 0.3 : 0.22 });
     fx.burst(mid, 0xffffff, { count: 8, speed: 1.8, size: 0.14, life: 0.4 });
@@ -720,14 +751,23 @@ async function runEnemyTurn(tk) {
       for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
     } else if (a.type === 'attack') {
       const at = U(a.attackerId), df = U(a.defenderId);
-      const evs = performAttack(state, at, df, Math.random);
+      let timing = {};
+      if (df && df.team === 'player' && cfgOf(df).parryType === 'timed' && canAttack(state, at, df)) {
+        ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
+        refreshUI(); await sleep(260); if (tk !== runToken) return;
+        const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
+        const r = renderer.domElement.getBoundingClientRect();
+        timing = { parry: await parryPrompt((tmpV.x * 0.5 + 0.5) * r.width + r.left, (-tmpV.y * 0.5 + 0.5) * r.height + r.top) };
+        if (tk !== runToken) return;
+      }
+      const evs = performAttack(state, at, df, Math.random, timing);
       if (!evs) break;
       ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
       refreshUI();
       for (const ev of evs) {
         await playAttack(ev);
         if (tk !== runToken) return;
-        logLine('<b>' + nm(U(ev.attackerId)) + '</b> ' + (ev.counter ? 'counters' : 'hits') + ' ' + nm(U(ev.defenderId)) + ' for ' + ev.damage + (ev.crit ? ' (crit!)' : '') + '.', U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
+        logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
       }
     }
     refreshUI();
@@ -829,14 +869,21 @@ async function playerMove(unit, x, z) {
 
 async function playerAttack(attackerId, defenderId) {
   const at = U(attackerId), df = U(defenderId), tk = runToken;
-  const evs = performAttack(state, at, df, Math.random);
+  let timing = {};
+  if (at && df && cfgOf(at).unitClass === 'ranger' && canAttack(state, at, df)) {
+    busy = true; refreshUI();
+    timing = { aim: await aimBar() };
+    if (tk !== runToken) return;
+    busy = false;
+  }
+  const evs = performAttack(state, at, df, Math.random, timing);
   if (!evs) { sfx.error(); return; }
   undoStack = []; target = null; busy = true; refreshUI();
   focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
   for (const ev of evs) {
     await playAttack(ev);
     if (tk !== runToken) return;
-    logLine('<b>' + nm(U(ev.attackerId)) + '</b> ' + (ev.counter ? 'counters' : 'hits') + ' ' + nm(U(ev.defenderId)) + ' for ' + ev.damage + (ev.crit ? ' (crit!)' : '') + '.', U(ev.attackerId).team === 'player' ? 'p' : 'e');
+    logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
   }
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
@@ -1035,6 +1082,7 @@ function monsterTile(type, on) {
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
   t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
+    '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
@@ -1228,6 +1276,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   version: VERSION, dev: DEV, pf: () => pf,
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },

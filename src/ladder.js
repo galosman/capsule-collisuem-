@@ -10,7 +10,7 @@ export const STAGES = [
     blurb: 'The classic arena and a well-rounded opponent. Learn the ropes.',
     rules: 'Classic map · standard AI',
     map: CLASSIC_MAP, ai: 'normal', style: null, enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'vitality', level: 1 }, { id: 'sharpened', level: 1 }],
+    cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1, rare: 1 }, bonusLevelChance: 0, guaranteeUncommon: false }
   },
   {
@@ -20,7 +20,7 @@ export const STAGES = [
     map: mirror(['..~~....', '.~~~~...', '~~~..F.~', '~..F..~.']), ai: 'normal',
     style: { seaSerpent: { atk: 1.4, aggression: 1.5, water: 3, danger: 0.5 } },
     enemyAP: 6, symbolHp: 1,
-    cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 1 }],
+    cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 1 }, { id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1.3, rare: 1.5 }, bonusLevelChance: 0.15, guaranteeUncommon: true }
   },
   {
@@ -50,7 +50,7 @@ export const STAGES = [
     map: mirror(['..L~....', '.F..~...', '~.FL..L.', 'L..~.F.~']), ai: 'hard',
     style: { flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, ironKnight: { aggression: 1.1 }, seaSerpent: { aggression: 1.1 }, forestGolem: { aggression: 1.0 } },
     enemyAP: 7, symbolHp: 1.5,
-    cards: [{ id: 'vitality', level: 3 }, { id: 'sharpened', level: 3 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
+    cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 3 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
     reward: { boost: { uncommon: 2.5, rare: 4 }, bonusLevelChance: 0.6, guaranteeUncommon: true }
   }
 ];
