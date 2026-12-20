@@ -7,7 +7,7 @@ import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
-  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam
+  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -73,7 +73,7 @@ function buildContext(state, team, prof) {
   const ctx = {
     team, opp, foes, ownSymbol, foeSymbol, fields: new Map(), threats: [],
     urgency: Math.min(2.5, 1 + state.turnNumber * prof.patience),
-    guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && chebyshev(f, ownSymbol) <= 3) : []
+    guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && !isProp(f) && chebyshev(f, ownSymbol) <= 3) : []
   };
   // Where can each enemy hit next turn? (move + range)
   for (const f of foes) {
@@ -119,6 +119,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   const p = previewDamage(state, attacker, target, { attackerAt: at });
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
   const tc = cfgOf(target);
+  if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0);   // a barricade: only worth it with nothing better to do
   const certainKill = p.normal >= target.hp;
   const critKill = !certainKill && p.crit >= target.hp;
   let s = exp * 0.3;
@@ -207,6 +208,60 @@ function abilityOptions(state, ctx, prof, u) {
       for (const f of ctx.foes) if (f !== main && chebyshev(f, main) === 1) v += hitValue(state, f, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash));
       out.push({ score: v - 3, action: act(t) });   // 4 AP: must beat roughly two normal attacks
     }
+  } else if (ab.id === 'barricade') {
+    // Cover: block a ranged foe's line to an ally (the Symbol most of all), or wall off the Symbol from melee.
+    const allies = livingUnits(state, u.team).filter((a) => !isProp(a));
+    const shooters = ctx.foes.filter((f) => !isProp(f) && cfgOf(f).range > 1 && cfgOf(f).atk > 0);
+    const probe = { id: '_probe', type: 'barricade', team: u.team, alive: true, hp: 1, maxHp: 1 };
+    for (const t of targets) {
+      let v = 0;
+      probe.x = t.x; probe.z = t.z; state.units.push(probe);
+      for (const f of shooters) for (const a of allies) {
+        const d = chebyshev(f, a), r = cfgOf(f).range;
+        if (d <= 1 || d > r + 1) continue;          // in range now, or one step from it
+        state.units.pop();
+        const before = canSee(state, f, a, d);
+        state.units.push(probe);
+        if (before && !canSee(state, f, a, d)) v += (previewDamage(state, f, a).normal * 0.22 + (cfgOf(a).isSymbol ? 3 : 0)) * (d <= r ? 1 : 0.6);   // damage it saves
+      }
+      state.units.pop();
+      if (ctx.ownSymbol && chebyshev(t, ctx.ownSymbol) === 1 && ctx.guardThreats.length) v += 1.5;
+      // Forward cover against the nearest foe that is closing in.
+      const near = ctx.foes.filter((f) => !isProp(f) && !cfgOf(f).isSymbol && cfgOf(f).atk > 0 && chebyshev(f, u) <= 4);
+      if (near.length && near.some((f) => chebyshev(t, f) < chebyshev(u, f))) v += 0.9;
+      out.push({ score: v - 1.3, action: act(t) });
+    }
+  } else if (ab.id === 'stim') {
+    // Worth it right before hitting: the ATK gain over the attacks the remaining AP can pay for.
+    const tg = attackTargets(state, u), swings = Math.min(2, Math.floor((state.ap - ab.cost) / CONFIG.attackCost));
+    if (tg.length && swings > 0 && u.hp - stimCost(u) > u.maxHp * 0.3) {
+      const best = () => Math.max(...tg.map((t) => attackScore(state, ctx, prof, u, u, t)));
+      const plain = best();
+      u.status = u.status || {}; u.status.stim = true;
+      const boosted = best();
+      delete u.status.stim;
+      out.push({ score: (boosted - plain) * swings * 0.8 - stimCost(u) * 0.12, action: act(targets[0]) });
+    }
+  } else if (ab.id === 'mark') {
+    // Mark what the team can actually focus this turn (and next): +25% of their hits.
+    const hitters = livingUnits(state, u.team).filter((a) => !isProp(a) && cfgOf(a).atk > 0 && !cfgOf(a).isSymbol);
+    const swings = Math.floor((state.ap - ab.cost) / CONFIG.attackCost);
+    for (const t of targets) {
+      const f = unitById(state, t.unitId);
+      if (f.status && f.status.mark) continue;
+      const dmg = hitters.filter((a) => chebyshev(a, f) <= cfgOf(a).move + cfgOf(a).range).map((a) => previewDamage(state, a, f).normal).sort((a, b) => b - a);
+      const now = dmg.slice(0, swings).reduce((n, d) => n + d, 0), later = dmg.slice(0, 2).reduce((n, d) => n + d, 0);
+      const bonus = (now + later * 0.5) * (ab.dmgMult - 1);
+      const unlocksKill = now < f.hp && now * ab.dmgMult >= f.hp;
+      out.push({ score: bonus * 0.45 + (unlocksKill ? 8 : 0) - 1.2, action: act(t) });
+    }
+  } else if (ab.id === 'baton') {
+    for (const t of targets) {
+      const f = unitById(state, t.unitId), dmg = abilityDamage(state, u, f, ab.mult), fc = cfgOf(f);
+      let v = hitValue(state, f, dmg);
+      if (dmg < f.hp && !fc.isSymbol && !isProp(f)) v += 2 + fc.atk * 0.25;   // a stunned foe loses its whole next turn
+      out.push({ score: v - 3.5, action: act(t) });   // 4 AP: must beat two normal attacks
+    }
   } else if (ab.kind === 'slam') {
     const seen = new Set();
     for (const t of targets) {
@@ -269,7 +324,7 @@ function greedyAction(state, team, prof, rng) {
 }
 
 /* ---------------- commander ULTs (v2.12) ---------------- */
-const monsters = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol);
+const monsters = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u));
 // Foes that could reach and hit `u` next turn (rough: move + range, ignoring terrain).
 const threatened = (state, team, u) => monsters(state, opposing(team)).some((f) => chebyshev(f, u) <= cfgOf(f).move + cfgOf(f).range + 1);
 const turnStart = (state, team) => state.ap >= apMaxOf(state, team);

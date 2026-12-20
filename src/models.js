@@ -7,6 +7,7 @@ import { lookOf, buildObstacle } from './arenaLook.js';
 import { buildCommanderBody } from './commanderModels.js';
 import { rivalById } from './ladderRivals.js';
 import { fullCanvas } from './rivalSprites.js';
+import { HUMANS_CONFIG, buildHumanMesh } from './humansData.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -67,7 +68,12 @@ export function createModel(type, team, cmd = null, rival = null) {
   const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
   const cone = (r, h, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(x, y, z); o.rotation.z = rot; o.castShadow = true; body.add(o); return o; };
   const cyl = (r1, r2, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
-  if (NEW_MONSTERS[type]) {
+  if (HUMANS_CONFIG[type]) {
+    // Quota humans + the Scrapper's barricade (humansData.js): people in gear, no capsule sphere under them.
+    const built = buildHumanMesh(THREE, type, team);
+    for (const o of [...built.body.children]) body.add(o);
+    for (const a of built.anim) spin.push({ o: a.o, kind: a.kind });
+  } else if (NEW_MONSTERS[type]) {
     // Newer capsules: shared low-poly parts from newMonstersData.js (it brings its own base sphere).
     const built = buildNewMonsterMesh(THREE, type, team), inner = built.children[0];
     for (const o of [...inner.children]) body.add(o);
@@ -120,7 +126,8 @@ export function createModel(type, team, cmd = null, rival = null) {
   return root;
 }
 
-export function makeHpBar(team, elementColor) {
+// gear: Neutral humans show a cog instead of the element dot.
+export function makeHpBar(team, elementColor, gear = false) {
   const c = document.createElement('canvas'); c.width = 160; c.height = 32;
   const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
@@ -134,7 +141,13 @@ export function makeHpBar(team, elementColor) {
     const col = frac > 0.5 ? (team === 'player' ? '#3fb0ff' : '#ff5a72') : frac > 0.25 ? '#ffc247' : '#ff4040';
     g.fillStyle = col; rr(20, 10, 132 * Math.max(0.02, frac), 12, 5); g.fill();
     g.strokeStyle = '#dbeafe'; g.lineWidth = 2; rr(16, 6, 140, 20, 8); g.stroke();
-    g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#0b1220'; g.lineWidth = 3; g.stroke();
+    if (gear) {   // cog: 8 teeth around a ring
+      g.fillStyle = '#0b1220'; g.beginPath(); g.arc(14, 16, 13, 0, 7); g.fill();
+      g.fillStyle = hex; g.save(); g.translate(14, 16);
+      for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-2.5, -12.5, 5, 6); }
+      g.restore(); g.beginPath(); g.arc(14, 16, 8.5, 0, 7); g.fill();
+      g.fillStyle = '#0b1220'; g.beginPath(); g.arc(14, 16, 3.5, 0, 7); g.fill();
+    } else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#0b1220'; g.lineWidth = 3; g.stroke(); }
     tex.needsUpdate = true;
   };
   return { sprite, draw, tex };

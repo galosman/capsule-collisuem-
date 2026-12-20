@@ -9,6 +9,11 @@ export const PORTRAITS = {
   forestGolem: 'assets/portraits/forestGolem.jpg',
   wraith: 'assets/portraits/wraith.jpg',
   tidewarden: 'assets/portraits/tidewarden.jpg',
-  enforcer: 'assets/portraits/enforcer.jpg'
+  enforcer: 'assets/portraits/enforcer.jpg',
+  // v2.19 Quota humans: Justin's pixel art, cropped square.
+  scrapper: 'assets/portraits/scrapper.jpg',
+  thug: 'assets/portraits/thug.jpg',
+  bountyHunter: 'assets/portraits/bountyHunter.jpg',
+  enforcerRecruit: 'assets/portraits/enforcerRecruit.jpg'
 };
 export const portraitOf = (type) => PORTRAITS[type] || null;

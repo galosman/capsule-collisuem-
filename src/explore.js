@@ -8,6 +8,7 @@ import { zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, a
 import { createExploreSave } from './exploreSave.js';
 import { CARDS, RARITY, rewardChoices } from './cards.js';
 import { CONFIG } from './rules.js';
+import { HUMAN_UNLOCK } from './humansData.js';
 
 /* ------------------------------ merged static geometry ------------------------------ */
 const BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
@@ -546,6 +547,21 @@ export function initExplore(deps) {
   function paintShop() {
     const offers = save.offers(zone.id, profile.collection), list = $('xShopList'); list.innerHTML = '';
     $('xShopInfo').innerHTML = 'You have <span class="gold">◆ ' + save.gold + ' gold</span>. Win wild fights and open caches to earn more.';
+    // v2.19: the Black Market Thug is for hire here too (until he is on your roster).
+    for (const [id, h] of Object.entries(HUMAN_UNLOCK)) {
+      if (!h.price || profile.isUnlocked(id)) continue;
+      const m = CONFIG.monsters[id], row = document.createElement('div');
+      row.className = 'row'; row.style.setProperty('--rc', '#cfd8e2'); row.id = 'xHire-' + id;
+      row.innerHTML = '<span class="ico">⚙</span><span class="tx"><span class="nm">' + m.name + '<i>HIRE</i></span><span class="ds" style="display:block">Joins your roster for good. ' + m.role + ' · ' + m.ability.name + '.</span></span>';
+      const b = document.createElement('button'); b.className = 'buy primary'; b.textContent = '◆ ' + h.price; b.disabled = save.gold < h.price;
+      b.addEventListener('click', () => {
+        if (profile.isUnlocked(id) || !save.spend(h.price)) { sfx.error(); return; }
+        profile.recruit(id); sfx.bright();
+        toast('Hired <b>' + m.name + '</b> · add him in Edit Team');
+        paintShop(); paintCounts();
+      });
+      row.appendChild(b); list.appendChild(row);
+    }
     offers.forEach((o, i) => {
       if (!o) return;
       const c = CARDS[o.id], have = profile.level(o.id), row = document.createElement('div');
@@ -561,7 +577,7 @@ export function initExplore(deps) {
       });
       row.appendChild(b); list.appendChild(row);
     });
-    if (!offers.some(Boolean)) list.innerHTML = '<p class="note2">Sold out — you own every card at max level.</p>';
+    if (!offers.some(Boolean)) list.insertAdjacentHTML('beforeend', '<p class="note2">Sold out — you own every card at max level.</p>');
   }
   function openShop() { sfx.select(); shop.classList.remove('hidden'); paintShop(); }
   $('xShopDone').addEventListener('click', () => { sfx.deselect(); shop.classList.add('hidden'); });
@@ -570,7 +586,7 @@ export function initExplore(deps) {
     if (busy) return;
     busy = true; path = null; pending = null; built.marker.visible = false; paintAct();
     save.setPos(zone.id, me.x, me.z, me.face);
-    sfx.windup(); toast('⚔ <b>WILD ' + CONFIG.monsters[e.type].name.toUpperCase() + '!</b><br>' + e.blurb, 1200);
+    sfx.windup(); toast('⚔ <b>' + (e.human ? e.name.toUpperCase() : 'WILD ' + CONFIG.monsters[e.type].name.toUpperCase()) + '!</b><br>' + e.blurb, 1200);
     setTimeout(() => { leave(); deps.onBattle(e); }, 850);
   }
 
@@ -764,11 +780,13 @@ export function initExplore(deps) {
     enter, frame, exit: exitHub,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
-      if (!won) return { gold: 0, first: false };
+      if (!won) return { gold: 0, first: false, recruit: null };
       const first = save.clear(enc.id);
       const gold = first ? enc.gold : 0;
       if (gold) save.addGold(gold);
-      return { gold, first };
+      // Quota humans: the gang leader joins your roster (once).
+      const recruit = enc.recruit && profile.recruit(enc.recruit) ? enc.recruit : null;
+      return { gold, first, recruit };
     },
     save, zone,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },

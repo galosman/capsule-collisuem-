@@ -91,11 +91,12 @@ ok(cardsBefore !== await ev(() => JSON.stringify(window.__capsule.profile.collec
 await tp(17.5, 6.6); await page.waitForTimeout(300);
 ok((await page.textContent('#xAct')).includes('TRADE'), 'TRADE near the stall');
 await page.tap('#xAct'); await page.waitForTimeout(400);
-ok(await page.isVisible('#xShop') && await ev(() => document.querySelectorAll('#xShop .row').length) === 3, 'shop with 3 offers');
+ok(await page.isVisible('#xShop') && await ev(() => document.querySelectorAll('#xShop .row:not([id^="xHire"])').length) === 3, 'shop with 3 offers');
+ok(await ev(() => !!document.getElementById('xHire-thug') === !window.__capsule.profile.isUnlocked('thug')), 'Thug for hire until he is on the roster');
 await shot('shop');
-const buyable = await ev(() => [...document.querySelectorAll('#xShop .buy')].findIndex((b) => !b.disabled));
+const buyable = await ev(() => [...document.querySelectorAll('#xShop .row:not([id^="xHire"]) .buy')].findIndex((b) => !b.disabled));
 ok(buyable === 0, 'common card affordable with 50 gold, others not');
-await page.tap('#xShop .buy >> nth=0'); await page.waitForTimeout(300);
+await page.tap('#xShop .row:not([id^="xHire"]) .buy >> nth=0'); await page.waitForTimeout(300);
 ok(await ev(() => window.__capsule.explore().save.gold) === 10, 'paid 40 gold');
 await page.tap('#xShopDone'); await page.waitForTimeout(200);
 ok(!(await page.isVisible('#xShop')), 'shop closes');
@@ -148,7 +149,7 @@ ok((await page.textContent('#btnAgain')) === 'BACK TO ASHFORD', 'BACK TO ASHFORD
 await page.tap('#btnAgain'); await page.waitForTimeout(900);
 ok(await ev(() => window.__capsule.explore().active && !window.__capsule.started), 'back in the hub');
 b = await me(); ok(Math.hypot(b.x - hubSpot.x, b.z - hubSpot.z) < 0.05, 'returned to the exact spot (' + b.x.toFixed(2) + ', ' + b.z.toFixed(2) + ')');
-ok(await ev(() => window.__capsule.explore().save.cleared('ash-ember')) && (await page.textContent('#xCount')).includes('WILD 2'), 'encounter cleared, 2 left');
+ok(await ev(() => window.__capsule.explore().save.cleared('ash-ember')) && (await page.textContent('#xCount')).includes('WILD 4'), 'encounter cleared, 4 left');
 ok(await ev(() => window.__capsule.explore().save.gold) === 70, 'gold 10 + 60');
 await page.waitForTimeout(400); await shot('after');
 

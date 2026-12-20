@@ -37,7 +37,12 @@ const ASHFORD = {
     { id: 'ash-tide', type: 'seaSerpent', x: 30.5, z: 4.5, name: 'Canal Brood', gold: 80,
       team: ['seaSerpent', 'tidewarden', 'briarbow', 'ironKnight', 'wraith'], cards: [], blurb: 'A Sea Serpent that crawled out of the canal.' },
     { id: 'ash-enforcer', type: 'enforcer', x: 28.5, z: 7.5, name: 'Rogue Enforcer', gold: 120,
-      team: ['enforcer', 'valkyrie', 'shadowFiend', 'forestGolem'], cards: [{ id: 'sharpened', level: 2 }, { id: 'vitality', level: 2 }, { id: 'bulwark', level: 1 }], blurb: 'An Enforcer gone rogue, with escorts.' }
+      team: ['enforcer', 'valkyrie', 'shadowFiend', 'forestGolem'], cards: [{ id: 'sharpened', level: 2 }, { id: 'vitality', level: 2 }, { id: 'bulwark', level: 1 }], blurb: 'An Enforcer gone rogue, with escorts.' },
+    // v2.19 Quota humans: beat the gang and its leader joins your roster (`recruit`).
+    { id: 'ash-scrappers', type: 'scrapper', x: 5.5, z: 21.5, name: 'Scrapper Gang', gold: 50, recruit: 'scrapper', human: true,
+      team: ['scrapper', 'enforcerRecruit', 'seaSerpent', 'shadowFiend', 'briarbow'], cards: [], blurb: 'Slum scrappers guarding their turf. Win and one joins you.' },
+    { id: 'ash-blackmarket', type: 'thug', x: 21.5, z: 13.5, name: 'Black Market Crew', gold: 90, recruit: 'thug', human: true,
+      team: ['thug', 'bountyHunter', 'wraith', 'pyroclast', 'tidewarden'], cards: [{ id: 'sharpened', level: 1 }], blurb: 'A Thug and his hired gun. Win and the Thug works for you.' }
   ],
   caches: [
     { id: 'ash-c1', x: 2, z: 2, reward: { gold: 50 } },

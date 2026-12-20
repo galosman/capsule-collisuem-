@@ -11,8 +11,8 @@ const NEW = ['valkyrie', 'wraith', 'pyroclast', 'tidewarden', 'briarbow'];
 const flat = (teams) => { const s = createState({ teams }); s.board = s.board.map((r) => r.map(() => 'Plains')); return s; };
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('roster has the 5 originals, the 5 newer capsules, rare Solarion and the Enforcer', () => {
-  assert.deepEqual(ROSTER, [...ORIGINAL_TEAM, ...NEW, 'solarion', 'enforcer']);
+test('roster has the 5 originals, the 5 newer capsules, rare Solarion, the Enforcer and the 4 humans', () => {
+  assert.deepEqual(ROSTER, [...ORIGINAL_TEAM, ...NEW, 'solarion', 'enforcer', 'scrapper', 'thug', 'bountyHunter', 'enforcerRecruit']);
   assert.equal(TEAM_SIZE, 5);
 });
 

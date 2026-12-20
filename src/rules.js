@@ -5,6 +5,7 @@ import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiant
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
 import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
+import { HUMANS_CONFIG, NEUTRAL } from './humansData.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -23,7 +24,7 @@ export const CONFIG = {
     Plains: { move: 1, color: 0x6f936e },
     Forest: { move: 2, color: 0x285d48 },
     Lava: { move: 1, color: 0x9d4930 },
-    Water: { move: 1, color: 0x285f91, impassableTo: ['Fire', 'Light', 'Dark', 'Wood'] },
+    Water: { move: 1, color: 0x285f91, impassableTo: ['Fire', 'Light', 'Dark', 'Wood', 'Neutral'] },
     // v2.11 arena terrain. Obstacles can't be entered; tall ones also block line of sight and can't be hopped.
     Pillar: { move: Infinity, color: 0x5a4a3a, obstacle: true, tall: true },
     Crate: { move: Infinity, color: 0x6f936e, obstacle: true, short: true },
@@ -35,7 +36,9 @@ export const CONFIG = {
     Wood: { strong: ['Water'], weak: ['Fire'], pierce: ['Water'], color: 0x72c77c },   // Root Breaker: ignores half a Water target's DEF
     Water: { strong: ['Fire'], weak: ['Wood'], color: 0x55b9f2 },
     Light: { strong: ['Dark'], weak: ['Dark'], color: 0xffdf8a },
-    Dark: { strong: ['Light'], weak: ['Light'], color: 0xa98aff }
+    Dark: { strong: ['Light'], weak: ['Light'], color: 0xa98aff },
+    // v2.19 Quota humans: gear and tech, no element edge either way (shown with a cog, not an element icon).
+    Neutral: { strong: [], weak: [], color: 0xb8c2cc, gear: true }
   },
   monsters: {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
@@ -60,6 +63,8 @@ CONFIG.monsters.enforcer = {
   ability: { id: 'slam', name: 'Lockdown Slam', kind: 'slam', cost: ENFORCER.ability.cost, power: ENFORCER.ability.power, crashBonus: ENFORCER.ability.crashBonus,
     desc: 'Slams the 2 tiles on one side: heavy damage and knocks enemies back 1 tile. +2 damage if they crash into an edge, water or a unit.' }
 };
+// v2.19 Quota humans (humansData.js) + the Scrapper's barricade prop.
+Object.assign(CONFIG.monsters, HUMANS_CONFIG);
 // v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
 // Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
 export const CLASS_INFO = {
@@ -76,7 +81,8 @@ const AIM = {
   briarbow: { acc: 0.75, miss: 0.8, green: 1, gold: 2 },
   valkyrie: { acc: 0.65, miss: 0.9, green: 2, gold: 3 },
   pyroclast: { acc: 0.4, miss: 1, green: 2, gold: 3 },
-  solarion: { acc: 0.5, miss: 1, green: 1, gold: 2 }
+  solarion: { acc: 0.5, miss: 1, green: 1, gold: 2 },
+  bountyHunter: { acc: 0.6, miss: 0.85, green: 2, gold: 3 }
 };
 const CLASSES = {
   forestGolem: { unitClass: 'defender', parryType: 'auto', skillTag: 'AUTO GUARD' },
@@ -85,7 +91,8 @@ const CLASSES = {
   briarbow: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.briarbow },
   pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.pyroclast },
   valkyrie: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.valkyrie },
-  solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion }
+  solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
+  bountyHunter: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.bountyHunter }
 };
 // Green/gold zones for one shot, as fractions of the bar. Higher accuracy = wider and closer to the centre;
 // lower accuracy = narrower and the zone jumps around more from shot to shot.
@@ -103,7 +110,7 @@ export function parriesLeft(u) {
   return Math.max(0, (c.parries || 1) - (u.parryUsed || 0));
 }
 for (const [t, c] of Object.entries(CONFIG.monsters)) {
-  if (c.isSymbol) continue;
+  if (c.isSymbol || c.isProp) continue;
   Object.assign(c, { unitClass: 'melee', parryType: null, skillTag: 'STANDARD' }, CLASSES[t] || {});
 }
 // Fraction of damage that gets through on a defender's main hit. parry: 'perfect' | 'miss' (default = no tap).
@@ -117,7 +124,10 @@ export function guardFactor(defType, parry = 'miss') {
 export const guarded = (dmg, f) => (f >= 1 ? dmg : Math.max(1, Math.floor(dmg * f)));
 export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
 // Every playable monster (all but the Symbol), originals first.
-export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol);
+export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol && !CONFIG.monsters[t].isProp);
+export const isPropType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].isProp);
+export const isProp = (u) => !!u && isPropType(u.type);
+export { NEUTRAL };
 export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
 export const teamSlots = (types) => (types || []).reduce((n, t) => n + squadCost(t), 0);
@@ -379,9 +389,9 @@ function syncDeaths(s) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
     u.downed = true;
-    if (!s.cmd || cfgOf(u).isSymbol) continue;
+    if (!s.cmd || cfgOf(u).isSymbol || isProp(u)) continue;
     gain(s, u.team, ULT_GAIN.ko);
-    if (s.cmd[u.team] === 'orphan') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
+    if (s.cmd[u.team] === 'orphan') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
   }
 }
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
@@ -404,8 +414,8 @@ export function ultTargets(s, team) {
   const id = commanderOfTeam(s, team); if (!id) return [];
   const kind = COMMANDERS[id].ult.kind;
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
-  if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
-  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
+  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
   return [];
 }
 // Fires the team's ULT. Returns an event or null (not ready, not its turn, bad target).
@@ -426,7 +436,7 @@ export function performUlt(s, team, target = {}) {
     }
   } else if (ult.kind === 'fallen') {
     const u = target && unitById(s, target.unitId);
-    if (!u || u.team !== team || u.alive || cfgOf(u).isSymbol) return null;
+    if (!u || u.team !== team || u.alive || cfgOf(u).isSymbol || isProp(u)) return null;
     const spot = reviveSpot(s, u); if (!spot) return null;
     u.alive = true; u.hp = Math.ceil(u.maxHp * CMD.resurrectFrac); u.x = spot.x; u.z = spot.z;
     u.status = { aegis: true }; delete u.burn; delete u.free; delete u.downed;
@@ -437,7 +447,7 @@ export function performUlt(s, team, target = {}) {
     f.frozen = { by: team };
     ev.unitId = f.id; ev.at = { x: f.x, z: f.z };
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
-  else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol) u.free = { move: true, attack: true }; }
+  else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
   if (ultCooldown(id)) s.ult[team].cd = ultCooldown(id); else s.ult[team].used = true;
   s.ult[team].meter = 0;
@@ -625,8 +635,10 @@ export const isRooted = (u) => !!(u.status && u.status.fortify);   // a charging
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
 export const attackedOut = (s, u) => !!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s) && !(u.free && u.free.attack);
+// v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
+export const stunned = (s, u) => !!(u.status && u.status.stun) && u.status.stun === turnStamp(s);
 export function movableTiles(state, unit) {
-  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || movedOut(state, unit)) return [];
+  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return [];
   const r = reachable(state, unit);
   const out = [];
   const budget = unit.free && unit.free.move ? Infinity : state.ap;   // Last March: one free move
@@ -643,7 +655,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
-  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit)) return [];
+  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
@@ -659,6 +671,7 @@ export function clearLine(state, a, b) {
     if ((tx === a.x && tz === a.z) || (tx === b.x && tz === b.z)) continue;
     if (Math.abs(px - tx) > 0.42 || Math.abs(pz - tz) > 0.42) continue;   // only the tile's inside, not its corners
     if (inBounds(tx, tz) && CONFIG.terrain[terrainAt(state, tx, tz)].tall) return false;
+    if (state.units && state.units.some((u) => u.alive && u.x === tx && u.z === tz && isProp(u))) return false;   // barricades soak shots
   }
   return true;
 }
@@ -688,12 +701,14 @@ export const attackMultiplier = (type, terrain) => (terrain === 'Lava' && CONFIG
 // Damage forecast. attackerAt / defenderAt let callers evaluate hypothetical positions.
 // Root Breaker: Wood attacks (basic + abilities) only count this share of a Water target's DEF.
 export const ELEMENT_PIERCE = 0.5;
+export const MARK_MULT = 1.25;
 
 export function previewDamage(state, attacker, defender, o = {}) {
   const ac = cfgOf(attacker), dc = cfgOf(defender);
   const aPos = o.attackerAt || attacker, dPos = o.defenderAt || defender;
   const aT = terrainAt(state, aPos.x, aPos.z), dT = terrainAt(state, dPos.x, dPos.z);
   let atk = ac.atk;
+  if (attacker.status && attacker.status.stim) atk = Math.round(atk * ac.ability.atkMult);   // Contraband Stim
   if (o.counter && ac.counter) atk = Math.round(atk * ac.counter);
   const fort = defender.status && defender.status.fortify ? dc.ability.defMult : 1;
   const pierce = (CONFIG.elements[ac.element].pierce || []).includes(dc.element) ? ELEMENT_PIERCE : 1;  // Wood vs Water
@@ -701,6 +716,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker.type, defender.type);
   raw *= mult;
+  if (defender.status && defender.status.mark) raw *= MARK_MULT;   // Mark Target: +25% from all sources
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
   if (vessel) raw *= 1 + CMD.phattraDash;
@@ -793,7 +809,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
 
 export function performMove(state, unit, x, z) {
   useBoard(state);
-  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || unit.frozen || movedOut(state, unit)) return null;
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || unit.frozen || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   const freeMove = !!(unit.free && unit.free.move);
@@ -819,6 +835,14 @@ export function performMove(state, unit, x, z) {
 export function endTurn(state) {
   useBoard(state);
   if (state.winner) return [];
+  // v2.19: what ends with this turn: the Thug's stim, a stun that was served, and one turn of every mark this team placed.
+  const ending = turnStamp(state);
+  for (const u of state.units) {
+    const st = u.status; if (!st) continue;
+    if (st.stim && u.team === state.turn) delete st.stim;
+    if (st.stun && st.stun === ending) delete st.stun;
+    if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
+  }
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
   if (next === 'player') state.turnNumber++;
@@ -838,7 +862,7 @@ export function endTurn(state) {
   if (lead === 'seraphina') {
     const heals = [];
     for (const u of livingUnits(state, next)) {
-      if (cfgOf(u).isSymbol || u.hp >= u.maxHp) continue;
+      if (cfgOf(u).isSymbol || isProp(u) || u.hp >= u.maxHp) continue;
       const h = Math.min(CMD.seraphinaHeal, u.maxHp - u.hp); u.hp += h; heals.push({ unitId: u.id, heal: h, hpAfter: u.hp });
     }
     if (heals.length) events.push({ type: 'passive', id: 'grace', team: next, heals });
@@ -882,7 +906,7 @@ export function endTurn(state) {
 }
 
 // Monsters (everything but the Symbol) still alive for a team.
-export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol).length;
+export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u)).length;
 
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {
@@ -893,7 +917,7 @@ export function checkWipeout(state) {
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.
 export function decideByHealth(state) {
   const frac = (t) => { const s = symbolOf(state, t); return s && s.alive ? s.hp / s.maxHp : 0; };
-  const total = (t) => livingUnits(state, t).reduce((n, u) => n + u.hp, 0);
+  const total = (t) => livingUnits(state, t).filter((u) => !isProp(u)).reduce((n, u) => n + u.hp, 0);
   const a = frac('player'), b = frac('enemy');
   let w = 'draw';
   if (Math.abs(a - b) > 1e-9) w = a > b ? 'player' : 'enemy';
@@ -921,6 +945,8 @@ export const abilityOf = (u) => cfgOf(u).ability || null;
 const turnStamp = (state) => state.turnNumber + ':' + state.turn;
 const consumeAegis = (u) => { if (u.status && u.status.aegis) { delete u.status.aegis; return true; } return false; };
 const setStatus = (u, k, v) => { u.status = u.status || {}; u.status[k] = v; };
+// Contraband Stim costs 10% of the Thug's max HP (never his last point).
+export const stimCost = (u) => Math.max(1, Math.round(u.maxHp * ((cfgOf(u).ability && cfgOf(u).ability.hpCost) || 0.1)));
 
 // Tiles of a straight lane from the unit (exclusive) in direction d, up to `len` tiles (or the board edge).
 // Tiles in a straight line from `from`. With a board, the line stops at a tall obstacle (it soaks the shot).
@@ -942,6 +968,8 @@ export function abilityBlocked(state, u) {
   if (state.winner || state.turn !== u.team || !u.alive) return 'turn';
   if (u.status && u.status.charge) return 'charging';
   if (u.frozen) return 'frozen';
+  if (stunned(state, u)) return 'stunned';
+  if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.abilityUsed === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
   return null;
@@ -956,9 +984,21 @@ export function abilityTargets(state, u) {
   const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f));
   if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'regrowth') {
-    if (allies.some((a) => a !== u && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
+    if (allies.some((a) => a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.id === 'barricade') {
+    // Any empty neighbouring tile a person could stand on (no water, obstacle or gap).
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const x = u.x + dx, z = u.z + dz;
+      if ((!dx && !dz) || !inBounds(x, z) || unitAt(state, x, z)) continue;
+      const t = terrainAt(state, x, z);
+      if (t === 'Water' || !Number.isFinite(CONFIG.terrain[t].move)) continue;
+      out.push({ x, z });
+    }
+  } else if (ab.id === 'stim') out.push({ x: u.x, z: u.z, unitId: u.id });
+  else if (ab.id === 'mark') {
+    for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'ally') {
-    for (const a of allies) if (a !== u && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
+    for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.kind === 'enemy') {
     for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'slam') {
@@ -1002,7 +1042,8 @@ function hit(state, source, d, damage) {
 export function novaDamage(source, target) {
   const ab = CONFIG.monsters[source.type].ability, c = cfgOf(target);
   const shield = target.status && target.status.aegis ? 0.5 : 1;
-  return Math.max(1, Math.round(Math.max(12, ab.power - c.def * 0.5) * elementalMultiplier(source.type, target.type) * shield));
+  const mark = target.status && target.status.mark ? MARK_MULT : 1;
+  return Math.max(1, Math.round(Math.max(12, ab.power - c.def * 0.5) * elementalMultiplier(source.type, target.type) * shield * mark));
 }
 
 function fireNova(state, u) {
@@ -1031,7 +1072,7 @@ export function performAbility(state, u, x, z) {
   if (ab.id === 'fortify') setStatus(u, 'fortify', true);
   else if (ab.id === 'regrowth') {
     for (const a of livingUnits(state, u.team)) {
-      if (a === u || chebyshev(a, u) !== 1 || a.hp >= a.maxHp) continue;
+      if (a === u || isProp(a) || chebyshev(a, u) !== 1 || a.hp >= a.maxHp) continue;
       const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal;
       ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
     }
@@ -1072,6 +1113,27 @@ export function performAbility(state, u, x, z) {
       }
       if (state.winner) break;
     }
+  } else if (ab.id === 'barricade') {
+    // Max 1 per Scrapper: an older barricade of his crumbles when he builds a new one.
+    const old = state.units.find((w) => w.alive && isProp(w) && w.owner === u.id);
+    if (old) { old.alive = false; old.hp = 0; old.downed = true; ev.removed = old.id; }
+    state.propSeq = (state.propSeq || 0) + 1;
+    const b = CONFIG.monsters.barricade;
+    const w = { id: u.team + '-barricade-' + state.propSeq, type: 'barricade', team: u.team, x, z, hp: b.hp, maxHp: b.hp, alive: true, owner: u.id };
+    state.units.push(w); ev.spawned = w.id;
+  } else if (ab.id === 'stim') {
+    const cost = stimCost(u);
+    u.hp -= cost; setStatus(u, 'stim', true);
+    ev.hpCost = cost; ev.hpAfter = u.hp;
+  } else if (ab.id === 'mark') {
+    const f = unitById(state, t.unitId);
+    setStatus(f, 'mark', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
+  } else if (ab.id === 'baton') {
+    const f = unitById(state, t.unitId);
+    const r = hit(state, u, f, abilityDamage(state, u, f, ab.mult));
+    ev.hits.push(r); ev.targetId = f.id;
+    // Stunned for the target team's next turn (the player's next turn number is one higher).
+    if (f.alive && !r.fogged && !cfgOf(f).isSymbol) { setStatus(f, 'stun', (state.turnNumber + (f.team === 'player' && state.turn === 'enemy' ? 1 : 0)) + ':' + f.team); r.stunned = true; }
   } else if (ab.id === 'nova') {
     setStatus(u, 'charge', { dir: t.dir, turns: ab.charge });
     ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir, SIZE, state.board);

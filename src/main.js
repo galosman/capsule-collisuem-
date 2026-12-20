@@ -7,10 +7,11 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, aimZone, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
-  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd
+  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown } from './commanders.js';
 import { rivalById, rivalSetup } from './ladderRivals.js';
+import { HUMANS, HUMAN_UNLOCK, GEAR_ICON } from './humansData.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -25,7 +26,7 @@ import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } fro
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.21.0';
+const VERSION = '2.22.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -137,6 +138,8 @@ const focusGoal = new THREE.Vector3();
 const FO = () => (SIZE - 1) * 0.1;   // focus maths below assumes the board centre; follows the board size
 const U = (id) => (id ? unitById(state, id) : null);
 const elemColor = (type) => CONFIG.elements[CONFIG.monsters[type].element].color;
+const isGear = (type) => !!CONFIG.elements[CONFIG.monsters[type].element].gear;   // Neutral humans: cog, not an element
+const elemLabel = (el) => (CONFIG.elements[el] && CONFIG.elements[el].gear ? GEAR_ICON + ' ' : '') + el;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 /* ------------------------------ overlays ------------------------------ */
@@ -171,18 +174,44 @@ function setOverlays(map) {
 // Shared bubble meshes: Fortify (steel blue), Aegis (gold), Nova charge (pulsing orange ring).
 const bubbleGeo = new THREE.SphereGeometry(0.62, 16, 12), chargeGeo = new THREE.TorusGeometry(0.55, 0.05, 6, 28);
 const glowMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
-const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 0.26), charge: glowMat(0xff8a2a, 0.9) };
+const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 0.26), charge: glowMat(0xff8a2a, 0.9), stim: glowMat(0x4fe8ff, 0.2) };
+// v2.19 sprites: Mark Target = red reticle over the target, Shock Baton stun = blue sparks around the head.
+const statusTex = {};
+function statusSprite(kind) {
+  if (!statusTex[kind]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.lineCap = 'round';
+    if (kind === 'mark') {
+      g.strokeStyle = '#ff2a3a'; g.shadowColor = '#ff2a3a'; g.shadowBlur = 10; g.lineWidth = 7;
+      g.beginPath(); g.arc(64, 64, 40, 0, 7); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 17, 0, 7); g.stroke();
+      g.lineWidth = 7; for (const [a, b, cc, d] of [[64, 6, 64, 34], [64, 94, 64, 122], [6, 64, 34, 64], [94, 64, 122, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
+      g.fillStyle = '#ff2a3a'; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill();
+    } else {
+      g.strokeStyle = '#8fe2ff'; g.shadowColor = '#3fb8ff'; g.shadowBlur = 12; g.lineWidth = 6;
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5, x = 64 + Math.cos(a) * 42, y = 64 + Math.sin(a) * 30;
+        g.beginPath(); g.moveTo(x - 9, y - 12); g.lineTo(x + 3, y - 1); g.lineTo(x - 4, y + 2); g.lineTo(x + 9, y + 13); g.stroke();
+      }
+    }
+    statusTex[kind] = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: statusTex[kind], transparent: true, depthTest: false, depthWrite: false }));
+  sp.renderOrder = 9;
+  if (kind === 'mark') { sp.scale.set(0.95, 0.95, 1); sp.position.y = 0.75; } else { sp.scale.set(0.95, 0.75, 1); sp.position.y = 1.32; }
+  return sp;
+}
 function syncStatus() {
   for (const u of state.units) {
     const v = views.get(u.id); if (!v) continue;
     v.status = v.status || {};
-    for (const k of ['fortify', 'aegis', 'charge']) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun']) {
       const on = u.alive && !!(u.status && u.status[k]);
+      if (on && !v.status[k] && (k === 'mark' || k === 'stun')) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
         const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
         m.position.y = k === 'charge' ? 0.15 : 0.65; if (k === 'charge') m.rotation.x = Math.PI / 2; if (k === 'aegis') m.scale.setScalar(1.08);
         m.userData.kind = k; v.root.add(m); v.status[k] = m;
-      } else if (!on && v.status[k]) { v.root.remove(v.status[k]); v.status[k] = null; }
+      } else if (!on && v.status[k]) { v.root.remove(v.status[k]); if (v.status[k].isSprite) v.status[k].material.dispose(); v.status[k] = null; }
     }
   }
 }
@@ -203,7 +232,7 @@ function posAt(type, x, z) {
 const uPos = (u) => posAt(u.type, u.x, u.z);
 function createView(u) {
   const root = createModel(u.type, u.team, u.cmd || null, u.rival || null);
-  const hp = makeHpBar(u.team, elemColor(u.type));
+  const hp = makeHpBar(u.team, elemColor(u.type), isGear(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
   if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival ? 3.2 : 2.05; }   // a rival billboard looks taller from above
@@ -216,7 +245,7 @@ function createView(u) {
 function initialFacing(u) { if (isGiant(u)) return u.team === 'player' ? Math.PI : 0; return u.team === 'player' ? Math.atan2(1, -1) : Math.atan2(-1, 1); }
 function syncViews() {
   for (const u of state.units) {
-    const v = views.get(u.id); if (!v) continue;
+    const v = views.get(u.id) || (u.alive ? createView(u) : null); if (!v) continue;
     const p = uPos(u);
     v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = true; v.dirty = true;
@@ -416,7 +445,7 @@ function updateCard() {
   if (!u || !u.alive) { card.classList.add('hidden'); document.documentElement.style.setProperty('--cardH', '0px'); return; }
   const c = cfgOf(u);
   $('cName').textContent = c.name;
-  const e = $('cElem'); e.textContent = c.element; e.className = 'chip ' + c.element;
+  const e = $('cElem'); e.textContent = elemLabel(c.element); e.className = 'chip ' + c.element;
   let cc = $('cClass');
   if (!cc) { cc = document.createElement('div'); cc.id = 'cClass'; $('card').querySelector('.c-top').after(cc); }
   cc.innerHTML = classBadge(c);
@@ -424,12 +453,12 @@ function updateCard() {
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
-  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen'].filter(Boolean);
+  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)'].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
   if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
   if (c.ability) lines.push('✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc);
-  if (!c.special && !c.ability && !c.isSymbol) lines.push('No ability — relies on raw stats.');
+  if (!c.special && !c.ability && !c.isSymbol && !c.isProp) lines.push('No ability — relies on raw stats.');
   const sk = $('cSkill'); sk.textContent = lines.join('\n'); sk.style.display = lines.length ? '' : 'none'; sk.style.whiteSpace = 'pre-line';
   if (pf) pf.syncCardPic(u);
   card.classList.remove('hidden');
@@ -494,6 +523,8 @@ function refreshUI() {
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
     if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
+    if (t.status && t.status.mark) txt += ' · <span class="adv">MARKED +25%</span>';
+    if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
     if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
@@ -506,7 +537,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim);
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : none ? ' (NO TARGET)' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'hp' ? ' (LOW HP)' : none ? ' (NO ROOM)' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   syncStatus();
@@ -535,6 +566,8 @@ function refreshUI() {
   else if (ultMode === 'unit') h = cu && cu.unit() ? 'Press USE LIFE-BREAK to freeze ' + nm(U(cu.unit())) : 'Tap a gold enemy to freeze it with Life-Break';
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
+  else if (s && s.alive && isProp(s)) h = 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
@@ -559,6 +592,10 @@ function abilityPreview(s) {
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
+  if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
+  if (ab.id === 'stim') return '<b>Contraband Stim</b>: +40% ATK this turn · costs ' + stimCost(s) + ' HP';
+  if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
+  if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
     for (const f of livingUnits(state, opposing(s.team))) if (f !== t && chebyshev(f, t) === 1) list.push({ ...f, d: Math.max(1, Math.round(abilityDamage(state, s, f, ab.mult) * ab.splash)) });
@@ -874,6 +911,39 @@ async function playAbility(ev) {
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
     sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
     logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side);
+  } else if (ev.id === 'barricade') {
+    if (ev.removed) { const w = views.get(ev.removed); if (w) deathAnim(w, 0x8a6a4a); }
+    const b = U(ev.spawned), q = uPos(b);
+    let w = views.get(b.id);
+    if (!w) { w = createView(b); w.facing = v.facing; w.root.rotation.y = v.facing; }
+    w.root.position.copy(q); w.root.visible = true; w.frac = w.shown = w.ghost = 1; w.dirty = true;
+    await faceTo(v, p, q, 140); sfx.windup();
+    fx.burst(up(q, 0.4), 0xb08a5a, { count: 22, speed: 2.2, gravity: 1.2 });
+    await tween(320, (k) => { w.root.scale.set(1, Math.max(0.05, ease.out(k)), 1); });
+    w.root.scale.setScalar(1); sfx.block(); fx.ring(q, 0xc8a070, { max: 1.6, life: 0.5 }); fx.kick(0.12);
+    logLine('<b>' + nm(u) + '</b> throws up a Scrap Barricade.', side);
+  } else if (ev.id === 'stim') {
+    sfx.heal(); fx.text('-' + ev.hpCost + ' HP', up(p, -0.2), { color: '#ff8a9a', size: 0.7 });
+    fx.burst(up(p, 0.8), 0x4fe8ff, { count: 24, speed: 1.8 }); fx.ring(p, 0x4fe8ff, { max: 2, life: 0.5 });
+    setFrac(v, ev.hpAfter / u.maxHp); v.dirty = true; syncStatus();
+    await tween(240, (k) => v.body.scale.set(1 + 0.15 * Math.sin(k * Math.PI), 1 + 0.08 * Math.sin(k * Math.PI), 1 + 0.15 * Math.sin(k * Math.PI)));
+    logLine('<b>' + nm(u) + '</b> slams a Contraband Stim: +40% ATK this turn (−' + ev.hpCost + ' HP).', side);
+  } else if (ev.id === 'mark') {
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 140); sfx.shoot();
+    await fx.projectile(up(p, 1.0), up(q, 0.8), 0xff2a3a, 260);
+    fx.ring(q, 0xff2a3a, { max: 1.6, life: 0.6 }); syncStatus(); sfx.select(); await sleep(260);
+    logLine('<b>' + nm(u) + '</b> marks ' + nm(t) + ': +25% damage taken for 2 turns.', side);
+  } else if (ev.id === 'baton') {
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 120); sfx.windup();
+    await tween(140, (k) => v.body.position.lerpVectors(new THREE.Vector3(), new THREE.Vector3((q.x - p.x) * 0.3, 0, (q.z - p.z) * 0.3), k));
+    sfx.crit(); fx.flash(up(q, 0.8), 0x8fe2ff, { size: 2.6 }); fx.burst(up(q, 0.8), 0x5fd0ff, { count: 36, speed: 3.4, size: 0.2 });
+    for (const h of ev.hits) await abilityHitFx(h, 0x5fd0ff, true);
+    if (ev.hits[0] && ev.hits[0].stunned) { fx.text('STUNNED', up(q, -0.5), { color: '#8fe2ff', size: 0.8, life: 1.2 }); syncStatus(); }
+    await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.3 * (1 - k), 0, (q.z - p.z) * 0.3 * (1 - k)));
+    await finishHits(ev.hits, 0x5fd0ff);
+    logLine('<b>' + nm(u) + '</b> uses Shock Baton on ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : h.stunned ? ', stunned' : '')).join('') + '.', side);
   } else if (ev.id === 'eruption') {
     const q = world(ev.at.x, ev.at.z);
     await faceTo(v, p, q, 140); sfx.windup();
@@ -1091,6 +1161,7 @@ function finishGame() {
     const mine = livingUnits(state, 'player').length;
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
     const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
+    const humansBefore = Object.keys(HUMANS).filter((id) => profile.isUnlocked(id));
     const firstClear = showReward(w);
     const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id) && !cmdBefore.includes(id));
     let rvBox = $('resultRival');
@@ -1101,7 +1172,7 @@ function finishGame() {
     const wild = match.mode === 'wild' ? wildEnc : null;
     if (wild) {
       const r = ex.battleResult(wild, w === 'player');
-      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'ENCOUNTER CLEARED'; $('resultText').textContent = 'The ' + wild.name + ' scatters into the snow.' + (r.gold ? ' +' + r.gold + ' GOLD.' : ''); }
+      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'ENCOUNTER CLEARED'; $('resultText').textContent = 'The ' + wild.name + ' scatters into the snow.' + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add him in Edit Team!' : ''); }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = 'The ' + wild.name + ' is still out there. Regroup and try again.'; }
     } else if (w === 'player') {
       res.classList.add('win'); sfx.win();
@@ -1118,6 +1189,8 @@ function finishGame() {
       $('resultTitle').textContent = 'DEFEAT';
       $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
+    const newHumans = wild ? [] : Object.keys(HUMANS).filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
+    if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
     $('btnNext').classList.toggle('hidden', nxt === null);
     $('btnAgain').textContent = wild ? 'BACK TO ASHFORD' : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
@@ -1387,14 +1460,14 @@ let teamDraft = null;
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
   const n = ROSTER.filter((t) => profile.isUnlocked(t)).length, locked = ROSTER.length - n;
-  $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · 1 rare locked' : '') + ' · tap Edit Team to see stats</span>';
+  $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
 }
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
-  const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
-  t.innerHTML = '<img class="pic' + (portraitOf(type) ? ' art' : '') + '" alt="" src="' + (portraitOf(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
+  const perks = [c.human && 'human · no element', c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
+  t.innerHTML = '<img class="pic' + (portraitOf(type) ? ' art' : '') + '" alt="" src="' + (portraitOf(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
     '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
@@ -1419,7 +1492,7 @@ function paintTeam() {
   for (const type of ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     t.addEventListener('click', () => {
-      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = 'Rare monster — beat all 5 Coliseum Ladder stages to unlock ' + CONFIG.monsters[type].name + '.'; return; }
+      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + ' is locked. ' + profile.unlockHint(type); return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
       else if (teamSlots(teamDraft) + squadCost(type) <= TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
       else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
@@ -1538,7 +1611,8 @@ function newGame() {
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; fitCamera(true);
-  if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
+  if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
+  else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. Their fall ends the match.');
   if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your commander.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
@@ -1614,6 +1688,9 @@ function frame() {
   for (const v of views.values()) if (v.status) {
     if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }
     if (v.status.aegis) v.status.aegis.rotation.y += dt * 0.8;
+    if (v.status.mark) { v.status.mark.material.rotation += dt * 1.6; v.status.mark.scale.setScalar(0.9 + 0.12 * Math.sin(T * 6)); }
+    if (v.status.stun) { v.status.stun.material.rotation -= dt * 4; v.status.stun.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(T * 11)); }
+    if (v.status.stim) v.status.stim.scale.setScalar(1 + 0.06 * Math.sin(T * 9));
   }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
@@ -1629,6 +1706,8 @@ function frame() {
     syncCmdFx(v, T);
     for (const s of v.spin) {
       if (s.kind === 'spin') s.o.rotation.y += dt * s.speed;
+      else if (s.kind === 'glow') s.o.material.emissiveIntensity = 0.8 + 0.5 * Math.sin(T * 4);
+      else if (s.kind === 'spark') { s.o.rotation.z += dt * 9; s.o.scale.setScalar(0.05 + 0.035 * Math.abs(Math.sin(T * 13 + v.phase))); }
       else s.o.rotation.x = -0.3 + Math.sin(T * 5 + v.phase) * 0.12 * s.s;
     }
     if (Math.abs(v.shown - v.frac) > 0.002 || Math.abs(v.ghost - v.frac) > 0.002 || v.dirty) {

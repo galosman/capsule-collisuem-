@@ -167,7 +167,7 @@ export function initProfiles(ctx) {
 
   /* ---------------- monster card ---------------- */
   const LABELS = [['HP', 'hp'], ['ATK', 'atk'], ['DEF', 'def'], ['MOVE', 'move'], ['RANGE', 'range']];
-  const MAX = { hp: 200, atk: 30, def: 25, move: 4, range: 3 };
+  const MAX = { hp: 200, atk: 30, def: 25, move: 4, range: 4 };
   function openMonster(u) {
     if (!u) return;
     if (cfgOf(u).commander) { openCommander(u); return; }
@@ -180,10 +180,10 @@ export function initProfiles(ctx) {
     }
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
-    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen'].filter(Boolean);
+    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && '⚡ Stunned'].filter(Boolean);
     const html = (portraitOf(u.type) ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + portraitOf(u.type) + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
-      '<div style="margin-top:6px"><span class="pfChip2" style="background:' + col + '33;color:' + col + '">' + esc(String(c.element).toUpperCase()) + '</span>' +
+      '<div style="margin-top:6px"><span class="pfChip2" style="background:' + col + '33;color:' + col + '">' + esc(((el.gear ? '⚙ ' : '') + String(c.element)).toUpperCase()) + '</span>' +
       '<span class="pfChip2" style="background:' + (u.team === 'player' ? '#12385d;color:#8fd0ff' : '#501b2b;color:#ff9aa9') + '">' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</span>' +
       (base.rare ? '<span class="pfChip2" style="background:#4a3a10;color:#f4c66a">RARE</span>' : '') + '</div>' +
       '<div class="pfSub" style="margin-top:6px">' + esc(c.role) + (tags.length ? ' · ' + tags.join(' · ') : '') + (!u.alive ? ' · DEFEATED' : '') + '</div>' +

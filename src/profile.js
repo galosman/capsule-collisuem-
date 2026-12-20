@@ -2,6 +2,7 @@
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
 import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam } from './rules.js';
+import { HUMAN_UNLOCK } from './humansData.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -16,8 +17,14 @@ export const cleanName = (n) => String(n == null ? '' : n).replace(/[\u0000-\u00
 export function createProfile(storage, opts = {}) {
   let data = null;
   // Rare monsters (Solarion) unlock when all 5 ladder stages are cleared.
-  const isUnlocked = (id, d = data) => !RARE.includes(id) || !!opts.unlockAll || (d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo' });
+  // Quota humans (v2.19): recruited in Explore Ashford (or bought), or unlocked by ladder stages cleared.
+  const isUnlocked = (id, d = data) => {
+    if (opts.unlockAll) return true;
+    const h = HUMAN_UNLOCK[id];
+    if (h) return h.stage ? !!(d && d.ladder && d.ladder.cleared >= h.stage) : !!(d && Array.isArray(d.recruits) && d.recruits.includes(id));
+    return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
+  };
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [] });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
@@ -46,7 +53,8 @@ export function createProfile(storage, opts = {}) {
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
     const commander = cmdUnlocked(d.commander, { ladder }) ? d.commander : 'cleo';
-    return { wins, ladder, player, used, commander, team: fixTeam(d.team, { ladder }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
+    return { wins, ladder, player, used, commander, recruits, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -74,6 +82,13 @@ export function createProfile(storage, opts = {}) {
     setCommander(id) { if (!cmdUnlocked(id)) return false; data.commander = id; write(); return true; },
     inTeam: (id) => data.team.includes(id),
     isUnlocked: (id) => isUnlocked(id),
+    // Humans recruited in Explore Ashford / bought from the trader. Returns true if newly recruited.
+    get recruits() { return data.recruits.slice(); },
+    recruit(id) {
+      if (!HUMAN_UNLOCK[id] || !HUMAN_UNLOCK[id].recruit || data.recruits.includes(id)) return false;
+      data.recruits.push(id); write(); return true;
+    },
+    unlockHint: (id) => (HUMAN_UNLOCK[id] ? HUMAN_UNLOCK[id].how : RARE.includes(id) ? 'Rare monster — beat all 5 Coliseum Ladder stages to unlock it.' : ''),
     // Replaces the whole team; must fill exactly 5 slots with different roster monsters. Returns true if saved.
     setTeam(list) {
       if (!isValidTeam(list) || !list.every((id) => isUnlocked(id))) return false;
