@@ -7,7 +7,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
-  ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
+  ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf
 } from './rules.js';
@@ -35,7 +35,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.37.1';
+const VERSION = '2.37.2';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1032,6 +1032,9 @@ async function maybeFinish(v) {
   if (tier === 'light' && a.light) return;
   if (tier === 'full') finishArm[team] = null; else a.light = true;
   if (!settings.juice || fx.reduced) return;
+  await playFinish(team, a, v, tier);
+}
+async function playFinish(team, a, v, tier) {
   let id, name, quote, kind, color, portrait, from;
   const mu = a.kind === 'mult' && U(a.unitId);
   if (mu) {
@@ -2575,7 +2578,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
@@ -2619,6 +2622,68 @@ if (DEV) {
   const paint = () => { b.textContent = 'DEV ULT: ' + (settings.devUlt ? 'ALWAYS READY' : 'NORMAL'); };
   b.onclick = (e) => { e.stopPropagation(); settings.devUlt = !settings.devUlt; saveSettings(); paint(); refreshUI(); };
   paint(); if (shotB && shotB.parentNode) shotB.parentNode.insertBefore(b, shotB.nextSibling);
+}
+// Dev mode (v2.37.2, Justin: "a mode where I can watch them all"): DEV: WATCH ULTIMATE FINISHES opens a list of
+// every commander and every monster ULT with FULL / LIGHT buttons, plus PLAY ALL. Each one sets up the battlefield
+// behind the menu with that leader / monster and plays the finish on the nearest enemy (nobody is actually KO'd).
+const GAL_MONSTERS = Object.keys(MONSTER_ULTS);
+let galBusy = false;
+function buildGallery() {
+  const st = document.createElement('style');
+  st.textContent = '#ufGal{position:fixed;inset:0;z-index:34;display:flex;align-items:center;justify-content:center;background:#05070cd8;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}' +
+    '#ufGal.hidden{display:none}#ufGal .box{width:min(520px,100%);max-height:100%;overflow:auto;border-radius:16px;padding:16px;background:#0d1424;border:1px solid #ffb34766;color:#e8f2ff;font-family:system-ui,-apple-system,sans-serif}' +
+    '#ufGal h3{margin:0 0 4px;font-size:18px;letter-spacing:.08em;color:#ffd36b}#ufGal p{margin:0 0 12px;font-size:12px;opacity:.75}#ufGal h4{margin:14px 0 6px;font-size:11px;letter-spacing:.22em;opacity:.7}' +
+    '#ufGal .row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff12}#ufGal .row span{flex:1;font-weight:800;font-size:14px}#ufGal .row small{display:block;font-weight:600;font-size:11px;opacity:.6}' +
+    '#ufGal button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #ffb347;background:#2a1d08;color:#ffd9a0;font:800 12px system-ui,-apple-system,sans-serif;letter-spacing:.06em}#ufGal button.l{border-color:#7fb8ff;background:#0c1c33;color:#cfe4ff}' +
+    '#ufGal .top{display:flex;gap:8px;margin-top:6px}#ufGal .top button{flex:1}';
+  document.head.appendChild(st);
+  const g = document.createElement('div'); g.id = 'ufGal'; g.className = 'hidden';
+  const row = (kind, id, name, sub) => '<div class="row"><span>' + name + '<small>' + sub + '</small></span><button data-k="' + kind + '" data-id="' + id + '" data-t="full">FULL</button><button class="l" data-k="' + kind + '" data-id="' + id + '" data-t="light">LIGHT</button></div>';
+  g.innerHTML = '<div class="box"><h3>ULTIMATE FINISHES</h3><p>Plays each cutscene on the battlefield behind the menu. Tap or press A to skip one.</p>' +
+    '<div class="top"><button id="galAll">▶ PLAY ALL (FULL)</button><button class="l" id="galClose">CLOSE</button></div>' +
+    '<h4>COMMANDERS</h4>' + COMMANDER_IDS.map((id) => row('cmd', id, COMMANDERS[id].name, COMMANDERS[id].ult.name + ' · “' + (FINISH_QUOTES[id] || DEFAULT_QUOTE) + '”')).join('') +
+    '<h4>MONSTER ULTS</h4>' + GAL_MONSTERS.map((t) => row('mult', t, CONFIG.monsters[t].name, MONSTER_ULTS[t].name)).join('') + '</div>';
+  document.body.appendChild(g);
+  g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || galBusy) return;
+    e.stopPropagation(); unlock();
+    if (b.id === 'galClose') { g.classList.add('hidden'); return; }
+    if (b.id === 'galAll') { galPlay([...COMMANDER_IDS.map((id) => ['cmd', id]), ...GAL_MONSTERS.map((t) => ['mult', t])], 'full'); return; }
+    galPlay([[b.dataset.k, b.dataset.id]], b.dataset.t);
+  });
+  return g;
+}
+async function galPlay(list, tier) {
+  if (galBusy || started || !uf) return;
+  galBusy = true;
+  const gal = $('ufGal'); gal.classList.add('hidden'); $('menu').classList.add('hidden');
+  const juice = settings.juice; settings.juice = true;
+  try {
+    for (const [kind, id] of list) {
+      const team = ORIGINAL_TEAM.slice();
+      state = createState({ map: settings.map, seed: (Math.random() * 1e9) | 0, teams: { player: team }, commanders: { player: kind === 'cmd' ? id : profile.commander, enemy: COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)] } });
+      buildWorld(); fitCamera(false); refreshUI();
+      await sleep(450);
+      const caster = kind === 'mult' ? state.units.find((u) => u.team === 'player' && u.type === id) : symbolOf(state, 'player');
+      const foes = livingUnits(state, 'enemy').filter((u) => !isProp(u) && !cfgOf(u).isSymbol);
+      if (!caster || !foes.length) continue;
+      const tgt = foes.sort((p, q) => chebyshev(p, caster) - chebyshev(q, caster))[0];
+      const a = kind === 'mult' ? { kind: 'mult', unitId: caster.id } : { kind: 'cmd' };
+      lastFinish = { team: 'player', tier, preview: id };
+      await playFinish('player', a, views.get(tgt.id), tier);
+      await sleep(250);
+    }
+  } finally {
+    settings.juice = juice; galBusy = false;
+    idleKey = null; state = idleState(); buildWorld(); fitCamera(false);
+    openMenu(); gal.classList.remove('hidden');
+  }
+}
+if (DEV) {
+  const b = document.createElement('button'), prev = $('btnDevUlt');
+  b.id = 'btnDevFinish'; b.style.cssText = prev ? prev.style.cssText : ''; b.textContent = 'DEV: WATCH ULTIMATE FINISHES';
+  b.onclick = (e) => { e.stopPropagation(); unlock(); sfx.select(); const g = $('ufGal') || buildGallery(); g.classList.remove('hidden'); };
+  if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
   if (!DEV || !settings.devUlt || !started || !state.ult || !state.ult.player || state.winner) return;
