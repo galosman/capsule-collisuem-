@@ -1,0 +1,104 @@
+// Capsule Coliseum v2.33 — polish UI built from JS (no index.html markup needed):
+//  - the ⚙ battle settings panel (sound effects, danger zone, move path preview, impact effects),
+//  - the anime-style Commander ULT cut-in banner,
+//  - the "restoring graphics" note shown while iPhone Safari gives the WebGL context back.
+
+const CSS = `
+#btnGear{position:relative}
+#btnGear.dz::after{content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 6px #ff4d5e}
+#setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px}
+#setPanel.hidden{display:none}
+#setPanel h4{margin:0 0 4px;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
+#setPanel .srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
+#setPanel .srow:first-of-type{border-top:0}
+#setPanel .srow .tx{flex:1;min-width:0;font-size:13px;font-weight:800;color:#e8f2ff;line-height:1.2}
+#setPanel .srow .tx small{display:block;font-size:10.5px;font-weight:600;color:#9fb4cf;margin-top:2px}
+#setPanel .srow button{flex:none;width:62px;min-height:34px;padding:0;font-size:12px;font-weight:900;letter-spacing:.06em}
+#setPanel .srow button.on{background:linear-gradient(#1f7a4a,#125a34);border-color:#5df0a0;color:#dfffe9}
+#setPanel .srow button#btnSound{font-size:17px}
+#cutIn{position:fixed;left:0;right:0;top:30%;height:min(150px,24vh);z-index:16;pointer-events:none;display:none;overflow:hidden}
+#cutIn.show{display:block}
+#cutIn .band{position:absolute;inset:0;transform:skewY(-6deg);background:linear-gradient(90deg,#0b1220ee,var(--cc) 55%,#0b1220ee);border-top:3px solid #fff;border-bottom:3px solid #fff;box-shadow:0 0 30px var(--cc)}
+#cutIn .band::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ffffff18 0 2px,transparent 2px 26px);animation:ciLines .9s linear}
+#cutIn .who{position:absolute;top:50%;display:flex;align-items:center;gap:14px;transform:translateY(-50%)}
+#cutIn .pic{width:min(104px,18vh);height:min(104px,18vh);border-radius:12px;border:3px solid #fff;object-fit:cover;background:#0b1220;box-shadow:0 0 24px var(--cc);flex:none}
+#cutIn .pic.px{image-rendering:pixelated}
+#cutIn .tx{color:#fff;text-shadow:0 3px 14px #000;max-width:calc(88vw - min(104px,18vh) - 14px)}
+#cutIn .tx small{display:block;font-size:11px;letter-spacing:.32em;font-weight:900;opacity:.85}
+#cutIn .tx b{display:block;font-size:clamp(20px,6.2vw,42px);font-weight:950;letter-spacing:.06em;line-height:1.05;font-style:italic}
+#cutIn.p .band{animation:ciInL 1s cubic-bezier(.2,.8,.2,1) both}
+#cutIn.e .band{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
+#cutIn.p .who{left:6%;animation:ciWhoL 1s cubic-bezier(.2,.8,.2,1) both}
+#cutIn.e .who{right:6%;flex-direction:row-reverse;text-align:right;animation:ciWhoR 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ciInL{0%{transform:skewY(-6deg) translateX(-105%);opacity:1}18%,82%{transform:skewY(-6deg) translateX(0);opacity:1}100%{transform:skewY(-6deg) translateX(105%);opacity:.2}}
+@keyframes ciInR{0%{transform:skewY(-6deg) translateX(105%);opacity:1}18%,82%{transform:skewY(-6deg) translateX(0);opacity:1}100%{transform:skewY(-6deg) translateX(-105%);opacity:.2}}
+@keyframes ciWhoL{0%{transform:translate(-140%,-50%)}22%{transform:translate(0,-50%)}80%{transform:translate(9%,-50%);opacity:1}100%{transform:translate(160%,-50%);opacity:0}}
+@keyframes ciWhoR{0%{transform:translate(140%,-50%)}22%{transform:translate(0,-50%)}80%{transform:translate(-9%,-50%);opacity:1}100%{transform:translate(-160%,-50%);opacity:0}}
+@keyframes ciLines{from{background-position:0 0}to{background-position:260px 0}}
+@media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .who{animation-duration:1ms!important}}
+#preview .kob{display:inline-block;background:#e8213f;color:#fff;font-weight:950;padding:1px 7px;border-radius:6px;letter-spacing:.1em;box-shadow:0 0 10px #ff2a4a99;margin-right:2px}
+#preview .kob.maybe{background:#7a2433;box-shadow:none}
+#glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}
+#glNote.show{display:block}
+#glNote button{margin-top:10px;min-height:40px;padding:0 16px}
+`;
+
+export function initPolish({ settings, saveSettings, sfx, onChange }) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
+  const old = document.getElementById('btnSound');
+  const gear = document.createElement('button');
+  gear.id = 'btnGear'; gear.className = 'panel'; gear.setAttribute('aria-label', 'Battle settings'); gear.textContent = '⚙';
+  old.replaceWith(gear);
+  const panel = document.createElement('div');
+  panel.id = 'setPanel'; panel.className = 'panel hidden';
+  const row = (id, label, sub) => '<div class="srow"><div class="tx">' + label + '<small>' + sub + '</small></div><button id="' + id + '"></button></div>';
+  panel.innerHTML = '<h4>BATTLE SETTINGS</h4>' +
+    '<div class="srow"><div class="tx">Sound effects<small>Taps, steps, hits, ULTs</small></div></div>' +
+    row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
+    row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
+    row('setJuice', 'Impact effects', 'Hit-stop on crits/KOs and ULT cut-ins');
+  panel.querySelector('.srow').appendChild(old);
+  document.getElementById('hud').appendChild(panel);
+
+  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice' };
+  const paint = () => {
+    for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
+    gear.classList.toggle('dz', !!settings.danger);
+  };
+  for (const [id, k] of Object.entries(toggles)) document.getElementById(id).addEventListener('click', (e) => {
+    e.stopPropagation(); settings[k] = !settings[k]; saveSettings(); sfx.select(); paint(); onChange(k);
+  });
+  const open = (on) => { panel.classList.toggle('hidden', !on); gear.classList.toggle('on', on); };
+  gear.addEventListener('click', (e) => { e.stopPropagation(); open(panel.classList.contains('hidden')); sfx.tick(); });
+  // Tapping anywhere else closes it (the tap still goes through to the board).
+  document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
+  paint();
+
+  // ULT cut-in: a slanted band slides across with the leader's portrait and the ULT name (~1 s).
+  const ci = document.createElement('div'); ci.id = 'cutIn'; ci.setAttribute('aria-hidden', 'true'); document.body.appendChild(ci);
+  let ciTimer = null;
+  function cutIn({ side, color, src, pixel, name, ult, kind = 'ULTIMATE' }) {
+    return new Promise((resolve) => {
+      const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      ci.className = ''; void ci.offsetWidth;
+      ci.style.setProperty('--cc', color);
+      ci.innerHTML = '<div class="band"></div><div class="who">' + (src ? '<img class="pic' + (pixel ? ' px' : '') + '" alt="" src="' + esc(src) + '">' : '') +
+        '<div class="tx"><small>' + esc(name.toUpperCase()) + ' · ' + esc(kind) + '</small><b>' + esc(ult.toUpperCase()) + '</b></div></div>';
+      ci.className = 'show ' + (side === 'player' ? 'p' : 'e');
+      clearTimeout(ciTimer);
+      ciTimer = setTimeout(() => { ci.className = ''; resolve(); }, 1000);
+    });
+  }
+
+  const gl = document.createElement('div'); gl.id = 'glNote'; gl.className = 'panel'; document.body.appendChild(gl);
+  function glNote(mode) {
+    if (!mode) { gl.classList.remove('show'); return; }
+    gl.innerHTML = mode === 'stuck' ? 'Graphics were reset by the phone.<br><button id="glReload" class="primary">RELOAD GRAPHICS</button>' : 'Restoring graphics…';
+    gl.classList.add('show');
+    const b = document.getElementById('glReload'); if (b) b.onclick = () => location.reload();
+  }
+
+  return { cutIn, glNote, paint, close: () => open(false) };
+}
