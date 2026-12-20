@@ -66,7 +66,7 @@ ok((await ev(() => document.getElementById('cPic').src)).startsWith('data:image/
 await shot('unit-card');
 await page.tap('#card'); await page.waitForTimeout(400);
 ok(await ovOpen() && (await body()).includes('FLAME DRAGON') && (await body()).includes('caldera'), 'monster card with bio');
-ok((await ev(() => document.querySelector('#pfBody .pfMon').naturalWidth)) === 256, 'big 3D snapshot');
+ok(await ev(async () => { const i = document.querySelector('#pfBody .pfMon'); await i.decode().catch(() => {}); return i.getAttribute('src').includes('portraits/flameDragon') && i.naturalWidth === 512; }), 'monster card shows the Flame Dragon portrait');
 await shot('monster');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
 const eid = await ev(() => window.__capsule.state.units.find((u) => u.team === 'enemy' && u.type === 'ironKnight').id);
