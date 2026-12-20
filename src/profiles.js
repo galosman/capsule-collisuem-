@@ -40,6 +40,8 @@ const CSS = `
 .pfList b{display:block;font-size:14px;letter-spacing:.08em}.pfList span{font-size:11px;color:#a9c4e6}
 .pfList em{margin-left:auto;font-style:normal;font-size:11px;font-weight:900;color:#7fe0a2}
 .pfMon{width:150px;height:150px;display:block;margin:0 auto 4px;object-fit:contain}
+.pfMon.art{width:200px;height:200px;object-fit:cover;border-radius:16px;border:2px solid #ffd36b66;box-shadow:0 6px 22px #0008}
+.mtile .pic.art,.tslot img.art{object-fit:cover}
 .pfChip2{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.1em;padding:3px 8px;border-radius:7px;margin:0 3px}
 .pfTbl{display:grid;grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;text-align:left;font-size:12px;margin:10px 0}
 .pfTbl .bar{height:7px;border-radius:4px;background:#ffffff14;overflow:hidden}.pfTbl .bar b{display:block;height:100%;background:var(--rc,#8dbfff)}
@@ -59,6 +61,7 @@ const CSS = `
 
 export function initProfiles(ctx) {
   const { profile, sfx, thumb, CONFIG, cfgOf, STAGES, isReached } = ctx;
+  const portraitOf = ctx.portraitOf || (() => null);
   const $ = (id) => document.getElementById(id);
   const click = () => { try { sfx.select(); } catch (e) { /* audio locked */ } };
 
@@ -161,7 +164,7 @@ export function initProfiles(ctx) {
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
     const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova'].filter(Boolean);
-    const html = '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">' +
+    const html = (portraitOf(u.type) ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + portraitOf(u.type) + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
       '<div style="margin-top:6px"><span class="pfChip2" style="background:' + col + '33;color:' + col + '">' + esc(String(c.element).toUpperCase()) + '</span>' +
       '<span class="pfChip2" style="background:' + (u.team === 'player' ? '#12385d;color:#8fd0ff' : '#501b2b;color:#ff9aa9') + '">' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</span>' +
