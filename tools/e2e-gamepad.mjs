@@ -86,12 +86,29 @@ await stick(0.9, 0, 400, 2);
 await press('VIEW'); await page.waitForTimeout(300);
 const vw = await ev(() => ({ menu: !document.getElementById('menu').classList.contains('hidden'), card: !document.getElementById('pfOv').classList.contains('hidden') }));
 ok(vw.menu || vw.card, '⧉ opens info or the pause menu');
+if (vw.card) {   // v2.37.1: the right stick / d-pad scroll a long card
+  const top = () => ev(() => { let m = 0; for (const e of document.querySelectorAll('#pfOv, #pfOv *')) m = Math.max(m, e.scrollTop); return m; });
+  const t0 = await top(); await stick(0, 1, 700, 2); await press('DOWN'); await page.waitForTimeout(500);
+  const t1 = await top(); const can = await ev(() => [...document.querySelectorAll('#pfOv, #pfOv *')].some((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)));
+  ok(!can || t1 > t0, 'pad scrolls the monster card (' + t0 + ' -> ' + t1 + (can ? '' : ', card fits') + ')');
+}
 await press('B'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('menu').classList.contains('hidden') && document.getElementById('pfOv').classList.contains('hidden')), 'B closes it again');
 // timing prompt: the aim bar is fired with A
 const r = await ev(async () => { const t = await import('./src/timing.js'); const p = t.aimBar({ green: [0, 1], gold: [0.47, 0.53] }, ''); setTimeout(() => { window.__pad.buttons[0] = 1; setTimeout(() => { window.__pad.buttons[0] = 0; }, 500); }, 150); return p; });
 ok(r === 'green' || r === 'gold', 'A fires the timing bar: ' + r);
 await page.waitForTimeout(1000);
+// Duck Shoot with a pad: bigger slower targets + aim assist; just pressing A as targets appear should score
+const duck = await ev(async () => {
+  const t = await import('./src/timing.js'); const plan = { n: 5, life: 500, gap: 260, size: 36, drift: 120 };
+  const iv = setInterval(() => { window.__pad.buttons[0] = window.__pad.buttons[0] ? 0 : 1; }, 160);
+  const size = new Promise((r) => setTimeout(() => { const e = document.querySelector('#tmOv .tg'); r(e ? parseFloat(e.style.getPropertyValue('--s')) : 0); }, 120));
+  const res = await t.duckShoot(plan, (hits, n, strays) => hits - strays >= n ? 'gold' : (hits - strays) / n >= 0.75 ? 'green' : 'miss');
+  clearInterval(iv); window.__pad.buttons[0] = 0; return { res, size: await size };
+});
+ok(duck.size > 45, 'pad mode: duck targets are bigger (' + Math.round(duck.size) + ' px for a 36 px plan)');
+ok(duck.res !== 'miss', 'pad mode: aim assist lands Duck Shoot hits: ' + duck.res);
+await page.waitForTimeout(1200);
 // ☰ twice ends the turn
 await press('MENU'); ok(/AGAIN|ENEMY/.test(await ev(() => document.getElementById('btnEnd').textContent + document.getElementById('turnBadge').textContent)), '☰ asks to confirm');
 await press('MENU'); await page.waitForTimeout(400);

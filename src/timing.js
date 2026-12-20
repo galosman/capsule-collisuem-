@@ -89,6 +89,10 @@ function overlay() {
   return ov;
 }
 
+// Controller presses arrive one poll late and TVs add display lag: pad taps count as this much earlier (ms).
+export const PAD_ID = 77, PAD_LAG = 70;
+const padOn = () => document.body.classList.contains('gp');
+
 // Test hook: force a result instead of waiting for a tap ({ aim: 'gold', parry: 'perfect' }).
 export const forced = { aim: null, parry: null, delay: 0 };
 export const clock = { t0: null };  // test hook: when the current prompt's clock started
@@ -107,7 +111,7 @@ function run(build, durMs, decide, idle, show) {
       setTimeout(() => { o.innerHTML = ''; resolve(r); }, 380);
       setTimeout(() => { if (!o.firstChild) { document.body.classList.remove('tmOn'); o.classList.add('hidden'); } }, 900);
     };
-    const tap = (e) => { e.preventDefault(); e.stopPropagation(); finish(decide(t0 === null ? 0 : performance.now() - t0)); };
+    const tap = (e) => { e.preventDefault(); e.stopPropagation(); finish(decide(t0 === null ? 0 : Math.max(0, performance.now() - t0 - (e.pointerId === PAD_ID ? PAD_LAG : 0)))); };
     o.addEventListener('pointerdown', tap);
     requestAnimationFrame(() => {
       const el = o.querySelector('.anim'); if (el) el.classList.add('run');
@@ -144,6 +148,8 @@ export function aimBar(zone = AIM, sub = '', label = 'TAP IN THE GREEN!') {
 export function duckShoot(plan, judge, sub = '') {
   const o = overlay();
   return new Promise((resolve) => {
+    // Controller (v2.37.1): bigger, slower targets with less drift; the crosshair also has aim assist (gamepad.js).
+    if (padOn()) plan = { ...plan, size: Math.round(plan.size * 1.4), life: Math.round(plan.life * 1.6), gap: Math.round(plan.gap * 1.35), drift: Math.round((plan.drift || 0) * 0.4) };
     const n = plan.n, s = plan.size;
     o.innerHTML = '<div class="dk"><div class="lab">TAP THE TARGETS!</div><div class="cnt">0 / ' + n + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
     o.dataset.duck = JSON.stringify(plan);

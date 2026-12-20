@@ -74,7 +74,7 @@ export function createGamepad(opts = {}) {
   let connected = false, on = false, styled = false;
   const prev = new Array(17).fill(false);
   const rep = makeRepeater();
-  let focusEl = null, toastT = null;
+  let focusEl = null, toastT = null, lastPoll = 0;
 
   function style() {
     if (styled) return; styled = true;
@@ -118,7 +118,8 @@ export function createGamepad(opts = {}) {
     const dir = rep(d, now);
     const any = pressed.size > 0 || !!d || Math.hypot(rs.x, rs.y) > 0;
     if (any) { style(); setMode(true); }
-    return { pressed, released, held, ls, rs, dir, any, on, id: p.id };
+    const dt = lastPoll ? Math.min(0.1, (now - lastPoll) / 1000) : 0.016; lastPoll = now;
+    return { pressed, released, held, ls, rs, dir, any, on, id: p.id, dt };
   }
 
   /* ---- DOM focus navigation ---- */
@@ -134,6 +135,14 @@ export function createGamepad(opts = {}) {
     focusEl = el;
     if (el) { el.classList.add('gpF'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* old Safari */ } }
   }
+  // The box that scrolls for this menu: the focused button's scrolling parent, else the first one in the menu.
+  const scrolls = (el) => { if (!el || el.scrollHeight <= el.clientHeight + 4) return false; const o = getComputedStyle(el).overflowY; return o === 'auto' || o === 'scroll'; };
+  function scroller(root) {
+    for (let e = focusEl; e && e !== document.body; e = e.parentElement) { if (scrolls(e)) return e; if (e === root) break; }
+    if (scrolls(root)) return root;
+    for (const e of root.querySelectorAll('*')) if (scrolls(e) && e.getClientRects().length) return e;
+    return null;
+  }
   function list(root) { return [...root.querySelectorAll(FOCUSABLE)].filter((el) => visible(el) && !el.closest('.hidden')); }
   // Drive one menu/modal: d-pad/stick move the highlight ring, A presses, B runs `back`.
   function nav(root, f, back) {
@@ -148,8 +157,11 @@ export function createGamepad(opts = {}) {
       } else {
         const c = pickDir(centre(el), els.filter((e) => e !== el).map(centre), f.dir);
         if (c) { setFocus(c.el); if (opts.onMove) opts.onMove(); }
+        else if (f.dir === 'up' || f.dir === 'down') { const sc = scroller(root); if (sc) sc.scrollBy({ top: (f.dir === 'down' ? 1 : -1) * sc.clientHeight * 0.4, behavior: 'smooth' }); }   // nothing further that way: scroll the text
       }
     }
+    // right stick scrolls long descriptions (monster cards, rival pages, team lists)
+    if (f.rs.y) { const sc = scroller(root); if (sc) sc.scrollTop += f.rs.y * (f.dt || 0.016) * 1100; }
     if (f.pressed.has('A')) {
       if (el.tagName === 'INPUT' && el.type !== 'range' && el.type !== 'button') el.focus();
       else if (el.type !== 'range') el.click();
@@ -170,10 +182,15 @@ export function createGamepad(opts = {}) {
       const sp = Math.min(innerWidth, innerHeight) * 1.9;
       const lx = f.ls.x + (f.held.has('LEFT') ? -1 : f.held.has('RIGHT') ? 1 : 0), ly = f.ls.y + (f.held.has('UP') ? -1 : f.held.has('DOWN') ? 1 : 0);
       cx = Math.max(0, Math.min(innerWidth, cx + lx * sp * dt)); cy = Math.max(0, Math.min(innerHeight, cy + ly * sp * dt));
+      // Aim assist (v2.37.1, Justin went 0 for 5 with a pad): the crosshair is pulled onto the oldest live target,
+      // fully when the stick is idle, a little while you steer.
+      let mag = null;
+      for (const t of ov.querySelectorAll('.tg:not(.hit):not(.gone)')) { if (!mag || +t.dataset.i < +mag.dataset.i) mag = t; }
+      if (mag) { const r = mag.getBoundingClientRect(), k = 1 - Math.exp(-dt * (Math.hypot(lx, ly) > 0.2 ? 4 : 16)); cx += (r.left + r.width / 2 - cx) * k; cy += (r.top + r.height / 2 - cy) * k; }
       cross.style.display = 'block'; cross.style.transform = 'translate(' + cx + 'px,' + cy + 'px)';
       if (f.pressed.has('A')) {
         let tgt = null, bd = Infinity;
-        for (const t of ov.querySelectorAll('.tg:not(.hit):not(.gone)')) { const r = t.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy); if (d < bd && d < r.width * 0.85 + 10) { bd = d; tgt = t; } }
+        for (const t of ov.querySelectorAll('.tg:not(.hit):not(.gone)')) { const r = t.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy); if (d < bd && d < r.width * 1.1 + 18) { bd = d; tgt = t; } }
         fire(tgt || ov, 'pointerdown', cx, cy);
       }
       return;
