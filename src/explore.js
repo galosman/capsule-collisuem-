@@ -4,7 +4,9 @@
 // Rules / layout live in hubZones.js (pure); progress in exploreSave.js. New zones = new ZONES entries + a look here.
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel, softTexture } from './models.js';
-import { zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE } from './hubZones.js';
+import { zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
+import { SCENES, SPEAKERS } from './story.js';
+import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
 import { CARDS, RARITY, rewardChoices } from './cards.js';
 import { CONFIG } from './rules.js';
@@ -83,7 +85,7 @@ const ASH = {
   iron: 0x1c2026, wood: 0x6e4c2e, stone: 0x6c6760, warm: 0xffc46b, dark: 0x18202c, danger: 0xff2a3a
 };
 
-function buildCity(zone, grid) {
+function buildCity(zone, grid, open = new Set()) {
   const W = zone.w, H = zone.h, X = (x) => x - W / 2, Z = (z) => z - H / 2;
   const at = (x, z) => cellAt(grid, x, z);
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -156,10 +158,11 @@ function buildCity(zone, grid) {
   put(S, BOX, X(5.5), 3.1, Z(1.5), 3.1, 0.8, 1.0, 0x5e5852);
   put(S, BOX, X(5.5), 3.55, Z(1.5), 3.2, 0.12, 1.1, ASH.snow);
   put(S, BOX, X(5.5), 1.35, Z(1.1), 1.0, 2.7, 0.06, 0x0b0d12);
-  for (let i = 0; i < 5; i++) put(S, BOX, X(5.1 + i * 0.2), 1.35, Z(1.6), 0.05, 2.7, 0.05, ASH.iron);
-  put(S, BOX, X(5.5), 1.9, Z(1.6), 1.0, 0.06, 0.06, ASH.iron);
-  put(G, BOX, X(5.5), 2.55, Z(2) + 0.02, 0.22, 0.22, 0.05, ASH.danger);
-  lamps.push({ x: X(5.5), y: 2.55, z: Z(2) + 0.1, color: 0xff3a3a, s: 1.0 });
+  const gateOpen = open.has('khemet');   // v2.22: bars gone and a green lamp once the yard is cleared
+  if (!gateOpen) { for (let i = 0; i < 5; i++) put(S, BOX, X(5.1 + i * 0.2), 1.35, Z(1.6), 0.05, 2.7, 0.05, ASH.iron); put(S, BOX, X(5.5), 1.9, Z(1.6), 1.0, 0.06, 0.06, ASH.iron); }
+  else put(G, BOX, X(5.5), 1.3, Z(1.15), 0.9, 2.5, 0.04, 0xffb060);   // warm desert light through the open gate
+  put(G, BOX, X(5.5), 2.55, Z(2) + 0.02, 0.22, 0.22, 0.05, gateOpen ? 0x3aff7a : ASH.danger);
+  lamps.push({ x: X(5.5), y: 2.55, z: Z(2) + 0.1, color: gateOpen ? 0x3aff7a : 0xff3a3a, s: 1.0 });
 
   // Fences, low walls, lamps, crates, barrels.
   const railTo = (x, z, nx, nz, y0) => {
@@ -218,10 +221,12 @@ function buildCity(zone, grid) {
   for (let i = 0; i < 30; i++) { const x = W + 0.5 + hash(i, 6) * 10, z = -4 + hash(i, 7) * (H + 8); if (Math.abs(x - 35.35) > 1.2) put(S, ROCK, X(x), -0.02, Z(z), 0.25 + hash(i, 8) * 0.4, 0.07, 0.2 + hash(i, 9) * 0.35, ASH.snow, hash(i, 5) * 3); }
 
   group.add(S.mesh(solidMat), G.mesh(glowMat));
-
-  // Warm light pools on the ground (one additive mesh) and lamp glows (one Points object).
+  return finishCity(group, lamps, pools);
+}
+// Warm light pools on the ground (one additive mesh) and lamp glows (one Points object).
+function finishCity(group, lamps, pools) {
   const tex = radialTex(), P = new Merge(); P.uv = [];
-  for (const p of pools) { put(P, QUAD, p.x, 0.03, p.z, p.r * 2, 1, p.r * 2, 0xffa850); for (const [u, v] of [[0, 1], [0, 0], [1, 1], [0, 0], [1, 0], [1, 1]]) P.uv.push(u, v); }
+  for (const p of pools) { put(P, QUAD, p.x, 0.03, p.z, p.r * 2, 1, p.r * 2, p.color || 0xffa850); for (const [u, v] of [[0, 1], [0, 0], [1, 1], [0, 0], [1, 0], [1, 1]]) P.uv.push(u, v); }
   // PlaneGeometry non-indexed order is (0,1),(0,0),(1,1),(0,0),(1,0),(1,1) for its two triangles; uv above mirrors it.
   const poolMesh = P.mesh(new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
   poolMesh.renderOrder = 2; group.add(poolMesh);
@@ -232,6 +237,139 @@ function buildCity(zone, grid) {
   glow.renderOrder = 3; group.add(glow);
   return { group, glow };
 }
+
+/* ------------------------------ the Khemet look (v2.22) ------------------------------ */
+const KHE = {
+  sand: [0xd8b27a, 0xcfa86e, 0xe0bb84, 0xc9a066], drift: 0xe8c892, slab: 0x8a6a48, plaza: [0xe6d2a8, 0xdcc69a], court: [0x8a6a4e, 0x7a5c44, 0x84644a],
+  stone: [0xc8a070, 0xb8905e, 0xd4ae7c, 0xa88050], dark: 0x2a1a10, gold: 0xe2b444, teal: 0x2fd0c0, lava: [0xff5a1a, 0xff8a2a, 0xffb03a],
+  palm: 0x7a5a34, leaf: [0x4a7a2a, 0x5a8a34, 0x3a6a24], clay: [0xb8643a, 0xa85a34, 0xc8784a], cloth: [0xc8342a, 0x1f8a86, 0xe8dcc0]
+};
+function buildKhemet(zone, grid, open = new Set()) {
+  const W = zone.w, H = zone.h, X = (x) => x - W / 2, Z = (z) => z - H / 2;
+  const at = (x, z) => cellAt(grid, x, z);
+  const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [];
+  const temple = (x, z) => x >= 11 && x <= 20 && z >= 1 && z <= 5;
+  const sealed = !open.has('khe-boss');
+  // Ground: sand (drifts against the walls), the pale plaza, the dark tomb court, the burning rift.
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const ch = at(x, z), cx = X(x + 0.5), cz = Z(z + 0.5);
+    if (ch === '#') continue;
+    if (ch === '~') {
+      put(S, BOX, cx, -0.75, cz, 1, 0.3, 1, 0x2a1410);
+      put(G, BOX, cx, -0.52, cz, 1, 0.06, 1, KHE.lava[Math.floor(hash(x, z) * 3)]);
+      if (hash(x, z, 3) > 0.55) put(G, BOX, cx + (hash(x, z, 4) - 0.5) * 0.5, -0.47, cz, 0.5, 0.04, 0.07, 0xffe08a, hash(x, z, 5) * 3);
+      // Scorched lips along the rift edges.
+      for (const [dx, dz] of [[0, -1], [0, 1]]) if (at(x, z + dz) !== '~' && at(x, z + dz) !== '=') put(S, BOX, cx, -0.2, cz + dz * 0.46, 1, 0.5, 0.08, 0x3a2418);
+      if (x % 3 === 0 && z === 12) pools.push({ x: cx, z: cz + 0.5, r: 1.6, color: 0xff6a20 });
+      continue;
+    }
+    if (ch === '=') {
+      put(S, BOX, cx, -0.75, cz, 1, 0.3, 1, 0x2a1410); put(G, BOX, cx, -0.52, cz, 1, 0.06, 1, KHE.lava[1]);
+      put(S, BOX, cx, -0.06, cz, 1, 0.14, 1.02, 0xc8a878);
+      for (let k = 0; k < 2; k++) put(S, QUAD, cx, 0.012, cz - 0.25 + k * 0.5, 0.94, 1, 0.44, hash(x, z, k) > 0.5 ? 0xd8bc8c : 0xccb080);
+      for (const sx of [-1, 1]) if (at(x + sx, z) !== '=') put(S, BOX, cx + sx * 0.44, 0.22, cz, 0.12, 0.44, 1, 0xb8905e);
+      continue;
+    }
+    put(S, BOX, cx, -0.25, cz, 1, 0.5, 1, KHE.slab);
+    if (ch === 'P') {
+      put(S, QUAD, cx, 0.012, cz, 0.96, 1, 0.96, KHE.plaza[(x + z) % 2]);
+      if (x === 15 || x === 16) put(G, BOX, cx, 0.02, cz, 0.08, 0.02, 1, KHE.gold);
+      continue;
+    }
+    let edge = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = at(x + dx, z + dz); if (n === '#' || n === 'W') edge++; }
+    for (let i = 0; i < 4; i++) {
+      const sx = (i % 2) * 0.5 - 0.25, sz = Math.floor(i / 2) * 0.5 - 0.25, r = hash(x * 2 + (i % 2), z * 2 + (i >> 1), 1);
+      const col = ch === 'D' ? KHE.court[Math.floor(r * 3)] : r < 0.05 + edge * 0.25 ? KHE.drift : KHE.sand[Math.floor(hash(x, z, i) * 4)];
+      put(S, QUAD, cx + sx, 0.012, cz + sz, 0.48, 1, 0.48, col);
+    }
+    if (ch !== 'D' && edge >= 1 && hash(x, z, 9) > 0.5) put(S, ROCK, cx + (hash(x, z, 2) - 0.5) * 0.5, 0, cz + (hash(x, z, 3) - 0.5) * 0.5, 0.42, 0.13, 0.32, KHE.drift);
+    if (ch !== 'D' && hash(x, z, 13) > 0.93) put(S, BOX, cx, 0.03, cz, 0.42, 0.06, 0.3, 0xb89870, hash(x, z, 6) * 3);   // broken paving
+    if (ch === 'D') for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, z + dz) === 'F')
+      put(G, BOX, cx + dx * 0.42, 0.025, cz + dz * 0.42, dz ? 1 : 0.08, 0.02, dx ? 1 : 0.08, 0xff7a2a);
+  }
+  // Ruins on the N/W edges: flat-roofed sandstone blocks with parapets, dark doorways, a gold glyph band.
+  const blockOf = (x, z) => (z <= 1 ? 'n' + Math.floor(x / 4) : 'w' + Math.floor(z / 4));
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    if (at(x, z) !== '#' || temple(x, z)) continue;
+    const b = blockOf(x, z), k = Number(b.slice(1)), h = 2.4 + hash(k, b.charCodeAt(0), 2) * 1.6, cx = X(x + 0.5), cz = Z(z + 0.5);
+    const col = KHE.stone[Math.floor(hash(k, b.charCodeAt(0), 5) * 4)];
+    put(S, BOX, cx, h / 2, cz, 1, h, 1, col);
+    put(S, BOX, cx, h + 0.1, cz, 1.04, 0.2, 1.04, 0x9a7448);
+    put(G, BOX, cx, h - 0.35, cz, 1.02, 0.08, 1.02, KHE.gold);
+    for (const [dx, dz] of [[0, 1], [1, 0]]) {
+      const nx = x + dx, nz = z + dz, n = at(nx, nz);
+      if (n === '#' || nx >= W || nz >= H) continue;
+      const fx = dx ? X(x + 1) + 0.02 : cx, fz = dz ? Z(z + 1) + 0.02 : cz, ry = dx ? Math.PI / 2 : 0;
+      if (hash(x, z, 11) > 0.6) put(S, BOX, fx, 0.6, fz, 0.42, 1.2, 0.05, KHE.dark, ry);
+      else if (hash(x, z, 12) > 0.45) put(G, BOX, fx, h * 0.55, fz, 0.16, 0.5, 0.04, hash(x, z, 14) > 0.5 ? 0xffb860 : KHE.dark, ry);
+      if (hash(x, z, 15) > 0.82) put(S, BOX, fx + (dx ? 0.12 : 0), 1.5, fz + (dz ? 0.12 : 0), 0.9, 0.05, 0.3, KHE.cloth[Math.floor(hash(x, z, 16) * 3)], ry, 0.35);
+    }
+  }
+  // Temple of the Seal: a stepped temple with a gold capstone, columns and the sealed doors.
+  const tx = X(16), tz = Z(3.5);
+  put(S, BOX, tx, 1.1, tz, 10, 2.2, 5, 0xc89a64); put(G, BOX, tx, 2.05, tz + 2.51, 10, 0.12, 0.02, KHE.gold);
+  put(S, BOX, tx, 2.75, tz - 0.3, 8.2, 1.1, 3.8, 0xd4a872); put(S, BOX, tx, 3.8, tz - 0.6, 6.2, 1.0, 2.8, 0xc89a64);
+  put(S, BOX, tx, 4.7, tz - 0.8, 3.6, 0.8, 1.9, 0xd4a872); put(S, CONE, tx, 5.55, tz - 0.8, 1.2, 0.9, 1.2, KHE.gold, Math.PI / 4);
+  for (const px of [12.6, 14.1, 17.9, 19.4]) { put(S, CYL, X(px), 1.0, Z(5.85), 0.24, 2.0, 0.24, 0xe0c090); put(S, BOX, X(px), 2.05, Z(5.85), 0.6, 0.12, 0.6, 0xb08050); }
+  put(S, BOX, tx, 2.2, Z(5.85), 7.4, 0.28, 0.7, 0xc89a64);
+  put(S, BOX, tx, 1.05, Z(6) + 0.01, 2.0, 2.1, 0.05, 0x140c08);
+  put(G, BOX, tx, 2.2, Z(6) + 0.04, 2.2, 0.12, 0.04, KHE.gold);
+  for (const sx of [-1.06, 1.06]) put(G, BOX, tx + sx, 1.05, Z(6) + 0.04, 0.1, 2.1, 0.04, KHE.gold);
+  if (sealed) { put(G, CYL, tx, 1.15, Z(6) + 0.06, 0.55, 0.04, 0.55, KHE.teal, 0, Math.PI / 2); lamps.push({ x: tx, y: 1.15, z: Z(6) + 0.3, color: 0x3ff0e0 }); }
+  else lamps.push({ x: tx, y: 1.0, z: Z(6) + 0.3, color: 0xffb060 });
+  // Low walls, balustrades, braziers, obelisks, palms, jars, urns, the gate back to Ashford.
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const ch = at(x, z), cx = X(x + 0.5), cz = Z(z + 0.5);
+    if (ch === 'W') { put(S, BOX, cx, 0.25, cz, 1, 0.5, 1, 0xb8905e); put(S, BOX, cx, 0.53, cz, 1.04, 0.07, 1.04, 0x9a7448); }
+    else if (ch === 'F') {
+      put(S, BOX, cx, 0.35, cz, 0.22, 0.7, 0.22, 0xc8a070); put(S, BOX, cx, 0.74, cz, 0.3, 0.08, 0.3, 0x9a7448);
+      for (const [dx, dz] of [[1, 0], [0, 1]]) if (at(x + dx, z + dz) === 'F') put(S, BOX, cx + dx * 0.5, 0.62, cz + dz * 0.5, dx ? 1 : 0.1, 0.1, dz ? 1 : 0.1, 0xc8a070);
+    } else if (ch === 'L') {
+      put(S, BOX, cx, 0.35, cz, 0.36, 0.7, 0.36, 0x8a6a48); put(S, CYL, cx, 0.78, cz, 0.3, 0.16, 0.3, 0x3a2a1a);
+      put(G, CONE, cx, 1.02, cz, 0.2, 0.4, 0.2, 0xff8a2a); put(G, CONE, cx, 0.98, cz, 0.12, 0.26, 0.12, 0xffe08a);
+      lamps.push({ x: cx, y: 1.05, z: cz, color: 0xff9a3a }); pools.push({ x: cx, z: cz, r: 1.7, color: 0xff9a40 });
+    } else if (ch === 'K') {
+      put(S, BOX, cx, 0.12, cz, 0.62, 0.24, 0.62, 0x8a6a48); put(S, BOX, cx, 1.35, cz, 0.38, 2.3, 0.38, 0x3a2e2a);
+      put(G, CONE, cx, 2.68, cz, 0.3, 0.36, 0.3, KHE.gold, Math.PI / 4);
+      put(G, BOX, cx, 1.5, cz + 0.2, 0.06, 1.6, 0.01, KHE.teal); put(G, BOX, cx + 0.2, 1.5, cz, 0.01, 1.6, 0.06, KHE.teal);
+    } else if (ch === 'O') {
+      for (let i = 0; i < 5; i++) put(S, CYL, cx + i * 0.06, 0.3 + i * 0.52, cz + i * 0.03, 0.11 - i * 0.01, 0.56, 0.11 - i * 0.01, i % 2 ? KHE.palm : 0x6a4a2a, 0, 0, null, -0.11);
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + hash(x, z) * 2; put(S, BOX, cx + 0.3 + Math.sin(a) * 0.55, 2.72, cz + 0.15 + Math.cos(a) * 0.55, 0.26, 0.05, 1.2, KHE.leaf[i % 3], a, 0.35); }
+    } else if (ch === 'x') {
+      for (let i = 0; i < 3; i++) { const ox = (hash(x, z, i) - 0.5) * 0.5, oz = (hash(x, z, i + 3) - 0.5) * 0.5, hh = 0.45 + hash(x, z, i + 6) * 0.3;
+        put(S, CYL, cx + ox, hh / 2, cz + oz, 0.17, hh, 0.17, KHE.clay[i]); put(S, CYL, cx + ox, hh + 0.04, cz + oz, 0.1, 0.08, 0.1, 0x7a3a20); }
+    } else if (ch === 'b') {
+      put(S, CYL, cx, 0.42, cz, 0.3, 0.84, 0.3, 0x2f5a6a); put(G, CYL, cx, 0.6, cz, 0.31, 0.07, 0.31, KHE.gold); put(S, CYL, cx, 0.9, cz, 0.18, 0.12, 0.18, 0x2f5a6a);
+    } else if (ch === 'G' && z === H - 1 && x === 14) {
+      for (const gx of [14, 16]) { put(S, BOX, X(gx + 0.5), 0.8, cz, 0.7, 1.6, 0.7, 0xc8a070); put(S, CONE, X(gx + 0.5), 1.75, cz, 0.45, 0.3, 0.45, KHE.gold, Math.PI / 4); }
+      put(S, BOX, X(15.5), 1.5, cz, 1.5, 0.25, 0.4, 0xb8905e); put(G, BOX, X(15.5), 1.5, cz - 0.21, 0.5, 0.1, 0.02, 0x9fd0ff);
+      lamps.push({ x: X(15.5), y: 1.5, z: cz - 0.3, color: 0x9fd0ff });
+    }
+  }
+  // Bazaar stall: counter, posts, striped teal/sand awning, glowing relics.
+  put(S, BOX, X(5.5), 0.45, Z(18.7), 3.0, 0.9, 0.5, 0x8a5a34); put(S, BOX, X(5.5), 0.92, Z(18.7), 3.1, 0.06, 0.6, 0x5a3a20);
+  for (const [px, pz] of [[4.08, 17.08], [6.92, 17.08], [4.08, 18.92], [6.92, 18.92]]) put(S, BOX, X(px), 1.1, Z(pz), 0.1, 2.2, 0.1, 0x5a3a20);
+  for (let i = 0; i < 6; i++) put(S, BOX, X(4.25 + i * 0.5), 2.25, Z(18.0), 0.5, 0.06, 2.4, i % 2 ? 0xe8dcc0 : 0x1f8a86, 0, -0.28);
+  for (let i = 0; i < 4; i++) put(G, CYL, X(4.4 + i * 0.7), 1.08, Z(18.65), 0.11, 0.26, 0.11, i % 2 ? 0x6fe7d0 : 0xffc85a);
+  lamps.push({ x: X(5.5), y: 1.3, z: Z(18.7), color: 0xffc070 }); pools.push({ x: X(5.5), z: Z(19.3), r: 1.8, color: 0xffb060 });
+  // Outside the walls: dunes.
+  for (const [x0, z0, x1, z1] of [[-10, H, W + 12, H + 14], [W, -10, W + 12, H], [-10, -12, W + 12, 0], [-12, -10, 0, H + 14]])
+    put(S, BOX, X((x0 + x1) / 2), -0.27, Z((z0 + z1) / 2), x1 - x0, 0.5, z1 - z0, 0xb88a56);
+  for (let i = 0; i < 70; i++) { const out = i < 45, x = out ? -4 + hash(i, 1) * (W + 14) : W + 0.8 + hash(i, 6) * 10, z = out ? H + 0.8 + hash(i, 2) * 10 : -4 + hash(i, 7) * (H + 8);
+    put(S, ROCK, X(x), -0.05, Z(z), 0.8 + hash(i, 3) * 1.4, 0.18 + hash(i, 8) * 0.25, 0.6 + hash(i, 4) * 1.0, hash(i, 9) > 0.5 ? 0xd0a46a : 0xc49a62, hash(i, 5) * 3); }
+  group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
+  return finishCity(group, lamps, pools);
+}
+
+// Per-zone lighting, sky, fog and weather.
+const LOOKS = {
+  ashford: { build: buildCity, clear: 0x0b1018, fog: 0x0b1018, hemi: ASH.hemi, amb: ASH.amb, sun: ASH.moon, sunPos: [-6, 14, 9],
+    particles: { color: 0xffffff, fall: 0.9, opacity: 0.8, size: 0.06 },
+    radar: { '#': '#1e3a2c', W: '#2a5a40', F: '#2f7a52', '~': '#1a4a6a', '=': '#5a8a6a', G: '#7a3030', R: '#7a3030', D: '#3a1a1e' } },
+  khemet: { build: buildKhemet, clear: 0x2a1622, fog: 0x3a2228, hemi: [0xffe0b0, 0x6a4a3a, 1.15], amb: [0x6a5050, 0.5], sun: [0xffb878, 1.45], sunPos: [-12, 12, 3],
+    particles: { color: 0xffb060, fall: -0.35, opacity: 0.75, size: 0.05 },
+    radar: { '#': '#3a2e1a', W: '#5a4a2a', F: '#6a5a30', '~': '#a03a10', '=': '#8a7a5a', G: '#3a8a8a', P: '#4a4a30', D: '#3a1a1e', K: '#2a2a2a', O: '#2a5a20' } }
+};
 
 /* ------------------------------ characters & props ------------------------------ */
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -265,8 +403,8 @@ function ringMesh(color, r = 0.42, w = 0.06) {
 const BLOB = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 function blob(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), BLOB); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; return m; }
 // A battle model, recentred on its feet and stripped of its team base (the hub has its own rings).
-function hubModel(type, team, cmd, scale) {
-  const m = createModel(type, team, cmd), u = m.userData;
+function hubModel(type, team, cmd, scale, rival = null) {
+  const m = createModel(type, team, cmd, rival), u = m.userData;
   for (const k of ['base', 'rim', 'aura', 'flash']) if (u[k]) u[k].visible = false;
   const box = new THREE.Box3().setFromObject(u.body), c = box.getCenter(new THREE.Vector3());
   u.body.position.x -= c.x; u.body.position.z -= c.z;
@@ -315,7 +453,24 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xShop .ds{font-size:11.5px;color:#a9bdd8;margin-top:2px}
 #xShop .buy{flex:none;min-width:78px;min-height:42px;font-size:12px}
 #xShop .gold{color:#ffd36b;font-weight:900}
+#xFade{position:fixed;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none;transition:opacity .4s}
+#xFade.on{opacity:1;pointer-events:auto}
+body.xScene #xHud{display:none}
+#xScene{position:fixed;inset:0;z-index:14;pointer-events:auto;cursor:pointer}
+#xScene .bar{position:absolute;left:0;right:0;height:11vh;background:#000;animation:xBar .5s ease-out}
+#xScene .bar.t{top:0}#xScene .bar.b{bottom:0}
+@keyframes xBar{from{transform:scaleY(0)}}
+#xSkip{position:absolute;right:calc(10px + var(--sar));top:calc(11vh + 8px);min-height:34px;font-size:11px;padding:0 12px;z-index:2}
+#xLine{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(11vh + 10px + var(--sab));width:min(620px,calc(100% - 20px));display:flex;gap:12px;align-items:flex-start;background:rgba(10,12,20,.92);border:1.5px solid #c9a96a;border-radius:14px;padding:12px 14px;box-shadow:0 8px 26px #000a;animation:xUp .35s ease-out}
+@keyframes xUp{from{opacity:0;transform:translate(-50%,14px)}}
+#xWho{flex:none;width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #c9a96a;background:#1a1410;image-rendering:pixelated}
+#xLine b{display:block;font-size:12px;letter-spacing:.14em;font-weight:950;margin-bottom:3px}
+#xLine p{margin:0;font-size:15px;line-height:1.35;font-weight:700;color:#f2ead8;min-height:2.7em}
+#xLine.narr{border-color:#6a5a3a;background:rgba(6,8,12,.86)}#xLine.narr p{font-style:italic;color:#e9d7ae}
+#xNext{position:absolute;right:12px;bottom:8px;color:#ffd36b;font-size:14px;animation:xBlink 1s infinite}
+@keyframes xBlink{50%{opacity:.2}}
 @media (orientation:landscape) and (max-height:540px){
+  #xScene .bar{height:8vh}#xLine{bottom:calc(8vh + 6px)}#xSkip{top:calc(8vh + 6px)}#xLine p{font-size:14px;min-height:0}
   #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}#xCam{top:calc(188px + var(--sat));width:100px}
   #xStick{width:108px;height:108px;bottom:calc(14px + var(--sab))}#xAct{bottom:calc(18px + var(--sab))}#xToast{bottom:calc(20px + var(--sab))}
 }`;
@@ -336,16 +491,21 @@ const HUD_HTML = `
 export function initExplore(deps) {
   const { renderer, profile, sfx } = deps;
   const save = createExploreSave(deps.store);
-  const zone = zoneOf('ashford'), grid = buildGrid(zone);
-  const W = zone.w, H = zone.h, X = (x) => x - W / 2, Z = (z) => z - H / 2;
+  // The current zone (v2.22: Ashford or Khemet; you come back to the one you were last in).
+  let zone, grid, W, H, look;
+  const X = (x) => x - W / 2, Z = (z) => z - H / 2;
+  function useZone(id) { zone = zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford; }
+  useZone(save.where);
   const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id) };
   let built = null, active = false, busy = false;
+  const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
+  // Exits and bosses whose look depends on story progress.
+  const openSig = () => [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
-  $('xZoneName').textContent = zone.name.toUpperCase();
   const shop = document.createElement('div'); shop.id = 'xShop'; shop.className = 'overlay hidden';
-  shop.innerHTML = '<div class="sheet panel"><div class="logo-kicker">CAPSULE TRADER</div><div class="logo" style="font-size:26px">' + zone.trader.name.toUpperCase() + '</div><p class="note2" id="xShopInfo" style="text-align:center"></p><div id="xShopList"></div><div class="stack"><button id="xShopDone" class="primary">LEAVE STALL</button></div></div>';
+  shop.innerHTML = '<div class="sheet panel"><div class="logo-kicker">CAPSULE TRADER</div><div class="logo" id="xShopName" style="font-size:26px"></div><p class="note2" id="xShopInfo" style="text-align:center"></p><div id="xShopList"></div><div class="stack"><button id="xShopDone" class="primary">LEAVE STALL</button></div></div>';
   document.body.appendChild(shop);
 
   // Player state (cell units, continuous).
@@ -354,13 +514,19 @@ export function initExplore(deps) {
   const keys = new Set(); let stick = { x: 0, y: 0, id: null };
 
   /* ---------- scene ---------- */
-  function build() {
+  function ensureBuilt() {
+    const sig = openSig(), have = builtBy[zone.id];
+    if (have && have.sig === sig) { built = have; return; }
+    if (have) have.scene.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== QUAD && o.geometry !== ROCK && o.geometry !== PRISM && o.isMesh && o.parent === have.city.group) o.geometry.dispose(); });
+    build(new Set(sig ? sig.split(',') : [])); built.sig = sig; builtBy[zone.id] = built;
+  }
+  function build(open) {
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(ASH.hemi[0], ASH.hemi[1], ASH.hemi[2]));
-    scene.add(new THREE.AmbientLight(ASH.amb[0], ASH.amb[1]));
-    const moon = new THREE.DirectionalLight(ASH.moon[0], ASH.moon[1]); moon.position.set(-6, 14, 9); scene.add(moon);
-    scene.fog = new THREE.Fog(0x0b1018, 52, 80);
-    const city = buildCity(zone, grid); scene.add(city.group);
+    scene.add(new THREE.HemisphereLight(look.hemi[0], look.hemi[1], look.hemi[2]));
+    scene.add(new THREE.AmbientLight(look.amb[0], look.amb[1]));
+    const moon = new THREE.DirectionalLight(look.sun[0], look.sun[1]); moon.position.set(...look.sunPos); scene.add(moon);
+    scene.fog = new THREE.Fog(look.fog, 52, 80);
+    const city = look.build(zone, grid, open); scene.add(city.group);
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = hubModel('symbol', 'player', 'orphan', 0.95);
@@ -368,10 +534,16 @@ export function initExplore(deps) {
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
       const big = CONFIG.monsters[e.type].footprint;
-      const v = hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
-      v.root.add(ringMesh(0xff3a4a, big ? 0.95 : 0.5, 0.06)); v.root.add(blob(big ? 0.7 : 0.36));
+      // A boss is its pixel sprite (like the ladder rivals) inside a glowing ward until its packs are beaten.
+      const v = e.boss ? hubModel('symbol', 'enemy', 'cleo', 1.15, e.rival) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
+      v.root.add(ringMesh(e.boss ? 0xffc860 : 0xff3a4a, big || e.boss ? 0.95 : 0.5, 0.06)); v.root.add(blob(big || e.boss ? 0.7 : 0.36));
       v.root.position.set(X(e.x), 0, Z(e.z)); v.root.rotation.y = Math.PI * 0.75; scene.add(v.root);
-      return { e, v, phase: hash(e.x, e.z) * 6 };
+      let ward = null;
+      if (e.boss) {
+        ward = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ff0e0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        ward.position.y = 1.3; v.root.add(ward);
+      }
+      return { e, v, ward, phase: hash(e.x, e.z) * 6 };
     });
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
     const npcs = zone.npcs.map((n, i) => { const p = townsperson(n.coat, n.hat); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
@@ -379,24 +551,29 @@ export function initExplore(deps) {
     // Labels over the exits and the wild yard.
     const labels = [];
     const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
-    for (const ex of zone.exits) { const l = labelSprite(ex.label + ' 🔒'); l.position.set(X(ex.x), 3.2, Z(ex.z) - 0.6); addLabel(l); }
-    const wl = labelSprite('⚠ WILD ENCOUNTER', { color: '#fff', bg: 'rgba(120,14,28,.88)', border: '#ff5a6e', h: 0.55 }); wl.position.set(X(22.5), 2.2, Z(7)); addLabel(wl);
-    const tl = labelSprite('TRADER · CARDS FOR GOLD', { h: 0.42 }); tl.position.set(X(17.5), 3.0, Z(5.6)); addLabel(tl);
+    for (const ex of zone.exits) {
+      const on = exitOpen(ex, done), l = labelSprite(ex.label + (on ? ' ➜' : ' 🔒'), on ? { color: '#eafff0', border: '#5dff8f' } : undefined);
+      l.position.set(X(ex.x), ex.z > H - 3 ? 2.2 : 3.2, Z(ex.z) - 0.6); addLabel(l);
+    }
+    for (const t of zone.labels || []) {
+      const l = labelSprite(t.text, t.kind === 'wild' ? { color: '#fff', bg: 'rgba(120,14,28,.88)', border: '#ff5a6e', h: 0.55 } : { h: 0.42 });
+      l.position.set(X(t.x), t.y, Z(t.z)); addLabel(l);
+    }
     for (const s of zone.signs) { const l = labelSprite(s.text, { color: '#ffe3a0', bg: 'rgba(42,30,20,.95)', border: '#8a6a3a', h: 0.42 }); l.position.set(X(s.x), s.y, Z(s.z) + 0.1); addLabel(l); }
     // Tap-to-move target marker.
     const marker = ringMesh(0x5fe0ff, 0.3, 0.07); marker.visible = false; scene.add(marker);
-    // Falling snow around the player.
+    // Weather around the player: falling snow in Ashford, drifting embers and sand in Khemet.
     const N = 260, sp = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { sp[i * 3] = (Math.random() - 0.5) * 26; sp[i * 3 + 1] = Math.random() * 9; sp[i * 3 + 2] = (Math.random() - 0.5) * 26; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false }));
+    const pt = look.particles;
+    const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: pt.color, size: 3, sizeAttenuation: false, transparent: true, opacity: pt.opacity, depthWrite: false }));
     snow.frustumCulled = false; scene.add(snow);
     const persp = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 90);
-    built = { labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20 };
-    paintRadarBase();
+    built = { labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
   }
   function syncEntities() {
-    for (const { e, v } of built.encs) v.root.visible = !save.cleared(e.id);
+    for (const { e, v, ward } of built.encs) { v.root.visible = !save.cleared(e.id); if (ward) ward.visible = !isOpen(e, done); }
     for (const { c, k } of built.caches) { const open = save.cache(c.id); k.lid.rotation.x = open ? -1.9 : 0; k.glow.visible = !open; k.band.color.setHex(open ? 0x50606a : 0x6dff9a); }
   }
 
@@ -428,13 +605,16 @@ export function initExplore(deps) {
     built.viewH = viewH;
     const pxPerUnit = innerHeight / viewH * Math.min(devicePixelRatio || 1, 2);
     built.city.glow.material.size = pov ? 1.6 : pxPerUnit * 1.5;
-    built.snow.material.size = Math.max(2, pxPerUnit * 0.06);
+    built.snow.material.size = Math.max(2, pxPerUnit * look.particles.size);
   }
   const camTarget = new THREE.Vector3(), povPos = new THREE.Vector3(), povDir = new THREE.Vector3(), tmp = new THREE.Vector3();
-  const tall = (wx, wz) => { const c = cellAt(grid, Math.floor(wx + W / 2), Math.floor(wz + H / 2)); return c === '#' || c === 'G'; };
+  const tall = (wx, wz) => { const c = cellAt(grid, Math.floor(wx + W / 2), Math.floor(wz + H / 2)); return c === '#' || c === 'G' || c === 'K'; };
   function placeCamera(snap, dt = 0) {
-    const goal = _p.set(X(me.x), 0.6, Z(me.z));
-    if (snap || camTarget.distanceTo(goal) > 8) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 7));
+    const f = scene && scene.focus;
+    const goal = f ? _p.set(X(f.x), 0.6, Z(f.z)) : _p.set(X(me.x), 0.6, Z(me.z));
+    const zoom = scene ? 1.2 : 1, o = built.ortho;
+    if (Math.abs(o.zoom - zoom) > 0.001) { o.zoom += (zoom - o.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 3)); o.updateProjectionMatrix(); }
+    if (snap || (!scene && camTarget.distanceTo(goal) > 8)) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * (scene ? 2.6 : 7)));
     if (!pov) { cam().position.copy(camTarget).addScaledVector(CAM_DIR, 60); cam().lookAt(camTarget); return; }
     // Shoulder view: behind Orphan Man and a little to his right, pulled in so a building never sits between.
     const pitch = Math.max(-1.0, Math.min(0.35, -0.3 + lookPitch));
@@ -457,15 +637,16 @@ export function initExplore(deps) {
     for (const t of profile.team) add(deps.portrait(t) || deps.thumb(t, 'player', 96));
   }
   function paintCounts() {
-    const c = zone.caches.filter((x) => save.cache(x.id)).length, w = zone.encounters.filter((x) => !save.cleared(x.id)).length;
-    $('xCount').textContent = 'CACHES ' + c + '/' + zone.caches.length + ' · WILD ' + w;
+    const c = zone.caches.filter((x) => save.cache(x.id)).length, w = zone.encounters.filter((x) => !x.boss && !save.cleared(x.id)).length;
+    const boss = zone.encounters.find((x) => x.boss);
+    $('xCount').textContent = 'CACHES ' + c + '/' + zone.caches.length + ' · WILD ' + w + (boss ? (save.cleared(boss.id) ? ' · BOSS ✓' : ' · BOSS') : '');
     $('xGold').textContent = '◆ ' + save.gold + ' GOLD';
   }
   let radarBase = null;
   function paintRadarBase() {
     const c = document.createElement('canvas'); c.width = W * 3; c.height = H * 3;
     const g = c.getContext('2d');
-    const col = { '#': '#1e3a2c', W: '#2a5a40', F: '#2f7a52', '~': '#1a4a6a', '=': '#5a8a6a', G: '#7a3030', R: '#7a3030', D: '#3a1a1e' };
+    const col = look.radar;
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { g.fillStyle = col[grid[z][x]] || '#0f2a1c'; g.fillRect(x * 3, z * 3, 3, 3); }
     radarBase = c;
   }
@@ -473,10 +654,10 @@ export function initExplore(deps) {
     const cv = hud.querySelector('#xRadar canvas'), g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height); g.drawImage(radarBase, 0, 0);
     const dot = (x, z, color, r = 2.2) => { g.fillStyle = color; g.beginPath(); g.arc(x * 3, z * 3, r, 0, 7); g.fill(); };
-    for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, '#ff4d5e');
+    for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
     dot(zone.trader.x, zone.trader.z, '#ffd36b');
-    for (const ex of zone.exits) dot(ex.x, ex.z, '#c8d4e8', 1.8);
+    for (const ex of zone.exits) dot(ex.x, ex.z, exitOpen(ex, done) ? '#5dff8f' : '#c8d4e8', 1.8);
     dot(me.x, me.z, '#5fe0ff', 3);
     // Turn the map so "up" is where the camera looks (45° for the isometric view, your heading in the shoulder view).
     const ang = pov ? Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw)) : Math.PI / 4;
@@ -491,8 +672,11 @@ export function initExplore(deps) {
   function paintAct() {
     const b = $('xAct');
     if (!near || busy) { b.classList.add('hidden'); return; }
-    const [label, cls] = ACT[near.kind];
-    const sub = near.kind === 'encounter' ? near.e.name.toUpperCase() : near.kind === 'exit' ? 'COMING SOON' : 'INTERACT';
+    let [label, cls] = ACT[near.kind];
+    let sub = near.kind === 'encounter' ? near.e.name.toUpperCase() : near.kind === 'exit' ? 'COMING SOON' : 'INTERACT';
+    if (near.kind === 'encounter' && near.e.boss) { if (isOpen(near.e, done)) label = '⚔ CHALLENGE'; else { label = '🔒 SEALED'; cls = 'lock'; } sub = 'BOSS · ' + near.e.name.split(',')[0].toUpperCase(); }
+    if (near.kind === 'exit' && exitOpen(near.e, done)) { label = '➜ TRAVEL'; cls = ''; sub = near.e.label; }
+    else if (near.kind === 'exit' && near.e.to) sub = 'SEALED';
     b.className = cls; b.innerHTML = label + '<small>' + sub + '</small>';
   }
   // Speech bubbles and markers, positioned over the 3D scene every frame.
@@ -527,7 +711,7 @@ export function initExplore(deps) {
     if (n.kind === 'cache') return openCache(n.e);
     if (n.kind === 'trader') return openShop();
     if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; sfx.select(); return; }
-    if (n.kind === 'exit') { sfx.error(); toast('🔒 ' + n.e.msg); }
+    if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); sfx.error(); toast('🔒 ' + n.e.msg); }
   }
   function openCache(c) {
     if (!save.openCache(c.id)) return;
@@ -582,22 +766,93 @@ export function initExplore(deps) {
   function openShop() { sfx.select(); shop.classList.remove('hidden'); paintShop(); }
   $('xShopDone').addEventListener('click', () => { sfx.deselect(); shop.classList.add('hidden'); });
 
-  function engage(e) {
+  async function engage(e) {
     if (busy) return;
+    if (e.boss && !isOpen(e, done)) { sfx.error(); toast('🔒 ' + e.locked); return; }
     busy = true; path = null; pending = null; built.marker.visible = false; paintAct();
     save.setPos(zone.id, me.x, me.z, me.face);
-    sfx.windup(); toast('⚔ <b>' + (e.human ? e.name.toUpperCase() : 'WILD ' + CONFIG.monsters[e.type].name.toUpperCase()) + '!</b><br>' + e.blurb, 1200);
+    if (e.boss && zone.scenes && zone.scenes.bossBefore) await playScene(zone.scenes.bossBefore);
+    sfx.windup(); toast(e.boss ? '⚔ <b>BOSS: ' + e.name.toUpperCase() + '</b><br>' + e.blurb : '⚔ <b>' + (e.human ? e.name.toUpperCase() : 'WILD ' + CONFIG.monsters[e.type].name.toUpperCase()) + '!</b><br>' + e.blurb, 1200);
     setTimeout(() => { leave(); deps.onBattle(e); }, 850);
+  }
+  // Walk through an open gate into another zone (fade out, swap the scene, fade in, then any story beats).
+  const fadeEl = document.createElement('div'); fadeEl.id = 'xFade'; document.body.appendChild(fadeEl);
+  const fade = (on) => new Promise((res) => { fadeEl.classList.toggle('on', on); setTimeout(res, 420); });
+  async function travel(x) {
+    if (busy) return;
+    busy = true; path = null; pending = null; built.marker.visible = false; paintAct(); sfx.select();
+    save.setPos(zone.id, me.x, me.z, me.face);
+    await fade(true);
+    useZone(x.to); save.setPos(zone.id, x.arrive.x, x.arrive.z, x.arrive.face); save.setWhere(zone.id);
+    prepare(); busy = false;
+    if (deps.onZone) deps.onZone(zone);
+    toast('<b>' + zone.name.toUpperCase() + '</b>', 1800);
+    await fade(false);
+    storyBeats();
+  }
+
+  /* ---------- cut scenes (v2.22) ---------- */
+  // Letterbox bars + a dialogue box; the camera glides to each shot's focus (always the isometric view).
+  const sceneEl = document.createElement('div'); sceneEl.id = 'xScene'; sceneEl.className = 'hidden';
+  sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
+  document.body.appendChild(sceneEl);
+  let scene = null;
+  const speakerImg = (who) => who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
+  function showLine() {
+    const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
+    if (l.focus !== undefined) scene.focus = l.focus;
+    const img = $('xWho'), src = speakerImg(l.who);
+    img.style.display = src ? '' : 'none'; if (src) img.src = src;
+    $('xName').textContent = sp.name.toUpperCase(); $('xName').style.color = sp.color;
+    $('xLine').classList.toggle('narr', l.who === 'narrator');
+    scene.t = 0; scene.shown = 0; $('xText').textContent = '';
+  }
+  function playScene(id) {
+    const lines = SCENES[id];
+    if (!lines || save.seen(id) || scene) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      scene = { id, lines, i: 0, focus: null, t: 0, shown: 0, resolve, pov };
+      path = null; pending = null; if (built) built.marker.visible = false;
+      if (pov) { pov = false; applyView(); }
+      document.body.classList.add('xScene'); sceneEl.classList.remove('hidden');
+      showLine();
+    });
+  }
+  function endScene() {
+    const s = scene; if (!s) return;
+    save.see(s.id); scene = null;
+    document.body.classList.remove('xScene'); sceneEl.classList.add('hidden');
+    if (s.pov) { pov = true; camYaw = me.face; applyView(); }
+    paintCounts(); paintRadar();
+    s.resolve(true);
+  }
+  function advance() {
+    if (!scene) return;
+    const text = scene.lines[scene.i].text;
+    if (scene.shown < text.length) { scene.t = 99; return; }
+    sfx.select();
+    if (++scene.i >= scene.lines.length) endScene(); else showLine();
+  }
+  sceneEl.addEventListener('click', (e) => { if (e.target.id === 'xSkip') return; advance(); });
+  $('xSkip').addEventListener('click', () => { sfx.deselect(); endScene(); });
+  // Story beats for the current zone, in order (each plays once).
+  async function storyBeats() {
+    const sc = zone.scenes || {};
+    if (sc.enter) await playScene(sc.enter);
+    const packs = sc.clearedBy || zone.encounters.filter((e) => !e.boss).map((e) => e.id);
+    if (sc.cleared && packs.length && packs.every((id) => save.cleared(id))) await playScene(sc.cleared);
+    const boss = zone.encounters.find((e) => e.boss);
+    if (boss && sc.bossWon && save.cleared(boss.id)) await playScene(sc.bossWon);
   }
 
   /* ---------- input ---------- */
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function onTap(cx, cy) {
-    if (!active || busy) return;
+    if (!active || busy || scene) return;
     const r = renderer.domElement.getBoundingClientRect();
     // Tapped a monster / chest / person / stall? Compare on screen, since tall things stand "above" their tile.
     const cands = [];
-    for (const e of zone.encounters) if (!save.cleared(e.id)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: 0.6 });
+    for (const e of zone.encounters) if (!save.cleared(e.id)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
     for (const n of zone.npcs) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
@@ -622,7 +877,7 @@ export function initExplore(deps) {
     const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: tx, z: tz });
     if (!p) { sfx.error(); return; }
     path = p;
-    if (best && best.kind === 'encounter') path.push({ x: best.c.x - 0.5, z: best.c.z - 0.5, exact: true });
+    if (best && best.kind === 'encounter' && !best.e.boss) path.push({ x: best.c.x - 0.5, z: best.c.z - 0.5, exact: true });
     const end = path[path.length - 1] || { x: Math.floor(me.x), z: Math.floor(me.z) };
     built.marker.position.set(X(end.x + 0.5), 0.05, Z(end.z + 0.5)); built.marker.visible = !best;
     sfx.move();
@@ -664,6 +919,7 @@ export function initExplore(deps) {
     if (!active) return;
     const k = e.key.toLowerCase();
     if (!shop.classList.contains('hidden')) { if (k === 'escape') shop.classList.add('hidden'); return; }
+    if (scene) { if (k === 'escape') endScene(); else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); advance(); } return; }
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); }
     else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); interact(); }
     else if (k === 'escape') exitHub();
@@ -684,7 +940,8 @@ export function initExplore(deps) {
     if (keys.has('w') || keys.has('arrowup')) iy -= 1;
     if (keys.has('s') || keys.has('arrowdown')) iy += 1;
     let mx = 0, mz = 0, mag = Math.min(1, Math.hypot(ix, iy));
-    const canMove = !busy && shop.classList.contains('hidden');
+    const canMove = !busy && !scene && shop.classList.contains('hidden');
+    if (scene) { scene.t += dt; const text = scene.lines[scene.i].text, n = Math.min(text.length, Math.floor(scene.t * 45)); if (n !== scene.shown) { scene.shown = n; $('xText').textContent = text.slice(0, n); } }
     if (canMove && mag > 0.15) {
       // Screen directions on the ground: right = camera right, up = away from the camera.
       right.setFromMatrixColumn(cam().matrixWorld, 0).setY(0).normalize();
@@ -719,6 +976,8 @@ export function initExplore(deps) {
       o.v.body.position.y = Math.sin(T * 2.2 + o.phase) * 0.04;
       for (const s of o.v.ud.spin || []) { if (s.kind === 'spin') s.o.rotation.y += dt * s.speed; else s.o.rotation.x = -0.3 + Math.sin(T * 5 + o.phase) * 0.12 * s.s; }
       if (!CONFIG.monsters[o.e.type].footprint) o.v.root.rotation.y = Math.atan2(me.x - o.e.x, me.z - o.e.z);
+      if (o.v.ud.cmdAnim) o.v.ud.cmdAnim(T, dt);
+      if (o.ward && o.ward.visible) { o.ward.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.4); o.ward.rotation.y += dt * 0.6; }
     }
     for (const o of built.npcs) {
       o.p.body.position.y = Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
@@ -730,15 +989,17 @@ export function initExplore(deps) {
     if (built.marker.visible) built.marker.scale.setScalar(1 + 0.15 * Math.sin(T * 8));
     // Snow follows the camera.
     const sp = built.snow.geometry.attributes.position, ca = sp.array;
-    for (let i = 0; i < ca.length; i += 3) { ca[i + 1] -= dt * (0.9 + (i % 7) * 0.08); ca[i] += Math.sin(T + i) * dt * 0.15; if (ca[i + 1] < 0) ca[i + 1] += 9; }
+    const fall = look.particles.fall;
+    for (let i = 0; i < ca.length; i += 3) { ca[i + 1] -= dt * fall * (1 + (i % 7) * 0.09); ca[i] += Math.sin(T + i) * dt * (fall < 0 ? 0.5 : 0.15); if (ca[i + 1] < 0) ca[i + 1] += 9; else if (ca[i + 1] > 9) ca[i + 1] -= 9; }
     sp.needsUpdate = true; built.snow.position.set(camTarget.x, 0, camTarget.z);
     // Interactions.
-    if (!busy) {
+    if (!busy && !scene) {
       near = nearestInteractable(zone, me, done);
       for (const id of [...aggroBlock]) { const e = zone.encounters.find((x) => x.id === id); if (!e || Math.hypot(me.x - e.x, me.z - e.z) > RANGE.aggro + 0.4) aggroBlock.delete(id); }
       const ag = aggroEncounter(zone, me, done);
       if (ag && !aggroBlock.has(ag.id)) engage(ag);
     }
+    if (scene) near = null;
     paintAct();
     placeCamera(false, dt);
     updateBubbles(T);
@@ -754,20 +1015,31 @@ export function initExplore(deps) {
 
   /* ---------- enter / leave ---------- */
   let prevClear = 0;
-  function enter() {
-    if (!built) build();
+  // Sets up the current zone: scene, your spot, HUD.
+  function prepare() {
+    ensureBuilt();
     const p = save.pos(zone.id);
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
     aggroBlock = new Set(zone.encounters.filter((e) => Math.hypot(me.x - e.x, me.z - e.z) <= RANGE.aggro + 0.4).map((e) => e.id));
-    path = null; pending = null; busy = false; built.marker.visible = false;
-    active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
-    prevClear = renderer.getClearAlpha(); renderer.setClearColor(ASH.clear, 1);
-    pov = deps.getCam ? deps.getCam() === 'pov' : pov; camYaw = me.face; lookPitch = 0;
-    syncEntities(); paintSquad(); paintCounts(); applyView(); placeCamera(true);
-    if (deps.onActive) deps.onActive(true);
+    path = null; pending = null; built.marker.visible = false; near = null;
+    $('xZoneName').textContent = zone.name.toUpperCase(); $('xShopName').textContent = zone.trader.name.toUpperCase();
+    renderer.setClearColor(look.clear, 1);
+    camYaw = me.face; lookPitch = 0;
+    syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true);
   }
-  const gridSolidAt = (x, z) => !['.', 'D', 'P', '='].includes(cellAt(grid, Math.floor(x), Math.floor(z)));
+  function enter() {
+    if (save.where !== zone.id) useZone(save.where);
+    busy = false;
+    active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
+    prevClear = renderer.getClearAlpha();
+    pov = deps.getCam ? deps.getCam() === 'pov' : pov;
+    prepare(); paintSquad();
+    if (deps.onActive) deps.onActive(true);
+    storyBeats();
+  }
+  const gridSolidAt = (x, z) => !WALKABLE.has(cellAt(grid, Math.floor(x), Math.floor(z)));
   function leave() {
+    if (scene) endScene();
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear();
     renderer.setClearColor(0x000000, prevClear);
@@ -788,7 +1060,7 @@ export function initExplore(deps) {
       const recruit = enc.recruit && profile.recruit(enc.recruit) ? enc.recruit : null;
       return { gold, first, recruit };
     },
-    save, zone,
+    save, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
     get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },

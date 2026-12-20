@@ -6,6 +6,11 @@
 //              '#' tall building  'W' low wall + railing  'F' iron fence  '~' frozen canal  'G' locked gate
 //              'R' locked station barrier  'T' trader stall  'L' gaslamp  'x' crate  'b' barrel
 //              'c' capsule cache  'n' townsperson                                     (solid)
+// Khemet (v2.22) reuses the glyphs with its own look: '#' sandstone, '~' cursed rift (lava), '=' stone bridge,
+//              'F' balustrade, 'L' fire brazier, 'x' clay jars, 'b' urn, 'P' temple plaza, 'D' tomb court,
+//              'G' gate / temple doors, 'O' palm tree, 'K' obelisk                    ('O', 'K' solid)
+// Story (v2.22): an exit can have `to` (zone id) + `arrive` {x, z, face} + `requires` (encounter ids to clear first).
+// An encounter can be a `boss` (never starts by walking into it, only via ENGAGE) and `requires` other encounters.
 
 export const WALKABLE = new Set(['.', 'D', 'P', '=']);
 
@@ -56,13 +61,71 @@ const ASHFORD = {
     { id: 'n3', x: 25, z: 12, coat: 0x4a5236, hat: 0x26302a, lines: ['Wild capsules got loose in the yard.', 'Don’t go in that yard without a full squad.'] }
   ],
   exits: [
-    { id: 'khemet', x: 5.5, z: 2.5, label: 'KHEMET BORDER GATE', msg: 'Khemet Border Gate — sealed by Enforcers. Coming soon.' },
+    { id: 'khemet', x: 5.5, z: 2.5, label: 'KHEMET BORDER GATE', to: 'khemet', arrive: { x: 15.5, z: 21.2, face: Math.PI },
+      requires: ['ash-ember', 'ash-tide', 'ash-enforcer'], msg: 'Khemet Border Gate — sealed by Enforcers. Clear the wild yard first.' },
     { id: 'azurea', x: 32, z: 21.5, label: 'TRAIN TO AZUREA', msg: 'Train to Azurea — the line is frozen. Coming soon.' }
   ],
-  signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }]
+  signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
+  labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
+  scenes: { enter: null, cleared: 'ashford-gate', clearedBy: ['ash-ember', 'ash-tide', 'ash-enforcer'] }
 };
 
-export const ZONES = { ashford: ASHFORD };
+// Khemet – the Border Necropolis (v2.22): desert ruins past the Ashford gate, a cursed rift with two stone bridges,
+// a tomb court, and the Temple of the Seal with its boss (Ankhara) waiting on the plaza.
+const KHEMET = {
+  id: 'khemet', name: 'Khemet – Border Necropolis', short: 'KHEMET', theme: 'khemet', w: 32, h: 24,
+  spawn: { x: 15.5, z: 21.2, face: Math.PI },
+  rects: [
+    [0, 23, 31, 23, 'W'], [31, 0, 31, 23, 'W'],          // south + east: low sandstone walls
+    [0, 0, 31, 1, '#'], [0, 0, 1, 22, '#'],                // north + west: tall ruins
+    [11, 1, 20, 5, '#'], [15, 5, 16, 5, 'G'],              // Temple of the Seal + its doors
+    [10, 6, 21, 8, 'P'],                                   // temple plaza
+    [24, 2, 30, 9, 'D'], [23, 2, 23, 10, 'F'], [23, 10, 30, 10, 'F'], [23, 5, 23, 6, 'D'],   // tomb court
+    [2, 12, 30, 13, '~'], [7, 12, 8, 13, '='], [23, 12, 24, 13, '='],                          // cursed rift + bridges
+    [4, 17, 6, 18, 'T'],                                   // bazaar stall
+    [14, 23, 16, 23, 'G']                                  // gate back to Ashford
+  ],
+  cells: [
+    [10, 6, 'K'], [21, 6, 'K'], [10, 8, 'K'], [21, 8, 'K'],                 // obelisks around the plaza
+    [3, 2, 'x'], [2, 4, 'x'], [3, 4, 'b'],                                   // NW cache nook
+    [29, 3, 'b'], [28, 2, 'x'],                                              // tomb court nook
+    [28, 21, 'x'], [29, 19, 'b'], [30, 20, 'x'],                             // SE cache nook
+    [3, 17, 'b'], [7, 17, 'x'], [7, 18, 'b'],                               // around the stall
+    [3, 10, 'O'], [9, 16, 'O'], [20, 20, 'O'], [26, 15, 'O'], [4, 21, 'O'], [12, 15, 'O'], [18, 10, 'O'], [6, 9, 'O'], [28, 17, 'O'],
+    [9, 10, 'L'], [22, 9, 'L'], [13, 19, 'L'], [18, 19, 'L'], [4, 14, 'L'], [27, 14, 'L'], [20, 15, 'L'], [11, 11, 'L'], [24, 21, 'L'], [26, 4, 'L']
+  ],
+  encounters: [
+    { id: 'khe-dune', type: 'shadowFiend', x: 5.5, z: 6.5, name: 'Dune Stalkers', gold: 100,
+      team: ['shadowFiend', 'wraith', 'pyroclast', 'briarbow', 'valkyrie'], cards: [{ id: 'sharpened', level: 1 }], blurb: 'Shadows that move under the sand.' },
+    { id: 'khe-pyre', type: 'pyroclast', x: 27, z: 6.5, name: 'Pyre Brood', gold: 110,
+      team: ['pyroclast', 'flameDragon', 'tidewarden', 'valkyrie', 'wraith'], cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'A Pyroclast nesting in the tomb fires.' },
+    { id: 'khe-tomb', type: 'enforcer', x: 25.5, z: 18.5, name: 'Tomb Guard', gold: 130,
+      team: ['enforcer', 'ironKnight', 'forestGolem', 'pyroclast'], cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'An old Enforcer still guarding the tombs.' },
+    { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300,
+      requires: ['khe-dune', 'khe-pyre', 'khe-tomb'], locked: 'The Warden waits behind a sealed ward. Clear the three wild packs first.',
+      team: ['pyroclast', 'flameDragon', 'wraith', 'shadowFiend', 'forestGolem'], cards: [{ id: 'emberCore', level: 1 }, { id: 'vitality', level: 1 }],
+      symbolHp: 1.25, blurb: 'The Warden of the Seal rises.' }
+  ],
+  caches: [
+    { id: 'khe-c1', x: 2, z: 2, reward: { gold: 90 } },
+    { id: 'khe-c2', x: 30, z: 2, reward: { card: true } },
+    { id: 'khe-c3', x: 29, z: 21, reward: { gold: 120 } }
+  ],
+  trader: { x: 5.5, z: 18, face: 0, name: 'Sun Bazaar', line: 'Relics, cards, curses. Mostly cards.' },
+  npcs: [
+    { id: 'k1', x: 11, z: 20, coat: 0xc9a46a, hat: 0xe8e0cc, lines: ['You came through the Ashford gate?', 'Nobody comes through that gate.'] },
+    { id: 'k2', x: 19, z: 17, coat: 0x8a4a2a, hat: 0x2a1e14, lines: ['Don’t touch the rift.', 'It burns everything except fire.'] },
+    { id: 'k3', x: 13, z: 10, coat: 0x6a6a8a, hat: 0xd8b85a, lines: ['The Warden sealed the border.', 'Beat the packs and she will come out.'] }
+  ],
+  exits: [
+    { id: 'ashford', x: 15.5, z: 22.6, label: 'GATE TO ASHFORD', to: 'ashford', arrive: { x: 5.5, z: 3.3, face: 0 }, msg: 'Back to Ashford.' }
+  ],
+  signs: [{ text: 'TEMPLE OF THE SEAL', x: 15.5, z: 5.6, y: 3.3 }],
+  labels: [{ text: '⚠ TOMB COURT', kind: 'wild', x: 23.5, z: 6, y: 2.2 }, { text: 'SUN BAZAAR · CARDS', kind: 'trader', x: 5.5, z: 18.6, y: 3.0 }],
+  scenes: { enter: 'khemet-arrive', cleared: 'khemet-ward', bossBefore: 'khemet-boss', bossWon: 'khemet-won' }
+};
+
+export const ZONES = { ashford: ASHFORD, khemet: KHEMET };
 export const zoneOf = (id) => ZONES[id] || ASHFORD;
 
 // Grid of single-character strings, rows indexed by z. Entities that block (caches, NPCs) are stamped in.
@@ -160,6 +223,9 @@ export function floodFrom(grid, x, z) {
 // Interaction ranges (cells, from the entity centre to the player).
 export const RANGE = { encounter: 2.3, aggro: 1.15, cache: 1.7, trader: 2.0, npc: 1.9, exit: 2.2, bubble: 3.4 };
 const centre = (e, solidCell) => (solidCell ? { x: e.x + 0.5, z: e.z + 0.5 } : { x: e.x, z: e.z });
+// Story gates: an exit or a boss opens once every encounter it `requires` is cleared.
+export const isOpen = (e, done) => !e.requires || e.requires.every((id) => done.cleared(id));
+export const exitOpen = (x, done) => !!x.to && isOpen(x, done);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // The closest thing the player can interact with, or null. done: { cache(id), cleared(id) } from the save.
@@ -175,7 +241,7 @@ export function nearestInteractable(zone, pos, done) {
 }
 // A wild encounter close enough to start a fight by walking into it.
 export function aggroEncounter(zone, pos, done) {
-  for (const e of zone.encounters) if (!done.cleared(e.id) && dist(pos, centre(e)) <= RANGE.aggro) return e;
+  for (const e of zone.encounters) if (!e.boss && !done.cleared(e.id) && dist(pos, centre(e)) <= RANGE.aggro) return e;
   return null;
 }
 export const entityCentre = centre;

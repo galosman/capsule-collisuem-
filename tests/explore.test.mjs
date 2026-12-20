@@ -4,6 +4,7 @@ import { ZONES, buildGrid, isSolid, moveCircle, findPath, floodFrom, nearestInte
 import { createExploreSave, PRICES } from '../src/exploreSave.js';
 import { isValidTeam, createState } from '../src/rules.js';
 import { CARDS } from '../src/cards.js';
+import { ARENAS } from '../src/arenas.js';
 
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 const none = { cache: () => false, cleared: () => false };
@@ -27,10 +28,11 @@ for (const zone of Object.values(ZONES)) {
   test(zone.id + ': wild packs are valid 5-slot teams and start a battle', () => {
     for (const e of zone.encounters) {
       assert.ok(isValidTeam(e.team), e.id);
+      if (e.boss) continue;
       assert.equal(e.team[0], e.type);
       const s = createState({ arena: zone.theme, seed: 3, teams: { player: ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'], enemy: e.team }, commanders: { player: 'cleo' } });
       assert.ok(s.units.some((u) => u.team === 'enemy' && u.type === e.type));
-      assert.equal(s.board.length, 11);
+      assert.equal(s.board.length, ARENAS[zone.theme].size);
     }
   });
 }

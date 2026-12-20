@@ -60,7 +60,26 @@ export const RIVALS = [
 ];
 export const RIVAL_IDS = RIVALS.map((r) => r.id);
 export const rivalForStage = (i) => RIVALS[i] || null;
-export const rivalById = (id) => RIVALS.find((r) => r.id === id) || null;
+
+// Story-mode bosses (v2.22): same shape as a rival, fought in the exploration hub, not on the ladder.
+export const HUB_BOSSES = [
+  {
+    id: 'warden', name: 'Ankhara', title: 'Warden of the Seal', kit: 'cleo', passiveElement: 'Fire', passivePct: 0.15,
+    colors: { primary: '#E2B444', accent: '#1F8A86' }, glow: 0xffc860, bg: ['#7a4a14', '#1a0e06'],
+    passive: { name: 'Sunken Sun', desc: 'Fire monsters deal +15% ATK.' },
+    ult: { name: 'Seal of Sands', desc: 'The seal cracks open on one row: every foe in it (Commander included) takes heavy damage and is cursed for a few turns.' },
+    fx: { row: [0xe2b444, 0xfff0b0], burn: 0xff9a2a, rowText: 'The seal cracks open on row', caught: 'buried in sand', burnWord: 'cursed' },
+    introDialogue: ['No one crosses the border while I keep the seal.', 'Ashford sends a scrap-runner? Then let the sands judge you.'],
+    victoryLine: 'The seal holds. Crawl back to your snow.',
+    defeatLine: 'The seal... is broken. Go, then. Khemet is open to you.'
+  }
+];
+export const rivalById = (id) => RIVALS.find((r) => r.id === id) || HUB_BOSSES.find((r) => r.id === id) || null;
+// createState options for a hub boss fight (like rivalSetup for the ladder).
+export function bossSetup(id) {
+  const r = HUB_BOSSES.find((b) => b.id === id); if (!r) return null;
+  return { kit: r.kit, rival: { team: 'enemy', id: r.id, name: r.name, element: r.passiveElement || null, pct: r.passivePct || null } };
+}
 
 // Pixel sprites: 20 x 28, layers drawn in order ('.' = transparent), `pal` maps a letter to a colour.
 export const SPRITE_W = 20, SPRITE_H = 28;
@@ -416,6 +435,71 @@ export const SPRITES = {
         '....................',
         '....................',
         '....................',
+        '....................'
+      ]
+    ]
+  },
+  warden: {
+    pal: {k: '#120c10', d: '#24202c', t: '#3ef0e0', y: '#e2b444', Y: '#9a6a1a', w: '#e8dcc0', r: '#1f8a86', g: '#8a5a1a', o: '#ff9a2a'},
+    layers: [
+      [
+        '....kk........kk....',
+        '....kdk......kdk....',
+        '....kddk....kddk....',
+        '....kddkkkkkkddk....',
+        '....kddddddddddk....',
+        '....kdtddddddtdk....',
+        '....kddddddddddk....',
+        '.....kddddddddk.....',
+        '......kddddddk......',
+        '.......kddddk.......',
+        '........kkkk........',
+        '...yyYyyYyyYyyYyy...',
+        '..yyYyyYyyyyYyyYyy..',
+        '..kdwwwwwwwwwwwwdk..',
+        '..kdwwwwywwywwwwdk..',
+        '..kdwwwwwwwwwwwwdk..',
+        '..kdwwwwwwwwwwwwdk..',
+        '..kdwwwwyyyywwwwdk..',
+        '..kdkyyyyyyyyyykdk..',
+        '...kwwwwrwwrwwwwk...',
+        '...kwwwrwwwwrwwwk...',
+        '...kwwrwwwwwwrwwk...',
+        '....kwwwwwwwwwwk....',
+        '....kddk....kddk....',
+        '....kddk....kddk....',
+        '....kddk....kddk....',
+        '...kyyyk....kyyyk...',
+        '...kkkkk....kkkkk...'
+      ],
+      [
+        '.................ooo',
+        '.................oYo',
+        '.................ooo',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '.................dd.',
+        '.................dd.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
+        '..................g.',
         '....................'
       ]
     ]

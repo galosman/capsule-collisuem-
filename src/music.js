@@ -66,6 +66,14 @@ export const THEMES = {
     drums: { k: 'x.......x.......', h: '......h.......h.', vol: 0.35 },
     lead: { vol: 0.025, type: 'sine', density: 0.2, oct: 2 }
   },
+  exploreKhemet: { // Khemet border necropolis — hot, slow, a plucked oud over a hand drum
+    name: 'Border Necropolis', bpm: 84, root: 50, mode: 'harmonic', prog: [0, 1, 0, 6],
+    pad: { type: 'triangle', vol: 0.045, cutoff: 1000 },
+    bass: { p: '0.....0...2.....', vol: 0.10, type: 'sine' },
+    arp: { p: '0.1.2...3.2.1.0.', vol: 0.035, type: 'triangle', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x.....x...x.....', w: '...w.......w..w.', h: '', vol: 0.45 },
+    lead: { vol: 0.03, type: 'triangle', density: 0.25, oct: 2 }
+  },
   stage5: { // Coliseum Champion — dark boss
     name: 'Champion', bpm: 128, root: 47, mode: 'harmonic', prog: [0, 5, 6, 4],
     pad: { type: 'sawtooth', vol: 0.035, cutoff: 700 },

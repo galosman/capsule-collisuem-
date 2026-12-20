@@ -7,7 +7,7 @@ export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {} });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'ashford' });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -20,7 +20,7 @@ export function createExploreSave(storage) {
     const offers = {};
     for (const [z, list] of Object.entries(d.offers && typeof d.offers === 'object' ? d.offers : {}))
       if (Array.isArray(list)) offers[z] = list.map((id) => (CARDS[id] ? id : null)).slice(0, SLOTS.length);
-    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared: strs(d.cleared), pos, offers };
+    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared: strs(d.cleared), pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford' };
   };
   let data = sanitize(read());
 
@@ -39,6 +39,11 @@ export function createExploreSave(storage) {
     cleared: (id) => data.cleared.includes(id),
     clear(id) { if (data.cleared.includes(id)) return false; data.cleared.push(id); write(); return true; },
     pos: (zone) => data.pos[zone] || null,
+    // Story (v2.22): cut scenes already watched, and the zone you were last in.
+    seen: (id) => data.seen.includes(id),
+    see(id) { if (data.seen.includes(id)) return false; data.seen.push(id); write(); return true; },
+    get where() { return data.where; },
+    setWhere(zone) { data.where = zone; write(); },
     setPos(zone, x, z, face = 0) { data.pos[zone] = { x, z, face }; write(); },
     // Trader: one common, one uncommon and one rare card. Offers stay until bought (or maxed out).
     offers(zone, collection, rng = Math.random) {
