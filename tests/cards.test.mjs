@@ -24,7 +24,7 @@ test('equipped cards change HP, ATK, DEF, crit, counter and the damage forecast'
   const knight = unitById(s, 'player-ironKnight'), foe = unitById(s, 'enemy-flameDragon');
   assert.equal(knight.maxHp, Math.round(112 * 1.18));
   assert.equal(cfgOf(knight).atk, 22 + 6);
-  assert.ok(Math.abs(cfgOf(knight).counter - (1.35 + 0.24)) < 1e-9);
+  assert.ok(Math.abs(cfgOf(knight).counter - (0.8 + 0.24)) < 1e-9);
   assert.equal(cfgOf(knight).move, 3);
   assert.ok(previewDamage(s, knight, foe).normal > previewDamage(plain, unitById(plain, 'player-ironKnight'), unitById(plain, 'enemy-flameDragon')).normal);
   assert.equal(unitById(s, 'enemy-ironKnight').mod, undefined, 'enemy untouched');

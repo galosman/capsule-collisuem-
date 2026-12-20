@@ -20,7 +20,7 @@ test('createState uses the chosen team and falls back to the originals', () => {
   const s = createState({ teams: { player: NEW } });
   assert.deepEqual(s.units.filter((u) => u.team === 'player').map((u) => u.type), ['symbol', ...NEW]);
   assert.deepEqual(s.units.filter((u) => u.team === 'enemy').map((u) => u.type), ['symbol', ...ORIGINAL_TEAM]);
-  assert.equal(unitById(s, 'player-wraith').maxHp, 68);
+  assert.equal(unitById(s, 'player-wraith').maxHp, 76);
   // invalid teams are ignored
   for (const bad of [['wraith'], [...NEW.slice(0, 4), 'wraith'], [...NEW.slice(0, 4), 'symbol'], [...NEW.slice(0, 4), 'nope']]) {
     assert.ok(!isValidTeam(bad));

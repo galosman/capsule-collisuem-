@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG, ROSTER, createState, unitById, previewDamage, performAttack, guardFactor, guarded, AIM_BONUS } from '../src/rules.js';
+import { CONFIG, ROSTER, createState, unitById, previewDamage, performAttack, guardFactor, guarded, AIM_BONUS, aimZone, parriesLeft, endTurn } from '../src/rules.js';
+import { aimResult } from '../src/timing.js';
 
 // Flat board, only the listed units alive. Ids are team-type.
 function arena(teams, placed) {
@@ -104,15 +105,23 @@ test('Enforcer: perfect parry + Counter-Strike 3, missed tap still guards 15%', 
   assert.equal(evs.find((v) => v.strike).damage, 3);
 });
 
-test('Ranger green bar: +0 outside, +2 green, +3 gold; melee gets nothing', () => {
-  for (const [aim, b] of Object.entries(AIM_BONUS)) {
-    const s = arena({ player: RANG }, { 'player-briarbow': [3, 5], 'enemy-seaSerpent': [3, 2] });
-    const a = U(s, 'player-briarbow'), d = U(s, 'enemy-seaSerpent');
+test('Ranger profiles: Briarbow miss -20% / +1 / +2, Pyroclast miss does not matter / +2 / +3; melee gets nothing', () => {
+  const shot = (type, aim) => {
+    const s = arena({ player: RANG }, { ['player-' + type]: [3, 4], 'enemy-seaSerpent': [3, 2] });
+    const a = U(s, 'player-' + type), d = U(s, 'enemy-seaSerpent');
     const base = previewDamage(s, a, d).normal;
-    const evs = performAttack(s, a, d, noCrit, { aim });
-    assert.equal(evs[0].damage, base + b, aim);
-    assert.equal(evs[0].bonus, b);
-  }
+    return { base, d: performAttack(s, a, d, noCrit, aim ? { aim } : {})[0].damage };
+  };
+  let r = shot('briarbow', 'miss'); assert.ok(r.d < r.base, 'Briarbow punished'); 
+  const s0 = arena({ player: RANG }, { 'player-briarbow': [3, 4], 'enemy-seaSerpent': [3, 2] });
+  assert.equal(r.d, previewDamage(s0, U(s0, 'player-briarbow'), U(s0, 'enemy-seaSerpent'), { aim: 'miss' }).normal);
+  r = shot('briarbow', 'green'); assert.equal(r.d, r.base + 1);
+  r = shot('briarbow', 'gold'); assert.equal(r.d, r.base + 2);
+  r = shot('briarbow'); assert.equal(r.d, r.base, 'no tap (AI) = base');
+  r = shot('pyroclast', 'miss'); assert.equal(r.d, r.base, 'Pyroclast miss still full damage');
+  r = shot('pyroclast', 'gold'); assert.equal(r.d, r.base + 3);
+  r = shot('valkyrie', 'green'); assert.equal(r.d, r.base + 2);
+  assert.ok(CONFIG.monsters.briarbow.aim.acc > CONFIG.monsters.pyroclast.aim.acc);
   const s = arena({ player: RANG }, { 'player-ironKnight': [3, 3], 'enemy-seaSerpent': [3, 2] });
   const k = U(s, 'player-ironKnight'), d = U(s, 'enemy-seaSerpent');
   assert.equal(previewDamage(s, k, d, { aim: 'gold' }).normal, previewDamage(s, k, d).normal);
@@ -124,4 +133,42 @@ test('AI / no-timing attacks: rangers get no bonus, timed defenders take the mis
   const t = U(s, 'player-tidewarden'), e = U(s, 'enemy-seaSerpent');
   const full = previewDamage(s, e, t).normal;
   assert.equal(performAttack(s, e, t, noCrit)[0].damage, full);
+});
+
+test('aimZone: higher accuracy = wider zone, always on the bar, gold inside green', () => {
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 300; i++) {
+    const acc = (i % 10) / 9, z = aimZone(acc, rng);
+    assert.ok(z.green[0] >= 0.05 && z.green[1] <= 0.95);
+    assert.ok(z.gold[0] >= z.green[0] && z.gold[1] <= z.green[1]);
+    assert.equal(aimResult((z.gold[0] + z.gold[1]) / 2, z), 'gold');
+    assert.equal(aimResult((z.green[0] + z.gold[0]) / 2, z), 'green');
+  }
+  const w = (a) => { const z = aimZone(a, () => 0.5); return z.green[1] - z.green[0]; };
+  assert.ok(w(0.9) > w(0.3));
+  // low accuracy moves around more
+  const centres = (a) => [0, 1].map((r) => { const z = aimZone(a, () => r); return (z.green[0] + z.green[1]) / 2; });
+  const [l0, l1] = centres(0.3), [h0, h1] = centres(0.9);
+  assert.ok(l1 - l0 > h1 - h0);
+});
+
+test('parry limits: Tidewarden 2 per enemy turn, Enforcer 1; refills next enemy turn', () => {
+  const s = arena({ player: TIDE }, { 'player-tidewarden': [3, 3], 'enemy-seaSerpent': [3, 2], 'enemy-shadowFiend': [4, 3], 'enemy-ironKnight': [2, 3] });
+  s.turn = 'enemy'; s.ap = 9;
+  const t = U(s, 'player-tidewarden');
+  assert.equal(parriesLeft(t), 2);
+  assert.equal(performAttack(s, U(s, 'enemy-seaSerpent'), t, noCrit, { parry: 'perfect' })[0].guard, 'parry');
+  assert.equal(performAttack(s, U(s, 'enemy-shadowFiend'), t, noCrit, { parry: 'perfect' })[0].guard, 'parry');
+  assert.equal(parriesLeft(t), 0);
+  const ev = performAttack(s, U(s, 'enemy-ironKnight'), t, noCrit, { parry: 'perfect' });
+  assert.equal(ev[0].guard, 'missed', 'third hit: out of parries');
+  assert.ok(!ev.some((v) => v.strike));
+  endTurn(s); endTurn(s);   // player turn, then the enemy's next turn
+  assert.equal(parriesLeft(t), 2);
+  assert.equal(CONFIG.monsters.enforcer.parries, 1);
+  assert.equal(parriesLeft(U(s, 'enemy-seaSerpent')), 0, 'non-parry units have none');
+});
+
+test('only the Iron Knight counterattacks', () => {
+  for (const t of ROSTER) assert.equal(!!CONFIG.monsters[t].counter, t === 'ironKnight', t);
 });

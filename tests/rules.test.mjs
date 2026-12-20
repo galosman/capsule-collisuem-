@@ -130,24 +130,27 @@ test('terrain modifies damage: forest defence, lava fire bonus', () => {
   assert.ok(previewDamage(s, dragon, fiend).normal > base, 'fire on lava hits harder');
 });
 
-test('attack costs 2 AP, applies damage, triggers counterattack when in range', () => {
+test('attack costs 2 AP, applies damage, the Iron Knight counterattacks when in range', () => {
   const s = flat();
-  const knight = place(s, 'player-ironKnight', 3, 3), foe = place(s, 'enemy-shadowFiend', 4, 3);
+  const foe = place(s, 'player-shadowFiend', 3, 3), knight = place(s, 'enemy-ironKnight', 4, 3);
   s.ap = 6;
-  const events = performAttack(s, knight, foe, () => 0.99);
+  const events = performAttack(s, foe, knight, () => 0.99);
   assert.equal(s.ap, 4);
   assert.equal(events.length, 2, 'hit + counter');
-  assert.equal(events[0].defenderId, foe.id);
+  assert.equal(events[0].defenderId, knight.id);
   assert.equal(events[1].counter, true);
   assert.ok(foe.hp < foe.maxHp && knight.hp < knight.maxHp);
 });
 
-test('Iron Knight counterattacks with +35% attack', () => {
+test('Iron Knight counterattacks at 80%; other monsters never counter (v2.10)', () => {
   const s = flat();
   const knight = place(s, 'enemy-ironKnight', 4, 3), fiend = place(s, 'player-shadowFiend', 3, 3);
   const base = previewDamage(s, knight, fiend, { counter: false }).normal;
   const ctr = previewDamage(s, knight, fiend, { counter: true }).normal;
-  assert.ok(ctr > base);
+  assert.ok(ctr < base);
+  const s2 = flat();
+  const serp = place(s2, 'enemy-seaSerpent', 4, 3), f2 = place(s2, 'player-shadowFiend', 3, 3);
+  assert.equal(performAttack(s2, f2, serp, () => 0.99).length, 1, 'Sea Serpent does not counter');
   const events = performAttack(s, fiend, knight, () => 0.99);
   assert.equal(events[1].damage, ctr);
 });

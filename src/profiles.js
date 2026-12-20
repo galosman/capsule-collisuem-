@@ -159,7 +159,7 @@ export function initProfiles(ctx) {
         (d ? ' <em class="' + (d < 0 ? 'dn' : '') + '">' + (d > 0 ? '+' : '') + d + '</em>' : '') + '</span>';
     }
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
-      c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
+      c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
     const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova'].filter(Boolean);
     const html = '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">' +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +

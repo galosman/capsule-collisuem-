@@ -3,7 +3,7 @@ import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softT
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, aimZone, parriesLeft, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam
 } from './rules.js';
 import { planAction } from './ai.js';
@@ -17,7 +17,7 @@ import { initProfiles } from './profiles.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -349,9 +349,9 @@ function refreshUI() {
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
     if (p.normal >= t.hp) txt = '<b style="color:#ff6b81">LETHAL</b> · ' + txt;
     if (p.mult > 1) txt += ' · <span class="adv">SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">RESISTED ×' + p.mult + '</span>';
-    if (cfgOf(s).unitClass === 'ranger') txt += ' · <span class="adv">+2/+3 on a timed shot</span>';
+    const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto') txt += ' · guard −20%';
-    if (p.normal < t.hp && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
+    if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
@@ -524,10 +524,14 @@ async function deathAnim(v, color) {
   v.root.visible = false; v.root.position.copy(p);
 }
 
+function aimSub(c) {
+  const a = c.aim; if (!a) return '';
+  return 'ACC ' + Math.round(a.acc * 100) + ' · +' + a.green + ' / +' + a.gold + (a.miss < 1 ? ' · miss −' + Math.round((1 - a.miss) * 100) + '%' : ' · a miss still hits');
+}
 function attackLine(ev) {
   const a = '<b>' + nm(U(ev.attackerId)) + '</b> ', d = nm(U(ev.defenderId));
   if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
-  const tag = [ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +3', ev.aim === 'green' && 'CRITICAL +2', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
+  const tag = [ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +' + ev.bonus, ev.aim === 'green' && 'CRITICAL +' + ev.bonus, ev.aim === 'miss' && 'missed shot', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
   return a + (ev.counter ? 'counters' : 'hits') + ' ' + d + ' for ' + ev.damage + (tag.length ? ' (' + tag.join(', ') + ')' : '') + '.';
 }
 async function playAttack(ev) {
@@ -542,7 +546,8 @@ async function playAttack(ev) {
   await tween(130, (k) => A.body.scale.set(1 + 0.1 * k, 1 - 0.15 * k, 1 + 0.1 * k));
   const impact = () => {
     sfx[ev.crit ? 'crit' : 'hit']();
-    if (ev.aim) sfx.bright();
+    if (ev.aim === 'gold' || ev.aim === 'green') sfx.bright();
+    else if (ev.aim === 'miss') fx.text('MISSED SHOT', up(pd, 0.5), { color: '#c9d6ea', size: 0.7, life: 0.8 });
     if (ev.guard === 'parry') { sfx.parry(); fx.text('PARRY!', up(pd, 0.5), { color: '#7fd4ff', size: 0.9, life: 0.9 }); fx.ring(pd, 0x7fd4ff, { max: 2.2, life: 0.45 }); }
     else if (ev.guard === 'guard' || ev.guard === 'fallback') { sfx.block(); fx.text('GUARD', up(pd, 0.5), { color: '#a9c8ff', size: ev.guard === 'guard' ? 0.75 : 0.6, life: 0.8 }); }
     if (ev.aim === 'gold') fx.text('BULLSEYE!', up(pd, 0.5), { color: '#ffd75a', size: 0.9, life: 1.0 });
@@ -752,7 +757,7 @@ async function runEnemyTurn(tk) {
     } else if (a.type === 'attack') {
       const at = U(a.attackerId), df = U(a.defenderId);
       let timing = {};
-      if (df && df.team === 'player' && cfgOf(df).parryType === 'timed' && canAttack(state, at, df)) {
+      if (df && df.team === 'player' && parriesLeft(df) > 0 && canAttack(state, at, df)) {
         ringId = at.id; ringColor = 0xff5a72; focusGoal.set((at.x + df.x) * 0.1 - 0.7, 0, (at.z + df.z) * 0.1 - 0.7);
         refreshUI(); await sleep(260); if (tk !== runToken) return;
         const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
@@ -872,7 +877,8 @@ async function playerAttack(attackerId, defenderId) {
   let timing = {};
   if (at && df && cfgOf(at).unitClass === 'ranger' && canAttack(state, at, df)) {
     busy = true; refreshUI();
-    timing = { aim: await aimBar() };
+    const am = cfgOf(at).aim || { acc: 0.6, miss: 1 };
+    timing = { aim: await aimBar(aimZone(am.acc, Math.random), aimSub(cfgOf(at))) };
     if (tk !== runToken) return;
     busy = false;
   }
@@ -1080,7 +1086,7 @@ function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
-  const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
+  const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
   t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
     '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +

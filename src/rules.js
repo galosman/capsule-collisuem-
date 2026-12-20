@@ -31,7 +31,7 @@ export const CONFIG = {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
     flameDragon: { name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. +20% ATK on lava, immune to lava.' },
-    ironKnight: { movement: 'hop', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 1.35, model: 'knight', role: 'Bulwark', trait: 'Counterattacks for +35% damage.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
+    ironKnight: { movement: 'hop', name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage).', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
     forestGolem: { movement: 'hop', name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
@@ -58,16 +58,40 @@ export const CLASS_INFO = {
   melee: { label: 'MELEE', icon: '⚔', color: '#ffb36b' }
 };
 export const PARRY = { autoGuard: 0.2, perfect: 0.4 };          // damage cut: auto guard 20%, perfect parry 40%
-export const AIM_BONUS = { miss: 0, green: 2, gold: 3 };          // flat ranger bonus
+export const AIM_BONUS = { miss: 0, green: 2, gold: 3 };          // default ranger profile (v2.9 numbers)
+// v2.10 ranger profiles. acc (0-1): wider green zone, nearer the centre. miss: damage multiplier on a missed
+// shot (1 = a miss doesn't matter). green/gold: flat bonus. Briarbow has great range + hop, so it is punished for
+// missing and only lightly rewarded; Pyroclast/Solarion don't care about misses.
+const AIM = {
+  briarbow: { acc: 0.75, miss: 0.8, green: 1, gold: 2 },
+  valkyrie: { acc: 0.65, miss: 0.9, green: 2, gold: 3 },
+  pyroclast: { acc: 0.4, miss: 1, green: 2, gold: 3 },
+  solarion: { acc: 0.5, miss: 1, green: 1, gold: 2 }
+};
 const CLASSES = {
   forestGolem: { unitClass: 'defender', parryType: 'auto', skillTag: 'AUTO GUARD' },
-  tidewarden: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 2 },
-  enforcer: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 3, guardFallback: 0.15 },
-  briarbow: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
-  pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
-  valkyrie: { unitClass: 'ranger', skillTag: 'TIMING SHOT' },
-  solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT' }
+  tidewarden: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 2, parries: 2 },
+  enforcer: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 3, guardFallback: 0.15, parries: 1 },
+  briarbow: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.briarbow },
+  pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.pyroclast },
+  valkyrie: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.valkyrie },
+  solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion }
 };
+// Green/gold zones for one shot, as fractions of the bar. Higher accuracy = wider and closer to the centre;
+// lower accuracy = narrower and the zone jumps around more from shot to shot.
+export function aimZone(acc = 0.6, rng = Math.random) {
+  const gw = 0.14 + 0.2 * acc, kw = 0.03 + 0.05 * acc;
+  const spread = (1 - acc) * 0.7;
+  let c = 0.5 + (rng() - 0.5) * spread;
+  c = Math.max(0.1 + gw / 2, Math.min(0.92 - gw / 2, c));
+  return { green: [c - gw / 2, c + gw / 2], gold: [c - kw / 2, c + kw / 2] };
+}
+// Parries left this enemy turn for a timed-parry defender (0 for everyone else).
+export function parriesLeft(u) {
+  const c = CONFIG.monsters[u.type];
+  if (!c || c.parryType !== 'timed') return 0;
+  return Math.max(0, (c.parries || 1) - (u.parryUsed || 0));
+}
 for (const [t, c] of Object.entries(CONFIG.monsters)) {
   if (c.isSymbol) continue;
   Object.assign(c, { unitClass: 'melee', parryType: null, skillTag: 'STANDARD' }, CLASSES[t] || {});
@@ -444,13 +468,15 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
   const basic = !o.counter && !o.ability;
-  const bonus = basic && ac.unitClass === 'ranger' ? (AIM_BONUS[o.aim] || 0) : 0;
+  const prof = ac.unitClass === 'ranger' ? (ac.aim || { miss: 1, ...AIM_BONUS }) : null;
+  const bonus = basic && prof && (o.aim === 'green' || o.aim === 'gold') ? prof[o.aim] : 0;
+  const missMult = basic && prof && o.aim === 'miss' ? prof.miss : 1;      // only a real missed tap; no tap = base
   const gf = basic ? guardFactor(defender.type, o.parry) : 1;
-  const fin = (v) => guarded(Math.max(1, Math.round(v * shield)) + bonus, gf);
+  const fin = (v) => guarded(Math.max(1, Math.round(v * shield * missMult)) + bonus, gf);
   return {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
-    guard: gf, bonus,
+    guard: gf, bonus, missMult,
     mult,
     critChance: ac.crit
   };
@@ -475,7 +501,7 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   }
   return {
     type: 'attack', shielded, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
-    guard: counter ? null : guardLabel(d, t.parry), aim: !counter && p.bonus ? t.aim : null, bonus: counter ? 0 : p.bonus,
+    guard: counter ? null : guardLabel(d, t.parry), aim: !counter && (p.bonus || p.missMult < 1) ? t.aim : null, bonus: counter ? 0 : p.bonus,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
 }
@@ -494,8 +520,13 @@ function guardLabel(d, parry) {
 export function performAttack(state, attacker, defender, rng = Math.random, timing = {}) {
   if (!canAttack(state, attacker, defender)) return null;
   state.ap -= CONFIG.attackCost;
-  const events = [resolveHit(state, attacker, defender, false, rng, timing)];
   const dc0 = cfgOf(defender);
+  // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
+  if (dc0.parryType === 'timed' && timing.parry) {
+    if (parriesLeft(defender) > 0) defender.parryUsed = (defender.parryUsed || 0) + 1;
+    else timing = { ...timing, parry: 'miss' };
+  }
+  const events = [resolveHit(state, attacker, defender, false, rng, timing)];
   if (!state.winner && defender.alive && attacker.alive && timing.parry === 'perfect' && dc0.parryType === 'timed' &&
       dc0.counterStrike && chebyshev(defender, attacker) <= dc0.range) {
     const damage = Math.min(attacker.hp, dc0.counterStrike);
@@ -507,7 +538,8 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   }
   if (!state.winner && defender.alive && attacker.alive) {
     const dc = cfgOf(defender);
-    if (!dc.isSymbol && dc.atk > 0 && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
+    // v2.10: only monsters with a `counter` multiplier (the Iron Knight) counterattack.
+    if (dc.counter && !dc.isSymbol && dc.atk > 0 && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
   }
   return events;
 }
@@ -535,6 +567,8 @@ export function endTurn(state) {
   if (next === 'player') state.turnNumber++;
   const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Buffs last "until your next turn"; a charging Nova Cannon counts down and fires.
+  // Parries refill when the defender's foe starts a turn (one or two parries per enemy turn).
+  for (const u of livingUnits(state, opposing(next))) u.parryUsed = 0;
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
     delete u.status.fortify; delete u.status.aegis;

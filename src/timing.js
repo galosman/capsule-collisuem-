@@ -6,9 +6,9 @@
 export const AIM = { ms: 900, green: [0.36, 0.64], gold: [0.47, 0.53] };
 export const PARRY_T = { ms: 800, window: [0.5, 1.0], grace: 90 };  // perfect window = last half of the shrink (+ a little grace)
 
-export function aimResult(f) {
-  if (f >= AIM.gold[0] && f <= AIM.gold[1]) return 'gold';
-  if (f >= AIM.green[0] && f <= AIM.green[1]) return 'green';
+export function aimResult(f, z = AIM) {
+  if (f >= z.gold[0] && f <= z.gold[1]) return 'gold';
+  if (f >= z.green[0] && f <= z.green[1]) return 'green';
   return 'miss';
 }
 export function parryResult(elapsedMs) {
@@ -19,9 +19,10 @@ export function parryResult(elapsedMs) {
 const CSS = `
 #tmOv{position:fixed;inset:0;z-index:40;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #tmOv.hidden{display:none}
-body.tmOn #hint{visibility:hidden}
+body.tmOn #hint,body.tmOn #card,body.tmOn #ticker,body.tmOn #preview,body.tmOn #rivalChip{visibility:hidden}
 #tmOv .track{background:#0e1828}
-#tmOv .aim{position:absolute;left:50%;bottom:calc(var(--dockH,72px) + 34px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(82vw,360px);text-align:center;pointer-events:none}
+#tmOv .aim{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:min(82vw,360px);text-align:center;pointer-events:none}
+#tmOv .aim .sub{text-align:center;font:700 11px system-ui,-apple-system,sans-serif;color:#c9d6ea;margin-top:8px;letter-spacing:.05em;text-shadow:0 1px 4px #000}
 #tmOv .aim .lab{font:800 15px system-ui,-apple-system,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 2px 6px #000;margin-bottom:8px}
 #tmOv .track{position:relative;height:26px;border-radius:13px;background:#0e1828;border:2px solid #ffffff55;overflow:hidden;box-shadow:0 4px 18px #0009}
 #tmOv .green{position:absolute;top:0;bottom:0;background:#3ddc84cc}
@@ -47,45 +48,49 @@ function overlay() {
 }
 
 // Test hook: force a result instead of waiting for a tap ({ aim: 'gold', parry: 'perfect' }).
-export const forced = { aim: null, parry: null };
+export const forced = { aim: null, parry: null, delay: 0 };
 export const clock = { t0: null };  // test hook: when the current prompt's clock started
 
 function run(build, durMs, decide, idle, show) {
   const o = overlay();
   return new Promise((resolve) => {
     o.innerHTML = ''; build(o); o.classList.remove('hidden'); document.body.classList.add('tmOn');
+    o.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); };  // between prompts: eat stray taps
     // The clock starts on the frame the animation starts, so the math matches what the player sees.
     let t0 = null, done = false, to = null;
     const finish = (r) => {
       if (done) return; done = true;
       o.removeEventListener('pointerdown', tap); clearTimeout(to);
       show(o, r);
-      setTimeout(() => { document.body.classList.remove('tmOn'); o.classList.add('hidden'); o.innerHTML = ''; resolve(r); }, 380);
+      setTimeout(() => { o.innerHTML = ''; resolve(r); }, 380);
+      setTimeout(() => { if (!o.firstChild) { document.body.classList.remove('tmOn'); o.classList.add('hidden'); } }, 900);
     };
     const tap = (e) => { e.preventDefault(); e.stopPropagation(); finish(decide(t0 === null ? 0 : performance.now() - t0)); };
     o.addEventListener('pointerdown', tap);
     requestAnimationFrame(() => {
       const el = o.querySelector('.anim'); if (el) el.classList.add('run');
-      t0 = clock.t0 = performance.now(); to = setTimeout(() => finish(idle), durMs + 120);
+      t0 = clock.t0 = performance.now(); if (!forced[build.kind]) to = setTimeout(() => finish(idle), durMs + 120);
     });
     const f = forced[build.kind];
-    if (f) setTimeout(() => finish(f), Math.min(450, durMs * 0.6));
+    if (f) setTimeout(() => finish(f), forced.delay || Math.min(450, durMs * 0.6));
   });
 }
 
-export function aimBar(label = 'TAP IN THE GREEN!') {
+// zone = { green: [a,b], gold: [c,d] } from rules.aimZone(); sub = small line under the bar (accuracy / miss risk).
+export function aimBar(zone = AIM, sub = '', label = 'TAP IN THE GREEN!') {
   const build = (o) => {
     const w = Math.min(innerWidth * 0.82, 360) - 4;
     o.innerHTML = '<div class="aim"><div class="lab">' + label + '</div><div class="track">' +
-      '<i class="green" style="left:' + AIM.green[0] * 100 + '%;width:' + (AIM.green[1] - AIM.green[0]) * 100 + '%"></i>' +
-      '<i class="gold" style="left:' + AIM.gold[0] * 100 + '%;width:' + (AIM.gold[1] - AIM.gold[0]) * 100 + '%"></i>' +
-      '<i class="cur anim" style="--ms:' + AIM.ms + 'ms;--w:' + w + 'px"></i></div></div>';
+      '<i class="green" style="left:' + zone.green[0] * 100 + '%;width:' + (zone.green[1] - zone.green[0]) * 100 + '%"></i>' +
+      '<i class="gold" style="left:' + zone.gold[0] * 100 + '%;width:' + (zone.gold[1] - zone.gold[0]) * 100 + '%"></i>' +
+      '<i class="cur anim" style="--ms:' + AIM.ms + 'ms;--w:' + w + 'px"></i></div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
+    o.dataset.zone = JSON.stringify(zone);
   };
   build.kind = 'aim';
-  return run(build, AIM.ms, (ms) => aimResult(ms / AIM.ms), 'miss', (o, r) => {
+  return run(build, AIM.ms, (ms) => aimResult(ms / AIM.ms, zone), 'miss', (o, r) => {
     const c = o.querySelector('.cur'); if (c) { const m = getComputedStyle(c).transform; c.classList.remove('run'); c.style.transform = m === 'none' ? '' : m; }
     const t = document.createElement('div'); t.className = 'res';
-    t.textContent = r === 'gold' ? 'BULLSEYE!' : r === 'green' ? 'CRITICAL!' : 'OK';
+    t.textContent = r === 'gold' ? 'BULLSEYE!' : r === 'green' ? 'CRITICAL!' : 'MISS';
     t.style.color = r === 'gold' ? '#ffd75a' : r === 'green' ? '#5df0a0' : '#c9d6ea';
     o.appendChild(t);
   });

@@ -71,14 +71,14 @@ const NO_PERKS = { waterWalk: false, lavaImmune: false, forestHeal: 0, lavaAttac
 export const NEW_MONSTERS = {
   valkyrie: {
     id: 'valkyrie', movement: 'stride', name: 'Valkyrie', element: 'Light', role: 'Guardian Striker',
-    hp: 90, atk: 21, def: 15, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
+    hp: 94, atk: 22, def: 15, move: 3, range: 2, crit: 0.06, model: 'valkyrie',
     terrain: { ...NO_PERKS },
     trait: 'Strikes from 2 tiles away and shields allies.',
     ability: { id: 'aegis', name: 'Aegis', kind: 'ally', cost: 2, range: 2, desc: 'Shields an ally within 2 tiles: the next hit on them does half damage (lasts until your next turn).' }
   },
   wraith: {
     id: 'wraith', movement: 'stride', name: 'Wraith', element: 'Dark', role: 'Assassin',
-    hp: 68, atk: 28, def: 8, move: 4, range: 1, crit: 0.22, model: 'wraith',
+    hp: 76, atk: 28, def: 9, move: 4, range: 1, crit: 0.22, model: 'wraith',
     terrain: { ...NO_PERKS },
     trait: 'Fast and deadly, but fragile. 22% critical chance.',
     purpleMove: { name: 'Phase Step', kind: 'phaseThrough', cost: PURPLE_MOVE_COST, desc: 'Phases through an adjacent unit to land on its far side.' },
@@ -93,7 +93,7 @@ export const NEW_MONSTERS = {
   },
   tidewarden: {
     id: 'tidewarden', name: 'Tidewarden', element: 'Water', role: 'Bruiser',
-    hp: 128, atk: 21, def: 25, move: 2, range: 1, crit: 0.04, model: 'tidewarden',
+    hp: 128, atk: 25, def: 25, move: 2, range: 1, crit: 0.04, model: 'tidewarden',
     terrain: { ...NO_PERKS, waterWalk: true },
     trait: 'No ability — just enormous HP and DEF, and it can cross water.'
   },

@@ -20,10 +20,18 @@ const tapIn = (sel, ms) => ev(([sel, ms]) => new Promise((res) => {
   const mo = new MutationObserver(() => { if (document.querySelector(sel)) { mo.disconnect(); go(); } });
   mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 }), [sel, ms]);
+// Tap on the centre of the (randomised) gold sliver, read from the bar itself.
+const tapAim = () => ev(() => new Promise((res) => {
+  const go = () => { const o = document.getElementById('tmOv'), z = JSON.parse(o.dataset.zone), c = window.__capsule.timingClock;
+    const ms = 900 * (z.gold[0] + z.gold[1]) / 2; while (performance.now() - c.t0 < ms) {}
+    o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 200, clientY: 400 })); res(ms); };
+  const mo = new MutationObserver(() => { if (document.querySelector('#tmOv .cur.run')) { mo.disconnect(); go(); } });
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+}));
 const hp = (id) => ev((id) => window.__capsule.state.units.find((u) => u.id === id).hp, id);
 
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
-const ver = await page.textContent('#ver'); console.log('version:', ver); ok(ver.includes('2.9.0'), 'version 2.9.0');
+const ver = await page.textContent('#ver'); console.log('version:', ver); ok(ver.includes('2.10.0'), 'version 2.10.0');
 await page.tap('#btnTeam'); await page.waitForTimeout(500);
 const names = await page.$$eval('#teamRoster .mtile', (ts) => ts.map((t) => t.textContent));
 const has = (n, s) => names.find((x) => x.includes(n)).includes(s);
@@ -44,23 +52,26 @@ await ev(() => window.__capsule.refresh());
 await ev(() => window.__capsule.select('player-briarbow')); await page.waitForTimeout(250);
 ok((await page.textContent('#cClass')).includes('RANGER'), 'unit card shows RANGER badge');
 await tapUnit('enemy-seaSerpent');
-ok((await page.textContent('#preview')).includes('+2/+3'), 'forecast mentions the timed-shot bonus');
+ok((await page.textContent('#preview')).includes('+1/+2') && (await page.textContent('#preview')).includes('miss −20%'), 'forecast shows Briarbow +1/+2 and miss −20%');
 const hp0 = await hp('enemy-seaSerpent');
-const tapP = tapIn('#tmOv .cur.run', 450);
+const tapP = tapAim();
 await page.tap('#btnAttack');
+await page.waitForTimeout(120);
+ok(await ev(() => getComputedStyle(document.getElementById('card')).visibility === 'hidden' && getComputedStyle(document.getElementById('hint')).visibility === 'hidden'), 'unit card + hint hidden while aiming');
+ok((await page.textContent('#tmOv')).includes('ACC 75'), 'bar shows accuracy');
 console.log('  tapped after', Math.round(await tapP), 'ms');
 await page.waitForTimeout(150); const res = await page.textContent('#tmOv').catch(() => '');
 console.log('  aim result shown:', res);
 await waitIdle();
 let line = await page.textContent('#ticker');
-ok(/CRITICAL \+2|BULLSEYE \+3/.test(line), 'tap in the green gives a bonus: ' + line.slice(0, 140));
+ok(/BULLSEYE \+2/.test(line), 'tap on the (random) gold sliver = Briarbow +2: ' + line.slice(0, 140));
 ok(hp0 > await hp('enemy-seaSerpent'), 'damage dealt');
 
 // forced gold (test hook) on a second shot
-await ev(() => { const c = window.__capsule; c.state.ap = 6; c.timing.aim = 'gold'; c.refresh(); });
+await ev(() => { const c = window.__capsule; c.state.ap = 6; c.timing.aim = 'gold'; c.timing.delay = 2500; c.refresh(); });
 await ev(() => window.__capsule.select('player-briarbow')); await page.waitForTimeout(200);
-await tapUnit('enemy-seaSerpent'); await page.tap('#btnAttack'); await page.waitForTimeout(250); await page.screenshot({ path: `${SCRATCH}/v30-${tag}-aim.png` }); await page.waitForTimeout(300); await waitIdle();
-line = await page.textContent('#ticker'); ok(line.includes('BULLSEYE +3'), 'gold sliver = BULLSEYE +3');
+await tapUnit('enemy-seaSerpent'); await page.tap('#btnAttack'); await page.waitForTimeout(400); await page.screenshot({ path: `${SCRATCH}/v30-${tag}-aim.png` }); await page.waitForTimeout(2500); await waitIdle(); await ev(() => { window.__capsule.timing.delay = 0; });
+line = await page.textContent('#ticker'); ok(line.includes('BULLSEYE +2'), 'forced gold = BULLSEYE +2');
 await ev(() => { window.__capsule.timing.aim = null; });
 
 // enemy turn: only a Tidewarden in reach -> parry prompt; tap when the ring closes

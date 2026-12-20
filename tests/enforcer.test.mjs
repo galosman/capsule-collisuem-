@@ -78,11 +78,11 @@ test('shared hitbox: it hits from either tile and is hit on either tile', () => 
   assert.deepEqual(attackTargets(s, e).map((u) => u.id), ['enemy-shadowFiend']);
   const ev = performAttack(s, e, f, () => 0.99);
   assert.ok(ev);
-  // the enemy can attack it via the right half and gets countered
+  // the enemy can attack it via the right half (v2.10: only the Iron Knight counterattacks)
   s.turn = 'enemy'; s.ap = 6;
   assert.ok(attackTargets(s, f).includes(e));
   const back = performAttack(s, f, e, () => 0.99);
-  assert.equal(back.length, 2, 'Enforcer counterattacks');
+  assert.equal(back.length, 1, 'Enforcer does not counterattack');
 });
 
 test('lava under either half burns it once per turn', () => {
