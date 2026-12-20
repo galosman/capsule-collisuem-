@@ -12,7 +12,7 @@ await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await pag
 console.log('version:', await page.textContent('#ver'));
 ok((await page.textContent('#teamSum')).includes('Flame Dragon'), 'menu shows the default team');
 await page.tap('#btnTeam'); await page.waitForTimeout(500);
-ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 11, '11 monsters listed');
+ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 12, '12 monsters listed');
 ok(await ev(() => document.querySelectorAll('#teamSlots .tslot.full').length) === 5, '5 fighters in battle');
 // portraits: data URLs with real (non-transparent) pixels
 const pics = await ev(async () => {
@@ -25,7 +25,7 @@ const pics = await ev(async () => {
   }
   return out;
 });
-ok(pics.length === 11 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
+ok(pics.length === 12 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
 ok((await page.textContent('#teamRoster')).includes('Phase Step') && (await page.textContent('#teamRoster')).includes('ATK'), 'stats and moves shown');
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-team.png` });
 // full team: adding a 6th is refused
@@ -33,7 +33,7 @@ await page.tap('#teamRoster .mtile:nth-child(6)'); await page.waitForTimeout(150
 ok((await page.textContent('#teamInfo')).includes('full'), 'cannot add a 6th');
 // bench 2 originals, add Valkyrie + Briarbow
 await page.tap('#teamSlots .tslot:nth-child(1)'); await page.waitForTimeout(100);
-ok((await page.textContent('#btnTeamDone')) === 'PICK 1 MORE', 'done asks for 1 more');
+ok((await page.textContent('#btnTeamDone')) === 'FILL 1 MORE', 'done asks for 1 more');
 await page.tap('#btnTeamDone'); await page.waitForTimeout(100);
 ok(!(await ev(() => document.getElementById('team').classList.contains('hidden'))), 'cannot close with 4');
 await page.tap('#teamSlots .tslot:nth-child(1)'); await page.waitForTimeout(100);

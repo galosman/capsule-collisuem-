@@ -1,6 +1,6 @@
 // Capsule Coliseum — saved progress (collection, deck, win count). Storage is injected so Node tests work.
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
-import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE } from './rules.js';
+import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam } from './rules.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -17,10 +17,15 @@ export function createProfile(storage, opts = {}) {
   // Rare monsters (Solarion) unlock when all 5 ladder stages are cleared.
   const isUnlocked = (id, d = data) => !RARE.includes(id) || !!opts.unlockAll || (d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {} });
-  // Keeps known monsters, no repeats, max 5; tops up from the original team if short.
+  // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   const fixTeam = (t, d) => {
-    const team = (Array.isArray(t) ? t : []).filter((id, i, a) => ROSTER.includes(id) && isUnlocked(id, d) && a.indexOf(id) === i).slice(0, TEAM_SIZE);
-    for (const id of ORIGINAL_TEAM) if (team.length < TEAM_SIZE && !team.includes(id)) team.push(id);
+    const team = [];
+    for (const id of (Array.isArray(t) ? t : [])) {
+      if (!ROSTER.includes(id) || !isUnlocked(id, d) || team.includes(id) || teamSlots(team) + squadCost(id) > TEAM_SIZE) continue;
+      if (squadCost(id) > 1 && team.some((x) => squadCost(x) > 1)) continue;
+      team.push(id);
+    }
+    for (const id of ORIGINAL_TEAM) if (teamSlots(team) < TEAM_SIZE && !team.includes(id)) team.push(id);
     return team;
   };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
@@ -61,9 +66,9 @@ export function createProfile(storage, opts = {}) {
     get team() { return data.team.slice(); },
     inTeam: (id) => data.team.includes(id),
     isUnlocked: (id) => isUnlocked(id),
-    // Replaces the whole team; must be 5 different roster monsters. Returns true if saved.
+    // Replaces the whole team; must fill exactly 5 slots with different roster monsters. Returns true if saved.
     setTeam(list) {
-      if (!Array.isArray(list) || list.length !== TEAM_SIZE || new Set(list).size !== TEAM_SIZE || !list.every((id) => ROSTER.includes(id) && isUnlocked(id))) return false;
+      if (!isValidTeam(list) || !list.every((id) => isUnlocked(id))) return false;
       data.team = list.slice(); write(); return true;
     },
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.

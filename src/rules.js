@@ -1,6 +1,7 @@
 // Capsule Coliseum — pure game rules.
 import { modFor, isEmptyMod } from './cards.js';
 import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } from './newMonstersData.js';
+import { ENFORCER, slamTargetTiles, resolveLockdownSlam } from './giantMonstersData.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -40,10 +41,22 @@ export const CONFIG = {
 
 // The 5 newer capsules (Valkyrie, Wraith, Pyroclast, Tidewarden, Briarbow) live in newMonstersData.js.
 Object.assign(CONFIG.monsters, NEW_MONSTERS_CONFIG);
+// Colossus units (giantMonstersData.js): cover several tiles and take several Edit Team slots.
+CONFIG.monsters.enforcer = {
+  name: ENFORCER.name, element: ENFORCER.element, hp: ENFORCER.hp, atk: ENFORCER.atk, def: ENFORCER.def,
+  move: ENFORCER.move, range: ENFORCER.range, crit: ENFORCER.crit, model: 'enforcer', role: 'Colossus',
+  footprint: { ...ENFORCER.footprint }, squadCost: ENFORCER.squadCost,
+  trait: 'Covers 2 tiles and takes 2 team slots. Hits anything touching either half.',
+  ability: { id: 'slam', name: 'Lockdown Slam', kind: 'slam', cost: ENFORCER.ability.cost, power: ENFORCER.ability.power, crashBonus: ENFORCER.ability.crashBonus,
+    desc: 'Slams the 2 tiles on one side: heavy damage and knocks enemies back 1 tile. +2 damage if they crash into an edge, water or a unit.' }
+};
 export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
 // Every playable monster (all but the Symbol), originals first.
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol);
-export const TEAM_SIZE = 5;
+export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
+export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
+export const teamSlots = (types) => (types || []).reduce((n, t) => n + squadCost(t), 0);
+export const isGiantType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].footprint);
 export const RARE = RARE_MONSTERS.slice(); // unlocked by clearing the ladder
 
 export const SIZE = CONFIG.boardSize;
@@ -122,12 +135,25 @@ export function generateBoard(seed) {
 /* ------------------------------ state ------------------------------ */
 
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
+// A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
+const GIANT_ANCHOR = { player: [1, 6], enemy: [5, 1] };
 const spawnsFor = (team, types) => {
   if (!types) return SPAWNS[team];
-  const slots = SPAWNS[team];
-  return [slots[0], ...types.slice(0, TEAM_SIZE).map((t, i) => [t, slots[i + 1][1], slots[i + 1][2]])];
+  const slots = SPAWNS[team].slice(1).map(([, x, z]) => [x, z]);
+  const out = [SPAWNS[team][0]];
+  const giant = types.find(isGiantType);
+  let free = slots;
+  if (giant) {
+    const [ax, az] = GIANT_ANCHOR[team], fp = CONFIG.monsters[giant].footprint;
+    const covered = (x, z) => x >= ax && x < ax + fp.cols && z >= az && z < az + fp.rows;
+    out.push([giant, ax, az]);
+    free = slots.filter(([x, z]) => !covered(x, z));
+  }
+  types.filter((t) => t !== giant).forEach((t, i) => { if (free[i]) out.push([t, free[i][0], free[i][1]]); });
+  return out;
 };
-export const isValidTeam = (types) => Array.isArray(types) && types.length === TEAM_SIZE && new Set(types).size === TEAM_SIZE && types.every((t) => ROSTER.includes(t));
+export const isValidTeam = (types) => Array.isArray(types) && teamSlots(types) === TEAM_SIZE && new Set(types).size === types.length &&
+  types.every((t) => ROSTER.includes(t)) && types.filter(isGiantType).length <= 1;
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null } = {}) {
@@ -180,8 +206,27 @@ export function cfgOf(u) {
   return c;
 }
 export const unitById = (s, id) => s.units.find((u) => u.id === id) || null;
-export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && u.x === x && u.z === z) || null;
-export const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+// Multi-tile units: (x, z) is the anchor (top-left tile); footprint { rows, cols } from the config.
+export const footprintOf = (u) => (u && u.type && CONFIG.monsters[u.type] && CONFIG.monsters[u.type].footprint) || null;
+export const isGiant = (u) => !!footprintOf(u);
+export function tilesOf(u, x = u.x, z = u.z) {
+  const fp = footprintOf(u);
+  if (!fp) return [{ x, z }];
+  const out = [];
+  for (let dz = 0; dz < fp.rows; dz++) for (let dx = 0; dx < fp.cols; dx++) out.push({ x: x + dx, z: z + dz });
+  return out;
+}
+export const covers = (u, x, z) => (isGiant(u) ? tilesOf(u).some((t) => t.x === x && t.z === z) : u.x === x && u.z === z);
+export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && covers(u, x, z)) || null;
+// Distance between the nearest tiles of two units (plain {x, z} positions count as 1 tile).
+export const chebyshev = (a, b) => {
+  if (!isGiant(a) && !isGiant(b)) return Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+  let d = Infinity;
+  for (const p of tilesOf(a)) for (const q of tilesOf(b)) d = Math.min(d, Math.max(Math.abs(p.x - q.x), Math.abs(p.z - q.z)));
+  return d;
+};
+// Is any tile of the unit on this terrain?
+export const onTerrain = (s, u, terrain) => tilesOf(u).some((t) => terrainAt(s, t.x, t.z) === terrain);
 export const opposing = (team) => (team === 'player' ? 'enemy' : 'player');
 export const livingUnits = (s, team = null) => s.units.filter((u) => u.alive && (!team || u.team === team));
 export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgOf(u).isSymbol) || null;
@@ -208,8 +253,17 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   const apMult = unit.status && unit.status.charge ? 2 : 1;
   const start = key(unit.x, unit.z);
   const dist = new Map([[start, 0]]), prev = new Map(), paths = new Map([[start, []]]), used = new Map([[start, 0]]);
-  const free = (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit);
+  const giant = isGiant(unit);
+  // A Colossus moves its whole body: every tile must be clear, and a step costs the dearest tile it newly enters.
+  const free = giant ? (x, z) => tilesOf(unit, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(state, t.x, t.z, unit))
+    : (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit);
   const costAt = (x, z) => enterCost(unit, terrainAt(state, x, z));
+  const stepCost = giant ? (fx, fz, x, z) => {
+    const had = new Set(tilesOf(unit, fx, fz).map((t) => key(t.x, t.z)));
+    let c = 1;
+    for (const t of tilesOf(unit, x, z)) if (!had.has(key(t.x, t.z))) c = Math.max(c, costAt(t.x, t.z));
+    return c;
+  } : (fx, fz, x, z) => costAt(x, z);
   // Nodes are (tile, tiles used) so a cheaper-in-AP but longer route never hides a shorter one.
   const seen = new Map([[start + ',0', 0]]);
   const open = [{ x: unit.x, z: unit.z, used: 0, ap: 0, path: [] }];
@@ -221,11 +275,11 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
     for (const [dx, dz] of DIRS) {
       const x1 = cur.x + dx, z1 = cur.z + dz, x2 = cur.x + 2 * dx, z2 = cur.z + 2 * dz;
       if (mode !== 'hop' && free(x1, z1)) {
-        const c1 = costAt(x1, z1);
+        const c1 = stepCost(cur.x, cur.z, x1, z1);
         if (Number.isFinite(c1)) {
           steps.push({ x: x1, z: z1, tiles: c1, ap: c1, path: [{ x: x1, z: z1 }] });
           if (mode === 'stride' && free(x2, z2)) {
-            const c2 = costAt(x2, z2);
+            const c2 = stepCost(x1, z1, x2, z2);
             if (Number.isFinite(c2)) steps.push({ x: x2, z: z2, tiles: c1 + c2, ap: Math.ceil((c1 + c2) / 2), path: [{ x: x1, z: z1, stride: true }, { x: x2, z: z2, stride: true }] });
           }
         }
@@ -325,7 +379,8 @@ export function movableTiles(state, unit) {
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
   if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge)) return [];
-  return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, from) <= c.range);
+  const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
+  return state.units.filter((v) => v.alive && v.team !== unit.team && chebyshev(v, at) <= c.range);
 }
 
 export function elementalMultiplier(aType, dType) {
@@ -410,7 +465,7 @@ export function performMove(state, unit, x, z) {
   state.ap -= cost; unit.x = x; unit.z = z;
   let heal = 0;
   const c = cfgOf(unit);
-  if (terrainAt(state, x, z) === 'Forest' && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
+  if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
   return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null };
 }
 
@@ -432,7 +487,7 @@ export function endTurn(state) {
   }
   for (const u of livingUnits(state, next)) {
     const c = cfgOf(u);
-    if (terrainAt(state, u.x, u.z) === 'Lava' && c.element !== 'Fire' && !c.lavaImmune) {
+    if (onTerrain(state, u, 'Lava') && c.element !== 'Fire' && !c.lavaImmune) {
       u.hp = Math.max(0, u.hp - CONFIG.lavaDamage);
       const killed = u.hp <= 0;
       if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
@@ -502,6 +557,7 @@ export function abilityBlocked(state, u) {
   return null;
 }
 
+const SLAM_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
 export function abilityTargets(state, u) {
   if (abilityBlocked(state, u)) return [];
@@ -514,6 +570,12 @@ export function abilityTargets(state, u) {
     for (const a of allies) if (a !== u && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.kind === 'enemy') {
     for (const f of foes) if (chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.kind === 'slam') {
+    for (const [name, d] of Object.entries(SLAM_DIRS)) {
+      const tiles = slamTargetTiles(u, name).map(([r, c]) => ({ x: c, z: r }));
+      if (!tiles.some((t) => foes.some((f) => covers(f, t.x, t.z)))) continue;
+      for (const t of tiles) out.push({ x: t.x, z: t.z, dir: d, dirName: name, lane: tiles });
+    }
   } else if (ab.kind === 'line') {
     for (const d of DIRS) {
       const lane = laneTiles(u, d, ab.length || SIZE);
@@ -592,6 +654,19 @@ export function performAbility(state, u, x, z) {
       const f = unitAt(state, p.x, p.z);
       if (!f || f.team === u.team) continue;
       ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+      if (state.winner) break;
+    }
+  } else if (ab.id === 'slam') {
+    // Knockback geometry from giantMonstersData (farthest target first); damage uses the normal formula.
+    ev.dir = t.dir; ev.lane = t.lane; ev.pushes = [];
+    const view = { board: state.board, units: state.units.map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk, hp: Infinity, alive: v.alive })) };
+    const plan = resolveLockdownSlam(view, view.units.find((v) => v.id === u.id), t.dirName, { ability: { ...ENFORCER.ability, power: ab.power, crashBonus: ab.crashBonus } });
+    for (const h of plan.hits) {
+      const f = unitById(state, h.unitId);
+      const r = hit(state, u, f, abilityDamage(state, u, f, ab.power) + h.crashDamage);
+      r.crashed = h.crashed; r.crash = h.crashDamage;
+      ev.hits.push(r);
+      if (f.alive && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
       if (state.winner) break;
     }
   } else if (ab.id === 'nova') {

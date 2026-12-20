@@ -4,7 +4,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
-  ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt
+  ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam
 } from './rules.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -16,7 +16,7 @@ import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -159,21 +159,29 @@ function chargeLanes() {
 }
 
 /* ------------------------------ unit views ------------------------------ */
+// World position of a unit standing with its anchor on (x, z): a Colossus is centred on its whole footprint.
+function posAt(type, x, z) {
+  const p = world(x, z), fp = CONFIG.monsters[type] && CONFIG.monsters[type].footprint;
+  if (fp) { p.x += ((fp.cols - 1) / 2) * TS; p.z += ((fp.rows - 1) / 2) * TS; }
+  return p;
+}
+const uPos = (u) => posAt(u.type, u.x, u.z);
 function createView(u) {
   const root = createModel(u.type, u.team);
   const hp = makeHpBar(u.team, elemColor(u.type));
   root.add(hp.sprite);
-  const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0 };
+  const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
+  if (v.giant) { hp.sprite.position.y = 2.35; hp.sprite.scale.set(1.5, 0.26, 1); }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
   unitGroup.add(root); views.set(u.id, v);
   return v;
 }
-function initialFacing(u) { return u.team === 'player' ? Math.atan2(1, -1) : Math.atan2(-1, 1); }
+function initialFacing(u) { if (isGiant(u)) return u.team === 'player' ? Math.PI : 0; return u.team === 'player' ? Math.atan2(1, -1) : Math.atan2(-1, 1); }
 function syncViews() {
   for (const u of state.units) {
     const v = views.get(u.id); if (!v) continue;
-    const p = world(u.x, u.z);
+    const p = uPos(u);
     v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = true; v.dirty = true;
   }
@@ -187,6 +195,8 @@ function buildWorld() {
 }
 function faceTo(v, from, to, ms = 130) {
   const a0 = v.root.rotation.y; let a1 = Math.atan2(to.x - from.x, to.z - from.z);
+  // A Colossus never turns sideways (its body would no longer match its tiles): it faces only forward or back.
+  if (v.giant) { const dz = to.z - from.z; a1 = Math.abs(dz) < 0.05 ? v.facing : dz > 0 ? 0 : Math.PI; }
   while (a1 - a0 > Math.PI) a1 -= Math.PI * 2; while (a1 - a0 < -Math.PI) a1 += Math.PI * 2;
   v.facing = a1;
   return tween(ms, (k) => { v.root.rotation.y = a0 + (a1 - a0) * ease.out(k); });
@@ -294,8 +304,11 @@ function refreshUI() {
     if (abilityOf(s).id === 'regrowth') for (const a of livingUnits(state, s.team)) if (a !== s && chebyshev(a, s) === 1) map.set(key(a.x, a.z), 'abilityPick');
   } else if (act && s && s.alive) {
     const sp = reachable(state, s).special;
-    for (const m of movableTiles(state, s)) { map.set(key(m.x, m.z), sp.has(key(m.x, m.z)) ? 'special' : 'move'); moveMap.set(key(m.x, m.z), m); }
-    if (state.ap >= CONFIG.attackCost) for (const t of attackTargets(state, s)) map.set(key(t.x, t.z), 'attack');
+    for (const m of movableTiles(state, s)) {
+      for (const t of tilesOf(s, m.x, m.z)) if (!covers(s, t.x, t.z)) map.set(key(t.x, t.z), sp.has(key(m.x, m.z)) ? 'special' : 'move');
+      moveMap.set(key(m.x, m.z), m);
+    }
+    if (state.ap >= CONFIG.attackCost) for (const t of attackTargets(state, s)) for (const q of tilesOf(t)) map.set(key(q.x, q.z), 'attack');
   } else if (act && U(insp) && U(insp).team === 'enemy' && U(insp).alive) {
     const e = U(insp), c = cfgOf(e);
     const r = reachable(state, e);
@@ -384,6 +397,7 @@ function abilityPreview(s) {
     return '<b>Eruption</b>: ' + dmgList(list.map((w) => ({ ...w, type: w.type }))) + ' · no counter';
   }
   const lane = pick.lane, hit = lane.map((p) => unitAt(state, p.x, p.z)).filter(Boolean);
+  if (ab.id === 'slam') { const f = [...new Set(hit.filter((w) => w.team !== s.team))]; return '<b>Slam</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.power) }))) + ' · push 1 (+' + ab.crashBonus + ' crash)'; }
   if (ab.id === 'volley') { const f = hit.filter((w) => w.team !== s.team); return '<b>Volley</b>: ' + (f.length ? dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) : 'nobody') + ' · no counter'; }
   const ff = hit.filter((w) => w.team === s.team).length;
   return '<b>Nova Cannon</b>: fires in 2 turns down this lane' + (hit.length ? ' · now in it: ' + hit.length + (ff ? ' <span style="color:#ff6b81">(' + ff + ' yours!)</span>' : '') : '') + ' · uses all AP';
@@ -400,7 +414,7 @@ function startAim() {
 }
 function aimTap(hit) {
   const s = U(aim), tg = abilityTargets(state, s);
-  let x, z; if (hit.unitId) { const u = U(hit.unitId); x = u.x; z = u.z; } else { x = hit.x; z = hit.z; }
+  let x, z; if (hit.unitId) { const u = U(hit.unitId); const on = tg.find((p) => covers(u, p.x, p.z)); x = on ? on.x : u.x; z = on ? on.z : u.z; } else { x = hit.x; z = hit.z; }
   const t = tg.find((p) => p.x === x && p.z === z);
   if (!t) return false;
   if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && aimPick && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
@@ -425,6 +439,7 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
+  const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
   const dest = world(ev.to.x, ev.to.z);
   let prev = world(ev.from.x, ev.from.z);
   const color = elemColor(U(ev.unitId).type);
@@ -493,7 +508,7 @@ async function deathAnim(v, color) {
 async function playAttack(ev) {
   const A = views.get(ev.attackerId), D = views.get(ev.defenderId); if (!A || !D) return;
   const a = U(ev.attackerId), color = elemColor(a.type);
-  const pa = world(ev.from.x, ev.from.z), pd = world(ev.to.x, ev.to.z);
+  const pa = posAt(a.type, ev.from.x, ev.from.z), pd = posAt(U(ev.defenderId).type, ev.to.x, ev.to.z);
   ringId = ev.attackerId; ringColor = ev.counter ? 0xffb347 : (a.team === 'player' ? 0xffe08a : 0xff5a72);
   if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   await faceTo(A, pa, pd, 140);
@@ -539,7 +554,7 @@ async function playAttack(ev) {
 // Damage / heal numbers and HP bars for one ability hit.
 async function abilityHitFx(h, color, big = false) {
   const v = views.get(h.unitId); if (!v) return;
-  const p = world(h.at.x, h.at.z), mid = up(p, 0.8);
+  const p = posAt(U(h.unitId).type, h.at.x, h.at.z), mid = up(p, 0.8);
   sfx[big ? 'crit' : 'hit']();
   fx.burst(mid, color, { count: big ? 40 : 24, speed: big ? 3.6 : 2.6, size: big ? 0.3 : 0.22 }); fx.ring(p, color, { max: big ? 2.6 : 1.9 });
   fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14);
@@ -559,7 +574,7 @@ function beam(from, to, color, width = 0.32) {
 }
 async function playAbility(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
-  const color = elemColor(u.type), p = world(u.x, u.z), side = u.team === 'player' ? 'p' : 'e';
+  const color = elemColor(u.type), p = uPos(u), side = u.team === 'player' ? 'p' : 'e';
   ringId = u.id; ringColor = 0xffc23a;
   fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
   if (ev.id === 'fortify') {
@@ -572,7 +587,7 @@ async function playAbility(ev) {
     await sleep(450);
     logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
   } else if (ev.id === 'aegis') {
-    const t = U(ev.targetId), q = world(t.x, t.z);
+    const t = U(ev.targetId), q = uPos(t);
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
     sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
     logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side);
@@ -594,6 +609,23 @@ async function playAbility(ev) {
     for (const h of ev.hits) await abilityHitFx(h, color);
     await finishHits(ev.hits, color);
     logLine('<b>' + nm(u) + '</b> fires a Piercing Volley' + (ev.hits.length ? ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') : '') + '.', side);
+  } else if (ev.id === 'slam') {
+    const mid = ev.lane.reduce((a, t) => a.add(world(t.x, t.z)), new THREE.Vector3()).multiplyScalar(1 / ev.lane.length);
+    await faceTo(v, p, mid, 140); sfx.windup();
+    await tween(220, (k) => { v.body.scale.set(1 + 0.08 * k, 1 - 0.14 * k, 1 + 0.08 * k); v.body.position.y = 0.35 * k; });
+    await tween(110, (k) => { v.body.position.y = 0.35 * (1 - k); v.body.scale.set(1 + 0.08 * (1 - k), 1 - 0.14 * (1 - k) + 0.1 * k, 1); });
+    v.body.scale.set(1, 1, 1); v.body.position.y = 0;
+    sfx.crit(); fx.kick(0.4);
+    for (const t of ev.lane) { const q = world(t.x, t.z); fx.ring(q, 0xffdf8a, { max: 1.6, life: 0.5 }); fx.burst(up(q, 0.15), 0xffe7a8, { count: 18, speed: 2.4, life: 0.5, gravity: 0.6 }); }
+    for (const h of ev.hits) { await abilityHitFx(h, 0xffdf8a, true); if (h.crashed) fx.text('CRASH +' + h.crash, up(posAt(U(h.unitId).type, h.at.x, h.at.z), -0.5), { color: '#ff9b6b', size: 0.62, life: 1.1 }); }
+    // knockback
+    await Promise.all((ev.pushes || []).map((pu) => {
+      const w = views.get(pu.unitId), t = U(pu.unitId); if (!w) return null;
+      const a = posAt(t.type, pu.from.x, pu.from.z), b = posAt(t.type, pu.to.x, pu.to.z);
+      return tween(240, (k) => { w.root.position.lerpVectors(a, b, ease.out(k)); w.root.position.y += Math.sin(k * Math.PI) * 0.35; }).then(() => w.root.position.copy(b));
+    }));
+    await finishHits(ev.hits, 0xffdf8a);
+    logLine('<b>' + nm(u) + '</b> uses Lockdown Slam' + (ev.hits.length ? ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.crashed ? ' (crash)' : '') + (h.killed ? ' (KO)' : '')).join(', ') : '') + '.', side);
   } else if (ev.id === 'nova' && ev.phase === 'charge') {
     const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
     await faceTo(v, p, end, 200); sfx.windup();
@@ -619,7 +651,7 @@ async function playAbility(ev) {
 
 async function playLava(ev) {
   const v = views.get(ev.unitId); if (!v) return;
-  const p = world(U(ev.unitId).x, U(ev.unitId).z);
+  const p = uPos(U(ev.unitId));
   sfx.lava(); fx.text('-' + ev.damage, p, { color: '#ff8a4a' }); fx.burst(up(p, 0.3), 0xff6a20, { count: 18, speed: 2 });
   setFrac(v, ev.hpAfter / U(ev.unitId).maxHp); v.dirty = true;
   await sleep(380);
@@ -865,8 +897,10 @@ function onTap(cx, cy) {
     inspectEnemy(u.id); return;
   }
   if (s && s.alive) {
-    const m = moveMap.get(key(hit.x, hit.z));
-    if (m) { playerMove(s, hit.x, hit.z); return; }
+    // A Colossus lands so that it covers the tapped tile: anchor there if possible, else one tile to the left.
+    let m = moveMap.get(key(hit.x, hit.z));
+    if (!m && isGiant(s)) for (const t of tilesOf(s, 0, 0)) { m = moveMap.get(key(hit.x - t.x, hit.z - t.z)); if (m) break; }
+    if (m) { playerMove(s, m.x, m.z); return; }
   }
   deselect();
 }
@@ -969,7 +1003,8 @@ function monsterThumb(type, team = 'player', N = 128) {
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xcfe3ff, 0x2a3020, 2.6));
     const d = new THREE.DirectionalLight(0xffe9cc, 3.2); d.position.set(2, 4, 3); sc.add(d);
-    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+    if (CONFIG.monsters[type].footprint) { cam.position.set(1.6, 2.3, 4.9); cam.lookAt(0, 0.95, 0); } else { cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0); }
     const model = createModel(type, team); model.rotation.y = -0.45; sc.add(model);
     const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
@@ -986,7 +1021,7 @@ function monsterThumb(type, team = 'player', N = 128) {
 }
 const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
 const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop' };
-const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : MOVE_LABEL[c.movement || 'walk'];
+const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks · moves its whole 2-tile body, 1 tile per AP' : MOVE_LABEL[c.movement || 'walk'];
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null;
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
@@ -997,8 +1032,8 @@ function paintTeamSummary() {
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
-  const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.round(100 * c[k] / STAT_MAX[k]) + '%"></b></span><span>' + c[k] + '</span>';
-  const perks = [c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
+  const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
+  const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counter +' + Math.round((c.counter - 1) * 100) + '%'].filter(Boolean);
   t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
@@ -1011,29 +1046,29 @@ function monsterTile(type, on) {
 }
 function paintTeam() {
   const slots = $('teamSlots'), list = $('teamRoster'); slots.innerHTML = ''; list.innerHTML = '';
-  for (let i = 0; i < TEAM_SIZE; i++) {
-    const type = teamDraft[i], b = document.createElement('button'); b.className = 'tslot' + (type ? ' full' : '');
-    if (type) {
-      b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
-      b.innerHTML = '<img alt="' + CONFIG.monsters[type].name + '" src="' + monsterThumb(type) + '">';
-      b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
-    } else b.textContent = 'EMPTY';
+  // A Colossus fills 2 slot boxes.
+  teamDraft.forEach((type, i) => {
+    const b = document.createElement('button'); b.className = 'tslot full' + (squadCost(type) > 1 ? ' wide' : '');
+    b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
+    b.innerHTML = '<img alt="' + CONFIG.monsters[type].name + '" src="' + monsterThumb(type) + '">';
+    b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
     slots.appendChild(b);
-  }
+  });
+  for (let i = teamSlots(teamDraft); i < TEAM_SIZE; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
   for (const type of ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     t.addEventListener('click', () => {
       if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = 'Rare monster — beat all 5 Coliseum Ladder stages to unlock ' + CONFIG.monsters[type].name + '.'; return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
-      else if (teamDraft.length < TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
-      else { sfx.error(); $('teamInfo').textContent = 'Team is full — tap a fighter above to bench it first.'; return; }
+      else if (teamSlots(teamDraft) + squadCost(type) <= TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
+      else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
       paintTeam();
     });
     list.appendChild(t);
   }
-  const n = teamDraft.length;
-  $('teamInfo').textContent = n === TEAM_SIZE ? 'Ready: ' + teamSummaryText(teamDraft) : 'Pick ' + (TEAM_SIZE - n) + ' more (' + n + '/' + TEAM_SIZE + ')';
-  $('btnTeamDone').textContent = n === TEAM_SIZE ? 'DONE' : 'PICK ' + (TEAM_SIZE - n) + ' MORE';
+  const n = teamSlots(teamDraft);
+  $('teamInfo').textContent = n === TEAM_SIZE ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (TEAM_SIZE - n) + ' more slot' + (TEAM_SIZE - n > 1 ? 's' : '') + ' (' + n + '/' + TEAM_SIZE + ')';
+  $('btnTeamDone').textContent = n === TEAM_SIZE ? 'DONE' : 'FILL ' + (TEAM_SIZE - n) + ' MORE';
 }
 $('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); teamDraft = profile.team; $('team').classList.remove('hidden'); paintTeam(); });
 $('btnTeamDone').addEventListener('click', () => {
@@ -1175,7 +1210,7 @@ function frame() {
   }
   const follow = (ring, id, y) => {
     const v = id && views.get(id), u = id && U(id);
-    if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); ring.scale.setScalar(1 + pulse * 0.1); } else ring.visible = false;
+    if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
   controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
@@ -1205,6 +1240,8 @@ window.__capsule = {
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
   select: (id) => select(id),
-  quit: () => quitFight()
+  quit: () => quitFight(),
+  world: (x, z) => world(x, z), refresh: () => refreshUI(),
+  overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode])
 };
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }

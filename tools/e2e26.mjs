@@ -16,9 +16,9 @@ await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await pag
 console.log('version:', await page.textContent('#ver'));
 // team screen: Solarion locked, ability text shown
 await page.tap('#btnTeam'); await page.waitForTimeout(400);
-ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 11, '11 monsters listed');
-ok(await ev(() => document.querySelector('#teamRoster .mtile:last-child').classList.contains('locked')), 'Solarion is locked');
-await page.tap('#teamRoster .mtile:last-child'); await page.waitForTimeout(100);
+ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 12, '12 monsters listed');
+ok(await ev(() => document.querySelector('#teamRoster .mtile:nth-child(11)').classList.contains('locked')), 'Solarion is locked');
+await page.tap('#teamRoster .mtile:nth-child(11)'); await page.waitForTimeout(100);
 ok((await page.textContent('#teamInfo')).includes('beat all 5'), 'locked message');
 const rosterText = await page.textContent('#teamRoster');
 ok(rosterText.includes('Fortify') && rosterText.includes('Eruption') && rosterText.includes('No ability'), 'ability and no-ability text');

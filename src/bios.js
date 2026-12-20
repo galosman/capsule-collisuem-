@@ -11,6 +11,7 @@ export const BIOS = {
   tidewarden: 'A heavyweight from the flooded lower tiers. No tricks, no specials, just a tide that hits back.',
   briarbow: 'A thorned archer that grew from an arrow lodged in the forest arena. Every volley leaves a hedge of splinters.',
   solarion: 'A siege engine sealed beneath the Coliseum. Only a true Champion is trusted to wake it, and even then, stand clear of the lane.',
+  enforcer: 'The Coliseum\'s old riot sentinel, too big for one tile. It plants both shields and slams anyone who crowds the gate.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';

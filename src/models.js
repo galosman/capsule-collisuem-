@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
+import { buildEnforcerMesh } from './giantMonstersData.js';
 
 export const TS = 1.35;
 export const HALF = (SIZE - 1) / 2;
@@ -32,7 +33,24 @@ export function softTexture() {
 
 /* ------------------------------ units ------------------------------ */
 
+// Colossus units span several tiles: a wide team base and a wide invisible tap target.
+function createGiantModel(type, team) {
+  const fp = CONFIG.monsters[type].footprint, w = fp.cols * TS, d = fp.rows * TS;
+  const root = new THREE.Group();
+  const built = buildEnforcerMesh(THREE, team, TS), body = built.children[0];
+  root.add(body);
+  const teamMat = team === 'player' ? shared.blue : shared.red;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.1, d - 0.2), teamMat); base.position.y = 0.05; base.receiveShadow = true; root.add(base);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.04, d - 0.14), mat(team === 'player' ? 0x7dcaff : 0xffa1ad, 0.3, 0.5, team === 'player' ? 0x2a7fd0 : 0xd0455a, 0.8));
+  rim.position.y = 0.02; root.add(rim);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(w - 0.15, 1.9, d - 0.25), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  hit.position.y = 0.95; root.add(hit);
+  root.userData = { body, spin: [], hit, rim, base, giant: true };
+  return root;
+}
+
 export function createModel(type, team) {
+  if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];

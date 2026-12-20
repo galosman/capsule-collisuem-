@@ -18,9 +18,9 @@ function arena(teams, placed) {
 }
 const U = (s, id) => unitById(s, id);
 
-test('who has abilities: 6 of 11, with a mix of types and costs', () => {
+test('who has abilities: 7 of 12, with a mix of types and costs', () => {
   const ab = Object.fromEntries(Object.entries(CONFIG.monsters).filter(([, m]) => m.ability).map(([t, m]) => [t, m.ability.id + ':' + m.ability.cost]));
-  assert.deepEqual(ab, { ironKnight: 'fortify:2', forestGolem: 'regrowth:2', valkyrie: 'aegis:2', pyroclast: 'eruption:4', briarbow: 'volley:4', solarion: 'nova:6' });
+  assert.deepEqual(ab, { ironKnight: 'fortify:2', forestGolem: 'regrowth:2', valkyrie: 'aegis:2', pyroclast: 'eruption:4', briarbow: 'volley:4', solarion: 'nova:6', enforcer: 'slam:4' });
   for (const t of ['flameDragon', 'seaSerpent', 'shadowFiend', 'tidewarden', 'wraith']) assert.equal(CONFIG.monsters[t].ability, undefined, t + ' is stat-only');
 });
 

@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, terrainAt, cfgOf, performAbility
+  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 
@@ -11,15 +11,17 @@ export function assertInvariants(state) {
     if (!(u.hp >= 0 && u.hp <= u.maxHp)) throw new Error('hp out of range for ' + u.id + ': ' + u.hp);
     if (u.alive !== (u.hp > 0)) throw new Error('alive flag mismatch for ' + u.id);
     if (!u.alive) continue;
-    if (u.x < 0 || u.z < 0 || u.x >= SIZE || u.z >= SIZE) throw new Error('out of bounds ' + u.id);
-    const k = u.x + ',' + u.z;
-    if (seen.has(k)) throw new Error('two units on ' + k);
-    seen.add(k);
-    const t = terrainAt(state, u.x, u.z);
+    for (const t of tilesOf(u)) {
+      if (t.x < 0 || t.z < 0 || t.x >= SIZE || t.z >= SIZE) throw new Error('out of bounds ' + u.id);
+      const k = t.x + ',' + t.z;
+      if (seen.has(k)) throw new Error('two units on ' + k);
+      seen.add(k);
+    }
     const c = cfgOf(u);
+    for (const { x, z } of tilesOf(u)) { const t = terrainAt(state, x, z);
     if (t === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk && !c.isSymbol && u.moved) {
       throw new Error(u.id + ' entered water illegally');
-    }
+    } }
   }
   if (state.ap < 0 || state.ap > Math.max(CONFIG.startingAP, ...Object.values(state.apBy || {}))) throw new Error('ap out of range ' + state.ap);
 }

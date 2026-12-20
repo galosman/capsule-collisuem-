@@ -178,6 +178,18 @@ function abilityOptions(state, ctx, prof, u) {
       for (const f of ctx.foes) if (f !== main && chebyshev(f, main) === 1) v += hitValue(state, f, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash));
       out.push({ score: v - 3, action: act(t) });   // 4 AP: must beat roughly two normal attacks
     }
+  } else if (ab.kind === 'slam') {
+    const seen = new Set();
+    for (const t of targets) {
+      if (seen.has(t.dirName)) continue; seen.add(t.dirName);
+      const hitIds = new Set(); let v = 0;
+      for (const p of t.lane) {
+        const w = unitAt(state, p.x, p.z);
+        if (!w || w.team === u.team || hitIds.has(w.id)) continue;
+        hitIds.add(w.id); v += hitValue(state, w, abilityDamage(state, u, w, ab.power) + 1);
+      }
+      out.push({ score: v - 3, action: act(t) });   // 4 AP: must beat two normal attacks
+    }
   } else if (ab.kind === 'line') {
     const seen = new Set();
     for (const t of targets) {
