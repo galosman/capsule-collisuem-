@@ -23,7 +23,7 @@ import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { setRivalImgFallback, rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.12.1';
+const VERSION = '2.12.2';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,

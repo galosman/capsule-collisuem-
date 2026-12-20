@@ -1,5 +1,14 @@
-// Hand-made commander portraits for the Choose Commander screen (Justin's pixel art goes here).
-// Add a line per portrait, e.g.  cleo: 'assets/commanders/cleo.png'  — until then the screen shows a 3D snapshot.
-// Pixel art is drawn with crisp pixels (image-rendering: pixelated).
+// Commander profile pictures (Choose Commander screen, menu line, in-fight commander card).
+// A string = a photo/painting (drawn smooth). { src, pixel: true } = pixel art (drawn with crisp pixels).
+// A commander without an entry falls back to a snapshot of its 3D model (Orphan Man for now).
 export const COMMANDER_PORTRAITS = {
+  cleo: 'assets/avatars/cleo.webp',
+  therma: 'assets/avatars/therma.webp',
+  kael: 'assets/avatars/kael.webp',
+  seraphina: 'assets/avatars/seraphina.webp'
+};
+export const portraitEntry = (id) => {
+  const p = COMMANDER_PORTRAITS[id];
+  if (!p) return null;
+  return typeof p === 'string' ? { src: p, pixel: false } : { src: p.src, pixel: !!p.pixel };
 };

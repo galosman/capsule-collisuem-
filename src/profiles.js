@@ -5,6 +5,7 @@ import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
 import { bioOf } from './bios.js';
 import { COMMANDERS } from './commanders.js';
+import { portraitEntry } from './commanderPortraits.js';
 import { NAME_MAX, TITLES } from './profile.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -186,7 +187,9 @@ export function initProfiles(ctx) {
   // Commander card (tap the Commander's info card in a fight): passive, ULT and its meter.
   function openCommander(u) {
     const cm = COMMANDERS[cfgOf(u).commander], st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
-    show('<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">' +
+    const ph = portraitEntry(cm.id);
+    show((ph ? '<img class="pfBig" alt="' + esc(cm.name) + '" src="' + esc(ph.src) + '" style="margin-top:12px;border-color:' + cm.colors.primary + (ph.pixel ? ';image-rendering:pixelated' : '') + '">'
+      : '<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +

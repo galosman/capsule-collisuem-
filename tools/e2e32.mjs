@@ -26,12 +26,17 @@ await page.tap('#btnCommander'); await page.waitForTimeout(400);
 ok(await ev(() => document.querySelectorAll('.cmCard').length) === 5, '5 commanders listed');
 ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
 ok(!(await ev(() => document.body.innerText.includes('Orin'))), 'no Orin anywhere');
+const pics = await ev(() => Object.fromEntries([...document.querySelectorAll('.cmCard')].map((c) => [c.dataset.id, c.querySelector('img').getAttribute('src').slice(0, 30)])));
+ok(['cleo', 'therma', 'kael', 'seraphina'].every((id) => pics[id] === 'assets/avatars/' + id + '.webp'), 'commander photos on the cards: ' + JSON.stringify(pics));
+ok(pics.orphan.startsWith('data:image/png'), 'Orphan Man (no photo yet) falls back to his 3D model');
+ok(await ev(() => [...document.querySelectorAll('.cmCard img')].slice(0, 4).every((i) => i.complete && i.naturalWidth === 256)), 'photos load (256px)');
 await shot('chooser');
 await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
 ok(await ev(() => window.__capsule.profile.commander) === 'cleo', 'locked Kael cannot be picked');
 await page.tap('.cmCard[data-id=therma]'); await page.waitForTimeout(300);
 await page.tap('#cmDone'); await page.waitForTimeout(300);
 ok((await page.textContent('#cmSumName')) === 'Therma', 'Therma picked');
+ok((await ev(() => document.getElementById('cmSumPic').getAttribute('src'))) === 'assets/avatars/therma.webp', 'menu line shows Therma\'s photo');
 
 // Skirmish with Therma: commander on the board, meter, Fogfall from the button.
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2600);
@@ -40,6 +45,12 @@ ok(await ev(() => { const v = window.__capsule.views.get('player-symbol'); retur
 ok(await page.isVisible('#ultBtn') && (await page.textContent('#ultBtn')).includes('0%'), 'ULT button with empty meter');
 await page.tap('#ultBtn'); await page.waitForTimeout(200);
 ok(!(await page.isVisible('#ultPanel')), 'empty meter: no panel');
+await ev(() => window.__capsule.select('player-symbol')); await page.waitForTimeout(300);
+await page.tap('#card'); await page.waitForTimeout(400);
+ok((await ev(() => document.querySelector('#pfBody .pfBig') && document.querySelector('#pfBody .pfBig').getAttribute('src'))) === 'assets/avatars/therma.webp', 'in-fight commander card shows the photo');
+await shot('cmd-card');
+await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
+await ev(() => window.__capsule.select(null)).catch(() => {});
 await fill('player'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('ultBtn').classList.contains('ready')), 'button lights up when full');
 ok(await ev(() => window.__capsule.views.get('player-symbol').aura.visible), 'aura shows when ready');

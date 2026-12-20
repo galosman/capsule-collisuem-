@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.12.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.12.2** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -63,6 +63,7 @@ Current version: **2.12.1** (marker: `<meta name="game-version">`, "VERSION x.y.
 - Root Breaker (v2.12.1, Justin asked for a Water counter): Wood attacks (basic + abilities) ignore half a Water target's DEF (`CONFIG.elements.Wood.pierce`, `ELEMENT_PIERCE` 0.5 in previewDamage; preview shows ROOT BREAKER ½ DEF). Before it Wood>Water hits averaged 15 (less than Fire's resisted 18); now 20. Power ranking `node tools/monster-sim.mjs 1500` (random teams, all arenas): Dragon 55%, Pyroclast 54%, rest 48-50%, Fiend 48%. Dragon is top but not broken; if Dragon gets flying (water/trees) it likely needs a trim. Ladder within noise (47/48/40/67/47%).
 
 ## Pending
+- Commander photos (v2.12.2): `src/commanderPortraits.js` maps cleo/therma/kael/seraphina to their `assets/avatars/*.webp` photos (string = photo, `{src, pixel:true}` = pixel art); used on the Choose Commander cards, the menu line and the in-fight commander card (profiles.js openCommander). Orphan Man has no photo yet (3D snapshot). e2e32 checks them (33 checks).
 - AI follow-up: `attackScore` in ai.js still subtracts a counterattack penalty for every melee target, but since v2.10 only the Iron Knight counters. Fixing it (`tc.counter &&`) makes the AI much more aggressive and shifts balance (sims: S2 79%, newer 5 vs originals 80%), so it needs a full retune; left as is for now.
 - Portraits (merged to main after v2.10.0): hand-made art for Edit Team + the monster card only (`src/portraits.js`, `assets/portraits/*.jpg` 512px); board pieces and the in-fight unit card keep 3D snapshots. 9 of 12 done; missing Sea Serpent, Pyroclast, Solarion (they fall back to the 3D snapshot). New art: `python3 tools/portrait-blackout.py SRC assets/portraits/<type>.jpg paper|none` (paper = black out the light paper background), add to PORTRAITS, bump the count in e2e25.
 - Nothing queued. Music (v2.3) is untested on a real iPhone: check it starts on first tap, iPhone silent switch mutes Web Audio, and the volume feels right next to sfx.
