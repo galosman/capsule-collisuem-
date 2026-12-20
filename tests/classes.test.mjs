@@ -22,7 +22,7 @@ const RANG = ['briarbow', 'pyroclast', 'valkyrie', 'ironKnight', 'seaSerpent'];
 test('every monster has a class and a skill tag', () => {
   const want = {
     forestGolem: ['defender', 'auto', 'AUTO GUARD'], tidewarden: ['defender', 'timed', 'TIMED PARRY'], enforcer: ['defender', 'timed', 'TIMED PARRY'],
-    briarbow: ['ranger', null, 'TIMING SHOT'], pyroclast: ['ranger', null, 'TIMING SHOT'], valkyrie: ['ranger', null, 'TIMING SHOT'],
+    briarbow: ['ranger', null, 'TIMING SHOT'], pyroclast: ['ranger', null, 'TIMING SHOT'], valkyrie: ['ranger', null, 'DUCK SHOOT'],
     ironKnight: ['melee', null, 'STANDARD'], flameDragon: ['melee', null, 'STANDARD'], seaSerpent: ['melee', null, 'STANDARD'],
     shadowFiend: ['melee', null, 'STANDARD'], wraith: ['melee', null, 'STANDARD']
   };

@@ -90,10 +90,29 @@ const CLASSES = {
   enforcer: { unitClass: 'defender', parryType: 'timed', skillTag: 'TIMED PARRY', counterStrike: 3, guardFallback: 0.15, parries: 1 },
   briarbow: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.briarbow },
   pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.pyroclast },
-  valkyrie: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.valkyrie },
+  valkyrie: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.valkyrie, shot: 'duck' },
   solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
-  bountyHunter: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.bountyHunter }
+  bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' }
 };
+// v2.25 shot minigames. Every ranger result is still 'miss' | 'green' | 'gold' (same bonuses), only the way you earn
+// it changes. `shot` on a monster picks the style: 'bar' (default, tap in the green) or 'duck' (Duck Shoot: tap the
+// targets as they pop up). New styles: add an entry here + a player in timing.js SHOTS.
+export const SHOT_STYLES = {
+  bar: { name: 'TIMING SHOT', how: 'Tap when the cursor is in the green bar.' },
+  duck: { name: 'DUCK SHOOT', how: 'Tap every target before it vanishes. Tougher foes (higher DEF vs your ATK) throw up more targets.' }
+};
+export function shotStyle(c) { return (c && c.shot && SHOT_STYLES[c.shot]) ? c.shot : 'bar'; }
+// Duck Shoot plan: target count from the defender's DEF vs the attacker's ATK (3-7), target life/size from accuracy.
+export function duckPlan(atk, def, acc = 0.6) {
+  const r = def / Math.max(1, atk);
+  const n = Math.max(3, Math.min(7, Math.round(2 + 3 * r)));
+  return { n, life: Math.round(700 + 500 * acc), gap: 380, size: Math.round(50 + 30 * acc) };
+}
+// All targets = gold (BULLSEYE), 60%+ = green (CRITICAL), fewer = miss.
+export function duckResult(hits, n) {
+  if (hits >= n) return 'gold';
+  return hits >= Math.ceil(n * 0.6) ? 'green' : 'miss';
+}
 // Green/gold zones for one shot, as fractions of the bar. Higher accuracy = wider and closer to the centre;
 // lower accuracy = narrower and the zone jumps around more from shot to shot.
 export function aimZone(acc = 0.6, rng = Math.random) {

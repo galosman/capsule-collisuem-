@@ -6,7 +6,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, aimZone, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, aimZone, shotStyle, duckPlan, duckResult, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT
 } from './rules.js';
@@ -24,11 +24,11 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
-import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
+import { aimBar, duckShoot, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.25.0';
+const VERSION = '2.26.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1263,7 +1263,11 @@ async function playerAttack(attackerId, defenderId) {
   if (at && df && cfgOf(at).unitClass === 'ranger' && canAttack(state, at, df)) {
     busy = true; refreshUI();
     const am = cfgOf(at).aim || { acc: 0.6, miss: 1 };
-    timing = { aim: await aimBar(aimZone(am.acc, Math.random), aimSub(cfgOf(at))) };
+    const ac = cfgOf(at);
+    if (shotStyle(ac) === 'duck') {
+      const dc = cfgOf(df), plan = duckPlan(ac.atk, dc.def, am.acc);
+      timing = { aim: await duckShoot(plan, duckResult, 'DEF ' + dc.def + ' vs ATK ' + ac.atk + ' · ' + aimSub(ac)) };
+    } else timing = { aim: await aimBar(aimZone(am.acc, Math.random), aimSub(ac)) };
     if (tk !== runToken) return;
     busy = false;
   }
