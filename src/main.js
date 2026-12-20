@@ -26,7 +26,7 @@ import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } fro
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.22.0';
+const VERSION = '2.23.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -322,8 +322,8 @@ const CAM_MODES = ['tac', 'pov'], CAM_LABEL = { tac: 'TACTICAL', pov: 'SHOULDER'
 let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'tac';
 const camEff = () => (started && !menuOpen && !(state && state.winner) ? camMode : 'tac');
 let camLast = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
-const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPrev = new THREE.Vector3();
-const POV_PITCH = -0.26;
+const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPivot = new THREE.Vector3(), povPrev = new THREE.Vector3();
+const POV_PITCH = -0.6;
 function cycleCam() {
   camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length];
   settings.cam = camMode; saveSettings(); sfx.select();
@@ -351,26 +351,25 @@ function povGoal(dt) {
   const u = povUnit(); if (!u) return false;
   const v = views.get(u.id), p = v.root.position;
   if (u.id !== povId) {   // new subject: forget the old look offsets, measure its eye height once
-    povId = u.id; lookYaw = lookPitch = 0; povPrev.copy(p); povYaw = null;
+    povId = u.id; lookYaw = lookPitch = 0; povPrev.copy(p); povYaw = null; povPivot.copy(p);
     if (v.eyeH == null) { const b = new THREE.Box3().setFromObject(v.body); v.eyeH = THREE.MathUtils.clamp((b.max.y - p.y) * 0.85, 0.7, 2.6); }
   }
-  // face where it is walking, else the nearest living foe
-  let base = null;
+  // v2.21: face the nearest living foe; while the unit walks the heading holds still (grid turns made it swing),
+  // and the followed point glides after the unit so the camera never cuts corners
   const vx = p.x - povPrev.x, vz = p.z - povPrev.z; povPrev.copy(p);
-  if (Math.hypot(vx, vz) > dt * 0.6) base = Math.atan2(vx, vz);
-  else {
-    let best = Infinity;
-    for (const e of state.units) if (e.alive && e.team !== u.team) { const w = views.get(e.id); if (!w) continue; const d = w.root.position.distanceToSquared(p); if (d < best) { best = d; base = Math.atan2(w.root.position.x - p.x, w.root.position.z - p.z); } }
-    if (base === null) base = u.team === 'player' ? Math.PI : 0;
-  }
-  if (povYaw === null) povYaw = base; else povYaw += wrapA(base - povYaw) * (1 - Math.exp(-dt * 4));
+  const walking = Math.hypot(vx, vz) > dt * 0.3;
+  povPivot.lerp(p, 1 - Math.exp(-dt * 7));
+  let base = null, best = Infinity;
+  for (const e of state.units) if (e.alive && e.team !== u.team) { const w = views.get(e.id); if (!w) continue; const d = w.root.position.distanceToSquared(p); if (d < best) { best = d; base = Math.atan2(w.root.position.x - p.x, w.root.position.z - p.z); } }
+  if (base === null) base = u.team === 'player' ? Math.PI : 0;
+  if (povYaw === null) povYaw = base; else if (!walking) povYaw += wrapA(base - povYaw) * (1 - Math.exp(-dt * 2.2));
   const yaw = povYaw + lookYaw, pitch = THREE.MathUtils.clamp(POV_PITCH + lookPitch, -1.25, 0.6);
   dirGoal.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  // behind the unit's head and a little to its right shoulder; looking down swings the camera up
-  const wide = Math.min(1, camera.aspect * 1.4), back = (v.giant ? 5 : 3.8) + (1 - wide) * 0.8, side = (v.giant ? 0.9 : 0.65) * wide * wide, ph = v.eyeH * 0.75 + 0.35;
-  camGoal.set(p.x, p.y + ph, p.z).addScaledVector(dirGoal, -back);
+  // high over the unit's shoulder, pulled back: the unit sits low in the frame, the field ahead stays open
+  const wide = Math.min(1, camera.aspect * 1.4), back = (v.giant ? 8.6 : 7.4) + (1 - wide) * 1.4, side = (v.giant ? 0.6 : 0.4) * wide * wide, ph = v.eyeH * 0.6, ahead = 1.3;
+  camGoal.set(povPivot.x + Math.sin(povYaw) * ahead, povPivot.y + ph, povPivot.z + Math.cos(povYaw) * ahead).addScaledVector(dirGoal, -back);
   camGoal.x += -Math.cos(yaw) * side; camGoal.z += Math.sin(yaw) * side;
-  if (camGoal.y < p.y + 0.5) camGoal.y = p.y + 0.5;
+  if (camGoal.y < p.y + 0.8) camGoal.y = p.y + 0.8;
   return true;
 }
 // Runs every frame instead of the orbit controls when the view is first person or top-down.
@@ -387,11 +386,11 @@ function updateCam(dt) {
       povId = null; camLast = eff;
     }
   }
-  const fovGoal = eff === 'pov' ? 50 : 38;
+  const fovGoal = eff === 'pov' ? 54 : 38;
   if (Math.abs(camera.fov - fovGoal) > 0.05) { camera.fov += (fovGoal - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
   if (eff === 'tac') return false;
   if (eff === 'top') topGoal(); else if (!povGoal(dt)) topGoal();
-  camera.position.lerp(camGoal, 1 - Math.exp(-dt * (eff === 'pov' ? 6 : 4)));
+  camera.position.lerp(camGoal, 1 - Math.exp(-dt * (eff === 'pov' ? 9 : 4)));
   camDir.lerp(dirGoal, 1 - Math.exp(-dt * (looking ? 30 : 6))).normalize();
   camera.lookAt(tmpV.copy(camera.position).add(camDir));
   return true;
@@ -1737,7 +1736,7 @@ function frame() {
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
   // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
   const hidHp = [];
-  if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 16)) { v.hp.sprite.visible = false; hidHp.push(v); }
+  if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
   renderer.render(scene, camera);
   for (const v of hidHp) v.hp.sprite.visible = true;
   if (sh > 0.001) camera.position.sub(tmpV);

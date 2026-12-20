@@ -20,10 +20,10 @@ await page.screenshot({ path: `${SCRATCH}/v33-${tag}-tac.png` });
 // 1st person with nothing selected = a player monster
 await page.tap('#btnView'); await page.waitForTimeout(2500);
 c = await cam(); ok(c.mode === 'pov' && c.eff === 'pov' && c.pov && c.pov.startsWith('player-'), 'shoulder view on ' + c.pov);
-ok(Math.abs(c.fov - 50) < 2, 'wider fov ' + c.fov.toFixed(1));
+ok(Math.abs(c.fov - 54) < 2, 'wider fov ' + c.fov.toFixed(1));
 const near = await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.id === c.cam.pov), v = c.views.get(u.id).root.position, p = c.cam.pos, d = c.cam.dir;
   const s = c.screenOf(u.x, u.z, 0.6); return { d: Math.hypot(p[0] - v.x, p[2] - v.z), y: p[1] - v.y, behind: ((v.x - p[0]) * d[0] + (v.z - p[2]) * d[2]) / Math.hypot(d[0], d[2]), s }; });
-ok(near.d > 1.5 && near.d < 4.5 && near.y > 0.6 && near.behind > 1, 'camera behind the unit ' + JSON.stringify(near));
+ok(near.d > 2.5 && near.d < 9 && near.y > 2 && near.behind > 1, 'camera behind the unit ' + JSON.stringify(near));
 ok(near.s.x > 0 && near.s.x < w && near.s.y > 60 && near.s.y < h - 60, 'the unit itself is on screen');
 ok((await page.textContent('#btnView')).includes('BEHIND'), 'label BEHIND');
 await page.screenshot({ path: `${SCRATCH}/v33-${tag}-pov.png` });

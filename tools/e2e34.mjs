@@ -42,10 +42,10 @@ for (const mode of ['tac', 'pov']) {
   await page.touchscreen.tap(mid.x, mid.y); await page.waitForTimeout(500);
   ok(await ovOpen(), mode + ': a single tap keeps the card open');
   // the test machine is too slow to send two real touches inside the window, so the double tap is sent in-page
-  await ev(async ({ x, y }) => { const el = document.elementFromPoint(x, y); const up = () => el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' }));
-    up(); await new Promise((r) => setTimeout(r, 120)); up(); }, mid);
+  // (timers on the test machine can stall for 400 ms under WebGL load, so both lifts are sent back to back)
+  await ev(({ x, y }) => { const el = document.elementFromPoint(x, y); for (let i = 0; i < 2; i++) el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' })); }, mid);
   await page.waitForTimeout(300);
-  ok(!(await ovOpen()), mode + ': double tap closes the card');
+  ok(!(await ovOpen()), mode + ': double tap closes the card ' + await ev(({ x, y }) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' | ' + document.getElementById('pfBody').innerText.slice(0, 40).replace(/\n/g, ' '); }, mid));
   if (await ovOpen()) await closeOv();
   // a short tap is still a tap: tap the enemy = inspect/target, not the full card
   await page.touchscreen.tap(foe.p.x, foe.p.y); await page.waitForTimeout(500);
