@@ -21,6 +21,7 @@ import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted, audioState } from './audio.js';
 import { initPolish } from './polish.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
+import { initWideLayout, isWide, safePx } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
@@ -33,7 +34,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.35.0';
+const VERSION = '2.36.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -375,7 +376,8 @@ function reserves() {
   const W = innerWidth, H = innerHeight, dockH = $('dock').offsetHeight + 8;
   // v2.33 live title screen: portrait shows the arena in the gap under the logo, landscape left of the menu sheet
   if (titleLive) return W > H || W >= 900 ? { L: 0, R: Math.min(460, W * 0.55), T: 0, B: 0 } : { L: 0, R: 0, T: hero.top, B: Math.max(0, H - hero.end) };
-  if (W >= 900 && H >= 600) return { L: 0, R: 0, T: 76, B: 0 };
+  // v2.35 widescreen/TV: top bar + safe zone on top, a little room at the bottom so the near corner clears the hint
+  if (isWide()) { const m = safePx(); return { L: 0, R: 0, T: m + 58, B: m + 30 }; }
   if (W > H) return { L: 250, R: Math.min(W * 0.34, 280) + 14, T: 52, B: 10 };
   return { L: 0, R: 0, T: 72, B: dockH + 120 };
 }
@@ -389,10 +391,12 @@ function fitCamera(animated) {
   applyViewOffset();
   const az = (portrait ? 16 : 30) * Math.PI / 180, el = (portrait ? 56 : 50) * Math.PI / 180;
   const half = SIZE * TS / 2 + 0.9, span = 2 * half * (Math.abs(Math.cos(az)) + Math.abs(Math.sin(az)));
-  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // v2.35: frame for the tactical fov (38), not the fov of the moment: coming back from the shoulder view the fov is
+  // still easing down from 54, which used to leave the board framed too close
+  const tanH = Math.tan(THREE.MathUtils.degToRad((camEff() === 'tac' ? 38 : camera.fov) / 2));
   const freeW = Math.max(160, innerWidth - r.L - r.R), freeH = Math.max(140, innerHeight - r.T - r.B);
   const needW = span, needH = span * Math.sin(el) + 2.0 * Math.cos(el) + 0.6;
-  const d = (titleLive ? 0.86 : 1.02) * Math.max(needW * innerHeight / (2 * tanH * freeW), needH * innerHeight / (2 * tanH * freeH));
+  const d = (titleLive ? 0.86 : isWide() ? 0.92 : 1.02) * Math.max(needW * innerHeight / (2 * tanH * freeW), needH * innerHeight / (2 * tanH * freeH));
   controls.minDistance = d * 0.5; controls.maxDistance = d * 1.25;
   const goal = new THREE.Vector3(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
   focusGoal.set(0, 0, 0);
@@ -1942,6 +1946,7 @@ $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 ui2 = initPolish({ settings, saveSettings, sfx, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
@@ -2256,7 +2261,7 @@ function newGame() {
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   menuOpen = false; $('menu').classList.add('hidden');
-  userMoved = false; fitCamera(true);
+  userMoved = false; syncTitle(); fitCamera(true);
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Take down her or every monster she brings. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
@@ -2306,7 +2311,7 @@ function resetToIdle() {
   state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
-  userMoved = false; fitCamera(true);
+  userMoved = false; syncTitle(); fitCamera(true);
 }
 // A story boss shaped like rivalOf(i) for the portrait / quote helpers.
 function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: true } : null; }
@@ -2348,6 +2353,13 @@ function syncCmdFx(v, T) {
 
 /* ------------------------------ main loop ------------------------------ */
 const clock = new THREE.Clock(); let T = 0;
+// Title screen on/off. v2.35: also called right before a fight frames the board, so the fight camera never keeps
+// the closer title-screen framing (it did on big 16:9 screens: the near rows of a 12x12 map were cut off).
+function syncTitle() {
+  const tl = menuOpen && !started && !$('menu').classList.contains('hidden');
+  if (tl !== titleLive) { titleLive = tl; $('menu').classList.toggle('title', tl); document.body.classList.toggle('titleOn', tl); paintHero(); applyViewOffset(); if (!userMoved) fitCamera(true); }
+  return tl;
+}
 const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
@@ -2356,8 +2368,7 @@ function frame() {
   const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
-  const tl = menuOpen && !started && !$('menu').classList.contains('hidden');
-  if (tl !== titleLive) { titleLive = tl; $('menu').classList.toggle('title', tl); document.body.classList.toggle('titleOn', tl); paintHero(); applyViewOffset(); if (!userMoved) fitCamera(true); }
+  const tl = syncTitle();
   menuLive.update(dt, tl);
   for (const v of views.values()) if (v.status) {
     if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }

@@ -1,0 +1,38 @@
+// Screenshot tour for layout checks: menu, battle (unit selected, ULT panel, TEAM bar), result, commander picker,
+// Edit Team, hub + trader. `node tools/shots-wide.mjs W H tag [outDir]`
+import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
+const [w, h, tag] = [Number(process.argv[2] || 1920), Number(process.argv[3] || 1080), process.argv[4] || 'tv'];
+const OUT = process.argv[5] || SCRATCH; const mobile = w < 900 && h > w;
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: mobile });
+const page = await ctx.newPage(); const logs = []; watch(page, logs);
+if (!process.env.URL) await installRoutes(page, ROOT);
+const ev = (f, a) => page.evaluate(f, a);
+const shot = (n) => page.screenshot({ path: `${OUT}/${tag}-${n}.png` });
+await page.goto(process.env.URL || 'http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(2500);
+await shot('menu');
+await page.click('#btnCommander').catch(() => {}); await page.waitForTimeout(600); await shot('commander');
+await ev(() => { const o = document.getElementById('cmOv'); if (o) o.classList.add('hidden'); });
+await page.click('#btnTeam'); await page.waitForTimeout(800); await shot('team');
+await page.click('#btnTeamBack'); await page.waitForTimeout(300);
+if (process.env.MAP) await page.click('#segMap [data-v="' + process.env.MAP + '"]');
+await page.click('#btnStart'); await page.waitForTimeout(2800);
+const id = await ev(() => window.__capsule.state.units.find((u) => u.team === 'player' && u.type !== 'symbol').id);
+await ev((i) => window.__capsule.select(i), id); await page.waitForTimeout(700); await shot('battle');
+await page.click('#jumpBtn').catch(() => {}); await page.waitForTimeout(300); await shot('jump'); await page.click('#jumpBtn').catch(() => {});
+await page.click('#ultBtn').catch(() => {}); await page.waitForTimeout(300); await shot('ult');
+await page.click('#ultBtn').catch(() => {});
+await page.click('#btnGear').catch(() => {}); await page.waitForTimeout(300); await shot('gear'); await page.mouse.click(w / 2, h / 2); await page.waitForTimeout(200);
+await page.click('#btnView'); await page.waitForTimeout(1500); await shot('pov'); await page.click('#btnView'); await page.waitForTimeout(800);
+await ev(() => { const s = window.__capsule.state; s.winner = 'player'; s.winReason = 'symbol'; window.__capsule.refresh(); });
+await page.waitForTimeout(2500); await shot('result');
+await ev(() => window.__capsule.quit()); await page.waitForTimeout(800);
+await ev(() => { document.getElementById('result').classList.add('hidden'); });
+await page.click('#btnExplore'); await page.waitForTimeout(2000); await shot('hub');
+await ev(() => { const e = window.__capsule.explore(); e.stop(); e.me.x = 17.5; e.me.z = 6.6; }); await page.waitForTimeout(700);
+await page.click('#xAct').catch(() => {}); await page.waitForTimeout(500); await shot('trader');
+await page.click('#xShopDone').catch(() => {}); await page.waitForTimeout(300);
+await page.click('#xCam').catch(() => {}); await page.waitForTimeout(1200); await shot('hubpov');
+const errs = logs.filter((l) => /error/i.test(l) && !/GL Driver/.test(l)); console.log(errs.length ? 'ERRORS ' + errs.join(' | ') : 'no errors');
+await browser.close();
