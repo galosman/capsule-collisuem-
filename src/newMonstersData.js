@@ -103,7 +103,7 @@ export const NEW_MONSTERS = {
     id: 'briarbow', movement: 'hop', name: 'Briarbow', element: 'Wood', role: 'Ranger',
     hp: 78, atk: 22, def: 10, move: 3, range: 3, crit: 0.07, model: 'briarbow',
     terrain: { ...NO_PERKS, forestHeal: 8 },
-    trait: 'Shoots from 3 tiles away. Heals 8 HP when entering a forest.',
+    trait: 'Shoots from 3 tiles away. Heals 8 HP when entering a forest. Root Breaker: ignores half the DEF of Water monsters.',
     ability: { id: 'volley', name: 'Piercing Volley', kind: 'line', cost: 4, length: 5, mult: 1.25, desc: 'Fires down a straight line 5 tiles long and hits every enemy in it for 1.25× damage. No counter.' }
   },
   solarion: {
