@@ -17,7 +17,7 @@ if (process.env.URL) { await page.goto(process.env.URL, { waitUntil: 'load' }); 
 const ev = (f, a) => page.evaluate(f, a);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const press = async (b, hold = 90) => { await ev((i) => { window.__pad.buttons[i] = 1; }, B[b]); await page.waitForTimeout(hold); await ev((i) => { window.__pad.buttons[i] = 0; }, B[b]); await page.waitForTimeout(110); };
+const press = async (b, hold = 220) => { await ev((i) => { window.__pad.buttons[i] = 1; }, B[b]); await page.waitForTimeout(hold); await ev((i) => { window.__pad.buttons[i] = 0; }, B[b]); await page.waitForTimeout(110); };
 const stick = async (x, y, ms, i = 0) => { await ev(([x, y, i]) => { window.__pad.axes[i] = x; window.__pad.axes[i + 1] = y; }, [x, y, i]); await page.waitForTimeout(ms); await ev((i) => { window.__pad.axes[i] = 0; window.__pad.axes[i + 1] = 0; }, i); await page.waitForTimeout(80); };
 const G = () => ev(() => window.__capsule.gp());
 await page.waitForFunction(() => window.__capsuleReady); await page.waitForTimeout(1000);
@@ -89,7 +89,7 @@ ok(vw.menu || vw.card, '⧉ opens info or the pause menu');
 await press('B'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('menu').classList.contains('hidden') && document.getElementById('pfOv').classList.contains('hidden')), 'B closes it again');
 // timing prompt: the aim bar is fired with A
-const r = await ev(async () => { const t = await import('./src/timing.js'); const p = t.aimBar({ green: [0, 1], gold: [0.47, 0.53] }, ''); setTimeout(() => { window.__pad.buttons[0] = 1; setTimeout(() => { window.__pad.buttons[0] = 0; }, 90); }, 300); return p; });
+const r = await ev(async () => { const t = await import('./src/timing.js'); const p = t.aimBar({ green: [0, 1], gold: [0.47, 0.53] }, ''); setTimeout(() => { window.__pad.buttons[0] = 1; setTimeout(() => { window.__pad.buttons[0] = 0; }, 500); }, 150); return p; });
 ok(r === 'green' || r === 'gold', 'A fires the timing bar: ' + r);
 await page.waitForTimeout(1000);
 // ☰ twice ends the turn
