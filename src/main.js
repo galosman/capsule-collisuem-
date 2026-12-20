@@ -28,7 +28,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.29.0';
+const VERSION = '2.30.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1370,7 +1370,7 @@ function pick(cx, cy) {
   raycaster.setFromCamera(ndc, camera);
   // Capsules overlap on screen, so among everything under the finger pick the unit whose centre is nearest to it.
   // In the shoulder view the followed unit stands in front of the lens: taps pass through it to the tiles beyond.
-  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(camLast === 'pov' && u.id === povId); });
+  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
   if (hits.length) {
     let best = hits[0], bd = Infinity;
     for (const h of hits) {
@@ -1404,7 +1404,7 @@ function onTap(cx, cy) {
     if (hit && aimTap(hit)) return;
     aim = aimPick = null; sfx.deselect(); refreshUI(); return;   // tapping elsewhere cancels the ability
   }
-  if (!hit) { deselect(); return; }
+  if (!hit) { if (camLast !== 'pov') deselect(); return; }   // shoulder view: a tap on the sky keeps the selection
   const s = U(sel);
   if (hit.unitId) {
     const u = U(hit.unitId);
@@ -1421,6 +1421,8 @@ function onTap(cx, cy) {
     let m = moveMap.get(key(hit.x, hit.z));
     if (!m && isGiant(s)) for (const t of tilesOf(s, 0, 0)) { m = moveMap.get(key(hit.x - t.x, hit.z - t.z)); if (m) break; }
     if (m) { playerMove(s, m.x, m.z); return; }
+    // shoulder view: a tap that went through the followed unit onto its own tile keeps it selected
+    if (camLast === 'pov' && covers(s, hit.x, hit.z)) return;
   }
   deselect();
 }
