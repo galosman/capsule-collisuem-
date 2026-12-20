@@ -26,7 +26,7 @@ const pics = await ev(async () => {
   return out;
 });
 const art = await ev(() => [...document.querySelectorAll('#teamRoster .pic.art')].map((i) => i.getAttribute('src')));
-ok(art.length === 5 && art.some((a) => a.includes('portraits/valkyrie')), 'hand-made portraits in Edit Team (' + art.length + ')');
+ok(art.length === 9 && art.some((a) => a.includes('portraits/valkyrie')), 'hand-made portraits in Edit Team (' + art.length + ')');
 ok(pics.length === 12 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
 ok((await page.textContent('#teamRoster')).includes('Phase Step') && (await page.textContent('#teamRoster')).includes('ATK'), 'stats and moves shown');
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-team.png` });
