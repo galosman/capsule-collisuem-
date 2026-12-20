@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.12.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.12.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -59,6 +59,8 @@ Current version: **2.12.0** (marker: `<meta name="game-version">`, "VERSION x.y.
 - Hop units (Knight, Golem, Briarbow) only move 2 tiles at a time, so from some spawn slots on even-sized boards they can never stand next to the enemy Symbol's corner (true on Classic since v2.7). They still fight everything else.
 - Hard AI is only modestly stronger than Normal. Ladder stage difficulty was tuned in simulation (AI stand-in wins ≈ 63/65/42/41/44% on stages 1-5); stage 5 may need tuning from real play.
 - Card effects are strongly non-linear (a +2 ATK step swings win rate a lot); retune ladder enemy decks with care.
+
+- Root Breaker (v2.12.1, Justin asked for a Water counter): Wood attacks (basic + abilities) ignore half a Water target's DEF (`CONFIG.elements.Wood.pierce`, `ELEMENT_PIERCE` 0.5 in previewDamage; preview shows ROOT BREAKER ½ DEF). Before it Wood>Water hits averaged 15 (less than Fire's resisted 18); now 20. Power ranking `node tools/monster-sim.mjs 1500` (random teams, all arenas): Dragon 55%, Pyroclast 54%, rest 48-50%, Fiend 48%. Dragon is top but not broken; if Dragon gets flying (water/trees) it likely needs a trim. Ladder within noise (47/48/40/67/47%).
 
 ## Pending
 - AI follow-up: `attackScore` in ai.js still subtracts a counterattack penalty for every melee target, but since v2.10 only the Iron Knight counters. Fixing it (`tc.counter &&`) makes the AI much more aggressive and shifts balance (sims: S2 79%, newer 5 vs originals 80%), so it needs a full retune; left as is for now.

@@ -376,3 +376,16 @@ test('Solarion can move while charging, at double AP; the beam fires from where 
   assert.deepEqual(fire.lane[0], { x: 4, z: 5 }, 'lane follows Solarion');
   assert.deepEqual(fire.hits.map((h) => h.unitId), ['enemy-flameDragon']);
 });
+
+test('Root Breaker: Wood ignores half of a Water target DEF', async () => {
+  const { previewDamage, ELEMENT_PIERCE, CONFIG: C } = await import('../src/rules.js');
+  const s = createState({ map: 'classic' });
+  const golem = s.units.find((u) => u.type === 'forestGolem'), serp = s.units.find((u) => u.type === 'seaSerpent' && u.team !== golem.team);
+  const p = previewDamage(s, golem, serp, { attackerAt: { x: 0, z: 0 }, defenderAt: { x: 1, z: 0 } });
+  assert.equal(ELEMENT_PIERCE, 0.5);
+  assert.ok(p.pierce);
+  const g = C.monsters.forestGolem, d = C.monsters.seaSerpent;
+  assert.equal(p.normal, Math.round((g.atk - d.def * 0.5 * 0.42) * 1.3));
+  const knight = s.units.find((u) => u.type === 'ironKnight' && u.team === golem.team);
+  assert.ok(!previewDamage(s, knight, serp).pierce);
+});
