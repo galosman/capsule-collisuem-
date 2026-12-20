@@ -23,7 +23,7 @@ import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { setRivalImgFallback, rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.14.0';
+const VERSION = '2.15.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -248,7 +248,7 @@ function reserves() {
   const W = innerWidth, H = innerHeight, dockH = $('dock').offsetHeight + 8;
   if (W >= 900 && H >= 600) return { L: 0, R: 0, T: 76, B: 0 };
   if (W > H) return { L: 250, R: Math.min(W * 0.34, 280) + 14, T: 52, B: 10 };
-  return { L: 0, R: 0, T: 72, B: dockH + 175 };
+  return { L: 0, R: 0, T: 72, B: dockH + 120 };
 }
 function applyViewOffset() {
   const r = reserves(), W = innerWidth, H = innerHeight;
@@ -525,7 +525,7 @@ function refreshUI() {
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
-  else h = 'Tap one of your blue capsules to select it';
+  else h = 'Tap a blue capsule to select · hold any piece for full info';
   $('hint').textContent = h;
   layout();
 }
@@ -1199,10 +1199,23 @@ function onTap(cx, cy) {
 
 const dom = renderer.domElement, pts = new Map();
 let tapInfo = null;
+// Press and hold a piece (any side, any time in a fight) to open its full monster card; the hold is not a tap.
+let holdTimer = null, swallowClick = 0;
+document.addEventListener('click', (e) => { if (performance.now() < swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+const HOLD_MS = 420;
+function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
 dom.addEventListener('pointerdown', (e) => {
-  unlock(); pts.set(e.pointerId, 1);
-  if (pts.size === 1) tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
-  else if (tapInfo) tapInfo.ok = false;
+  unlock(); pts.set(e.pointerId, 1); cancelHold();
+  if (pts.size === 1) {
+    const ti = tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
+    if (started && !menuOpen && pf) holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (tapInfo !== ti || !ti.ok || (pf.isOpen && pf.isOpen())) return;
+      const hit = pick(ti.x, ti.y), u = hit && hit.unitId && U(hit.unitId);
+      if (!u) return;
+      ti.ok = false; ti.held = true; sfx.select(); pf.openMonster(u);
+    }, HOLD_MS);
+  } else { if (tapInfo) tapInfo.ok = false; cancelHold(); }
 });
 let lookFrom = null;
 dom.addEventListener('pointermove', (e) => {
@@ -1214,14 +1227,16 @@ dom.addEventListener('pointermove', (e) => {
     }
     lookFrom = { id: e.pointerId, x: e.clientX, y: e.clientY };
   } else lookFrom = null;
-  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10) tapInfo.ok = false;
+  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10) { tapInfo.ok = false; cancelHold(); }
 });
 dom.addEventListener('pointerup', (e) => {
-  pts.delete(e.pointerId); lookFrom = null; looking = false;
+  pts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold();
+  if (tapInfo && tapInfo.held) swallowClick = performance.now() + 500;   // the lift after a hold must not close the card it opened
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) onTap(e.clientX, e.clientY);
   if (!pts.size) tapInfo = null;
 });
-dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); lookFrom = null; looking = false; if (tapInfo) tapInfo.ok = false; });
+dom.addEventListener('contextmenu', (e) => e.preventDefault());
+dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold(); if (tapInfo) tapInfo.ok = false; });
 
 /* ------------------------------ buttons & menu ------------------------------ */
 $('btnEnd').addEventListener('click', () => {
@@ -1587,7 +1602,7 @@ window.__capsule = {
   version: VERSION, dev: DEV, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
-  get selected() { return sel; },
+  get selected() { return sel; }, get insp() { return insp; },
   get cam() { return { ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },
