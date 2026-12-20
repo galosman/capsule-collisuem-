@@ -1,4 +1,4 @@
-// v2.15 test (e2e34): quick stat checks. Selecting a piece shows only a slim stat strip (no long text over the
+// v2.15/2.16 test (e2e34): quick stat checks. Selecting a piece shows only a slim stat strip (no long text over the
 // board); press-and-hold any piece opens its full monster card without selecting or moving anything; the lift
 // does not close it; taps still select and move. Tactical and shoulder camera.
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -37,8 +37,16 @@ for (const mode of ['tac', 'pov']) {
   console.log('  card: ' + name.replace(/\n/g, ' | '));
   await page.screenshot({ path: `${SCRATCH}/v34-${tag}-${mode}-hold.png` });
   ok(await ev(() => window.__capsule.selected) === id, `${mode}: the hold did not change the selection`);
-  await closeOv(); await page.waitForTimeout(300);
-  ok(!(await ovOpen()), mode + ': card closes');
+  // one tap on the card keeps it; a double tap anywhere on it closes it
+  const mid = await ev(() => { const r = document.querySelector('#pfOv .sheet').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.6 }; });
+  await page.touchscreen.tap(mid.x, mid.y); await page.waitForTimeout(500);
+  ok(await ovOpen(), mode + ': a single tap keeps the card open');
+  // the test machine is too slow to send two real touches inside the window, so the double tap is sent in-page
+  await ev(async ({ x, y }) => { const el = document.elementFromPoint(x, y); const up = () => el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' }));
+    up(); await new Promise((r) => setTimeout(r, 120)); up(); }, mid);
+  await page.waitForTimeout(300);
+  ok(!(await ovOpen()), mode + ': double tap closes the card');
+  if (await ovOpen()) await closeOv();
   // a short tap is still a tap: tap the enemy = inspect/target, not the full card
   await page.touchscreen.tap(foe.p.x, foe.p.y); await page.waitForTimeout(500);
   ok(!(await ovOpen()), `${mode}: a quick tap does not open the full card`);

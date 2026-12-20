@@ -76,12 +76,21 @@ export function initProfiles(ctx) {
   let onClose = null, stack = [];
   const close = () => { ov.classList.add('hidden'); const f = onClose; onClose = null; stack = []; if (f) f(); if (ctx.onClose) ctx.onClose(); };
   // "Back" returns to the page that opened this one (e.g. Rivals list → rival card).
-  const show = (html, back) => {
+  let dblClose = false;   // monster / commander cards close on a double tap anywhere (not the profile or rival pages)
+  const show = (html, back, dbl = false) => {
+    dblClose = dbl;
     if (back) stack.push(back); else stack = [];
     $('pfBody').innerHTML = html; ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;
   };
   ov.querySelector('.pfX').addEventListener('click', () => { click(); if (stack.length) { const b = stack.pop(); stack = []; b(); } else close(); });
   ov.addEventListener('click', (e) => { if (e.target === ov) { click(); close(); } });
+  let lastUp = null;
+  ov.addEventListener('pointerup', (e) => {
+    if (!dblClose || ov.classList.contains('hidden') || e.target.closest('button,input,a')) { lastUp = null; return; }
+    const t = performance.now();
+    if (lastUp && t - lastUp.t < 380 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 40) { lastUp = null; click(); close(); return; }
+    lastUp = { t, x: e.clientX, y: e.clientY };
+  });
 
   const avatarSrc = () => (profile.avatar ? thumb(profile.avatar, 'player', 128) : DEFAULT_AVATAR);
   const ring = (r) => 'border-color:' + r.colors.primary + ';box-shadow:0 0 0 3px ' + r.colors.accent + ',0 0 22px ' + r.colors.primary + '88';
@@ -181,7 +190,7 @@ export function initProfiles(ctx) {
       (perks.length ? '<div class="pfBox"><b>Perks:</b> ' + esc(perks.join(' · ')) + '</div>' : '') +
       (c.trait ? '<div class="pfBox" style="color:#c6d5e9">' + esc(c.trait) + '</div>' : '') +
       '<div class="pfQuote">' + esc(bioOf(u.type)) + '</div>';
-    show(html);
+    show(html, null, true);
   }
 
   // Commander card (tap the Commander's info card in a fight): passive, ULT and its meter.
@@ -194,7 +203,7 @@ export function initProfiles(ctx) {
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
       '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(cm.ult.name) + '</b> · 0 AP, once per match<br>' + esc(cm.ult.desc) + '</div>' +
-      '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>');
+      '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>', null, true);
   }
 
   /* ---------------- in-fight rival chip ---------------- */
