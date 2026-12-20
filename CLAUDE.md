@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.12.2** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.13.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -47,6 +47,7 @@ Current version: **2.12.2** (marker: `<meta name="game-version">`, "VERSION x.y.
   - UI `src/commanderUI.js` (no index.html changes): gold `#ultBtn` (conic meter, READY pulse, USED), `#ultPanel` (desc, Sands row pick by tapping the board → `ultMode = 'row'`, Resurrection fallen picker, USE/CANCEL), Choose Commander overlay `#cmOv` (cards: portrait = `COMMANDER_PORTRAITS[id]` pixel art from `src/commanderPortraits.js` if set, else 3D snapshot via monsterThumb(type, team, size, cmd)), menu line `#cmSum` + `#btnCommander` under EDIT TEAM. Tapping the Commander's info card opens a commander card (profiles.js openCommander).
   - Progression: profile `commander` (default cleo), `isCommanderUnlocked` (cleared ≥ unlockAt: Kael 3, Seraphina 4, Orphan Man 5), `setCommander`. Result screen announces new commanders. Ladder enemies lead with LADDER_COMMANDERS[stage]; skirmish enemy commander is random. Rivals (rivals.js) now follow LADDER_COMMANDERS; Orphan Man uses the stage-5 lines and his 3D snapshot (`setRivalImgFallback`).
   - Balance (`node tools/commander-sim.mjs 12`): each commander 50-54% vs the others; any commander vs none ≈ 73%. Ladder (`tools/ladder-sim.mjs 70`, PCMD=cleo / therma): 47/49/69/67/51% and 53/31/60/54/51% after S2 lost Sharpened, S3 Sharpened 2→1, S5 Sharpened 3→2.
+- Camera modes (v2.13, Justin: "like Valkyria Chronicles, just do that one for now"): the dock's CAM button (`#btnView`, was VIEW reset) toggles Tactical (OrbitControls) and Shoulder (`camMode` 'pov', saved as `settings.cam`). main.js `updateCam(dt)` runs instead of the orbit controls when not tactical: `povUnit()` follows ringId (acting unit, also enemy turns) → sel → aim → last → first unit of the side to move; camera sits behind + right shoulder (narrower offset in portrait), faces walk direction else nearest foe, 1-finger drag looks around (pitch clamped), fov 50, everything lerps. Taps pass through the followed unit (`pick` skips it); near HP bars are hidden for the render. A top-down mode ('top', `topGoal`) is coded but left out of `CAM_MODES` for now. Menu/result screen always use tactical. Test: `tools/e2e33.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
