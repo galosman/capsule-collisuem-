@@ -38,4 +38,5 @@ Current version: **2.8.0** (marker: `<meta name="game-version">`, "VERSION x.y.z
 - Card effects are strongly non-linear (a +2 ATK step swings win rate a lot); retune ladder enemy decks with care.
 
 ## Pending
+- Branch `portraits` (NOT merged; Justin wants to revisit): hand-made portraits for Edit Team + the monster card only (`src/portraits.js`, `assets/portraits/*.jpg` 512px; board pieces and in-fight unit card keep 3D snapshots). 9 of 12 done; missing Sea Serpent, Pyroclast, Solarion. New art: `python3 tools/portrait-blackout.py SRC assets/portraits/<type>.jpg paper|none` (paper = black out light paper background), add to PORTRAITS, bump the count in e2e25. Don't merge to main until Justin says so.
 - Nothing queued. Music (v2.3) is untested on a real iPhone: check it starts on first tap, iPhone silent switch mutes Web Audio, and the volume feels right next to sfx.
