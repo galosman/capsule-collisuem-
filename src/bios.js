@@ -17,6 +17,8 @@ export const BIOS = {
   bountyHunter: 'Hunts quota-dodgers for pay. Nobody has seen the face behind the mask, only the cyan visor before the shot.',
   enforcerRecruit: 'Fresh out of the Enforcer academy, still carrying his helmet like it might save him. The shock baton does the talking.',
   barricade: 'Planks, sheet metal and an old tyre. Ugly, but it stops a bullet.',
+  rimeback: 'A glacier tortoise from the frozen canals under Ashford. Where it plants its feet, the water turns to walls of blue ice.',
+  iceWall: 'Canal water frozen solid in a heartbeat. Fire chews through it; everything else just bounces off.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';

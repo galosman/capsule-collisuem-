@@ -6,6 +6,7 @@ import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
 import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
 import { HUMANS_CONFIG, NEUTRAL } from './humansData.js';
+import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -65,6 +66,8 @@ CONFIG.monsters.enforcer = {
 };
 // v2.19 Quota humans (humansData.js) + the Scrapper's barricade prop.
 Object.assign(CONFIG.monsters, HUMANS_CONFIG);
+// v2.31 Rimeback, the wall builder, + its Glacier Wall blocks (wallMonsterData.js).
+Object.assign(CONFIG.monsters, WALL_CONFIG);
 // v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
 // Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
 export const CLASS_INFO = {
@@ -709,6 +712,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker.type, defender.type);
   raw *= mult;
+  if (dc.meltBy && ac.element === dc.meltBy) raw *= dc.meltMult;      // Fire melts Glacier Walls
   if (defender.status && defender.status.mark) raw *= MARK_MULT;   // Mark Target: +25% from all sources
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
@@ -842,6 +846,10 @@ export function endTurn(state) {
   const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
   for (const u of state.units) delete u.free;
+  // Glacier Walls melt when their builder's turn comes round for the last time.
+  const melted = [];
+  for (const w of state.units) if (w.alive && w.life && w.team === next && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
+  if (melted.length) events.push({ type: 'melt', team: next, ids: melted });
   if (state.fog) delete state.fog[next];
   // Life-Break thaws when the freezer's turn comes round; a cooldown active ticks down.
   for (const u of state.units) if (u.frozen && u.frozen.by === next) delete u.frozen;
@@ -968,6 +976,13 @@ export function abilityBlocked(state, u) {
   return null;
 }
 
+// Buildable tiles of a wall on side d: in bounds, empty, not an obstacle or gap. Ice walls may freeze water.
+export function wallTiles(state, u, d, ab = abilityOf(u)) {
+  return wallLine(u.x, u.z, d, ab.length || 3).filter((t) => {
+    if (!inBounds(t.x, t.z) || unitAt(state, t.x, t.z)) return false;
+    return Number.isFinite(CONFIG.terrain[terrainAt(state, t.x, t.z)].move);
+  });
+}
 const SLAM_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
 export function abilityTargets(state, u) {
@@ -986,6 +1001,13 @@ export function abilityTargets(state, u) {
       const t = terrainAt(state, x, z);
       if (t === 'Water' || !Number.isFinite(CONFIG.terrain[t].move)) continue;
       out.push({ x, z });
+    }
+  } else if (ab.kind === 'wall') {
+    // Glacier Wall: one 3-tile line per side; blocked tiles are skipped, at least minTiles must be buildable.
+    for (const d of DIRS) {
+      const lane = wallTiles(state, u, d, ab);
+      if (lane.length < (ab.minTiles || 1)) continue;
+      for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
     }
   } else if (ab.id === 'stim') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'mark') {
@@ -1114,6 +1136,17 @@ export function performAbility(state, u, x, z) {
     const b = CONFIG.monsters.barricade;
     const w = { id: u.team + '-barricade-' + state.propSeq, type: 'barricade', team: u.team, x, z, hp: b.hp, maxHp: b.hp, alive: true, owner: u.id };
     state.units.push(w); ev.spawned = w.id;
+  } else if (ab.kind === 'wall') {
+    // Only one wall per builder: the old one shatters. Blocks melt after `life` of the builder's own turns.
+    ev.removed = [];
+    for (const w of state.units) if (w.alive && isProp(w) && w.owner === u.id) { w.alive = false; w.hp = 0; w.downed = true; ev.removed.push(w.id); }
+    const wc = CONFIG.monsters.iceWall;
+    ev.spawnedAll = []; ev.dir = t.dir; ev.lane = t.lane;
+    for (const p of t.lane) {
+      state.propSeq = (state.propSeq || 0) + 1;
+      const w = { id: u.team + '-ice-' + state.propSeq, type: 'iceWall', team: u.team, x: p.x, z: p.z, hp: wc.hp, maxHp: wc.hp, alive: true, owner: u.id, life: ab.life, face: Math.atan2(t.dir[0], t.dir[1]) };
+      state.units.push(w); ev.spawnedAll.push(w.id);
+    }
   } else if (ab.id === 'stim') {
     const cost = stimCost(u);
     u.hp -= cost; setStatus(u, 'stim', true);

@@ -28,7 +28,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.30.0';
+const VERSION = '2.31.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -284,6 +284,7 @@ function createView(u) {
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
   unitGroup.add(root); views.set(u.id, v);
+  if (u.face != null) { v.facing = u.face; root.rotation.y = u.face; }   // Glacier Wall blocks face along their wall
   return v;
 }
 function initialFacing(u) { if (isGiant(u)) return u.team === 'player' ? Math.PI : 0; return u.team === 'player' ? Math.atan2(1, -1) : Math.atan2(-1, 1); }
@@ -611,7 +612,7 @@ function refreshUI() {
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
-  else if (s && s.alive && isProp(s)) h = 'Your barricade blocks movement and ranged shots until it is destroyed';
+  else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
@@ -638,6 +639,7 @@ function abilityPreview(s) {
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
+  if (ab.kind === 'wall') return '<b>Glacier Wall</b>: ' + pick.lane.length + ' ice block' + (pick.lane.length > 1 ? 's' : '') + ' · ' + CONFIG.monsters.iceWall.hp + ' HP each · blocks moves + shots · melts after 2 enemy turns' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old wall shatters' : '');
   if (ab.id === 'stim') return '<b>Contraband Stim</b>: +40% ATK this turn · costs ' + stimCost(s) + ' HP';
   if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
@@ -967,6 +969,23 @@ async function playAbility(ev) {
     await tween(320, (k) => { w.root.scale.set(1, Math.max(0.05, ease.out(k)), 1); });
     w.root.scale.setScalar(1); sfx.block(); fx.ring(q, 0xc8a070, { max: 1.6, life: 0.5 }); fx.kick(0.12);
     logLine('<b>' + nm(u) + '</b> throws up a Scrap Barricade.', side);
+  } else if (ev.id === 'glacierWall') {
+    for (const id of ev.removed || []) { const w = views.get(id); if (w) deathAnim(w, 0x9fe4ff); }
+    const ws = ev.spawnedAll.map((id) => U(id)).filter(Boolean);
+    const mid = ws.reduce((a, w) => a.add(uPos(w)), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, ws.length));
+    await faceTo(v, p, mid, 140); sfx.windup();
+    fx.burst(up(p, 0.7), 0x9fe4ff, { count: 18, speed: 1.6 });
+    const wv = ws.map((b) => {
+      let w = views.get(b.id);
+      if (!w) w = createView(b);
+      w.root.position.copy(uPos(b)); w.root.visible = true; w.root.scale.set(1, 0.05, 1); w.frac = w.shown = w.ghost = 1; w.dirty = true;
+      fx.burst(up(uPos(b), 0.3), 0xcff6ff, { count: 14, speed: 2, gravity: 1.2 });
+      return w;
+    });
+    await tween(340, (k) => { for (const w of wv) w.root.scale.set(1, Math.max(0.05, ease.out(k)), 1); });
+    for (const w of wv) { w.root.scale.setScalar(1); fx.ring(w.root.position, 0x9fe4ff, { max: 1.4, life: 0.5 }); }
+    sfx.block(); fx.kick(0.14);
+    logLine('<b>' + nm(u) + '</b> raises a Glacier Wall (' + ws.length + ' blocks).', side);
   } else if (ev.id === 'stim') {
     sfx.heal(); fx.text('-' + ev.hpCost + ' HP', up(p, -0.2), { color: '#ff8a9a', size: 0.7 });
     fx.burst(up(p, 0.8), 0x4fe8ff, { count: 24, speed: 1.8 }); fx.ring(p, 0x4fe8ff, { max: 2, life: 0.5 });
@@ -1062,6 +1081,16 @@ async function playLava(ev) {
   if (ev.killed) await deathAnim(v, 0xff6a20);
 }
 
+// Glacier Walls melting at the start of their builder's turn: sink + mist.
+async function playMelt(ev) {
+  const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
+  if (!ws.length) return;
+  for (const w of ws) { w.hp.sprite.visible = false; fx.burst(up(w.root.position, 0.4), 0xcff6ff, { count: 12, speed: 1.2, life: 0.6 }); }
+  await tween(420, (k) => { for (const w of ws) w.root.scale.set(1, Math.max(0.02, 1 - k), 1); });
+  for (const w of ws) { w.root.visible = false; w.root.scale.setScalar(1); }
+  logLine('A Glacier Wall melts away.', ev.team === 'player' ? 'p' : 'e');
+}
+
 /* ------------------------------ turn flow ------------------------------ */
 function cancelAuto() { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } }
 function checkAutoEnd() {
@@ -1082,6 +1111,7 @@ async function beginTurn(events, tk) {
     if (ev.type === 'lava') await playLava(ev);
     else if (ev.type === 'ability') await playAbility(ev);
     else if (ev.type === 'burn' || ev.type === 'passive') await playCmdEvent(ev);
+    else if (ev.type === 'melt') await playMelt(ev);
   }
   if (tk !== runToken) return;
   if (state.winner) { finishGame(); return; }

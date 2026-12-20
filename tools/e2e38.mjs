@@ -37,7 +37,7 @@ await page.tap('#teamChips [data-chip="Water"]'); await page.waitForTimeout(150)
 v = await visible(); ok(v.length >= 2 && v.includes('Sea Serpent') && !v.includes('Flame Dragon'), 'Water chip → ' + v.join(','));
 await page.screenshot({ path: `${SCRATCH}/v28-${tag}-water.png` });
 await page.tap('#teamChips [data-chip="Water"]'); await page.waitForTimeout(150);
-ok((await visible()).length === 16, 'tapping the chip again shows all');
+ok((await visible()).length === 17, 'tapping the chip again shows all');
 await page.tap('#teamChips [data-chip="ranger"]'); await page.waitForTimeout(150);
 v = await visible(); ok(v.includes('Briarbow') && !v.includes('Iron Knight'), 'Ranger chip → ' + v.join(','));
 await page.tap('#teamChips [data-chip="in"]'); await page.waitForTimeout(150);
@@ -58,7 +58,7 @@ const after = await ev(() => window.__capsule.profile.team);
 ok(after.includes('valkyrie') && JSON.stringify(after) !== JSON.stringify(before), 'back arrow kept the new team ' + after);
 // reopened: filters reset
 await page.tap('#btnTeam'); await page.waitForTimeout(400);
-ok((await visible()).length === 16 && await ev(() => document.getElementById('teamSearch').value === ''), 'filters reset on reopen');
+ok((await visible()).length === 17 && await ev(() => document.getElementById('teamSearch').value === ''), 'filters reset on reopen');
 // incomplete team + back arrow = old team kept
 await page.tap('#teamSlots .tslot:nth-child(1)'); await page.waitForTimeout(100);
 await page.tap('#btnTeamBack'); await page.waitForTimeout(300);

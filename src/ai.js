@@ -231,6 +231,30 @@ function abilityOptions(state, ctx, prof, u) {
       if (near.length && near.some((f) => chebyshev(t, f) < chebyshev(u, f))) v += 0.9;
       out.push({ score: v - 1.3, action: act(t) });
     }
+  } else if (ab.kind === 'wall') {
+    // Glacier Wall: same idea as the barricade, for a whole 3-tile line. Probe blocks stand in for the wall.
+    const allies = livingUnits(state, u.team).filter((a) => !isProp(a));
+    const shooters = ctx.foes.filter((f) => !isProp(f) && cfgOf(f).range > 1 && cfgOf(f).atk > 0);
+    const near = ctx.foes.filter((f) => !isProp(f) && !cfgOf(f).isSymbol && cfgOf(f).atk > 0 && chebyshev(f, u) <= 4);
+    const standing = state.units.some((w) => w.alive && isProp(w) && w.owner === u.id);
+    const seen = new Set();
+    for (const t of targets) {
+      const k = t.dir.join(','); if (seen.has(k)) continue; seen.add(k);
+      const probes = t.lane.map((p, i) => ({ id: '_probe' + i, type: 'iceWall', team: u.team, alive: true, hp: 1, maxHp: 1, x: p.x, z: p.z }));
+      let v = 0;
+      for (const f of shooters) for (const a of allies) {
+        const d = chebyshev(f, a), r = cfgOf(f).range;
+        if (d <= 1 || d > r + 1 || !canSee(state, f, a, d)) continue;
+        state.units.push(...probes);
+        const blocked = !canSee(state, f, a, d);
+        state.units.length -= probes.length;
+        if (blocked) v += (previewDamage(state, f, a).normal * 0.22 + (cfgOf(a).isSymbol ? 3 : 0)) * (d <= r ? 1 : 0.6);
+      }
+      if (ctx.ownSymbol && ctx.guardThreats.length && t.lane.some((p) => chebyshev(p, ctx.ownSymbol) === 1)) v += 1.5;
+      // Forward cover: wall blocks standing between u and foes that are closing in.
+      for (const f of near) v += 0.7 * t.lane.filter((p) => chebyshev(p, f) < chebyshev(u, f)).length;
+      out.push({ score: v - 2 - (standing ? 1.5 : 0), action: act(t) });
+    }
   } else if (ab.id === 'stim') {
     // Worth it right before hitting: the ATK gain over the attacks the remaining AP can pay for.
     const tg = attackTargets(state, u), swings = Math.min(2, Math.floor((state.ap - ab.cost) / CONFIG.attackCost));

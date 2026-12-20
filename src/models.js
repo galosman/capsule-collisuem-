@@ -9,6 +9,7 @@ import { buildCommanderBody } from './commanderModels.js';
 import { rivalById } from './ladderRivals.js';
 import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, buildHumanMesh } from './humansData.js';
+import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -72,6 +73,11 @@ export function createModel(type, team, cmd = null, rival = null) {
   if (HUMANS_CONFIG[type]) {
     // Quota humans + the Scrapper's barricade (humansData.js): people in gear, no capsule sphere under them.
     const built = buildHumanMesh(THREE, type, team);
+    for (const o of [...built.body.children]) body.add(o);
+    for (const a of built.anim) spin.push({ o: a.o, kind: a.kind });
+  } else if (WALL_CONFIG[type]) {
+    // v2.31 Rimeback + its Glacier Wall blocks (wallMonsterData.js).
+    const built = buildWallMesh(THREE, type, team);
     for (const o of [...built.body.children]) body.add(o);
     for (const a of built.anim) spin.push({ o: a.o, kind: a.kind });
   } else if (NEW_MONSTERS[type]) {
