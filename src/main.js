@@ -7,9 +7,9 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, aimZone, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
-  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam
+  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd
 } from './rules.js';
-import { COMMANDERS, COMMANDER_IDS, ultCharge } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown } from './commanders.js';
 import { rivalById, rivalSetup } from './ladderRivals.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
@@ -25,7 +25,7 @@ import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } fro
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.20.0';
+const VERSION = '2.21.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -424,7 +424,7 @@ function updateCard() {
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
-  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : '')].filter(Boolean);
+  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen'].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
   if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
@@ -447,6 +447,10 @@ function refreshUI() {
     // Sands of the Dead: the picked row glows; enemies caught in it are marked red.
     const z = cu ? cu.row() : null;
     if (z != null) { for (let x = 0; x < SIZE; x++) map.set(key(x, z), 'abilityPick'); for (const f of sandsVictims(state, 'player', z)) for (const q of tilesOf(f)) map.set(key(q.x, q.z), 'attack'); }
+  } else if (act && ultMode === 'unit') {
+    // Life-Break: every enemy that can be frozen glows gold; the picked one is marked.
+    const pu = cu ? cu.unit() : null;
+    for (const t of ultTargets(state, 'player')) { const f = U(t.unitId); for (const q of tilesOf(f)) map.set(key(q.x, q.z), f.id === pu ? 'abilityPick' : 'ability'); }
   } else if (act && aim) {
     const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
     for (const t of tg) map.set(key(t.x, t.z), 'ability');
@@ -488,9 +492,11 @@ function refreshUI() {
     if (p.normal >= t.hp) txt = '<b style="color:#ff6b81">LETHAL</b> · ' + txt;
     if (p.mult > 1) txt += ' · <span class="adv">SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">RESISTED ×' + p.mult + '</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
+    if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
+    if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
-    if (tc.parryType === 'auto') txt += ' · guard −20%';
-    if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
+    if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
+    if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
@@ -526,6 +532,8 @@ function refreshUI() {
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'row') h = 'Tap any tile to choose a row for Sands of the Dead';
+  else if (ultMode === 'unit') h = cu && cu.unit() ? 'Press USE LIFE-BREAK to freeze ' + nm(U(cu.unit())) : 'Tap a gold enemy to freeze it with Life-Break';
+  else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
@@ -638,6 +646,14 @@ async function playUlt(ev) {
   } else if (ev.id === 'lastMarch') {
     for (const u of livingUnits(state, ev.team)) if (u.free) { const p = uPos(u); fx.ring(p, 0xd8f0ff, { max: 1.6, life: 0.6 }); fx.text('FREE MOVE + ATTACK', up(p, 1.1), { color: '#d8f0ff', size: 0.5, life: 1.3 }); await sleep(60); }
     logLine(ultName + ': every monster gets one free move and one free attack.', mine ? 'p' : 'e');
+  } else if (ev.id === 'lifeBreak') {
+    const u = U(ev.unitId), p = uPos(u), v = views.get(u.id);
+    // An emerald-gold beam from Phattra to the target, then the freeze.
+    for (let i = 1; i <= 8; i++) { const q = sp.clone().lerp(p, i / 8); fx.burst(up(q, 0.9), i % 2 ? 0x46e0a0 : 0xe2b84a, { count: 6, speed: 0.8, size: 0.2, life: 0.5 }); await sleep(25); }
+    sfx.parry(); fx.flash(up(p, 0.8), 0x9ff5d0, { size: 2.6 }); fx.ring(p, 0x46e0a0, { max: 1.8, life: 0.6 }); fx.burst(up(p, 0.7), 0xbff8ff, { count: 36, speed: 2.4, size: 0.24, life: 0.8 });
+    if (v) v.flashT = 0.4;
+    fx.text('FROZEN', up(p, 1.2), { color: '#9ff5d0', size: 0.9, life: 1.3 });
+    logLine('<b>Life-Break</b> freezes ' + (mine ? 'enemy ' : 'your ') + '<b>' + nm(u) + '</b> until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
   } else if (ev.id === 'fogfall') {
     for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.burst(up(p, 0.5), F.fog || 0xbfdcff, { count: 20, speed: 1.4, size: 0.4, life: 1.2 }); }
     logLine(ultName + ': ' + (mine ? 'your units are' : 'the enemy is') + ' hidden until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
@@ -656,6 +672,8 @@ async function playCmdEvent(ev) {
   } else if (ev.type === 'passive' && ev.id === 'grace') {
     for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue; const p = uPos(u); fx.text('+' + h.heal, p, { color: '#7fe0a2' }); fx.ring(p, 0xfff0b0, { max: 1.1, life: 0.5 }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; }
     if (ev.heals.length) { sfx.select(); const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ' heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
+  } else if (ev.type === 'passive' && ev.id === 'lifeBreakReady') {
+    logLine((ev.team === 'player' ? '★ Life-Break is ready again — tap the gold ULT button.' : '⚠ Enemy Phattra\'s Life-Break is ready again.'), ev.team === 'player' ? 'p' : 'e');
   } else if (ev.type === 'passive' && ev.id === 'uplink') {
     const sym = symbolOf(state, ev.team); if (sym) fx.text('+1 AP', up(uPos(sym), 1.4), { color: '#38e6f0', size: 1.0 });
     const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ': +1 AP this turn.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
@@ -1186,6 +1204,12 @@ function onTap(cx, cy) {
     if (hit && cu) { const z = hit.unitId ? U(hit.unitId).z : hit.z; cu.setRow(z); }
     return;
   }
+  if (ultMode === 'unit') {   // picking a Life-Break target: tap an enemy (or its tile)
+    let id = hit && hit.unitId;
+    if (hit && !id) { const o = unitAt(state, hit.x, hit.z); id = o && o.id; }
+    if (id && cu && ultTargets(state, 'player').some((t) => t.unitId === id)) cu.setUnit(id); else sfx.error();
+    return;
+  }
   if (aim) {
     if (hit && aimTap(hit)) return;
     aim = aimPick = null; sfx.deselect(); refreshUI(); return;   // tapping elsewhere cancels the ability
@@ -1418,7 +1442,7 @@ pf = initProfiles({
   profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
-  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team) } : null,
+  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
 });
 cu = initCommanderUI({
@@ -1426,10 +1450,12 @@ cu = initCommanderUI({
   status: () => {
     if (!started || menuOpen || !state.cmd || !state.cmd.player) return null;
     const id = state.cmd.player, m = ultMeter(state, 'player'), need = ultCharge(id);
-    return { cmd: id, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), canAct: playerCanAct() };
+    const me = symbolOf(state, 'player');
+    return { cmd: id, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), canAct: playerCanAct() };
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
+  unitName: (id) => { const u = U(id); return u && u.alive ? nm(u) : null; },
   fallen: () => ultTargets(state, 'player').filter((t) => t.unitId).map((t) => { const u = U(t.unitId); return { id: u.id, type: u.type, name: nm(u) }; }),
   use: (target) => playerUlt(target),
   refresh: () => refreshUI(),
@@ -1568,8 +1594,10 @@ const burnColor = (unitId) => { const u = U(unitId), by = u && u.burn ? u.burn.b
 const fxSprite = (color, sx, sy, y) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.set(sx, sy, 1); s.position.y = y; return s; };
 // Fogfall wraps the team's units in mist; Sands of the Dead leaves a flame on burning units.
 function syncCmdFx(v, T) {
-  const u = U(v.id); if (!u || !state.cmd) { if (v.fogFx) v.fogFx.visible = false; if (v.burnFx) v.burnFx.visible = false; return; }
-  const fog = u.alive && fogged(state, u), burn = u.alive && !!u.burn;
+  const u = U(v.id); if (!u || !state.cmd) { if (v.fogFx) v.fogFx.visible = false; if (v.burnFx) v.burnFx.visible = false; if (v.iceFx) v.iceFx.visible = false; return; }
+  const fog = u.alive && fogged(state, u), burn = u.alive && !!u.burn, ice = u.alive && isFrozen(u);
+  if (ice && !v.iceFx) { v.iceFx = fxSprite(0x7ff0c8, 1.25, 1.6, 0.75); v.root.add(v.iceFx); }
+  if (v.iceFx) { v.iceFx.visible = ice; if (ice) v.iceFx.material.opacity = 0.5 + 0.12 * Math.sin(T * 2.3 + v.phase); }
   if (fog && !v.fogFx) { const L = leaderOf(u.team); v.fogFx = fxSprite((L && L.fx.fog) || 0xbfdcff, 1.6, 1.3, 0.7); v.root.add(v.fogFx); }
   if (burn && !v.burnFx) { v.burnFx = fxSprite(burnColor(v.id), 0.6, 0.9, 0.45); v.root.add(v.burnFx); }
   if (v.fogFx) { v.fogFx.visible = fog; if (fog) v.fogFx.material.opacity = 0.42 + 0.14 * Math.sin(T * 1.7 + v.phase); }
@@ -1668,6 +1696,7 @@ window.__capsule = {
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
   select: (id) => select(id),
+  thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   quit: () => quitFight(),
   world: (x, z) => world(x, z), refresh: () => refreshUI(),
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode])

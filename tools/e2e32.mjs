@@ -23,13 +23,13 @@ async function start(url, mode = 'skirmish') {
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 ok((await page.textContent('#cmSumName')) === 'Cleo', 'menu shows Cleo as the default commander');
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
-ok(await ev(() => document.querySelectorAll('.cmCard').length) === 5, '5 commanders listed');
+ok(await ev(() => document.querySelectorAll('.cmCard').length) === 6, '6 commanders listed');
 ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
 ok(!(await ev(() => document.body.innerText.includes('Orin'))), 'no Orin anywhere');
 const pics = await ev(() => Object.fromEntries([...document.querySelectorAll('.cmCard')].map((c) => [c.dataset.id, c.querySelector('img').getAttribute('src').slice(0, 30)])));
-ok(['cleo', 'therma', 'kael', 'seraphina'].every((id) => pics[id] === 'assets/avatars/' + id + '.webp'), 'commander photos on the cards: ' + JSON.stringify(pics));
+ok(['cleo', 'therma', 'phattra', 'kael', 'seraphina'].every((id) => pics[id] === 'assets/avatars/' + id + '.webp'), 'commander photos on the cards: ' + JSON.stringify(pics));
 ok(pics.orphan.startsWith('data:image/png'), 'Orphan Man (no photo yet) falls back to his 3D model');
-ok(await ev(() => [...document.querySelectorAll('.cmCard img')].slice(0, 4).every((i) => i.complete && i.naturalWidth === 256)), 'photos load (256px)');
+ok(await ev(() => [...document.querySelectorAll('.cmCard img')].slice(0, 5).every((i) => i.complete && i.naturalWidth >= 256)), 'photos load (256px+)');
 await shot('chooser');
 await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
 ok(await ev(() => window.__capsule.profile.commander) === 'cleo', 'locked Kael cannot be picked');

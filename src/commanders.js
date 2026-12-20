@@ -36,16 +36,26 @@ export const COMMANDERS = {
     unlockAt: 5,
     passive: { name: 'Nothing Left to Lose', desc: 'Each time one of your monsters falls, the rest gain +2 ATK (up to +4).' },
     ult: { id: 'lastMarch', name: 'Last March', kind: 'self', charge: 130, desc: 'Every monster of yours gets one free move and one free attack this turn.' }
+  },
+  // Phattra (v2.19, Justin's design): a cooldown active instead of a once-per-match meter ULT.
+  phattra: {
+    id: 'phattra', name: 'Phattra', district: 'West Side', title: 'Disruptor · Cunning Tactician', colors: { primary: '#E2B84A', accent: '#1E8C62', glow: 0x46e0a0 },
+    unlockAt: 0,
+    passive: { name: 'No One\'s Vessel', desc: 'Your monsters get +1 move, and deal +15% damage when they attack after moving 2+ tiles that turn.' },
+    ult: { id: 'lifeBreak', name: 'Life-Break', kind: 'enemy', cooldown: 3, desc: 'Freeze one enemy monster or the enemy Commander until your next turn: it cannot move, attack, use abilities, parry or counter (a frozen Commander cannot use its ULT). Ready again 3 turns later.' },
+    bio: 'A sharp-tongued West Side refugee whom Cleo took in, named, and dressed in Khemet\'s gold, only to treat her as a vessel. Breaking free from her mentor\'s shadow, Phattra fights with the same cunning ruthlessness Cleo taught her, turning stolen Khemet tactics and her Life-Break freeze against anyone trying to cage her again.'
   }
 };
-export const COMMANDER_IDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan'];
+export const COMMANDER_IDS = ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan'];
 // unlockAt = ladder stages cleared (Therma + Cleo are the starters). Since v2.14 the ladder opponents are
 // their own rivals (ladderRivals.js), which borrow these kits under their own names.
-// Later: Phattra, Silas, Kai, Jacob.
+// Later: Silas, Kai, Jacob. (Phattra joined in v2.21 as a starter.)
 export const STARTER_COMMANDERS = COMMANDER_IDS.filter((id) => COMMANDERS[id].unlockAt === 0);
 export const commanderOf = (id) => COMMANDERS[id] || null;
 // Meter needed for this commander's ULT.
 export const ultCharge = (id) => (COMMANDERS[id] && COMMANDERS[id].ult.charge) || ULT_MAX;
+// Turns between uses for a cooldown active (Phattra's Life-Break); 0 = a normal once-per-match ULT.
+export const ultCooldown = (id) => (COMMANDERS[id] && COMMANDERS[id].ult.cooldown) || 0;
 
 // Tunables for passives and ultimates (balance lives here).
 export const CMD = {
@@ -55,5 +65,6 @@ export const CMD = {
   seraphinaHeal: 12,
   orphanRage: 2, orphanRageMax: 4,
   sandsHit: 24, sandsBurn: 12, sandsTurns: 2,
-  resurrectFrac: 0.5
+  resurrectFrac: 0.5,
+  phattraMove: 1, phattraDash: 0.15, phattraDashTiles: 2
 };

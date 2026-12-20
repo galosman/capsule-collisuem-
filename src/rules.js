@@ -4,7 +4,7 @@ import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } f
 import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiantGrid } from './giantMonstersData.js';
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
-import { COMMANDERS, CMD, ULT_GAIN, ultCharge } from './commanders.js';
+import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -264,7 +264,11 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     arena: ar ? (arena || map) : (map === 'random' ? 'random' : 'classic'), fall: !!(ar && ar.fall) };
   const cm = {};
   for (const t of ['player', 'enemy']) if (commanders && COMMANDERS[commanders[t]]) cm[t] = commanders[t];
-  if (Object.keys(cm).length) { st.cmd = cm; st.ult = { player: { meter: 0, used: false }, enemy: { meter: 0, used: false } }; st.fog = {}; }
+  if (Object.keys(cm).length) {
+    st.cmd = cm; st.ult = { player: { meter: 0, used: false }, enemy: { meter: 0, used: false } }; st.fog = {};
+    // A cooldown active (Phattra's Life-Break) starts ready; the meter only shows the cooldown.
+    for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
+  }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   return st;
 }
@@ -290,6 +294,7 @@ export function cfgOf(u) {
   else {
     if (u.lead === 'cleo' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
     if (u.lead === 'therma' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
+    if (u.lead === 'phattra' && !b.isSymbol) c.move = b.move + CMD.phattraMove;   // No One's Vessel
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
   }
   cfgCache.set(k, c);
@@ -348,11 +353,18 @@ export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgO
 export const commanderOfTeam = (s, team) => (s.cmd && s.cmd[team]) || null;
 export const ultMeter = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? s.ult[team].meter : 0);
 export const ultUsed = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].used);
-export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && ultMeter(s, team) >= ultCharge(s.cmd[team]);
+export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && ultMeter(s, team) >= ultCharge(s.cmd[team]) && !cmdFrozen(s, team);
+// Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
+// next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
+export const isFrozen = (u) => !!(u && u.frozen);
+const cmdFrozen = (s, team) => { const c = s.units.find((u) => u.team === team && u.cmd); return !!(c && c.frozen); };
+export const ultCd = (s, team) => (s.ult && s.ult[team] && s.ult[team].cd) || 0;
+// Phattra's passive: this unit moved 2+ tiles this turn, so its attacks deal +15%.
+export const vesselBonus = (s, u) => u.lead === 'phattra' && !u.cmd && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
 // Fogfall: units of a fogged team can't be targeted or damaged by the other side.
 export const fogged = (s, u) => !!(s.fog && s.fog[u.team]);
 function gain(s, team, amount) {
-  if (!team || !amount || !commanderOfTeam(s, team) || ultUsed(s, team)) return;
+  if (!team || !amount || !commanderOfTeam(s, team) || ultUsed(s, team) || ultCooldown(s.cmd[team])) return;
   const g = s.ult[team]; g.meter = Math.min(ultCharge(s.cmd[team]), g.meter + amount);
 }
 // Damage of `damage` HP dealt by `byTeam` (null = terrain/burn) to unit d.
@@ -393,6 +405,7 @@ export function ultTargets(s, team) {
   const kind = COMMANDERS[id].ult.kind;
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
+  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
   return [];
 }
 // Fires the team's ULT. Returns an event or null (not ready, not its turn, bad target).
@@ -418,10 +431,16 @@ export function performUlt(s, team, target = {}) {
     u.alive = true; u.hp = Math.ceil(u.maxHp * CMD.resurrectFrac); u.x = spot.x; u.z = spot.z;
     u.status = { aegis: true }; delete u.burn; delete u.free; delete u.downed;
     ev.unitId = u.id; ev.at = spot; ev.hpAfter = u.hp;
+  } else if (ult.kind === 'enemy') {
+    const f = target && unitById(s, target.unitId);
+    if (!f || !ultTargets(s, team).some((t) => t.unitId === f.id)) return null;
+    f.frozen = { by: team };
+    ev.unitId = f.id; ev.at = { x: f.x, z: f.z };
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
-  s.ult[team].used = true; s.ult[team].meter = 0;
+  if (ultCooldown(id)) s.ult[team].cd = ultCooldown(id); else s.ult[team].used = true;
+  s.ult[team].meter = 0;
   syncDeaths(s);
   return ev;
 }
@@ -607,7 +626,7 @@ export const isRooted = (u) => !!(u.status && u.status.fortify);   // a charging
 export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
 export const attackedOut = (s, u) => !!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s) && !(u.free && u.free.attack);
 export function movableTiles(state, unit) {
-  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || movedOut(state, unit)) return [];
+  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || movedOut(state, unit)) return [];
   const r = reachable(state, unit);
   const out = [];
   const budget = unit.free && unit.free.move ? Infinity : state.ap;   // Last March: one free move
@@ -624,7 +643,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
-  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || attackedOut(state, unit)) return [];
+  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
@@ -683,19 +702,21 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const mult = elementalMultiplier(attacker.type, defender.type);
   raw *= mult;
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
+  const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
+  if (vessel) raw *= 1 + CMD.phattraDash;
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
   const basic = !o.counter && !o.ability;
   const prof = ac.unitClass === 'ranger' ? (ac.aim || { miss: 1, ...AIM_BONUS }) : null;
   const bonus = basic && prof && (o.aim === 'green' || o.aim === 'gold') ? prof[o.aim] : 0;
   const missMult = basic && prof && o.aim === 'miss' ? prof.miss : 1;      // only a real missed tap; no tap = base
-  const gf = basic ? guardFactor(defender.type, o.parry) : 1;
+  const gf = basic && !defender.frozen ? guardFactor(defender.type, o.parry) : 1;   // a frozen defender can't guard
   const fin = (v) => guarded(Math.max(1, Math.round(v * shield * missMult)) + bonus, gf);
   return {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1,
+    mult, pierce: pierce < 1, vessel: !!vessel,
     critChance: ac.crit
   };
 }
@@ -745,6 +766,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   else state.ap -= CONFIG.attackCost;
   const dc0 = cfgOf(defender);
   // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
+  if (defender.frozen && timing.parry) timing = { ...timing, parry: undefined };   // frozen: no parry
   if (dc0.parryType === 'timed' && timing.parry) {
     if (parriesLeft(defender) > 0) defender.parryUsed = (defender.parryUsed || 0) + 1;
     else timing = { ...timing, parry: 'miss' };
@@ -763,7 +785,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   if (!state.winner && defender.alive && attacker.alive) {
     const dc = cfgOf(defender);
     // v2.10: only monsters with a `counter` multiplier (the Iron Knight) counterattack.
-    if (dc.counter && !dc.isSymbol && dc.atk > 0 && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
+    if (dc.counter && !dc.isSymbol && dc.atk > 0 && !defender.frozen && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
   }
   syncDeaths(state);
   return events;
@@ -771,7 +793,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
 
 export function performMove(state, unit, x, z) {
   useBoard(state);
-  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || movedOut(state, unit)) return null;
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || unit.frozen || movedOut(state, unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   const freeMove = !!(unit.free && unit.free.move);
@@ -781,6 +803,12 @@ export function performMove(state, unit, x, z) {
   const from = { x: unit.x, z: unit.z };
   if (freeMove) unit.free.move = false; else state.ap -= cost;
   unit.x = x; unit.z = z; unit.movedAt = turnStamp(state);
+  // Tiles travelled this turn (Phattra's No One's Vessel counts them).
+  let n = 0, px = from.x, pz = from.z;
+  for (const st of path || []) { n += Math.max(Math.abs(st.x - px), Math.abs(st.z - pz)); px = st.x; pz = st.z; }
+  if (!path) n = Math.max(Math.abs(x - from.x), Math.abs(z - from.z));
+  const stamp = turnStamp(state);
+  unit.trek = { at: stamp, n: (unit.trek && unit.trek.at === stamp ? unit.trek.n : 0) + n };
   let heal = 0;
   const c = cfgOf(unit);
   if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
@@ -798,6 +826,13 @@ export function endTurn(state) {
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
   for (const u of state.units) delete u.free;
   if (state.fog) delete state.fog[next];
+  // Life-Break thaws when the freezer's turn comes round; a cooldown active ticks down.
+  for (const u of state.units) if (u.frozen && u.frozen.by === next) delete u.frozen;
+  const cdLead = commanderOfTeam(state, next), cdMax = cdLead ? ultCooldown(cdLead) : 0;
+  if (cdMax && state.ult[next].cd > 0) {
+    const g = state.ult[next]; g.cd--; g.meter = Math.round(ultCharge(cdLead) * (cdMax - g.cd) / cdMax);
+    if (!g.cd) events.push({ type: 'passive', id: 'lifeBreakReady', team: next });
+  }
   const lead = commanderOfTeam(state, next);
   if (lead === 'kael' && state.turnNumber % CMD.kaelEvery === 0) { state.ap += CMD.kaelBonusAp; events.push({ type: 'passive', id: 'uplink', team: next, ap: CMD.kaelBonusAp }); }
   if (lead === 'seraphina') {
@@ -824,7 +859,7 @@ export function endTurn(state) {
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
     delete u.status.fortify; delete u.status.aegis;
-    if (u.status.charge) {
+    if (u.status.charge && !u.frozen) {   // a frozen Solarion's Nova waits
       u.status.charge.turns--;
       if (u.status.charge.turns <= 0) { events.push(fireNova(state, u)); if (state.winner) { syncDeaths(state); return events; } }
     }
@@ -869,7 +904,7 @@ export function decideByHealth(state) {
 // Any action left for the active team? (Used to hint that the turn can be ended.)
 export function hasUsefulAction(state, team = state.turn) {
   if (state.winner || state.turn !== team) return false;
-  if (ultReady(state, team)) return true;   // an unused, charged ULT is always an option (0 AP)
+  if (ultReady(state, team) && !ultCooldown(state.cmd[team])) return true;   // an unused, charged ULT is always an option (0 AP)
   for (const u of livingUnits(state, team)) {
     if ((state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) && attackTargets(state, u).length) return true;
     if (movableTiles(state, u).length) return true;
@@ -906,6 +941,7 @@ export function abilityBlocked(state, u) {
   if (!ab) return 'none';
   if (state.winner || state.turn !== u.team || !u.alive) return 'turn';
   if (u.status && u.status.charge) return 'charging';
+  if (u.frozen) return 'frozen';
   if (u.abilityUsed === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
   return null;

@@ -180,7 +180,7 @@ export function initProfiles(ctx) {
     }
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
-    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova'].filter(Boolean);
+    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen'].filter(Boolean);
     const html = (portraitOf(u.type) ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + portraitOf(u.type) + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
       '<div style="margin-top:6px"><span class="pfChip2" style="background:' + col + '33;color:' + col + '">' + esc(String(c.element).toUpperCase()) + '</span>' +
@@ -207,9 +207,12 @@ export function initProfiles(ctx) {
     show((ph ? '<img class="pfBig" alt="' + esc(cm.name) + '" src="' + esc(ph.src) + '" style="margin-top:12px;border-color:' + cm.colors.primary + (ph.pixel ? ';image-rendering:pixelated' : '') + '">'
       : '<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
-      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT METER') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
-      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(cm.ult.name) + '</b> · 0 AP, once per match<br>' + esc(cm.ult.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : 'once per match') + '<br>' + esc(cm.ult.desc) + '</div>' +
+      (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
+      (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +
+      (u.frozen ? '<div class="pfBox">❄ Frozen by Life-Break: no ULT this turn.</div>' : '') +
       '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>', null, true);
   }
 

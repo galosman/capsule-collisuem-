@@ -131,6 +131,44 @@ export function buildCommanderBody(THREE, id, { mat, softTexture }) {
       for (const w of wings) w.rotation.y = w.userData.s * (0.35 + Math.sin(T * 1.8) * 0.18);
       halo.rotation.z = T * 0.6; halo.position.y = 1.62 + Math.sin(T * 1.5) * 0.02; g.material.opacity = 0.24 + 0.1 * Math.sin(T * 1.2);
     });
+  } else if (id === 'phattra') {
+    // West Side renegade in stolen Khemet gold: white robe, emerald sash, gold collar + bracers, dark braided
+    // hair, emerald earrings, a white cape with an emerald lining that sways. Icy-emerald glow (Life-Break).
+    auraColor = 0x46e0a0;
+    const white = mat(0xf1ece0, 0.6, 0.05), gold = mat(0xe2b84a, 0.25, 0.85, 0x6a4a08, 0.45), emerald = mat(0x1e8c62, 0.35, 0.3, 0x0a3a26, 0.4);
+    const skin = mat(0x9a6a44, 0.6), hair = mat(0x1a1210, 0.5, 0.2), gem = emis(0x46e0a0, 1.8);
+    cone(0.36, 0.9, white, 0, 0.58, 0, 10);                                                 // robe
+    capsule(0.17, 0.48, white, 0, 0.96, 0);
+    torus(0.185, 0.032, emerald, 0, 0.64, 0); torus(0.18, 0.026, gold, 0, 0.71, 0);          // emerald sash + gold belt
+    torus(0.37, 0.02, gold, 0, 0.16, 0);                                                    // hem
+    torus(0.17, 0.04, gold, 0, 1.15, 0); torus(0.13, 0.022, emerald, 0, 1.19, 0);           // broad collar
+    sphere(0.035, gem, 0, 1.1, 0.19);                                                       // collar gem
+    for (const s of [-1, 1]) {
+      const arm = capsule(0.06, 0.34, skin, s * 0.24, 0.9, 0.03); arm.rotation.z = s * 0.18;
+      torus(0.07, 0.025, gold, s * 0.27, 0.8, 0.03);                                        // bracer
+      sphere(0.07, gold, s * 0.21, 1.13, 0, 1.2, 0.6, 1);                                   // shoulder plate
+    }
+    sphere(0.13, skin, 0, 1.38, 0.03);
+    sphere(0.15, hair, 0, 1.44, -0.03, 1.05, 0.95, 1.05);                                   // short dark hair
+    sphere(0.1, hair, 0.03, 1.5, 0.07, 1.3, 0.45, 0.9).rotation.z = -0.25;                 // side-swept fringe
+    const braids = [];
+    for (const s of [-1, 1]) {
+      const b = capsule(0.025, 0.2, hair, s * 0.12, 1.26, 0.04); braids.push(b);
+      torus(0.03, 0.01, gold, s * 0.12, 1.2, 0.04);                                         // braid ring
+      cone(0.022, 0.08, gem, s * 0.145, 1.3, 0.05, 6).rotation.x = Math.PI;                 // emerald earring
+    }
+    box(0.04, 0.012, 0.01, mat(0x120c0a, 0.9), 0.055, 1.37, 0.155).rotation.z = -0.5;         // eye mark
+    const cape = new THREE.Group(); cape.position.set(0, 1.15, -0.1); body.add(cape);
+    const capeOut = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.0, 10, 1, true, Math.PI * 0.55, Math.PI * 0.9), cloth(0xf4f0e6));
+    capeOut.position.y = -0.48; capeOut.castShadow = true; cape.add(capeOut);
+    const capeIn = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.98, 10, 1, true, Math.PI * 0.55, Math.PI * 0.9), cloth(0x1e8c62));
+    capeIn.position.y = -0.48; cape.add(capeIn);
+    const g = glow(0x46e0a0, 0.9, 0.7, 0.22);
+    anims.push((T) => {
+      cape.rotation.x = 0.08 + Math.sin(T * 1.3) * 0.06; cape.rotation.z = Math.sin(T * 0.9) * 0.03;
+      braids.forEach((b, i) => { b.rotation.z = Math.sin(T * 2 + i * 2) * 0.12; });
+      g.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.2); gem.emissiveIntensity = 1.5 + 0.5 * Math.sin(T * 3);
+    });
   }
 
   // ULT-ready aura: a glowing ring and halo of light around the base, pulsing.

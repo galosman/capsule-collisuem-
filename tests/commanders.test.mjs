@@ -20,9 +20,9 @@ function arena(cmds, placed, teams = null) {
 const U = (s, id) => unitById(s, id);
 const fill = (s, team) => { s.ult[team].meter = ultCharge(s.cmd[team]); };
 
-test('five commanders, Cleo + Therma unlocked from the start; Kael leads alone (no Orin)', () => {
-  assert.deepEqual(COMMANDER_IDS, ['cleo', 'therma', 'kael', 'seraphina', 'orphan']);
-  assert.deepEqual(STARTER_COMMANDERS, ['cleo', 'therma']);
+test('six commanders, Cleo + Therma + Phattra unlocked from the start; Kael leads alone (no Orin)', () => {
+  assert.deepEqual(COMMANDER_IDS, ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan']);
+  assert.deepEqual(STARTER_COMMANDERS, ['cleo', 'therma', 'phattra']);
   assert.equal(COMMANDERS.kael.name, 'Kael');
   for (const id of COMMANDER_IDS) assert.ok(COMMANDERS[id].passive.desc && COMMANDERS[id].ult.desc && COMMANDERS[id].district);
 });

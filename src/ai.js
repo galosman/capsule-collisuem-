@@ -295,6 +295,22 @@ function ultOption(state, team) {
     }
     // Worth it on 2+ victims, a kill, or a late game; never wasted on a single scratch.
     if (best && (best.n >= 2 || best.sc >= 45 || (foes.length <= 2 && best.sc >= 30))) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { z: best.z } } };
+  } else if (id === 'phattra') {
+    // Life-Break at the start of a turn: freeze the foe that threatens most (a Knight we want to hit without
+    // its counter, a charging Nova, a big hitter in reach), or an enemy Commander whose ULT is ready.
+    if (!turnStart(state, team)) return null;
+    const ours = livingUnits(state, team);
+    let best = null;
+    for (const { unitId } of ultTargets(state, team)) {
+      const f = unitById(state, unitId), c = cfgOf(f);
+      let v = 0;
+      if (c.isSymbol) { const et = opposing(team); if (commanderOfTeam(state, et) && ultReady(state, et)) v = 34; }
+      else if (ours.some((u) => chebyshev(f, u) <= c.move + c.range + 1)) {
+        v = c.atk + (c.counter ? 12 : 0) + (c.parries ? 6 : 0) + (f.status && f.status.charge ? 40 : 0) + (f.hp < f.maxHp * 0.4 ? -6 : 0);
+      }
+      if (v > 0 && (!best || v > best.v)) best = { v, unitId };
+    }
+    if (best && best.v >= 20) return { score: 40 + best.v / 2, action: { type: 'ult', target: { unitId: best.unitId } } };
   } else if (id === 'seraphina') {
     const fallen = ultTargets(state, team).map((t) => unitById(state, t.unitId));
     if (fallen.length && turnStart(state, team)) {

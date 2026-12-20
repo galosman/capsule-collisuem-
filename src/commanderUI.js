@@ -1,6 +1,6 @@
 // Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
-import { COMMANDERS, COMMANDER_IDS, ultCharge } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,6 +19,7 @@ const CSS = `
 #ultPanel .fallen{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#ultPanel .fallen button{width:64px;padding:2px;border-radius:10px;font-size:9px}
 #ultPanel .fallen img{width:56px;height:56px;object-fit:contain;display:block}#ultPanel .fallen button.on{outline:3px solid #ffc23a;outline-offset:-2px}
 body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
+@media (max-height:520px) and (orientation:landscape){#ultPanel{left:auto;right:calc(8px + var(--sar,0px));top:58px;bottom:auto;width:300px;max-width:300px;margin:0;padding:10px 12px}#ultPanel p{display:none}}
 .cmOv{z-index:30}.cmList{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .cmCard{display:flex;gap:10px;text-align:left;padding:10px;border-radius:14px;border:1.5px solid #ffffff1c;background:#0c1a2e;align-items:flex-start;cursor:pointer}
 .cmCard.on{border-color:#ffc23a;box-shadow:0 0 0 2px #ffc23a55}.cmCard.lk{opacity:.55}
@@ -48,9 +49,15 @@ export function initCommanderUI(ctx) {
   const close = () => { open = false; pickRow = pickUnit = null; panel.classList.add('hidden'); ctx.onMode(null); };
   btn.addEventListener('click', () => {
     const s = ctx.status(); if (!s) return;
-    if (!s.ready) { try { sfx.error(); } catch (e) { /* */ } ctx.log(s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.'); return; }
+    if (!s.ready) {
+      try { sfx.error(); } catch (e) { /* */ }
+      const nm = COMMANDERS[s.cmd].ult.name;
+      ctx.log(s.frozen ? 'Your Commander is frozen — no ULT this turn.' : s.cd ? nm + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
+      return;
+    }
     if (open) { click(); close(); return; }
-    click(); open = true; pickRow = pickUnit = null; ctx.onMode(COMMANDERS[s.cmd].ult.kind === 'row' ? 'row' : null); paint();
+    const kind = COMMANDERS[s.cmd].ult.kind;
+    click(); open = true; pickRow = pickUnit = null; ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' ? 'unit' : null); paint();
   });
   function paint() {
     const s = ctx.status();
@@ -58,23 +65,30 @@ export function initCommanderUI(ctx) {
     const c = COMMANDERS[s.cmd], u = c.ult;
     let pick = '', ok = true;
     if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.'; ok = pickRow != null; }
+    if (u.kind === 'enemy') {
+      const f = pickUnit && ctx.unitName(pickUnit);
+      pick = f ? 'Target: ' + esc(f) + ' — frozen until your next turn.' : 'Tap a glowing enemy on the board to freeze it.';
+      ok = !!f;
+    }
     if (u.kind === 'fallen') {
       const list = ctx.fallen();
       pick = list.length ? '<div class="fallen">' + list.map((f) => '<button data-id="' + esc(f.id) + '" class="' + (pickUnit === f.id ? 'on' : '') + '"><img alt="" src="' + thumb(f.type, 'player', 128) + '">' + esc(f.name) + '</button>').join('') + '</div>' : 'No fallen monster can return yet.';
       ok = !!pickUnit;
     }
-    panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
+    panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + (ultCooldown(s.cmd) ? ' · ACTIVE · 0 AP · ' + ultCooldown(s.cmd) + '-TURN COOLDOWN' : ' · ULTIMATE · 0 AP') + '</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
       (pick ? '<div class="pick">' + pick + '</div>' : '') + '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
     panel.classList.remove('hidden');
     $('ultCancel').addEventListener('click', () => { click(); close(); });
     $('ultUse').addEventListener('click', () => {
-      const target = u.kind === 'row' ? { z: pickRow } : u.kind === 'fallen' ? { unitId: pickUnit } : {};
+      const target = u.kind === 'row' ? { z: pickRow } : u.kind === 'fallen' || u.kind === 'enemy' ? { unitId: pickUnit } : {};
       close(); ctx.use(target);
     });
     panel.querySelectorAll('.fallen button').forEach((b) => b.addEventListener('click', () => { click(); pickUnit = b.dataset.id; paint(); }));
   }
   // Called by main.js when the board is tapped while picking a row.
   const setRow = (z) => { if (!open) return; pickRow = z; click(); paint(); ctx.refresh(); };
+  // Called by main.js when an enemy is tapped while picking a Life-Break target.
+  const setUnit = (id) => { if (!open) return; pickUnit = id; click(); paint(); ctx.refresh(); };
 
   // Meter / visibility, called from refreshUI.
   function sync() {
@@ -85,8 +99,8 @@ export function initCommanderUI(ctx) {
     document.documentElement.style.setProperty('--ultB', 'calc(' + b + 'px + env(safe-area-inset-bottom, 0px))');
     btn.classList.remove('hidden');
     btn.style.setProperty('--m', s.used ? 0 : s.pct);
-    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used);
-    btn.querySelector('small').textContent = s.used ? 'USED' : s.ready ? 'READY' : s.pct + '%';
+    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used || s.frozen);
+    btn.querySelector('small').textContent = s.used ? 'USED' : s.frozen ? 'FROZEN' : s.ready ? 'READY' : s.cd ? 'CD ' + s.cd : s.pct + '%';
     if (open && (!s.ready || !s.canAct)) close();
   }
 
@@ -97,7 +111,7 @@ export function initCommanderUI(ctx) {
   const closeChooser = () => { ov.classList.add('hidden'); ctx.onChange(); };
   ov.querySelector('.pfX').addEventListener('click', () => { click(); closeChooser(); });
   ov.addEventListener('click', (e) => { if (e.target === ov) { click(); closeChooser(); } });
-  const speed = (id) => { const c = ultCharge(id); return c <= 60 ? 'fast' : c <= 110 ? 'medium' : c <= 150 ? 'slow' : 'very slow'; };
+  const speed = (id) => { if (ultCooldown(id)) return 'every ' + ultCooldown(id) + ' turns'; const c = ultCharge(id); return c <= 60 ? 'fast' : c <= 110 ? 'medium' : c <= 150 ? 'slow' : 'very slow'; };
   function openChooser() {
     let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.</div><div class="cmList">';
     for (const id of COMMANDER_IDS) {
@@ -105,9 +119,9 @@ export function initCommanderUI(ctx) {
       const stage = c.unlockAt;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
         '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
-        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + '</span>' +
+        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
-        '<span class="t"><em style="color:#ffd75a">ULT · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(charges ' + speed(id) + ')</i></span>' +
+        '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
         (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + ' to unlock</span>') + '</div></div>';
     }
     $('cmBody').innerHTML = html + '</div><div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
@@ -131,5 +145,5 @@ export function initCommanderUI(ctx) {
     $('cmSumName').textContent = c.name;
     $('cmSumSub').textContent = c.district + ' · ULT: ' + c.ult.name;
   }
-  return { sync, paint, setRow, paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), portrait, close };
+  return { sync, paint, setRow, setUnit, paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

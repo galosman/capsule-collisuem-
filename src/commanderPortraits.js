@@ -5,7 +5,8 @@ export const COMMANDER_PORTRAITS = {
   cleo: 'assets/avatars/cleo.webp',
   therma: 'assets/avatars/therma.webp',
   kael: 'assets/avatars/kael.webp',
-  seraphina: 'assets/avatars/seraphina.webp'
+  seraphina: 'assets/avatars/seraphina.webp',
+  phattra: 'assets/avatars/phattra.webp'
 };
 export const portraitEntry = (id) => {
   const p = COMMANDER_PORTRAITS[id];
