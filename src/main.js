@@ -18,7 +18,9 @@ import { portraitURL as rivalPortraitURL } from './rivalSprites.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
-import { sfx, unlock, setMuted, isMuted } from './audio.js';
+import { sfx, unlock, setMuted, isMuted, audioState } from './audio.js';
+import { initPolish } from './polish.js';
+import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
@@ -29,7 +31,7 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.32.1';
+const VERSION = '2.33.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -42,8 +44,9 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander' };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', danger: false, pathPreview: true, juice: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
+const oneTapMove = !!window.__e2eOneTapMove;   // older browser tests tap once to move (see tools/lib.mjs)
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
@@ -75,6 +78,26 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 $('scene').appendChild(renderer.domElement);
+// v2.33 iPhone Safari stability: switching apps / locking the phone can take the WebGL context away.
+// three.js stops drawing while it is lost and re-uploads geometry/textures once it is restored; we rebuild
+// the one GPU-only resource (the units' PMREM environment map) and, if the context never comes back, offer a reload.
+let glLost = false, glLostTimer = null, ui2 = null;
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); glLost = true;
+  if (ui2) ui2.glNote('restoring');
+  clearTimeout(glLostTimer);
+  glLostTimer = setTimeout(() => { if (glLost && document.visibilityState === 'visible' && ui2) ui2.glNote('stuck'); }, 4000);
+}, false);
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  glLost = false; clearTimeout(glLostTimer);
+  try { makeUnitEnv(curLook); for (const v of views.values()) polishUnit(v.root); } catch (err) { /* keep playing without reflections */ }
+  if (ui2) ui2.glNote(null);
+}, false);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !glLost) return;
+  clearTimeout(glLostTimer);
+  glLostTimer = setTimeout(() => { if (glLost && ui2) ui2.glNote('stuck'); }, 4000);
+});
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 300);
@@ -97,8 +120,9 @@ const fill = new THREE.PointLight(0x398cff, 30, 24); fill.position.set(4, 5, -5)
 const rim = new THREE.DirectionalLight(0x8fb0ff, 0.6); rim.position.set(8, 6, -9); scene.add(rim);
 // Small per-arena environment map, used only by unit materials (metal/gloss highlights). Board materials stay unlit by it.
 const pmrem = new THREE.PMREMGenerator(renderer);
-let unitEnv = null;
+let unitEnv = null, curLook = null;
 function makeUnitEnv(look) {
+  curLook = look;
   const sc = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 16, 8), cols = [];
   const top = new THREE.Color(look.hemi[0]), bot = new THREE.Color(look.hemi[1]), mid = new THREE.Color(look.key[0]);
   const pos = geo.attributes.position;
@@ -152,6 +176,16 @@ const mkRing = (inner, outer, color) => {
 };
 const selRing = mkRing(0.5, 0.6, 0xffe08a);
 const tgtRing = mkRing(0.52, 0.64, 0xff4d6a);
+// v2.33: a red "KO" tag floats over a target the picked attack will defeat.
+let koTarget = null;
+const koMark = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#e8213f'; g.shadowColor = '#ff2a4a'; g.shadowBlur = 12; g.beginPath(); g.roundRect ? g.roundRect(14, 10, 100, 44, 12) : g.rect(14, 10, 100, 44); g.fill();
+  g.shadowBlur = 0; g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = '900 32px system-ui,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KO', 64, 33);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
+  sp.scale.set(0.9, 0.45, 1); sp.renderOrder = 21; sp.visible = false; scene.add(sp); return sp;
+})();
 // soft additive glow disc under the active unit (follows the selection ring)
 const selGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softTexture(), color: 0xffe08a, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
 selGlow.rotation.x = -Math.PI / 2; selGlow.visible = false; selGlow.renderOrder = 4; scene.add(selGlow);
@@ -182,7 +216,7 @@ function tileTexture() {
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
-const OV_COLOR = { move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
+const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
 let tileTex = null;
 function buildOverlays() {
   overlayGroup.clear(); overlays = new Map();
@@ -559,6 +593,15 @@ function refreshUI() {
       }
     }
   }
+  // v2.33 move path preview: the picked tile glows and a dotted route is drawn; tap it again to go.
+  if (pendMove && !(act && s && s.alive && s.id === pendMove.id && moveMap.has(key(pendMove.x, pendMove.z)) && !aim && !ultMode)) pendMove = null;
+  if (pendMove) for (const t of tilesOf(s, pendMove.x, pendMove.z)) map.set(key(t.x, t.z), 'movePick');
+  drawPath(pendMove && s);
+  // v2.33 danger zone (settings): every tile an enemy can hit next turn, faint red under everything else.
+  if (settings.danger && started && !state.winner && state.turn === 'player') for (const k of dangerTiles()) if (!map.has(k)) map.set(k, 'danger');
+  // AP spend tone (only real spending on your own turn, not undo)
+  if (started && state.turn === 'player' && apSeen.t === state.turnNumber && apSeen.turn === 'player' && state.ap < apSeen.n) sfx.ap(apSeen.n - state.ap);
+  apSeen = { t: state.turnNumber, turn: state.turn, n: state.ap };
   setOverlays(map);
   updateCard();
   if (cu) cu.sync();
@@ -578,8 +621,9 @@ function refreshUI() {
   if (act && s && t && t.alive && canAttack(state, s, t)) {
     const p = previewDamage(state, s, t), tc = cfgOf(t);
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
-    if (p.normal >= t.hp) txt = '<b style="color:#ff6b81">LETHAL</b> · ' + txt;
-    if (p.mult > 1) txt += ' · <span class="adv">SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">RESISTED ×' + p.mult + '</span>';
+    koTarget = p.normal >= t.hp ? t.id : null;
+    if (p.normal >= t.hp) txt = '<span class="kob">KO</span> ' + txt; else if (p.crit >= t.hp) txt = '<span class="kob maybe">KO ON CRIT</span> ' + txt;
+    if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
     if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
@@ -593,6 +637,7 @@ function refreshUI() {
   } else if (act && aim && s) {
     prev.innerHTML = abilityPreview(s); prev.classList.remove('hidden'); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
+  if (!target) koTarget = null;
   const btnX = $('btnAbility'), ab = act && s && s.alive && s.team === 'player' ? abilityOf(s) : null;
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
@@ -624,6 +669,7 @@ function refreshUI() {
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
   else if (ultMode === 'mself') h = 'Press USE in the ULT panel to unleash it';
+  else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose a row for Sands of the Dead';
   else if (ultMode === 'unit') h = cu && cu.unit() ? 'Press USE LIFE-BREAK to freeze ' + nm(U(cu.unit())) : 'Tap a gold enemy to freeze it with Life-Break';
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
@@ -639,11 +685,54 @@ function refreshUI() {
   layout();
 }
 
+/* ------------------------------ v2.33 danger zone + move path ------------------------------ */
+let pendMove = null, apSeen = { t: -1, turn: '', n: 0 }, dangerCache = { sig: '', set: new Set() };
+function dangerTiles() {
+  const sig = state.turnNumber + '|' + SIZE + '|' + state.units.map((u) => (u.alive ? u.id + ':' + u.x + ',' + u.z + (u.status && u.status.stun ? 's' : '') + (u.frozen ? 'f' : '') : '')).join(';');
+  if (sig === dangerCache.sig) return dangerCache.set;
+  const set = new Set(), budget = apMaxOf(state, 'enemy') - CONFIG.attackCost;
+  for (const e of livingUnits(state, 'enemy')) {
+    const c = cfgOf(e);
+    if (isProp(e) || !(c.atk > 0) || isFrozen(e) || (e.status && e.status.stun)) continue;
+    const r = reachable(state, e);
+    for (const [k, cost] of r.dist) {
+      if (cost > budget && cost > 0) continue;
+      const [x, z] = k.split(',').map(Number);
+      for (const t of tilesOf(e, x, z)) for (let ax = Math.max(0, t.x - c.range); ax <= Math.min(SIZE - 1, t.x + c.range); ax++) for (let az = Math.max(0, t.z - c.range); az <= Math.min(SIZE - 1, t.z + c.range); az++) set.add(key(ax, az));
+    }
+  }
+  dangerCache = { sig, set };
+  return set;
+}
+const pathGroup = new THREE.Group(); scene.add(pathGroup);
+const pathDotGeo = new THREE.CircleGeometry(0.1, 12); pathDotGeo.rotateX(-Math.PI / 2);
+const pathMat = new THREE.MeshBasicMaterial({ color: 0x29e8ff, transparent: true, opacity: 0.95, depthWrite: false });
+const pathDots = [];
+function drawPath(s) {
+  let n = 0;
+  if (pendMove && s) {
+    const r = reachable(state, s), path = r.paths.get(key(pendMove.x, pendMove.z)) || [];
+    let prev = posAt(s.type, s.x, s.z);
+    for (const st of path) {
+      const to = posAt(s.type, st.x, st.z), len = prev.distanceTo(to), k = Math.max(1, Math.round(len / 0.3)), arc = st.hop ? 0.8 : st.fly ? 0.35 : 0;
+      for (let i = 1; i <= k; i++) {
+        const f = i / k;
+        let d = pathDots[n]; if (!d) { d = new THREE.Mesh(pathDotGeo, pathMat); d.renderOrder = 6; pathGroup.add(d); pathDots.push(d); }
+        d.position.lerpVectors(prev, to, f); d.position.y += 0.13 + Math.sin(f * Math.PI) * arc; d.visible = true; d.userData.i = n;
+        d.scale.setScalar(i === k && st === path[path.length - 1] ? 2.2 : 1); n++;
+      }
+      prev = to;
+    }
+  }
+  for (let i = n; i < pathDots.length; i++) pathDots[i].visible = false;
+  pathGroup.userData.n = n;
+}
+
 /* ------------------------------ selection ------------------------------ */
 let lockId = null;   // a piece the d-pad locked the camera on (enemies: no selection, the camera still follows it)
-function select(id) { lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
+function select(id) { pendMove = null; lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
 function inspectEnemy(id) { lockId = null; sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
-function deselect() { lockId = null; if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
+function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
 
 /* ------------------------------ abilities (player side) ------------------------------ */
 // What the picked target will do, for the preview pill above the dock.
@@ -738,8 +827,13 @@ async function playMonsterUlt(ev) {
   sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
   await tween(240, (k) => { if (v) v.body.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI)); });
   if (v) v.body.scale.set(1, 1, 1);
-  banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + ' · MONSTER ULT · ' + m.turns + ' TURNS');
-  await sleep(600);
+  if (settings.juice && ui2 && !fx.reduced) {   // v2.33: same cut-in as commander ULTs, with the monster's portrait
+    sfx.ultDrop();
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: portraitOf(u.type) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' });
+  } else {
+    banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + ' · MONSTER ULT · ' + m.turns + ' TURNS');
+    await sleep(600);
+  }
   if (ev.zone) {
     syncZones();
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
@@ -800,14 +894,25 @@ function syncMultFx(v, T) {
   if (fr && !v.frzFx) { v.frzFx = fxSprite(MONSTER_ULTS.shadowFiend.color, 1.5, 1.8, 0.75); v.root.add(v.frzFx); }
   if (v.frzFx) { v.frzFx.visible = fr; if (fr) v.frzFx.material.opacity = 0.4 + 0.25 * Math.abs(Math.sin(T * 4.5 + v.phase)); }
 }
+function leaderPortrait(L, team) {
+  if (L.rival) return { src: rivalPortraitURL(L.rival.id), pixel: true };
+  const e = portraitEntry(L.cmd); if (e) return e;
+  return { src: monsterThumb('symbol', team, 128, L.cmd), pixel: false };
+}
 async function playUlt(ev) {
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
   const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
   if (sv) { sv.flashT = 0.5; focusGoal.set(sp.x * 0.5, 0, sp.z * 0.5); }
+  const cut = settings.juice && ui2 && !fx.reduced;
+  if (cut) {   // v2.33: anime cut-in first, then the board effect
+    sfx.ultDrop();
+    const pic = leaderPortrait(L, ev.team);
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName });
+  }
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
-  banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
-  await sleep(700);
+  if (!cut) banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
+  await sleep(cut ? 380 : 700);
   if (ev.id === 'sands') {
     const [c1, c2] = F.row || [0xff7a1a, 0xffc04a];
     for (let x = 0; x < SIZE; x++) { const p = world(x, ev.z); fx.burst(up(p, 0.2), x % 2 ? c1 : c2, { count: 14, speed: 2.4, size: 0.24, life: 0.8 }); fx.ring(p, c1, { max: 1.1, life: 0.5 }); if (x % 3 === 2) await sleep(40); }
@@ -907,23 +1012,23 @@ async function animateMove(ev) {
         await faceTo(v, from, to, 80); sfx.windup();
         await tween(90, (k) => v.body.scale.set(1 + 0.1 * k, 1 - 0.18 * k, 1 + 0.1 * k));
         await tween(300, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.95; v.body.scale.set(1, 1 + 0.08 * Math.sin(k * Math.PI), 1); });
-        v.body.scale.set(1, 1, 1); sfx.move(); fx.ring(to, color, { max: 1.3, life: 0.35 }); fx.burst(up(to, 0.08), 0xcfe3ff, { count: 8, speed: 1, size: 0.15, life: 0.4, gravity: 0.5 });
+        v.body.scale.set(1, 1, 1); sfx.step(); fx.ring(to, color, { max: 1.3, life: 0.35 }); fx.burst(up(to, 0.08), 0xcfe3ff, { count: 8, speed: 1, size: 0.15, life: 0.4, gravity: 0.5 });
       } else if (step.slide) {   // Ice: a frictionless glide
-        sfx.move();
+        sfx.swoosh();
         await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); });
         fx.burst(up(to, 0.06), 0xdff4ff, { count: 10, speed: 1.2, size: 0.14, life: 0.45, gravity: 0.3 });
         fx.text('SLIDE', up(to, 0.2), { color: '#bfe8ff', size: 0.5, life: 0.6 });
       } else if (step.fly) {   // Flying: a glide that clears water, trees and low walls
-        faceTo(v, from, to, 60); sfx.move();
+        faceTo(v, from, to, 60); sfx.swoosh();
         const i = ev.path.indexOf(step), h0 = i === 0 ? 0 : 0.6, h1 = i === ev.path.length - 1 ? 0 : 0.6;
         if (i === 0) fx.burst(up(from, 0.08), color, { count: 8, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.3 });
         await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += h0 + (h1 - h0) * k + Math.sin(k * Math.PI) * 0.12; });
       } else if (step.stride) {   // Stride: a quick dash
-        faceTo(v, from, to, 60); sfx.move();
+        faceTo(v, from, to, 60); sfx.swoosh();
         await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
         fx.burst(up(to, 0.08), color, { count: 5, speed: 0.8, size: 0.14, life: 0.35, gravity: 0.3 });
       } else {
-        faceTo(v, from, to, 100); sfx.move();
+        faceTo(v, from, to, 100); sfx.step();
         await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
         fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
       }
@@ -935,6 +1040,21 @@ async function animateMove(ev) {
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
 }
 
+// v2.33 hit feel: the struck piece flashes pure white for a few frames (its meshes swap to one shared
+// unlit white material, so units that share materials don't all flash), and crits/KOs get a short hit-stop.
+const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function flashUnit(v, ms = 90) {
+  if (!v || !v.body) return;
+  if (!v.flashing) {
+    v.flashing = [];
+    v.body.traverse((o) => { const m = o.material; if (o.isMesh && m && !Array.isArray(m) && !m.transparent && m.colorWrite !== false) { v.flashing.push([o, m]); o.material = FLASH_MAT; } });
+  }
+  clearTimeout(v.flashTimer);
+  v.flashTimer = setTimeout(() => { for (const [o, m] of v.flashing || []) o.material = m; v.flashing = null; }, ms);
+}
+let freezeUntil = 0;
+async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms; await sleep(ms); }
+const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
 function setFrac(v, frac) { if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
@@ -988,8 +1108,9 @@ async function playAttack(ev) {
     fx.burst(mid, color, { count: ev.crit ? 42 : 24, speed: ev.crit ? 3.8 : 2.7, size: ev.crit ? 0.3 : 0.22 });
     fx.burst(mid, 0xffffff, { count: 8, speed: 1.8, size: 0.14, life: 0.4 });
     fx.ring(pd, color, { max: ev.crit ? 2.7 : 1.9 }); fx.flash(mid, 0xffffff, { size: ev.crit ? 3.2 : 2.1 });
-    fx.kick(ev.crit ? 0.3 : 0.12);
-    fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, pd, { color: ev.crit ? '#ffd75a' : '#ffffff', size: ev.crit ? 1.3 : 1.0 });
+    fx.kick(ev.crit ? 0.3 : 0.12); flashUnit(D);
+    if (!ev.ranged) fx.slash(mid, color, { size: ev.crit ? 2.2 : 1.7 });
+    fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
     if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
     else if (ev.mult < 1) fx.text('RESISTED', up(pd, -0.55), { color: '#9db8d8', size: 0.62, life: 1.1 });
     setFrac(D, ev.hpAfter / U(ev.defenderId).maxHp); D.dirty = true;
@@ -1000,10 +1121,13 @@ async function playAttack(ev) {
     await tween(90, (k) => A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k));
     await fx.projectile(up(pa, 0.9), up(pd, 0.85), color, 330);
     impact();
+    if (ev.crit || ev.killed || ev.aim === 'gold') await hitStop(ev.killed ? 60 : 50);
   } else {
     const end = pa.clone().lerp(pd, 0.55);
-    await tween(120, (k) => { A.root.position.lerpVectors(pa, end, ease.out(k)); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k); });
+    let trails = 0;
+    await tween(120, (k) => { A.root.position.lerpVectors(pa, end, ease.out(k)); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k); if (k > trails * 0.3 && trails < 4) { trails++; fx.streak(up(A.root.position, 0.6), color, { size: 0.7 }); } });
     impact();
+    if (ev.crit || ev.killed) await hitStop(ev.killed ? 60 : 50);
     tween(170, (k) => A.root.position.lerpVectors(end, pa, ease.out(k)));
   }
   A.body.scale.set(1, 1, 1);
@@ -1026,10 +1150,11 @@ async function abilityHitFx(h, color, big = false) {
   const p = posAt(U(h.unitId).type, h.at.x, h.at.z), mid = up(p, 0.8);
   sfx[big ? 'crit' : 'hit']();
   fx.burst(mid, color, { count: big ? 40 : 24, speed: big ? 3.6 : 2.6, size: big ? 0.3 : 0.22 }); fx.ring(p, color, { max: big ? 2.6 : 1.9 });
-  fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14);
-  fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big ? 1.3 : 1.0 });
+  fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14); flashUnit(v);
+  fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big || h.killed ? 1.3 : 1.0 });
   if (h.shielded) fx.text('SHIELDED', up(p, -0.55), { color: '#ffd36b', size: 0.62, life: 1.1 });
   setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true;
+  if (h.killed) await hitStop(60);
 }
 async function finishHits(hits, color) {
   await sleep(260);
@@ -1563,7 +1688,10 @@ function onTap(cx, cy) {
     // A Colossus lands so that it covers the tapped tile: anchor there if possible, else one tile to the left.
     let m = moveMap.get(key(hit.x, hit.z));
     if (!m && isGiant(s)) for (const t of tilesOf(s, 0, 0)) { m = moveMap.get(key(hit.x - t.x, hit.z - t.z)); if (m) break; }
-    if (m) { playerMove(s, m.x, m.z); return; }
+    if (m) {
+      if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: m.cost }; sfx.tick(); refreshUI(); return; }
+      pendMove = null; playerMove(s, m.x, m.z); return;
+    }
     // shoulder view: a tap that went through the followed unit onto its own tile keeps it selected
     if (camLast === 'pov' && covers(s, hit.x, hit.z)) return;
   }
@@ -1627,6 +1755,7 @@ $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
+ui2 = initPolish({ settings, saveSettings, sfx, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
@@ -2016,8 +2145,9 @@ const clock = new THREE.Clock(); let T = 0;
 const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
-  const raw = clock.getDelta(), dt = Math.min(0.05, raw); T += dt;
+  const raw = clock.getDelta(), frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
+  if (glLost) return;
   for (const v of views.values()) if (v.status) {
     if (v.status.charge) { const k = 0.5 + 0.5 * Math.sin(T * 6); v.status.charge.scale.setScalar(0.9 + 0.35 * k); v.status.charge.rotation.z += dt * 3; }
     if (v.status.aegis) v.status.aegis.rotation.y += dt * 0.8;
@@ -2056,13 +2186,15 @@ function frame() {
   const pulse = 0.5 + 0.5 * Math.sin(T * 5);
   for (const m of overlays.values()) if (m.visible) {
     const md = m.userData.mode;
-    m.material.opacity = md === 'charge' ? 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(T * 8)) : md === 'abilityPick' ? 0.8 + pulse * 0.2 : 0.42 + pulse * 0.28;
+    m.material.opacity = md === 'charge' ? 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(T * 8)) : md === 'abilityPick' || md === 'movePick' ? 0.8 + pulse * 0.2 : md === 'danger' ? 0.48 + pulse * 0.06 : 0.42 + pulse * 0.28;
   }
+  pathMat.opacity = 0.75 + 0.25 * pulse;
   const follow = (ring, id, y) => {
     const v = id && views.get(id), u = id && U(id);
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
+  { const kv = koTarget && koTarget === target && views.get(koTarget); koMark.visible = !!(kv && kv.root.visible); if (koMark.visible) { koMark.position.copy(kv.root.position); koMark.position.y += (kv.giant ? 2.9 : kv.cmd ? 3.6 : 2.45) + Math.sin(T * 4) * 0.06; } }
   selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
   if (!updateCam(dt)) {
     controls.target.lerp(focusGoal, 1 - Math.exp(-dt * 2.2));
@@ -2116,7 +2248,10 @@ window.__capsule = {
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   quit: () => quitFight(),
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
-  overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode])
+  overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
+  // v2.33 polish hooks
+  polish: () => ({ pend: pendMove, dots: pathGroup.userData.n || 0, ko: koMark.visible, koTarget, freezeUntil, glLost, flashing: [...views.values()].filter((v) => v.flashing).length, audio: audioState() }),
+  renderer: () => renderer
 };
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.

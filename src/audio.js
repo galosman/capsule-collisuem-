@@ -7,13 +7,26 @@ export function setMuted(m) { muted = !!m; }
 export function isMuted() { return muted; }
 
 // Must be called from a user gesture (iOS requirement).
+// iPhone Safari: the context starts 'suspended' and can become 'interrupted' (calls, app switch, lock screen),
+// so every tap re-resumes it, and the first tap also plays a 1-sample silent buffer (older iOS needs a real
+// sound started inside a gesture before Web Audio is audible).
+let primed = false;
 export function unlock() {
   try {
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) ctx = new C(); }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    if (ctx) attachMusic(ctx);
+    if (!ctx) return;
+    if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {});
+    if (!primed) { primed = true; const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); }
+    attachMusic(ctx);
   } catch (e) { /* audio is optional */ }
 }
+// Coming back to the tab: try to resume straight away (works where the browser allows it; else the next tap does).
+if (typeof document !== 'undefined') {
+  const back = () => { if (ctx && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('pageshow', back);
+}
+export const audioState = () => (ctx ? ctx.state : 'none');
 
 function tone(freq, dur, { type = 'sine', vol = 0.12, slide = 0, delay = 0 } = {}) {
   if (!ctx || muted) return;
@@ -38,8 +51,8 @@ export const sfx = {
   deselect: () => tone(440, 0.09, { type: 'triangle', vol: 0.06, slide: -120 }),
   move: () => { tone(300, 0.07, { type: 'square', vol: 0.04 }); tone(360, 0.07, { type: 'square', vol: 0.04, delay: 0.07 }); },
   windup: () => tone(220, 0.16, { type: 'sawtooth', vol: 0.05, slide: 260 }),
-  hit: () => { noise(0.18, { vol: 0.22, freq: 1800 }); tone(150, 0.16, { type: 'square', vol: 0.12, slide: -90 }); },
-  crit: () => { noise(0.3, { vol: 0.3, freq: 2600 }); tone(110, 0.3, { type: 'sawtooth', vol: 0.16, slide: -60 }); tone(880, 0.22, { type: 'triangle', vol: 0.1, delay: 0.04 }); },
+  hit: () => { noise(0.18, { vol: 0.22, freq: 1800 }); tone(150, 0.16, { type: 'square', vol: 0.12, slide: -90 }); tone(90, 0.2, { vol: 0.22, slide: -50 }); },
+  crit: () => { noise(0.3, { vol: 0.3, freq: 2600 }); tone(110, 0.3, { type: 'sawtooth', vol: 0.16, slide: -60 }); tone(75, 0.32, { vol: 0.26, slide: -40 }); tone(1568, 0.5, { vol: 0.07, delay: 0.06 }); tone(2093, 0.6, { vol: 0.06, delay: 0.1 }); },
   shoot: () => tone(520, 0.3, { type: 'sine', vol: 0.09, slide: 380 }),
   death: () => { noise(0.5, { vol: 0.25, freq: 900 }); tone(200, 0.55, { type: 'sawtooth', vol: 0.12, slide: -150 }); },
   heal: () => { tone(520, 0.12, { vol: 0.08 }); tone(780, 0.18, { vol: 0.08, delay: 0.1 }); },
@@ -49,6 +62,12 @@ export const sfx = {
   block: () => { tone(1400, 0.09, { type: 'square', vol: 0.06 }); tone(2100, 0.14, { type: 'triangle', vol: 0.06, delay: 0.01 }); noise(0.08, { vol: 0.12, freq: 4000 }); },
   parry: () => { tone(1250, 0.35, { type: 'triangle', vol: 0.12 }); tone(1870, 0.45, { type: 'triangle', vol: 0.09, delay: 0.015 }); tone(2500, 0.3, { type: 'sine', vol: 0.06, delay: 0.03 }); noise(0.1, { vol: 0.18, freq: 6000 }); },
   bright: () => { tone(1320, 0.2, { type: 'triangle', vol: 0.1 }); tone(1760, 0.26, { type: 'triangle', vol: 0.09, delay: 0.06 }); },
+  // v2.33 polish: tile ticks, footsteps, swooshes, AP spend, ULT bass drop.
+  tick: () => tone(1800, 0.03, { type: 'square', vol: 0.025 }),
+  step: () => { noise(0.05, { vol: 0.07, freq: 500 }); tone(120, 0.05, { vol: 0.05, slide: -30 }); },
+  swoosh: () => { noise(0.16, { vol: 0.08, freq: 2400 }); tone(500, 0.14, { vol: 0.025, slide: 600 }); },
+  ap: (n = 1) => { for (let i = 0; i < Math.min(n, 6); i++) tone(880 - i * 70, 0.05, { type: 'triangle', vol: 0.045, delay: i * 0.045 }); },
+  ultDrop: () => { tone(180, 1.0, { vol: 0.3, slide: -140 }); tone(90, 1.1, { type: 'sawtooth', vol: 0.08, slide: -55, delay: 0.05 }); noise(0.6, { vol: 0.12, freq: 900 }); tone(1320, 0.18, { type: 'triangle', vol: 0.06 }); },
   error: () => tone(160, 0.14, { type: 'square', vol: 0.06 }),
   undo: () => tone(500, 0.12, { type: 'triangle', vol: 0.07, slide: -200 }),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, { type: 'triangle', vol: 0.11, delay: i * 0.14 })),

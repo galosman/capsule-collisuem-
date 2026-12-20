@@ -91,8 +91,10 @@ export class Fx {
     this.add({
       update: (dt) => {
         age += dt; const k = Math.min(1, age / life);
-        sp.position.y = y0 + ease.out(k) * rise;
-        sp.scale.setScalar(1); sp.scale.set(1.9 * size * (k < 0.15 ? 0.6 + k * 2.7 : 1), 0.475 * size * (k < 0.15 ? 0.6 + k * 2.7 : 1), 1);
+        sp.position.y = y0 + ease.out(k) * rise + (k < 0.2 ? Math.sin(k / 0.2 * Math.PI) * 0.18 : 0);
+        // pop: shoots up to ~125% in the first 10%, settles back to 100% by 25%
+        const pop = k < 0.1 ? 0.45 + (k / 0.1) * 0.8 : k < 0.25 ? 1.25 - ((k - 0.1) / 0.15) * 0.25 : 1;
+        sp.scale.set(1.9 * size * pop, 0.475 * size * pop, 1);
         m.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3; return k < 1;
       },
       dispose: () => { this.group.remove(sp); tex.dispose(); m.dispose(); }
@@ -115,6 +117,29 @@ export class Fx {
     });
   }
 
+  // Melee slash: a bright crescent swipe (camera-facing, so it reads in every camera mode).
+  slash(pos, color, { size = 1.7, life = 0.24, angle = null } = {}) {
+    const m = new THREE.SpriteMaterial({ map: slashTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+    m.rotation = angle === null ? (Math.random() < 0.5 ? -0.7 : 2.4) + (Math.random() - 0.5) * 0.5 : angle;
+    const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.renderOrder = 10; this.group.add(sp);
+    const r0 = m.rotation; let age = 0;
+    this.add({
+      update: (dt) => { age += dt; const k = Math.min(1, age / life); sp.scale.setScalar(size * (0.55 + ease.out(k) * 0.6)); m.rotation = r0 + k * 0.5; m.opacity = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7; return k < 1; },
+      dispose: () => { this.group.remove(sp); m.dispose(); }
+    });
+  }
+
+  // Short-lived afterimage dot (lunge trails). Shares the soft texture, one sprite each.
+  streak(pos, color, { size = 0.5, life = 0.22 } = {}) {
+    const m = new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.scale.setScalar(size); this.group.add(sp);
+    let age = 0;
+    this.add({
+      update: (dt) => { age += dt; const k = Math.min(1, age / life); m.opacity = 0.8 * (1 - k); sp.scale.setScalar(size * (1 - 0.5 * k)); return k < 1; },
+      dispose: () => { this.group.remove(sp); m.dispose(); }
+    });
+  }
+
   kick(amount) { if (!this.reduced) this.shake = Math.max(this.shake, amount); }
 
   update(dt) {
@@ -123,4 +148,22 @@ export class Fx {
     }
     this.shake = Math.max(0, this.shake - dt * 2.4);
   }
+}
+
+// Crescent slash texture, drawn once.
+let slashTex = null;
+function slashTexture() {
+  if (slashTex) return slashTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.translate(64, 64);
+  for (let i = 0; i < 3; i++) {   // soft glow, body, hot core
+    g.beginPath(); g.arc(0, 0, 44, -2.3, 0.75, false); g.arc(-10, 9, 36, 0.75, -2.3, true); g.closePath();
+    g.shadowColor = '#fff'; g.shadowBlur = [18, 8, 0][i];
+    g.fillStyle = ['rgba(255,255,255,.35)', 'rgba(255,255,255,.75)', '#ffffff'][i];
+    if (i === 2) g.scale(0.97, 0.97);
+    g.fill();
+  }
+  slashTex = new THREE.CanvasTexture(c);
+  return slashTex;
 }
