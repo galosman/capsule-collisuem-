@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CONFIG, createState, unitById, cfgOf, performAttack, performMove, movableTiles, attackTargets, endTurn, canAttack,
-  ultReady, ultMeter, ultTargets, performUlt, reviveSpot, symbolOf, sandsVictims, abilityTargets, hasUsefulAction
+  ultReady, ultMeter, ultTargets, performUlt, reviveSpot, symbolOf, sandsVictims, abilityTargets, hasUsefulAction, previewDamage
 } from '../src/rules.js';
 import { COMMANDERS, COMMANDER_IDS, CMD, STARTER_COMMANDERS, ultCharge } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
@@ -45,8 +45,17 @@ test('the commander replaces the Symbol: same HP, its name, and it is the win co
   assert.equal(performMove(s, p, p.x + 1, p.z), null);
 });
 
-test('Cleo: Fire monsters +10% ATK, others unchanged', () => {
-  const s = createState({ commanders: { player: 'cleo' } });
+test('Cleo: +1 move on her first turn only, +10% damage (humans +15%); the old Solar Dynasty kit (rivals) keeps Fire +10% ATK', () => {
+  const h = createState({ commanders: { player: 'cleo' }, teams: { player: ['horusBlade', 'veiledSpy', 'flameDragon', 'ironKnight', 'seaSerpent'] } });
+  assert.equal(cfgOf(U(h, 'player-horusBlade')).move, CONFIG.monsters.horusBlade.move + 1);
+  assert.equal(cfgOf(U(h, 'player-flameDragon')).move, CONFIG.monsters.flameDragon.move + 1);
+  assert.equal(cfgOf(U(h, 'player-flameDragon')).atk, CONFIG.monsters.flameDragon.atk);
+  const dragon = U(h, 'player-flameDragon'), foe = U(h, 'enemy-ironKnight');
+  const plain = createState({ teams: { player: ['horusBlade', 'veiledSpy', 'flameDragon', 'ironKnight', 'seaSerpent'] } });
+  assert.ok(previewDamage(h, dragon, foe).normal > previewDamage(plain, U(plain, 'player-flameDragon'), U(plain, 'enemy-ironKnight')).normal);
+  endTurn(h); endTurn(h);
+  assert.equal(cfgOf(U(h, 'player-horusBlade')).move, CONFIG.monsters.horusBlade.move, 'rush ends after the first turn');
+  const s = createState({ commanders: { player: 'solar' } });
   assert.equal(cfgOf(U(s, 'player-flameDragon')).atk, Math.round(CONFIG.monsters.flameDragon.atk * 1.1));
   assert.equal(cfgOf(U(s, 'player-ironKnight')).atk, CONFIG.monsters.ironKnight.atk);
   assert.equal(cfgOf(U(s, 'enemy-flameDragon')).atk, CONFIG.monsters.flameDragon.atk);
@@ -133,7 +142,7 @@ test('Last March: one free move and one free attack per monster, gone after the 
 });
 
 test('Sands of the Dead: row damage now + burn for 2 of their turns, Commander included', () => {
-  const s = arena({ player: 'cleo' }, { 'enemy-flameDragon': [2, 4], 'enemy-ironKnight': [6, 4], 'enemy-seaSerpent': [6, 3] });
+  const s = arena({ player: 'solar' }, { 'enemy-flameDragon': [2, 4], 'enemy-ironKnight': [6, 4], 'enemy-seaSerpent': [6, 3] });
   fill(s, 'player');
   const a = U(s, 'enemy-flameDragon'), b = U(s, 'enemy-ironKnight'), c = U(s, 'enemy-seaSerpent');
   assert.equal(sandsVictims(s, 'player', 4).length, 2);

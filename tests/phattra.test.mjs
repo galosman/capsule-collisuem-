@@ -29,7 +29,7 @@ test('Phattra data: starter, Life-Break is a 3-turn cooldown active', () => {
 });
 
 test('No One\'s Vessel: every monster +1 move, enemy and Commander unchanged', () => {
-  const s = createState({ commanders: { player: 'phattra', enemy: 'cleo' } });
+  const s = createState({ commanders: { player: 'phattra', enemy: 'kael' } });
   for (const u of s.units) {
     const base = CONFIG.monsters[u.type];
     if (u.team === 'player' && !base.isSymbol) assert.equal(cfgOf(u).move, base.move + CMD.phattraMove, u.type);

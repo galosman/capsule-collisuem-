@@ -41,7 +41,7 @@ export const STAGES = [
     map: mirror(['..F.F...', '.FF.F...', 'FF.FF.F.', '.FFF.FF.']), ai: 'hard',
     style: { forestGolem: { aggression: 0.35, forest: 5, healForest: 14, danger: 0.6, atk: 1.2 }, flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, seaSerpent: { aggression: 1.1 } },
     enemyAP: 7, symbolHp: 1,
-    cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
+    cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
     reward: { boost: { uncommon: 2, rare: 3 }, bonusLevelChance: 0.45, guaranteeUncommon: true }
   },
   {

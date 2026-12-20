@@ -62,20 +62,20 @@ ok(await ev(() => window.__capsule.state.fog.player === true && window.__capsule
 ok((await page.textContent('#ultBtn')).includes('USED'), 'button shows USED');
 await shot('fog');
 
-// Dev mode (all unlocked): Cleo's Sands of the Dead with a row pick on the board.
+// Dev mode (all unlocked): Cleo's Rewrite the Quota (v2.36, was Sands): tap the board to place the square, then USE.
 await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 await ev(() => window.__capsule.profile.setCommander('cleo'));
 await start('http://game.test/index.html?dev');
 const row = await ev(() => { const s = window.__capsule.state, e = s.units.find((u) => u.team === 'enemy' && u.alive && u.type !== 'symbol'); return { x: e.x, z: e.z, id: e.id, hp: e.hp }; });
 await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
-ok(await ev(() => document.getElementById('ultUse').disabled), 'Sands needs a row first');
+ok(await ev(() => document.getElementById('ultUse').disabled), 'Rewrite needs a square first');
 const pt = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [row.x, row.z]);
 await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(300);
-ok((await page.textContent('#ultPanel')).includes('Row ' + (row.z + 1)), 'tapping the board picks that row');
-await shot('sands-pick');
+ok(/Caught: [1-9]/.test(await page.textContent('#ultPanel')), 'tapping the board places the square on that enemy');
+await shot('rewrite-pick');
 await page.tap('#ultUse'); await page.waitForTimeout(3500);
-ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !u.alive || !!u.burn; }, row.id), 'enemy in the row burned');
-ok(await ev(() => window.__capsule.state.ult.player.used), 'Sands used');
+ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !!(u.elx && u.elx.el === 'Water'); }, row.id), 'enemy in the square turned Water');
+ok(await ev(() => window.__capsule.state.ult.player.used), 'Rewrite used');
 
 // Seraphina: Resurrection picks a fallen monster.
 await ev(() => window.__capsule.profile.setCommander('seraphina'));

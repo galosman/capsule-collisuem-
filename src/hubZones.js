@@ -95,13 +95,13 @@ const KHEMET = {
     [9, 10, 'L'], [22, 9, 'L'], [13, 19, 'L'], [18, 19, 'L'], [4, 14, 'L'], [27, 14, 'L'], [20, 15, 'L'], [11, 11, 'L'], [24, 21, 'L'], [26, 4, 'L']
   ],
   encounters: [
-    { id: 'khe-dune', type: 'shadowFiend', x: 5.5, z: 6.5, name: 'Dune Stalkers', gold: 100,
+    { id: 'khe-dune', type: 'shadowFiend', x: 5.5, z: 6.5, name: 'Dune Stalkers', gold: 100, recruit: 'compassScout',
       team: ['shadowFiend', 'wraith', 'pyroclast', 'briarbow', 'valkyrie'], cards: [{ id: 'sharpened', level: 1 }], blurb: 'Shadows that move under the sand.' },
-    { id: 'khe-pyre', type: 'pyroclast', x: 27, z: 6.5, name: 'Pyre Brood', gold: 110,
+    { id: 'khe-pyre', type: 'pyroclast', x: 27, z: 6.5, name: 'Pyre Brood', gold: 110, recruit: 'veiledSpy',
       team: ['pyroclast', 'flameDragon', 'tidewarden', 'valkyrie', 'wraith'], cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'A Pyroclast nesting in the tomb fires.' },
-    { id: 'khe-tomb', type: 'enforcer', x: 25.5, z: 18.5, name: 'Tomb Guard', gold: 130,
+    { id: 'khe-tomb', type: 'enforcer', x: 25.5, z: 18.5, name: 'Tomb Guard', gold: 130, recruit: 'horusBlade',
       team: ['enforcer', 'ironKnight', 'forestGolem', 'pyroclast'], cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'An old Enforcer still guarding the tombs.' },
-    { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300,
+    { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300, recruit: 'trayServant',
       requires: ['khe-dune', 'khe-pyre', 'khe-tomb'], locked: 'The Warden waits behind a sealed ward. Clear the three wild packs first.',
       team: ['pyroclast', 'flameDragon', 'wraith', 'shadowFiend', 'forestGolem'], cards: [{ id: 'emberCore', level: 1 }, { id: 'vitality', level: 1 }],
       symbolHp: 1.25, blurb: 'The Warden of the Seal rises.' }

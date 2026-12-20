@@ -48,6 +48,39 @@ export const HUMAN_UNLOCK = {
 
 export const HUMANS_CONFIG = { ...HUMANS, barricade: BARRICADE };
 
+// v2.33 Cleo's West Side devotees (Justin's art + spec): Khemet humans, also Neutral. Kept apart from HUMANS so
+// the roster order (and Edit Team) stays as it was; rules.js merges them after Rimeback.
+export const DEVOTEES = {
+  horusBlade: {
+    name: 'Horus Blade', element: NEUTRAL, human: true, devotee: true, hp: 96, atk: 27, def: 14, move: 3, range: 1, crit: 0.1, model: 'horusBlade',
+    role: 'Duelist', trait: 'Human (Neutral). A hooded blade of the West Side; the Eye of Horus sees the gaps in any armour.',
+    ability: { id: 'horusStrike', name: 'Horus Strike', kind: 'enemy', cost: 3, range: 1, mult: 1.2, pierce: 0.5, desc: 'A 1.2x strike on an adjacent enemy that ignores half its DEF (no counter).' }
+  },
+  compassScout: {
+    name: 'Compass Scout', element: NEUTRAL, human: true, devotee: true, movement: 'stride', hp: 82, atk: 21, def: 13, move: 3, range: 1, crit: 0.08, model: 'compassScout',
+    role: 'Pathfinder', trait: 'Human (Neutral). Strides 2 tiles at a time; her compass always finds a way back to a friend.',
+    ability: { id: 'waypoint', name: 'Waypoint', kind: 'ally', cost: 2, range: 4, desc: 'Swaps places with an ally within 4 tiles (no line of sight needed). Not the Commander, Symbol or a 2-tile Colossus.' }
+  },
+  veiledSpy: {
+    name: 'Veiled Spy', element: NEUTRAL, human: true, devotee: true, hp: 64, atk: 17, def: 9, move: 3, range: 3, crit: 0.08, model: 'veiledSpy',
+    role: 'Spotter', trait: 'Human (Neutral). Shoots from 3 tiles; her spyglass finds the one moment a target is open.',
+    ability: { id: 'spot', name: 'Spotted', kind: 'enemy', cost: 2, range: 5, dmgMult: 2, turns: 2, desc: 'Spots an enemy in sight within 5 tiles: the next hit your team lands on it deals DOUBLE damage. Fades after your next turn. Not on the Commander/Symbol.' }
+  },
+  trayServant: {
+    name: 'Tray Servant', element: NEUTRAL, human: true, devotee: true, hp: 78, atk: 16, def: 12, move: 3, range: 1, crit: 0.05, model: 'trayServant', hiddenDagger: 2,
+    role: 'Support', trait: 'Human (Neutral). Hidden Dagger: her FIRST attack of the match deals double damage.',
+    ability: { id: 'offering', name: 'Offering', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
+  }
+};
+export const DEVOTEE_IDS = Object.keys(DEVOTEES);
+// Each devotee joins after you beat one of the Khemet encounters (Explore Khemet).
+Object.assign(HUMAN_UNLOCK, {
+  compassScout: { recruit: true, how: 'Beat the Dune Stalkers in Explore Khemet to recruit her.' },
+  veiledSpy: { recruit: true, how: 'Beat the Pyre Brood in Explore Khemet to recruit her.' },
+  horusBlade: { recruit: true, how: 'Beat the Tomb Guard in Explore Khemet to recruit him.' },
+  trayServant: { recruit: true, how: 'Defeat Ankhara, Warden of the Seal, in Explore Khemet to recruit her.' }
+});
+
 /* ------------------------------ 3D pieces ------------------------------ */
 // Chibi capsule people on the usual team base. +z is the front. Shared geometries/materials per THREE instance.
 const caches = new WeakMap();
@@ -159,6 +192,79 @@ export function buildHumanMesh(THREE, id, team = 'player') {
       add(K.cyl(), K.mat(0xbfe8ff, 0.2, 0.4, 0x5fc8ff, 1.4), [0, -0.16, 0], [0.032, 0.44, 0.032], [0, 0, 0], baton);
       const spark = add(K.torus(), K.mat(0x9fe4ff, 0.2, 0.1, 0x5fd0ff, 1.6), [0, -0.3, 0], [0.08, 0.08, 0.08], [Math.PI / 2, 0, 0], baton);
       anim.push({ o: spark, kind: 'spark' });
+      break;
+    }
+    // v2.33 Cleo's West Side devotees: black/gold/emerald Khemet gear, matching Justin's art.
+    case 'horusBlade': {   // black armour, dark hood + face veil, glowing gold Eye of Horus, emerald khopesh, torn cape
+      const black = K.mat(0x1c1f22, 0.45, 0.45), gold = K.mat(0xd8aa48, 0.3, 0.75), em = K.mat(0x2a8a5a, 0.5, 0.2);
+      const glowG = K.mat(0xffd76a, 0.2, 0.2, 0xffb21a, 1.6), blade = K.mat(0x9fffc8, 0.2, 0.3, 0x2fe07a, 1.4);
+      figure(black, K.mat(0x16181a, 0.7, 0.1), { wide: 1.05 });
+      add(K.cone(), K.mat(0x23281f, 0.85, 0.02), [0, 0.6, -0.1], [0.34, 0.7, 0.22]);                     // cape
+      add(K.cone(), em, [0, 0.58, -0.12], [0.3, 0.62, 0.19]);
+      add(K.sphere(), K.mat(0x202224, 0.8, 0.05), [0, 1.11, -0.02], [0.2, 0.21, 0.2]);                // hood
+      add(K.box(), K.mat(0x141516, 0.8, 0), [0, 1.0, 0.12], [0.2, 0.1, 0.06]);                         // face veil
+      const eye = add(K.box(), glowG, [0, 1.1, 0.165], [0.13, 0.04, 0.02]); anim.push({ o: eye, kind: 'glow' });
+      add(K.box(), gold, [0, 0.86, 0.16], [0.3, 0.05, 0.04]);                                           // winged collar
+      for (const s of [-1, 1]) { add(K.sphere(), gold, [s * 0.28, 0.86, 0], [0.11, 0.07, 0.11]); add(K.box(), em, [s * 0.28, 0.82, 0.07], [0.05, 0.03, 0.03]); }
+      add(K.box(), gold, [0, 0.5, 0.15], [0.12, 0.05, 0.04]);                                           // belt buckle
+      const kh = new THREE.Group(); kh.position.set(0.34, 0.5, 0.14); kh.rotation.set(0.5, 0, -0.5); body.add(kh);
+      add(K.cyl(), gold, [0, 0.12, 0], [0.025, 0.16, 0.025], [0, 0, 0], kh);
+      add(K.box(), blade, [0, -0.12, 0], [0.05, 0.36, 0.02], [0, 0, 0], kh);
+      const tip = add(K.box(), blade, [0.06, -0.32, 0], [0.16, 0.06, 0.02], [0, 0, 0.5], kh); anim.push({ o: tip, kind: 'glow' });
+      break;
+    }
+    case 'compassScout': { // sand hood + scarf, gold armour with emerald gems, glowing compass, curved scimitar
+      const sand = K.mat(0xcdb98e, 0.85, 0), gold = K.mat(0xd9b04e, 0.3, 0.75), em = K.mat(0x2a9a62, 0.4, 0.2, 0x0f5a32, 0.5);
+      figure(K.mat(0xb9a47a, 0.8, 0.02), K.mat(0x2a241c, 0.8, 0));
+      add(K.box(), gold, [0, 0.74, 0.13], [0.34, 0.28, 0.09]);                                           // cuirass
+      add(K.box(), em, [0, 0.76, 0.18], [0.06, 0.06, 0.02], [0, 0, 0.78]);
+      for (const s of [-1, 1]) add(K.sphere(), gold, [s * 0.28, 0.86, 0], [0.12, 0.08, 0.12]);
+      add(K.box(), em, [0, 0.5, 0.15], [0.32, 0.05, 0.05]);                                             // green sash
+      add(K.sphere(), sand, [0, 1.12, -0.02], [0.19, 0.2, 0.19]);                                       // hood
+      add(K.sphere(), sand, [0, 0.93, 0.02], [0.2, 0.07, 0.18]);                                        // scarf
+      add(K.box(), K.mat(0x2a2a2a, 0.3, 0.6), [0, 1.15, 0.13], [0.2, 0.04, 0.03]);                     // goggles on the hood
+      eyes();
+      const comp = new THREE.Group(); comp.position.set(-0.36, 0.66, 0.16); body.add(comp);
+      add(K.cyl(), gold, [0, 0, 0], [0.09, 0.03, 0.09], [Math.PI / 2, 0, 0], comp);
+      const needle = add(K.box(), K.mat(0x9fffcf, 0.2, 0.2, 0x2fe08a, 1.6), [0, 0.13, 0.02], [0.02, 0.12, 0.02], [0, 0, 0.6], comp);
+      anim.push({ o: needle, kind: 'glow' });
+      const sc = new THREE.Group(); sc.position.set(0.33, 0.48, 0.1); sc.rotation.z = -0.7; body.add(sc);
+      add(K.cyl(), K.mat(0x4a3220, 0.7, 0.1), [0, 0.1, 0], [0.025, 0.12, 0.025], [0, 0, 0], sc);
+      add(K.box(), steel, [0.03, -0.14, 0], [0.06, 0.36, 0.02], [0, 0, 0.25], sc);
+      break;
+    }
+    case 'veiledSpy': {    // charcoal hooded robe with gold trim, face mask, brass spyglass with a cyan lens, dagger
+      const robe = K.mat(0x2a2c30, 0.85, 0.02), trim = K.mat(0xb48a3e, 0.45, 0.6);
+      figure(robe, K.mat(0x1e2024, 0.8, 0), { coatLen: 0.56 });
+      add(K.sphere(), robe, [0, 1.12, -0.02], [0.2, 0.21, 0.2]);                                        // hood
+      add(K.box(), trim, [0, 1.25, 0.06], [0.2, 0.025, 0.12]);
+      add(K.box(), K.mat(0x17181b, 0.8, 0), [0, 1.0, 0.12], [0.2, 0.09, 0.06]);                         // mask
+      eyes();
+      add(K.box(), trim, [0, 0.4, 0.15], [0.05, 0.3, 0.02]);                                            // robe trim
+      add(K.box(), K.mat(0x5a3a22, 0.7, 0.05), [0, 0.52, 0.15], [0.34, 0.05, 0.05]);                   // belt
+      const sg = new THREE.Group(); sg.position.set(0.08, 0.98, 0.22); sg.rotation.set(0, -0.5, 0); body.add(sg);
+      add(K.cyl(), K.mat(0xb88a40, 0.35, 0.7), [0, 0, 0.1], [0.035, 0.32, 0.035], [Math.PI / 2, 0, 0], sg);
+      const lens = add(K.cyl(), K.mat(0xa8f4ff, 0.1, 0.2, 0x3fd8ff, 1.8), [0, 0, 0.27], [0.04, 0.02, 0.04], [Math.PI / 2, 0, 0], sg);
+      anim.push({ o: lens, kind: 'glow' });
+      add(K.box(), steel, [-0.2, 0.42, 0.13], [0.03, 0.2, 0.02], [0, 0, 0.3]);                          // sheathed dagger
+      break;
+    }
+    case 'trayServant': {  // white robe with gold borders, green sash, brass tray with jug + cup, hidden dagger
+      const white = K.mat(0xeee6d4, 0.8, 0), gold = K.mat(0xd2a64a, 0.35, 0.7), em = K.mat(0x2a7a56, 0.6, 0.05);
+      figure(white, K.mat(0x7a5a3a, 0.8, 0), { coatLen: 0.6 });
+      add(K.box(), gold, [0, 0.12 + 0.38, 0.0], [0.5, 0.03, 0.42]);                                     // hem band
+      add(K.box(), em, [0, 0.62, 0.16], [0.36, 0.07, 0.05]);                                            // sash
+      add(K.box(), em, [0.08, 0.48, 0.17], [0.07, 0.22, 0.02]);
+      for (const s of [-1, 1]) add(K.box(), hair, [s * 0.13, 1.06, -0.01], [0.05, 0.16, 0.14]);
+      add(K.sphere(), hair, [0, 1.16, -0.03], [0.16, 0.08, 0.16]);
+      eyes();
+      add(K.box(), K.mat(0x3fe09a, 0.3, 0.2, 0x1fa060, 1), [0.15, 1.07, 0.02], [0.02, 0.05, 0.02]);   // earpiece
+      const tray = new THREE.Group(); tray.position.set(0.22, 0.72, 0.24); body.add(tray);
+      add(K.cyl(), gold, [0, 0, 0], [0.2, 0.02, 0.2], [0, 0, 0], tray);
+      add(K.cyl(), gold, [-0.06, 0.08, 0], [0.04, 0.14, 0.04], [0, 0, 0], tray);                        // jug
+      add(K.cyl(), gold, [0.08, 0.04, 0.04], [0.03, 0.06, 0.03], [0, 0, 0], tray);                      // cup
+      add(K.box(), K.mat(0xf2ead6, 0.9, 0), [0.07, 0.02, -0.08], [0.1, 0.03, 0.05]);                    // scroll
+      add(K.box(), steel, [-0.26, 0.45, 0.1], [0.025, 0.18, 0.02], [0, 0, -0.4]);                       // hidden dagger
       break;
     }
     case 'barricade': {    // scrap wall: planks, sheet metal, a tyre, a team-coloured hazard strip

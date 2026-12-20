@@ -4,7 +4,7 @@
 // Rules / layout live in hubZones.js (pure); progress in exploreSave.js. New zones = new ZONES entries + a look here.
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel, softTexture } from './models.js';
-import { zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
+import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
@@ -1035,6 +1035,10 @@ export function initExplore(deps) {
   // Sets up the current zone: scene, your spot, HUD.
   function prepare() {
     ensureBuilt();
+    // v2.33: encounters that gained a recruit later (Cleo's devotees in Khemet) pay it out if already beaten.
+    const late = [];
+    for (const z of Object.values(ZONES)) for (const e of z.encounters) if (e.recruit && save.cleared(e.id) && profile.recruit(e.recruit)) late.push(CONFIG.monsters[e.recruit].name);
+    if (late.length) setTimeout(() => toast('⚙ <b>' + late.join(', ') + '</b> joined your roster for battles you already won · add them in Edit Team', 3200), 400);
     const p = save.pos(zone.id);
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
     aggroBlock = new Set(zone.encounters.filter((e) => Math.hypot(me.x - e.x, me.z - e.z) <= RANGE.aggro + 0.4).map((e) => e.id));

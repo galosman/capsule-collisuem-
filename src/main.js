@@ -9,7 +9,8 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT,
-  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf
+  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
+  rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
@@ -35,7 +36,7 @@ import { initExplore } from './explore.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.37.3';
+const VERSION = '2.38.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -265,6 +266,19 @@ function statusSprite(kind) {
       g.beginPath(); g.arc(64, 64, 40, 0, 7); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 17, 0, 7); g.stroke();
       g.lineWidth = 7; for (const [a, b, cc, d] of [[64, 6, 64, 34], [64, 94, 64, 122], [6, 64, 34, 64], [94, 64, 122, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
       g.fillStyle = '#ff2a3a'; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill();
+    } else if (kind === 'spot') {   // v2.33 Spotted: a gold eye
+      g.strokeStyle = '#ffd24a'; g.shadowColor = '#ffb21a'; g.shadowBlur = 12; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(10, 64); g.quadraticCurveTo(64, 14, 118, 64); g.quadraticCurveTo(64, 114, 10, 64); g.stroke();
+      g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(64, 64, 16, 0, 7); g.fill();
+      g.fillStyle = '#3a2200'; g.beginPath(); g.arc(64, 64, 6, 0, 7); g.fill();
+    } else if (kind === 'wings') {  // Rewrite the Quota: wings
+      g.fillStyle = '#f4f8ff'; g.shadowColor = '#bfe6ff'; g.shadowBlur = 12;
+      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(64, 70); g.quadraticCurveTo(64 + s * 30, 18, 64 + s * 60, 30); g.quadraticCurveTo(64 + s * 44, 52, 64 + s * 52, 64); g.quadraticCurveTo(64 + s * 30, 66, 64, 82); g.fill(); }
+    } else if (kind.startsWith('el-')) {   // Rewrite the Quota: element shift ring in the new element's colour
+      const el = kind.slice(3), col = '#' + CONFIG.elements[el].color.toString(16).padStart(6, '0');
+      g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 14; g.lineWidth = 9;
+      g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke();
+      g.fillStyle = col; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(el === 'Neutral' ? '⚙' : el[0], 64, 66);
     } else {
       g.strokeStyle = '#8fe2ff'; g.shadowColor = '#3fb8ff'; g.shadowBlur = 12; g.lineWidth = 6;
       for (let i = 0; i < 5; i++) {
@@ -276,16 +290,23 @@ function statusSprite(kind) {
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: statusTex[kind], transparent: true, depthTest: false, depthWrite: false }));
   sp.renderOrder = 9;
-  if (kind === 'mark') { sp.scale.set(0.95, 0.95, 1); sp.position.y = 0.75; } else { sp.scale.set(0.95, 0.75, 1); sp.position.y = 1.32; }
+  if (kind === 'mark') { sp.scale.set(0.95, 0.95, 1); sp.position.y = 0.75; }
+  else if (kind === 'spot') { sp.scale.set(0.62, 0.62, 1); sp.position.y = 1.55; }
+  else if (kind === 'wings') { sp.scale.set(1.25, 1.25, 1); sp.position.y = 0.72; sp.renderOrder = 3; sp.material.depthTest = true; }
+  else if (kind.startsWith('el-')) { sp.scale.set(0.42, 0.42, 1); sp.position.set(0.42, 1.25, 0); }
+  else { sp.scale.set(0.95, 0.75, 1); sp.position.y = 1.32; }
   return sp;
 }
 function syncStatus() {
   for (const u of state.units) {
     const v = views.get(u.id); if (!v) continue;
     v.status = v.status || {};
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun']) {
-      const on = u.alive && !!(u.status && u.status[k]);
-      if (on && !v.status[k] && (k === 'mark' || k === 'stun')) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
+    // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
+    const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
+    for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', ...extra]) {
+      const on = u.alive && (k === 'wings' ? !!u.wings : k.startsWith('el-') ? true : !!(u.status && u.status[k]));
+      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
         const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
         m.position.y = k === 'charge' ? 0.15 : 0.65; if (k === 'charge') m.rotation.x = Math.PI / 2; if (k === 'aegis') m.scale.setScalar(1.08);
@@ -545,7 +566,7 @@ function updateCard() {
   if (!u || !u.alive) { card.classList.add('hidden'); document.documentElement.style.setProperty('--cardH', '0px'); return; }
   const c = cfgOf(u);
   $('cName').textContent = c.name;
-  const e = $('cElem'); e.textContent = elemLabel(c.element); e.className = 'chip ' + c.element;
+  const el = matchEl(u), e = $('cElem'); e.textContent = elemLabel(el) + (u.elx ? ' ✦' : '') + (u.wings ? ' · WINGS' : ''); e.className = 'chip ' + el;
   let cc = $('cClass');
   if (!cc) { cc = document.createElement('div'); cc.id = 'cClass'; $('card').querySelector('.c-top').after(cc); }
   cc.innerHTML = classBadge(c);
@@ -586,6 +607,13 @@ function refreshUI() {
     // Sands of the Dead: the picked row glows; enemies caught in it are marked red.
     const z = cu ? cu.row() : null;
     if (z != null) { for (let x = 0; x < SIZE; x++) map.set(key(x, z), 'abilityPick'); for (const f of sandsVictims(state, 'player', z)) for (const q of tilesOf(f)) map.set(key(q.x, q.z), 'attack'); }
+  } else if (act && ultMode === 'area') {
+    // Rewrite the Quota: the square glows; caught enemies red, caught allies gold.
+    const a = cu ? cu.area() : null;
+    if (a && a.x != null) {
+      for (const t of rewriteArea(a.x, a.z, a.size)) map.set(key(t.x, t.z), 'ability');
+      for (const u of rewriteVictims(state, 'player', a.x, a.z, a.size)) for (const q of tilesOf(u)) map.set(key(q.x, q.z), u.team === 'enemy' ? 'attack' : 'abilityPick');
+    }
   } else if (act && ultMode === 'unit') {
     // Life-Break: every enemy that can be frozen glows gold; the picked one is marked.
     const pu = cu ? cu.unit() : null;
@@ -648,6 +676,10 @@ function refreshUI() {
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
     if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
     if (t.status && t.status.mark) txt += ' · <span class="adv">MARKED +25%</span>';
+    if (p.spot) txt += ' · <span class="adv">SPOTTED ×2</span>';
+    if (p.dagger) txt += ' · <span class="adv">HIDDEN DAGGER ×2</span>';
+    if (rewritten(s)) txt += ' · <span class="adv">REWRITTEN +15%</span>';
+    { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
@@ -691,6 +723,7 @@ function refreshUI() {
   else if (ultMode === 'mself') h = 'Press USE in the ULT panel to unleash it';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose a row for Sands of the Dead';
+  else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
   else if (ultMode === 'unit') h = cu && cu.unit() ? 'Press USE LIFE-BREAK to freeze ' + nm(U(cu.unit())) : 'Tap a gold enemy to freeze it with Life-Break';
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
@@ -768,6 +801,10 @@ function abilityPreview(s) {
   if (ab.kind === 'wall') return '<b>Glacier Wall</b>: ' + pick.lane.length + ' ice block' + (pick.lane.length > 1 ? 's' : '') + ' · ' + CONFIG.monsters.iceWall.hp + ' HP each · blocks moves + shots · melts after 2 enemy turns' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old wall shatters' : '');
   if (ab.id === 'stim') return '<b>Contraband Stim</b>: +40% ATK this turn · costs ' + stimCost(s) + ' HP';
   if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
+  if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
+  if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
+  if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
+  if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
@@ -942,6 +979,20 @@ async function playUlt(ev) {
     for (const h of ev.hits) { if (h.fogged) continue; await abilityHitFx(h, c1, true); await sleep(90); }
     await finishHits(ev.hits.filter((h) => !h.fogged), c1);
     logLine((F.rowText || 'A molten rift splits row') + ' ' + (ev.z + 1) + (ev.hits.length ? ' — ' + ev.hits.length + ' ' + (F.caught || 'caught burning') + '.' : '.'), mine ? 'p' : 'e');
+  } else if (ev.id === 'rewrite') {
+    // v2.33 Cleo's staff: a gold square, then every caught piece flashes into its new element (or sprouts wings).
+    const elCol = ev.el ? CONFIG.elements[ev.el].color : 0xf4f8ff;
+    for (const t of ev.area) { const p = world(t.x, t.z); fx.ring(p, 0xffd24a, { max: 1.1, life: 0.55 }); fx.burst(up(p, 0.15), 0xffd24a, { count: 8, speed: 1.2, size: 0.18, life: 0.6 }); }
+    sfx.bright(); await sleep(260);
+    for (const id of ev.units) {
+      const u = U(id), p = uPos(u), v = views.get(id);
+      fx.flash(up(p, 0.8), elCol, { size: 2.4 }); fx.burst(up(p, 0.8), elCol, { count: 26, speed: 2, size: 0.24 }); if (v) v.flashT = 0.35;
+      fx.text(ev.effect === 'wings' ? 'WINGS' : (ev.el === 'Neutral' ? '⚙ NEUTRAL' : ev.el.toUpperCase()), up(p, 1.2), { color: '#' + elCol.toString(16).padStart(6, '0'), size: 0.75, life: 1.2 });
+      await sleep(90);
+    }
+    syncStatus();
+    const nf = ev.units.filter((id) => U(id).team !== ev.team).length, nm2 = ev.units.length - nf;
+    logLine(ultName + ': ' + (ev.effect === 'wings' ? 'wings for ' : 'turns into ' + ev.el + ': ') + (ev.units.length ? nm2 + ' of ' + (mine ? 'yours' : 'theirs') + ', ' + nf + ' of ' + (mine ? 'theirs' : 'yours') : 'nobody') + ' (until the end of ' + (mine ? 'your' : 'their') + ' second turn from now).', mine ? 'p' : 'e');
   } else if (ev.id === 'resurrection') {
     const u = U(ev.unitId), v = views.get(u.id), p = uPos(u);
     v.root.position.copy(p); v.root.visible = true; v.hp.sprite.visible = true; v.frac = v.shown = v.ghost = 0; v.dirty = true;
@@ -1225,7 +1276,8 @@ function aimSub(c) {
 function attackLine(ev) {
   const a = '<b>' + nm(U(ev.attackerId)) + '</b> ', d = nm(U(ev.defenderId));
   if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
-  const tag = [ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +' + ev.bonus, ev.aim === 'green' && 'CRITICAL +' + ev.bonus, ev.aim === 'miss' && 'missed shot', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
+  if (ev.pile) return a + 'piles on ' + d + ' for ' + ev.damage + '.';
+  const tag = [ev.spot && 'SPOTTED ×2', ev.dagger && 'HIDDEN DAGGER ×2', ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +' + ev.bonus, ev.aim === 'green' && 'CRITICAL +' + ev.bonus, ev.aim === 'miss' && 'missed shot', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
   return a + (ev.counter ? 'counters' : 'hits') + ' ' + d + ' for ' + ev.damage + (tag.length ? ' (' + tag.join(', ') + ')' : '') + '.';
 }
 async function playAttack(ev) {
@@ -1234,6 +1286,7 @@ async function playAttack(ev) {
   const pa = posAt(a.type, ev.from.x, ev.from.z), pd = posAt(U(ev.defenderId).type, ev.to.x, ev.to.z);
   ringId = ev.attackerId; ringColor = ev.counter ? 0xffb347 : (a.team === 'player' ? 0xffe08a : 0xff5a72);
   if (ev.strike) { fx.text('COUNTER-STRIKE', pd, { color: '#7fd4ff', size: 0.85, life: 0.9 }); await sleep(220); }
+  else if (ev.pile) { fx.text('PILE-ON', pd, { color: '#ff9b6b', size: 0.8, life: 0.8 }); await sleep(160); }
   else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   await faceTo(A, pa, pd, 140);
   sfx.windup();
@@ -1244,6 +1297,8 @@ async function playAttack(ev) {
     else if (ev.aim === 'miss') fx.text('MISSED SHOT', up(pd, 0.5), { color: '#c9d6ea', size: 0.7, life: 0.8 });
     if (ev.guard === 'parry') { sfx.parry(); fx.text('PARRY!', up(pd, 0.5), { color: '#7fd4ff', size: 0.9, life: 0.9 }); fx.ring(pd, 0x7fd4ff, { max: 2.2, life: 0.45 }); }
     else if (ev.guard === 'guard' || ev.guard === 'fallback') { sfx.block(); fx.text('GUARD', up(pd, 0.5), { color: '#a9c8ff', size: ev.guard === 'guard' ? 0.75 : 0.6, life: 0.8 }); }
+    if (ev.spot) { fx.text('SPOTTED ×2', up(pd, 0.5), { color: '#ffd24a', size: 0.85, life: 1.0 }); syncStatus(); }
+    if (ev.dagger) fx.text('HIDDEN DAGGER!', up(pd, 0.5), { color: '#f4e2a8', size: 0.85, life: 1.0 });
     if (ev.aim === 'gold') fx.text('BULLSEYE!', up(pd, 0.5), { color: '#ffd75a', size: 0.9, life: 1.0 });
     else if (ev.aim === 'green') fx.text('CRITICAL!', up(pd, 0.5), { color: '#5df0a0', size: 0.85, life: 1.0 });
     const mid = up(pd, 0.8);
@@ -1295,6 +1350,7 @@ async function abilityHitFx(h, color, big = false) {
   fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14); flashUnit(v);
   fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big || h.killed ? 1.3 : 1.0 });
   if (h.shielded) fx.text('SHIELDED', up(p, -0.55), { color: '#ffd36b', size: 0.62, life: 1.1 });
+  if (h.spot) { fx.text('SPOTTED ×2', up(p, -0.55), { color: '#ffd24a', size: 0.66, life: 1.1 }); syncStatus(); }
   setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true;
   if (h.killed) await hitStop(60);
 }
@@ -1367,6 +1423,37 @@ async function playAbility(ev) {
     await fx.projectile(up(p, 1.0), up(q, 0.8), 0xff2a3a, 260);
     fx.ring(q, 0xff2a3a, { max: 1.6, life: 0.6 }); syncStatus(); sfx.select(); await sleep(260);
     logLine('<b>' + nm(u) + '</b> marks ' + nm(t) + ': +25% damage taken for 2 turns.', side);
+  } else if (ev.id === 'spot') {   // v2.33 Veiled Spy: spyglass glint, gold eye on the target
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 140); sfx.select();
+    fx.flash(up(p, 1.0), 0x7fe8ff, { size: 1.4 });
+    await fx.projectile(up(p, 1.0), up(q, 1.2), 0xffd24a, 220);
+    fx.ring(q, 0xffd24a, { max: 1.7, life: 0.6 }); fx.text('SPOTTED', up(q, -0.5), { color: '#ffd24a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(260);
+    logLine('<b>' + nm(u) + '</b> spots ' + nm(t) + ': your next hit on it deals DOUBLE damage.', side);
+  } else if (ev.id === 'waypoint') {  // Compass Scout: both pieces blink to each other's tile
+    const t = U(ev.targetId), w = views.get(ev.targetId);
+    sfx.windup(); fx.ring(p, 0x3fe08a, { max: 1.8, life: 0.5 });
+    const legs = ev.swap.map((m) => ({ vv: views.get(m.unitId), a: posAt(U(m.unitId).type, m.from.x, m.from.z), b: posAt(U(m.unitId).type, m.to.x, m.to.z) })).filter((l) => l.vv);
+    for (const l of legs) fx.burst(up(l.a, 0.6), 0x3fe08a, { count: 18, speed: 1.6 });
+    await tween(320, (k) => { for (const l of legs) { l.vv.root.position.lerpVectors(l.a, l.b, ease.inOut(k)); l.vv.root.position.y = l.a.y + Math.sin(k * Math.PI) * 0.9; } });
+    for (const l of legs) { l.vv.root.position.copy(l.b); fx.ring(l.b, 0x3fe08a, { max: 1.5, life: 0.45 }); }
+    sfx.select(); if (w) w.dirty = true; v.dirty = true;
+    logLine('<b>' + nm(u) + '</b> follows the compass and swaps places with ' + nm(t) + '.', side);
+  } else if (ev.id === 'offering') {  // Tray Servant: heal + cleanse
+    sfx.heal(); fx.ring(p, 0xf4e2a8, { max: 1.6, life: 0.5 });
+    for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
+    if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
+    syncStatus(); await sleep(260);
+    logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side);
+  } else if (ev.id === 'horusStrike') {  // Horus Blade: emerald slash through the armour
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 120); sfx.windup();
+    await tween(130, (k) => v.body.position.lerpVectors(new THREE.Vector3(), new THREE.Vector3((q.x - p.x) * 0.35, 0, (q.z - p.z) * 0.35), k));
+    sfx.crit(); fx.flash(up(q, 0.8), 0x3fe08a, { size: 2.4 }); fx.burst(up(q, 0.8), 0xffd24a, { count: 30, speed: 3.2, size: 0.2 });
+    for (const h of ev.hits) await abilityHitFx(h, 0x3fe08a, true);
+    await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.35 * (1 - k), 0, (q.z - p.z) * 0.35 * (1 - k)));
+    await finishHits(ev.hits, 0x3fe08a);
+    logLine('<b>' + nm(u) + '</b> lands a Horus Strike on ' + nm(t) + ' (ignores half DEF): ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.', side);
   } else if (ev.id === 'baton') {
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 120); sfx.windup();
@@ -1624,7 +1711,7 @@ function finishGame() {
     if (wild) {
       const r = ex.battleResult(wild, w === 'player');
       const into = ex.zone.id === 'khemet' ? 'the sand' : 'the snow', who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
-      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? who + ' falls. The Seal of Khemet is broken.' : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add him in Edit Team!' : ''); }
+      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? who + ' falls. The Seal of Khemet is broken.' : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them in Edit Team!' : ''); }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? ' still holds the seal.' : ' is still out there.') + ' Regroup and try again.'; }
     } else if (w === 'player') {
       res.classList.add('win'); sfx.win();
@@ -1803,6 +1890,10 @@ function handleHit(hit) {
     return;
   }
   if (ultMode === 'mself') return;
+  if (ultMode === 'area') {   // placing Rewrite the Quota's square: tap any tile (a unit counts as its tile)
+    if (hit && cu) { const t = hit.unitId ? U(hit.unitId) : hit; cu.setArea(t.x, t.z); }
+    return;
+  }
   if (ultMode === 'row') {   // picking a row for Sands of the Dead
     if (hit && cu) { const z = hit.unitId ? U(hit.unitId).z : hit.z; cu.setRow(z); }
     return;
@@ -2297,6 +2388,7 @@ cu = initCommanderUI({
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
+  areaCaught: (x, z, size) => { const v = rewriteVictims(state, 'player', x, z, size); return { foes: v.filter((u) => u.team === 'enemy').length, mine: v.filter((u) => u.team === 'player').length }; },
   unitName: (id) => { const u = U(id); return u && u.alive ? nm(u) : null; },
   fallen: () => ultTargets(state, 'player').filter((t) => t.unitId).map((t) => { const u = U(t.unitId); return { id: u.id, type: u.type, name: nm(u) }; }),
   use: (target) => playerUlt(target),
@@ -2601,7 +2693,7 @@ window.__capsule = {
     const r = renderer.domElement.getBoundingClientRect();
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
-  select: (id) => select(id),
+  select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   quit: () => quitFight(),
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,

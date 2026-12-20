@@ -18,7 +18,7 @@ export const RIVALS = [
     defeatLine: 'Ha! The gate is open. Go on, then.'
   },
   {
-    id: 'tidecaller', name: 'Nerissa', title: 'The Tidecaller', kit: 'cleo', passiveElement: 'Water', passivePct: 0.15,
+    id: 'tidecaller', name: 'Nerissa', title: 'The Tidecaller', kit: 'solar', passiveElement: 'Water', passivePct: 0.15,
     colors: { primary: '#2FB8A8', accent: '#FF6F80' }, glow: 0x4aa6e6, bg: ['#14506e', '#06182a'],
     passive: { name: 'Rising Tide', desc: 'Water monsters deal +15% ATK.' },
     ult: { name: 'Riptide', desc: 'A tidal wave crashes down one row: every foe in it (Commander included) takes 24 damage and is drenched for 12 at the start of each of their next 2 turns.' },
@@ -64,7 +64,7 @@ export const rivalForStage = (i) => RIVALS[i] || null;
 // Story-mode bosses (v2.22): same shape as a rival, fought in the exploration hub, not on the ladder.
 export const HUB_BOSSES = [
   {
-    id: 'warden', name: 'Ankhara', title: 'Warden of the Seal', kit: 'cleo', passiveElement: 'Fire', passivePct: 0.15,
+    id: 'warden', name: 'Ankhara', title: 'Warden of the Seal', kit: 'solar', passiveElement: 'Fire', passivePct: 0.15,
     colors: { primary: '#E2B444', accent: '#1F8A86' }, glow: 0xffc860, bg: ['#7a4a14', '#1a0e06'],
     passive: { name: 'Sunken Sun', desc: 'Fire monsters deal +15% ATK.' },
     ult: { name: 'Seal of Sands', desc: 'The seal cracks open on one row: every foe in it (Commander included) takes heavy damage and is cursed for a few turns.' },

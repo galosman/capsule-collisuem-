@@ -8,7 +8,8 @@ import {
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned
+  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -135,6 +136,14 @@ function attackScore(state, ctx, prof, attacker, at, target) {
     const cp = previewDamage(state, target, attacker, { counter: true, attackerAt: target, defenderAt: at });
     s -= cp.normal * 0.25 * prof.counterCare;
     if (cp.normal >= attacker.hp) s -= 15 * prof.counterCare;
+  }
+  // v2.33 Pile-On: other foes next to the attack spot all swing back.
+  const pile = pileOnFoes(state, attacker, target, at);
+  if (pile.length) {
+    let pd = 0;
+    for (const n of pile) pd += pileDamage(state, n, attacker, at);
+    s -= pd * 0.3 * prof.counterCare;
+    if (pd >= attacker.hp) s -= 15 * prof.counterCare;
   }
   const st = styleOf(prof, attacker);
   if (st.atk && s > 0) s *= st.atk;           // themed opponents favour certain units' attacks
@@ -280,6 +289,50 @@ function abilityOptions(state, ctx, prof, u) {
       const unlocksKill = now < f.hp && now * ab.dmgMult >= f.hp;
       out.push({ score: bonus * 0.45 + (unlocksKill ? 8 : 0) - 1.2, action: act(t) });
     }
+  } else if (ab.id === 'horusStrike') {
+    for (const t of targets) {
+      const f = unitById(state, t.unitId);
+      out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult)) - 1.6, action: act(t) });   // 3 AP, but no counter and no Pile-On
+    }
+  } else if (ab.id === 'spot') {
+    // Spot what the team can hit hardest this turn (or next): the bonus is one extra copy of that hit.
+    const hitters = livingUnits(state, u.team).filter((a) => a !== u && !isProp(a) && cfgOf(a).atk > 0 && !cfgOf(a).isSymbol);
+    const swings = Math.floor((state.ap - ab.cost) / CONFIG.attackCost);
+    for (const t of targets) {
+      const f = unitById(state, t.unitId);
+      const dmg = hitters.filter((a) => chebyshev(a, f) <= cfgOf(a).move + cfgOf(a).range).map((a) => previewDamage(state, a, f).normal).sort((a, b) => b - a);
+      if (!dmg.length) continue;
+      const now = swings > 0 ? dmg[0] : 0, rest = dmg.slice(1, swings).reduce((n, d) => n + d, 0);
+      const bonus = (now || dmg[0] * 0.5) * (ab.dmgMult - 1);
+      const unlocksKill = swings > 0 && now + rest < f.hp && now * ab.dmgMult + rest >= f.hp;
+      out.push({ score: Math.min(bonus, f.hp) * 0.45 + (unlocksKill ? 9 : 0) - 1.2, action: act(t) });
+    }
+  } else if (ab.id === 'offering') {
+    for (const t of targets) {
+      const a = unitById(state, t.unitId), st = a.status || {};
+      let v = Math.min(ab.heal, a.maxHp - a.hp) * (cfgOf(a).isSymbol ? 0.4 : 0.32);
+      if (a.frozen || st.stun) v += 6;
+      if (a.burn) v += a.burn.dmg * 0.3 * a.burn.turns;
+      if (st.mark || st.spot) v += 3;
+      if (a.elx && a.elx.by !== a.team) v += 2;
+      out.push({ score: v - 0.6, action: act(t) });
+    }
+  } else if (ab.id === 'waypoint') {
+    // Rescue: swap a hurt ally out of danger when the Scout is better placed to soak it.
+    for (const t of targets) {
+      const a = unitById(state, t.unitId);
+      const before = dangerAt(state, ctx, a, a.x, a.z) + dangerAt(state, ctx, u, u.x, u.z) * 0.6;
+      const after = dangerAt(state, ctx, a, u.x, u.z) + dangerAt(state, ctx, u, a.x, a.z) * 0.6;
+      const hurt = 1 - a.hp / a.maxHp;
+      let v = (before - after) * prof.danger * 0.12 * (0.5 + hurt);
+      // Assist: drop a hitter that has nothing to hit into the Scout's spot, if it can strike from there this turn.
+      if (state.ap - ab.cost >= CONFIG.attackCost && cfgOf(a).atk > 0 && !attackTargets(state, a).length) {
+        let best = 0;
+        for (const f of attackTargets(state, a, { x: u.x, z: u.z })) best = Math.max(best, attackScore(state, ctx, prof, a, { x: u.x, z: u.z }, f));
+        v += best * 0.9;
+      }
+      out.push({ score: v - 0.9, action: act(t) });
+    }
   } else if (ab.id === 'baton') {
     for (const t of targets) {
       const f = unitById(state, t.unitId), dmg = abilityDamage(state, u, f, ab.mult), fc = cfgOf(f);
@@ -365,6 +418,9 @@ function ultOption(state, team) {
   } else if (id === 'orphan') {
     if (turnStart(state, team) && mine.length >= 2 && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
   } else if (id === 'cleo') {
+    const best = rewriteBest(state, team);
+    if (best && best.v >= 10) return { score: 20 + best.v / 2, action: { type: 'ult', target: best.target } };
+  } else if (id === 'solar') {
     let best = null;
     for (const { z } of ultTargets(state, team)) {
       const v = sandsVictims(state, team, z);
@@ -401,6 +457,36 @@ function ultOption(state, team) {
     }
   }
   return null;
+}
+// Rewrite the Quota (v2.33): try every square, size and element at the start of a turn; value = how much the
+// element matchups between nearby units swing our way (weighted by ATK). Wings are left to the player.
+function rewriteBest(state, team) {
+  if (!turnStart(state, team)) return null;
+  const opp = opposing(team), mine = monsters(state, team), foes = monsters(state, opp).filter((f) => !fogged(state, f));
+  const pairs = [];
+  for (const a of mine) for (const f of foes) {
+    if (chebyshev(a, f) <= cfgOf(a).move + cfgOf(a).range + 1) pairs.push([a, f, cfgOf(a).atk]);
+    if (chebyshev(a, f) <= cfgOf(f).move + cfgOf(f).range + 1) pairs.push([f, a, -cfgOf(f).atk]);
+  }
+  if (!pairs.length) return null;
+  const boost = (x) => (x.elx && x.elx.by === x.team ? 1 + CMD.rewriteAtk : 1);
+  const adv = () => pairs.reduce((n, [x, y, w]) => n + elementalMultiplier(x, y) * boost(x) * w, 0);
+  const base = adv();
+  let best = null;
+  const seen = new Set();
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) for (const size of [1, 2, 3]) {
+    const caught = rewriteVictims(state, team, x, z, size);
+    if (!caught.length) continue;
+    const k = caught.map((u) => u.id).sort().join('|'); if (seen.has(k)) continue; seen.add(k);
+    const saved = caught.map((u) => u.elx);
+    for (const el of CMD.rewriteEls) {
+      for (const u of caught) u.elx = { el, by: team, turns: 2 };
+      const v = adv() - base;
+      if (!best || v > best.v + 1e-9) best = { v, target: { x, z, size, effect: 'element', el } };
+    }
+    caught.forEach((u, i) => { if (saved[i]) u.elx = saved[i]; else delete u.elx; });
+  }
+  return best;
 }
 /* ---------------- monster ULTs (v2.30) ---------------- */
 // Best monster ULT to fire now, or null. Values are rough HP-equivalents of what it should be worth.

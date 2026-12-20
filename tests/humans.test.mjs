@@ -156,7 +156,7 @@ test('unlocks: Scrapper / Thug recruited, Hunter at stage 2, Recruit at stage 3,
 
 test('AI plays full games with human teams without illegal moves, and uses every human ability', () => {
   const used = new Set();
-  for (let seed = 1; seed <= 8; seed++) {
+  for (let seed = 1; seed <= 12; seed++) {
     const rng = mulberry32(seed);
     const s = createState({ map: seed % 2 ? 'random' : 'ashford', seed, teams: { player: TEAM, enemy: ['scrapper', 'thug', 'bountyHunter', 'enforcerRecruit', 'seaSerpent'] }, commanders: seed % 3 ? { player: 'cleo', enemy: 'kael' } : null });
     const play = (team) => (st) => {

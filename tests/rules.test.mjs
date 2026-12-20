@@ -110,12 +110,13 @@ test('damage formula and elemental multipliers match the original', () => {
   const p = previewDamage(s, dragon, knight);
   assert.equal(p.normal, Math.round(Math.max(3, 30 - 25 * 0.42)));
   assert.equal(p.crit, Math.round(Math.max(3, 30 - 25 * 0.42) * 1.55));
-  assert.equal(elementalMultiplier('flameDragon', 'forestGolem'), 1.3);
-  assert.equal(elementalMultiplier('flameDragon', 'seaSerpent'), 0.75);
-  assert.equal(elementalMultiplier('seaSerpent', 'flameDragon'), 1.3);
-  assert.equal(elementalMultiplier('forestGolem', 'seaSerpent'), 1.3);
-  assert.equal(elementalMultiplier('ironKnight', 'shadowFiend'), 1.3);
-  assert.equal(elementalMultiplier('shadowFiend', 'ironKnight'), 1.3);
+  // v2.33: the element edge is small (+12% / -10%), positioning matters more.
+  assert.equal(elementalMultiplier('flameDragon', 'forestGolem'), 1.12);
+  assert.equal(elementalMultiplier('flameDragon', 'seaSerpent'), 0.9);
+  assert.equal(elementalMultiplier('seaSerpent', 'flameDragon'), 1.12);
+  assert.equal(elementalMultiplier('forestGolem', 'seaSerpent'), 1.12);
+  assert.equal(elementalMultiplier('ironKnight', 'shadowFiend'), 1.12);
+  assert.equal(elementalMultiplier('shadowFiend', 'ironKnight'), 1.12);
   assert.equal(elementalMultiplier('ironKnight', 'flameDragon'), 1);
 });
 
@@ -377,15 +378,15 @@ test('Solarion can move while charging, at double AP; the beam fires from where 
   assert.deepEqual(fire.hits.map((h) => h.unitId), ['enemy-flameDragon']);
 });
 
-test('Root Breaker: Wood ignores half of a Water target DEF', async () => {
+test('Root Breaker: Wood ignores a quarter of a Water target DEF', async () => {
   const { previewDamage, ELEMENT_PIERCE, CONFIG: C } = await import('../src/rules.js');
   const s = createState({ map: 'classic' });
   const golem = s.units.find((u) => u.type === 'forestGolem'), serp = s.units.find((u) => u.type === 'seaSerpent' && u.team !== golem.team);
   const p = previewDamage(s, golem, serp, { attackerAt: { x: 0, z: 0 }, defenderAt: { x: 1, z: 0 } });
-  assert.equal(ELEMENT_PIERCE, 0.5);
+  assert.equal(ELEMENT_PIERCE, 0.75);
   assert.ok(p.pierce);
   const g = C.monsters.forestGolem, d = C.monsters.seaSerpent;
-  assert.equal(p.normal, Math.round((g.atk - d.def * 0.5 * 0.42) * 1.3));
+  assert.equal(p.normal, Math.round((g.atk - d.def * 0.75 * 0.42) * 1.12));
   const knight = s.units.find((u) => u.type === 'ironKnight' && u.team === golem.team);
   assert.ok(!previewDamage(s, knight, serp).pierce);
 });

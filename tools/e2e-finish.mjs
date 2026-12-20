@@ -26,7 +26,8 @@ async function newFight() {
   await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart');
   await waitFor(() => ev(() => { const c = window.__capsule; return c.started && !c.busy && c.state.turn === 'player'; }), 9000);
 }
-// Cleo's Sands (still a damage row today) at the row of 1-HP enemies: a ULT that KOs.
+// Cleo's old Sands row (since v2.38 the hidden 'solar' kit; her own ULT, Rewrite the Quota, deals no damage) at the
+// row of 1-HP enemies: a ULT that KOs. The kit is swapped only while performUlt runs, so Cleo stays the leader shown.
 // n = how many enemy monsters to line up in that row (1 = LIGHT tier, 3 = FULL tier); symbol = the winning blow.
 async function ultKO(symbol = false, n = 3) {
   return ev(([symbol, n]) => {
@@ -39,7 +40,7 @@ async function ultKO(symbol = false, n = 3) {
       m.hp = 1; c.views.get(m.id).root.position.copy(c.world(m.x, m.z));
     }
     c.refresh && c.refresh(); c.rebaseTurn();   // score from here: the test's 1-HP setup isn't ULT damage
-    void c.ult({ z: e.z });
+    s.cmd.player = 'solar'; void c.ult({ z: e.z }); s.cmd.player = 'cleo';
     return e.id;
   }, [symbol, n]);
 }
@@ -48,7 +49,7 @@ const idle = () => ev(() => !window.__capsule.busy && !window.__capsule.finish()
 
 // 1. 3D fallback, full length
 await newFight();
-ok(await ev(() => window.__capsule.state.cmd.player) === 'cleo', 'player leads with Cleo (Sands still deals damage)');
+ok(await ev(() => window.__capsule.state.cmd.player) === 'cleo', 'player leads with Cleo');
 let id = await ultKO();
 ok(await waitFor(async () => (await info()).phase === 'cine'), '3D cinematic starts (no video file)');
 await page.waitForTimeout(500);
@@ -81,7 +82,7 @@ ok(await waitFor(idle, 4000) && !(await alive(id)), 'light finish ends, KO stand
 
 // 2. No re-trigger on a second KO in the same turn (one finish per ULT)
 const played = (await info()).played;
-await ev(() => { const c = window.__capsule, s = c.state; const e = s.units.find((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol'); if (e) { e.hp = 1; s.ult.player.meter = 999; s.ult.player.used = false; void c.ult({ z: e.z }); } });
+await ev(() => { const c = window.__capsule, s = c.state; const e = s.units.find((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol'); if (e) { e.hp = 1; s.ult.player.meter = 999; s.ult.player.used = false; s.cmd.player = 'solar'; void c.ult({ z: e.z }); s.cmd.player = 'cleo'; } });
 await waitFor(idle, 6000); await page.waitForTimeout(300);
 ok((await info()).played === played + 1, 'a new ULT re-arms the finish (one per ULT)');
 

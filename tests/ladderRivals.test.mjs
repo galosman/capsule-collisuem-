@@ -45,14 +45,14 @@ test('a ladder fight: the enemy leader carries the rival name and its kit', () =
   }
 });
 
-test("Nerissa's Rising Tide boosts Water, not Fire; the player's Cleo still boosts Fire", () => {
+test("Nerissa's Rising Tide boosts Water, not Fire; the player's Cleo (v2.33) boosts no element", () => {
   const rs = rivalSetup(1);
   const s = createState({ commanders: { player: 'cleo', enemy: rs.kit }, rival: rs.rival });
   const u = (id) => s.units.find((v) => v.id === id);
   const base = (t) => CONFIG.monsters[t].atk;
   assert.ok(cfgOf(u('enemy-seaSerpent')).atk > base('seaSerpent'));
   assert.equal(cfgOf(u('enemy-flameDragon')).atk, base('flameDragon'));
-  assert.ok(cfgOf(u('player-flameDragon')).atk > base('flameDragon'));
+  assert.equal(cfgOf(u('player-flameDragon')).atk, base('flameDragon'));
   assert.equal(cfgOf(u('player-seaSerpent')).atk, base('seaSerpent'));
 });
 

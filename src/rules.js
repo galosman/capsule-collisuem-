@@ -5,7 +5,7 @@ import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiant
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
 import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
-import { HUMANS_CONFIG, NEUTRAL } from './humansData.js';
+import { HUMANS_CONFIG, NEUTRAL, DEVOTEES } from './humansData.js';
 import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
@@ -70,6 +70,8 @@ CONFIG.monsters.enforcer = {
 Object.assign(CONFIG.monsters, HUMANS_CONFIG);
 // v2.31 Rimeback, the wall builder, + its Glacier Wall blocks (wallMonsterData.js).
 Object.assign(CONFIG.monsters, WALL_CONFIG);
+// v2.33 Cleo's West Side devotees (humansData.js DEVOTEES): Neutral humans from Khemet.
+Object.assign(CONFIG.monsters, DEVOTEES);
 // v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
 // Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
 export const CLASS_INFO = {
@@ -87,7 +89,8 @@ const AIM = {
   valkyrie: { acc: 0.65, miss: 0.9, green: 2, gold: 3 },
   pyroclast: { acc: 0.4, miss: 1, green: 2, gold: 3 },
   solarion: { acc: 0.5, miss: 1, green: 1, gold: 2 },
-  bountyHunter: { acc: 0.6, miss: 0.85, green: 2, gold: 3 }
+  bountyHunter: { acc: 0.6, miss: 0.85, green: 2, gold: 3 },
+  veiledSpy: { acc: 0.6, miss: 0.85, green: 1, gold: 2 }
 };
 const CLASSES = {
   forestGolem: { unitClass: 'defender', parryType: 'auto', skillTag: 'AUTO GUARD' },
@@ -97,7 +100,8 @@ const CLASSES = {
   pyroclast: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.pyroclast },
   valkyrie: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.valkyrie, shot: 'duck' },
   solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
-  bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' }
+  bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' },
+  veiledSpy: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.veiledSpy }
 };
 // Shot minigames live in shots.js (pure): styles, plans, judges. Re-exported here for older imports.
 export { aimZone, SHOT_STYLES, shotStyle, shotPlan, duckPlan, duckResult } from './shots.js';
@@ -259,6 +263,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
       // Commanders (v2.12): every unit of the team carries its leader (`lead`); the Symbol becomes the Commander.
       const cmd = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
       if (cmd) { unit.lead = cmd; if (c.isSymbol) unit.cmd = cmd; }
+      if (cmd === 'cleo' && !c.isSymbol) unit.rush = true;   // Sun-Called: +1 move on the first turn   // Sun-Called: +1 move on the first turn
       // Ladder rival (v2.19): leads with a commander kit under its own name; `element` retargets a +ATK% passive.
       if (cmd && rival && rival.team === team) {
         if (c.isSymbol) { unit.alias = rival.name; unit.rival = rival.id; }
@@ -296,19 +301,28 @@ export const key = (x, z) => x + ',' + z;
 export const inBounds = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 export const terrainAt = (s, x, z) => s.board[z][x];
 // Effective stats of a unit: base config plus any card modifiers (u.mod). Cached per type+mod.
-const cfgCache = new Map();
+const cfgCache = new Map(), wingCache = new WeakMap();
+// Rewrite the Quota can give anyone wings for a while (u.wings): same stats, flying movement.
 export function cfgOf(u) {
+  const c = leadCfg(u);
+  if (!u.wings || c.flying || c.isSymbol) return c;
+  let w = wingCache.get(c);
+  if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
+  return w;
+}
+function leadCfg(u) {
   if (!u.lead) return modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
   c = { ...b };
   if (u.cmd) { c.name = u.alias || COMMANDERS[u.cmd].name; c.commander = u.cmd; if (u.rival) c.rival = u.rival; }
   else {
-    if (u.lead === 'cleo' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
+    if (u.lead === 'solar' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
+    if (u.lead === 'cleo' && u.rush) c.move = b.move + CMD.cleoRushMove;   // Sun-Called (first turn)
     if (u.lead === 'therma' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
     if (u.lead === 'phattra' && !b.isSymbol) c.move = b.move + CMD.phattraMove;   // No One's Vessel
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
@@ -424,7 +438,21 @@ export function ultTargets(s, team) {
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
   if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'area') return s.board.flatMap((row, z) => row.map((_, x) => ({ x, z })));
   return [];
+}
+// v2.33 Rewrite the Quota: the square of `size` tiles at (x, z) (odd sizes centred, 2x2 = x..x+1, z..z+1),
+// clipped to the board, and the units it catches (monsters + humans of both teams; no Symbols/Commanders, no props,
+// no fogged foes).
+export function rewriteArea(x, z, size) {
+  const n = Math.max(1, Math.min(3, size | 0)), x0 = x - Math.floor((n - 1) / 2), z0 = z - Math.floor((n - 1) / 2), out = [];
+  for (let dz = 0; dz < n; dz++) for (let dx = 0; dx < n; dx++) if (inBounds(x0 + dx, z0 + dz)) out.push({ x: x0 + dx, z: z0 + dz });
+  return out;
+}
+export function rewriteVictims(s, team, x, z, size) {
+  const area = rewriteArea(x, z, size);
+  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && fogged(s, u)) &&
+    tilesOf(u).some((t) => area.some((a) => a.x === t.x && a.z === t.z)));
 }
 // Fires the team's ULT. Returns an event or null (not ready, not its turn, bad target).
 export function performUlt(s, team, target = {}) {
@@ -454,6 +482,17 @@ export function performUlt(s, team, target = {}) {
     if (!f || !ultTargets(s, team).some((t) => t.unitId === f.id)) return null;
     f.frozen = { by: team };
     ev.unitId = f.id; ev.at = { x: f.x, z: f.z };
+  } else if (ult.kind === 'area') {
+    const t = target || {}, size = t.size | 0, eff = t.effect === 'wings' ? 'wings' : 'element';
+    if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z) || size < 1 || size > (ult.maxSize || 3)) return null;
+    if (eff === 'element' && !CMD.rewriteEls.includes(t.el)) return null;
+    ev.x = t.x; ev.z = t.z; ev.size = size; ev.effect = eff; ev.el = eff === 'element' ? t.el : null;
+    ev.area = rewriteArea(t.x, t.z, size); ev.units = [];
+    for (const u of rewriteVictims(s, team, t.x, t.z, size)) {
+      if (eff === 'element') u.elx = { el: t.el, by: team, turns: CMD.rewriteTurns };
+      else u.wings = { by: team, turns: CMD.rewriteTurns };
+      ev.units.push(u.id);
+    }
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
@@ -776,10 +815,17 @@ export function canSee(state, A, B, range) {
   return false;
 }
 
-export function elementalMultiplier(aType, dType) {
-  const a = CONFIG.monsters[aType].element, d = CONFIG.monsters[dType].element;
-  if (CONFIG.elements[a].strong.includes(d)) return 1.3;
-  if (CONFIG.elements[a].weak.includes(d)) return 0.75;
+// v2.33 (Justin: positioning and team comp should decide fights, not the element chart): the edge is small now.
+export const ELEMENT_EDGE = { strong: 1.12, weak: 0.9 };
+// Element a unit fights with: Cleo's Rewrite the Quota can shift it for a while (u.elx {el, by, turns}).
+// Only the matchup changes; terrain perks (lava, forest, water) stay with the species.
+export const matchEl = (u) => (u.elx && u.elx.el) || cfgOf(u).element;
+const elOf = (x) => (typeof x === 'string' ? CONFIG.monsters[x].element : matchEl(x));
+// Accepts unit types (base elements) or units (shifted elements count).
+export function elementalMultiplier(a0, d0) {
+  const a = elOf(a0), d = elOf(d0);
+  if (CONFIG.elements[a].strong.includes(d)) return ELEMENT_EDGE.strong;
+  if (CONFIG.elements[a].weak.includes(d)) return ELEMENT_EDGE.weak;
   return 1;
 }
 export function defenseMultiplier(type, terrain) {
@@ -792,8 +838,16 @@ export const attackMultiplier = (type, terrain) => (terrain === 'Lava' && CONFIG
 
 // Damage forecast. attackerAt / defenderAt let callers evaluate hypothetical positions.
 // Root Breaker: Wood attacks (basic + abilities) only count this share of a Water target's DEF.
-export const ELEMENT_PIERCE = 0.5;
+export const ELEMENT_PIERCE = 0.75;   // v2.33: was 0.5 (half DEF) before elements were toned down
 export const MARK_MULT = 1.25;
+// v2.33 Spotted (Veiled Spy): the next hit the spotter's team lands deals x2. Pile-On: when a unit attacks, every
+// OTHER foe standing next to it takes a free swing at PILE_ON of a normal hit (their ATK vs its DEF).
+export const SPOT_MULT = 2;
+export const PILE_ON = 0.35;
+export const spotted = (u, team) => !!(u && u.status && u.status.spot && u.status.spot.by === team);
+const daggerReady = (c, u) => !!c.hiddenDagger && !u.daggerUsed;
+// Shifted or winged by its own side's Rewrite the Quota ("something they never thought they could be").
+export const rewritten = (u) => !!((u.elx && u.elx.by === u.team) || (u.wings && u.wings.by === u.team));
 
 export function previewDamage(state, attacker, defender, o = {}) {
   const ac = cfgOf(attacker), dc = cfgOf(defender);
@@ -803,14 +857,22 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (attacker.status && attacker.status.stim) atk = Math.round(atk * ac.ability.atkMult);   // Contraband Stim
   if (o.counter && ac.counter) atk = Math.round(atk * ac.counter);
   const fort = defender.status && defender.status.fortify ? dc.ability.defMult : 1;
-  const pierce = (CONFIG.elements[ac.element].pierce || []).includes(dc.element) ? ELEMENT_PIERCE : 1;  // Wood vs Water
-  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * fort * defenseMultiplier(defender.type, dT) * pierce * 0.42);
+  const aEl = matchEl(attacker), dEl = matchEl(defender);
+  const pierce = (CONFIG.elements[aEl].pierce || []).includes(dEl) ? ELEMENT_PIERCE : 1;  // Wood vs Water
+  const defCut = o.defPierce ? 1 - o.defPierce : 1;                                       // Horus Strike
+  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * fort * defenseMultiplier(defender.type, dT) * pierce * defCut * 0.42);
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
-  const mult = elementalMultiplier(attacker.type, defender.type);
+  const mult = elementalMultiplier(attacker, defender);
   raw *= mult;
-  if (dc.meltBy && ac.element === dc.meltBy) raw *= dc.meltMult;      // Fire melts Glacier Walls
+  if (dc.meltBy && aEl === dc.meltBy) raw *= dc.meltMult;      // Fire melts Glacier Walls
   if (defender.status && defender.status.mark) raw *= MARK_MULT;   // Mark Target: +25% from all sources
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
+  const spot = !o.counter && spotted(defender, attacker.team);
+  if (spot) raw *= SPOT_MULT;                                         // Spotted: x2, used up by this hit
+  if (!o.counter && rewritten(attacker)) raw *= 1 + CMD.rewriteAtk;
+  if (!o.counter && attacker.lead === 'cleo' && !attacker.cmd) raw *= 1 + (ac.human ? CMD.cleoHumanDmg : CMD.cleoDmg);   // Sun-Called   // Rewrite the Quota: Cleo's own people
+  const dagger = !o.counter && !o.ability && daggerReady(ac, attacker);
+  if (dagger) raw *= ac.hiddenDagger;                                 // Tray Servant's first attack
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
   if (vessel) raw *= 1 + CMD.phattraDash;
   if (!o.counter && attacker.status && attacker.status.bloodFrenzy) raw *= MONSTER_ULTS.shadowFiend.dmgMult;   // Blood Frenzy
@@ -827,7 +889,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1, vessel: !!vessel,
+    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger,
     critChance: ac.crit
   };
 }
@@ -845,6 +907,8 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   const before = d.hp;
   d.hp = Math.max(0, d.hp - damage);
   charge(state, a.team, d, before - d.hp);
+  if (p.spot) delete d.status.spot;
+  if (p.dagger) a.daggerUsed = true;
   let leech = 0;   // Blood Frenzy: the Fiend heals part of what its own attacks deal
   if (!counter && a.alive && a.status && a.status.bloodFrenzy) { leech = Math.min(a.maxHp - a.hp, Math.round((before - d.hp) * MONSTER_ULTS.shadowFiend.steal)); a.hp += leech; }
   const killed = d.hp <= 0;
@@ -854,7 +918,7 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
     else checkWipeout(state);
   }
   return {
-    type: 'attack', leech, attackerHp: a.hp, shielded, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
+    type: 'attack', leech, attackerHp: a.hp, shielded, spot: p.spot || undefined, dagger: p.dagger || undefined, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
     guard: counter ? null : guardLabel(d, t.parry), aim: !counter && (p.bonus || p.missMult < 1) ? t.aim : null, bonus: counter ? 0 : p.bonus,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
@@ -900,8 +964,36 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
     // v2.10: only monsters with a `counter` multiplier (the Iron Knight) counterattack.
     if (dc.counter && !dc.isSymbol && dc.atk > 0 && !defender.frozen && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
   }
+  // v2.33 Pile-On: every other foe next to the attacker gets a free swing at it.
+  for (const n of pileOnFoes(state, attacker, defender)) {
+    if (state.winner || !attacker.alive) break;
+    events.push(pileHit(state, n, attacker));
+  }
   syncDeaths(state);
   return events;
+}
+
+// Foes that would swing at `attacker` (standing at `at`) for attacking `defender`: adjacent, able to fight,
+// not the target itself. Frozen, stunned, charging or fogged-out units, Symbols and props never swing.
+export function pileOnFoes(state, attacker, defender, at = attacker) {
+  const pos = at === attacker ? attacker : { type: attacker.type, x: at.x, z: at.z };
+  return state.units.filter((n) => n.alive && n.team !== attacker.team && n !== defender && !isProp(n) && !n.frozen &&
+    !(n.status && (n.status.stun || n.status.charge)) && !cfgOf(n).isSymbol && cfgOf(n).atk > 0 && chebyshev(n, pos) === 1);
+}
+// Damage of one Pile-On swing (no crit, no guard, no counter).
+export const pileDamage = (state, n, attacker, at = null) =>
+  Math.max(1, previewDamage(state, n, attacker, { ability: true, scale: PILE_ON, ...(at ? { defenderAt: at } : {}) }).normal);
+function pileHit(state, n, a) {
+  const p = previewDamage(state, n, a, { ability: true, scale: PILE_ON });
+  const damage = Math.min(a.hp, Math.max(1, p.normal));
+  const shielded = consumeAegis(a);
+  a.hp -= damage;
+  charge(state, n.team, a, damage);
+  if (p.spot) delete a.status.spot;
+  const killed = a.hp <= 0;
+  if (killed) { a.alive = false; if (cfgOf(a).isSymbol) { state.winner = n.team; state.winReason = 'symbol'; } else checkWipeout(state); }
+  return { type: 'attack', pile: true, counter: true, shielded, attackerId: n.id, defenderId: a.id, damage, crit: false, killed, mult: p.mult,
+    ranged: false, hpAfter: a.hp, from: { x: n.x, z: n.z }, to: { x: a.x, z: a.z } };
 }
 
 export function performMove(state, unit, x, z) {
@@ -939,6 +1031,13 @@ export function endTurn(state) {
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
+    if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
+  }
+  // v2.33 Rewrite the Quota: element shifts and wings count down on the caster's turns; Cleo's opening rush ends.
+  for (const u of state.units) {
+    if (u.elx && u.elx.by === state.turn && --u.elx.turns <= 0) delete u.elx;
+    if (u.wings && u.wings.by === state.turn && --u.wings.turns <= 0) delete u.wings;
+    if (u.rush && u.team === state.turn) delete u.rush;
   }
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
@@ -1116,7 +1215,13 @@ export function abilityTargets(state, u) {
       for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
     }
   } else if (ab.id === 'stim') out.push({ x: u.x, z: u.z, unitId: u.id });
-  else if (ab.id === 'mark') {
+  else if (ab.id === 'waypoint') {
+    for (const a of allies) if (canSwap(state, u, a, ab.range)) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'offering') {
+    for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'spot') {
+    for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !spotted(f, u.team) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.id === 'mark') {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'ally') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
@@ -1141,8 +1246,17 @@ export function abilityTargets(state, u) {
 
 // Damage an ability hit would do (no crit, no counter). Exported for the forecast and the AI.
 export function abilityDamage(state, attacker, defender, scale = 1) {
-  return previewDamage(state, attacker, defender, { scale, ability: true }).normal;
+  const ab = abilityOf(attacker);
+  return previewDamage(state, attacker, defender, { scale, ability: true, defPierce: ab && ab.pierce ? ab.pierce : 0 }).normal;
 }
+// v2.33 Waypoint (Compass Scout): swap with an ally in range. Both must be able to stand on the other's tile.
+export function canSwap(state, u, a, range) {
+  if (a === u || !a.alive || a.team !== u.team || isProp(a) || cfgOf(a).isSymbol || isGiant(a) || a.frozen || isRooted(a) || (a.status && a.status.charge)) return false;
+  if (chebyshev(a, u) > range) return false;
+  return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
+}
+// Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -1150,21 +1264,23 @@ function hit(state, source, d, damage) {
   const before = d.hp;
   d.hp = Math.max(0, d.hp - damage);
   charge(state, source.team, d, before - d.hp);
+  const spot = damage > 0 && spotted(d, source.team);
+  if (spot) delete d.status.spot;
   const killed = d.hp <= 0;
   if (killed) {
     d.alive = false;
     if (cfgOf(d).isSymbol) { state.winner = opposing(d.team); state.winReason = 'symbol'; }
     else checkWipeout(state);
   }
-  return { unitId: d.id, damage, killed, shielded, hpAfter: d.hp, at: { x: d.x, z: d.z } };
+  return { unitId: d.id, damage, killed, shielded, spot: spot || undefined, hpAfter: d.hp, at: { x: d.x, z: d.z } };
 }
 
 // Nova Cannon damage: a flat blast reduced by DEF, then elements and shields.
 export function novaDamage(source, target) {
   const ab = CONFIG.monsters[source.type].ability, c = cfgOf(target);
   const shield = target.status && target.status.aegis ? 0.5 : 1;
-  const mark = target.status && target.status.mark ? MARK_MULT : 1;
-  return Math.max(1, Math.round(Math.max(12, ab.power - c.def * 0.5) * elementalMultiplier(source.type, target.type) * shield * mark));
+  const mark = (target.status && target.status.mark ? MARK_MULT : 1) * (spotted(target, source.team) ? SPOT_MULT : 1);
+  return Math.max(1, Math.round(Math.max(12, ab.power - c.def * 0.5) * elementalMultiplier(source, target) * shield * mark));
 }
 
 function fireNova(state, u) {
@@ -1260,6 +1376,25 @@ export function performAbility(state, u, x, z) {
   } else if (ab.id === 'mark') {
     const f = unitById(state, t.unitId);
     setStatus(f, 'mark', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
+  } else if (ab.id === 'spot') {
+    const f = unitById(state, t.unitId);
+    setStatus(f, 'spot', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
+  } else if (ab.id === 'waypoint') {
+    const a = unitById(state, t.unitId), from = { x: u.x, z: u.z }, to = { x: a.x, z: a.z };
+    u.x = to.x; u.z = to.z; a.x = from.x; a.z = from.z;
+    ev.targetId = a.id; ev.swap = [{ unitId: u.id, from, to }, { unitId: a.id, from: to, to: from }];
+  } else if (ab.id === 'offering') {
+    const a = unitById(state, t.unitId), heal = Math.min(ab.heal, a.maxHp - a.hp);
+    a.hp += heal;
+    const cleansed = hasAilment(a);
+    delete a.frozen; delete a.burn;
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; }
+    if (a.elx && a.elx.by !== a.team) delete a.elx;
+    ev.targetId = a.id; ev.cleansed = cleansed;
+    ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+  } else if (ab.id === 'horusStrike') {
+    const f = unitById(state, t.unitId);
+    ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;
   } else if (ab.id === 'baton') {
     const f = unitById(state, t.unitId);
     const r = hit(state, u, f, abilityDamage(state, u, f, ab.mult));

@@ -14,6 +14,11 @@ export const PORTRAITS = {
   scrapper: 'assets/portraits/scrapper.jpg',
   thug: 'assets/portraits/thug.jpg',
   bountyHunter: 'assets/portraits/bountyHunter.jpg',
-  enforcerRecruit: 'assets/portraits/enforcerRecruit.jpg'
+  enforcerRecruit: 'assets/portraits/enforcerRecruit.jpg',
+  // v2.33 Cleo's West Side devotees: Justin's pixel art, square top crop.
+  horusBlade: 'assets/portraits/horusBlade.jpg',
+  compassScout: 'assets/portraits/compassScout.jpg',
+  veiledSpy: 'assets/portraits/veiledSpy.jpg',
+  trayServant: 'assets/portraits/trayServant.jpg'
 };
 export const portraitOf = (type) => PORTRAITS[type] || null;
