@@ -14,6 +14,7 @@ import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.j
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
+import { portraitOf } from './portraits.js';
 import { aimBar, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
@@ -1087,7 +1088,7 @@ function monsterTile(type, on) {
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
-  t.innerHTML = '<img class="pic" alt="" src="' + monsterThumb(type) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
+  t.innerHTML = '<img class="pic' + (portraitOf(type) ? ' art' : '') + '" alt="" src="' + (portraitOf(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + c.element.toUpperCase() + '</i></div>' +
     '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
@@ -1104,7 +1105,7 @@ function paintTeam() {
   teamDraft.forEach((type, i) => {
     const b = document.createElement('button'); b.className = 'tslot full' + (squadCost(type) > 1 ? ' wide' : '');
     b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
-    b.innerHTML = '<img alt="' + CONFIG.monsters[type].name + '" src="' + monsterThumb(type) + '">';
+    b.innerHTML = '<img' + (portraitOf(type) ? ' class="art"' : '') + ' alt="' + CONFIG.monsters[type].name + '" src="' + (portraitOf(type) || monsterThumb(type)) + '">';
     b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
     slots.appendChild(b);
   });
@@ -1132,7 +1133,7 @@ $('btnTeamDone').addEventListener('click', () => {
 });
 
 pf = initProfiles({
-  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb,
+  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }

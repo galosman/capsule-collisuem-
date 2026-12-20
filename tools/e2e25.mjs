@@ -25,6 +25,8 @@ const pics = await ev(async () => {
   }
   return out;
 });
+const art = await ev(() => [...document.querySelectorAll('#teamRoster .pic.art')].map((i) => i.getAttribute('src')));
+ok(art.length === 1 && art[0].includes('portraits/valkyrie'), 'Valkyrie uses her hand-made portrait in Edit Team');
 ok(pics.length === 12 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
 ok((await page.textContent('#teamRoster')).includes('Phase Step') && (await page.textContent('#teamRoster')).includes('ATK'), 'stats and moves shown');
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-team.png` });
@@ -41,6 +43,7 @@ await page.tap('#teamRoster .mtile:nth-child(6)'); await page.waitForTimeout(100
 await page.tap('#teamRoster .mtile:nth-child(10)'); await page.waitForTimeout(100);
 await page.evaluate(() => document.querySelector('#team .sheet').scrollTop = 0);
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-team-picked.png` });
+ok(await ev(() => !!document.querySelector('#teamSlots img.art[src*="portraits/valkyrie"]')), 'Valkyrie portrait in her team slot');
 await page.tap('#btnTeamDone'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('team').classList.contains('hidden')), 'team screen closes');
 const saved = await ev(() => window.__capsule.profile.team);
@@ -53,6 +56,12 @@ ok(await ev(() => window.__capsule.views.has('player-valkyrie') && window.__caps
 // a new monster's purple move works in the real game
 await ev(() => window.__capsule.select('player-valkyrie')); await page.waitForTimeout(400);
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-fight.png` });
+ok((await ev(() => document.getElementById('cPic').src)).startsWith('data:image/png'), 'in-fight unit card keeps the 3D snapshot');
+await page.tap('#card'); await page.waitForTimeout(500);
+const mon = await ev(async () => { const i = document.querySelector('#pfBody .pfMon'); await i.decode().catch(() => {}); return { src: i.getAttribute('src'), w: i.naturalWidth }; });
+ok(mon.src.includes('portraits/valkyrie') && mon.w === 512, 'monster card shows the Valkyrie portrait (' + mon.w + 'px)');
+await page.screenshot({ path: `${SCRATCH}/v25-${tag}-valk-card.png` });
+await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
 // persists after reload
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1000);
 ok(JSON.stringify(await ev(() => window.__capsule.profile.team)) === JSON.stringify(saved), 'team survives a reload');
