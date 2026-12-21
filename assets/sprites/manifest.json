@@ -29,7 +29,11 @@
  },
  "phattra": {
   "h": 2.3,
-  "smooth": true
+  "smooth": true,
+  "frames": [
+   "attack",
+   "hit"
+  ]
  },
  "kael": {
   "h": 2.3,

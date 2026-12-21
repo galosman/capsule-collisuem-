@@ -26,3 +26,12 @@ Pose frames (optional): put extra poses in a folder named after the id, e.g. `sh
 
 All frames must share one canvas size with `<id>.png` (the idle pose) and keep the feet on the same line.
 Used: windup (before a melee lunge), attack (lunge/impact), hit (taking damage), walk (moving), ko (defeat), ult (monster ULT cast).
+
+Pose SHEETS (several poses of one character side by side in one picture, transparent or on a flat background):
+
+    python3 -I tools/slice-sheet.py SHEET.png phattra idle,attack,hit --preview /tmp/check.png
+
+Names go left to right. The tool cuts each pose out (keys out a flat background and the red rim some
+generators paint around figures), drops ink specks, lines the poses up on their feet, scales to 512 px tall,
+quantizes, and writes `<id>.png` + `<id>/<pose>.png`. Then list the other poses under "frames" here.
+Commanders: `attack` (or `ult`) shows while they cast their ULT; `hit` when they take damage.

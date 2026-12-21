@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.50.2';
+const VERSION = '2.50.3';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1070,6 +1070,9 @@ async function playUlt(ev) {
   const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
   if (sv) { sv.flashT = 0.5; focusGoal.set(sp.x * 0.5, 0, sp.z * 0.5); }
+  // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
+  const castPose = sv && sv.ink && sv.ink.has && (sv.ink.has('ult') ? 'ult' : sv.ink.has('attack') ? 'attack' : null);
+  if (castPose) { sv.ink.setFrame(castPose); sv.castUntil = performance.now() + 1850; setTimeout(() => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); }, 1900); }
   const cut = settings.juice && ui2 && !fx.reduced;
   if (cut) {   // v2.33: anime cut-in first, then the board effect
     sfx.ultDrop();
@@ -3068,6 +3071,7 @@ function inkBillboards() {
 const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
 function restFrame(v) {
   if (!v.ink || !v.ink.has('ult')) return 'idle';
+  if (v.castUntil && performance.now() < v.castUntil) return v.ink.state;   // commander ULT cast pose
   const u = state && U(v.id);
   if (!u || !u.alive) return 'idle';
   const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
