@@ -1,1 +1,22 @@
-[]
+{
+ "ironKnight": {
+  "h": 2.1,
+  "smooth": true
+ },
+ "cleo": {
+  "h": 2.3,
+  "smooth": true
+ },
+ "forestGolem": {
+  "h": 2.2,
+  "smooth": true
+ },
+ "flameDragon": {
+  "h": 2.4,
+  "smooth": true
+ },
+ "shadowFiend": {
+  "h": 2.0,
+  "smooth": true
+ }
+}

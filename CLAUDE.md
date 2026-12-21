@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.45.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.45.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -115,6 +115,7 @@ Current version: **2.45.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - HUD (`src/inkHud.js`, `html.ink`): parchment battle HUD (turn chip, AP pips, unit card, hint, preview, dock, ULT/TEAM, ⚙ panel, ULT panel, TEAM strip), black-ink lacquer menu sheets (keeps all light-on-dark text readable), rice-paper grain + vignette overlay `#inkPaper` (CSS only, z 0 under the HUD), ink title logo in portrait.
   - v2.44.1 (Justin: "why are my maps all floating"): the ground under each arena keeps its own washed colour (`PAPER[theme].ground`, sand / ochre / snow-grey / lavender) instead of turning into the page; big distant shapes pale only 30% toward the fog (`inkWash`). Azurea still floats on purpose (sky rooftops).
   - v2.45 (Justin + a Gemini-written spec: the ink update washed the scene out and the "pawns" looked blocky): the ink style is now NIGHT INK. Arenas and hubs keep their own colours, textures, lights, glows and additive effects (`inkifyTree(..., { convert: false })` = black outlines only); `applyInkLooks` only sets a slate-indigo twilight sky + charcoal-ink fog per theme (`NIGHT`), darker tile crevices (edge 0x050507 @0.8) and a 1.15x key light. No paper grain (only a dark vignette `#inkPaper`), classic overlay/damage/fx colours, tone exposure 1.15. Units: a billboard ONLY when hand-drawn art exists: `assets/sprites/<unitId>.png` + its id in `assets/sprites/manifest.json` (README there; read once at load via top-level await `loadSpriteManifest`, PNGs preloaded, nearest filtering, alphaTest 0.5, default height 1.6); everything else is its classic 3D piece (`createModel3D`). Sprites get an idle bob, the lunge, white flash + recoil. The procedural ink-traced sprites (`procedural`) are still in inkSprites.js but no longer used by default.
+  - v2.45.1: Justin's first 5 ink sprites (his art, trimmed to 384 px tall): ironKnight (blonde armoured knight), cleo, forestGolem, flameDragon, shadowFiend; manifest uses `smooth: true` (painted art, not pixel art) + per-unit heights 2.0-2.4. The knight art was Claude's guess for Iron Knight.
   - Perf: ink draws fewer calls/triangles than classic (Khemet 434 vs 463 calls, 21k vs 39k tris at 390x844).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
