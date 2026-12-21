@@ -676,7 +676,9 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xZone .cmp{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid #c9a96a;display:grid;place-items:center;font-size:13px;color:#ffd27a;font-weight:900;background:#0a0d14}
 #xZone small{display:block;font-size:9px;letter-spacing:.18em;color:#e9c37a;font-weight:900}
 #xZone b{display:block;font-size:13.5px;letter-spacing:.05em;font-weight:900;line-height:1.15}
-#xSquad{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));display:flex;gap:4px;pointer-events:none}
+#xSquad{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));display:flex;gap:4px;pointer-events:auto;cursor:pointer;align-items:center;-webkit-tap-highlight-color:transparent}
+#xSquad .ed{position:absolute;left:0;top:46px;height:26px;padding:0 8px;border-radius:13px;border:1.5px solid #c9a96a;background:#0a0d14d9;color:#ffd27a;font-size:10px;font-weight:900;letter-spacing:.08em;display:grid;place-items:center;white-space:nowrap}
+#xSquad:active .ed{background:#3a2a08}
 #xSquad .sq{width:34px;height:34px;border-radius:9px;border:1.5px solid #3d5a7a;background:radial-gradient(#1d3556,#07101e);overflow:hidden;position:relative}
 #xSquad .sq.lead{width:40px;height:40px;border-color:#c9a96a;margin-top:-3px}
 #xSquad img{width:100%;height:100%;object-fit:cover;display:block}
@@ -732,7 +734,7 @@ body.xScene #xHud{display:none}
 
 const HUD_HTML = `
 <div id="xZone" class="xp"><span class="cmp">N</span><div><small>EXPLORING:</small><b id="xZoneName"></b></div></div>
-<div id="xSquad"></div>
+<div id="xSquad" role="button" aria-label="Edit team"></div>
 <div id="xMap" class="xp"><div id="xRadar"><canvas width="102" height="78"></canvas></div><div id="xCount"></div><div id="xGold"></div></div>
 <button id="xMenu" class="panel">☰ MENU</button>
 <button id="xCam" class="panel" aria-label="Camera view">CAM · ISO</button>
@@ -893,6 +895,7 @@ export function initExplore(deps) {
     const add = (src, lead) => { const d = document.createElement('div'); d.className = 'sq' + (lead ? ' lead' : ''); if (src) { const i = new Image(); i.src = src; i.alt = ''; d.appendChild(i); } box.appendChild(d); };
     add(deps.thumb('symbol', 'player', 96, 'orphan'), true);
     for (const t of profile.team) add(deps.portrait(t) || deps.thumb(t, 'player', 96));
+    const ed = document.createElement('div'); ed.className = 'ed'; ed.textContent = '✎ TEAM'; box.appendChild(ed);
   }
   function paintCounts() {
     const c = zone.caches.filter((x) => save.cache(x.id)).length, w = zone.encounters.filter((x) => !x.boss && !save.cleared(x.id)).length;
@@ -1172,9 +1175,11 @@ export function initExplore(deps) {
   stickEl.addEventListener('pointerup', stickEnd); stickEl.addEventListener('pointercancel', stickEnd);
   $('xAct').addEventListener('click', () => interact());
   $('xMenu').addEventListener('click', () => { sfx.select(); exitHub(); });
+  // v2.50: tap the squad portraits (✎ TEAM) to open Edit Team over the hub; wild fights use this 5-slot team.
+  $('xSquad').addEventListener('click', () => { if (!active || scene || busy || !deps.onTeam) return; sfx.select(); keys.clear(); stick = { x: 0, y: 0, id: null }; deps.onTeam(); });
   $('xCam').addEventListener('click', () => { sfx.select(); setPov(!pov); });
   addEventListener('keydown', (e) => {
-    if (!active) return;
+    if (!active || e.defaultPrevented || (deps.blocked && deps.blocked())) return;
     const k = e.key.toLowerCase();
     if (!shop.classList.contains('hidden')) { if (k === 'escape') shop.classList.add('hidden'); return; }
     if (scene) { if (k === 'escape') endScene(); else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); advance(); } return; }
@@ -1329,7 +1334,7 @@ export function initExplore(deps) {
 
   return {
     get active() { return active; },
-    enter, frame, exit: exitHub, pad,
+    enter, frame, exit: exitHub, pad, paintSquad, toast,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
       if (!won) return { gold: 0, first: false, recruit: null };

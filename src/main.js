@@ -38,12 +38,12 @@ import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
-import { ZONES } from './hubZones.js';
+import { ZONES, exitOpen } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.49.1';
+const VERSION = '2.50.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2345,6 +2345,7 @@ function gpFrame(raw) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
     if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
+    else if (ex && ex.active && !$('team').classList.contains('hidden')) gp.nav($('team'), f, () => $('btnTeamBack').click());
     else if (ex && ex.active) { gp.clearFocus(); ex.pad(f, dt); }
     else {
       const r = gpRoot();
@@ -2571,8 +2572,8 @@ function paintTeamChips() {
   }
   for (const b of box.children) b.classList.toggle('on', b.dataset.chip === teamChip);
 }
-function openTeam() {
-  teamSize = squadN(); teamDraft = profile.teamFor(teamSize); teamChip = 'all'; $('teamSearch').value = '';
+function openTeam(size) {
+  teamSize = size || squadN(); teamDraft = profile.teamFor(teamSize); teamChip = 'all'; $('teamSearch').value = '';
   $('team').classList.remove('hidden'); paintTeam(); $('teamChips').scrollLeft = 0;
   document.querySelector('#team .sheet').scrollTop = 0;
 }
@@ -2580,7 +2581,9 @@ function openTeam() {
 function exitTeam() {
   if ($('team').classList.contains('hidden')) return;
   const changed = JSON.stringify(teamDraft) !== JSON.stringify(profile.teamFor(teamSize)), saved = changed && profile.setTeamFor(teamSize, teamDraft);
-  sfx.deselect(); $('teamSearch').blur(); $('team').classList.add('hidden'); paintMenu();
+  sfx.deselect(); $('teamSearch').blur(); $('team').classList.add('hidden');
+  if (ex && ex.active) { ex.paintSquad(); if (saved) ex.toast('Team saved. Your next fight uses it.'); return; }
+  paintMenu();
   if (saved && started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
 }
 $('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); openTeam(); });
@@ -2596,7 +2599,7 @@ $('teamSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.ta
     if (lastUp && now - lastUp.t < 380 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 40) { lastUp = null; exitTeam(); return; }
     lastUp = { t: now, x: e.clientX, y: e.clientY };
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('team').classList.contains('hidden') && document.activeElement !== $('teamSearch')) exitTeam(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('team').classList.contains('hidden') && document.activeElement !== $('teamSearch')) { e.preventDefault(); exitTeam(); } });
 }
 $('btnTeamDone').addEventListener('click', () => {
   if (!profile.setTeamFor(teamSize, teamDraft)) { sfx.error(); return; }
@@ -2640,7 +2643,7 @@ cu = initCommanderUI({
 });
 // Ladder fights open with the rival's profile card; FIGHT! starts the match.
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-function startFight() { wildEnc = null; if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
 
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
@@ -2659,13 +2662,54 @@ function paintLadder() {
   const st = STAGES[settings.stage], r = st.reward;
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
 }
+// v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
+// tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
+const STORY_ZONES = ['ashford', 'khemet', 'therma'];
+const STORY_BLURB = {
+  ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
+  khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
+  therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.'
+};
+function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
+function storyReached(id) {
+  if (id === 'ashford' || DEV) return true;
+  const done = storyDone();
+  return STORY_ZONES.some((z) => ZONES[z].exits.some((x) => x.to === id && exitOpen(x, done)));
+}
+function storyStats(id) {
+  const z = ZONES[id], fights = z.encounters.filter((e) => !e.boss), boss = z.encounters.find((e) => e.boss);
+  return { won: fights.filter((e) => ex.save.cleared(e.id)).length, fights: fights.length, boss, bossWon: !!boss && ex.save.cleared(boss.id),
+    caches: z.caches.filter((c) => ex.save.cache(c.id)).length, cacheN: z.caches.length };
+}
+function paintStory() {
+  if (!ex) return;
+  if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
+  const bar = $('storyBar'); bar.innerHTML = '';
+  let doneN = 0;
+  STORY_ZONES.forEach((id, i) => {
+    const z = ZONES[id], st = storyStats(id), un = storyReached(id), done = st.bossWon || (!st.boss && st.won === st.fights);
+    if (done) doneN++;
+    const b = document.createElement('button');
+    b.className = 'node ' + (done ? 'cleared' : un ? 'open' : 'locked') + (ex.save.where === id ? ' sel' : '');
+    b.dataset.z = id; b.setAttribute('aria-label', z.short + (done ? ' cleared' : un ? '' : ' locked'));
+    b.innerHTML = '<span class="dot">' + (done ? '✓' : un ? i + 1 : '🔒') + '</span><span>' + z.short + '</span>';
+    b.addEventListener('click', () => { if (!un) { sfx.error(); return; } ex.save.setWhere(id); sfx.select(); paintMenu(); });
+    bar.appendChild(b);
+  });
+  $('storyCount').textContent = doneN + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
+  const id = ex.save.where, z = ZONES[id], st = storyStats(id);
+  $('storyInfo').innerHTML = '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">Fights won ' + st.won + '/' + st.fights +
+    (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold' +
+    '<br><b>Your team:</b> story fights use your 5-slot team. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM).</div>';
+}
 function paintMenu() {
   refreshIdle();
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
-  const lad = settings.mode === 'ladder';
+  const lad = settings.mode === 'ladder', story = settings.mode === 'story';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
-  $('skirmishOpts').classList.toggle('hidden', lad); $('ladderOpts').classList.toggle('hidden', !lad);
+  $('skirmishOpts').classList.toggle('hidden', lad || story); $('ladderOpts').classList.toggle('hidden', !lad); $('storyOpts').classList.toggle('hidden', !story);
   if (lad) paintLadder();
+  if (story) paintStory();
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
   for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
@@ -2675,12 +2719,12 @@ function paintMenu() {
   $('diffNote').textContent = NOTES[settings.difficulty];
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
-  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
+  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
-  $('btnExplore').classList.toggle('hidden', inGame);
+  $('btnExplore').classList.toggle('hidden', inGame || story);
   if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
   if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
 }
@@ -2775,14 +2819,16 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : settings.map + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
+  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
+// Story mode: the title board shows the arena of the zone you'll explore.
+function idleMap() { if (settings.mode !== 'story' || !ex) return settings.map; const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
 function fieldOpt() { const a = settings.field && settings.field[profile.commander]; return a ? { player: { advisor: a } } : null; }
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
-  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: settings.map, squad: squadN() };
+  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN() };
   const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
@@ -3035,6 +3081,8 @@ ex = initExplore({
   thumb: monsterThumb, portrait: portraitOf,
   onBattle: (enc) => startWild(enc),
   onExit: () => { wildEnc = null; openMenu(); updateMusic(); },
+  onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
+  blocked: () => !$('team').classList.contains('hidden'),
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
   getCam: () => camMode,
