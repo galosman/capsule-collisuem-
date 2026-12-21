@@ -21,7 +21,7 @@ ok(await page.isVisible(card), 'Phattra listed in Choose Commander');
 ok(!(await ev((c) => document.querySelector(c).classList.contains('lk'), card)), 'Phattra unlocked from the start');
 ok(await ev((c) => { const i = document.querySelector(c + ' img'); return i.complete && i.naturalWidth > 0 && i.getAttribute('src') === 'assets/avatars/phattra.webp'; }, card), 'her portrait loads');
 const txt = await page.textContent(card);
-ok(/WEST SIDE/.test(txt) && /DISRUPTOR/.test(txt) && txt.includes("No One's Vessel") && txt.includes('Life-Break') && txt.includes('every 3 turns'), 'card shows district, title, passive, Life-Break, cooldown');
+ok(/WEST SIDE/.test(txt) && /DISRUPTOR/.test(txt) && txt.includes("No One's Vessel") && txt.includes('Life-Break') && txt.includes('every 4 turns'), 'card shows district, title, passive, Life-Break, cooldown');
 await page.tap(card); await page.waitForTimeout(300);
 await page.locator(card).scrollIntoViewIfNeeded(); await shot('chooser');
 await page.tap('#cmDone'); await page.waitForTimeout(300);
@@ -36,7 +36,7 @@ ok(await ev(() => { const c = window.__capsule; const u = c.state.units.find((x)
 await ev(() => window.__capsule.select('player-symbol')); await page.waitForTimeout(300);
 await page.tap('#card'); await page.waitForTimeout(500);
 const cc = await page.textContent('#pfBody');
-ok(cc.includes("No One's Vessel") && cc.includes('Life-Break') && cc.includes('3-turn cooldown') && cc.includes('vessel') && cc.includes('READY'), 'commander card: passive, active, cooldown, bio, READY');
+ok(cc.includes("No One's Vessel") && cc.includes('Life-Break') && cc.includes('4-turn cooldown') && cc.includes('Cleo') && cc.includes('READY'), 'commander card: passive, active, cooldown, bio, READY');
 ok((await ev(() => document.querySelector('#pfBody .pfBig').getAttribute('src'))) === 'assets/avatars/phattra.webp', 'commander card shows her portrait');
 await shot('cmd-card');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
@@ -47,7 +47,7 @@ ok((await page.textContent('#ultBtn')).includes('READY') && await ev(() => docum
 await page.tap('#ultBtn'); await page.waitForTimeout(350);
 ok((await page.textContent('#ultPanel')).includes('LIFE-BREAK') && await ev(() => document.getElementById('ultUse').disabled), 'panel open, USE waits for a target');
 const modes = await ev(() => window.__capsule.overlayModes());
-ok(modes.filter(([, m]) => m === 'ability').length >= 6, 'enemies glow gold as targets (' + modes.length + ' tiles)');
+ok(modes.filter(([, m]) => m === 'ability').length >= 5, 'enemies glow gold as targets (' + modes.length + ' tiles)');
 await shot('pick');
 // Tap the enemy Flame Dragon on screen (fall back to any visible enemy).
 const tgt = await ev(() => {
@@ -62,7 +62,7 @@ ok((await page.textContent('#hint')).includes('freeze'), 'hint explains the pick
 await page.tap('#ultUse'); await page.waitForTimeout(2600);
 const fz = await ev((id) => { const u = window.__capsule.state.units.find((x) => x.id === id); return { frozen: !!u.frozen, x: u.x, z: u.z }; }, tgt.id);
 ok(fz.frozen, 'target frozen');
-ok((await page.textContent('#ultBtn')).includes('CD 3'), 'button shows cooldown CD 3');
+ok((await page.textContent('#ultBtn')).includes('CD 4'), 'button shows cooldown CD 4');
 ok(await ev((id) => window.__capsule.views.get(id).iceFx && window.__capsule.views.get(id).iceFx.visible, tgt.id), 'ice glow on the frozen unit');
 ok((await ev(() => window.__capsule.logText())).includes('Life-Break'), 'battle log mentions Life-Break');
 await shot('frozen');
@@ -72,10 +72,10 @@ await page.waitForFunction(() => { const c = window.__capsule; return c.state.wi
 const after = await ev((id) => { const u = window.__capsule.state.units.find((x) => x.id === id); return { frozen: !!u.frozen, x: u.x, z: u.z }; }, tgt.id);
 ok(after.x === fz.x && after.z === fz.z, 'frozen unit did not move on the enemy turn');
 ok(!after.frozen, 'thawed when our turn came round');
-ok((await page.textContent('#ultBtn')).includes('CD 2'), 'cooldown ticks to CD 2');
+ok((await page.textContent('#ultBtn')).includes('CD 3'), 'cooldown ticks to CD 3');
 // +1 move passive shows on the slim card
 await ev(() => window.__capsule.select('player-flameDragon')); await page.waitForTimeout(300);
-ok(Number(await page.textContent('#cMove')) === 4, 'Flame Dragon shows Move 4 (3 +1)');
+ok(Number(await page.textContent('#cMove')) === 3, 'Flame Dragon shows Move 3 (v2.39: no extra move)');
 await shot('after');
 console.log('errors:', logs.filter((l) => /error/i.test(l)).join(' | ') || 'none');
 await browser.close();

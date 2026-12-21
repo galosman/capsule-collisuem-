@@ -9,7 +9,7 @@ import {
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, ultAreaVictims, waveDamage
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -412,10 +412,29 @@ const turnStart = (state, team) => state.ap >= apMaxOf(state, team);
 function ultOption(state, team) {
   if (!ultReady(state, team)) return null;
   const id = commanderOfTeam(state, team), mine = monsters(state, team), foes = monsters(state, opposing(team));
-  if (id === 'kael') {
+  if (id === 'therma') return glassesBest(state, team);
+  if (id === 'kael') return waveBest(state, team);
+  if (id === 'orphan') {
+    // Architect's Ward at the start of a turn when two or more of ours are about to be hit.
+    if (turnStart(state, team) && mine.filter((u) => threatened(state, team, u)).length >= 2) return { score: 55, action: { type: 'ult' } };
+    return null;
+  }
+  if (id === 'seraphina') {
+    // Masterstroke: the strongest monster that can reach a foe this turn gets a free move + DEF-ignoring attack.
+    if (!turnStart(state, team)) return null;
+    let best = null;
+    for (const { unitId } of ultTargets(state, team)) {
+      const u = unitById(state, unitId), c = cfgOf(u);
+      if (!foes.some((f) => chebyshev(f, u) <= c.move + c.range)) continue;
+      const v = c.atk + (u.frozen || (u.status && u.status.stun) ? 12 : 0);
+      if (!best || v > best.v) best = { v, unitId };
+    }
+    return best ? { score: 55, action: { type: 'ult', target: { unitId: best.unitId } } } : null;
+  }
+  if (id === 'uplink') {
     // Double AP is best spent at the start of a turn with foes close enough to fight.
     if (turnStart(state, team) && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
-  } else if (id === 'orphan') {
+  } else if (id === 'march') {
     if (turnStart(state, team) && mine.length >= 2 && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
   } else if (id === 'cleo') {
     const best = rewriteBest(state, team);
@@ -435,21 +454,20 @@ function ultOption(state, team) {
     if (best && (best.n >= 2 || best.sc >= 45 || (foes.length <= 2 && best.sc >= 30))) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { z: best.z } } };
   } else if (id === 'phattra') {
     // Life-Break at the start of a turn: freeze the foe that threatens most (a Knight we want to hit without
-    // its counter, a charging Nova, a big hitter in reach), or an enemy Commander whose ULT is ready.
+    // its counter, a charging Nova, a big hitter in reach). v2.39: Commanders can't be frozen any more.
     if (!turnStart(state, team)) return null;
     const ours = livingUnits(state, team);
     let best = null;
     for (const { unitId } of ultTargets(state, team)) {
       const f = unitById(state, unitId), c = cfgOf(f);
       let v = 0;
-      if (c.isSymbol) { const et = opposing(team); if (commanderOfTeam(state, et) && ultReady(state, et)) v = 34; }
-      else if (ours.some((u) => chebyshev(f, u) <= c.move + c.range + 1)) {
+      if (ours.some((u) => chebyshev(f, u) <= c.move + c.range + 1)) {
         v = c.atk + (c.counter ? 12 : 0) + (c.parries ? 6 : 0) + (f.status && f.status.charge ? 40 : 0) + (f.hp < f.maxHp * 0.4 ? -6 : 0);
       }
       if (v > 0 && (!best || v > best.v)) best = { v, unitId };
     }
     if (best && best.v >= 20) return { score: 40 + best.v / 2, action: { type: 'ult', target: { unitId: best.unitId } } };
-  } else if (id === 'seraphina') {
+  } else if (id === 'grace') {
     const fallen = ultTargets(state, team).map((t) => unitById(state, t.unitId));
     if (fallen.length && turnStart(state, team)) {
       fallen.sort((a, b) => cfgOf(b).atk * b.maxHp - cfgOf(a).atk * a.maxHp);
@@ -487,6 +505,38 @@ function rewriteBest(state, team) {
     caught.forEach((u, i) => { if (saved[i]) u.elx = saved[i]; else delete u.elx; });
   }
   return best;
+}
+// v2.39 Therma's Glasses Off at the start of a turn: CALM the 3x3 whose enemies threaten us most, or HYPE the
+// 3x3 holding the most of our attackers in reach of a foe.
+function glassesBest(state, team) {
+  if (!turnStart(state, team)) return null;
+  const opp = opposing(team), mine = monsters(state, team), foes = monsters(state, opp).filter((f) => !fogged(state, f));
+  let best = null;
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) for (const effect of ['calm', 'hype']) {
+    const t = { x, z, size: 3, effect };
+    let v = 0;
+    for (const u of ultAreaVictims(state, team, t)) {
+      const c = cfgOf(u);
+      if (effect === 'calm') v += mine.some((m) => chebyshev(m, u) <= c.move + c.range + 1) ? c.atk * 0.9 : 0;
+      else v += foes.some((f) => chebyshev(f, u) <= c.move + c.range + 1) ? c.atk * 0.6 : 0;
+    }
+    if (!best || v > best.v) best = { v, t };
+  }
+  return best && best.v >= 30 ? { score: 20 + best.v / 2, action: { type: 'ult', target: best.t } } : null;
+}
+// v2.39 Kael's Crimson Wave: the + cross that hurts the most, worth it on 2+ victims or a kill.
+function waveBest(state, team) {
+  const dmg = waveDamage(state, team);
+  let best = null;
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    const v = ultAreaVictims(state, team, { x, z, effect: 'wave' });
+    if (!v.length) continue;
+    let sc = 0;
+    for (const f of v) sc += Math.min(f.hp, dmg) + (f.hp <= dmg ? 25 : 0);
+    if (!best || sc > best.sc) best = { sc, n: v.length, x, z };
+  }
+  if (best && (best.n >= 2 || best.sc >= 40) && (dmg >= 24 || best.sc >= 40)) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } };
+  return null;
 }
 /* ---------------- monster ULTs (v2.30) ---------------- */
 // Best monster ULT to fire now, or null. Values are rough HP-equivalents of what it should be worth.
@@ -533,7 +583,7 @@ function mUltOption(state, team) {
 }
 // Therma's Fogfall: cast as the last thing in a turn, when the Commander or 2+ monsters are in reach.
 function fogOption(state, team) {
-  if (commanderOfTeam(state, team) !== 'therma' || !ultReady(state, team)) return null;
+  if (commanderOfTeam(state, team) !== 'mist' || !ultReady(state, team)) return null;
   const sym = symbolOf(state, team), mine = monsters(state, team);
   const atRisk = mine.filter((u) => threatened(state, team, u) && u.hp < u.maxHp * 0.7).length;
   if ((sym && threatened(state, team, sym) && sym.hp < sym.maxHp * 0.75) || atRisk >= 2 || (mine.length && mine.every((u) => threatened(state, team, u)) && mine.length <= 2)) return { type: 'ult' };

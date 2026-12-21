@@ -17,11 +17,11 @@
 
 export const FINISH_QUOTES = {
   cleo: 'Anything... anything for my world.',   // Justin's splash art caption (his first spec line: "The desert claims what is owed.")
-  therma: 'Silence falls over Azurea.',
+  therma: 'Breathe. It\'s over now.',             // v2.39: the therapist who changes how people feel
   phattra: 'Nobody cages me twice.',
-  kael: 'Quota settled.',
-  orphan: 'Quota settled.',
-  seraphina: 'Grace has its limits.'          // placeholder line (not in Justin's spec)
+  kael: 'For Aethel. For Orin.',                // v2.39: Crimson Wave, the brother he couldn't save
+  orphan: 'Every number adds up. You\'re covered.',   // v2.39: Justin's notes (the Nameless Architect)
+  seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
 };
 // Splash art that already has the quote lettered into it: the card doesn't print it twice.
 export const ART_HAS_CAPTION = new Set(['cleo']);

@@ -140,11 +140,11 @@ test('Waypoint swaps the Scout with an ally within 4; not into water for a human
   assert.equal(abilityTargets(w, U(w, 'player-compassScout')).length, 0, 'the Scout cannot stand in water');
 });
 
-test('Cleo: Rewrite the Quota shifts every unit in the square (both teams), lasts through her next two turns', () => {
+test('Cleo: Rewrite the Quota shifts every unit in the square (both teams), lasts through her next three turns (v2.39)', () => {
   assert.equal(COMMANDERS.cleo.ult.kind, 'area');
   assert.ok(COMMANDER_IDS.includes('cleo') && !COMMANDER_IDS.includes('solar'));
   const s = arena({ 'player-horusBlade': [3, 3], 'enemy-ironKnight': [4, 3], 'enemy-seaSerpent': [4, 4], 'enemy-forestGolem': [6, 6] },
-    { player: DEV, enemy: ORIG }, { commanders: { player: 'cleo', enemy: 'therma' } });
+    { player: DEV, enemy: ORIG }, { commanders: { player: 'cleo', enemy: 'kael' } });
   assert.equal(rewriteArea(3, 3, 3).length, 9);
   assert.deepEqual(rewriteArea(0, 0, 2), [{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 1 }]);
   assert.deepEqual(rewriteVictims(s, 'player', 4, 4, 3).map((u) => u.type).sort(), ['horusBlade', 'ironKnight', 'seaSerpent']);
@@ -158,8 +158,8 @@ test('Cleo: Rewrite the Quota shifts every unit in the square (both teams), last
   assert.equal(matchEl(k), 'Water'); assert.equal(matchEl(b), 'Water');
   assert.equal(cfgOf(k).element, 'Light', 'the species keeps its own element for terrain');
   assert.equal(elementalMultiplier(U(s, 'player-flameDragon') || { type: 'flameDragon' }, k), 0.9);
-  for (let i = 0; i < 4; i++) { endTurn(s); assert.equal(matchEl(k), 'Water', 'turn end ' + i); }
-  endTurn(s); assert.equal(matchEl(k), 'Light', 'back after her second turn');
+  for (let i = 0; i < 6; i++) { endTurn(s); assert.equal(matchEl(k), 'Water', 'turn end ' + i); }
+  endTurn(s); assert.equal(matchEl(k), 'Light', 'back after her third turn');
   assert.ok(previewDamage(s, b, k).normal > 0);
 });
 

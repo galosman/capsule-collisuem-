@@ -45,14 +45,14 @@ test('the commander replaces the Symbol: same HP, its name, and it is the win co
   assert.equal(performMove(s, p, p.x + 1, p.z), null);
 });
 
-test('Cleo: +1 move on her first turn only, +10% damage (humans +15%); the old Solar Dynasty kit (rivals) keeps Fire +10% ATK', () => {
+test('Cleo: +1 move on her first turn only, +5% damage (humans +10%); the old Solar Dynasty kit (rivals) keeps Fire +10% ATK', () => {
   const h = createState({ commanders: { player: 'cleo' }, teams: { player: ['horusBlade', 'veiledSpy', 'flameDragon', 'ironKnight', 'seaSerpent'] } });
   assert.equal(cfgOf(U(h, 'player-horusBlade')).move, CONFIG.monsters.horusBlade.move + 1);
   assert.equal(cfgOf(U(h, 'player-flameDragon')).move, CONFIG.monsters.flameDragon.move + 1);
   assert.equal(cfgOf(U(h, 'player-flameDragon')).atk, CONFIG.monsters.flameDragon.atk);
-  const dragon = U(h, 'player-flameDragon'), foe = U(h, 'enemy-ironKnight');
+  const dragon = U(h, 'player-horusBlade'), foe = U(h, 'enemy-ironKnight');
   const plain = createState({ teams: { player: ['horusBlade', 'veiledSpy', 'flameDragon', 'ironKnight', 'seaSerpent'] } });
-  assert.ok(previewDamage(h, dragon, foe).normal > previewDamage(plain, U(plain, 'player-flameDragon'), U(plain, 'enemy-ironKnight')).normal);
+  assert.ok(previewDamage(h, dragon, foe).normal > previewDamage(plain, U(plain, 'player-horusBlade'), U(plain, 'enemy-ironKnight')).normal);
   endTurn(h); endTurn(h);
   assert.equal(cfgOf(U(h, 'player-horusBlade')).move, CONFIG.monsters.horusBlade.move, 'rush ends after the first turn');
   const s = createState({ commanders: { player: 'solar' } });
@@ -61,21 +61,21 @@ test('Cleo: +1 move on her first turn only, +10% damage (humans +15%); the old S
   assert.equal(cfgOf(U(s, 'enemy-flameDragon')).atk, CONFIG.monsters.flameDragon.atk);
 });
 
-test('Therma: Stride monsters +1 move', () => {
-  const s = createState({ commanders: { player: 'therma' } });
+test('Mistwalker (old Therma kit, rival Brakka): Stride monsters +1 move', () => {
+  const s = createState({ commanders: { player: 'mist' } });
   assert.equal(cfgOf(U(s, 'player-shadowFiend')).move, CONFIG.monsters.shadowFiend.move + 1);
   assert.equal(cfgOf(U(s, 'player-ironKnight')).move, CONFIG.monsters.ironKnight.move);
 });
 
-test('Kael: +1 AP on every 3rd turn', () => {
-  const s = createState({ commanders: { player: 'kael' } });
+test('Uplink (old Kael kit, rival Sekhar): +1 AP on every 3rd turn', () => {
+  const s = createState({ commanders: { player: 'uplink' } });
   const aps = [];
   for (let i = 0; i < 6; i++) { endTurn(s); endTurn(s); aps.push(s.ap); }
   assert.deepEqual(aps, [6, 7, 6, 6, 7, 6]);   // player turns 2..7: 3rd and 6th get +1
 });
 
-test('Seraphina: monsters heal 12 at the start of her turn (not the Commander, not above max)', () => {
-  const s = createState({ commanders: { player: 'seraphina' } });
+test('Grace (old Seraphina kit, rival Old Thorne): monsters heal 12 at the start of her turn (not the Commander, not above max)', () => {
+  const s = createState({ commanders: { player: 'grace' } });
   const d = U(s, 'player-flameDragon'), sym = symbolOf(s, 'player');
   d.hp = d.maxHp - 10; sym.hp -= 10; const k = U(s, 'player-ironKnight'); k.hp = k.maxHp - 2;
   endTurn(s); const evs = endTurn(s);
@@ -83,8 +83,8 @@ test('Seraphina: monsters heal 12 at the start of her turn (not the Commander, n
   assert.ok(evs.some((e) => e.type === 'passive' && e.id === 'grace'));
 });
 
-test('Orphan Man: allies gain +2 ATK per fallen monster, capped at +4', () => {
-  const s = arena({ player: 'orphan' }, { 'player-flameDragon': [3, 3], 'player-ironKnight': [4, 4], 'player-seaSerpent': [5, 5], 'player-shadowFiend': [6, 6], 'enemy-seaSerpent': [3, 2] });
+test('Nothing Left to Lose (old Orphan Man kit, rival Valen): allies gain +2 ATK per fallen monster, capped at +4', () => {
+  const s = arena({ player: 'march' }, { 'player-flameDragon': [3, 3], 'player-ironKnight': [4, 4], 'player-seaSerpent': [5, 5], 'player-shadowFiend': [6, 6], 'enemy-seaSerpent': [3, 2] });
   const fiend = U(s, 'player-shadowFiend'), base = cfgOf(fiend).atk;
   s.turn = 'enemy'; s.ap = 99;
   for (const id of ['player-flameDragon', 'player-ironKnight', 'player-seaSerpent']) {
@@ -97,7 +97,7 @@ test('Orphan Man: allies gain +2 ATK per fallen monster, capped at +4', () => {
 });
 
 test('meter fills from damage dealt, taken and KOs; ULT is once per match', () => {
-  const s = arena({ player: 'kael', enemy: 'cleo' }, { 'player-flameDragon': [3, 3], 'enemy-ironKnight': [3, 2] });
+  const s = arena({ player: 'uplink', enemy: 'cleo' }, { 'player-flameDragon': [3, 3], 'enemy-ironKnight': [3, 2] });
   const d = U(s, 'player-flameDragon'), k = U(s, 'enemy-ironKnight');
   const hp0 = k.hp;
   performAttack(s, d, k, () => 0.99);
@@ -120,13 +120,13 @@ test('a team without a commander never gets a meter', () => {
 });
 
 test('Overclock: a full extra set of AP this turn', () => {
-  const s = createState({ commanders: { player: 'kael' } }); fill(s, 'player');
+  const s = createState({ commanders: { player: 'uplink' } }); fill(s, 'player');
   s.ap = 4; const ev = performUlt(s, 'player');
   assert.equal(ev.id, 'overclock'); assert.equal(s.ap, 10);
 });
 
 test('Last March: one free move and one free attack per monster, gone after the turn', () => {
-  const s = arena({ player: 'orphan' }, { 'player-flameDragon': [3, 4], 'player-ironKnight': [5, 5], 'enemy-seaSerpent': [3, 2] });
+  const s = arena({ player: 'march' }, { 'player-flameDragon': [3, 4], 'player-ironKnight': [5, 5], 'enemy-seaSerpent': [3, 2] });
   fill(s, 'player'); s.ap = 0;
   assert.ok(performUlt(s, 'player'));
   const d = U(s, 'player-flameDragon'), e = U(s, 'enemy-seaSerpent');
@@ -160,7 +160,7 @@ test('Sands of the Dead: row damage now + burn for 2 of their turns, Commander i
 });
 
 test('Fogfall: the enemy cannot target or damage the team during its next turn, then it lifts', () => {
-  const s = arena({ player: 'therma' }, { 'player-flameDragon': [3, 3], 'enemy-ironKnight': [3, 2], 'enemy-pyroclast': [4, 1] }, { enemy: ['ironKnight', 'pyroclast', 'flameDragon', 'seaSerpent', 'shadowFiend'] });
+  const s = arena({ player: 'mist' }, { 'player-flameDragon': [3, 3], 'enemy-ironKnight': [3, 2], 'enemy-pyroclast': [4, 1] }, { enemy: ['ironKnight', 'pyroclast', 'flameDragon', 'seaSerpent', 'shadowFiend'] });
   fill(s, 'player'); performUlt(s, 'player');
   endTurn(s);
   const k = U(s, 'enemy-ironKnight'), d = U(s, 'player-flameDragon');
@@ -174,7 +174,7 @@ test('Fogfall: the enemy cannot target or damage the team during its next turn, 
 });
 
 test('Resurrection: a fallen monster returns at 50% HP next to the Commander and can act', () => {
-  const s = arena({ player: 'seraphina' }, { 'player-ironKnight': [1, 6], 'enemy-ironKnight': [5, 1] });
+  const s = arena({ player: 'grace' }, { 'player-ironKnight': [1, 6], 'enemy-ironKnight': [5, 1] });
   const d = U(s, 'player-flameDragon');
   fill(s, 'player');
   const t = ultTargets(s, 'player');

@@ -19,20 +19,20 @@ function arena(cmds, placed) {
 }
 const U = (s, id) => unitById(s, id);
 
-test('Phattra data: starter, Life-Break is a 3-turn cooldown active', () => {
+test('Phattra data: starter, Life-Break is a 4-turn cooldown active (v2.39)', () => {
   const c = COMMANDERS.phattra;
   assert.equal(c.unlockAt, 0);
   assert.equal(c.passive.name, "No One's Vessel");
   assert.equal(c.ult.name, 'Life-Break');
-  assert.equal(ultCooldown('phattra'), 3);
-  assert.ok(c.bio.includes('vessel'));
+  assert.equal(ultCooldown('phattra'), 4);
+  assert.ok(c.bio.includes('Cleo'));
 });
 
-test('No One\'s Vessel: every monster +1 move, enemy and Commander unchanged', () => {
+test('No One\'s Vessel (v2.39): no extra move any more', () => {
   const s = createState({ commanders: { player: 'phattra', enemy: 'kael' } });
   for (const u of s.units) {
     const base = CONFIG.monsters[u.type];
-    if (u.team === 'player' && !base.isSymbol) assert.equal(cfgOf(u).move, base.move + CMD.phattraMove, u.type);
+    if (u.team === 'player' && !base.isSymbol) assert.equal(cfgOf(u).move, base.move, u.type);
     if (u.team === 'enemy' && !base.isSymbol) assert.equal(cfgOf(u).move, base.move, u.type);
   }
   assert.equal(cfgOf(symbolOf(s, 'player')).name, 'Phattra');
@@ -53,7 +53,7 @@ test('No One\'s Vessel: +15% damage after moving 2+ tiles this turn, not after 1
   assert.equal(previewDamage(s, d, k).vessel, false, 'resets next turn');
 });
 
-test('Life-Break: freezes a monster until Phattra\'s next turn; no move, attack, ability or counter; 3-turn cooldown', () => {
+test('Life-Break: freezes a monster until Phattra\'s next turn; no move, attack, ability or counter; 4-turn cooldown', () => {
   const s = arena({ player: 'phattra', enemy: 'cleo' }, { 'player-flameDragon': [3, 4], 'enemy-ironKnight': [4, 4], 'enemy-golem': [6, 6] });
   const d = U(s, 'player-flameDragon'), k = U(s, 'enemy-ironKnight');
   assert.equal(ultReady(s, 'player'), true, 'starts ready');
@@ -62,7 +62,7 @@ test('Life-Break: freezes a monster until Phattra\'s next turn; no move, attack,
   assert.equal(performUlt(s, 'player', { unitId: d.id }), null, 'cannot freeze an ally');
   const ev = performUlt(s, 'player', { unitId: k.id });
   assert.equal(ev.id, 'lifeBreak'); assert.ok(isFrozen(k));
-  assert.equal(ultReady(s, 'player'), false); assert.equal(ultCd(s, 'player'), 3);
+  assert.equal(ultReady(s, 'player'), false); assert.equal(ultCd(s, 'player'), 4);
   // Allies hit it without a counter.
   const hp = d.hp;
   const evs = performAttack(s, d, k, () => 0.99);
@@ -76,20 +76,16 @@ test('Life-Break: freezes a monster until Phattra\'s next turn; no move, attack,
   assert.equal(performMove(s, k, 5, 4), null);
   endTurn(s);   // Phattra's turn: thawed, cooldown 2
   assert.equal(isFrozen(k), false);
-  assert.equal(ultCd(s, 'player'), 2); assert.equal(ultReady(s, 'player'), false);
-  endTurn(s); endTurn(s); assert.equal(ultCd(s, 'player'), 1);
-  endTurn(s); endTurn(s); assert.equal(ultCd(s, 'player'), 0); assert.equal(ultReady(s, 'player'), true, 'ready 3 turns later');
+  assert.equal(ultCd(s, 'player'), 3); assert.equal(ultReady(s, 'player'), false);
+  endTurn(s); endTurn(s); endTurn(s); endTurn(s); assert.equal(ultCd(s, 'player'), 1);
+  endTurn(s); endTurn(s); assert.equal(ultCd(s, 'player'), 0); assert.equal(ultReady(s, 'player'), true, 'ready 4 turns later');
 });
 
-test('Life-Break on the enemy Commander blocks its ULT for a turn; frozen defenders cannot parry', () => {
+test('Life-Break can no longer freeze the enemy Commander (v2.39)', () => {
   const s = arena({ player: 'phattra', enemy: 'kael' }, { 'player-flameDragon': [3, 4], 'enemy-ironKnight': [5, 5] });
-  s.ult.enemy.meter = 999;
   const kael = symbolOf(s, 'enemy');
-  assert.ok(performUlt(s, 'player', { unitId: kael.id }));
-  endTurn(s);
-  assert.equal(ultReady(s, 'enemy'), false, 'frozen Commander cannot ULT');
-  endTurn(s); endTurn(s);
-  assert.equal(ultReady(s, 'enemy'), true, 'thawed');
+  assert.ok(!ultTargets(s, 'player').some((t) => t.unitId === kael.id));
+  assert.equal(performUlt(s, 'player', { unitId: kael.id }), null);
 });
 
 test('Damage does not fill a cooldown meter; enemy AI uses Life-Break; full games run clean', () => {

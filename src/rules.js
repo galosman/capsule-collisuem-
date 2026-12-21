@@ -314,7 +314,7 @@ function leadCfg(u) {
   if (!u.lead) return modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
@@ -323,8 +323,9 @@ function leadCfg(u) {
   else {
     if (u.lead === 'solar' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
     if (u.lead === 'cleo' && u.rush) c.move = b.move + CMD.cleoRushMove;   // Sun-Called (first turn)
-    if (u.lead === 'therma' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
-    if (u.lead === 'phattra' && !b.isSymbol) c.move = b.move + CMD.phattraMove;   // No One's Vessel
+    if (u.lead === 'mist' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
+    if (u.lead === 'orphan' && !b.isSymbol && b.def > 0) c.def = b.def + CMD.orphanDef;   // v2.39 Remote Interception: fortified
+    if (u.hype && !b.isSymbol) c.move = c.move + CMD.hypeMove;                    // v2.39 Glasses Off: HYPE
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
   }
   cfgCache.set(k, c);
@@ -405,6 +406,8 @@ function charge(s, byTeam, d, damage) {
   if (byTeam && byTeam !== d.team) gain(s, byTeam, damage * ULT_GAIN.dealt);
   gain(s, d.team, damage * ULT_GAIN.taken);
 }
+export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
+export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min(CMD.waveMax, Math.round(penalty(s, team))));
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
 function syncDeaths(s) {
   for (const u of s.units) {
@@ -413,7 +416,7 @@ function syncDeaths(s) {
     u.downed = true;
     if (!s.ult || cfgOf(u).isSymbol || isProp(u)) continue;
     gain(s, u.team, ULT_GAIN.ko);
-    if (s.cmd && s.cmd[u.team] === 'orphan') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
+    if (s.cmd && s.cmd[u.team] === 'march') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
   }
 }
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
@@ -437,7 +440,8 @@ export function ultTargets(s, team) {
   const kind = COMMANDERS[id].ult.kind;
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
-  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'ally') return livingUnits(s, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol).map((u) => ({ unitId: u.id, x: u.x, z: u.z }));
   if (kind === 'area') return s.board.flatMap((row, z) => row.map((_, x) => ({ x, z })));
   return [];
 }
@@ -454,6 +458,74 @@ export function rewriteVictims(s, team, x, z, size) {
   return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && fogged(s, u)) &&
     tilesOf(u).some((t) => area.some((a) => a.x === t.x && a.z === t.z)));
 }
+// v2.39: the tiles and victims of an 'area' ULT for commander `id` (Cleo: square, Therma: 3x3 by mode,
+// Kael: + cross of reach 2). t = {x, z, size, effect}.
+export function ultAreaTiles(id, t) {
+  const u = COMMANDERS[id] && COMMANDERS[id].ult;
+  if (u && u.shape === 'cross') {
+    const out = [{ x: t.x, z: t.z }], r = CMD.waveReach;
+    for (let i = 1; i <= r; i++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inBounds(t.x + dx * i, t.z + dz * i)) out.push({ x: t.x + dx * i, z: t.z + dz * i });
+    return out;
+  }
+  return rewriteArea(t.x, t.z, u && u.size ? u.size : t.size);
+}
+export function ultAreaVictims(s, team, t) {
+  const id = commanderOfTeam(s, team);
+  if (id === 'cleo' || !id) return rewriteVictims(s, team, t.x, t.z, t.size);
+  const area = ultAreaTiles(id, t), inA = (u) => tilesOf(u).some((q) => area.some((a) => a.x === q.x && a.z === q.z));
+  const mine = t.effect === 'hype';
+  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u)) && inA(u));
+}
+// v2.39 statuses from the reworked ULTs.
+export const calmed = (s, u) => !!(u.status && u.status.calm) && u.status.calm === turnStamp(s);
+export const hyped = (u) => !!u.hype;
+function cleanse(u) {
+  const had = hasAilment(u);
+  delete u.frozen; delete u.burn;
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; }
+  if (u.elx && u.elx.by !== u.team) delete u.elx;
+  return had;
+}
+// v2.39 damage hooks for commander passives, run before a hit lands on d. Returns the damage d still takes and
+// fills `ev` with what happened: ward (Orphan Man's shields), icpt (Remote Interception), contract (Cleo).
+function redirect(s, d, damage, byTeam, ev) {
+  if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
+  const st = d.status && d.status.ward;
+  if (st && st.hp > 0) { const w = Math.min(st.hp, damage); st.hp -= w; damage -= w; ev.ward = w; if (st.hp <= 0) delete d.status.ward; }
+  const lead = s.cmd[d.team], g0 = s.ult && s.ult[d.team];
+  if (lead === 'kael' && damage > 1 && !d.cmd && !cfgOf(d).isSymbol && g0) {   // Penalty Absorption
+    const cut = Math.max(1, Math.round(damage * CMD.kaelAbsorb));
+    damage -= cut; ev.absorbed = cut; g0.pen = (g0.pen || 0) + cut * CMD.kaelStore;
+  }
+  if (lead === 'therma' && damage > 1 && !d.cmd && !cfgOf(d).isSymbol) { const cut = Math.max(1, Math.round(damage * CMD.thermaCalm)); damage -= cut; ev.calmCut = cut; }   // Clear Head
+  if (lead === 'orphan' && damage > 0 && !d.cmd && !cfgOf(d).isSymbol) {
+    const c = s.units.find((u) => u.alive && u.team === d.team && u.cmd);
+    const g = s.ult && s.ult[d.team], stamp = turnStamp(s);
+    const take = c ? Math.min(c.hp, Math.max(1, Math.round(damage * CMD.orphanShare))) : 0;
+    if (c && g && !c.frozen && !(g.icpt && g.icpt.at === stamp && g.icpt.n >= CMD.orphanBlocks) && chebyshev(c, d) <= CMD.orphanReach && c.hp - take >= c.maxHp * 0.25) {
+      g.icpt = { at: stamp, n: (g.icpt && g.icpt.at === stamp ? g.icpt.n : 0) + 1 };
+      c.hp -= take; charge(s, byTeam, c, take);
+      ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: c.hp <= 0, saved: damage };
+      if (c.hp <= 0) { c.alive = false; s.winner = byTeam; s.winReason = 'symbol'; }
+      damage = 0;
+    }
+  }
+  if (lead === 'cleo' && damage > 1 && d.cmd === 'cleo' && g0 && g0.contract !== turnStamp(s)) {   // once per enemy turn
+    g0.contract = turnStamp(s);
+    let bro = null;
+    for (const u of livingUnits(s, d.team)) if (!u.cmd && !isProp(u) && !cfgOf(u).isSymbol && chebyshev(u, d) <= CMD.cleoContractReach && (!bro || u.hp > bro.hp)) bro = u;
+    if (bro) {
+      const share = Math.min(bro.hp, Math.floor(damage * CMD.cleoContract));
+      if (share > 0) {
+        bro.hp -= share; damage -= share; charge(s, byTeam, bro, share);
+        ev.contract = { unitId: bro.id, damage: share, hpAfter: bro.hp, killed: bro.hp <= 0 };
+        if (bro.hp <= 0) { bro.alive = false; checkWipeout(s); }
+      }
+    }
+  }
+  return damage;
+}
+
 // Fires the team's ULT. Returns an event or null (not ready, not its turn, bad target).
 export function performUlt(s, team, target = {}) {
   useBoard(s);
@@ -482,6 +554,31 @@ export function performUlt(s, team, target = {}) {
     if (!f || !ultTargets(s, team).some((t) => t.unitId === f.id)) return null;
     f.frozen = { by: team };
     ev.unitId = f.id; ev.at = { x: f.x, z: f.z };
+  } else if (ult.kind === 'ally') {   // v2.39 Masterstroke
+    const u = target && unitById(s, target.unitId);
+    if (!u || !ultTargets(s, team).some((t) => t.unitId === u.id)) return null;
+    ev.cleansed = cleanse(u);
+    u.free = { move: true, attack: true };
+    setStatus(u, 'masterstroke', true);
+    ev.unitId = u.id; ev.at = { x: u.x, z: u.z };
+  } else if (ult.kind === 'area' && ult.id !== 'rewrite') {   // v2.39 Glasses Off / Crimson Wave
+    const t = target || {};
+    if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z)) return null;
+    if (ult.modes && !ult.modes.includes(t.effect)) return null;
+    const tt = { x: t.x, z: t.z, size: ult.size || 1, effect: ult.modes ? t.effect : 'wave' };
+    ev.x = t.x; ev.z = t.z; ev.effect = tt.effect; ev.area = ultAreaTiles(id, tt); ev.units = [];
+    const victims = ultAreaVictims(s, team, tt);
+    if (ult.id === 'crimsonWave') {
+      ev.damage = waveDamage(s, team); s.ult[team].pen = 0;
+      for (const f of victims) { const r = hit(s, { team }, f, ev.damage); if (r) ev.hits.push(r); if (s.winner) break; }
+    } else if (tt.effect === 'calm') {
+      for (const f of victims) { setStatus(f, 'calm', (s.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); ev.units.push(f.id); }
+    } else {
+      for (const u of victims) { u.hype = { by: team, turns: CMD.hypeTurns }; ev.units.push(u.id); }
+    }
+  } else if (ult.id === 'ward') {   // v2.39 Architect's Ward
+    ev.units = [];
+    for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) { setStatus(u, 'ward', { hp: CMD.wardHp, turns: CMD.wardTurns }); ev.units.push(u.id); }
   } else if (ult.kind === 'area') {
     const t = target || {}, size = t.size | 0, eff = t.effect === 'wings' ? 'wings' : 'element';
     if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z) || size < 1 || size > (ult.maxSize || 3)) return null;
@@ -786,7 +883,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
-  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit)) return [];
+  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
@@ -859,7 +956,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const fort = defender.status && defender.status.fortify ? dc.ability.defMult : 1;
   const aEl = matchEl(attacker), dEl = matchEl(defender);
   const pierce = (CONFIG.elements[aEl].pierce || []).includes(dEl) ? ELEMENT_PIERCE : 1;  // Wood vs Water
-  const defCut = o.defPierce ? 1 - o.defPierce : 1;                                       // Horus Strike
+  const msk = !o.counter && !o.ability && !!(attacker.status && attacker.status.masterstroke);   // v2.39 Masterstroke
+  const defCut = msk ? 0 : o.defPierce ? 1 - o.defPierce : 1;                             // Horus Strike
   let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * fort * defenseMultiplier(defender.type, dT) * pierce * defCut * 0.42);
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker, defender);
@@ -875,6 +973,9 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (dagger) raw *= ac.hiddenDagger;                                 // Tray Servant's first attack
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
   if (vessel) raw *= 1 + CMD.phattraDash;
+  if (!o.counter && attacker.hype) raw *= 1 + CMD.hypeDmg;                                   // v2.39 Glasses Off: HYPE
+  const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
+  if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
   if (!o.counter && attacker.status && attacker.status.bloodFrenzy) raw *= MONSTER_ULTS.shadowFiend.dmgMult;   // Blood Frenzy
   if (state.zones) raw *= sanctuaryCut(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender);   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
@@ -883,13 +984,13 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const prof = ac.unitClass === 'ranger' ? (ac.aim || { miss: 1, ...AIM_BONUS }) : null;
   const bonus = basic && prof && (o.aim === 'green' || o.aim === 'gold') ? prof[o.aim] : 0;
   const missMult = basic && prof && o.aim === 'miss' ? prof.miss : 1;      // only a real missed tap; no tap = base
-  const gf = basic && !defender.frozen ? guardFactor(defender.type, o.parry) : 1;   // a frozen defender can't guard
+  const gf = basic && !defender.frozen && !first ? guardFactor(defender.type, o.parry) : 1;   // a frozen defender can't guard; Quota Energy can't be guarded
   const fin = (v) => guarded(Math.max(1, Math.round(v * shield * missMult)) + bonus, gf);
   return {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger,
+    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first,
     critChance: ac.crit
   };
 }
@@ -904,8 +1005,10 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   const crit = rng() < cfgOf(a).crit;
   const damage = crit ? p.crit : p.normal;
   const shielded = consumeAegis(d);
+  const rd = {}, taken = redirect(state, d, damage, a.team, rd);
+  if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke) delete a.status.masterstroke; }
   const before = d.hp;
-  d.hp = Math.max(0, d.hp - damage);
+  d.hp = Math.max(0, d.hp - taken);
   charge(state, a.team, d, before - d.hp);
   if (p.spot) delete d.status.spot;
   if (p.dagger) a.daggerUsed = true;
@@ -918,7 +1021,7 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
     else checkWipeout(state);
   }
   return {
-    type: 'attack', leech, attackerHp: a.hp, shielded, spot: p.spot || undefined, dagger: p.dagger || undefined, attackerId: a.id, defenderId: d.id, damage, crit, counter, killed, mult: p.mult,
+    ...rd, type: 'attack', leech, attackerHp: a.hp, shielded, spot: p.spot || undefined, dagger: p.dagger || undefined, attackerId: a.id, defenderId: d.id, damage: taken, crit, counter, killed, mult: p.mult,
     guard: counter ? null : guardLabel(d, t.parry), aim: !counter && (p.bonus || p.missMult < 1) ? t.aim : null, bonus: counter ? 0 : p.bonus,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
@@ -985,14 +1088,14 @@ export const pileDamage = (state, n, attacker, at = null) =>
   Math.max(1, previewDamage(state, n, attacker, { ability: true, scale: PILE_ON, ...(at ? { defenderAt: at } : {}) }).normal);
 function pileHit(state, n, a) {
   const p = previewDamage(state, n, a, { ability: true, scale: PILE_ON });
-  const damage = Math.min(a.hp, Math.max(1, p.normal));
   const shielded = consumeAegis(a);
+  const rd = {}, damage = Math.min(a.hp, redirect(state, a, Math.max(1, p.normal), n.team, rd));
   a.hp -= damage;
   charge(state, n.team, a, damage);
   if (p.spot) delete a.status.spot;
   const killed = a.hp <= 0;
   if (killed) { a.alive = false; if (cfgOf(a).isSymbol) { state.winner = n.team; state.winReason = 'symbol'; } else checkWipeout(state); }
-  return { type: 'attack', pile: true, counter: true, shielded, attackerId: n.id, defenderId: a.id, damage, crit: false, killed, mult: p.mult,
+  return { ...rd, type: 'attack', pile: true, counter: true, shielded, attackerId: n.id, defenderId: a.id, damage, crit: false, killed, mult: p.mult,
     ranged: false, hpAfter: a.hp, from: { x: n.x, z: n.z }, to: { x: a.x, z: a.z } };
 }
 
@@ -1032,12 +1135,16 @@ export function endTurn(state) {
     if (st.stun && st.stun === ending) delete st.stun;
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
+    if (st.calm && st.calm === ending) delete st.calm;
+    if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
+    if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
   }
   // v2.33 Rewrite the Quota: element shifts and wings count down on the caster's turns; Cleo's opening rush ends.
   for (const u of state.units) {
     if (u.elx && u.elx.by === state.turn && --u.elx.turns <= 0) delete u.elx;
     if (u.wings && u.wings.by === state.turn && --u.wings.turns <= 0) delete u.wings;
     if (u.rush && u.team === state.turn) delete u.rush;
+    if (u.hype && u.hype.by === state.turn && --u.hype.turns <= 0) delete u.hype;
   }
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
@@ -1058,8 +1165,13 @@ export function endTurn(state) {
     if (!g.cd) events.push({ type: 'passive', id: 'lifeBreakReady', team: next });
   }
   const lead = commanderOfTeam(state, next);
-  if (lead === 'kael' && state.turnNumber % CMD.kaelEvery === 0) { state.ap += CMD.kaelBonusAp; events.push({ type: 'passive', id: 'uplink', team: next, ap: CMD.kaelBonusAp }); }
-  if (lead === 'seraphina') {
+  if (lead === 'therma') {   // v2.39 Clear Head
+    const ids = [];
+    for (const u of livingUnits(state, next)) if (!isProp(u) && (hasAilment(u) || (u.status && u.status.calm)) && cleanse(u)) ids.push(u.id);
+    if (ids.length) events.push({ type: 'passive', id: 'clearHead', team: next, ids });
+  }
+  if (lead === 'uplink' && state.turnNumber % CMD.kaelEvery === 0) { state.ap += CMD.kaelBonusAp; events.push({ type: 'passive', id: 'uplink', team: next, ap: CMD.kaelBonusAp }); }
+  if (lead === 'grace') {
     const heals = [];
     for (const u of livingUnits(state, next)) {
       if (cfgOf(u).isSymbol || isProp(u) || u.hp >= u.maxHp) continue;
@@ -1175,6 +1287,7 @@ export function abilityBlocked(state, u) {
   if (u.status && u.status.charge) return 'charging';
   if (u.frozen) return 'frozen';
   if (stunned(state, u)) return 'stunned';
+  if (calmed(state, u)) return 'calm';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.abilityUsed === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
@@ -1256,13 +1369,14 @@ export function canSwap(state, u, a, range) {
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
   const shielded = consumeAegis(d);
+  const rd = {}, dealt = redirect(state, d, damage, source.team, rd);
   const before = d.hp;
-  d.hp = Math.max(0, d.hp - damage);
+  d.hp = Math.max(0, d.hp - dealt);
   charge(state, source.team, d, before - d.hp);
   const spot = damage > 0 && spotted(d, source.team);
   if (spot) delete d.status.spot;
@@ -1272,7 +1386,7 @@ function hit(state, source, d, damage) {
     if (cfgOf(d).isSymbol) { state.winner = opposing(d.team); state.winReason = 'symbol'; }
     else checkWipeout(state);
   }
-  return { unitId: d.id, damage, killed, shielded, spot: spot || undefined, hpAfter: d.hp, at: { x: d.x, z: d.z } };
+  return { ...rd, unitId: d.id, damage: dealt, killed, shielded, spot: spot || undefined, hpAfter: d.hp, at: { x: d.x, z: d.z } };
 }
 
 // Nova Cannon damage: a flat blast reduced by DEF, then elements and shields.

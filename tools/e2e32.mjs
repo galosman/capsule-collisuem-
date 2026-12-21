@@ -27,8 +27,7 @@ ok(await ev(() => document.querySelectorAll('.cmCard').length) === 6, '6 command
 ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
 ok(!(await ev(() => document.body.innerText.includes('Orin'))), 'no Orin anywhere');
 const pics = await ev(() => Object.fromEntries([...document.querySelectorAll('.cmCard')].map((c) => [c.dataset.id, c.querySelector('img').getAttribute('src').slice(0, 30)])));
-ok(['cleo', 'therma', 'phattra', 'kael', 'seraphina'].every((id) => pics[id] === 'assets/avatars/' + id + '.webp'), 'commander photos on the cards: ' + JSON.stringify(pics));
-ok(pics.orphan.startsWith('data:image/png'), 'Orphan Man (no photo yet) falls back to his 3D model');
+ok(['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan'].every((id) => pics[id] === 'assets/avatars/' + id + '.webp'), 'commander photos on the cards (v2.39: Orphan Man too): ' + JSON.stringify(pics));
 ok(await ev(() => [...document.querySelectorAll('.cmCard img')].slice(0, 5).every((i) => i.complete && i.naturalWidth >= 256)), 'photos load (256px+)');
 await shot('chooser');
 await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
@@ -56,11 +55,18 @@ ok(await ev(() => document.getElementById('ultBtn').classList.contains('ready'))
 ok(await ev(() => window.__capsule.views.get('player-symbol').aura.visible), 'aura shows when ready');
 await shot('ready');
 await page.tap('#ultBtn'); await page.waitForTimeout(300);
-ok((await page.textContent('#ultPanel')).includes('FOGFALL'), 'panel describes Fogfall');
-await page.tap('#ultUse'); await page.waitForTimeout(2200);
-ok(await ev(() => window.__capsule.state.fog.player === true && window.__capsule.state.ult.player.used), 'Fogfall applied, ULT used');
+// v2.39 Glasses Off: pick HYPE, tap one of ours, USE.
+ok((await page.textContent('#ultPanel')).includes('GLASSES OFF') && (await page.textContent('#ultPanel')).includes('HYPE'), 'panel offers Glasses Off CALM / HYPE');
+await page.tap('#ultPanel button[data-mode=hype]'); await page.waitForTimeout(200);
+const mineU = await ev(() => { const u = window.__capsule.state.units.find((v) => v.team === 'player' && v.alive && v.type !== 'symbol'); return { x: u.x, z: u.z, id: u.id }; });
+const mp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [mineU.x, mineU.z]);
+await page.touchscreen.tap(mp.x, mp.y); await page.waitForTimeout(300);
+ok(/[1-9] of yours hyped/.test(await page.textContent('#ultPanel')), 'square placed on our monster');
+await shot('glasses-pick');
+await page.tap('#ultUse'); await page.waitForTimeout(2600);
+ok(await ev((id) => !!window.__capsule.state.units.find((v) => v.id === id).hype && window.__capsule.state.ult.player.used, mineU.id), 'HYPE applied, ULT used');
 ok((await page.textContent('#ultBtn')).includes('USED'), 'button shows USED');
-await shot('fog');
+await shot('hype');
 
 // Dev mode (all unlocked): Cleo's Rewrite the Quota (v2.36, was Sands): tap the board to place the square, then USE.
 await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1200);
@@ -77,20 +83,20 @@ await page.tap('#ultUse'); await page.waitForTimeout(3500);
 ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !!(u.elx && u.elx.el === 'Water'); }, row.id), 'enemy in the square turned Water');
 ok(await ev(() => window.__capsule.state.ult.player.used), 'Rewrite used');
 
-// Seraphina: Resurrection picks a fallen monster.
+// v2.39 Seraphina: Masterstroke picks one of our monsters on the board.
 await ev(() => window.__capsule.profile.setCommander('seraphina'));
 await start('http://game.test/index.html?dev');
-await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.id === 'player-ironKnight'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; });
 await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
-ok(await ev(() => document.querySelectorAll('#ultPanel .fallen button').length) === 1, 'fallen Knight offered');
-await page.tap('#ultPanel .fallen button'); await page.waitForTimeout(200);
-await shot('revive-pick');
+const kn = await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return { x: u.x, z: u.z }; });
+const kp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.4), [kn.x, kn.z]);
+await page.touchscreen.tap(kp.x, kp.y); await page.waitForTimeout(300);
+ok((await page.textContent('#ultPanel')).includes('Chosen'), 'tapping our Knight picks it for Masterstroke');
+await shot('masterstroke-pick');
 await page.tap('#ultUse'); await page.waitForTimeout(2500);
-ok(await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return u.alive && u.hp === Math.ceil(u.maxHp / 2); }), 'Knight revived at 50%');
-ok(await ev(() => window.__capsule.views.get('player-ironKnight').root.visible), 'revived model visible');
+ok(await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return !!(u.free && u.free.attack && u.status && u.status.masterstroke); }), 'Knight gets a free move + attack and Masterstroke');
 
-// Enemy AI: a Seraphina enemy with a fallen monster revives it at the start of its turn.
-await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'seraphina'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = false; });
+// Enemy AI: the old Grace kit (rival Old Thorne) with a fallen monster revives it at the start of its turn.
+await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'grace'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = false; });
 await page.tap('#btnEnd'); await page.waitForTimeout(400); if (await page.isVisible('#btnEnd')) { await page.tap('#btnEnd').catch(() => {}); }
 for (let i = 0; i < 40 && await ev(() => window.__capsule.state.turn === 'enemy'); i++) await page.waitForTimeout(500);
 ok(await ev(() => window.__capsule.state.ult.enemy.used && window.__capsule.state.units.find((v) => v.id === 'enemy-flameDragon').alive), 'enemy AI used Resurrection');
@@ -101,7 +107,7 @@ await page.tap('#segMode button[data-v=ladder]'); await page.waitForTimeout(200)
 await page.tap('#btnStart'); await page.waitForTimeout(400);
 ok((await page.textContent('#pfBody')).includes('BRAKKA') && !(await page.textContent('#pfBody')).includes('THERMA'), 'stage 1 rival is Brakka');
 await page.tap('#pfFight'); await page.waitForTimeout(2600);
-ok(await ev(() => window.__capsule.state.cmd.enemy === 'therma' && window.__capsule.state.rival.id === 'gatekeeper'), 'stage 1 enemy leads with Brakka (Therma kit)');
+ok(await ev(() => window.__capsule.state.cmd.enemy === 'mist' && window.__capsule.state.rival.id === 'gatekeeper'), 'stage 1 enemy leads with Brakka (Therma kit)');
 ok(await ev(() => { const v = window.__capsule.views.get('enemy-symbol'); return !!(v && v.cmd && v.root.userData.rival === 'gatekeeper' && v.aura); }), 'Brakka stands on the board as a sprite');
 await shot('ladder1');
 await ev(() => window.__capsule.quit()); await page.waitForTimeout(500);
@@ -111,7 +117,7 @@ ok((await page.textContent('#pfBody')).includes('VALEN SKYREIGN') && !(await pag
 ok((await ev(() => document.querySelector('#pfBody .pfSprite').src)).startsWith('data:image/png'), 'Valen card shows his sprite');
 await shot('champion');
 await page.tap('#pfFight'); await page.waitForTimeout(2600);
-ok(await ev(() => window.__capsule.state.cmd.enemy === 'orphan' && window.__capsule.state.rival.name === 'Valen Skyreign'), 'final boss is Valen (Orphan Man kit)');
+ok(await ev(() => window.__capsule.state.cmd.enemy === 'march' && window.__capsule.state.rival.name === 'Valen Skyreign'), 'final boss is Valen (Orphan Man kit)');
 await shot('champion-board');
 console.log('errors:', logs.filter((l) => /error/i.test(l)).join(' | ') || 'none');
 await browser.close();

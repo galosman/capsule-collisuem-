@@ -30,7 +30,7 @@ for (let i = 0; i < 5; i++) {
   ok(await ev(() => !!window.__capsule.views.get('enemy-symbol').root.userData.rival), `stage ${i + 1}: rival sprite on the board`);
   ok((await ev(() => window.__capsule.logText())).includes(name.split(' ')[0].charAt(0) + name.split(' ')[0].slice(1).toLowerCase()), `stage ${i + 1}: log names the rival`);
   // Fill the enemy meter (and give Regrowth a fallen monster), end the turn, let the AI fire its ULT.
-  await ev(() => { const s = window.__capsule.state; s.ult.enemy.meter = 999; const d = s.units.find((u) => u.team === 'enemy' && u.type === 'flameDragon'); if (s.cmd.enemy === 'seraphina' && d) { d.hp = 0; d.alive = false; window.__capsule.views.get(d.id).root.visible = false; } });
+  await ev(() => { const s = window.__capsule.state; s.ult.enemy.meter = 999; const d = s.units.find((u) => u.team === 'enemy' && u.type === 'flameDragon'); if (s.cmd.enemy === 'grace' && d) { d.hp = 0; d.alive = false; window.__capsule.views.get(d.id).root.visible = false; } });
   await page.tap('#btnEnd'); await page.waitForTimeout(400); if (await page.isVisible('#btnEnd')) await page.tap('#btnEnd').catch(() => {});
   let used = false;
   for (let k = 0; k < 50 && !used; k++) { await page.waitForTimeout(300); used = await ev(() => window.__capsule.state.ult.enemy.used); if (used && k > 0) { await page.waitForTimeout(250); await shot('ult' + (i + 1)); } }

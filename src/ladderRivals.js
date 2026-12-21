@@ -8,7 +8,7 @@
 
 export const RIVALS = [
   {
-    id: 'gatekeeper', name: 'Brakka', title: 'Gatekeeper of the Coliseum', kit: 'therma',
+    id: 'gatekeeper', name: 'Brakka', title: 'Gatekeeper of the Coliseum', kit: 'mist',
     colors: { primary: '#D0302C', accent: '#C08A3A' }, glow: 0xffb050, bg: ['#5a3a1a', '#1a1208'],
     passive: { name: 'Drill March', desc: 'Stride monsters get +1 move.' },
     ult: { name: 'Shield Wall', desc: 'Locked shields cover the whole team: their units cannot be targeted or damaged during the next turn.' },
@@ -28,7 +28,7 @@ export const RIVALS = [
     defeatLine: 'You kept your head above water. Impressive.'
   },
   {
-    id: 'ashborn', name: 'Sekhar', title: 'The Ashborn, Flame Priest of Khemet', kit: 'kael',
+    id: 'ashborn', name: 'Sekhar', title: 'The Ashborn, Flame Priest of Khemet', kit: 'uplink',
     colors: { primary: '#FF7A1A', accent: '#E2B444' }, glow: 0xff7a1a, bg: ['#6a2410', '#1a0806'],
     passive: { name: 'Stoke the Pyre', desc: '+1 AP on every 3rd turn of theirs.' },
     ult: { name: 'Firestorm', desc: 'Double AP: a full extra set of AP this turn.' },
@@ -38,7 +38,7 @@ export const RIVALS = [
     defeatLine: 'The fire dims... but it never dies.'
   },
   {
-    id: 'ironwood', name: 'Old Thorne', title: 'Warden of Ironwood', kit: 'seraphina',
+    id: 'ironwood', name: 'Old Thorne', title: 'Warden of Ironwood', kit: 'grace',
     colors: { primary: '#5A8A3A', accent: '#9AD84E' }, glow: 0x9ad84e, bg: ['#24401a', '#0a1408'],
     passive: { name: 'Sap Bloom', desc: 'At the start of their turn, every monster of theirs heals 12 HP.' },
     ult: { name: 'Regrowth', desc: 'Revive one fallen monster at 50% HP next to the leader, shielded (its next hit is halved). It can act this turn.' },
@@ -48,7 +48,7 @@ export const RIVALS = [
     defeatLine: 'Hm. Even old oaks fall. Go on, sapling.'
   },
   {
-    id: 'champion', name: 'Valen Skyreign', title: 'The Undefeated Champion', kit: 'orphan',
+    id: 'champion', name: 'Valen Skyreign', title: 'The Undefeated Champion', kit: 'march',
     colors: { primary: '#3A74E0', accent: '#F2D464' }, glow: 0xbfe0ff, bg: ['#2a4a8a', '#0a1430'],
     passive: { name: 'Unbowed', desc: 'Each time one of their monsters falls, the rest gain +2 ATK (up to +4).' },
     ult: { name: 'Final Bout', desc: 'Every monster of theirs gets one free move and one free attack this turn.' },
@@ -77,8 +77,9 @@ export const HUB_BOSSES = [
   {
     id: 'mayor', name: 'Mayor Therma', title: 'Voice of the Northeast', kit: 'therma', photo: 'assets/avatars/therma.webp',
     colors: { primary: '#5FA8E8', accent: '#141A2A' }, glow: 0x6ec8ff, bg: ['#2a4a72', '#0a1020'],
-    passive: { name: 'Mistwalker', desc: 'Stride monsters get +1 move.' },
-    ult: { name: 'Fogfall', desc: 'Fog hides her whole team: you cannot target or damage her units during your next turn.' },
+    // v2.40: her commander kit was reworked to Justin's Quota notes (Clear Head + Glasses Off).
+    passive: { name: 'Clear Head', desc: 'Her monsters take 10% less damage and shake off stun, freeze, burn, Mark, Spotted and Calm at the start of her turns.' },
+    ult: { name: 'Glasses Off', desc: 'She takes her glasses off: a 3×3 of your units is CALMED (no attacks or abilities next turn), or a 3×3 of hers is HYPED (+25% damage, +1 move).' },
     fx: {},
     introDialogue: ['You want the Azurea line? Then show me you can hold a city together.', 'Crowd! Hype them up for me. Freedom at all costs!'],
     victoryLine: 'Calm down, scrap-runner. My city, my rules.',

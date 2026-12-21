@@ -7,12 +7,13 @@ export const ULT_MAX = 100;   // default meter size; a commander may set ult.cha
 export const ULT_GAIN = { dealt: 0.3, taken: 0.22, ko: 16 };
 
 export const COMMANDERS = {
+  // v2.39 rework to Justin's Quota character notes (titles, quotabilities, bios).
   cleo: {
-    id: 'cleo', name: 'Cleo', district: 'Khemet', colors: { primary: '#E08A2E', accent: '#2A2018', glow: 0xff8a2a },
+    id: 'cleo', name: 'Cleo', district: 'Right Border', title: 'Ambitious Queen', colors: { primary: '#E08A2E', accent: '#2A2018', glow: 0xff8a2a },
     unlockAt: 0,
-    // v2.33 rework (Justin): her staff rewrites quotas — what people are, not how hard they hit.
-    passive: { name: 'Sun-Called', desc: 'Your monsters deal +10% damage, your humans +15%. Everyone gets +1 move on your first turn.' },
-    ult: { id: 'rewrite', name: 'Rewrite the Quota', kind: 'area', charge: 70, maxSize: 3, desc: 'Pick a square (1×1, 2×2 or 3×3) anywhere on the board and one effect. Every monster and human inside, friend or foe, becomes the element you choose, or grows wings and flies. Your own units caught in it also hit +15% harder. Lasts until the end of your second turn after casting.' }
+    passive: { name: 'Dual Contract', desc: 'Once per enemy turn, 15% of a hit on Cleo is passed to her healthiest monster standing next to her (the other side of the contract takes the fall). Her monsters deal +5% damage, her humans +10%, and everyone gets +1 move on her first turn.' },
+    ult: { id: 'rewrite', name: 'Rewrite the Quota', kind: 'area', charge: 80, maxSize: 3, desc: 'Life Staff: pick a square (1×1, 2×2 or 3×3) anywhere on the board and one effect. Every monster and human inside, friend or foe, becomes the element you choose, or grows wings and flies. Your own units caught in it also hit +10% harder. Her Quota watch stretches it: it lasts until the end of your third turn after casting.' },
+    bio: 'She grew up with nothing on the Right Border beside her brother and swore no one would ever laugh at it again. She stole the royal family\'s Life Staff as a child, signed a dual Quota contract that left her brother carrying the consequences, and let him take the fall. Now a queen who had her own father cuffed, she can bend her Quota watch from forty days down to minutes.'
   },
   // The old Cleo kit (Fire +10%, Sands of the Dead), kept for the ladder rival and the Khemet boss that borrow it.
   // Not in COMMANDER_IDS, so it can't be picked.
@@ -23,36 +24,61 @@ export const COMMANDERS = {
     ult: { id: 'sands', name: 'Sands of the Dead', kind: 'row', charge: 70, desc: 'A molten rift splits a row you choose: every enemy in it (Commander included) takes 24 damage now and burns for 12 at the start of each of their next 2 turns.' }
   },
   therma: {
-    id: 'therma', name: 'Therma', district: 'Azurea', colors: { primary: '#5FA8E8', accent: '#141A2A', glow: 0x6ec8ff },
+    id: 'therma', name: 'Therma', district: 'Therma City', title: 'Therapist · World Freer', colors: { primary: '#5FA8E8', accent: '#141A2A', glow: 0x6ec8ff },
     unlockAt: 0,
+    passive: { name: 'Clear Head', desc: 'Her scanner glasses keep everyone level: your monsters take 10% less damage, and at the start of each of your turns your units shake off stun, freeze, burn, Mark, Spotted, Calm and enemy element shifts.' },
+    ult: { id: 'glassesOff', name: 'Glasses Off', kind: 'area', modes: ['calm', 'hype'], size: 3, charge: 65, desc: 'Human Drug: she takes her glasses off and rewrites how people feel in a 3×3 square. CALM: enemies inside can\'t attack or use abilities on their next turn. HYPE: your units inside deal +20% damage and get +1 move this turn and next.' },
+    bio: 'A 37-year-old therapist and mayor of Therma City, the craziest city there is. Her high-tech glasses scan energy, heat and emotion, and they are a limiter for everyone else\'s safety: with them off she can change what people feel, calm a whole city or hype it up. Off duty she collects Go-Go Mon cards.'
+  },
+  kael: {
+    id: 'kael', name: 'Kael', district: 'Arbiter Enforcers', title: 'Survivor of Aethel', colors: { primary: '#38E6F0', accent: '#E040C8', glow: 0xe0304a },
+    unlockAt: 3,
+    passive: { name: 'Penalty Absorption', desc: 'Your monsters take 20% less damage. What they absorb is stored, doubled, as penalty for Crimson Wave.' },
+    ult: { id: 'crimsonWave', name: 'Crimson Wave', kind: 'area', shape: 'cross', charge: 70, desc: 'He releases every penalty he has absorbed, like the wave that took Aethel: pick a tile, and every enemy monster in a + cross through it (2 tiles each way) takes the stored damage (12 to 36).' },
+    bio: 'He was sprinting home when his little brother Orin missed his Quota and the crimson penalty wave erased Aethel. Kael joined the Arbiter Enforcers after the fall and became cold and lethal on the surface, trapped in the ranks like Seraphina by someone he could not save, and digging for the truth behind Aethel.'
+  },
+  seraphina: {
+    id: 'seraphina', name: 'Seraphina', district: 'Azurea', title: 'The Great · Sentinel of Azurea', colors: { primary: '#F4E2A8', accent: '#FFFFFF', glow: 0xfff0b0 },
+    unlockAt: 4,
+    passive: { name: 'Quota Energy', desc: 'Precise, artistic combat: each of your monsters\' first basic attack of a turn hits +10% and cannot be guarded or parried.' },
+    ult: { id: 'masterstroke', name: 'Masterstroke', kind: 'ally', charge: 90, desc: 'Pick one of your monsters: every curse on it dissolves, and it gets a free move and a free attack this turn. Its next basic attack ignores DEF.' },
+    bio: 'An art student who took a deadly contract to escape her father\'s impossible inherited Quota. The system passed her failure to her best friend Lucien, so she serves the Arbiters as an Enforcer to keep him alive. Cold on the surface, she is quietly hunting a way to dismantle the Quota system, and she may be the one who can re-weave the curses for good.'
+  },
+  orphan: {
+    id: 'orphan', name: 'Orphan Man', district: 'The Cellar', title: 'The Nameless Architect', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0x9fd8ff },
+    unlockAt: 5,
+    passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +3 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 15% of the blow himself. He stops intercepting below a quarter of his HP.' },
+    ult: { id: 'ward', name: 'Architect\'s Ward', kind: 'self', charge: 65, desc: 'Every monster of yours gets a shield that soaks the next 45 damage, until the end of your next turn.' },
+    bio: 'A former architect who woke in a dark orphanage cellar after a failed Quota drove a village mad and the staff fled. His curse strips away solo offense: he can only equip, fortify and protect. So he trained the five orphans with him into one interlocking unit, and his battered watch shows only raw, shifting numbers. He hides his real name so the kids never come looking for him once their curses are broken.'
+  },
+  // Pre-v2.39 kits, kept for the ladder rivals that borrow them (Brakka, Sekhar, Old Thorne, Valen). Not pickable.
+  mist: {
+    id: 'mist', name: 'Mistwalker', district: 'Azurea', colors: { primary: '#5FA8E8', accent: '#141A2A', glow: 0x6ec8ff }, unlockAt: 99, hidden: true,
     passive: { name: 'Mistwalker', desc: 'Stride monsters get +1 move.' },
     ult: { id: 'fogfall', name: 'Fogfall', kind: 'self', charge: 185, desc: 'Fog hides your whole team: enemies cannot target or damage your units during their next turn.' }
   },
-  kael: {
-    id: 'kael', name: 'Kael', district: 'Cyber District', colors: { primary: '#38E6F0', accent: '#E040C8', glow: 0x38e6f0 },
-    unlockAt: 3,
+  uplink: {
+    id: 'uplink', name: 'Uplink', district: 'Cyber District', colors: { primary: '#38E6F0', accent: '#E040C8', glow: 0x38e6f0 }, unlockAt: 99, hidden: true,
     passive: { name: 'Uplink', desc: '+1 AP on every 3rd turn of yours.' },
     ult: { id: 'overclock', name: 'Overclock', kind: 'self', charge: 90, desc: 'Double AP: gain a full extra set of AP this turn.' }
   },
-  seraphina: {
-    id: 'seraphina', name: 'Seraphina', district: 'The Sanctum', colors: { primary: '#F4E2A8', accent: '#FFFFFF', glow: 0xfff0b0 },
-    unlockAt: 4,
+  grace: {
+    id: 'grace', name: 'Grace', district: 'The Sanctum', colors: { primary: '#F4E2A8', accent: '#FFFFFF', glow: 0xfff0b0 }, unlockAt: 99, hidden: true,
     passive: { name: 'Grace', desc: 'At the start of your turn, every monster of yours heals 12 HP.' },
     ult: { id: 'resurrection', name: 'Resurrection', kind: 'fallen', charge: 40, desc: 'Revive one fallen monster at 50% HP next to your Commander, shielded (its next hit is halved). It can act this turn.' }
   },
-  orphan: {
-    id: 'orphan', name: 'Orphan Man', district: 'The Outskirts', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0xd8f0ff },
-    unlockAt: 5,
+  march: {
+    id: 'march', name: 'Last March', district: 'The Outskirts', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0xd8f0ff }, unlockAt: 99, hidden: true,
     passive: { name: 'Nothing Left to Lose', desc: 'Each time one of your monsters falls, the rest gain +2 ATK (up to +4).' },
     ult: { id: 'lastMarch', name: 'Last March', kind: 'self', charge: 130, desc: 'Every monster of yours gets one free move and one free attack this turn.' }
   },
   // Phattra (v2.19, Justin's design): a cooldown active instead of a once-per-match meter ULT.
   phattra: {
-    id: 'phattra', name: 'Phattra', district: 'West Side', title: 'Disruptor · Cunning Tactician', colors: { primary: '#E2B84A', accent: '#1E8C62', glow: 0x46e0a0 },
+    id: 'phattra', name: 'Phattra', district: 'West Side', title: 'Cleo\'s Protégé · Disruptor', colors: { primary: '#E2B84A', accent: '#1E8C62', glow: 0x46e0a0 },
     unlockAt: 0,
-    passive: { name: 'No One\'s Vessel', desc: 'Your monsters get +1 move, and deal +15% damage when they attack after moving 2+ tiles that turn.' },
-    ult: { id: 'lifeBreak', name: 'Life-Break', kind: 'enemy', cooldown: 3, desc: 'Freeze one enemy monster or the enemy Commander until your next turn: it cannot move, attack, use abilities, parry or counter (a frozen Commander cannot use its ULT). Ready again 3 turns later.' },
-    bio: 'A sharp-tongued West Side refugee whom Cleo took in, named, and dressed in Khemet\'s gold, only to treat her as a vessel. Breaking free from her mentor\'s shadow, Phattra fights with the same cunning ruthlessness Cleo taught her, turning stolen Khemet tactics and her Life-Break freeze against anyone trying to cage her again.'
+    passive: { name: 'No One\'s Vessel', desc: 'Your monsters deal +15% damage when they attack after moving 2+ tiles that turn.' },
+    ult: { id: 'lifeBreak', name: 'Life-Break', kind: 'enemy', cooldown: 4, desc: 'Freeze one enemy monster until your next turn: it cannot move, attack, use abilities, parry or counter. Ready again 4 turns later.' },
+    bio: 'A refugee girl with no name, birth date or age until Cleo found her on the streets, saw herself in her, named her Phattra and dressed her in fine clothes with the stolen Life Staff. She carries the same conniving energy as her mentor, and fights with the cunning Cleo taught her, freezing anyone who tries to cage her with Life-Break.'
   }
 };
 export const COMMANDER_IDS = ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan'];
@@ -70,9 +96,9 @@ export const ultCooldown = (id) => (COMMANDERS[id] && COMMANDERS[id].ult.cooldow
 export const CMD = {
   cleoFireAtk: 0.10,
   cleoRushMove: 1,
-  cleoDmg: 0.10, cleoHumanDmg: 0.15,   // Sun-Called damage
-  rewriteTurns: 3,           // shifts / wings count down on the caster's turns: this one and her next two
-  rewriteAtk: 0.15,          // your own units caught in Rewrite the Quota hit +15% harder while shifted / winged
+  cleoDmg: 0.05, cleoHumanDmg: 0.10,   // Sun-Called damage
+  rewriteTurns: 4,           // shifts / wings count down on the caster's turns: this one and her next three (v2.39 Quota watch)
+  rewriteAtk: 0.10,          // your own units caught in Rewrite the Quota hit +15% harder while shifted / winged
   rewriteEls: ['Fire', 'Water', 'Wood', 'Light', 'Dark', 'Neutral'],
   thermaStrideMove: 1,
   kaelEvery: 3, kaelBonusAp: 1,
@@ -80,5 +106,11 @@ export const CMD = {
   orphanRage: 2, orphanRageMax: 4,
   sandsHit: 24, sandsBurn: 12, sandsTurns: 2,
   resurrectFrac: 0.5,
-  phattraMove: 1, phattraDash: 0.15, phattraDashTiles: 2
+  phattraMove: 1, phattraDash: 0.15, phattraDashTiles: 2,
+  // v2.39 rework
+  cleoContract: 0.15, cleoContractReach: 1,                         // Dual Contract: share of Cleo's damage passed to her nearest monster
+  thermaCalm: 0.10, calmTurns: 1, hypeTurns: 2, hypeDmg: 0.25, hypeMove: 1, glassesHeal: 0,
+  kaelStore: 2, kaelAbsorb: 0.2, waveMin: 18, waveMax: 36, waveReach: 2,
+  seraMove: 0, seraFirst: 0.10,
+  orphanDef: 3, orphanReach: 3, orphanBlocks: 2, orphanShare: 0.15, wardHp: 45, wardTurns: 2
 };
