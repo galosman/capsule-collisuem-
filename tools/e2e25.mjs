@@ -12,7 +12,7 @@ await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await pag
 console.log('version:', await page.textContent('#ver'));
 ok((await page.textContent('#teamSum')).includes('Flame Dragon'), 'menu shows the default team');
 await page.tap('#btnTeam'); await page.waitForTimeout(500);
-ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 21, '21 units listed (12 monsters + 4 humans + Rimeback + 4 devotees)');
+ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 26, '26 units listed (12 monsters + 4 humans + Rimeback + 4 devotees + 5 orphans)');
 ok(await ev(() => document.querySelectorAll('#teamSlots .tslot.full').length) === 5, '5 fighters in battle');
 // portraits: data URLs with real (non-transparent) pixels
 const pics = await ev(async () => {
@@ -26,8 +26,8 @@ const pics = await ev(async () => {
   return out;
 });
 const art = await ev(() => [...document.querySelectorAll('#teamRoster .pic.art')].map((i) => i.getAttribute('src')));
-ok(art.length === 17 && art.some((a) => a.includes('portraits/valkyrie')), 'hand-made portraits in Edit Team (' + art.length + ')');
-ok(pics.length === 21 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
+ok(art.length === 22 && art.some((a) => a.includes('portraits/valkyrie')), 'hand-made portraits in Edit Team (' + art.length + ')');
+ok(pics.length === 26 && pics.every((n) => n > 300), 'every portrait has a visible monster (' + pics.join(',') + ')');
 ok((await page.textContent('#teamRoster')).includes('Phase Step') && (await page.textContent('#teamRoster')).includes('ATK'), 'stats and moves shown');
 await page.screenshot({ path: `${SCRATCH}/v25-${tag}-team.png` });
 // full team: adding a 6th is refused
