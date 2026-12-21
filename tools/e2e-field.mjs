@@ -56,7 +56,7 @@ await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
 await ev(() => window.__capsule.select('player-symbol')); await page.waitForTimeout(300);
 await page.tap('#card'); await page.waitForTimeout(500);
 const ac = await page.textContent('#pfBody');
-ok(ac.includes('BRAM') && ac.includes('Hold the Line') && ac.includes('match is lost'), 'advisor card: name, team-up, champion rule');
+ok(ac.includes('BRAM') && ac.includes('Shield Wall') && ac.includes('match is lost'), 'advisor card: name, team-up, champion rule' + (ac.includes('Shield Wall') ? '' : ': ' + ac.slice(0, 200)));
 await shot('advisor-card');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
 const errs = logs.filter((l) => !/^\[(warning|log|info|debug)\]/.test(l) && !/404|Failed to load resource/.test(l));
