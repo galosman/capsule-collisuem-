@@ -8,6 +8,7 @@ import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
+import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -131,6 +132,17 @@ export const guarded = (dmg, f) => (f >= 1 ? dmg : Math.max(1, Math.floor(dmg * 
 export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
 // Every playable monster (all but the Symbol), originals first.
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol && !CONFIG.monsters[t].isProp);
+// v2.41 field commanders (fieldCommanders.js): unit types that only appear when a commander takes the field (not in ROSTER).
+Object.assign(CONFIG.monsters, FIELD_UNITS);
+// A field commander's team: the commander (2 slots) + the first 3 slots' worth of the saved team (not the advisor).
+export function fieldTeam(cmd, types, adv = null) {
+  const f = FIELD[cmd]; if (!f) return null;
+  const out = []; let n = squadCost(f.type);
+  for (const t of (isValidTeam(types) ? types : ORIGINAL_TEAM)) if (t !== adv && n + squadCost(t) <= TEAM_SIZE) { out.push(t); n += squadCost(t); }
+  out.push(f.type);   // he spawns last, a row up, with room to move
+  return n === TEAM_SIZE ? out : null;
+}
+const validField = (cmd, f) => !!(f && FIELD[cmd] && FIELD[cmd].advisors.includes(f.advisor));
 export const isPropType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].isProp);
 export const isProp = (u) => !!u && isPropType(u.type);
 export { NEUTRAL };
@@ -247,7 +259,7 @@ export const isValidTeam = (types) => Array.isArray(types) && teamSlots(types) =
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -255,18 +267,22 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const ap = { player: CONFIG.startingAP, enemy: CONFIG.startingAP, ...(apBy || {}) };
   const units = [];
   for (const team of ['player', 'enemy']) {
-    const picked = teams && isValidTeam(teams[team]) ? teams[team] : null;
+    const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
+    const fld = field && validField(cmd0, field[team]) ? field[team] : null;
+    const picked = fld ? fieldTeam(cmd0, teams && teams[team], fld.advisor) : teams && isValidTeam(teams[team]) ? teams[team] : null;
     for (const [type, x, z] of spawnsFor(team, picked, n)) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
       let hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
       if (c.isSymbol && symbolHpMult && symbolHpMult[team]) hp = Math.round(hp * symbolHpMult[team]);
+      if (c.isSymbol && fld) hp = Math.round(hp * (ADVISORS[fld.advisor].hpMult || 1));
       const unit = { id: team + '-' + type, type, team, x, z, hp, maxHp: hp, alive: true };
       if (mod) unit.mod = mod;
       // Commanders (v2.12): every unit of the team carries its leader (`lead`); the Symbol becomes the Commander.
       const cmd = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
-      if (cmd) { unit.lead = cmd; if (c.isSymbol) unit.cmd = cmd; }
+      if (cmd) { unit.lead = cmd; if (fld ? c.fieldCmd === cmd : c.isSymbol) unit.cmd = cmd; }
+      if (fld && c.isSymbol) { unit.adv = fld.advisor; unit.alias = ADVISORS[fld.advisor].name; }   // the advisor holds the back line
       if (cmd === 'cleo' && !c.isSymbol) unit.rush = true;   // Sun-Called: +1 move on the first turn   // Sun-Called: +1 move on the first turn
       // Ladder rival (v2.19): leads with a commander kit under its own name; `element` retargets a +ATK% passive.
       if (cmd && rival && rival.team === team) {
@@ -286,6 +302,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     // A cooldown active (Phattra's Life-Break) starts ready; the meter only shows the cooldown.
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
+  for (const t of ['player', 'enemy']) if (field && cm[t] && validField(cm[t], field[t])) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
+  if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   // Monster ULTs (v2.30): ultSource { team: 'monsters' } swaps that team's commander ULT for its monsters' ULTs.
   const ms = ultSource ? ['player', 'enemy'].filter((t) => ultSource[t] === 'monsters') : [];
@@ -299,7 +317,16 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
 }
 
 // AP a team receives at the start of each of its turns (7 for the ladder boss, otherwise 6).
-export const apMaxOf = (s, team) => (s.apBy && s.apBy[team]) || CONFIG.startingAP;
+export const apMaxOf = (s, team) => ((s.apBy && s.apBy[team]) || CONFIG.startingAP) + (fieldLeader(s, team) ? FIELD[s.field[team].cmd].bonusAp : 0);
+// v2.41 the team's living field commander (null when its commander stays home or has fallen).
+export const fieldLeader = (s, team) => (s.field && s.field[team] ? s.units.find((u) => u.alive && u.team === team && u.cmd && !CONFIG.monsters[u.type].isSymbol) || null : null);
+// Advisor team-up boost of `kind` ('dmg' | 'guard') for unit u standing at pos: the fraction, or 0.
+export function teamUp(s, u, kind, pos = u) {
+  const f = s.field && s.field[u.team]; if (!f || u.cmd || u.isProp || CONFIG.monsters[u.type].isSymbol || CONFIG.monsters[u.type].isProp) return 0;
+  const b = ADVISORS[f.advisor].boost; if (b.kind !== kind) return 0;
+  const c = fieldLeader(s, u.team);
+  return c && !c.frozen && chebyshev(c, { type: u.type, x: pos.x, z: pos.z }) <= b.reach ? b.pct : 0;
+}
 export const cloneState = (s) => JSON.parse(JSON.stringify(s));
 export const key = (x, z) => x + ',' + z;
 export const inBounds = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
@@ -324,6 +351,7 @@ function leadCfg(u) {
   const b = modCfg(u);
   c = { ...b };
   if (u.cmd) { c.name = u.alias || COMMANDERS[u.cmd].name; c.commander = u.cmd; if (u.rival) c.rival = u.rival; }
+  else if (u.adv) { c.name = u.alias; c.advisor = u.adv; }
   else {
     if (u.lead === 'solar' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
     if (u.lead === 'cleo' && u.rush) c.move = b.move + CMD.cleoRushMove;   // Sun-Called (first turn)
@@ -417,7 +445,7 @@ export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !mUltMode(s, 
 // Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
 // next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
 export const isFrozen = (u) => !!(u && u.frozen);
-const cmdFrozen = (s, team) => { const c = s.units.find((u) => u.team === team && u.cmd); return !!(c && c.frozen); };
+const cmdFrozen = (s, team) => { const c = s.units.find((u) => u.team === team && u.cmd); return !!(c && (c.frozen || !c.alive)); };   // a fallen field commander can't ULT
 export const ultCd = (s, team) => (s.ult && s.ult[team] && s.ult[team].cd) || 0;
 // Phattra's passive: this unit moved 2+ tiles this turn, so its attacks deal +15%.
 export const vesselBonus = (s, u) => u.lead === 'phattra' && !u.cmd && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
@@ -535,7 +563,7 @@ function redirect(s, d, damage, byTeam, ev) {
       g.icpt = { at: stamp, n: (g.icpt && g.icpt.at === stamp ? g.icpt.n : 0) + 1 };
       c.hp -= take; charge(s, byTeam, c, take);
       ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: c.hp <= 0, saved: damage };
-      if (c.hp <= 0) { c.alive = false; s.winner = byTeam; s.winReason = 'symbol'; }
+      if (c.hp <= 0) { c.alive = false; if (cfgOf(c).isSymbol) { s.winner = byTeam; s.winReason = 'symbol'; } }
       damage = 0;
     }
   }
@@ -607,7 +635,7 @@ export function performUlt(s, team, target = {}) {
     }
   } else if (ult.id === 'ward') {   // v2.39 Architect's Ward
     ev.units = [];
-    for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) { setStatus(u, 'ward', { hp: CMD.wardHp, turns: CMD.wardTurns }); ev.units.push(u.id); }
+    for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) { setStatus(u, 'ward', { hp: s.field && s.field[team] ? FIELD[s.field[team].cmd].wardHp : CMD.wardHp, turns: CMD.wardTurns }); ev.units.push(u.id); }
   } else if (ult.kind === 'area') {
     const t = target || {}, size = t.size | 0, eff = t.effect === 'wings' ? 'wings' : 'element';
     if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z) || size < 1 || size > (ult.maxSize || 3)) return null;
@@ -1013,6 +1041,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (close) raw *= ac.closeShot;                                                            // Ezra point-blank
   const line = lineCut(state, defender, dPos);
   raw *= line;                                                                               // Hold the Line
+  if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   if (state.zones) raw *= sanctuaryCut(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender);   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
@@ -1260,7 +1289,7 @@ export function endTurn(state) {
 }
 
 // Monsters (everything but the Symbol) still alive for a team.
-export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u)).length;
+export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u) && !cfgOf(u).noAttack).length;   // a field Orphan Man can't fight alone
 
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {

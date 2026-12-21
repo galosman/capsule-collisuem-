@@ -163,6 +163,17 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
   if (c.isSymbol) return v;
+  if (c.noAttack) {
+    // v2.41 field commander (Orphan Man): can't attack. Stay out of reach, behind his monsters, close enough to
+    // intercept for them (3 tiles) and give the advisor's team-up (2 tiles).
+    v -= dangerAt(state, ctx, unit, x, z) * 0.25;
+    for (const a of livingUnits(state, unit.team)) {
+      if (a === unit || isProp(a) || cfgOf(a).isSymbol) continue;
+      const d = chebyshev(a, { x, z });
+      if (d <= 2) v += 1.6; else if (d <= 3) v += 1; else v -= (d - 3) * 0.5;
+    }
+    return v;
+  }
   // press toward the enemy Symbol (ranged units are happy a tile short)
   const d = ctx.distTo(unit, x, z);
   v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * ctx.urgency;

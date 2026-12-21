@@ -1,4 +1,5 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
+import { ADVISORS } from './fieldCommanders.js';
 import { THREE, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
@@ -41,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.42.0';
+const VERSION = '2.43.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -55,7 +56,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', danger: false, pathPreview: true, juice: true, art: 'ink' };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, danger: false, pathPreview: true, juice: true, art: 'ink' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
@@ -415,7 +416,7 @@ function polishUnit(root) {
   });
 }
 function createView(u) {
-  const root = createModel(u.type, u.team, u.cmd || null, u.rival || null);
+  const root = createModel(u.type, u.team, u.cmd || null, u.rival || null, u.adv || null);
   polishUnit(root);
   const fpC = CONFIG.monsters[u.type] && CONFIG.monsters[u.type].footprint;
   if (!root.userData.ink) { const cs = new THREE.Mesh(contactGeo, contactMat); cs.scale.set(fpC ? fpC.cols * TS * 0.95 : 1.25, 1, fpC ? fpC.rows * TS * 0.8 : 1.25); cs.position.y = 0.045; cs.renderOrder = 1; root.add(cs); }
@@ -2592,6 +2593,8 @@ cu = initCommanderUI({
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
   ultSource: () => settings.ultSource,
+  field: () => (settings.field && settings.field[profile.commander]) || null,
+  setField: (adv) => { settings.field = { ...(settings.field || {}) }; if (adv) settings.field[profile.commander] = adv; else delete settings.field[profile.commander]; saveSettings(); idleKey = null; refreshIdle(); },
   setUltSource: (v) => { settings.ultSource = v === 'monsters' ? 'monsters' : 'commander'; saveSettings(); },
   monsterName: (t) => CONFIG.monsters[t].name,
   refresh: () => refreshUI(),
@@ -2670,7 +2673,7 @@ function newGame() {
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null } });
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
@@ -2680,8 +2683,8 @@ function newGame() {
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Take down her or every monster she brings. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
-  else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b> vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. Their fall ends the match.');
-  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your commander.' + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
+  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': Orphan Man leads from the field.' : 'commander.') + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
@@ -2707,14 +2710,16 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : settings.map, profile.team.join('.'), profile.commander].join('|') };
+  return { lad, si, key: [lad ? 'L' + si : settings.map, profile.team.join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
 }
+// v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
+function fieldOpt() { const a = settings.field && settings.field[profile.commander]; return a ? { player: { advisor: a } } : null; }
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
   const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: settings.map };
   const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: profile.team }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null }); }
+  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: profile.team }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
 }
 function refreshIdle() {

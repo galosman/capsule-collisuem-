@@ -7,6 +7,7 @@ import { lookOf, buildObstacle } from './arenaLook.js';
 import { tileTexture, lavaEmissiveTexture } from './arenaTex.js';
 import { buildCommanderBody } from './commanderModels.js';
 import { rivalById } from './ladderRivals.js';
+import { advisorOf } from './fieldCommanders.js';
 import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
@@ -60,7 +61,10 @@ function createGiantModel(type, team) {
 }
 
 // v2.39: in the ink art style every unit (not props like barricades / ice walls) is a UnitBillboard (inkSprites.js).
-export function createModel(type, team, cmd = null, rival = null) {
+export function createModel(type, team, cmd = null, rival = null, adv = null) {
+  // v2.41 an advisor holding the back line: the orphan's own piece when it has one, else a portrait standee.
+  if (type === 'symbol' && adv && CONFIG.monsters[adv]) type = adv;
+  else if (type === 'symbol' && adv && advisorOf(adv)) return createCommanderModel(null, team, null, adv);
   if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
   return createModel3D(type, team, cmd, rival);
 }
@@ -95,7 +99,7 @@ function createInkModel(type, team, cmd, rival) {
 
 export function createModel3D(type, team, cmd = null, rival = null) {
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
-  if (type === 'symbol' && cmd) return createCommanderModel(cmd, team, rival);
+  if ((type === 'symbol' || (CONFIG.monsters[type] && CONFIG.monsters[type].fieldCmd)) && cmd) return createCommanderModel(cmd, team, rival);
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const cfg = CONFIG.monsters[type], element = CONFIG.elements[cfg.element];
@@ -374,9 +378,29 @@ function buildRivalBody(id) {
   anims.push((T) => { if (!aura.visible) return; const k = 0.5 + 0.5 * Math.sin(T * 4); ring.scale.setScalar(1 + 0.12 * k); ringM.opacity = 0.45 + 0.45 * k; pillar.material.opacity = 0.25 + 0.25 * k; });
   return { body, aura, anim: (T, dt) => { for (const f of anims) f(T, dt); } };
 }
-function createCommanderModel(cmd, team, rival = null) {
+// v2.41 advisor: their portrait as a framed standee billboard (one quad, one texture), same hooks as a commander.
+function buildAdvisorBody(id) {
+  const a = advisorOf(id), body = new THREE.Group();
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 176;
+  const g = cv.getContext('2d');
+  const paint = (img) => {
+    g.clearRect(0, 0, 128, 176);
+    g.fillStyle = '#1a1a1f'; g.beginPath(); g.roundRect(2, 2, 124, 172, 14); g.fill();
+    if (img) { g.save(); g.beginPath(); g.roundRect(8, 8, 112, 140, 10); g.clip(); const r = Math.max(112 / img.width, 140 / img.height), w = img.width * r, h = img.height * r; g.drawImage(img, 8 + (112 - w) / 2, 8 + (140 - h) * 0.15, w, h); g.restore(); }
+    g.strokeStyle = '#9fd8ff'; g.lineWidth = 3; g.beginPath(); g.roundRect(8, 8, 112, 140, 10); g.stroke();
+    g.fillStyle = '#eef4ff'; g.font = 'bold 18px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(a.name.toUpperCase(), 64, 168);
+  };
+  paint(null);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => { paint(img); tex.needsUpdate = true; }; img.src = a.img; }
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, toneMapped: false }));
+  spr.center.set(0.5, 0); spr.scale.set(0.95, 1.31, 1); spr.position.y = 0.2; body.add(spr);
+  const aura = new THREE.Group(); aura.visible = false;
+  return { body, aura, anim: (T) => { spr.position.y = 0.2 + Math.sin(T * 2) * 0.025; } };
+}
+function createCommanderModel(cmd, team, rival = null, adv = null) {
   const root = new THREE.Group();
-  const built = rival && rivalById(rival) && !rivalById(rival).photo ? buildRivalBody(rival) : buildCommanderBody(THREE, cmd, { mat, softTexture });
+  const built = adv ? buildAdvisorBody(adv) : rival && rivalById(rival) && !rivalById(rival).photo ? buildRivalBody(rival) : buildCommanderBody(THREE, cmd, { mat, softTexture });
   const body = built.body; root.add(body);
   root.add(built.aura);
   const teamMat = team === 'player' ? shared.blue : shared.red;

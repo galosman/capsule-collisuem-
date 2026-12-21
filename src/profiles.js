@@ -9,6 +9,7 @@ import { bioOf } from './bios.js';
 import { COMMANDERS } from './commanders.js';
 import { monsterUltOf } from './monsterUlts.js';
 import { portraitEntry } from './commanderPortraits.js';
+import { advisorOf, isFieldType } from './fieldCommanders.js';
 import { NAME_MAX, TITLES } from './profile.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -172,6 +173,7 @@ export function initProfiles(ctx) {
   function openMonster(u) {
     if (!u) return;
     if (cfgOf(u).commander) { openCommander(u); return; }
+    if (cfgOf(u).advisor) { openAdvisor(u); return; }
     const base = CONFIG.monsters[u.type], c = cfgOf(u), el = CONFIG.elements[c.element] || {}, col = el.color != null ? hexOf(el.color) : '#8dbfff';
     let rows = '';
     for (const [lab, k] of LABELS) {
@@ -200,6 +202,17 @@ export function initProfiles(ctx) {
     show(html, null, true);
   }
 
+  // v2.41 advisor card: the champion holding the back line for a field commander.
+  function openAdvisor(u) {
+    const a = advisorOf(cfgOf(u).advisor), cm = COMMANDERS[a.cmd];
+    show('<img class="pfBig" alt="' + esc(a.name) + '" src="' + esc(a.img) + '" style="margin-top:12px;border-color:#9fd8ff">' +
+      '<div class="pfName">' + esc(a.name.toUpperCase()) + '</div><div class="pfSub" style="color:#9fd8ff">' + esc(a.title.toUpperCase()) + ' · ' + esc(cm.name.toUpperCase()) + '\'S ADVISOR · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + cfgOf(u).def + '</b><span>DEF</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfBox"><b>Champion:</b> holds the back line while ' + esc(cm.name) + ' fights on the field. If they fall, the match is lost.</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">Team-up · ' + esc(a.boost.name) + '</b><br>' + esc(a.desc) + '</div>' +
+      '<div class="pfQuote">' + esc(a.bio) + '</div>', null, true);
+  }
+
   // Commander card (tap the Commander's info card in a fight): passive, ULT and its meter.
   function openCommander(u) {
     const rv = cfgOf(u).rival && rivalById(cfgOf(u).rival);
@@ -211,6 +224,7 @@ export function initProfiles(ctx) {
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT METER') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
+      (isFieldType(u.type) ? '<div class="pfBox sp"><b style="color:#9fd8ff">ON THE FIELD</b> · Move ' + cfgOf(u).move + ' · DEF ' + cfgOf(u).def + '<br>' + esc(cfgOf(u).trait) + '<br><b style="color:#f4c66a">✦ ' + esc(cfgOf(u).ability.name) + '</b> · ' + cfgOf(u).ability.cost + ' AP: ' + esc(cfgOf(u).ability.desc) + ' His ULT is weaker on the field.</div>' : '') +
       '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : 'once per match') + '<br>' + esc(cm.ult.desc) + '</div>' +
       (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
       (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +

@@ -3,6 +3,7 @@
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
+import { canField, advisorsFor, FIELD, FIELD_UNITS } from './fieldCommanders.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `
@@ -34,6 +35,9 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
 .cmSrc{margin-top:10px;padding:10px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff1c;text-align:left;font-size:11.5px;line-height:1.4;color:#c6d5e9}
 .cmSrc .seg{display:flex;gap:6px;margin:6px 0}.cmSrc .seg button{flex:1;font-size:11px}.cmSrc .seg button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
+.cmAdv{display:flex;gap:8px;margin-top:6px}.cmAdv>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
+.cmAdv>div.on{border-color:#ffd75a;box-shadow:0 0 0 2px #ffd75a55}.cmAdv img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid #ffffff33}
+.cmAdv b{color:#eef4ff;letter-spacing:.06em}.cmAdv small{color:#9fb4d0;font-size:10.5px}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
 #ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}#ultPanel .fallen button[disabled]{opacity:.4}
 .cmSum{display:flex;align-items:center;gap:10px;margin-top:8px;text-align:left}.cmSum img{width:42px;height:42px;border-radius:10px;background:#08111d;object-fit:contain}
@@ -228,9 +232,20 @@ export function initCommanderUI(ctx) {
       (src === 'monsters' ? 'Your commander keeps their passive. The ULT meter fills ' + (MONSTER_ULT_CHARGE <= 80 ? 'fairly fast' : 'slowly') + ' and lets one of these monsters unleash a ULT that lasts a few turns (each once per match):' +
         Object.entries(MONSTER_ULTS).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + '</span>').join('')
         : 'Use your commander\'s ULT. Switch to MONSTER ULTS to let some monsters (Dragon, Golem, Fiend, Serpent) use their own lasting ULTs instead.') + '</div>';
+    // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
+    const cid = profile.commander;
+    if (canField(cid)) {
+      const fa = ctx.field(), u = FIELD_UNITS[FIELD[cid].type], nm = COMMANDERS[cid].name;
+      html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '">THE FIELD</button></div>' +
+        (fa ? 'He takes 2 team slots and moves on the board (your first 3 slots fight beside him): ' + esc(u.hp + ' HP, Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while he stands. He can\'t attack; ' + esc(u.ability.name) + ' shields an ally within ' + u.ability.range + '. His ULT is weaker. If he falls you keep fighting, without his passive, AP or ULT.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in his place. Lose them and you lose.' +
+          '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
+          : 'He stays home as your king piece. Switch to THE FIELD to bring him onto the board with one of his orphans as advisor.') + '</div>';
+    }
     $('cmBody').innerHTML = html + '<div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
     ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;
     $('cmDone').addEventListener('click', () => { click(); closeChooser(); });
+    ov.querySelectorAll('#cmField .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.f === 'field' ? (ctx.field() || advisorsFor(cid)[0].id) : null); openChooser(); }));
+    ov.querySelectorAll('#cmField .cmAdv>div').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.adv); openChooser(); }));
     ov.querySelectorAll('#cmSrc .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setUltSource(b.dataset.src); openChooser(); }));
     ov.querySelectorAll('.cmCard').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id;
@@ -248,7 +263,8 @@ export function initCommanderUI(ctx) {
     const img = $('cmSumPic'); if (img.getAttribute('src') !== p.src) img.src = p.src;
     img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
     $('cmSumName').textContent = c.name;
-    $('cmSumSub').textContent = c.district + ' · ULT: ' + (ctx.ultSource() === 'monsters' ? 'Monster ULTs' : c.ult.name);
+    const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
+    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + (ctx.ultSource() === 'monsters' ? 'Monster ULTs' : c.ult.name);
   }
   return { sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

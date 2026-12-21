@@ -25,6 +25,8 @@ export const PORTRAITS = {
   talia: 'assets/portraits/talia.jpg',
   bram: 'assets/portraits/bram.jpg',
   ezra: 'assets/portraits/ezra.jpg',
-  jude: 'assets/portraits/jude.jpg'
+  jude: 'assets/portraits/jude.jpg',
+  // v2.41 Orphan Man on the field (fieldCommanders.js): his photo.
+  fieldOrphan: 'assets/avatars/orphan.webp'
 };
 export const portraitOf = (type) => PORTRAITS[type] || null;
