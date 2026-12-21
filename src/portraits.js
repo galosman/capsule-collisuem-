@@ -19,6 +19,12 @@ export const PORTRAITS = {
   horusBlade: 'assets/portraits/horusBlade.jpg',
   compassScout: 'assets/portraits/compassScout.jpg',
   veiledSpy: 'assets/portraits/veiledSpy.jpg',
-  trayServant: 'assets/portraits/trayServant.jpg'
+  trayServant: 'assets/portraits/trayServant.jpg',
+  // v2.41 Orphan Man's cellar squad: Justin's art, square top crop.
+  kira: 'assets/portraits/kira.jpg',
+  talia: 'assets/portraits/talia.jpg',
+  bram: 'assets/portraits/bram.jpg',
+  ezra: 'assets/portraits/ezra.jpg',
+  jude: 'assets/portraits/jude.jpg'
 };
 export const portraitOf = (type) => PORTRAITS[type] || null;

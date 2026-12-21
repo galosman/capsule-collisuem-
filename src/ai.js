@@ -9,7 +9,7 @@ import {
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, ultAreaVictims, waveDamage
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, ultAreaVictims, waveDamage, formationAllies, turnStamp
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -333,6 +333,27 @@ function abilityOptions(state, ctx, prof, u) {
       }
       out.push({ score: v - 0.9, action: act(t) });
     }
+  } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
+    // v2.41 orphans: Talia's strike comes with a free move (worth a little), Ezra's shot reaches 6 tiles.
+    for (const t of targets) {
+      const f = unitById(state, t.unitId);
+      out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult)) - (ab.id === 'hitRun' ? 1.2 : 1.6), action: act(t) });
+    }
+  } else if (ab.id === 'jam') {
+    for (const t of targets) {
+      const f = unitById(state, t.unitId), fc = cfgOf(f);
+      const skill = fc.ability && f.abilityUsed !== turnStamp(state) ? 2.2 + fc.ability.cost * 0.4 : 0.4;
+      out.push({ score: skill + fc.atk * 0.04 - 1.6, action: act(t) });
+    }
+  } else if (ab.id === 'holdLine') {
+    let v = dangerAt(state, ctx, u, u.x, u.z) * prof.danger * 0.05;
+    for (const a of livingUnits(state, u.team)) if (a !== u && !isProp(a) && !cfgOf(a).isSymbol && chebyshev(a, u) === 1) v += dangerAt(state, ctx, a, a.x, a.z) * prof.danger * 0.07;
+    const canHit = attackTargets(state, u).length > 0 && state.ap - ab.cost >= CONFIG.attackCost;
+    out.push({ score: v - 1.8 - (canHit ? 0.6 : 0), action: act(targets[0]) });
+  } else if (ab.id === 'formation') {
+    const left = state.ap - ab.cost;
+    const v = formationAllies(state, u).filter((a) => abilityOf(a).cost <= left).length * 2.2;
+    out.push({ score: v - 1, action: act(targets[0]) });
   } else if (ab.id === 'baton') {
     for (const t of targets) {
       const f = unitById(state, t.unitId), dmg = abilityDamage(state, u, f, ab.mult), fc = cfgOf(f);

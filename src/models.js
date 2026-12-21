@@ -8,7 +8,7 @@ import { tileTexture, lavaEmissiveTexture } from './arenaTex.js';
 import { buildCommanderBody } from './commanderModels.js';
 import { rivalById } from './ladderRivals.js';
 import { fullCanvas } from './rivalSprites.js';
-import { HUMANS_CONFIG, DEVOTEES, buildHumanMesh } from './humansData.js';
+import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 
 export const TS = 1.35;
@@ -70,7 +70,7 @@ export function createModel(type, team, cmd = null, rival = null) {
   const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
   const cone = (r, h, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(x, y, z); o.rotation.z = rot; o.castShadow = true; body.add(o); return o; };
   const cyl = (r1, r2, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
-  if (HUMANS_CONFIG[type] || DEVOTEES[type]) {
+  if (HUMANS_CONFIG[type] || DEVOTEES[type] || ORPHANS[type]) {
     // Quota humans + the Scrapper's barricade (humansData.js): people in gear, no capsule sphere under them.
     const built = buildHumanMesh(THREE, type, team);
     for (const o of [...built.body.children]) body.add(o);

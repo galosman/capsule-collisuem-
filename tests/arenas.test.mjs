@@ -41,8 +41,9 @@ test('fair maps: every monster can reach an attack position on the enemy Symbol 
   for (const id of ARENA_ORDER.filter((a) => ARENAS[a].rows || a === 'classic')) {
     for (const team of ['player', 'enemy']) {
       for (const type of ROSTER) {
-        const others = ROSTER.filter((t) => t !== type && !isGiantType(t)).slice(0, isGiantType(type) ? 3 : 4);
-        for (let slot = 0; slot < (isGiantType(type) ? 1 : 5); slot++) {
+        const cost = CONFIG.monsters[type].squadCost || 1;   // Kira (v2.41) takes 2 slots on 1 tile
+        const others = ROSTER.filter((t) => t !== type && !(CONFIG.monsters[t].squadCost > 1)).slice(0, 5 - cost);
+        for (let slot = 0; slot < (isGiantType(type) ? 1 : 6 - cost); slot++) {
           const order = others.slice(); order.splice(slot, 0, type);
           const s = createState({ map: id, teams: { [team]: order } });
           const me = unitById(s, team + '-' + type), foeSym = unitById(s, (team === 'player' ? 'enemy' : 'player') + '-symbol');

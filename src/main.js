@@ -8,13 +8,13 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
-  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT,
+  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
-import { HUMANS, HUMAN_UNLOCK, GEAR_ICON } from './humansData.js';
+import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL } from './rivalSprites.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
@@ -37,7 +37,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.40.0';
+const VERSION = '2.41.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -258,7 +258,9 @@ const bubbleGeo = new THREE.SphereGeometry(0.62, 16, 12), chargeGeo = new THREE.
 const glowMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
 const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 0.26), charge: glowMat(0xff8a2a, 0.9), stim: glowMat(0x4fe8ff, 0.2),
   // v2.39 commander statuses (simple bubbles): Architect's Ward, Glasses Off CALM / HYPE, Masterstroke.
-  ward: glowMat(0x9fd8ff, 0.24), calm: glowMat(0xb8a8ff, 0.24), hype: glowMat(0xff6aa8, 0.22), masterstroke: glowMat(0xfff4d0, 0.3) };
+  ward: glowMat(0x9fd8ff, 0.24), calm: glowMat(0xb8a8ff, 0.24), hype: glowMat(0xff6aa8, 0.22), masterstroke: glowMat(0xfff4d0, 0.3),
+  // v2.41 orphans: Bram's Hold the Line, Jude's Watch Jammer.
+  line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24) };
 // v2.19 sprites: Mark Target = red reticle over the target, Shock Baton stun = blue sparks around the head.
 const statusTex = {};
 function statusSprite(kind) {
@@ -308,7 +310,7 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', ...extra]) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', ...extra]) {
       const on = u.alive && (k === 'wings' ? !!u.wings : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]));
       if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
@@ -698,6 +700,10 @@ function refreshUI() {
     if (rewritten(s)) txt += ' · <span class="adv">REWRITTEN +' + Math.round(CMD.rewriteAtk * 100) + '%</span>';
     if (p.masterstroke) txt += ' · <span class="adv">MASTERSTROKE: IGNORES DEF</span>';
     if (p.first) txt += ' · <span class="adv">QUOTA ENERGY +' + Math.round(CMD.seraFirst * 100) + '%, NO GUARD</span>';
+    if (p.led) txt += ' · <span class="adv">KIRA +10%</span>';
+    if (p.close) txt += ' · <span class="res">POINT-BLANK −40%</span>';
+    if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
+    if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
     if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
     if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
     { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
@@ -715,7 +721,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim);
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'hp' ? ' (LOW HP)' : none ? ' (NO ROOM)' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (NO ROOM)' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   syncStatus();
@@ -826,6 +832,10 @@ function abilityPreview(s) {
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
+  if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
+  if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
+  if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
+  if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
@@ -1521,6 +1531,33 @@ async function playAbility(ev) {
     await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.35 * (1 - k), 0, (q.z - p.z) * 0.35 * (1 - k)));
     await finishHits(ev.hits, 0x3fe08a);
     logLine('<b>' + nm(u) + '</b> lands a Horus Strike on ' + nm(t) + ' (ignores half DEF): ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.', side);
+  } else if (ev.id === 'holdLine') {   // v2.41 Bram plants his feet
+    sfx.block(); fx.kick(0.12); fx.ring(p, 0xc8a06a, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.2), 0xb89a7a, { count: 26, speed: 2.2 });
+    await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));
+    fx.text('HOLD THE LINE', up(p, -0.4), { color: '#e8c48a', size: 0.7, life: 1.2 }); syncStatus();
+    logLine('<b>' + nm(u) + '</b> holds the line: allies next to him take 30% less.', side);
+  } else if (ev.id === 'formation') {  // v2.41 Kira calls the formation
+    sfx.select(); fx.ring(p, 0xff5a5a, { max: 3.2, life: 0.7 });
+    for (const id of ev.refreshed) { const w = views.get(id); if (w) { fx.ring(w.root.position, 0xffd24a, { max: 1.4, life: 0.5 }); fx.text('READY', up(w.root.position, -0.4), { color: '#ffd24a', size: 0.6, life: 1 }); } }
+    await sleep(300);
+    logLine('<b>' + nm(u) + '</b> calls the formation: ' + ev.refreshed.length + ' orphan' + (ev.refreshed.length === 1 ? '' : 's') + ' ready again.', side);
+  } else if (ev.id === 'jam') {   // v2.41 Jude jams a Quota watch
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 140); sfx.shoot();
+    await fx.projectile(up(p, 0.9), up(q, 0.9), 0x5ff2ff, 240);
+    fx.burst(up(q, 0.9), 0xff8a3a, { count: 24, speed: 2 }); fx.text('JAMMED', up(q, -0.5), { color: '#ff9a4a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(240);
+    logLine('<b>' + nm(u) + '</b> jams ' + nm(t) + '\'s watch: no skills and −1 move.', side);
+  } else if (ev.id === 'hitRun' || ev.id === 'longShot') {   // v2.41 Talia's knives / Ezra's long shot
+    const t = U(ev.targetId), q = uPos(t), col = ev.id === 'hitRun' ? 0xff4a4a : 0x7fd8ff;
+    await faceTo(v, p, q, 120); sfx.windup();
+    if (ev.id === 'hitRun') await tween(120, (k) => v.body.position.lerpVectors(new THREE.Vector3(), new THREE.Vector3((q.x - p.x) * 0.35, 0, (q.z - p.z) * 0.35), k));
+    else { sfx.shoot(); fx.flash(up(p, 1.0), col, { size: 1.6 }); await fx.projectile(up(p, 1.0), up(q, 0.8), col, 200); }
+    sfx.crit(); fx.flash(up(q, 0.8), col, { size: 2.2 });
+    for (const h of ev.hits) await abilityHitFx(h, col, true);
+    if (ev.id === 'hitRun') await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.35 * (1 - k), 0, (q.z - p.z) * 0.35 * (1 - k)));
+    if (ev.freeMove) fx.text('FREE MOVE', up(p, -0.4), { color: '#8df0a7', size: 0.65, life: 1.1 });
+    await finishHits(ev.hits, col);
+    logLine('<b>' + nm(u) + '</b> uses ' + ev.name + ' on ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + (ev.freeMove ? ', then slips away' : '') + '.', side);
   } else if (ev.id === 'baton') {
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 120); sfx.windup();
@@ -1764,7 +1801,7 @@ function finishGame() {
     const mine = livingUnits(state, 'player').length;
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
     const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
-    const humansBefore = Object.keys(HUMANS).filter((id) => profile.isUnlocked(id));
+    const humansBefore = [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id));
     const firstClear = showReward(w);
     const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id) && !cmdBefore.includes(id));
     let rvBox = $('resultRival');
@@ -1795,7 +1832,7 @@ function finishGame() {
       $('resultTitle').textContent = 'DEFEAT';
       $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
-    const newHumans = wild ? [] : Object.keys(HUMANS).filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
+    const newHumans = wild ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
     if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
     $('btnNext').classList.toggle('hidden', nxt === null);

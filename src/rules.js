@@ -5,7 +5,7 @@ import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiant
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
 import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
-import { HUMANS_CONFIG, NEUTRAL, DEVOTEES } from './humansData.js';
+import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
@@ -72,6 +72,8 @@ Object.assign(CONFIG.monsters, HUMANS_CONFIG);
 Object.assign(CONFIG.monsters, WALL_CONFIG);
 // v2.33 Cleo's West Side devotees (humansData.js DEVOTEES): Neutral humans from Khemet.
 Object.assign(CONFIG.monsters, DEVOTEES);
+// v2.41 Orphan Man's cellar squad (humansData.js ORPHANS).
+Object.assign(CONFIG.monsters, ORPHANS);
 // v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
 // Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
 export const CLASS_INFO = {
@@ -90,7 +92,8 @@ const AIM = {
   pyroclast: { acc: 0.4, miss: 1, green: 2, gold: 3 },
   solarion: { acc: 0.5, miss: 1, green: 1, gold: 2 },
   bountyHunter: { acc: 0.6, miss: 0.85, green: 2, gold: 3 },
-  veiledSpy: { acc: 0.6, miss: 0.85, green: 1, gold: 2 }
+  veiledSpy: { acc: 0.6, miss: 0.85, green: 1, gold: 2 },
+  ezra: { acc: 0.7, miss: 0.85, green: 2, gold: 3 }
 };
 const CLASSES = {
   forestGolem: { unitClass: 'defender', parryType: 'auto', skillTag: 'AUTO GUARD' },
@@ -101,7 +104,8 @@ const CLASSES = {
   valkyrie: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.valkyrie, shot: 'duck' },
   solarion: { unitClass: 'ranger', skillTag: 'TIMING SHOT', aim: AIM.solarion },
   bountyHunter: { unitClass: 'ranger', skillTag: 'DUCK SHOOT', aim: AIM.bountyHunter, shot: 'duck' },
-  veiledSpy: { unitClass: 'ranger', skillTag: 'WEAK SPOT', aim: AIM.veiledSpy, shot: 'reticle' }
+  veiledSpy: { unitClass: 'ranger', skillTag: 'WEAK SPOT', aim: AIM.veiledSpy, shot: 'reticle' },
+  ezra: { unitClass: 'ranger', skillTag: 'LOCK-ON', aim: AIM.ezra, shot: 'ring' }
 };
 // Shot minigames live in shots.js (pure): styles, plans, judges. Re-exported here for older imports.
 export { aimZone, SHOT_STYLES, shotStyle, shotPlan, duckPlan, duckResult } from './shots.js';
@@ -311,10 +315,10 @@ export function cfgOf(u) {
   return w;
 }
 function leadCfg(u) {
-  if (!u.lead) return modCfg(u);
+  if (!u.lead) return jammed(u) ? jamCfg(modCfg(u)) : modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (jammed(u) ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
@@ -327,9 +331,34 @@ function leadCfg(u) {
     if (u.lead === 'orphan' && !b.isSymbol && b.def > 0) c.def = b.def + CMD.orphanDef;   // v2.39 Remote Interception: fortified
     if (u.hype && !b.isSymbol) c.move = c.move + CMD.hypeMove;                    // v2.39 Glasses Off: HYPE
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
+    if (jammed(u)) c.move = Math.max(1, c.move - 1);                              // v2.41 Watch Jammer
   }
   cfgCache.set(k, c);
   return c;
+}
+// v2.41 orphans: Watch Jammer (-1 move, no skills), Hold the Line, Cellar Squad, Natural Leader, close-range shots.
+export const jammed = (u) => !!(u.status && u.status.jam);
+const jamCache = new WeakMap();
+function jamCfg(c) { let j = jamCache.get(c); if (!j) { j = { ...c, move: Math.max(1, c.move - 1) }; jamCache.set(c, j); } return j; }
+export const ORPHAN = { squadDef: 2, leadDmg: 0.1, leadReach: 2 };
+const isOrphan = (u) => !!(CONFIG.monsters[u.type] && CONFIG.monsters[u.type].orphan);
+// +2 DEF while another living orphan of the same team stands next to it (at pos, default its own tile).
+export function squadDef(state, d, pos = d) {
+  if (!isOrphan(d)) return 0;
+  return state.units.some((o) => o !== d && o.alive && o.team === d.team && isOrphan(o) && chebyshev(o, pos) === 1) ? ORPHAN.squadDef : 0;
+}
+// Kira's Natural Leader: +10% damage for orphans within 2 tiles of her (not Kira herself).
+export function ledBy(state, a, pos = a) {
+  if (!isOrphan(a) || CONFIG.monsters[a.type].leader) return false;
+  return state.units.some((k) => k.alive && k.team === a.team && CONFIG.monsters[k.type].leader && chebyshev(k, pos) <= ORPHAN.leadReach);
+}
+// Bram's Hold the Line: an ally next to a planted Bram takes 30% less (Bram himself too: he's the wall).
+export function lineCut(state, d, pos = d) {
+  for (const b of state.units) {
+    if (!b.alive || b.team !== d.team || !(b.status && b.status.line)) continue;
+    if (b === d || chebyshev(b, pos) === 1) return 1 - CONFIG.monsters[b.type].ability.cut;
+  }
+  return 1;
 }
 function modCfg(u) {
   const base = CONFIG.monsters[u.type];
@@ -482,7 +511,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.jam; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -858,7 +887,7 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
-export const isRooted = (u) => !!(u.status && u.status.fortify);   // a charging Solarion may still move (double AP)
+export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
@@ -958,7 +987,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const pierce = (CONFIG.elements[aEl].pierce || []).includes(dEl) ? ELEMENT_PIERCE : 1;  // Wood vs Water
   const msk = !o.counter && !o.ability && !!(attacker.status && attacker.status.masterstroke);   // v2.39 Masterstroke
   const defCut = msk ? 0 : o.defPierce ? 1 - o.defPierce : 1;                             // Horus Strike
-  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - dc.def * fort * defenseMultiplier(defender.type, dT) * pierce * defCut * 0.42);
+  const sqd = squadDef(state, defender, dPos);                                              // v2.41 Cellar Squad
+  let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - (dc.def + sqd) * fort * defenseMultiplier(defender.type, dT) * pierce * defCut * 0.42);
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
   const mult = elementalMultiplier(attacker, defender);
   raw *= mult;
@@ -977,6 +1007,12 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
   if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
   if (!o.counter && attacker.status && attacker.status.bloodFrenzy) raw *= MONSTER_ULTS.shadowFiend.dmgMult;   // Blood Frenzy
+  const led = !o.counter && ledBy(state, attacker, aPos);
+  if (led) raw *= 1 + ORPHAN.leadDmg;                                                       // v2.41 Natural Leader
+  const close = !o.counter && !o.ability && ac.closeShot && chebyshev(aPos, dPos) <= 1;
+  if (close) raw *= ac.closeShot;                                                            // Ezra point-blank
+  const line = lineCut(state, defender, dPos);
+  raw *= line;                                                                               // Hold the Line
   if (state.zones) raw *= sanctuaryCut(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender);   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
@@ -990,7 +1026,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first,
+    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, led, close, line: line < 1, squad: sqd > 0,
     critChance: ac.crit
   };
 }
@@ -1135,6 +1171,7 @@ export function endTurn(state) {
     if (st.stun && st.stun === ending) delete st.stun;
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
+    if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
     if (st.calm && st.calm === ending) delete st.calm;
     if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
@@ -1199,7 +1236,7 @@ export function endTurn(state) {
   for (const u of livingUnits(state, opposing(next))) u.parryUsed = 0;
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
-    delete u.status.fortify; delete u.status.aegis;
+    delete u.status.fortify; delete u.status.aegis; delete u.status.line;
     if (u.status.charge && !u.frozen) {   // a frozen Solarion's Nova waits
       u.status.charge.turns--;
       if (u.status.charge.turns <= 0) { events.push(fireNova(state, u)); if (state.winner) { syncDeaths(state); return events; } }
@@ -1260,7 +1297,7 @@ export function hasUsefulAction(state, team = state.turn) {
 // One ability per unit per turn. Damage abilities never trigger counterattacks and never crit.
 
 export const abilityOf = (u) => cfgOf(u).ability || null;
-const turnStamp = (state) => state.turnNumber + ':' + state.turn;
+export const turnStamp = (state) => state.turnNumber + ':' + state.turn;
 const consumeAegis = (u) => { if (u.status && u.status.aegis) { delete u.status.aegis; return true; } return false; };
 const setStatus = (u, k, v) => { u.status = u.status || {}; u.status[k] = v; };
 // Contraband Stim costs 10% of the Thug's max HP (never his last point).
@@ -1288,6 +1325,8 @@ export function abilityBlocked(state, u) {
   if (u.frozen) return 'frozen';
   if (stunned(state, u)) return 'stunned';
   if (calmed(state, u)) return 'calm';
+  if (jammed(u)) return 'jammed';
+  if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.abilityUsed === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
@@ -1327,8 +1366,12 @@ export function abilityTargets(state, u) {
       if (lane.length < (ab.minTiles || 1)) continue;
       for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
     }
-  } else if (ab.id === 'stim') out.push({ x: u.x, z: u.z, unitId: u.id });
-  else if (ab.id === 'waypoint') {
+  } else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
+  else if (ab.id === 'formation') {
+    if (formationAllies(state, u).length) out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.id === 'jam') {
+    for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !jammed(f) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.id === 'waypoint') {
     for (const a of allies) if (canSwap(state, u, a, ab.range)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'offering') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
@@ -1363,13 +1406,18 @@ export function abilityDamage(state, attacker, defender, scale = 1) {
   return previewDamage(state, attacker, defender, { scale, ability: true, defPierce: ab && ab.pierce ? ab.pierce : 0 }).normal;
 }
 // v2.33 Waypoint (Compass Scout): swap with an ally in range. Both must be able to stand on the other's tile.
+// Formation Call: orphans within 2 of Kira who already used their skill this turn (and could use it again).
+export function formationAllies(state, k) {
+  const stamp = turnStamp(state);
+  return livingUnits(state, k.team).filter((a) => a !== k && isOrphan(a) && a.abilityUsed === stamp && chebyshev(a, k) <= abilityOf(k).range && !CONFIG.monsters[a.type].leader);
+}
 export function canSwap(state, u, a, range) {
   if (a === u || !a.alive || a.team !== u.team || isProp(a) || cfgOf(a).isSymbol || isGiant(a) || a.frozen || isRooted(a) || (a.status && a.status.charge)) return false;
   if (chebyshev(a, u) > range) return false;
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.jam)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -1502,10 +1550,20 @@ export function performAbility(state, u, x, z) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.jam; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+  } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
+  else if (ab.id === 'formation') {
+    ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; return a.id; });
+  } else if (ab.id === 'jam') {
+    const f = unitById(state, t.unitId);
+    setStatus(f, 'jam', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
+  } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
+    const f = unitById(state, t.unitId);
+    ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;
+    if (ab.id === 'hitRun' && u.alive) { u.free = { ...(u.free || {}), move: true }; ev.freeMove = true; }
   } else if (ab.id === 'horusStrike') {
     const f = unitById(state, t.unitId);
     ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;

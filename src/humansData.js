@@ -81,6 +81,40 @@ Object.assign(HUMAN_UNLOCK, {
   trayServant: { recruit: true, how: 'Defeat Ankhara, Warden of the Seal, in Explore Khemet to recruit her.' }
 });
 
+// v2.41 Orphan Man's cellar squad (Justin's notes + art): five orphans he trains as one tactical unit. Neutral
+// humans with `orphan: true`. Squad passives live in rules.js: Cellar Squad (+2 DEF next to another orphan) and
+// Kira's Natural Leader (+10% damage to orphans within 2 of her). Kira takes 2 team slots but stands on 1 tile.
+export const ORPHANS = {
+  kira: {
+    name: 'Kira', element: NEUTRAL, human: true, orphan: true, squadCost: 2, hp: 175, atk: 30, def: 24, move: 3, range: 2, crit: 0.1, model: 'kira',
+    role: 'Squad leader', leader: true,
+    trait: 'Human (Neutral). The squad’s leader, 16. Smarter than Orphan Man in many things and an expert in every squad skill. Takes 2 team slots. Natural Leader: orphans within 2 tiles deal +10% damage. Her own Quota power is still sealed.',
+    ability: { id: 'formation', name: 'Formation Call', kind: 'self', cost: 1, range: 2, desc: 'Every orphan within 2 tiles who already used their skill this turn can use it again.' }
+  },
+  talia: {
+    name: 'Talia', element: NEUTRAL, human: true, orphan: true, movement: 'stride', hp: 80, atk: 23, def: 10, move: 4, range: 1, crit: 0.12, model: 'talia',
+    role: 'Scout', trait: 'Human (Neutral). The scout, 14. Fast and fragile, twin knives, strides 2 tiles at a time.',
+    ability: { id: 'hitRun', name: 'Hit & Run', kind: 'enemy', cost: 3, range: 1, mult: 1.0, desc: 'Slashes an adjacent enemy (no counter, no Pile-On), then her next move this turn is free.' }
+  },
+  bram: {
+    name: 'Bram', element: NEUTRAL, human: true, orphan: true, hp: 142, atk: 21, def: 25, move: 2, range: 1, crit: 0.04, model: 'bram',
+    role: 'Vanguard', trait: 'Human (Neutral). The vanguard, 16. Armoured tank who lifts rubble other people climb over. Slow.',
+    ability: { id: 'holdLine', name: 'Hold the Line', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
+  },
+  ezra: {
+    name: 'Ezra', element: NEUTRAL, human: true, orphan: true, hp: 60, atk: 21, def: 7, move: 2, range: 4, crit: 0.1, model: 'ezra', closeShot: 0.6,
+    role: 'Marksman', trait: 'Human (Neutral). The marksman, 15. Shoots from 4 tiles; up close his shots deal only 60%.',
+    ability: { id: 'longShot', name: 'Long Shot', kind: 'enemy', cost: 3, range: 6, mult: 1.2, desc: 'A 1.2x shot on an enemy in sight up to 6 tiles away. Can\'t be used with an enemy next to him.' }
+  },
+  jude: {
+    name: 'Jude', element: NEUTRAL, human: true, orphan: true, hp: 80, atk: 19, def: 12, move: 3, range: 2, crit: 0.05, model: 'jude',
+    role: 'Tech', trait: 'Human (Neutral). The tech, 14. Builds gadgets from scrap and can jam a Quota watch.',
+    ability: { id: 'jam', name: 'Watch Jammer', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Jams an enemy within 3 tiles (no line of sight needed): no skills and 1 less move until the end of its next turn. Not the Commander.' }
+  }
+};
+export const ORPHAN_IDS = Object.keys(ORPHANS);
+for (const id of ORPHAN_IDS) HUMAN_UNLOCK[id] = { stage: 5, how: 'Clear all 5 Coliseum Ladder stages (when Orphan Man joins you) to unlock the cellar squad.' };
+
 /* ------------------------------ 3D pieces ------------------------------ */
 // Chibi capsule people on the usual team base. +z is the front. Shared geometries/materials per THREE instance.
 const caches = new WeakMap();
@@ -265,6 +299,86 @@ export function buildHumanMesh(THREE, id, team = 'player') {
       add(K.cyl(), gold, [0.08, 0.04, 0.04], [0.03, 0.06, 0.03], [0, 0, 0], tray);                      // cup
       add(K.box(), K.mat(0xf2ead6, 0.9, 0), [0.07, 0.02, -0.08], [0.1, 0.03, 0.05]);                    // scroll
       add(K.box(), steel, [-0.26, 0.45, 0.1], [0.025, 0.18, 0.02], [0, 0, -0.4]);                       // hidden dagger
+      break;
+    }
+    // v2.41 Orphan Man's cellar squad, from Justin's art.
+    case 'kira': {   // black hair, dark tank top, crimson wrap, goggles round the neck, glowing tablet
+      const top = K.mat(0x26282c, 0.7, 0.05), dk = K.mat(0x7a4a32, 0.75, 0), black = K.mat(0x121316, 0.8, 0);
+      const skinD = K.mat(0x9a6a4a, 0.75, 0);
+      for (const sd of [-1, 1]) { add(K.cyl(), K.mat(0x3a3d34, 0.8, 0), [sd * 0.1, 0.32, 0], [0.08, 0.26, 0.08]); add(K.box(), boot, [sd * 0.1, 0.2, 0.03], [0.12, 0.09, 0.19]); }
+      add(K.taper(), top, [0, 0.66, 0], [0.22, 0.42, 0.18]);
+      for (const sd of [-1, 1]) add(K.cyl(), skinD, [sd * 0.26, 0.7, 0], [0.06, 0.3, 0.06], [0, 0, sd * 0.12]);
+      add(K.sphere(), skinD, [0, 1.06, 0.01], [0.15, 0.16, 0.15]); eyes();
+      add(K.sphere(), black, [0, 1.13, -0.02], [0.17, 0.12, 0.17]);                                       // short black hair
+      for (const sd of [-1, 1]) add(K.box(), black, [sd * 0.13, 1.03, 0.02], [0.05, 0.16, 0.13]);
+      add(K.box(), K.mat(0xa82a2a, 0.7, 0), [0, 0.5, 0.0], [0.42, 0.07, 0.36]);                          // crimson wrap
+      add(K.box(), leather, [0, 0.46, 0.15], [0.3, 0.05, 0.05]);
+      add(K.torus(), K.mat(0x3a4048, 0.4, 0.5), [0, 0.92, 0.06], [0.1, 0.1, 0.1], [Math.PI / 2.4, 0, 0]);   // goggles
+      for (const sd of [-1, 1]) { const g = add(K.cyl(), cyan, [sd * 0.06, 0.92, 0.15], [0.035, 0.02, 0.035], [Math.PI / 2, 0, 0]); if (sd > 0) anim.push({ o: g, kind: 'glow' }); }
+      const tab = new THREE.Group(); tab.position.set(0.3, 0.72, 0.16); tab.rotation.set(-0.3, -0.4, 0.2); body.add(tab);
+      add(K.box(), K.mat(0x1a2026, 0.4, 0.5), [0, 0, 0], [0.2, 0.26, 0.02], [0, 0, 0], tab);
+      const scr = add(K.box(), cyan, [0, 0, 0.012], [0.17, 0.22, 0.01], [0, 0, 0], tab); anim.push({ o: scr, kind: 'glow' });
+      add(K.box(), dk, [-0.24, 0.5, 0.1], [0.08, 0.12, 0.06]);                                            // hip pouch
+      break;
+    }
+    case 'talia': {  // brown ponytail, cream top, red torn cape, cargo pants, twin knives
+      const cream = K.mat(0xd8cab0, 0.8, 0), cargo = K.mat(0x4a4a3a, 0.8, 0), red = K.mat(0x7a1e22, 0.8, 0), brown = K.mat(0x5a3a22, 0.8, 0);
+      figure(cream, cargo, { coatLen: 0.4 });
+      add(K.cone(), red, [0, 0.66, -0.1], [0.32, 0.56, 0.2]);                                            // cape
+      add(K.sphere(), red, [0, 0.9, 0.02], [0.22, 0.07, 0.19]);                                          // scarf
+      add(K.sphere(), brown, [0, 1.13, -0.02], [0.16, 0.11, 0.16]);
+      add(K.cone(), brown, [0, 1.12, -0.2], [0.06, 0.28, 0.06], [-1.1, 0, 0]);                          // ponytail
+      eyes();
+      for (const sd of [-1, 1]) {
+        const kn = new THREE.Group(); kn.position.set(sd * 0.32, 0.5, 0.12); kn.rotation.set(0.4, 0, sd * -0.6); body.add(kn);
+        add(K.cyl(), leather, [0, 0.06, 0], [0.02, 0.08, 0.02], [0, 0, 0], kn);
+        add(K.box(), steel, [0, -0.1, 0], [0.04, 0.22, 0.012], [0, 0, 0], kn);
+      }
+      break;
+    }
+    case 'bram': {   // dark skin, short hair, sleeveless armour vest, cargo pants, big arms
+      const vest = K.mat(0x3a3e44, 0.5, 0.45), cargo = K.mat(0x3a3e30, 0.8, 0), skinD = K.mat(0x5a3a26, 0.75, 0);
+      for (const sd of [-1, 1]) { add(K.cyl(), cargo, [sd * 0.12, 0.32, 0], [0.095, 0.26, 0.095]); add(K.box(), boot, [sd * 0.12, 0.2, 0.03], [0.14, 0.1, 0.21]); }
+      add(K.taper(), vest, [0, 0.68, 0], [0.3, 0.46, 0.24]);
+      add(K.box(), K.mat(0x4a5058, 0.45, 0.5), [0, 0.74, 0.16], [0.36, 0.3, 0.08]);                    // chest plate
+      for (const sd of [-1, 1]) {
+        add(K.sphere(), vest, [sd * 0.3, 0.9, 0], [0.12, 0.08, 0.12]);
+        add(K.cyl(), skinD, [sd * 0.36, 0.66, 0], [0.09, 0.34, 0.09], [0, 0, sd * 0.14]);                // big arms
+        add(K.sphere(), K.mat(0x26282a, 0.7, 0.1), [sd * 0.4, 0.48, 0.02], [0.08, 0.08, 0.08]);           // gloves
+      }
+      add(K.box(), leather, [0, 0.48, 0.1], [0.5, 0.06, 0.3]);
+      add(K.sphere(), skinD, [0, 1.1, 0.01], [0.15, 0.16, 0.15]); eyes();
+      add(K.sphere(), K.mat(0x141210, 0.9, 0), [0, 1.18, -0.01], [0.155, 0.07, 0.155]);                // short hair
+      break;
+    }
+    case 'ezra': {   // black hoodie, black hair, backpack, scoped rifle, blue earpiece
+      const hood = K.mat(0x1e2024, 0.85, 0.02), black = K.mat(0x121316, 0.8, 0);
+      figure(hood, K.mat(0x1a1c20, 0.8, 0), { coatLen: 0.46 });
+      add(K.sphere(), hood, [0, 0.93, -0.12], [0.2, 0.1, 0.12]);                                          // hood down
+      add(K.sphere(), black, [0, 1.13, 0.0], [0.17, 0.11, 0.17]);
+      add(K.box(), black, [0.03, 1.1, 0.13], [0.16, 0.05, 0.04], [0, 0, -0.3]);                          // fringe
+      eyes();
+      add(K.sphere(), K.mat(0x4aa8ff, 0.3, 0.2, 0x2a7aff, 1.2), [0.15, 1.06, 0.02], [0.025, 0.035, 0.025]);   // earpiece
+      add(K.box(), K.mat(0x5a4a32, 0.8, 0), [0, 0.7, -0.18], [0.28, 0.32, 0.12]);                       // backpack
+      const rifle = new THREE.Group(); rifle.position.set(0.12, 0.66, 0.2); rifle.rotation.set(0, -0.9, 0.3); body.add(rifle);
+      add(K.box(), K.mat(0x2a2c30, 0.4, 0.7), [0, 0, 0.1], [0.06, 0.08, 0.66], [0, 0, 0], rifle);
+      add(K.cyl(), K.mat(0x2a2c30, 0.4, 0.7), [0, 0.08, 0.06], [0.03, 0.2, 0.03], [Math.PI / 2, 0, 0], rifle);   // scope
+      const lens = add(K.cyl(), K.mat(0x9fd8ff, 0.1, 0.2, 0x3fa8ff, 1.5), [0, 0.08, 0.17], [0.03, 0.01, 0.03], [Math.PI / 2, 0, 0], rifle);
+      anim.push({ o: lens, kind: 'glow' });
+      break;
+    }
+    case 'jude': {   // red curly hair, cream shirt, brown overalls with tools, glowing jar capacitor
+      const shirt = K.mat(0xe2d6bc, 0.85, 0), over = K.mat(0x6a4a2c, 0.8, 0), redH = K.mat(0xc2502a, 0.8, 0);
+      figure(shirt, over, { coatLen: 0.4 });
+      add(K.box(), over, [0, 0.62, 0.14], [0.26, 0.28, 0.05]);                                           // bib
+      for (const sd of [-1, 1]) add(K.box(), over, [sd * 0.1, 0.82, 0.12], [0.04, 0.18, 0.03]);           // straps
+      add(K.box(), steel, [-0.08, 0.55, 0.18], [0.03, 0.12, 0.02], [0, 0, 0.3]);                          // wrench in pocket
+      for (const [x, y, z] of [[0, 1.15, 0], [-0.1, 1.12, 0.04], [0.1, 1.12, 0.04], [0, 1.1, -0.1], [-0.12, 1.05, -0.06], [0.12, 1.05, -0.06]]) add(K.sphere(), redH, [x, y, z], [0.09, 0.08, 0.09]);   // curls
+      eyes();
+      const jar = new THREE.Group(); jar.position.set(0.32, 0.66, 0.16); body.add(jar);
+      const glow = add(K.cyl(), K.mat(0x8affe0, 0.1, 0.1, 0x2fe0c0, 1.5), [0, 0, 0], [0.07, 0.16, 0.07], [0, 0, 0], jar);
+      add(K.cyl(), steel, [0, 0.1, 0], [0.075, 0.03, 0.075], [0, 0, 0], jar);
+      anim.push({ o: glow, kind: 'glow' });
       break;
     }
     case 'barricade': {    // scrap wall: planks, sheet metal, a tyre, a team-coloured hazard strip
