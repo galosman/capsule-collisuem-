@@ -86,7 +86,7 @@ ok(await ev(() => window.__capsule.state.ult.player.used), 'Rewrite used');
 // v2.39 Seraphina: Masterstroke picks one of our monsters on the board.
 await ev(() => window.__capsule.profile.setCommander('seraphina'));
 await start('http://game.test/index.html?dev');
-await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(1200); // bird's-eye camera glide
 const kn = await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return { x: u.x, z: u.z }; });
 const kp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.4), [kn.x, kn.z]);
 await page.touchscreen.tap(kp.x, kp.y); await page.waitForTimeout(300);

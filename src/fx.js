@@ -27,6 +27,7 @@ export class Fx {
     scene.add(this.group);
     this.items = [];
     this.shake = 0;
+    this.ink = false;   // v2.39 ink art style: effects drawn as ink washes (normal blending) instead of additive light
     this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
@@ -42,7 +43,8 @@ export class Fx {
       v[i * 3] = Math.cos(a) * Math.cos(e) * s; v[i * 3 + 1] = Math.sin(e) * s + speed * 0.5; v[i * 3 + 2] = Math.sin(a) * Math.cos(e) * s;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const m = new THREE.PointsMaterial({ map: softTexture(), color, size, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ink = this.ink, col = ink ? new THREE.Color(color).lerp(INK_C, 0.3) : color;
+    const m = new THREE.PointsMaterial({ map: ink ? inkDotTexture() : softTexture(), color: col, size: ink ? size * 1.1 : size, transparent: true, opacity: 1, blending: ink ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, toneMapped: !ink });
     const pts = new THREE.Points(geo, m); pts.frustumCulled = false; this.group.add(pts);
     let age = 0;
     this.add({
@@ -58,8 +60,9 @@ export class Fx {
   }
 
   ring(pos, color, { max = 1.9, life = 0.5, y = 0.06 } = {}) {
-    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), m);
+    const ink = this.ink;
+    const m = new THREE.MeshBasicMaterial({ color: ink ? new THREE.Color(color).lerp(INK_C, 0.35) : color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: ink ? THREE.NormalBlending : THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(ink ? 0.88 : 0.82, 1, 40), m);
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(pos.x, pos.y + y, pos.z); this.group.add(mesh);
     let age = 0;
     this.add({
@@ -81,9 +84,16 @@ export class Fx {
   text(str, pos, { color = '#ffffff', size = 1.0, life = 1.05, rise = 0.9 } = {}) {
     const c = document.createElement('canvas'); c.width = 384; c.height = 96;
     const g = c.getContext('2d');
+    if (this.ink) {   // bold numerals in a wet black brush outline with a paper halo
+      g.font = '900 56px "Arial Black","Helvetica Neue",Impact,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(243,234,216,.9)'; g.lineWidth = 20; g.strokeText(str, 192, 50);
+      g.strokeStyle = '#15120e'; g.lineWidth = 12; g.strokeText(str, 192, 50); g.lineWidth = 9; g.strokeText(str, 193.5, 51.5);
+      g.fillStyle = color; g.fillText(str, 192, 50);
+    } else {
     g.font = '800 54px system-ui,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.strokeStyle = '#0b1220'; g.lineWidth = 11; g.strokeText(str, 192, 50);
     g.fillStyle = color; g.fillText(str, 192, 50);
+    }
     const tex = new THREE.CanvasTexture(c);
     const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const sp = new THREE.Sprite(m); sp.scale.set(1.9 * size, 0.475 * size, 1); sp.position.copy(pos); sp.position.y += 1.9; sp.renderOrder = 20; this.group.add(sp);
@@ -119,7 +129,8 @@ export class Fx {
 
   // Melee slash: a bright crescent swipe (camera-facing, so it reads in every camera mode).
   slash(pos, color, { size = 1.7, life = 0.24, angle = null } = {}) {
-    const m = new THREE.SpriteMaterial({ map: slashTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+    const m = this.ink ? new THREE.SpriteMaterial({ map: inkSlashTexture(), color, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })
+      : new THREE.SpriteMaterial({ map: slashTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
     m.rotation = angle === null ? (Math.random() < 0.5 ? -0.7 : 2.4) + (Math.random() - 0.5) * 0.5 : angle;
     const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.renderOrder = 10; this.group.add(sp);
     const r0 = m.rotation; let age = 0;
@@ -131,7 +142,7 @@ export class Fx {
 
   // Short-lived afterimage dot (lunge trails). Shares the soft texture, one sprite each.
   streak(pos, color, { size = 0.5, life = 0.22 } = {}) {
-    const m = new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    const m = new THREE.SpriteMaterial({ map: this.ink ? inkDotTexture() : softTexture(), color: this.ink ? new THREE.Color(color).lerp(INK_C, 0.4) : color, transparent: true, opacity: 0.8, blending: this.ink ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false });
     const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.scale.setScalar(size); this.group.add(sp);
     let age = 0;
     this.add({
@@ -166,4 +177,30 @@ function slashTexture() {
   }
   slashTex = new THREE.CanvasTexture(c);
   return slashTex;
+}
+
+// v2.39 ink art style textures.
+const INK_C = new THREE.Color(0x1b1814);
+let inkDot = null;
+function inkDotTexture() {   // a wet ink droplet with a darker rim (splatter particles)
+  if (inkDot) return inkDot;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(30, 32, 0, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(0.7, 'rgba(255,255,255,.95)'); gr.addColorStop(0.86, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(32, 32, 28, 25, 0.4, 0, 7); g.fill();
+  inkDot = new THREE.CanvasTexture(c); return inkDot;
+}
+let inkSlash = null;
+function inkSlashTexture() {   // calligraphic brush crescent: black ink stroke with a pale core the material colour tints
+  if (inkSlash) return inkSlash;
+  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
+  g.translate(80, 80); g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {   // the stroke: many thin arcs, thick in the middle of the swing, dry-brush gaps at the tail
+    const t = i / 25, r = 50 - t * 12, w = 3 + Math.sin(t * Math.PI) * 4;
+    g.strokeStyle = 'rgba(18,15,12,' + (0.55 + 0.45 * Math.sin(t * Math.PI)) + ')'; g.lineWidth = w;
+    g.beginPath(); g.arc(-t * 9, t * 8, r, -2.4 + t * 0.25, 0.7 - (i % 5 === 0 ? 0.4 : 0)); g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.beginPath(); g.arc(-5, 4, 44, -2.1, 0.45); g.stroke();
+  for (let i = 0; i < 9; i++) { const a = -2.2 + i * 0.33; g.fillStyle = 'rgba(18,15,12,.8)'; g.beginPath(); g.arc(Math.cos(a) * 62, Math.sin(a) * 62, 1.5 + (i % 3), 0, 7); g.fill(); }
+  inkSlash = new THREE.CanvasTexture(c); return inkSlash;
 }

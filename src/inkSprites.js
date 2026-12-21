@@ -1,0 +1,310 @@
+// Capsule Coliseum v2.39 — Sumi-e / ink-wash HD-2D unit billboards.
+//
+// Every unit is a UnitBillboard: a vertical camera-facing sprite plane (turns only around Y, so it never tilts in the
+// tactical or shoulder camera), standing on an emissive 3D team ring (indigo = yours, vermilion = enemy), with a soft
+// ink contact shadow under it. main.js turns the plane to the camera each frame (`faceCamera`) and flips it left/right
+// from the unit's facing, and drives the three animation states (idle breathing, attack lunge + smear, hit flash).
+//
+// ART: hand-inked sprites go in assets/sprites/<id>/ (id = monster type, commander id or rival id) as
+//   idle.png + attack.png + hit.png   (list the id in SPRITE_ART below as { frames: true }; add back.png + back: true
+//   for a back view, used when a shoulder camera looks at the piece from behind)
+//   or sheet.png with 3 equal columns idle | attack | hit   ({ sheet: true })
+// Draw the unit facing RIGHT, feet on the bottom edge, transparent background. Optional { h: 1.6 } = height in tiles
+// (default: the height of the procedural sprite). Until a file is listed here, the procedural fallback is used: the
+// unit's 3D model is rendered once into a small render target and traced into an ink drawing (brush outline, ink-wash
+// tones, inner ink lines, paper grain). No image downloads, so nothing can 404.
+import * as THREE from '../vendor/three.module.min.js';
+import { INK } from './artStyle.js';
+
+export const SPRITE_ART = {
+  // flameDragon: { sheet: true },
+  // ironKnight: { frames: true, h: 1.5 },
+};
+
+let R = null, make3D = null, rivalCanvas = null;
+export function initInkSprites({ renderer, createModel3D, rivalFullCanvas }) { R = renderer; make3D = createModel3D; rivalCanvas = rivalFullCanvas; }
+
+const PPU = 170;
+export const BASE_TOP = 0.1;           // the sprite's feet stand on the pedestal top
+export const SPRITE_SCALE = 1.32;      // sprites read a little larger than the old 3D models                         // sprite pixels per world unit (a tile is 1.35 units)
+const VIEW = -0.62, ELEV = 0.2;          // the 3/4 view the procedural sprite is drawn from (unit faces screen-right)
+const cache = new Map();
+
+/* ------------------------------ procedural ink drawing ------------------------------ */
+function inkFilter(img, w, h, { tones = true, seed = 1 } = {}) {
+  const d = img.data, N = w * h, A = new Uint8Array(N), L = new Float32Array(N);
+  const pr = 241 / 255, pg = 232 / 255, pb = 214 / 255;   // paper
+  for (let i = 0; i < N; i++) {
+    const a = d[i * 4 + 3]; A[i] = a >= 110 ? 1 : 0;
+    L[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+  }
+  // inner ink lines: Sobel on luminance inside the silhouette
+  const line = new Float32Array(N);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; if (!A[i]) continue;
+    const gx = -L[i - w - 1] - 2 * L[i - 1] - L[i + w - 1] + L[i - w + 1] + 2 * L[i + 1] + L[i + w + 1];
+    const gy = -L[i - w - 1] - 2 * L[i - w] - L[i - w + 1] + L[i + w - 1] + 2 * L[i + w] + L[i + w + 1];
+    const m = Math.sqrt(gx * gx + gy * gy); line[i] = m > 0.42 ? Math.min(1, (m - 0.42) * 2.4) * 0.8 : 0;
+  }
+  // distance (chamfer 1 / 1.4) from each outside pixel to the silhouette, for the brush outline
+  const D = new Float32Array(N);
+  for (let i = 0; i < N; i++) D[i] = A[i] ? 0 : 99;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!D[i]) continue; let v = D[i];
+    if (x > 0) v = Math.min(v, D[i - 1] + 1); if (y > 0) { v = Math.min(v, D[i - w] + 1); if (x > 0) v = Math.min(v, D[i - w - 1] + 1.414); if (x < w - 1) v = Math.min(v, D[i - w + 1] + 1.414); }
+    D[i] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x; if (!D[i]) continue; let v = D[i];
+    if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + 1.414); if (x > 0) v = Math.min(v, D[i + w - 1] + 1.414); }
+    D[i] = v;
+  }
+  let s = seed * 9301 + 49297; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const ir = 27 / 255, ig = 24 / 255, ib = 20 / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 4;
+    // brush pressure: the outline swells and thins along the contour
+    const r = 1.7 + 1.5 * (0.5 + 0.5 * Math.sin(x * 0.09 + y * 0.045 + Math.sin(y * 0.06 + seed) * 2.2));
+    if (!A[i]) {
+      const a = Math.max(0, Math.min(1, r - D[i] + 0.5));
+      d[o] = 27; d[o + 1] = 24; d[o + 2] = 20; d[o + 3] = Math.round(a * 255); continue;
+    }
+    let cr = d[o] / 255, cg = d[o + 1] / 255, cb = d[o + 2] / 255;
+    const edge = (x > 0 && !A[i - 1]) || (x < w - 1 && !A[i + 1]) || (y > 0 && !A[i - w]) || (y < h - 1 && !A[i + w]);
+    if (tones) {
+      const l = L[i];
+      // ink-wash: softer saturation, tones gathered into a few washes, a little paper showing through
+      cr = l + (cr - l) * 0.8; cg = l + (cg - l) * 0.8; cb = l + (cb - l) * 0.8;
+      const q = l < 0.16 ? 0.2 : l < 0.36 ? 0.42 : l < 0.6 ? 0.7 : 0.95, t = (l * 0.4 + q * 0.6) / Math.max(0.05, l);
+      cr = Math.min(1, cr * t); cg = Math.min(1, cg * t); cb = Math.min(1, cb * t);
+      cr += (pr - cr) * 0.1; cg += (pg - cg) * 0.1; cb += (pb - cb) * 0.1;
+      if (l < 0.14) { cr += (ir - cr) * 0.55; cg += (ig - cg) * 0.55; cb += (ib - cb) * 0.55; }
+    }
+    const k = edge ? 1 : line[i];
+    cr += (ir - cr) * k; cg += (ig - cg) * k; cb += (ib - cb) * k;
+    const gr = 0.95 + rnd() * 0.06;
+    d[o] = Math.min(255, cr * gr * 255); d[o + 1] = Math.min(255, cg * gr * 255); d[o + 2] = Math.min(255, cb * gr * 255); d[o + 3] = 255;
+  }
+  return img;
+}
+
+// Renders the unit's 3D model once from the sprite view and traces it in ink. Returns { canvas, w, h, y0 } where
+// w/h are world sizes and y0 is where the plane's bottom edge sits (slightly below the feet).
+function procedural(type, team, cmd, rival, back = false) {
+  let src = null;
+  try { src = rival && rivalCanvas && !back ? rivalCanvas(rival, 6) : null; } catch (e) { src = null; }
+  if (src) {   // ladder rivals already have hand-pixelled full-body art: outline it in ink, keep the pixels (photo bosses use their 3D model)
+    const pad = 8, c = document.createElement('canvas');
+    c.width = src.width + pad * 2; c.height = src.height + pad;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, pad, 0);
+    const img = g.getImageData(0, 0, c.width, c.height); g.putImageData(inkFilter(img, c.width, c.height, { tones: false, seed: 7 }), 0, 0);
+    const hh = 1.75; return { canvas: c, h: hh, w: hh * c.width / c.height, y0: 0.08, pixel: true };
+  }
+  const model = make3D(type, team, cmd, rival), u = model.userData;
+  for (const k of ['base', 'rim', 'hit', 'aura', 'flash']) if (u[k]) u[k].visible = false;
+  if (u.cmdAnim) u.cmdAnim(0.6, 0);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xfff6ea, 0x8a8070, 2.3));
+  const dl = new THREE.DirectionalLight(0xfff0dc, 2.6); dl.position.set(-3, 5, 4); sc.add(dl);
+  sc.add(model); model.updateMatrixWorld(true);
+  // the dark capsule sphere the old 3D pieces sat in: the team ring replaces it on a sprite
+  const tb = new THREE.Box3();
+  u.body.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.color || o.geometry.type !== 'SphereGeometry') return;
+    o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const c = o.material.color, lum = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+    if (lum < 0.12 && tb.max.y < 0.52 && Math.abs((tb.min.x + tb.max.x) / 2) < 0.08 && Math.abs((tb.min.z + tb.max.z) / 2) < 0.08) o.visible = false;
+  });
+  const box = new THREE.Box3();
+  u.body.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.4, 0, -0.4), new THREE.Vector3(0.4, 1.2, 0.4));
+  const az = back ? Math.PI - VIEW : VIEW, ctr = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(az), Math.sin(ELEV), Math.cos(az)).normalize();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
+  cam.position.copy(ctr).addScaledVector(dir, 12); cam.lookAt(ctr); cam.updateMatrixWorld(true);
+  const inv = cam.matrixWorldInverse, p = new THREE.Vector3();
+  let x0 = 1e9, x1 = -1e9, yb = 1e9, yt = -1e9;
+  for (let i = 0; i < 8; i++) {
+    p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(inv);
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); yb = Math.min(yb, p.y); yt = Math.max(yt, p.y);
+  }
+  const foot = p.set(ctr.x, 0, ctr.z).applyMatrix4(inv).y, m = 0.07;
+  x0 -= m; x1 += m; yt += m; yb = Math.min(yb, foot) - m * 0.6;
+  Object.assign(cam, { left: x0, right: x1, top: yt, bottom: yb }); cam.updateProjectionMatrix();
+  const W = Math.max(16, Math.round((x1 - x0) * PPU)), H = Math.max(16, Math.round((yt - yb) * PPU)), W2 = W * 2, H2 = H * 2;
+  const rt = new THREE.WebGLRenderTarget(W2, H2); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const prevClear = R.getClearAlpha(), prevCol = R.getClearColor(new THREE.Color()), prevShadow = R.shadowMap.enabled, prevTM = R.toneMapping, prevRT = R.getRenderTarget();
+  R.shadowMap.enabled = false; R.toneMapping = THREE.NoToneMapping;
+  R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(sc, cam);
+  const px = new Uint8Array(W2 * H2 * 4); R.readRenderTargetPixels(rt, 0, 0, W2, H2, px);
+  R.setRenderTarget(prevRT); R.shadowMap.enabled = prevShadow; R.toneMapping = prevTM; R.setClearColor(prevCol, prevClear);
+  rt.dispose();
+  sc.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+  const big = document.createElement('canvas'); big.width = W2; big.height = H2;
+  const bg = big.getContext('2d'), im = bg.createImageData(W2, H2);
+  for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4);
+  bg.putImageData(im, 0, 0);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, W, H);
+  g.putImageData(inkFilter(g.getImageData(0, 0, W, H), W, H, { seed: type.length * 13 + (team === 'enemy' ? 5 : 0) }), 0, 0);
+  // the plane is vertical, the view looks down a little: stretch back to the true height
+  const k = SPRITE_SCALE / Math.cos(ELEV);
+  return { canvas: c, w: (x1 - x0) * SPRITE_SCALE, h: (yt - yb) * k, y0: (yb - foot) * k };
+}
+
+function texOf(canvas, pixel) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace; t.userData.shared = true;
+  if (pixel) { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
+  else t.anisotropy = 2;
+  return t;
+}
+
+// One entry per sprite id + team: { w, h, y0, frames: {idle, attack, hit} (textures), canvas, ready: Promise|null }
+export function inkSprite(type, team = 'player', cmd = null, rival = null) {
+  const id = rival || cmd || type, key = id + '|' + team;
+  if (cache.has(key)) return cache.get(key);
+  let e;
+  try {
+    const p = procedural(type, team, cmd, rival), t = texOf(p.canvas, p.pixel);
+    e = { w: p.w, h: p.h, y0: p.y0, canvas: p.canvas, frames: { idle: t, attack: t, hit: t }, listeners: [], src: [type, team, cmd, rival], pixel: !!p.pixel };
+  } catch (err) {
+    const c = document.createElement('canvas'); c.width = c.height = 4;
+    const t = texOf(c); e = { w: 1, h: 1.2, y0: 0, canvas: c, frames: { idle: t, attack: t, hit: t }, listeners: [] };
+  }
+  cache.set(key, e);
+  const art = SPRITE_ART[id];
+  if (art) loadArt(id, art, e);
+  return e;
+}
+
+// The back view (shoulder cameras look at a piece from behind): drawn lazily the first time it is needed.
+export function backOf(e) {
+  if (e.back !== undefined) return e.back;
+  e.back = null;
+  if (e.pixel || !e.src) return null;
+  try { const p = procedural(...e.src, true); e.back = { w: p.w, h: p.h, y0: p.y0, tex: texOf(p.canvas) }; } catch (err) { e.back = null; }
+  return e.back;
+}
+
+function loadImg(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
+function loadArt(id, art, e) {
+  const dir = 'assets/sprites/' + id + '/';
+  const done = (imgs) => {
+    const h = art.h || e.h, first = imgs[0], w = h * first.width / first.height;
+    e.w = w; e.h = h; e.y0 = 0; e.back = imgs[3] ? { w: h * imgs[3].width / imgs[3].height, h, y0: 0, tex: texOf(imgs[3], art.pixel) } : null;
+    const fr = {};
+    ['idle', 'attack', 'hit'].forEach((k, i) => { fr[k] = texOf(imgs[i] || first, art.pixel); });
+    e.frames = fr; e.canvas = imgs[0];
+    for (const f of e.listeners) f(e);
+  };
+  if (art.sheet) {
+    loadImg(dir + 'sheet.png').then((im) => {
+      const cw = Math.floor(im.width / 3), out = [];
+      for (let i = 0; i < 3; i++) { const c = document.createElement('canvas'); c.width = cw; c.height = im.height; c.getContext('2d').drawImage(im, i * cw, 0, cw, im.height, 0, 0, cw, im.height); out.push(c); }
+      done(out);
+    }).catch(() => {});
+  } else Promise.all(['idle', 'attack', 'hit', 'back'].map((k) => (k === 'back' && !art.back ? Promise.resolve(null) : loadImg(dir + k + '.png').catch(() => null)))).then((imgs) => { if (imgs[0]) done(imgs); });
+}
+
+// A square portrait of the ink sprite (menus, TEAM strip, cut-ins), as a data URL.
+export function inkThumb(type, team, N, cmd = null) {
+  const e = inkSprite(type, team, cmd), src = e.canvas, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
+  g.imageSmoothingQuality = 'high'; g.drawImage(src, (N - w) / 2, N - h - N * 0.02, w, h);
+  return c.toDataURL('image/png');
+}
+
+/* ------------------------------ billboard + base ------------------------------ */
+const geoCache = new Map();
+function planeGeo(e) {
+  const k = e.w.toFixed(3) + '|' + e.h.toFixed(3) + '|' + e.y0.toFixed(3);
+  if (!geoCache.has(k)) { const g = new THREE.PlaneGeometry(e.w, e.h); g.translate(0, e.h / 2 + e.y0, 0); g.userData.shared = true; geoCache.set(k, g); }
+  return geoCache.get(k);
+}
+// Unlit sprite material with a white hit-flash uniform (shares one shader program across every unit).
+export function spriteMaterial(tex) {
+  const m = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
+  m.userData.flash = { value: 0 };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uFlash = m.userData.flash;
+    s.fragmentShader = 'uniform float uFlash;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);');
+  };
+  m.customProgramCacheKey = () => 'inkSpriteFlash';
+  return m;
+}
+
+let shadowTex = null;
+function inkShadowTexture() {
+  if (shadowTex) return shadowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  // a soft ink blot with a few irregular lobes (wash, not a perfect disc)
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9, r = 34 + (i % 3) * 6, x = 64 + Math.cos(a) * 7, y = 64 + Math.sin(a) * 5;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(20,16,12,.32)'); gr.addColorStop(0.6, 'rgba(20,16,12,.16)'); gr.addColorStop(1, 'rgba(20,16,12,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+  shadowTex = new THREE.CanvasTexture(c); shadowTex.userData.shared = true; return shadowTex;
+}
+const SH = { geo: null, mat: null, disc: null, discMat: null, ring: null, halo: null };
+function sharedBase() {
+  if (SH.geo) return SH;
+  SH.geo = new THREE.PlaneGeometry(1, 1); SH.geo.rotateX(-Math.PI / 2); SH.geo.userData.shared = true;
+  SH.mat = new THREE.MeshBasicMaterial({ map: inkShadowTexture(), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.9 }); SH.mat.userData.shared = true;
+  SH.disc = new THREE.CylinderGeometry(0.4, 0.45, 0.07, 40); SH.disc.userData.shared = true;
+  SH.discMat = new THREE.MeshStandardMaterial({ color: 0x5a5248, roughness: 0.7, metalness: 0.1 }); SH.discMat.userData.shared = true;
+  SH.ring = new THREE.TorusGeometry(0.42, 0.034, 8, 48); SH.ring.userData.shared = true;
+  SH.halo = new THREE.RingGeometry(0.45, 0.66, 48); SH.halo.rotateX(-Math.PI / 2); SH.halo.userData.shared = true;
+  return SH;
+}
+const ringMats = {};
+function ringMat(team, kind) {
+  const k = team + kind;
+  if (!ringMats[k]) {
+    const col = team === 'player' ? INK.ally : INK.enemy;
+    ringMats[k] = kind === 'ring' ? new THREE.MeshBasicMaterial({ color: col, toneMapped: false })
+      : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false });
+    ringMats[k].userData.shared = true;
+  }
+  return ringMats[k];
+}
+// Emissive team ring on a dark lacquer pedestal; fp = footprint {cols, rows} for 2-tile units (an oval base).
+export function buildTeamBase(team, fp = null, scale = 1) {
+  const S = sharedBase(), g = new THREE.Group();
+  const shadow = new THREE.Mesh(S.geo, S.mat); shadow.scale.set(1.55, 1, 1.25); shadow.position.y = 0.02; shadow.renderOrder = 1; g.add(shadow);
+  const disc = new THREE.Mesh(S.disc, S.discMat); disc.position.y = 0.065; disc.receiveShadow = true; g.add(disc);
+  const ring = new THREE.Mesh(S.ring, ringMat(team, 'ring')); ring.rotation.x = Math.PI / 2; ring.position.y = 0.105; g.add(ring);
+  const halo = new THREE.Mesh(S.halo, ringMat(team, 'halo')); halo.position.y = 0.035; halo.renderOrder = 2; g.add(halo);
+  if (fp) g.scale.set(fp.cols * 1.15, 1, fp.rows * 1.05);
+  else g.scale.set(scale, 1, scale);
+  return { group: g, ring, halo, shadow };
+}
+
+/* ------------------------------ the UnitBillboard ------------------------------ */
+// body (the group main.js squashes, bobs and turns to the camera) > flip (mirrors left/right) > plane.
+export function buildBillboard(type, team, cmd = null, rival = null) {
+  const e = inkSprite(type, team, cmd, rival);
+  const body = new THREE.Group(), flip = new THREE.Group(); body.add(flip); flip.position.y = BASE_TOP;
+  const mat = spriteMaterial(e.frames.idle);
+  const plane = new THREE.Mesh(planeGeo(e), mat); plane.renderOrder = 2; flip.add(plane);
+  const bb = { body, flip, plane, mat, entry: e, state: 'idle', h: e.h, w: e.w, sign: 1, view: 'front' };
+  const apply = () => {
+    const b = bb.view === 'back' && backOf(bb.entry);
+    const t = b ? b.tex : bb.entry.frames[bb.state] || bb.entry.frames.idle, g = planeGeo(b || bb.entry);
+    if (mat.map !== t) mat.map = t;
+    if (plane.geometry !== g) plane.geometry = g;
+  };
+  bb.setFrame = (k) => { bb.state = k; apply(); };
+  // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
+  bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
+  e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });
+  return bb;
+}
+
+// Motion-smear afterimage: a translucent ink-tinted copy of the sprite at the billboard's current pose.
+export function smearGhost(bb, tint, opacity = 0.42) {
+  const m = new THREE.MeshBasicMaterial({ map: bb.mat.map, color: tint, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const g = new THREE.Mesh(bb.plane.geometry, m);
+  bb.plane.updateMatrixWorld(true); g.matrixAutoUpdate = false; g.matrix.copy(bb.plane.matrixWorld); g.renderOrder = 1;
+  return g;
+}

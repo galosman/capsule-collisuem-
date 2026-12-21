@@ -4,6 +4,8 @@
 // Rules / layout live in hubZones.js (pure); progress in exploreSave.js. New zones = new ZONES entries + a look here.
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel, softTexture } from './models.js';
+import { art } from './artStyle.js';
+import { inkifyTree } from './inkWorld.js';
 import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { portraitURL } from './rivalSprites.js';
@@ -611,6 +613,43 @@ const LOOKS = {
       H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
+// v2.39 ink art style: the walkable hubs keep their 3D geometry (iso + shoulder cameras), restyled as ink wash:
+// paper sky and fog, bright flat daylight, city vertex colours lifted into wash tones, black ink edges on the
+// merged city mesh and props, and the squad / wild monsters as UnitBillboards (inkSprites.js) facing the camera.
+const INK_PAPER = { ashford: 0xdedcd5, khemet: 0xeedbb4, therma: 0xdcd8ce };
+function inkHubLooks() {
+  for (const [k, L] of Object.entries(LOOKS)) {
+    if (L.inked) continue; L.inked = true;
+    const paper = INK_PAPER[k] || 0xe2dccd;
+    Object.assign(L, { clear: paper, fog: paper, inkPaper: paper, hemi: [0xfff7ea, 0x8a8070, 1.45], amb: [0xffffff, 0.45], sun: [0xfff0da, 1.5] });
+    if (L.particles) L.particles = { ...L.particles, color: L.particles.fall > 0 ? 0x8a8a8a : 0xb8642a };
+  }
+}
+const _hsl = {}, INKED_ATTR = new WeakSet();
+function inkVertexColors(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.vertexColors || o.material.isMeshBasicMaterial) return;
+    const c = o.geometry.attributes.color; if (!c || INKED_ATTR.has(c)) return;
+    const col = new THREE.Color();
+    for (let i = 0; i < c.count; i++) {
+      col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); col.getHSL(_hsl);
+      col.setHSL(_hsl.h, _hsl.s * 0.45, 0.2 + 0.72 * Math.pow(_hsl.l, 0.6));
+      c.setXYZ(i, col.r, col.g, col.b);
+    }
+    INKED_ATTR.add(c); c.needsUpdate = true;
+  });
+}
+// Billboards turn to the hub camera around Y and mirror when walking screen-left.
+function faceBillboard(m, camera) {
+  const bb = m.ud && m.ud.ink; if (!bb) return;
+  const r = m.root, yaw = Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z);
+  m.body.rotation.y = yaw - r.rotation.y;
+  const side = Math.sin(r.rotation.y - yaw);
+  if (side > 0.12) bb.sign = 1; else if (side < -0.12) bb.sign = -1;
+  bb.setView(Math.cos(r.rotation.y - yaw));
+  bb.flip.scale.x = bb.sign || 1;
+}
+
 /* ------------------------------ characters & props ------------------------------ */
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 function townsperson(coat, hat) {
@@ -645,7 +684,8 @@ function blob(r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), BLO
 // A battle model, recentred on its feet and stripped of its team base (the hub has its own rings).
 function hubModel(type, team, cmd, scale, rival = null) {
   const m = createModel(type, team, cmd, rival), u = m.userData;
-  for (const k of ['base', 'rim', 'aura', 'flash']) if (u[k]) u[k].visible = false;
+  for (const k of ['base', 'rim', 'aura']) if (u[k]) u[k].visible = false;
+  if (u.flash && u.flash.isObject3D) u.flash.visible = false;
   const box = new THREE.Box3().setFromObject(u.body), c = box.getCenter(new THREE.Vector3());
   u.body.position.x -= c.x; u.body.position.z -= c.z;
   const root = new THREE.Group(); m.scale.setScalar(scale); root.add(m);
@@ -729,6 +769,7 @@ const HUD_HTML = `
 /* ------------------------------ controller ------------------------------ */
 // deps: renderer, store, profile, sfx, thumb(type, team, size, cmd), portrait(type), onBattle(encounter), onExit(), onActive(bool), dev
 export function initExplore(deps) {
+  if (art.ink) inkHubLooks();
   const { renderer, profile, sfx } = deps;
   const save = createExploreSave(deps.store);
   // The current zone (v2.22: Ashford or Khemet; you come back to the one you were last in).
@@ -767,6 +808,7 @@ export function initExplore(deps) {
     const moon = new THREE.DirectionalLight(look.sun[0], look.sun[1]); moon.position.set(...look.sunPos); scene.add(moon);
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
+    if (art.ink) { inkVertexColors(city.group); inkifyTree(city.group, { paper: look.inkPaper, maxVerts: 400000, maxRadius: 1e9 }); }
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = hubModel('symbol', 'player', 'orphan', 0.95);
@@ -788,6 +830,7 @@ export function initExplore(deps) {
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
     const npcs = zone.npcs.map((n, i) => { const p = townsperson(n.coat, n.hat); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = townsperson(0x6a4a2a, 0x2a1e14); trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root);
+    if (art.ink) { for (const o of npcs) inkifyTree(o.p.root); inkifyTree(trader.root); for (const o of caches) inkifyTree(o.k.root); }
     // Labels over the exits and the wild yard.
     const labels = [];
     const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
@@ -1261,6 +1304,7 @@ export function initExplore(deps) {
     placeCamera(false, dt);
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
+    if (art.ink) { const c = cam(); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); }
     renderer.render(built.scene, cam());
   }
   function arrive() {

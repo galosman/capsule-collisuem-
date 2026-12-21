@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.41.0">
+<meta name="game-version" content="2.42.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -353,13 +353,16 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
       <div class="seg" id="segMusic"><button data-v="on">ON</button><button data-v="off">OFF</button></div>
       <div class="vol"><span>VOLUME</span><input id="musicVol" type="range" min="0" max="100" step="5" value="60" aria-label="Music volume"><b id="musicVolNum">60%</b></div>
       <p>Each arena has its own theme. Sound effects have their own button (♪) at the top.</p></div>
+    <div class="group"><label>ART STYLE</label>
+      <div class="seg" id="segArt"><button data-v="ink">INK WASH</button><button data-v="classic">CLASSIC 3D</button></div>
+      <p>Ink wash: hand-inked sprites on glowing team rings. Classic: the 3D models. Switching reloads the game.</p></div>
     <div class="group"><label>YOUR TEAM</label>
       <p id="teamSum"></p>
       <button id="btnTeam" style="width:100%">EDIT TEAM</button></div>
     <div class="group"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.41.0</div>
+    <div id="ver">VERSION 2.42.0</div>
   </div>
 </div>
 

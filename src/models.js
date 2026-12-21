@@ -10,6 +10,8 @@ import { rivalById } from './ladderRivals.js';
 import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
+import { art } from './artStyle.js';
+import { buildBillboard, buildTeamBase } from './inkSprites.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -57,7 +59,41 @@ function createGiantModel(type, team) {
   return root;
 }
 
+// v2.39: in the ink art style every unit (not props like barricades / ice walls) is a UnitBillboard (inkSprites.js).
 export function createModel(type, team, cmd = null, rival = null) {
+  if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
+  return createModel3D(type, team, cmd, rival);
+}
+function inkAura(color) {
+  const aura = new THREE.Group(); aura.visible = false;
+  const ringM = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.03, 8, 40), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.2; aura.add(ring);
+  const pillar = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0.35, depthWrite: false }));
+  pillar.scale.set(1.4, 2.6, 1); pillar.position.y = 1.1; aura.add(pillar);
+  const anim = (T) => { if (!aura.visible) return; const k = 0.5 + 0.5 * Math.sin(T * 4); ring.scale.setScalar(1 + 0.12 * k); ringM.opacity = 0.45 + 0.45 * k; pillar.material.opacity = 0.2 + 0.2 * k; };
+  return { aura, anim };
+}
+function createInkModel(type, team, cmd, rival) {
+  const fp = CONFIG.monsters[type] && CONFIG.monsters[type].footprint;
+  const root = new THREE.Group(), bb = buildBillboard(type, team, cmd, rival);
+  root.add(bb.body);
+  const base = buildTeamBase(team, fp, cmd ? 1.08 : 1); root.add(base.group);
+  const hitH = fp ? 1.9 : cmd ? 1.7 : 1.3;   // same tap targets as the 3D pieces (taller ones would swallow tile taps in the shoulder view)
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(fp ? fp.cols * 0.6 : 0.5, fp ? fp.cols * 0.6 : 0.5, hitH, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  if (fp) hit.scale.z = fp.rows / fp.cols;
+  hit.position.y = hitH / 2; root.add(hit);
+  root.userData = { body: bb.body, spin: [], hit, rim: base.ring, base: base.group, ink: bb, giant: !!fp };
+  if (cmd) {
+    const r = rival && rivalById(rival), a = inkAura(r ? r.glow : 0xffc23a);
+    root.add(a.aura);
+    // the white flash sprite is replaced by the sprite's own flash uniform
+    const flash = { material: { set opacity(v) { bb.mat.userData.flash.value = v; }, get opacity() { return bb.mat.userData.flash.value; } } };
+    Object.assign(root.userData, { cmd, rival, cmdAnim: a.anim, aura: a.aura, flash });
+  }
+  return root;
+}
+
+export function createModel3D(type, team, cmd = null, rival = null) {
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
   if (type === 'symbol' && cmd) return createCommanderModel(cmd, team, rival);
   const root = new THREE.Group(), body = new THREE.Group();
@@ -143,6 +179,16 @@ export function makeHpBar(team, elementColor, gear = false) {
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   const draw = (frac, ghost) => {
     g.clearRect(0, 0, 160, 32);
+    if (art.ink) {   // v2.39 parchment bar, black ink frame, indigo / vermilion fill
+      g.fillStyle = '#f3ead8'; rr(17, 7, 138, 18, 4); g.fill();
+      if (ghost > frac) { g.fillStyle = '#1b181455'; g.fillRect(21, 11, 130 * Math.max(0.02, ghost), 10); }
+      g.fillStyle = frac > 0.3 ? (team === 'player' ? '#3556e8' : '#e2401c') : '#b0170c'; g.fillRect(21, 11, 130 * Math.max(0.02, frac), 10);
+      g.strokeStyle = '#1b1814'; g.lineWidth = 3.2; rr(17, 7, 138, 18, 4); g.stroke();
+      g.lineWidth = 1.2; g.beginPath(); g.moveTo(20, 27.5); g.lineTo(150, 28.5); g.stroke();   // a brush underline
+      if (gear) { g.fillStyle = '#1b1814'; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.fillStyle = '#f3ead8'; g.font = '900 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚙', 14, 17); }
+      else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 10, 0, 7); g.fill(); g.strokeStyle = '#1b1814'; g.lineWidth = 3; g.stroke(); }
+      tex.needsUpdate = true; return;
+    }
     g.fillStyle = '#0b1220e6'; rr(16, 6, 140, 20, 8); g.fill();
     if (ghost > frac) { g.fillStyle = '#ffffffcc'; rr(20, 10, 132 * Math.max(0.02, ghost), 12, 5); g.fill(); }
     const col = frac > 0.5 ? (team === 'player' ? '#3fb0ff' : '#ff5a72') : frac > 0.25 ? '#ffc247' : '#ff4040';
@@ -219,6 +265,10 @@ export function buildBoard(board, theme = 'coliseum') {
       group.add(mesh); tileMeshes.push(mesh);
       const cx = (x - HALF) * TS, cz = (z - HALF) * TS, y = h + 0.035, e = (TS - 0.045) / 2;
       edgePts.push(cx - e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz + e, cx + e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz - e);
+      if (art.ink) {   // v2.39 ink blocks: the four vertical corners too, still one line mesh for the whole board
+        const yb = h + 0.03 - depth;
+        for (const [ax, az] of [[-e, -e], [e, -e], [e, e], [-e, e]]) edgePts.push(cx + ax, y, cz + az, cx + ax, yb, cz + az);
+      }
       const p = world(x, z);
       if (type === 'Pillar' || type === 'Crate') {
         const o = buildObstacle(type, theme, x, z);

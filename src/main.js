@@ -1,5 +1,5 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
-import { THREE, createModel, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { THREE, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { contactShadowTexture } from './arenaTex.js';
@@ -15,7 +15,11 @@ import {
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
-import { portraitURL as rivalPortraitURL } from './rivalSprites.js';
+import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
+import { art } from './artStyle.js';
+import { initInkSprites, inkThumb, smearGhost } from './inkSprites.js';
+import { applyInkLooks, inkifyTree } from './inkWorld.js';
+import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -37,7 +41,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.41.0';
+const VERSION = '2.42.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -51,8 +55,12 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', danger: false, pathPreview: true, juice: true };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', danger: false, pathPreview: true, juice: true, art: 'ink' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
+// v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
+{ const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
+art.ink = settings.art !== 'classic';
+if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); }
 const oneTapMove = !!window.__e2eOneTapMove;   // older browser tests tap once to move (see tools/lib.mjs)
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -83,7 +91,8 @@ renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = art.ink ? 1.05 : 1.15;
+initInkSprites({ renderer, createModel3D, rivalFullCanvas });
 $('scene').appendChild(renderer.domElement);
 // v2.33 iPhone Safari stability: switching apps / locking the phone can take the WebGL context away.
 // three.js stops drawing while it is lost and re-uploads geometry/textures once it is restored; we rebuild
@@ -148,7 +157,7 @@ function makeUnitEnv(look) {
 let arena = buildArena(); scene.add(arena.group);
 makeUnitEnv(lookOf('coliseum'));
 // v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
-let arenaKey = 'coliseum|8';
+let arenaKey = art.ink ? '' : 'coliseum|8';   // ink: the first applyArena rebuilds with the paper look
 const themeOf = (s) => arenaOf(s && s.arena).theme || 'coliseum';
 function applyArena(theme, size) {
   const k = theme + '|' + size;
@@ -159,6 +168,7 @@ function applyArena(theme, size) {
   scene.remove(arena.group);
   disposeTree(arena.group);
   arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
+  if (art.ink) inkifyTree(arena.group, { paper: look.inkPaper });
   scene.add(arena.group);
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
@@ -175,7 +185,7 @@ const boardHolder = new THREE.Group(); scene.add(boardHolder);
 const overlayGroup = new THREE.Group(); scene.add(overlayGroup);
 const zoneGroup = new THREE.Group(); scene.add(zoneGroup);   // monster-ULT zones (Sanctuary Grove, Maelstrom)
 const unitGroup = new THREE.Group(); scene.add(unitGroup);
-const fx = new Fx(scene);
+const fx = new Fx(scene); fx.ink = art.ink;
 
 const mkRing = (inner, outer, color) => {
   const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -183,6 +193,16 @@ const mkRing = (inner, outer, color) => {
 };
 const selRing = mkRing(0.5, 0.6, 0xffe08a);
 const tgtRing = mkRing(0.52, 0.64, 0xff4d6a);
+if (art.ink) {
+  // ink: the selection ring is a normal-blended wash (additive light vanishes on paper); the target gets a vermilion reticle
+  selRing.material.blending = THREE.NormalBlending; selRing.material.opacity = 0.85;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 44, 0.25, Math.PI * 2 - 0.1); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 24, 0, 7); g.stroke(); g.lineWidth = 7;
+  for (const [a, b, cc, d] of [[64, 4, 64, 30], [64, 98, 64, 124], [4, 64, 30, 64], [98, 64, 124, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
+  tgtRing.geometry.dispose(); tgtRing.geometry = new THREE.PlaneGeometry(1.45, 1.45);
+  tgtRing.material.map = new THREE.CanvasTexture(c); tgtRing.material.color.setHex(0xe8361a); tgtRing.material.blending = THREE.NormalBlending; tgtRing.material.toneMapped = false;
+}
 // v2.33: a red "KO" tag floats over a target the picked attack will defeat.
 let koTarget = null;
 const koMark = (() => {
@@ -227,12 +247,28 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 /* ------------------------------ overlays ------------------------------ */
 function tileTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
+  if (art.ink) return inkTileTexture(c);
   const g = c.getContext('2d');
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.fillStyle = 'rgba(255,255,255,.34)'; rr(8, 8, 112, 112, 16); g.fill();
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
+// v2.39 ink overlays: a translucent wash inside a dry-brush frame (the material colour tints both).
+function inkTileTexture(c) {
+  const g = c.getContext('2d'); let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const jit = (pts, j) => pts.map(([x, y]) => [x + (rnd() - 0.5) * j, y + (rnd() - 0.5) * j]);
+  const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  g.fillStyle = 'rgba(255,255,255,.3)'; poly(jit([[12, 12], [64, 9], [116, 12], [119, 64], [116, 116], [64, 119], [12, 116], [9, 64]], 6)); g.fill();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let pass = 0; pass < 3; pass++) {   // three loose brush passes = uneven ink density along the frame
+    g.strokeStyle = 'rgba(255,255,255,' + [0.95, 0.6, 0.45][pass] + ')'; g.lineWidth = [7, 4, 2.5][pass];
+    const o = 13 + pass * 1.5; poly(jit([[o, o], [128 - o, o], [128 - o, 128 - o], [o, 128 - o]], 5)); g.stroke();
+  }
+  for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(8 + rnd() * 112, rnd() < 0.5 ? 7 + rnd() * 6 : 115 + rnd() * 6, 1 + rnd() * 2, 0, 7); g.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+const OV_INK = { danger: 0xd23a1e, movePick: 0x6f8cff, move: 0x2b47c8, attack: 0xe03a1a, threat: 0xd8741a, threatMove: 0xc85a14, special: 0x7a34b8, ability: 0xc8901a, abilityPick: 0xe8b23a, charge: 0xc41a10 };
 const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
 let tileTex = null;
 function buildOverlays() {
@@ -248,7 +284,36 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+    if (mode) { m.material.color.setHex((art.ink ? OV_INK : OV_COLOR)[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+  }
+  if (art.ink) inkArrows(map);
+}
+
+// Ink move arrows: brushed indigo arrows on the move tiles right next to the selected piece, pointing away from it.
+const arrowGroup = new THREE.Group(); scene.add(arrowGroup);
+let arrowTex = null;
+function inkArrowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(10, 33); g.quadraticCurveTo(30, 30, 44, 32); g.stroke();
+  g.beginPath(); g.moveTo(56, 32); g.lineTo(38, 18); g.lineTo(41, 32); g.lineTo(38, 46); g.closePath(); g.fill();
+  return new THREE.CanvasTexture(c);
+}
+function inkArrows(map) {
+  for (const a of arrowGroup.children) a.visible = false;
+  const u = sel && U(sel); if (!u || isGiant(u)) return;
+  let i = 0;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dz) continue;
+    const x = u.x + dx, z = u.z + dz, md = map.get(key(x, z)); if (md !== 'move' && md !== 'movePick') continue;
+    let m = arrowGroup.children[i];
+    if (!m) {
+      arrowTex = arrowTex || inkArrowTexture();
+      m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: arrowTex, color: 0x1f35a8, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 4; arrowGroup.add(m);
+    }
+    const p = world(x, z); m.position.set(p.x, p.y + 0.09, p.z);
+    m.rotation.set(-Math.PI / 2, 0, Math.atan2(-dz, dx)); m.visible = true; i++;
   }
 }
 
@@ -352,13 +417,14 @@ function polishUnit(root) {
 function createView(u) {
   const root = createModel(u.type, u.team, u.cmd || null, u.rival || null);
   polishUnit(root);
-  const fpC = CONFIG.monsters[u.type] && CONFIG.monsters[u.type].footprint, cs = new THREE.Mesh(contactGeo, contactMat);
-  cs.scale.set(fpC ? fpC.cols * TS * 0.95 : 1.25, 1, fpC ? fpC.rows * TS * 0.8 : 1.25); cs.position.y = 0.045; cs.renderOrder = 1; root.add(cs);
+  const fpC = CONFIG.monsters[u.type] && CONFIG.monsters[u.type].footprint;
+  if (!root.userData.ink) { const cs = new THREE.Mesh(contactGeo, contactMat); cs.scale.set(fpC ? fpC.cols * TS * 0.95 : 1.25, 1, fpC ? fpC.rows * TS * 0.8 : 1.25); cs.position.y = 0.045; cs.renderOrder = 1; root.add(cs); }
   const hp = makeHpBar(u.team, elemColor(u.type), isGear(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
   if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? 3.2 : 2.05; }   // a rival billboard looks taller from above
   if (v.giant) { hp.sprite.position.y = 2.35; hp.sprite.scale.set(1.5, 0.26, 1); }
+  if (root.userData.ink) { v.ink = root.userData.ink; v.sign = 1; hp.sprite.position.y = v.ink.h + (v.ink.entry.y0 || 0) + 0.42; }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
   unitGroup.add(root); views.set(u.id, v);
@@ -386,6 +452,7 @@ function buildWorld() {
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
+  if (art.ink) inkifyTree(board.group);
   buildOverlays(); syncZones(true);
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
   syncViews();
@@ -1296,6 +1363,11 @@ async function animateMove(ev) {
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function flashUnit(v, ms = 90) {
   if (!v || !v.body) return;
+  if (v.ink) {   // STATE_03 hit flash: the sprite goes pure white (shader uniform) and shows its hit frame
+    const f = v.ink.mat.userData.flash; f.value = 1; v.ink.setFrame('hit'); v.flashing = true;
+    clearTimeout(v.flashTimer); v.flashTimer = setTimeout(() => { f.value = 0; v.flashing = null; v.ink.setFrame('idle'); }, Math.max(ms, 130));
+    return;
+  }
   if (!v.flashing) {
     v.flashing = [];
     v.body.traverse((o) => { const m = o.material; if (o.isMesh && m && !Array.isArray(m) && !m.transparent && m.colorWrite !== false) { v.flashing.push([o, m]); o.material = FLASH_MAT; } });
@@ -1305,13 +1377,23 @@ function flashUnit(v, ms = 90) {
 }
 let freezeUntil = 0;
 async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms; await sleep(ms); }
-const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
+const dmgColor = (ev) => (art.ink ? (ev.crit ? '#ffc21a' : ev.mult > 1 ? '#ff7a1a' : ev.mult < 1 ? '#9fb2c8' : '#ff3d1f') : ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
 function setFrac(v, frac) { if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
   if (v) await maybeFinish(v);
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
+  if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
+    if (v.cmd) { fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit(); if (v.aura) v.aura.visible = false; }
+    const cc = v.cmd ? (v.glow || commanderGlow(v.cmd)) : color;
+    fx.burst(up(p, 0.7), cc, { count: v.cmd ? 60 : 36, speed: 3.4, size: 0.26, life: 0.95 }); fx.ring(p, cc, { max: 2.6, life: 0.6 }); if (!v.cmd) fx.kick(0.22);
+    const m = v.ink.mat; m.transparent = true; m.alphaTest = 0.02; m.depthWrite = false; m.needsUpdate = true;
+    await tween(v.cmd ? 900 : 620, (k) => { m.userData.flash.value = Math.max(0, 1 - k * 3); m.opacity = 1 - ease.out(k); v.body.scale.set(1 + 0.22 * k, 1 - 0.3 * k, 1); v.root.position.y = p.y - k * 0.12; });
+    v.root.visible = false; v.root.position.copy(p); v.body.scale.set(1, 1, 1);
+    m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.userData.flash.value = 0; m.needsUpdate = true;
+    return;
+  }
   if (v.cmd) {
     // A commander falls: white flash, topples backwards and sinks into a burst of its own colour.
     const cc = v.glow || commanderGlow(v.cmd);
@@ -1349,7 +1431,10 @@ async function playAttack(ev) {
   else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   await faceTo(A, pa, pd, 140);
   sfx.windup();
-  await tween(130, (k) => A.body.scale.set(1 + 0.1 * k, 1 - 0.15 * k, 1 + 0.1 * k));
+  // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target
+  const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.24) : pa;
+  if (A.ink) A.ink.setFrame('attack');
+  await tween(130, (k) => { A.body.scale.set(1 + 0.1 * k, 1 - 0.15 * k, 1 + 0.1 * k); if (back !== pa) A.root.position.lerpVectors(pa, back, ease.out(k)); });
   const impact = () => {
     sfx[ev.crit ? 'crit' : 'hit']();
     if (ev.aim === 'gold' || ev.aim === 'green') sfx.bright();
@@ -1382,18 +1467,25 @@ async function playAttack(ev) {
   } else {
     const end = pa.clone().lerp(pd, 0.55);
     let trails = 0;
-    await tween(120, (k) => { A.root.position.lerpVectors(pa, end, ease.out(k)); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k); if (k > trails * 0.3 && trails < 4) { trails++; fx.streak(up(A.root.position, 0.6), color, { size: 0.7 }); } });
+    await tween(A.ink ? 100 : 120, (k) => {
+      A.root.position.lerpVectors(back, end, ease.out(k)); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
+      if (A.ink) { if (k > trails * 0.3 && trails < 3) { trails++; inkSmear(A, a.team); } }
+      else if (k > trails * 0.3 && trails < 4) { trails++; fx.streak(up(A.root.position, 0.6), color, { size: 0.7 }); }
+    });
     impact();
     if (ev.crit || ev.killed) await hitStop(ev.killed ? 60 : 50);
     tween(170, (k) => A.root.position.lerpVectors(end, pa, ease.out(k)));
   }
-  A.body.scale.set(1, 1, 1);
+  A.body.scale.set(1, 1, 1); if (A.ink) A.ink.setFrame('idle');
   // reaction
-  const base = pd.clone();
+  const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.34 : 0.2);
   await tween(260, (k) => {
-    const s = Math.sin(k * 30) * 0.07 * (1 - k);
-    D.root.position.set(base.x + s, base.y, base.z + s * 0.6);
-    const sq = Math.sin(k * Math.PI); D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
+    const sq = Math.sin(k * Math.PI);
+    if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, then settle back
+      const j = k < 0.2 ? ease.out(k / 0.2) : 1 - ease.inOut((k - 0.2) / 0.8);
+      D.root.position.copy(base).addScaledVector(kb, j);
+    } else { const s = Math.sin(k * 30) * 0.07 * (1 - k); D.root.position.set(base.x + s, base.y, base.z + s * 0.6); }
+    D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
   });
   D.body.scale.set(1, 1, 1); D.root.position.copy(base);
   if (ev.killed) await deathAnim(D, color);
@@ -2105,6 +2197,7 @@ function gpCursorMesh() {
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0x9ff6ff, transparent: true, opacity: 0.95, depthTest: false }));
   cone.rotation.x = Math.PI; cone.position.y = 1.5;
   g.add(a, b, cone); g.userData = { a, b, cone }; g.renderOrder = 20; for (const m of g.children) m.renderOrder = 20;
+  if (art.ink) for (const m of [a.material, b.material]) m.blending = THREE.NormalBlending;   // additive cyan vanishes on paper
   g.visible = false; scene.add(g); gpCur.mesh = g;
   return g;
 }
@@ -2232,7 +2325,7 @@ function gpFrame(raw) {
       const p = world(gpCur.x, gpCur.z), k = 1 - Math.exp(-dt * 18);
       m.position.x += (p.x - m.position.x) * k; m.position.z += (p.z - m.position.z) * k; m.position.y = p.y + 0.1;
       const t = performance.now() / 1000, u = m.userData, snap = !!(aim || ultMode);
-      const c = snap ? 0xffd75a : 0x9ff6ff; u.a.material.color.setHex(c); u.b.material.color.setHex(c); u.cone.material.color.setHex(c);
+      const c = snap ? (art.ink ? 0xd8901a : 0xffd75a) : (art.ink ? 0x1a86b8 : 0x9ff6ff); u.a.material.color.setHex(c); u.b.material.color.setHex(c); u.cone.material.color.setHex(c);
       u.b.material.opacity = 0.25 + 0.2 * Math.sin(t * 6); u.cone.position.y = 1.45 + Math.sin(t * 4) * 0.12; u.cone.rotation.y = t * 1.5;
     }
   }
@@ -2329,6 +2422,7 @@ const thumbs = {};
 function monsterThumb(type, team = 'player', N = 128, cmd = null) {
   const tk = type + '|' + team + '|' + N + '|' + (cmd || '');
   if (thumbs[tk]) return thumbs[tk];
+  if (art.ink) { try { thumbs[tk] = inkThumb(type, team, N, cmd); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
     const rt = new THREE.WebGLRenderTarget(N, N);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -2338,7 +2432,7 @@ function monsterThumb(type, team = 'player', N = 128, cmd = null) {
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     if (CONFIG.monsters[type].footprint) { cam.position.set(1.6, 2.3, 4.9); cam.lookAt(0, 0.95, 0); } else { cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0); }
     if (cmd) { cam.position.set(0.95, 1.45, 3.1); cam.lookAt(0, 0.85, 0); }
-    const model = createModel(type, team, cmd); model.rotation.y = -0.45; sc.add(model);
+    const model = createModel3D(type, team, cmd); model.rotation.y = -0.45; sc.add(model);
     if (model.userData.cmdAnim) model.userData.cmdAnim(0.6, 0);
     const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
@@ -2737,7 +2831,8 @@ function frame() {
     const v = id && views.get(id), u = id && U(id);
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
-  selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
+  selRing.material.color.setHex(ringColor); if (art.ink) selRing.material.color.multiplyScalar(0.78); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
+  if (art.ink) tgtRing.rotation.z += dt * 0.7;
   { const kv = koTarget && koTarget === target && views.get(koTarget); koMark.visible = !!(kv && kv.root.visible); if (koMark.visible) { koMark.position.copy(kv.root.position); koMark.position.y += (kv.giant ? 2.9 : kv.cmd ? 3.6 : 2.45) + Math.sin(T * 4) * 0.06; } }
   selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
   if (cine) updateCine(Math.min(0.25, raw));   // real time: slow phones must not stretch the cutscene
@@ -2749,6 +2844,7 @@ function frame() {
   fx.update(dt);
   const sh = fx.shake;
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
+  if (art.ink) inkBillboards();
   // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
   const hidHp = [];
   const hidCine = [];
@@ -2761,6 +2857,35 @@ function frame() {
   for (const v of hidHp) v.hp.sprite.visible = true;
   for (const v of hidCine) v.root.visible = true;
   if (sh > 0.001) camera.position.sub(tmpV);
+}
+
+// v2.39 UnitBillboards: each sprite turns around Y to face the camera (never tilts), mirrors itself when its unit
+// faces screen-left, and breathes (STATE_01 idle: a small squash-and-stretch, offset per unit so armies don't bob
+// in unison). HP bars stay faint at full health unless the piece is active, picked or targeted.
+function inkBillboards() {
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const v of views.values()) {
+    if (!v.ink || !v.root.visible) continue;
+    const r = v.root, yaw = Math.atan2(cx - r.position.x, cz - r.position.z);
+    v.body.rotation.y = yaw - r.rotation.y;
+    const side = Math.sin(r.rotation.y - yaw);
+    if (side > 0.12) v.sign = 1; else if (side < -0.12) v.sign = -1;
+    v.ink.setView(Math.cos(r.rotation.y - yaw));
+    // steep cameras (bird's-eye aiming view): lean the sprite back toward the lens so it never turns edge-on
+    const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
+    v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
+    const b = 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);
+    v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
+    const hot = v.id === ringId || v.id === sel || v.id === target || v.id === insp || v.id === lockId;
+    v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot ? 0 : 1;
+  }
+}
+// Motion smear: fading translucent ink-tinted copies of the sprite left behind on a lunge.
+function inkSmear(v, team) {
+  v.root.updateMatrixWorld(true);
+  const g = smearGhost(v.ink, team === 'player' ? 0x5a78ff : 0xff6a44, 0.5); scene.add(g);
+  let age = 0;
+  fx.add({ update: (dt) => { age += dt; g.material.opacity = 0.5 * Math.max(0, 1 - age / 0.3); return age < 0.3; }, dispose: () => { scene.remove(g); g.material.dispose(); } });
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
@@ -2808,6 +2933,18 @@ window.__capsule = {
   // v2.35 gamepad hook
   gp: () => ({ on: gp.on, connected: gp.connected, focus: gp.focus ? (gp.focus.id || gp.focus.textContent.trim().slice(0, 24)) : null, cur: { x: gpCur.x, z: gpCur.z, vis: !!(gpCur.mesh && gpCur.mesh.visible) }, pend: pendMove, aim, ultMode, danger: !!settings.danger })
 };
+// v2.39 art style (menu): fixed for the page load, so picking the other style saves it and reloads.
+{
+  const seg = $('segArt');
+  if (seg) {
+    for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === (art.ink ? 'ink' : 'classic'));
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.dataset.v === (art.ink ? 'ink' : 'classic')) return;
+      settings.art = b.dataset.v; saveSettings(); sfx.select();
+      const u = new URL(location.href); u.searchParams.delete('art'); location.replace(u.toString());
+    });
+  }
+}
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
 if (DEV) {
