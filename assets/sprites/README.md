@@ -48,5 +48,8 @@ Extra poses the game uses (all optional): `tap` (before the wind-up, then the wi
 
 Play-once animations (a ULT): slice like a loop, with `--like idle` when drawn in the same cell framing as the idle loop
 (keeps her size and feet spot), then list it with `"once": true`, e.g. `"ult": {"n": 12, "fps": 9, "once": true}`.
+The game plays these names as sequences when they exist: `ult` (ULT cast), `hit` (hit-and-recover, back to rest when it ends),
+`ko` (falls, holds the last frame, then fades). `walk` as a repeating loop plays while the piece moves. A later sheet drawn
+at a different cell size: slice the first loop of it without `--like` (e.g. walk), then `--like walk` for the others.
 If the tool says the canvas grew (effects below the feet / above the head), set the `h` and `"y0"` it prints.
 

@@ -48,10 +48,7 @@
    "windup",
    "attack",
    "follow",
-   "ready",
-   "hit",
-   "walk",
-   "ko"
+   "ready"
   ],
   "loops": {
    "idle": {
@@ -60,6 +57,20 @@
    },
    "ult": {
     "n": 12,
+    "fps": 9,
+    "once": true
+   },
+   "walk": {
+    "n": 6,
+    "fps": 10
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
     "fps": 9,
     "once": true
    }

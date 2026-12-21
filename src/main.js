@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.52.0';
+const VERSION = '2.53.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1383,8 +1383,13 @@ const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function flashUnit(v, ms = 90) {
   if (!v || !v.body) return;
   if (v.ink) {   // STATE_03 hit flash: the sprite goes pure white (shader uniform) and shows its hit frame
-    const f = v.ink.mat.userData.flash; f.value = 1; v.ink.setFrame('hit'); v.flashing = true;
-    clearTimeout(v.flashTimer); v.flashTimer = setTimeout(() => { f.value = 0; v.flashing = null; v.ink.setFrame(restFrame(v)); }, Math.max(ms, 130));
+    const f = v.ink.mat.userData.flash; f.value = 1; v.flashing = true;
+    const seqMs = v.ink.seq && v.ink.seq('hit') ? v.ink.play('hit') : (v.ink.setFrame('hit'), 0), fl = Math.max(ms, 130);   // v2.53 drawn hit-and-recover sequence
+    clearTimeout(v.flashTimer); v.flashTimer = setTimeout(() => {
+      f.value = 0; v.flashing = null;
+      if (seqMs > fl) v.flashTimer = setTimeout(() => { if (v.ink.state === 'hit') v.ink.setFrame(restFrame(v)); }, seqMs - fl);
+      else v.ink.setFrame(restFrame(v));
+    }, fl);
     return;
   }
   if (!v.flashing) {
@@ -1406,10 +1411,16 @@ async function deathAnim(v, color) {
   if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
     if (v.cmd) { fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit(); if (v.aura) v.aura.visible = false; }
     const cc = v.cmd ? (v.glow || commanderGlow(v.cmd)) : color;
-    if (v.ink.has('ko')) { clearTimeout(v.flashTimer); v.ink.mat.userData.flash.value = 0; v.ink.lean = 0; v.ink.setFrame('ko'); await sleep(420); }   // v2.50.1 KO pose, then fade
+    let koSeq = 0;
+    if (v.ink.has('ko')) {   // v2.50.1 KO pose, then fade; v2.53 a drawn KO sequence plays through and holds its last frame
+      clearTimeout(v.flashTimer); v.ink.mat.userData.flash.value = 0; v.ink.lean = 0;
+      koSeq = v.ink.seq && v.ink.seq('ko') ? v.ink.play('ko') : 0;
+      if (!koSeq) v.ink.setFrame('ko');
+      await sleep(koSeq ? koSeq + 350 : 420);
+    }
     fx.burst(up(p, 0.7), cc, { count: v.cmd ? 60 : 36, speed: 3.4, size: 0.26, life: 0.95 }); fx.ring(p, cc, { max: 2.6, life: 0.6 }); if (!v.cmd) fx.kick(0.22);
     const m = v.ink.mat; m.transparent = true; m.alphaTest = 0.02; m.depthWrite = false; m.needsUpdate = true;
-    await tween(v.cmd ? 900 : 620, (k) => { m.userData.flash.value = Math.max(0, 1 - k * 3); m.opacity = 1 - ease.out(k); v.body.scale.set(1 + 0.22 * k, 1 - 0.3 * k, 1); v.root.position.y = p.y - k * 0.12; });
+    await tween(v.cmd ? 900 : 620, (k) => { m.userData.flash.value = Math.max(0, 1 - k * 3); m.opacity = 1 - ease.out(k); if (!koSeq) v.body.scale.set(1 + 0.22 * k, 1 - 0.3 * k, 1); v.root.position.y = p.y - k * 0.12; });
     v.root.visible = false; v.root.position.copy(p); v.body.scale.set(1, 1, 1);
     m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.userData.flash.value = 0; m.needsUpdate = true; v.ink.setFrame('idle');
     return;
