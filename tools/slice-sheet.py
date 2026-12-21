@@ -19,7 +19,10 @@ LOOPS (an animation: N frames in equal grid cells, possibly over several sheets)
   sheets one after another. Every frame keeps the SAME crop box (the union of
   all frames, in cell coordinates), so the drawing's own registration is kept
   and the loop does not wobble. Writes <id>/<loop>_00.png ... and the first
-  frame as <id>.png. Then add "loops": {"<loop>": {"n": N, "fps": 8}} to the id.
+  frame as <id>.png (idle only). Then add "loops": {"<loop>": {"n": N, "fps": 8}}.
+  A later loop drawn in the same cell framing (e.g. Kira's ULT after her idle):
+  add --like idle so it keeps the idle loop's scale and feet spot; ground effects
+  below the feet get room and the tool prints the manifest h / y0 to use.
 
 Backgrounds: transparent sheets are used as they are. Flat backgrounds (white,
 grey, paper; JPEG is fine) are keyed out by a flood fill from the border that
@@ -47,6 +50,7 @@ ap.add_argument('--holes', action='store_true')
 ap.add_argument('--speck', type=float, default=0.004)
 ap.add_argument('--height', type=int, default=512)
 ap.add_argument('--preview')
+ap.add_argument('--like', help='loop mode: reuse the scale + feet spot of an earlier loop of this id (same cell framing)')
 ap.add_argument('--skip', default='', help='pose names to drop (e.g. repeated idle frames on an attack sheet)')
 o = ap.parse_args()
 
@@ -114,18 +118,32 @@ def save(img, path):
     img.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path)
 
 
-def unify():
-    """Every frame of an id must share one canvas (the billboard has one plane). All frames are saved with
-    the feet centred and --height tall, so padding each to the widest, centred, lines them all up."""
+def unify(foot=0):
+    """Every frame of an id must share one canvas (the billboard has one plane). Frames are saved with the feet
+    centred; `foot` = px between the feet line and the bottom edge (effects drawn below the feet, e.g. ground
+    rings). <id>/canvas.json remembers the folder's shared foot; every file is padded to the widest, the tallest
+    head room and the deepest foot room, so they all line up."""
+    import json
+    meta_f = f'{out}/canvas.json'
+    meta = json.load(open(meta_f)) if os.path.exists(meta_f) else {'foot': 0, 'files': {}}
     files = [f'{out}/{n}' for n in sorted(os.listdir(out)) if n.endswith('.png')] + [f'{o.out}/{o.id}.png']
     ims = {f: Image.open(f) for f in files if os.path.exists(f)}
+    feet = {f: meta['files'].get(os.path.basename(f), meta['foot']) for f in ims}
+    for f in new_files: feet[f] = foot
     W = max(i.width for i in ims.values())
+    F = max(feet.values()); top = max(im.height - feet[f] for f, im in ims.items())
     for f, im in ims.items():
-        if im.height != o.height: print('WARNING', f, 'is', im.height, 'tall, left as is'); continue
-        if im.width == W: continue
-        c = Image.new('RGBA', (W, im.height), (0, 0, 0, 0)); c.alpha_composite(im.convert('RGBA'), ((W - im.width) // 2, 0))
+        if im.width == W and im.height - feet[f] == top and feet[f] == F: continue
+        c = Image.new('RGBA', (W, top + F), (0, 0, 0, 0))
+        c.alpha_composite(im.convert('RGBA'), ((W - im.width) // 2, top - (im.height - feet[f])))
         save(c, f)
-    print('canvas', W, 'x', o.height, 'for', len(ims), 'files')
+    json.dump({'foot': F, 'files': {}, 'height': top + F, 'width': W}, open(meta_f, 'w'))
+    print(f'canvas {W} x {top + F}, feet {F} px above the bottom, {len(ims)} files')
+    if top + F != o.height or F:
+        print(f'manifest: scale h by {(top + F) / o.height:.4f} of its {o.height}-px value and set "y0": -(h * {F / (top + F):.4f})')
+
+
+new_files = []
 
 
 def preview(frames):
@@ -160,27 +178,37 @@ if o.loop:
             if p['n'] >= ps[0]['n'] * o.speck: keepm[p['sel']] = True
         al = np.where(keepm, al, 0).astype(np.uint8)
         keyed.append((a, al))
+    import json
+    sj = f'{out}/sheet.json'
+    sheet = json.load(open(sj)) if os.path.exists(sj) else {}
     boxes = []
     for _, al in keyed:
         yy, xx = np.nonzero(al > 24); boxes.append((xx.min(), yy.min(), xx.max() + 1, yy.max() + 1))
     U = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-    feet = []   # one anchor for the whole loop: the mean feet x, so the loop keeps the art's own registration
-    for _, al in keyed:
-        yy, xx = np.nonzero(al > 24); y1 = yy.max(); feet.append(xx[yy >= y1 - (y1 - yy.min()) * 0.12].mean())
-    fx = int(round(np.mean(feet))); half = max(fx - U[0], U[2] - fx)
-    U = (fx - half, U[1], fx + half, U[3])   # feet centred (same as pose frames), so both kinds share a canvas
-    scale = o.height / (U[3] - U[1])
-    size = (max(1, round((U[2] - U[0]) * scale)), o.height)
+    if o.like:   # same artist framing as an earlier loop: same scale, same feet spot in the cell
+        ref = sheet[o.like]; scale, fx, feetY = ref['scale'], ref['fx'], ref['feetY']
+    else:
+        feet = []   # one anchor for the whole loop: the mean feet x, so the loop keeps the art's own registration
+        for _, al in keyed:
+            yy, xx = np.nonzero(al > 24); y1 = yy.max(); feet.append(xx[yy >= y1 - (y1 - yy.min()) * 0.12].mean())
+        fx = int(round(np.mean(feet))); feetY = int(U[3]); scale = o.height / (U[3] - U[1])
+        sheet[o.loop] = {'scale': scale, 'fx': fx, 'feetY': feetY}
+        json.dump(sheet, open(sj, 'w'))
+    half = max(fx - U[0], U[2] - fx)
+    box = (fx - half, U[1], fx + half, max(U[3], feetY))   # feet centred; room below the feet for ground effects
+    size = (max(1, round((box[2] - box[0]) * scale)), max(1, round((box[3] - box[1]) * scale)))
+    foot = round((box[3] - feetY) * scale)
     frames = []
     for i, (a, al) in enumerate(keyed):
         rgba = np.dstack([np.where(al[..., None] > 0, a[..., :3], 0).astype(np.uint8), al])
-        img = Image.fromarray(rgba, 'RGBA').crop(U).resize(size, Image.LANCZOS)
-        save(img, f'{out}/{o.loop}_{i:02d}.png')
-        if i == 0: save(img, f'{o.out}/{o.id}.png')
+        img = Image.fromarray(rgba, 'RGBA').crop(box).resize(size, Image.LANCZOS)
+        name = f'{out}/{o.loop}_{i:02d}.png'
+        save(img, name); new_files.append(name)
+        if i == 0 and o.loop == 'idle': save(img, f'{o.out}/{o.id}.png'); new_files.append(f'{o.out}/{o.id}.png')
         frames.append(img)
-    unify()
+    unify(foot)
     preview(frames)
-    print(f'{len(frames)} frames, box {U} -> {size}')
+    print(f'{len(frames)} frames, box {box} -> {size}, foot {foot}')
     print(f'manifest: "loops": {{"{o.loop}": {{"n": {len(frames)}, "fps": 8}}}}')
     sys.exit(0)
 
@@ -226,8 +254,8 @@ for name, mk, (x0, y0, x1, y1), fx in zip(poses, masks, boxes, feet):
     canvas = Image.new('RGBA', (UW, UH), (0, 0, 0, 0))
     canvas.paste(fig, (half - (fx - x0), UH - (y1 - y0)))
     img = canvas.resize((max(1, round(UW * scale)), o.height), Image.LANCZOS)
-    save(img, f'{out}/{name}.png')
-    if name == 'idle': save(img, f'{o.out}/{o.id}.png')
+    save(img, f'{out}/{name}.png'); new_files.append(f'{out}/{name}.png')
+    if name == 'idle': save(img, f'{o.out}/{o.id}.png'); new_files.append(f'{o.out}/{o.id}.png')
     frames.append(img)
     print(name, 'box', (x0, y0, x1, y1), '->', img.size, f'body {(y1 - y0) / UH:.3f} of union')
 unify()

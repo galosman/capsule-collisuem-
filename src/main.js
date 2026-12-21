@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.51.0';
+const VERSION = '2.52.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -987,7 +987,7 @@ async function playMonsterUlt(ev) {
   ringId = u.id; ringColor = 0xffc23a; focusGoal.set(at.x * 0.5, 0, at.z * 0.5);
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
-  const ultPose = v && v.ink && v.ink.has('ult'); if (ultPose) v.ink.setFrame('ult');   // v2.50.1 ULT pose while casting
+  const ultPose = v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
   sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
   await tween(240, (k) => { if (v) v.body.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI)); });
   if (v) v.body.scale.set(1, 1, 1);
@@ -1675,9 +1675,13 @@ async function playAbility(ev) {
     fx.text('HOLD THE LINE', up(p, -0.4), { color: '#e8c48a', size: 0.7, life: 1.2 }); syncStatus();
     logLine('<b>' + nm(u) + '</b> holds the line: allies next to him take 30% less.', side);
   } else if (ev.id === 'formation') {  // v2.41 Kira calls the formation
+    // v2.52 Justin's ULT animation (gathers the orphans, then points forward) plays first; the call lands on the point
+    const seqMs = v.ink && v.ink.play ? v.ink.play('ult') : 0;
+    if (seqMs) { sfx.windup(); await sleep(seqMs * 0.62); }
     sfx.select(); fx.ring(p, 0xff5a5a, { max: 3.2, life: 0.7 });
     for (const id of ev.refreshed) { const w = views.get(id); if (w) { fx.ring(w.root.position, 0xffd24a, { max: 1.4, life: 0.5 }); fx.text('READY', up(w.root.position, -0.4), { color: '#ffd24a', size: 0.6, life: 1 }); } }
-    await sleep(300);
+    await sleep(seqMs ? Math.max(300, seqMs * 0.38 + 250) : 300);
+    if (v.ink && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
     logLine('<b>' + nm(u) + '</b> calls the formation: ' + ev.refreshed.length + ' orphan' + (ev.refreshed.length === 1 ? '' : 's') + ' ready again.', side);
   } else if (ev.id === 'jam') {   // v2.41 Jude jams a Quota watch
     const t = U(ev.targetId), q = uPos(t);
@@ -3062,7 +3066,7 @@ function inkBillboards() {
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
     v.ink.flip.rotation.z = v.ink.lean || 0;
-    if (v.ink.state === 'idle' || v.ink.state === 'ult' || v.ink.state === 'ready') { const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
+    if ((v.ink.state === 'idle' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = v.ink.entry.loops && v.ink.entry.loops.idle ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);

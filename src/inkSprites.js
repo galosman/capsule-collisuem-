@@ -44,7 +44,7 @@ export async function loadSpriteManifest() {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
     im.onload = () => {
-      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), flip: !!(o && o.flip) };
+      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip) };   // y0 < 0: room under the feet for ground effects
       // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
@@ -53,7 +53,7 @@ export async function loadSpriteManifest() {
       const loops = Object.entries((o && o.loops) || {}).filter(([n, l]) => /^[a-z]+$/.test(n) && l && +l.n > 1 && +l.n <= 48);
       const files = names.map((n) => [n, n]);
       for (const [n, l] of loops) {
-        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), imgs: new Array(+l.n).fill(null) };
+        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, imgs: new Array(+l.n).fill(null) };
         for (let i = 0; i < +l.n; i++) files.push([n + '_' + String(i).padStart(2, '0'), [n, i]]);
       }
       if (!files.length) return ok();
@@ -220,8 +220,8 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
     const loops = {};   // v2.51: { state: { fps, tex: [..] } }, missing frames skipped
-    for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) { const tex = l.imgs.filter(Boolean).map((f) => texOf(f, a.pixel)); if (tex.length > 1) loops[n] = { fps: l.fps, tex }; }
-    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames, loops, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) { const tex = l.imgs.filter(Boolean).map((f) => texOf(f, a.pixel)); if (tex.length > 1) loops[n] = { fps: l.fps, once: l.once, tex }; }
+    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     cache.set(key, e); return e;
   }
   try {
@@ -380,16 +380,21 @@ export function buildBillboard(type, team, cmd = null, rival = null) {
     if (mat.map !== t) mat.map = t;
     if (plane.geometry !== g) plane.geometry = g;
   };
-  bb.setFrame = (k) => { bb.state = k; apply(); };
+  bb.setFrame = (k) => { if (bb.state !== k) { bb.t0 = null; if (e.loops && e.loops[k] && e.loops[k].once) bb.li = 0; } bb.state = k; apply(); };
   bb.has = (k) => (!!e.frames[k] && e.frames[k] !== e.frames.idle) || !!(e.loops && e.loops[k] && k !== 'idle');   // a real pose for k (not the idle fallback)
   // v2.51 loops: main.js calls tick(seconds) every frame; a looping state steps through its frames at its fps.
   // `phase` desyncs pieces sharing the same art. `once` (attack sequences) is not needed yet: loops repeat.
   bb.li = 0; bb.phase = Math.random() * 10;
   bb.tick = (sec) => {
     const lp = e.loops && e.loops[bb.state]; if (!lp) return;
-    const i = Math.floor((sec + bb.phase) * lp.fps) % lp.tex.length;
+    let i;
+    if (lp.once) { const now = performance.now() / 1000; if (bb.t0 == null) bb.t0 = now; i = Math.min(lp.tex.length - 1, Math.floor((now - bb.t0) * lp.fps)); }   // real time, so it stays in step with the effects
+    else i = Math.floor((sec + bb.phase) * lp.fps) % lp.tex.length;
     if (i !== bb.li) { bb.li = i; apply(); }
   };
+  // v2.52 play-once sequences ("once": true, e.g. Kira's ULT): starts at frame 0, holds the last frame; returns ms
+  bb.seq = (k) => e.loops && e.loops[k] && e.loops[k].once ? e.loops[k] : null;
+  bb.play = (k) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = null; bb.li = 0; bb.state = k; apply(); return 1000 * lp.tex.length / lp.fps; };
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
   e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });
