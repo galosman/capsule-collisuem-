@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.50.1';
+const VERSION = '2.50.2';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1006,7 +1006,7 @@ async function playMonsterUlt(ev) {
   await playMultHits(ev, col);
   logLine(m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
-  if (ultPose && v.ink.state === 'ult') v.ink.setFrame('idle');
+  if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
 }
 async function playMultHits(ev, col) {
   for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
@@ -1364,7 +1364,7 @@ async function animateMove(ev) {
       prev = to;
     }
   }
-  v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame('idle'); }
+  v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame(restFrame(v)); }
   if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
   if (ev.post) {   // v2.44 Orphan Man left / returned to his post: Remote Interception off / on
@@ -1381,7 +1381,7 @@ function flashUnit(v, ms = 90) {
   if (!v || !v.body) return;
   if (v.ink) {   // STATE_03 hit flash: the sprite goes pure white (shader uniform) and shows its hit frame
     const f = v.ink.mat.userData.flash; f.value = 1; v.ink.setFrame('hit'); v.flashing = true;
-    clearTimeout(v.flashTimer); v.flashTimer = setTimeout(() => { f.value = 0; v.flashing = null; v.ink.setFrame('idle'); }, Math.max(ms, 130));
+    clearTimeout(v.flashTimer); v.flashTimer = setTimeout(() => { f.value = 0; v.flashing = null; v.ink.setFrame(restFrame(v)); }, Math.max(ms, 130));
     return;
   }
   if (!v.flashing) {
@@ -1513,7 +1513,7 @@ async function playAttack(ev) {
       A.root.position.lerpVectors(end, pa, e); A.ink.lean = -sx * 0.32 * (1 - ease.out(h));
     }).then(() => { if (A.ink) A.ink.lean = 0; });
   }
-  A.body.scale.set(1, 1, 1); if (A.ink) A.ink.setFrame('idle');
+  A.body.scale.set(1, 1, 1); if (A.ink) A.ink.setFrame(restFrame(A));
   // reaction
   const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
   await tween(D.ink ? 380 : 260, (k) => {
@@ -3053,7 +3053,8 @@ function inkBillboards() {
     // steep cameras (bird's-eye aiming view): lean the sprite back toward the lens so it never turns edge-on
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
-    v.ink.flip.rotation.z = v.ink.lean || 0;   // v2.46 attack / hit / walk lean (screen-plane tilt)
+    v.ink.flip.rotation.z = v.ink.lean || 0;
+    if (v.ink.state === 'idle' || v.ink.state === 'ult') { const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
@@ -3061,6 +3062,16 @@ function inkBillboards() {
     const hot = v.id === ringId || v.id === sel || v.id === target || v.id === insp || v.id === lockId;
     v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot ? 0 : 1;
   }
+}
+// v2.50.2 (Justin): while a monster's aura ULT lasts (Inferno Aura, Blood Frenzy, its own Sanctuary Grove) its resting
+// pose is its ULT form, if the art has one; otherwise idle.
+const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
+function restFrame(v) {
+  if (!v.ink || !v.ink.has('ult')) return 'idle';
+  const u = state && U(v.id);
+  if (!u || !u.alive) return 'idle';
+  const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
+  return on ? 'ult' : 'idle';
 }
 // v2.46 screen-space side of a world direction: +1 when it points to the right of the screen, -1 to the left.
 const _camR = new THREE.Vector3();
