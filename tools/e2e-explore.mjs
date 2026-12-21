@@ -107,7 +107,7 @@ ok((await page.textContent('#xAct')).includes('LOCKED'), 'Khemet gate is locked'
 await page.tap('#xAct'); await page.waitForTimeout(250);
 ok((await page.textContent('#xToast')).includes('Clear the wild yard'), 'gate message: ' + await page.textContent('#xToast'));
 await tp(30.8, 21.5); await page.waitForTimeout(300);
-ok((await page.textContent('#xAct')).includes('LOCKED'), 'Train to Azurea is locked');
+ok((await page.textContent('#xAct')).includes('LOCKED'), 'Train to Therma City is locked (Khemet boss not beaten)');
 await shot('train');
 
 // Minimap reflects the player.

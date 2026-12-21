@@ -72,6 +72,17 @@ export const HUB_BOSSES = [
     introDialogue: ['No one crosses the border while I keep the seal.', 'Ashford sends a scrap-runner? Then let the sands judge you.'],
     victoryLine: 'The seal holds. Crawl back to your snow.',
     defeatLine: 'The seal... is broken. Go, then. Khemet is open to you.'
+  },
+  // v2.39 Therma City: the Mayor herself, on her own commander kit and 3D model (`photo` = no pixel sprite).
+  {
+    id: 'mayor', name: 'Mayor Therma', title: 'Voice of the Northeast', kit: 'therma', photo: 'assets/avatars/therma.webp',
+    colors: { primary: '#5FA8E8', accent: '#141A2A' }, glow: 0x6ec8ff, bg: ['#2a4a72', '#0a1020'],
+    passive: { name: 'Mistwalker', desc: 'Stride monsters get +1 move.' },
+    ult: { name: 'Fogfall', desc: 'Fog hides her whole team: you cannot target or damage her units during your next turn.' },
+    fx: {},
+    introDialogue: ['You want the Azurea line? Then show me you can hold a city together.', 'Crowd! Hype them up for me. Freedom at all costs!'],
+    victoryLine: 'Calm down, scrap-runner. My city, my rules.',
+    defeatLine: 'Fine. You fight like this city: messy, loud, and still standing.'
   }
 ];
 export const rivalById = (id) => RIVALS.find((r) => r.id === id) || HUB_BOSSES.find((r) => r.id === id) || null;

@@ -33,16 +33,18 @@ import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
+import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.38.1';
+const VERSION = '2.39.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
 const DEV = new URLSearchParams(location.search).has('dev');
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma' };   // hub music per zone (Ashford = 'explore')
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
 let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists
 const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
@@ -57,7 +59,7 @@ setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
-  if (ex && ex.active) { playTheme(ex.zone.id === 'khemet' ? 'exploreKhemet' : 'explore'); return; }
+  if (ex && ex.active) { playTheme(HUB_THEME[ex.zone.id] || 'explore'); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
   playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : 'arena');
@@ -350,7 +352,7 @@ function createView(u) {
   const hp = makeHpBar(u.team, elemColor(u.type), isGear(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
-  if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival ? 3.2 : 2.05; }   // a rival billboard looks taller from above
+  if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? 3.2 : 2.05; }   // a rival billboard looks taller from above
   if (v.giant) { hp.sprite.position.y = 2.35; hp.sprite.scale.set(1.5, 0.26, 1); }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
@@ -953,7 +955,7 @@ function syncMultFx(v, T) {
   if (v.frzFx) { v.frzFx.visible = fr; if (fr) v.frzFx.material.opacity = 0.4 + 0.25 * Math.abs(Math.sin(T * 4.5 + v.phase)); }
 }
 function leaderPortrait(L, team) {
-  if (L.rival) return { src: rivalPortraitURL(L.rival.id), pixel: true };
+  if (L.rival) return { src: rivalPortraitURL(L.rival.id), pixel: !L.rival.photo };
   const e = portraitEntry(L.cmd); if (e) return e;
   return { src: monsterThumb('symbol', team, 128, L.cmd), pixel: false };
 }
@@ -1710,9 +1712,9 @@ function finishGame() {
     const wild = match.mode === 'wild' ? wildEnc : null;
     if (wild) {
       const r = ex.battleResult(wild, w === 'player');
-      const into = ex.zone.id === 'khemet' ? 'the sand' : 'the snow', who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
-      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? who + ' falls. The Seal of Khemet is broken.' : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them in Edit Team!' : ''); }
-      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? ' still holds the seal.' : ' is still out there.') + ' Regroup and try again.'; }
+      const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
+      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them in Edit Team!' : ''); }
+      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? (wild.cmd ? ' still runs this city.' : ' still holds the seal.') : ' is still out there.') + ' Regroup and try again.'; }
     } else if (w === 'player') {
       res.classList.add('win'); sfx.win();
       if (stage) {
@@ -2167,7 +2169,7 @@ $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMu
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
-  if (ex && ex.active) { playTheme(ex.zone.id === 'khemet' ? 'exploreKhemet' : 'explore'); return; }
+  if (ex && ex.active) { playTheme(HUB_THEME[ex.zone.id] || 'explore'); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
   playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : 'arena');
@@ -2437,7 +2439,7 @@ function paintMenu() {
   $('btnRestart').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame);
-  if (ex) { const k = ex.save.where === 'khemet'; $('btnExplore').firstChild.textContent = k ? 'EXPLORE KHEMET' : 'EXPLORE ASHFORD'; $('btnExplore').querySelector('small').textContent = k ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'; }
+  if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
   if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -2456,7 +2458,7 @@ function newGame() {
   if (wild) {
     match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
     enemyCards = wild.cards || [];
-    opts = { arena: ex.zone.theme, symbolHpMult: wild.symbolHp ? { enemy: wild.symbolHp } : null };
+    opts = { arena: ex.zone.arena || ex.zone.theme, symbolHpMult: wild.symbolHp ? { enemy: wild.symbolHp } : null };
   } else if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
@@ -2531,7 +2533,7 @@ function resetToIdle() {
   userMoved = false; syncTitle(); fitCamera(true);
 }
 // A story boss shaped like rivalOf(i) for the portrait / quote helpers.
-function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: true } : null; }
+function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !r.photo } : null; }
 // Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
 function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
 function backToHub() {

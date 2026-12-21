@@ -17,6 +17,7 @@ export function fullCanvas(id, scale = 8) {
   cache.set(k, c); return c;
 }
 export function fullURL(id) {
+  const ph = rivalById(id) && rivalById(id).photo; if (ph) return ph;   // v2.39: a boss with a photo instead of a sprite
   const k = 'fu|' + id;
   if (!cache.has(k)) { const c = fullCanvas(id, 8); cache.set(k, c ? c.toDataURL('image/png') : ''); }
   return cache.get(k);
@@ -25,7 +26,8 @@ export function fullURL(id) {
 export function portraitURL(id) {
   const k = 'p|' + id;
   if (cache.has(k)) return cache.get(k);
-  const r = rivalById(id); if (!r || !SPRITES[id]) return '';
+  const r = rivalById(id); if (r && r.photo) return r.photo;
+  if (!r || !SPRITES[id]) return '';
   const S = 8, N = 18 * S, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(N / 2, N * 0.4, N * 0.05, N / 2, N / 2, N * 0.72);

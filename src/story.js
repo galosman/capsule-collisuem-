@@ -7,6 +7,7 @@ export const SPEAKERS = {
   orphan: { name: 'Orphan Man', color: '#d8f0ff' },
   warden: { name: 'Ankhara', color: '#e2b444' },
   enforcer: { name: 'Gate Enforcer', color: '#ff8a7a' },
+  therma: { name: 'Mayor Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' },
   narrator: { name: '', color: '#e9c37a' }
 };
 
@@ -41,6 +42,33 @@ export const SCENES = {
   'khemet-won': [
     { who: 'warden', text: 'The seal… is broken. Go, then. Khemet is open to you.', focus: { x: 15.5, z: 7 } },
     { who: 'narrator', text: 'The Seal of Khemet is broken.' },
-    { who: 'narrator', text: 'Far to the north, a train whistle cuts through the cold. Azurea is next… (coming soon)', focus: null }
+    { who: 'narrator', text: 'Far to the northeast, a train whistle cuts through the cold. The line to Therma City is open: take the train from Ashford.', focus: null }
+  ],
+  // Therma City (v2.39): first steps off the Ashford train. Therma rules the crowds: she can calm them or hype them up.
+  'therma-arrive': [
+    { who: 'narrator', text: 'Therma City – the Northeast Territory. Rain, riots, and the craziest streets in the land.', focus: null },
+    { who: 'therma', text: 'Citizens! Breathe. Feel that? Calm. …Now feel THIS. World freedom at all costs!', focus: { x: 8.5, z: 8 } },
+    { who: 'narrator', text: 'The crowd goes quiet on her first word, and roars on her second.' },
+    { who: 'therma', text: 'And who stepped off the Ashford train? A scrap-runner, carrying capsules into MY city.' },
+    { who: 'therma', text: 'A riot at the bridge. Wild capsules on the rails. Something loose in my war room. Fix those, and I will hear you out.' },
+    { who: 'orphan', text: 'Three messes. Then we talk.', focus: null }
+  ],
+  // All three trouble spots settled: the police cordon around the Mayor comes down.
+  'therma-cordon': [
+    { who: 'therma', text: 'The bridge is quiet. The rails are clear. My war room is mine again.', focus: { x: 8.5, z: 8.6 } },
+    { who: 'therma', text: 'Not bad for a scrap-runner. Lower the cordon. Come to the Hall steps.' },
+    { who: 'narrator', text: 'Face Mayor Therma at the Civic Hall.' }
+  ],
+  // Right before the boss fight (first time only).
+  'therma-boss': [
+    { who: 'therma', text: 'You want the Azurea line? Then show me you can hold a city together.', focus: { x: 8.5, z: 8.6 } },
+    { who: 'orphan', text: 'I hold my squad together. That is enough.', focus: null },
+    { who: 'therma', text: 'We will see. Crowd! Hype them up for me. Freedom at all costs!', focus: { x: 8.5, z: 8.6 } }
+  ],
+  // Back in Therma City after beating the Mayor.
+  'therma-won': [
+    { who: 'therma', text: '…Fine. You fight like this city: messy, loud, and still standing.', focus: { x: 8.5, z: 8.6 } },
+    { who: 'therma', text: 'The Azurea line stays shut until the storm passes. When it opens, you ride first.' },
+    { who: 'narrator', text: 'Mayor Therma backs you. The train to Azurea is next… (coming soon)', focus: null }
   ]
 };

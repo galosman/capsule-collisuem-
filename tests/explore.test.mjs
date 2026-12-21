@@ -30,9 +30,9 @@ for (const zone of Object.values(ZONES)) {
       assert.ok(isValidTeam(e.team), e.id);
       if (e.boss) continue;
       assert.equal(e.team[0], e.type);
-      const s = createState({ arena: zone.theme, seed: 3, teams: { player: ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'], enemy: e.team }, commanders: { player: 'cleo' } });
+      const s = createState({ arena: zone.arena || zone.theme, seed: 3, teams: { player: ['flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'], enemy: e.team }, commanders: { player: 'cleo' } });
       assert.ok(s.units.some((u) => u.team === 'enemy' && u.type === e.type));
-      assert.equal(s.board.length, ARENAS[zone.theme].size);
+      assert.equal(s.board.length, ARENAS[zone.arena || zone.theme].size);
     }
   });
 }

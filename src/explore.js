@@ -190,7 +190,7 @@ function buildCity(zone, grid, open = new Set()) {
       put(S, CYL, cx, 0.4, cz, 0.3, 0.8, 0.3, 0x5a3a22); put(S, CYL, cx, 0.6, cz, 0.31, 0.06, 0.31, 0x222428); put(S, CYL, cx, 0.2, cz, 0.31, 0.06, 0.31, 0x222428);
       put(S, CYL, cx, 0.81, cz, 0.28, 0.03, 0.28, ASH.snow);
     } else if (ch === 'R') {
-      put(S, BOX, cx, 0.6, cz, 0.12, 1.2, 0.12, 0x3a3f48); put(S, BOX, cx, 0.95, cz, 0.08, 0.1, 0.95, 0xd8d8d8); put(G, BOX, cx, 0.95, cz, 0.085, 0.1, 0.3, ASH.danger);
+      put(S, BOX, cx, 0.6, cz, 0.12, 1.2, 0.12, 0x3a3f48); put(S, BOX, cx, 0.95, cz, 0.08, 0.1, 0.95, 0xd8d8d8); put(G, BOX, cx, 0.95, cz, 0.085, 0.1, 0.3, open.has('therma') ? 0x3aff7a : ASH.danger);
     }
   }
   // Footbridge planks + side rails over the canal.
@@ -361,6 +361,242 @@ function buildKhemet(zone, grid, open = new Set()) {
   return finishCity(group, lamps, pools);
 }
 
+/* ------------------------------ the Therma City look (v2.39) ------------------------------ */
+// Rainy night in the Northeast Territory: wet pavers, sodium lamps, a limestone Civic Hall with a clock tower,
+// a cutaway Command HQ with a holographic table, a steel truss bridge over the East River, a sunken rail line.
+const THE = {
+  paver: [0x4a4e56, 0x464a52, 0x50545c, 0x42464e], puddle: 0x6a7d96, slab: 0x2a2e36, road: [0x2a2d33, 0x2e3137], line: 0xe8c040,
+  civic: [0x9a958a, 0x8e897e], plaza: [0x5a5f68, 0x767b84], lime: 0xcfc6b4, lime2: 0xb8ae9a, copper: 0x4f8a78, banner: 0x1e3a6e, gold: 0xd8b45a,
+  tower: [0x343c4a, 0x3e4656, 0x30384a, 0x464e5e], brick: [0x6a3a2e, 0x5e3428, 0x74402e, 0x56403a], win: 0xffc46b, winC: 0x7fd8ff, dark: 0x141a24,
+  steel: 0x4a5462, iron: 0x1c2026, glass: 0x2e4c5c, cyan: 0x3fd0ff, red: 0xff4a5a, sodium: 0xffb347, water: [0x1a2a3c, 0x1e3044, 0x18283a]
+};
+function buildTherma(zone, grid, open = new Set()) {
+  const W = zone.w, H = zone.h, X = (x) => x - W / 2, Z = (z) => z - H / 2;
+  const at = (x, z) => cellAt(grid, x, z);
+  const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [];
+  const hall = (x, z) => x >= 3 && x <= 13 && z >= 2 && z <= 5;
+  const sealed = !open.has('the-mayor');
+  // Ground.
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const ch = at(x, z), cx = X(x + 0.5), cz = Z(z + 0.5);
+    if (ch === '#' || ch === 'm' || ch === 'G') continue;
+    if (ch === '~') {
+      put(S, BOX, cx, -0.75, cz, 1, 0.3, 1, THE.water[Math.floor(hash(x, z) * 3)]);
+      if (hash(x, z, 3) > 0.6) put(S, QUAD, cx + (hash(x, z, 4) - 0.5) * 0.5, -0.595, cz, 0.55, 1, 0.04, 0x3a5a78, hash(x, z, 5) * 3);
+      continue;
+    }
+    if (ch === 't') {
+      put(S, BOX, cx, -0.85, cz, 1, 0.3, 1, 0x26221f);
+      for (const [dx, dz] of [[0, -1], [0, 1]]) if (at(x, z + dz) !== 't') put(S, BOX, cx, -0.35, cz + dz * 0.47, 1, 0.7, 0.06, 0x3a3e46);
+      if (z === 23) { for (const rz of [-0.36, 0.36]) put(S, BOX, cx, -0.62, cz + rz, 1, 0.07, 0.07, 0x8a909a); for (let k = 0; k < 3; k++) put(S, BOX, X(x + k / 3 + 0.17), -0.68, cz, 0.12, 0.05, 1.1, 0x3a2a20); }
+      continue;
+    }
+    if (ch === '=') {
+      put(S, BOX, cx, -0.75, cz, 1, 0.3, 1, THE.water[1]);
+      put(S, BOX, cx, -0.08, cz, 1, 0.16, 1, THE.road[0]);
+      if (z === 18) put(G, BOX, cx, 0.012, Z(19), 0.45, 0.01, 0.06, THE.line);
+      continue;
+    }
+    put(S, BOX, cx, -0.25, cz, 1, 0.5, 1, THE.slab);
+    if (ch === 'r') {
+      put(S, QUAD, cx, 0.01, cz, 1, 1, 1, THE.road[(x + z) % 2]);
+      if (at(x, z + 1) === 'r' && at(x, z - 1) !== 'r' && x % 2 === 0 && at(x + 1, z) === 'r') put(G, BOX, cx, 0.016, Z(z + 1), 0.45, 0.01, 0.06, THE.line);
+      if (at(x + 1, z) === 'r' && at(x - 1, z) !== 'r' && z % 2 === 0 && z > 10 && z < 18) put(G, BOX, X(x + 1), 0.016, cz, 0.06, 0.01, 0.45, THE.line);
+      if (hash(x, z, 7) > 0.8) put(S, QUAD, cx + (hash(x, z, 8) - 0.5) * 0.4, 0.014, cz, 0.5, 1, 0.34, 0x3e4a5a, hash(x, z, 9) * 3);   // puddle
+      continue;
+    }
+    if (ch === 'P') {
+      const civic = x <= 13;
+      put(S, QUAD, cx, 0.012, cz, 0.96, 1, 0.96, civic ? THE.civic[(x + z) % 2] : (z >= 20 ? 0x5a5650 : THE.plaza[(x + z) % 2]));
+      if (z === 21 && x >= 2 && x <= 12) put(G, BOX, cx, 0.02, Z(22) - 0.1, 1, 0.02, 0.08, 0xffd23a);   // platform edge line
+      continue;
+    }
+    if (ch === 'S') { const h = z === 6 ? 0.18 : 0.09; put(S, BOX, cx, h / 2, cz, 1, h, 1, z === 6 ? THE.lime : THE.lime2); continue; }
+    if (ch === 'H') {
+      put(S, QUAD, cx, 0.012, cz, 1, 1, 1, 0x222c38);
+      put(G, BOX, X(x), 0.016, cz, 0.025, 0.01, 1, 0x1f5a7a); put(G, BOX, cx, 0.016, Z(z), 1, 0.01, 0.025, 0x1f5a7a);
+      continue;
+    }
+    for (let i = 0; i < 4; i++) {
+      const sx = (i % 2) * 0.5 - 0.25, sz = Math.floor(i / 2) * 0.5 - 0.25, r = hash(x * 2 + (i % 2), z * 2 + (i >> 1), 1);
+      const col = ch === 'D' ? (r > 0.5 ? 0x3a3632 : 0x34302c) : r < 0.08 ? THE.puddle : THE.paver[Math.floor(hash(x, z, i) * 4)];
+      put(S, QUAD, cx + sx, 0.012, cz + sz, 0.47, 1, 0.47, col);
+    }
+    if (ch === 'D') for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, z + dz) === 'F')
+      put(G, BOX, cx + dx * 0.42, 0.025, cz + dz * 0.42, dz ? 1 : 0.08, 0.02, dx ? 1 : 0.08, 0xff2a3a);
+  }
+  // North skyline: glass and concrete towers with lit window grids. West edge: brick tenements (slum masonry).
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const ch = at(x, z); if ((ch !== '#' && ch !== 'm') || hall(x, z)) continue;
+    const brick = ch === 'm', b = brick ? Math.floor(z / 3) : Math.floor(x / 3), cx = X(x + 0.5), cz = Z(z + 0.5);
+    const h = brick ? 3.4 + hash(b, 2, 2) * 1.6 : 5 + hash(b, 7, 2) * 4.5;
+    const col = brick ? THE.brick[Math.floor(hash(b, 3) * 4)] : THE.tower[Math.floor(hash(b, 5) * 4)];
+    put(S, BOX, cx, h / 2, cz, 1, h, 1, col);
+    put(S, BOX, cx, h + 0.06, cz, 1.03, 0.12, 1.03, brick ? 0x2a2220 : 0x22262e);
+    if (!brick && hash(b, 9) > 0.6 && x % 3 === 1 && z === 0) put(G, BOX, cx, h + 0.5, cz, 0.06, 1.0, 0.06, THE.red);   // antenna light
+    for (const [dx, dz] of [[0, 1], [1, 0]]) {
+      const nx = x + dx, nz = z + dz, n = at(nx, nz);
+      if (n === '#' || n === 'm' || nx >= W || nz >= H) continue;
+      const fx = dx ? X(x + 1) + 0.02 : cx, fz = dz ? Z(z + 1) + 0.02 : cz, ry = dx ? Math.PI / 2 : 0;
+      for (let fy = 0.9, f = 0; fy < h - 0.5; fy += brick ? 1.15 : 0.8, f++) {
+        const r = hash(x * 3 + f, z * 5, 12), lit = r > (brick ? 0.5 : 0.42);
+        put(G, BOX, fx, fy, fz, brick ? 0.4 : 0.7, brick ? 0.5 : 0.36, 0.04, lit ? (brick || r > 0.8 ? THE.win : THE.winC) : THE.dark, ry);
+      }
+      if (brick && hash(x, z, 11) > 0.75) put(S, BOX, fx, 0.48, fz, 0.48, 0.96, 0.05, 0x2a1a12, ry);
+    }
+  }
+  // Civic Hall: limestone body, cornice, portico columns, pediment, banners, the clock tower with a copper roof.
+  put(S, BOX, X(8.5), 1.7, Z(3.3), 11, 3.4, 2.6, THE.lime2);
+  put(S, BOX, X(8.5), 3.45, Z(3.3), 11.2, 0.2, 2.8, THE.lime);
+  put(S, PRISM, X(8.5), 3.55, Z(3.3), 11.2, 0.8, 2.8, 0x3e4a52);
+  for (let wx = 3.6; wx < 13.5; wx += 1.0) if (wx < 6 || wx > 11) for (const wy of [1.0, 2.3]) put(G, BOX, X(wx), wy, Z(4.6) + 0.02, 0.36, 0.6, 0.04, hash(wx, wy) > 0.5 ? THE.win : THE.dark);
+  put(S, BOX, X(8.5), 0.06, Z(5.5), 6.4, 0.12, 1, THE.lime);
+  for (let px = 5.6; px <= 11.5; px += 0.95) { put(S, CYL, X(px), 1.55, Z(5.6), 0.17, 2.9, 0.17, 0xe2dacb); put(S, BOX, X(px), 3.05, Z(5.6), 0.42, 0.12, 0.42, THE.lime); }
+  put(S, BOX, X(8.5), 3.3, Z(5.5), 6.6, 0.45, 1.2, THE.lime);
+  put(S, PRISM, X(8.5), 3.52, Z(5.5), 6.6, 1.0, 1.2, THE.lime, 0, 0);
+  put(S, BOX, X(8.5), 1.15, Z(4.65), 1.6, 2.3, 0.06, 0x2a1c12);                 // great doors
+  put(G, BOX, X(8.5), 2.38, Z(4.65) + 0.03, 1.8, 0.08, 0.03, THE.gold);
+  for (const bx of [6.2, 10.8]) { put(S, BOX, X(bx), 1.9, Z(4.65) + 0.04, 0.6, 1.8, 0.03, THE.banner); put(G, BOX, X(bx), 1.9, Z(4.65) + 0.06, 0.26, 0.26, 0.02, THE.gold); }
+  // Striped civic flags hung on the outer columns.
+  for (const fx of [5.25, 11.85]) {
+    for (let i = 0; i < 6; i++) put(S, BOX, X(fx), 2.6 - i * 0.2, Z(5.95), 0.5, 0.2, 0.03, i % 2 ? 0xe8e4dc : 0xb8282e);
+    put(S, BOX, X(fx) - 0.13, 2.5, Z(5.95) + 0.01, 0.24, 0.4, 0.03, 0x1e3a6e);
+  }
+  // Clock tower over the west wing.
+  const tx = X(4), tz = Z(3);
+  put(S, BOX, tx, 3.2, tz, 1.9, 6.4, 1.9, THE.lime2); put(S, BOX, tx, 6.45, tz, 2.1, 0.2, 2.1, THE.lime);
+  put(S, BOX, tx, 7.0, tz, 1.5, 1.1, 1.5, THE.lime);
+  put(S, CONE, tx, 8.1, tz, 1.25, 1.3, 1.25, THE.copper, Math.PI / 4); put(S, CYL, tx, 8.95, tz, 0.04, 0.5, 0.04, THE.iron);
+  for (const [dx, dz] of [[0, 1], [1, 0]]) {
+    const fx = tx + dx * 0.97, fz = tz + dz * 0.97, ry = dx ? Math.PI / 2 : 0;
+    put(G, CYL, fx, 5.4, fz, 0.6, 0.04, 0.6, 0xf4ecd0, ry, Math.PI / 2);
+    put(S, BOX, fx + dx * 0.03, 5.5, fz + dz * 0.03, 0.05, 0.42, 0.03, THE.iron, ry); put(S, BOX, fx + dx * 0.03 + (dz ? 0.1 : 0), 5.4, fz + dz * 0.03 - (dx ? 0.1 : 0), 0.3, 0.05, 0.03, THE.iron, ry);
+    lamps.push({ x: fx + dx * 0.2, y: 5.4, z: fz + dz * 0.2, color: 0xfff0c0 });
+  }
+  // Podium with the city seal and two microphones; the Mayor stands in front of it.
+  put(S, BOX, X(8.5), 0.62, Z(7.45), 0.8, 1.05, 0.55, 0x5a3420); put(S, BOX, X(8.5), 1.18, Z(7.4), 0.95, 0.08, 0.7, 0x3a2214);
+  put(G, CYL, X(8.5), 0.68, Z(7.74), 0.2, 0.02, 0.2, 0x3a7ad8, 0, Math.PI / 2);
+  for (const mx of [8.3, 8.7]) put(S, CYL, X(mx), 1.4, Z(7.65), 0.015, 0.45, 0.015, THE.iron, 0, -0.4);
+  // Command HQ: concrete monitor walls to the north/west, low glass walls south/east, a holographic city table.
+  for (let z = 2; z <= 8; z++) for (let x = 19; x <= 31; x++) {
+    if (at(x, z) !== 'g') continue;
+    const cx = X(x + 0.5), cz = Z(z + 0.5), back = z === 2 || x === 19;
+    if (back) {
+      put(S, BOX, cx, 1.3, cz, 1, 2.6, 1, 0x3c4452); put(S, BOX, cx, 2.66, cz, 1.04, 0.12, 1.04, 0x2a303a);
+      const into = z === 2 ? [0, 1] : [1, 0];
+      if ((x + z) % 2 === 0 && !(z === 2 && x === 19)) {
+        const fx = into[0] ? X(x + 1) + 0.02 : cx, fz = into[1] ? Z(z + 1) + 0.02 : cz, ry = into[0] ? Math.PI / 2 : 0;
+        put(S, BOX, fx, 1.6, fz, 0.9, 0.62, 0.04, 0x10141a, ry);
+        put(G, BOX, fx + into[0] * 0.02, 1.6, fz + into[1] * 0.02, 0.8, 0.52, 0.02, hash(x, z) > 0.75 ? THE.red : hash(x, z) > 0.4 ? THE.cyan : 0x2a7ad8, ry);
+      }
+    } else {
+      put(S, BOX, cx, 0.2, cz, 1, 0.4, 1, 0x5a6270);
+      put(S, BOX, cx, 0.75, cz, 0.96, 0.7, 0.12, THE.glass, x === 31 ? Math.PI / 2 : 0);
+      put(S, BOX, cx, 1.12, cz, 1, 0.05, 1, 0x8a96a6);
+    }
+  }
+  put(S, BOX, X(25), 1.3, Z(8.5), 2.2, 0.12, 0.5, 0x2a303a); put(G, BOX, X(25), 1.37, Z(8.5) + 0.26, 1.2, 0.1, 0.02, THE.cyan);   // door header
+  put(S, BOX, X(25.5), 0.35, Z(5), 5, 0.7, 2, 0x1a2430); put(G, BOX, X(25.5), 0.72, Z(5), 4.8, 0.04, 1.8, 0x1a6a9a);
+  for (let i = 0; i < 14; i++) { const hx = 23.3 + hash(i, 1) * 4.4, hz = 4.2 + hash(i, 2) * 1.6, hh = 0.15 + hash(i, 3) * 0.55; put(G, BOX, X(hx), 0.74 + hh / 2, Z(hz), 0.22, hh, 0.22, hash(i, 4) > 0.3 ? 0x5fe0ff : 0xbff4ff); }
+  lamps.push({ x: X(25.5), y: 1.1, z: Z(5), color: 0x3fd0ff, s: 1.2 }); pools.push({ x: X(25.5), z: Z(5), r: 2.6, color: 0x3fb0ff });
+  // Low walls, fences, crowd barricades, lamps, spotlights, trees, desks, protesters, crates, the fountain, subway stairs.
+  const railTo = (x, z, nx, nz, y0, col, top = 0.82) => {
+    const ax = X(x + 0.5), az = Z(z + 0.5), bx = X(nx + 0.5), bz = Z(nz + 0.5), mx = (ax + bx) / 2, mz = (az + bz) / 2, len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az);
+    put(S, BOX, mx, y0 + 0.42, mz, 0.05, 0.05, len, col, ry); put(S, BOX, mx, y0 + top, mz, 0.05, 0.05, len, col, ry);
+    for (let k = 1; k < 4; k++) put(S, BOX, ax + (bx - ax) * k / 4, y0 + 0.5, az + (bz - az) * k / 4, 0.03, 0.86, 0.03, col);
+  };
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const ch = at(x, z), cx = X(x + 0.5), cz = Z(z + 0.5);
+    if (ch === 'F' || ch === 'W') {
+      const y0 = ch === 'W' ? 0.45 : 0;
+      if (ch === 'W') { put(S, BOX, cx, 0.22, cz, 1, 0.45, 1, 0x5a5e66); put(S, BOX, cx, 0.47, cz, 1.02, 0.06, 1.02, 0x6a6e76); }
+      put(S, BOX, cx, y0 + 0.5, cz, 0.09, 1.0, 0.09, THE.iron); put(S, CONE, cx, y0 + 1.06, cz, 0.06, 0.14, 0.06, THE.iron);
+      for (const [dx, dz] of [[1, 0], [0, 1]]) { const n = at(x + dx, z + dz); if ((n === 'F' || n === 'W') && x + dx < W && z + dz < H) railTo(x, z, x + dx, z + dz, y0, THE.iron); }
+    } else if (ch === 'B') {
+      for (const fx of [-0.4, 0.4]) put(S, BOX, cx + fx, 0.04, cz, 0.08, 0.08, 0.5, 0x8a9098);
+      put(S, BOX, cx, 0.95, cz, 1, 0.05, 0.05, 0xa8aeb6); put(S, BOX, cx, 0.12, cz, 1, 0.05, 0.05, 0xa8aeb6);
+      for (let k = 0; k < 7; k++) put(S, BOX, cx - 0.45 + k * 0.15, 0.53, cz, 0.025, 0.84, 0.025, 0x9aa0a8);
+      if (hash(x, z, 3) > 0.6) put(S, BOX, cx, 0.6, cz + 0.05, 0.5, 0.3, 0.02, 0xe8e4dc);   // a protest notice zip-tied on
+    } else if (ch === 'L') {
+      put(S, BOX, cx, 0.08, cz, 0.28, 0.16, 0.28, THE.iron); put(S, CYL, cx, 1.15, cz, 0.05, 2.2, 0.05, THE.iron);
+      put(G, BOX, cx, 2.3, cz, 0.22, 0.26, 0.22, THE.sodium); put(S, CONE, cx, 2.52, cz, 0.2, 0.18, 0.2, THE.iron);
+      lamps.push({ x: cx, y: 2.3, z: cz, color: 0xffa83a }); pools.push({ x: cx, z: cz, r: 1.7, color: 0xffa040 });
+    } else if (ch === 'Y') {
+      put(S, BOX, cx, 0.1, cz, 0.4, 0.2, 0.4, THE.iron); put(S, CYL, cx, 1.7, cz, 0.06, 3.2, 0.06, THE.steel);
+      put(S, BOX, cx, 3.3, cz, 0.5, 0.36, 0.36, THE.steel, 0.5, 0.5); put(G, CYL, cx - 0.12, 3.22, cz + 0.12, 0.16, 0.04, 0.16, 0xeef4ff, 0.5, 1.1);
+      lamps.push({ x: cx - 0.2, y: 3.2, z: cz + 0.2, color: 0xdfeaff, s: 1.3 }); pools.push({ x: cx - 1.2, z: cz + (z < 18 ? 1.2 : -1.2), r: 2.4, color: 0xbcd0ff });
+    } else if (ch === 'O') {
+      put(S, CYL, cx, 0.6, cz, 0.1, 1.2, 0.1, 0x4a3424); put(S, ROCK, cx, 1.55, cz, 0.62, 0.72, 0.62, 0x2e5a34, hash(x, z) * 3); put(S, ROCK, cx + 0.15, 1.95, cz - 0.1, 0.42, 0.45, 0.42, 0x3a6a3e);
+      put(S, BOX, cx, 0.12, cz, 0.7, 0.24, 0.7, THE.lime2);
+    } else if (ch === 'k') {
+      put(S, BOX, cx, 0.38, cz, 0.85, 0.06, 0.5, 0x3a4452); put(S, BOX, cx, 0.19, cz, 0.75, 0.38, 0.4, 0x222a34);
+      put(S, BOX, cx, 0.62, cz - 0.1, 0.5, 0.34, 0.04, 0x10141a); put(G, BOX, cx, 0.62, cz - 0.07, 0.44, 0.28, 0.02, THE.cyan);
+      put(S, CYL, cx, 0.25, cz + 0.4, 0.17, 0.5, 0.17, 0x1a1e26);
+    } else if (ch === 'p') {
+      const coat = [0x3a4a6a, 0x5a3a3a, 0x4a5236, 0x6a5a3a, 0x2a2e3a, 0x6a2a3a][Math.floor(hash(x, z) * 6)], ox = (hash(x, z, 1) - 0.5) * 0.3, oz = (hash(x, z, 2) - 0.5) * 0.3;
+      put(S, BOX, cx + ox, 0.22, cz + oz, 0.26, 0.44, 0.14, 0x22252c); put(S, CYL, cx + ox, 0.68, cz + oz, 0.2, 0.56, 0.16, coat);
+      put(S, ROCK, cx + ox, 1.08, cz + oz, 0.12, 0.13, 0.12, [0xd9ab86, 0x8a5a3a, 0xc48a62][Math.floor(hash(x, z, 3) * 3)]);
+      if (hash(x, z, 4) > 0.45) { put(S, BOX, cx + ox + 0.18, 1.2, cz + oz, 0.03, 1.0, 0.03, 0x6a4a2a); put(S, BOX, cx + ox + 0.18, 1.62, cz + oz + 0.02, 0.55, 0.36, 0.03, 0xf0ece0); put(S, BOX, cx + ox + 0.18, 1.62, cz + oz + 0.04, 0.4, 0.08, 0.01, hash(x, z, 5) > 0.5 ? 0xb8282e : 0x1e3a6e); }
+    } else if (ch === 'x') {
+      put(S, BOX, cx, 0.36, cz, 0.74, 0.72, 0.74, 0x5e4a32, hash(x, z) * 0.4); put(S, BOX, cx, 0.36, cz, 0.76, 0.08, 0.76, 0x3a2a1c, hash(x, z) * 0.4);
+    } else if (ch === 'b') {
+      put(S, CYL, cx, 0.4, cz, 0.28, 0.8, 0.28, 0x3a4a3a); put(S, CYL, cx, 0.82, cz, 0.3, 0.05, 0.3, 0x22282a);
+      if (hash(x, z, 2) > 0.5) { put(G, CONE, cx, 0.95, cz, 0.16, 0.3, 0.16, 0xff8a2a); lamps.push({ x: cx, y: 1.0, z: cz, color: 0xff8a3a, s: 0.7 }); pools.push({ x: cx, z: cz, r: 1.2, color: 0xff7a30 }); }   // burn barrel
+    }
+  }
+  // Fountain in the middle of the plaza.
+  const fx = X(18), fz = Z(14);
+  put(S, CYL, fx, 0.22, fz, 0.98, 0.44, 0.98, 0x8a8e96); put(G, CYL, fx, 0.42, fz, 0.86, 0.04, 0.86, 0x3a7ab0);
+  put(S, CYL, fx, 0.75, fz, 0.14, 0.8, 0.14, 0x9a9ea6); put(S, CYL, fx, 1.15, fz, 0.46, 0.12, 0.46, 0x9a9ea6); put(G, CYL, fx, 1.25, fz, 0.18, 0.3, 0.18, 0x9fd8ff);
+  lamps.push({ x: fx, y: 1.3, z: fz, color: 0x8fd0ff, s: 0.9 }); pools.push({ x: fx, z: fz, r: 2.0, color: 0x4a9ad8 });
+  // Subway stairs: a dark well with steps, railings and a blue sign.
+  const sx = X(5), sz = Z(18);
+  put(S, BOX, sx, -0.02, sz, 2, 0.06, 2, 0x0c0f14);
+  for (let i = 0; i < 4; i++) put(S, BOX, sx, 0.02 - i * 0.02, sz - 0.6 + i * 0.4, 1.4, 0.04, 0.36, 0x3a3e46);
+  for (const ox of [-1, 1]) put(S, BOX, sx + ox * 0.95, 0.5, sz, 0.05, 0.05, 2, THE.iron);
+  put(S, BOX, sx, 0.5, sz - 0.97, 2, 0.05, 0.05, THE.iron);
+  put(S, CYL, sx - 1, 0.9, sz + 1, 0.04, 1.8, 0.04, THE.iron); put(G, BOX, sx - 1, 1.85, sz + 1, 0.6, 0.28, 0.06, 0x2a6aff);
+  // Night market stall (trader), red-and-white awning.
+  put(S, BOX, X(9.5), 0.45, Z(16.7), 3.0, 0.9, 0.5, 0x5a3a24); put(S, BOX, X(9.5), 0.92, Z(16.7), 3.1, 0.06, 0.6, 0x3a2416);
+  for (const [px, pz] of [[8.08, 15.08], [10.92, 15.08], [8.08, 16.92], [10.92, 16.92]]) put(S, BOX, X(px), 1.1, Z(pz), 0.1, 2.2, 0.1, 0x3a2416);
+  for (let i = 0; i < 6; i++) put(S, BOX, X(8.25 + i * 0.5), 2.25, Z(16.0), 0.5, 0.06, 2.4, i % 2 ? 0xeee4d0 : 0xb8282e, 0, -0.28);
+  for (let i = 0; i < 4; i++) put(G, CYL, X(8.4 + i * 0.7), 1.08, Z(16.65), 0.11, 0.26, 0.11, i % 2 ? 0x6fe7d0 : 0xffb35a);
+  lamps.push({ x: X(9.5), y: 1.3, z: Z(16.7), color: 0xffc070 }); pools.push({ x: X(9.5), z: Z(17.3), r: 1.8, color: 0xffb060 });
+  // Platform canopy over the Ashford train, the parked carriage, and the locked Azurea train sign.
+  for (const px of [3, 7]) for (const pz of [20.2, 21.6]) put(S, CYL, X(px), 1.15, Z(pz), 0.06, 2.3, 0.06, THE.iron);
+  put(S, BOX, X(5), 2.35, Z(20.9), 5, 0.1, 2.0, 0x2f5a4a); put(S, BOX, X(5), 2.42, Z(20.9), 4.6, 0.06, 1.6, 0x3a6a58);
+  put(S, BOX, X(6.5), -0.1, Z(23), 9, 1.7, 1.5, 0x2f5f8f); put(S, BOX, X(6.5), 0.78, Z(23), 9.1, 0.1, 1.55, 0x2a3e58);
+  for (let x = 2.6; x < 11; x += 1.1) put(G, BOX, X(x), 0.25, Z(22.24), 0.7, 0.5, 0.03, 0xbfe6ff);
+  put(S, BOX, X(18), -0.1, Z(23), 7, 1.7, 1.5, 0x3a3e46); for (let x = 15; x < 21.5; x += 1.1) put(G, BOX, X(x), 0.25, Z(22.24), 0.7, 0.5, 0.03, THE.dark);   // the stopped Azurea line
+  put(G, BOX, X(11), 0.8, Z(21.9), 0.3, 0.3, 0.04, 0xff3a3a); lamps.push({ x: X(11), y: 0.8, z: Z(21.9) + 0.1, color: 0xff3a3a, s: 0.8 });
+  // East River: concrete embankment, the steel truss bridge (deck, two trusses, overhead bracing) running off the map.
+  for (let z = 11; z < 25; z++) if (at(29, z) === 'F') put(S, BOX, X(29.5), -0.3, Z(z + 0.5), 1, 0.6, 1, 0x4a4e56);
+  const by0 = X(29), by1 = X(40), bl = by1 - by0, bm = (by0 + by1) / 2;
+  if (true) {
+    put(S, BOX, bm, -0.08, Z(19), bl, 0.16, 2.0, THE.road[0]);
+    for (const tzz of [Z(18) - 0.05, Z(20) + 0.05]) {
+      put(S, BOX, bm, 0.1, tzz, bl, 0.2, 0.14, THE.steel); put(S, BOX, bm, 3.2, tzz, bl, 0.18, 0.16, THE.steel);
+      for (let k = 0; k <= 8; k++) { const px = by0 + k * bl / 8; put(S, BOX, px, 1.65, tzz, 0.12, 3.1, 0.12, THE.steel);
+        if (k < 8) put(S, BOX, px + bl / 16, 1.65, tzz, 0.08, Math.hypot(bl / 8, 3.1), 0.08, 0x3e4856, 0, 0, null, (k % 2 ? 1 : -1) * Math.atan2(bl / 8, 3.1)); }
+    }
+    for (let k = 0; k <= 8; k += 2) put(S, BOX, by0 + k * bl / 8, 3.25, Z(19), 0.12, 0.12, 2.3, THE.steel);
+    put(G, BOX, X(29.6), 1.0, Z(19), 0.06, 0.12, 1.8, 0xff3a3a);   // police tape
+  }
+  // Police riot shields stacked by the chokepoint.
+  for (const [px, pz] of [[26.4, 17.3], [26.8, 20.6]]) for (let i = 0; i < 2; i++) { put(S, BOX, X(px + i * 0.32), 0.45, Z(pz), 0.3, 0.9, 0.05, 0x2a3442); put(G, BOX, X(px + i * 0.32), 0.62, Z(pz) + 0.03, 0.24, 0.07, 0.01, 0xe8eef8); }
+  // Outside the map: wet asphalt, the river running south, far skyline across it.
+  for (const [x0, z0, x1, z1] of [[-10, H, 30, H + 14], [39, -10, W + 14, H + 14], [-10, -12, W + 12, 0], [-12, -10, 0, H + 14]])
+    put(S, BOX, X((x0 + x1) / 2), -0.27, Z((z0 + z1) / 2), x1 - x0, 0.5, z1 - z0, 0x1e232c);
+  put(S, BOX, X(32), -0.75, Z(H + 7), 4, 0.3, 14, THE.water[0]); put(S, BOX, X(36.5), -0.75, Z(13), 5, 0.3, 40, THE.water[2]);
+  put(S, BOX, X(32), -0.75, Z(-5), 4, 0.3, 10, THE.water[1]);
+  for (let i = 0; i < 9; i++) { const bx = 40 + hash(i, 1) * 6, bz = -6 + i * 4.2, h = 3 + hash(i, 2) * 6; put(S, BOX, X(bx), h / 2, Z(bz), 2.4, h, 2.6, THE.tower[i % 4]);
+    for (let fy = 1; fy < h - 0.5; fy += 0.9) put(G, BOX, X(bx) - 1.22, fy, Z(bz), 0.04, 0.3, 1.8, hash(i, fy) > 0.5 ? THE.win : THE.dark); }
+  // Mayor's cordon: blue police light on the podium steps until the trouble spots are settled.
+  if (sealed) lamps.push({ x: X(8.5), y: 0.6, z: Z(9.6), color: 0x6ec8ff, s: 1 });
+  group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
+  return finishCity(group, lamps, pools);
+}
+
 // Per-zone lighting, sky, fog and weather.
 const LOOKS = {
   ashford: { build: buildCity, clear: 0x0b1018, fog: 0x0b1018, hemi: ASH.hemi, amb: ASH.amb, sun: ASH.moon, sunPos: [-6, 14, 9],
@@ -368,7 +604,11 @@ const LOOKS = {
     radar: { '#': '#1e3a2c', W: '#2a5a40', F: '#2f7a52', '~': '#1a4a6a', '=': '#5a8a6a', G: '#7a3030', R: '#7a3030', D: '#3a1a1e' } },
   khemet: { build: buildKhemet, clear: 0x2a1622, fog: 0x3a2228, hemi: [0xffe0b0, 0x6a4a3a, 1.15], amb: [0x6a5050, 0.5], sun: [0xffb878, 1.45], sunPos: [-12, 12, 3],
     particles: { color: 0xffb060, fall: -0.35, opacity: 0.75, size: 0.05 },
-    radar: { '#': '#3a2e1a', W: '#5a4a2a', F: '#6a5a30', '~': '#a03a10', '=': '#8a7a5a', G: '#3a8a8a', P: '#4a4a30', D: '#3a1a1e', K: '#2a2a2a', O: '#2a5a20' } }
+    radar: { '#': '#3a2e1a', W: '#5a4a2a', F: '#6a5a30', '~': '#a03a10', '=': '#8a7a5a', G: '#3a8a8a', P: '#4a4a30', D: '#3a1a1e', K: '#2a2a2a', O: '#2a5a20' } },
+  therma: { build: buildTherma, clear: 0x0d131e, fog: 0x141c28, hemi: [0x9ab4d8, 0x2a2630, 1.2], amb: [0x3a4458, 0.6], sun: [0xb8ccff, 1.15], sunPos: [-6, 14, 9],
+    particles: { color: 0xa8c8ff, fall: 7, opacity: 0.5, size: 0.04 },
+    radar: { '#': '#1e2a3a', m: '#3a2420', W: '#2a3a4a', F: '#2f4a6a', '~': '#16324e', '=': '#6a7a8a', G: '#7a6a3a', P: '#2a3442', S: '#4a4a40', r: '#14181e',
+      H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
 /* ------------------------------ characters & props ------------------------------ */
@@ -535,12 +775,12 @@ export function initExplore(deps) {
     const encs = zone.encounters.map((e) => {
       const big = CONFIG.monsters[e.type].footprint;
       // A boss is its pixel sprite (like the ladder rivals) inside a glowing ward until its packs are beaten.
-      const v = e.boss ? hubModel('symbol', 'enemy', 'cleo', 1.15, e.rival) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
+      const v = e.boss ? hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd ? 0.95 : 1.15, e.rival) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
       v.root.add(ringMesh(e.boss ? 0xffc860 : 0xff3a4a, big || e.boss ? 0.95 : 0.5, 0.06)); v.root.add(blob(big || e.boss ? 0.7 : 0.36));
       v.root.position.set(X(e.x), 0, Z(e.z)); v.root.rotation.y = Math.PI * 0.75; scene.add(v.root);
       let ward = null;
       if (e.boss) {
-        ward = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ff0e0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        ward = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: e.ward || 0x3ff0e0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
         ward.position.y = 1.3; v.root.add(ward);
       }
       return { e, v, ward, phase: hash(e.x, e.z) * 6 };
@@ -797,7 +1037,7 @@ export function initExplore(deps) {
   sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
   document.body.appendChild(sceneEl);
   let scene = null;
-  const speakerImg = (who) => who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
+  const speakerImg = (who) => SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
   function showLine() {
     const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
     if (l.focus !== undefined) scene.focus = l.focus;

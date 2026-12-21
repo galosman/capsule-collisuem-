@@ -326,7 +326,7 @@ function buildRivalBody(id) {
 }
 function createCommanderModel(cmd, team, rival = null) {
   const root = new THREE.Group();
-  const built = rival && rivalById(rival) ? buildRivalBody(rival) : buildCommanderBody(THREE, cmd, { mat, softTexture });
+  const built = rival && rivalById(rival) && !rivalById(rival).photo ? buildRivalBody(rival) : buildCommanderBody(THREE, cmd, { mat, softTexture });
   const body = built.body; root.add(body);
   root.add(built.aura);
   const teamMat = team === 'player' ? shared.blue : shared.red;

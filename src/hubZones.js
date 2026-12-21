@@ -12,7 +12,10 @@
 // Story (v2.22): an exit can have `to` (zone id) + `arrive` {x, z, face} + `requires` (encounter ids to clear first).
 // An encounter can be a `boss` (never starts by walking into it, only via ENGAGE) and `requires` other encounters.
 
-export const WALKABLE = new Set(['.', 'D', 'P', '=']);
+// Therma City (v2.39) adds: 'r' wet asphalt road, 'S' civic hall steps, 'H' command HQ floor (walkable);
+//              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
+//              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
+export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
 
 const ASHFORD = {
   id: 'ashford', name: 'Ashford – Slum Sector 3', short: 'ASHFORD', theme: 'ashford', w: 34, h: 26,
@@ -63,7 +66,8 @@ const ASHFORD = {
   exits: [
     { id: 'khemet', x: 5.5, z: 2.5, label: 'KHEMET BORDER GATE', to: 'khemet', arrive: { x: 15.5, z: 21.2, face: Math.PI },
       requires: ['ash-ember', 'ash-tide', 'ash-enforcer'], msg: 'Khemet Border Gate — sealed by Enforcers. Clear the wild yard first.' },
-    { id: 'azurea', x: 32, z: 21.5, label: 'TRAIN TO AZUREA', msg: 'Train to Azurea — the line is frozen. Coming soon.' }
+    { id: 'therma', x: 32, z: 21.5, label: 'TRAIN TO THERMA CITY', to: 'therma', arrive: { x: 6.5, z: 20.5, face: Math.PI },
+      requires: ['khe-boss'], msg: 'Train to Therma City — the northeast line is shut. Break the Seal of Khemet first.' }
   ],
   signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
   labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
@@ -125,7 +129,75 @@ const KHEMET = {
   scenes: { enter: 'khemet-arrive', cleared: 'khemet-ward', bossBefore: 'khemet-boss', bossWon: 'khemet-won' }
 };
 
-export const ZONES = { ashford: ASHFORD, khemet: KHEMET };
+// Therma City – the Northeast Territory (v2.39, Justin's roadmap + level map): Mayor Therma's city. Civic Hall + plaza (NW),
+// Command HQ war room (NE), East River steel bridge + police chokepoint (SE), transit platform + slum market (SW),
+// fountain plaza in the middle. It rains. Battles here use the Azurea Sky-Grid (Therma's rooftops).
+const THERMA = {
+  id: 'therma', name: 'Therma City – Northeast Territory', short: 'THERMA CITY', theme: 'therma', arena: 'azurea', w: 34, h: 26,
+  scatter: 'the rain', menuSub: 'STORY MODE · THE NORTHEAST TERRITORY',
+  spawn: { x: 6.5, z: 20.5, face: Math.PI },
+  rects: [
+    [0, 25, 33, 25, 'W'], [33, 0, 33, 25, 'W'],
+    [0, 0, 33, 1, '#'], [0, 0, 1, 24, 'm'],
+    [3, 2, 13, 5, '#'], [7, 5, 9, 5, 'G'], [5, 6, 11, 7, 'S'],                 // Civic Hall, doors, stone steps
+    [2, 8, 13, 12, 'P'], [3, 11, 6, 11, 'B'], [10, 11, 12, 11, 'B'],            // civic plaza + crowd fencing
+    [19, 2, 31, 8, 'g'], [20, 3, 30, 7, 'H'], [24, 8, 25, 8, 'H'],             // Command HQ (walls, war room, door)
+    [23, 4, 27, 5, 'h'],                                                         // holographic tactical table
+    [14, 9, 28, 10, 'r'], [24, 11, 25, 19, 'r'], [24, 18, 28, 19, 'r'],         // avenue, side road, bridge road
+    [14, 11, 22, 17, 'P'], [17, 13, 18, 14, 'f'],                                // fountain plaza
+    [30, 11, 33, 24, '~'], [29, 11, 29, 24, 'F'], [29, 18, 33, 19, '='],        // East River, railing, steel bridge
+    [26, 16, 28, 16, 'B'], [26, 21, 28, 21, 'B'],                                // police chokepoint barricades
+    [14, 18, 23, 18, 'F'], [14, 18, 14, 21, 'F'], [23, 18, 23, 21, 'F'], [15, 19, 22, 21, 'D'], [18, 18, 19, 18, 'D'],   // rail yard
+    [2, 22, 28, 24, 't'], [2, 20, 12, 21, 'P'],                                  // rail trench + transit platform
+    [8, 15, 10, 16, 'T'], [4, 17, 5, 18, 's']                                    // night market stall, subway stairs
+  ],
+  cells: [
+    [8, 7, 'u'], [3, 7, 'O'], [13, 6, 'O'],
+    [4, 9, 'p'], [5, 10, 'p'], [6, 9, 'p'], [3, 10, 'p'], [10, 10, 'p'], [11, 9, 'p'], [12, 10, 'p'], [6, 12, 'p'], [11, 12, 'p'],
+    [21, 4, 'k'], [21, 6, 'k'], [29, 4, 'k'], [29, 6, 'k'],
+    [28, 17, 'Y'], [28, 20, 'Y'],
+    [11, 15, 'x'], [7, 16, 'b'], [16, 21, 'x'], [22, 19, 'b'], [27, 12, 'x'], [2, 13, 'b'],
+    [13, 13, 'L'], [23, 11, 'L'], [23, 17, 'L'], [13, 17, 'L'], [6, 14, 'L'], [11, 19, 'L'], [3, 19, 'L'], [26, 13, 'L'], [16, 8, 'L'], [30, 9, 'L']
+  ],
+  encounters: [
+    { id: 'the-riot', type: 'enforcerRecruit', x: 27, z: 18.5, name: 'Checkpoint Riot', gold: 120, human: true,
+      team: ['enforcerRecruit', 'thug', 'scrapper', 'bountyHunter', 'ironKnight'], cards: [{ id: 'sharpened', level: 3 }, { id: 'vitality', level: 2 }, { id: 'bulwark', level: 2 }],
+      blurb: 'Rioters and police are brawling at the bridge. Everyone swings at you.' },
+    { id: 'the-rail', type: 'valkyrie', x: 20.5, z: 20.3, name: 'Third Rail Brood', gold: 110,
+      team: ['valkyrie', 'wraith', 'seaSerpent', 'briarbow', 'pyroclast'], cards: [{ id: 'sharpened', level: 2 }, { id: 'vitality', level: 2 }, { id: 'keenEye', level: 1 }],
+      blurb: 'Wild capsules nesting on the live rails.' },
+    { id: 'the-hq', type: 'enforcer', x: 25.5, z: 6.6, name: 'Command Breach', gold: 140,
+      team: ['enforcer', 'rimeback', 'valkyrie', 'tidewarden'], cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 3 }, { id: 'sharpened', level: 2 }],
+      blurb: 'A rogue Enforcer has taken the war room.' },
+    { id: 'the-mayor', boss: true, rival: 'mayor', cmd: 'therma', ward: 0x6ec8ff, type: 'symbol', x: 8.5, z: 8.6, name: 'Mayor Therma, Voice of the Northeast', gold: 350,
+      requires: ['the-riot', 'the-rail', 'the-hq'], locked: 'Mayor Therma is behind a police cordon. Settle the three trouble spots first.',
+      team: ['seaSerpent', 'valkyrie', 'wraith', 'tidewarden', 'shadowFiend'], cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 1 }],
+      symbolHp: 1.4, blurb: 'The Mayor steps off the podium.', winText: 'The crowd goes quiet. Mayor Therma backs you.' }
+  ],
+  caches: [
+    { id: 'the-c1', x: 2, z: 2, reward: { gold: 100 } },
+    { id: 'the-c2', x: 30, z: 3, reward: { card: true } },
+    { id: 'the-c3', x: 32, z: 9, reward: { gold: 140 } },
+    { id: 'the-c4', x: 2, z: 16, reward: { card: true } }
+  ],
+  trader: { x: 9.5, z: 16, face: 0, name: 'Night Market', line: 'Everything’s legal in Therma City. For now.' },
+  npcs: [
+    { id: 't1', x: 12, z: 13, coat: 0x3a4a6a, hat: 0x1a1e2a, lines: ['Rent doubled. Again.', 'Then the Mayor spoke and… I feel great?'] },
+    { id: 't2', x: 20, z: 12, coat: 0x6a2a3a, hat: 0xd8c8a0, lines: ['The quota is coming for us all!', 'Repent! Or at least recycle!'] },
+    { id: 't3', x: 9, z: 20, coat: 0x4a5236, hat: 0x26302a, lines: ['Train to Azurea? Locked since the riots.', 'Mayor says next week. She said that last week.'] },
+    { id: 't4', x: 23, z: 9, coat: 0x2a3a5a, hat: 0x0e1420, lines: ['War room is off-limits.', 'Something got loose in the server racks.'] }
+  ],
+  exits: [
+    { id: 'ashford', x: 4.5, z: 21.6, label: 'TRAIN TO ASHFORD', to: 'ashford', arrive: { x: 30.5, z: 21.5, face: -Math.PI / 2 }, msg: 'Back to Ashford.' },
+    { id: 'azurea', x: 11, z: 21.6, label: 'TRAIN TO AZUREA', msg: 'Train to Azurea — shut down by the Mayor’s order. Coming soon.' },
+    { id: 'bridge', x: 32.5, z: 18.5, label: 'EAST RIVER BRIDGE', msg: 'East River Bridge — closed by police. Coming soon.' }
+  ],
+  signs: [{ text: 'WORLD FREEDOM AT ALL COSTS', x: 8.5, z: 5.4, y: 3.9 }, { text: 'COMMAND HQ', x: 25, z: 8.4, y: 2.5 }],
+  labels: [{ text: '⚠ RAIL YARD', kind: 'wild', x: 18.5, z: 18.6, y: 2.0 }, { text: 'NIGHT MARKET · CARDS', kind: 'trader', x: 9.5, z: 16.6, y: 3.0 }],
+  scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' }
+};
+
+export const ZONES = { ashford: ASHFORD, khemet: KHEMET, therma: THERMA };
 export const zoneOf = (id) => ZONES[id] || ASHFORD;
 
 // Grid of single-character strings, rows indexed by z. Entities that block (caches, NPCs) are stamped in.

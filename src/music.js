@@ -74,6 +74,14 @@ export const THEMES = {
     drums: { k: 'x.....x...x.....', w: '...w.......w..w.', h: '', vol: 0.45 },
     lead: { vol: 0.03, type: 'triangle', density: 0.25, oct: 2 }
   },
+  exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats and rain noise
+    name: 'Northeast Rain', bpm: 92, root: 53, mode: 'dorian', prog: [0, 5, 3, 4],
+    pad: { type: 'sine', vol: 0.055, cutoff: 1300 },
+    bass: { p: '0...0.2.....1.0.', vol: 0.10, type: 'triangle' },
+    arp: { p: '0..2..3.+0..3.2..', vol: 0.03, type: 'triangle', oct: 1, echo: true },
+    drums: { k: 'x.......x.x.....', n: 'n.......n.......', h: '..h...h...h...hh', vol: 0.45 },
+    lead: { vol: 0.03, type: 'sine', density: 0.3, oct: 2 }
+  },
   stage5: { // Coliseum Champion — dark boss
     name: 'Champion', bpm: 128, root: 47, mode: 'harmonic', prog: [0, 5, 6, 4],
     pad: { type: 'sawtooth', vol: 0.035, cutoff: 700 },
