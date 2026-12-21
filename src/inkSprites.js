@@ -27,7 +27,8 @@ export const SPRITE_ART = {
 // Units with a sprite stand as camera-facing billboards on their glowing team ring; every other unit keeps its
 // 3D piece. The manifest is read once at load (one request, so missing art never shows as 404s) and the listed
 // PNGs are preloaded with crisp nearest filtering.
-const FLAT_IMG = {};
+const FLAT_IMG = {}, FRAME_IMG = {};
+export const hasFrame = (id, n) => !!(FRAME_IMG[id] && FRAME_IMG[id][n]);
 export async function loadSpriteManifest() {
   let list = null;
   try {
@@ -42,7 +43,16 @@ export async function loadSpriteManifest() {
   await Promise.all(entries.map(([id, o]) => new Promise((ok) => {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
-    im.onload = () => { clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), flip: !!(o && o.flip) }; ok(); };
+    im.onload = () => {
+      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), flip: !!(o && o.flip) };
+      // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
+      // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
+      const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
+      if (!names.length) return ok();
+      FRAME_IMG[id] = {};
+      let left = names.length; const done = () => { if (--left === 0) ok(); };
+      for (const n of names) { const f = new Image(); f.onload = () => { FRAME_IMG[id][n] = f; done(); }; f.onerror = done; f.src = 'assets/sprites/' + id + '/' + n + '.png'; }
+    };
     im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
     im.src = 'assets/sprites/' + id + '.png';
   })));
@@ -195,7 +205,9 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
   const flat = SPRITE_ART[id] && SPRITE_ART[id].flat && FLAT_IMG[id];
   if (flat) {   // v2.45: one hand-drawn PNG for every state (the animations are tweens + the white flash)
     const im = FLAT_IMG[id], a = SPRITE_ART[id], h = a.h, t = texOf(im, a.pixel);
-    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames: { idle: t, attack: t, hit: t }, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    const frames = { idle: t, attack: t, hit: t };
+    for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
+    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     cache.set(key, e); return e;
   }
   try {
@@ -354,6 +366,7 @@ export function buildBillboard(type, team, cmd = null, rival = null) {
     if (plane.geometry !== g) plane.geometry = g;
   };
   bb.setFrame = (k) => { bb.state = k; apply(); };
+  bb.has = (k) => !!e.frames[k] && e.frames[k] !== e.frames.idle;   // a real pose frame for k (not the idle fallback)
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
   e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });

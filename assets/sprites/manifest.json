@@ -12,8 +12,16 @@
   "smooth": true
  },
  "shadowFiend": {
-  "h": 2.0,
-  "smooth": true
+  "h": 2.2,
+  "smooth": true,
+  "frames": [
+   "attack",
+   "hit",
+   "windup",
+   "walk",
+   "ko",
+   "ult"
+  ]
  },
  "seraphina": {
   "h": 2.3,

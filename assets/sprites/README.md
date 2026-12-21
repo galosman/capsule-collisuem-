@@ -19,3 +19,10 @@ Optional per-unit settings: `"smooth": true` (painted art, linear filtering inst
     {"kael": {"h": 2.3, "smooth": true, "scale": 1.05, "flip": true}}
 
 Trim transparent margins so the feet touch the bottom edge (they then stand flush on the base).
+
+Pose frames (optional): put extra poses in a folder named after the id, e.g. `shadowFiend/windup.png`, and list them:
+
+    {"shadowFiend": {"h": 2.2, "smooth": true, "frames": ["windup", "attack", "hit", "walk", "ko", "ult"]}}
+
+All frames must share one canvas size with `<id>.png` (the idle pose) and keep the feet on the same line.
+Used: windup (before a melee lunge), attack (lunge/impact), hit (taking damage), walk (moving), ko (defeat), ult (monster ULT cast).

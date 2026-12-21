@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.50.0';
+const VERSION = '2.50.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -987,6 +987,7 @@ async function playMonsterUlt(ev) {
   ringId = u.id; ringColor = 0xffc23a; focusGoal.set(at.x * 0.5, 0, at.z * 0.5);
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
+  const ultPose = v && v.ink && v.ink.has('ult'); if (ultPose) v.ink.setFrame('ult');   // v2.50.1 ULT pose while casting
   sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
   await tween(240, (k) => { if (v) v.body.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI)); });
   if (v) v.body.scale.set(1, 1, 1);
@@ -1005,6 +1006,7 @@ async function playMonsterUlt(ev) {
   await playMultHits(ev, col);
   logLine(m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
+  if (ultPose && v.ink.state === 'ult') v.ink.setFrame('idle');
 }
 async function playMultHits(ev, col) {
   for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
@@ -1304,6 +1306,7 @@ async function animateMove(ev) {
   const dest = world(ev.to.x, ev.to.z);
   let prev = world(ev.from.x, ev.from.z);
   const color = elemColor(U(ev.unitId).type);
+  if (v.ink && v.ink.has('walk')) v.ink.setFrame('walk');   // v2.50.1 pose frames: walk while moving
   if (ev.style === 'leap' || ev.style === 'fly') {
     const from = prev.clone(), high = ev.style === 'fly' ? 1.5 : 1.15;
     await faceTo(v, from, dest, 90);
@@ -1361,7 +1364,7 @@ async function animateMove(ev) {
       prev = to;
     }
   }
-  v.root.position.copy(prev); if (v.ink) leanTo(v, 0, 140);
+  v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame('idle'); }
   if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
   if (ev.post) {   // v2.44 Orphan Man left / returned to his post: Remote Interception off / on
@@ -1400,11 +1403,12 @@ async function deathAnim(v, color) {
   if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
     if (v.cmd) { fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit(); if (v.aura) v.aura.visible = false; }
     const cc = v.cmd ? (v.glow || commanderGlow(v.cmd)) : color;
+    if (v.ink.has('ko')) { clearTimeout(v.flashTimer); v.ink.mat.userData.flash.value = 0; v.ink.lean = 0; v.ink.setFrame('ko'); await sleep(420); }   // v2.50.1 KO pose, then fade
     fx.burst(up(p, 0.7), cc, { count: v.cmd ? 60 : 36, speed: 3.4, size: 0.26, life: 0.95 }); fx.ring(p, cc, { max: 2.6, life: 0.6 }); if (!v.cmd) fx.kick(0.22);
     const m = v.ink.mat; m.transparent = true; m.alphaTest = 0.02; m.depthWrite = false; m.needsUpdate = true;
     await tween(v.cmd ? 900 : 620, (k) => { m.userData.flash.value = Math.max(0, 1 - k * 3); m.opacity = 1 - ease.out(k); v.body.scale.set(1 + 0.22 * k, 1 - 0.3 * k, 1); v.root.position.y = p.y - k * 0.12; });
     v.root.visible = false; v.root.position.copy(p); v.body.scale.set(1, 1, 1);
-    m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.userData.flash.value = 0; m.needsUpdate = true;
+    m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.userData.flash.value = 0; m.needsUpdate = true; v.ink.setFrame('idle');
     return;
   }
   if (v.cmd) {
@@ -1447,7 +1451,7 @@ async function playAttack(ev) {
   // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target, leaning back
   const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.3) : pa;
   const sx = screenSide(lungeDir, A.sign || 1);   // +1 target is screen-right of the attacker
-  if (A.ink) A.ink.setFrame('attack');
+  if (A.ink) A.ink.setFrame(A.ink.has('windup') && !ev.ranged ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
   await tween(A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
     if (back !== pa) A.root.position.lerpVectors(pa, back, e);
@@ -1490,6 +1494,7 @@ async function playAttack(ev) {
     else if (D.ink) await hitStop(30);
   } else {
     const end = pa.clone().lerp(pd, 0.55);
+    if (A.ink) A.ink.setFrame('attack');
     let trails = 0;
     await tween(A.ink ? 115 : 120, (k) => {
       // v2.46 the lunge accelerates into the hit (ease-in), hops a little and leans hard forward
