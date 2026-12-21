@@ -25,6 +25,7 @@
  },
  "kael": {
   "h": 2.3,
-  "smooth": true
+  "smooth": true,
+  "scale": 0.85
  }
 }
