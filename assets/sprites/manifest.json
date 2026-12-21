@@ -1,8 +1,4 @@
 {
- "ironKnight": {
-  "h": 2.1,
-  "smooth": true
- },
  "cleo": {
   "h": 2.3,
   "smooth": true
@@ -17,6 +13,10 @@
  },
  "shadowFiend": {
   "h": 2.0,
+  "smooth": true
+ },
+ "seraphina": {
+  "h": 2.3,
   "smooth": true
  }
 }
