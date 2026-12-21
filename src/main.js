@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.53.0';
+const VERSION = '2.53.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -795,7 +795,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim);
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (NO ROOM)' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   syncStatus();
@@ -832,7 +832,7 @@ function refreshUI() {
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name : '');
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   $('hint').textContent = gp.on ? gpHint(h) : h;
@@ -1380,6 +1380,20 @@ async function animateMove(ev) {
 // v2.33 hit feel: the struck piece flashes pure white for a few frames (its meshes swap to one shared
 // unlit white material, so units that share materials don't all flash), and crits/KOs get a short hit-stop.
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
+// v2.53.1 why an ability has nothing to aim at (it used to say NO ROOM for every ability; Justin: "why does Kira's ability say no room?")
+function noTargetText(ab, short) {
+  if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
+  if (ab.id === 'regrowth' || ab.id === 'offering') return 'NO ALLY NEARBY';
+  if (ab.kind === 'enemy' || ab.kind === 'line' || ab.kind === 'slam') return 'NO TARGET';
+  if (ab.kind === 'ally') return 'NO ALLY IN RANGE';
+  return 'NO ROOM';
+}
+// hint line: when the ability has nothing to aim at, say why (Formation Call needs an orphan within 2 who already used their skill)
+function abilityIdle(s) {
+  if (s.team !== 'player' || abilityBlocked(state, s) || abilityTargets(state, s).length) return '';
+  const ab = abilityOf(s);
+  return ab.id === 'formation' ? ' (use it after an orphan within 2 tiles has used their skill this turn)' : ' (' + noTargetText(ab).toLowerCase() + ')';
+}
 function flashUnit(v, ms = 90) {
   if (!v || !v.body) return;
   if (v.ink) {   // STATE_03 hit flash: the sprite goes pure white (shader uniform) and shows its hit frame
