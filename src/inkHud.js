@@ -6,8 +6,8 @@
 
 const CSS = `
 html.ink{--ink:#1b1814;--paper:#f3ead8;--paper2:#e6d9bf;--indigo:#2b47c8;--verm:#d8401c;--ochre:#d9a032}
-html.ink #inkPaper{position:fixed;inset:0;pointer-events:none;z-index:0;
-  background:radial-gradient(130% 100% at 50% 45%,#0000 55%,#5a462833 80%,#3a2a1466 100%),var(--grain);background-size:auto,180px 180px;opacity:.9}
+html.ink #inkPaper{position:fixed;inset:0;pointer-events:none;z-index:0;   /* v2.45: a soft dark ink vignette, no paper grain over the scene */
+  background:radial-gradient(130% 100% at 50% 45%,#0000 58%,#05060c55 85%,#030408a0 100%);opacity:.9}
 html.ink body.exploring #inkPaper,html.ink body.titleOn #inkPaper{opacity:.55}
 html.ink #hud .panel,html.ink #setPanel,html.ink #jumpBar,html.ink #ultPanel{background:linear-gradient(170deg,#f7f0e2 0%,#efe4cd 70%,#e5d6b8 100%);color:var(--ink);
   border:2px solid var(--ink);border-radius:5px;box-shadow:3px 4px 0 #1b181430,inset 0 0 0 3px #f7f0e2,inset 0 0 0 4px #1b181422;-webkit-backdrop-filter:none;backdrop-filter:none}

@@ -21,6 +21,34 @@ export const SPRITE_ART = {
   // ironKnight: { frames: true, h: 1.5 },
 };
 
+// v2.45 (Justin's spec): the simplest way to give a unit real 2D art is ONE transparent PNG,
+// assets/sprites/<unitId>.png (facing right, feet on the bottom edge), plus its id in assets/sprites/manifest.json:
+//   ["flameDragon", "ironKnight"]   or   {"flameDragon": {"h": 1.8}}   (h = height in world units, default 1.6)
+// Units with a sprite stand as camera-facing billboards on their glowing team ring; every other unit keeps its
+// 3D piece. The manifest is read once at load (one request, so missing art never shows as 404s) and the listed
+// PNGs are preloaded with crisp nearest filtering.
+const FLAT_IMG = {};
+export async function loadSpriteManifest() {
+  let list = null;
+  try {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = setTimeout(() => ctl && ctl.abort(), 2500);
+    const r = await fetch('assets/sprites/manifest.json', { cache: 'no-cache', signal: ctl && ctl.signal });
+    clearTimeout(tm);
+    if (r.ok) list = await r.json();
+  } catch (e) { list = null; }
+  if (!list) return;
+  const entries = Array.isArray(list) ? list.map((id) => [id, {}]) : Object.entries(list);
+  await Promise.all(entries.map(([id, o]) => new Promise((ok) => {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return ok();
+    const im = new Image(); const t = setTimeout(ok, 4000);
+    im.onload = () => { clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: (o && o.h) || 1.6 }; ok(); };
+    im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
+    im.src = 'assets/sprites/' + id + '.png';
+  })));
+}
+export const hasSpriteArt = (id) => !!SPRITE_ART[id];
+
 let R = null, make3D = null, rivalCanvas = null;
 export function initInkSprites({ renderer, createModel3D, rivalFullCanvas }) { R = renderer; make3D = createModel3D; rivalCanvas = rivalFullCanvas; }
 
@@ -164,6 +192,12 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
   const id = rival || cmd || type, key = id + '|' + team;
   if (cache.has(key)) return cache.get(key);
   let e;
+  const flat = SPRITE_ART[id] && SPRITE_ART[id].flat && FLAT_IMG[id];
+  if (flat) {   // v2.45: one hand-drawn PNG for every state (the animations are tweens + the white flash)
+    const im = FLAT_IMG[id], a = SPRITE_ART[id], h = a.h, t = texOf(im, a.pixel);
+    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames: { idle: t, attack: t, hit: t }, listeners: [], pixel: a.pixel, back: null };
+    cache.set(key, e); return e;
+  }
   try {
     const p = procedural(type, team, cmd, rival), t = texOf(p.canvas, p.pixel);
     e = { w: p.w, h: p.h, y0: p.y0, canvas: p.canvas, frames: { idle: t, attack: t, hit: t }, listeners: [], src: [type, team, cmd, rival], pixel: !!p.pixel };

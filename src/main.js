@@ -18,7 +18,7 @@ import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
-import { initInkSprites, inkThumb, smearGhost } from './inkSprites.js';
+import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.44.1';
+const VERSION = '2.45.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -61,7 +61,7 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
 art.ink = settings.art !== 'classic';
-if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); }
+if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); await loadSpriteManifest(); }   // v2.45: hand-drawn sprites listed in assets/sprites/manifest.json
 const oneTapMove = !!window.__e2eOneTapMove;   // older browser tests tap once to move (see tools/lib.mjs)
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -92,7 +92,7 @@ renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = art.ink ? 1.05 : 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 initInkSprites({ renderer, createModel3D, rivalFullCanvas });
 $('scene').appendChild(renderer.domElement);
 // v2.33 iPhone Safari stability: switching apps / locking the phone can take the WebGL context away.
@@ -169,7 +169,7 @@ function applyArena(theme, size) {
   scene.remove(arena.group);
   disposeTree(arena.group);
   arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
-  if (art.ink) inkifyTree(arena.group, { paper: look.inkPaper, wash: look.inkWash });
+  if (art.ink) inkifyTree(arena.group, { convert: false });   // v2.45: outlines only, the arena keeps its colours
   scene.add(arena.group);
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
@@ -186,7 +186,7 @@ const boardHolder = new THREE.Group(); scene.add(boardHolder);
 const overlayGroup = new THREE.Group(); scene.add(overlayGroup);
 const zoneGroup = new THREE.Group(); scene.add(zoneGroup);   // monster-ULT zones (Sanctuary Grove, Maelstrom)
 const unitGroup = new THREE.Group(); scene.add(unitGroup);
-const fx = new Fx(scene); fx.ink = art.ink;
+const fx = new Fx(scene); fx.ink = false;   // v2.45: glowing effects on the dark twilight scene
 
 const mkRing = (inner, outer, color) => {
   const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -248,28 +248,12 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 /* ------------------------------ overlays ------------------------------ */
 function tileTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  if (art.ink) return inkTileTexture(c);
   const g = c.getContext('2d');
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.fillStyle = 'rgba(255,255,255,.34)'; rr(8, 8, 112, 112, 16); g.fill();
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
-// v2.39 ink overlays: a translucent wash inside a dry-brush frame (the material colour tints both).
-function inkTileTexture(c) {
-  const g = c.getContext('2d'); let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-  const jit = (pts, j) => pts.map(([x, y]) => [x + (rnd() - 0.5) * j, y + (rnd() - 0.5) * j]);
-  const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-  g.fillStyle = 'rgba(255,255,255,.3)'; poly(jit([[12, 12], [64, 9], [116, 12], [119, 64], [116, 116], [64, 119], [12, 116], [9, 64]], 6)); g.fill();
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  for (let pass = 0; pass < 3; pass++) {   // three loose brush passes = uneven ink density along the frame
-    g.strokeStyle = 'rgba(255,255,255,' + [0.95, 0.6, 0.45][pass] + ')'; g.lineWidth = [7, 4, 2.5][pass];
-    const o = 13 + pass * 1.5; poly(jit([[o, o], [128 - o, o], [128 - o, 128 - o], [o, 128 - o]], 5)); g.stroke();
-  }
-  for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(8 + rnd() * 112, rnd() < 0.5 ? 7 + rnd() * 6 : 115 + rnd() * 6, 1 + rnd() * 2, 0, 7); g.fill(); }
-  return new THREE.CanvasTexture(c);
-}
-const OV_INK = { danger: 0xd23a1e, movePick: 0x6f8cff, move: 0x2b47c8, attack: 0xe03a1a, threat: 0xd8741a, threatMove: 0xc85a14, special: 0x7a34b8, ability: 0xc8901a, abilityPick: 0xe8b23a, charge: 0xc41a10 };
 const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
 let tileTex = null;
 function buildOverlays() {
@@ -285,7 +269,7 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) { m.material.color.setHex((art.ink ? OV_INK : OV_COLOR)[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
   }
   if (art.ink) inkArrows(map);
 }
@@ -453,7 +437,7 @@ function buildWorld() {
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
-  if (art.ink) inkifyTree(board.group);
+  if (art.ink) inkifyTree(board.group, { convert: false });
   buildOverlays(); syncZones(true);
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
   syncViews();
@@ -1383,7 +1367,7 @@ function flashUnit(v, ms = 90) {
 }
 let freezeUntil = 0;
 async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms; await sleep(ms); }
-const dmgColor = (ev) => (art.ink ? (ev.crit ? '#ffc21a' : ev.mult > 1 ? '#ff7a1a' : ev.mult < 1 ? '#9fb2c8' : '#ff3d1f') : ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
+const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
 function setFrac(v, frac) { if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
@@ -2203,7 +2187,6 @@ function gpCursorMesh() {
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0x9ff6ff, transparent: true, opacity: 0.95, depthTest: false }));
   cone.rotation.x = Math.PI; cone.position.y = 1.5;
   g.add(a, b, cone); g.userData = { a, b, cone }; g.renderOrder = 20; for (const m of g.children) m.renderOrder = 20;
-  if (art.ink) for (const m of [a.material, b.material]) m.blending = THREE.NormalBlending;   // additive cyan vanishes on paper
   g.visible = false; scene.add(g); gpCur.mesh = g;
   return g;
 }
@@ -2331,7 +2314,7 @@ function gpFrame(raw) {
       const p = world(gpCur.x, gpCur.z), k = 1 - Math.exp(-dt * 18);
       m.position.x += (p.x - m.position.x) * k; m.position.z += (p.z - m.position.z) * k; m.position.y = p.y + 0.1;
       const t = performance.now() / 1000, u = m.userData, snap = !!(aim || ultMode);
-      const c = snap ? (art.ink ? 0xd8901a : 0xffd75a) : (art.ink ? 0x1a86b8 : 0x9ff6ff); u.a.material.color.setHex(c); u.b.material.color.setHex(c); u.cone.material.color.setHex(c);
+      const c = snap ? 0xffd75a : 0x9ff6ff; u.a.material.color.setHex(c); u.b.material.color.setHex(c); u.cone.material.color.setHex(c);
       u.b.material.opacity = 0.25 + 0.2 * Math.sin(t * 6); u.cone.position.y = 1.45 + Math.sin(t * 4) * 0.12; u.cone.rotation.y = t * 1.5;
     }
   }
@@ -2428,7 +2411,7 @@ const thumbs = {};
 function monsterThumb(type, team = 'player', N = 128, cmd = null) {
   const tk = type + '|' + team + '|' + N + '|' + (cmd || '');
   if (thumbs[tk]) return thumbs[tk];
-  if (art.ink) { try { thumbs[tk] = inkThumb(type, team, N, cmd); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
+  if (art.ink && hasSpriteArt(cmd || type)) { try { thumbs[tk] = inkThumb(type, team, N, cmd); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
     const rt = new THREE.WebGLRenderTarget(N, N);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -2841,7 +2824,7 @@ function frame() {
     const v = id && views.get(id), u = id && U(id);
     if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
-  selRing.material.color.setHex(ringColor); if (art.ink) selRing.material.color.multiplyScalar(0.78); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
+  selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
   if (art.ink) tgtRing.rotation.z += dt * 0.7;
   { const kv = koTarget && koTarget === target && views.get(koTarget); koMark.visible = !!(kv && kv.root.visible); if (koMark.visible) { koMark.position.copy(kv.root.position); koMark.position.y += (kv.giant ? 2.9 : kv.cmd ? 3.6 : 2.45) + Math.sin(T * 4) * 0.06; } }
   selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
@@ -2886,6 +2869,8 @@ function inkBillboards() {
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
     const b = 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
+    if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
+    v.ink.flip.position.y = v.ink.baseY + 0.035 * b;   // v2.45 gentle idle bob
     const hot = v.id === ringId || v.id === sel || v.id === target || v.id === insp || v.id === lockId;
     v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot ? 0 : 1;
   }

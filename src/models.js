@@ -12,7 +12,7 @@ import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 import { art } from './artStyle.js';
-import { buildBillboard, buildTeamBase } from './inkSprites.js';
+import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
 
 export const TS = 1.35;
 // Board centre offset; follows the live board size (8 to 12).
@@ -65,7 +65,8 @@ export function createModel(type, team, cmd = null, rival = null, adv = null) {
   // v2.41 an advisor holding the back line: the orphan's own piece when it has one, else a portrait standee.
   if (type === 'symbol' && adv && CONFIG.monsters[adv]) type = adv;
   else if (type === 'symbol' && adv && advisorOf(adv)) return createCommanderModel(null, team, null, adv);
-  if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
+  // v2.45: a unit is a 2D billboard only when it has hand-drawn art (assets/sprites/manifest.json); else its 3D piece
+  if (art.ink && hasSpriteArt(rival || cmd || type) && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
   return createModel3D(type, team, cmd, rival);
 }
 function inkAura(color) {

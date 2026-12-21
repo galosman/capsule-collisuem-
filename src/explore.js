@@ -613,32 +613,7 @@ const LOOKS = {
       H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
-// v2.39 ink art style: the walkable hubs keep their 3D geometry (iso + shoulder cameras), restyled as ink wash:
-// paper sky and fog, bright flat daylight, city vertex colours lifted into wash tones, black ink edges on the
-// merged city mesh and props, and the squad / wild monsters as UnitBillboards (inkSprites.js) facing the camera.
-const INK_PAPER = { ashford: 0xdedcd5, khemet: 0xeedbb4, therma: 0xdcd8ce };
-function inkHubLooks() {
-  for (const [k, L] of Object.entries(LOOKS)) {
-    if (L.inked) continue; L.inked = true;
-    const paper = INK_PAPER[k] || 0xe2dccd;
-    Object.assign(L, { clear: paper, fog: paper, inkPaper: paper, hemi: [0xfff7ea, 0x8a8070, 1.45], amb: [0xffffff, 0.45], sun: [0xfff0da, 1.5] });
-    if (L.particles) L.particles = { ...L.particles, color: L.particles.fall > 0 ? 0x8a8a8a : 0xb8642a };
-  }
-}
-const _hsl = {}, INKED_ATTR = new WeakSet();
-function inkVertexColors(root) {
-  root.traverse((o) => {
-    if (!o.isMesh || !o.material || !o.material.vertexColors || o.material.isMeshBasicMaterial) return;
-    const c = o.geometry.attributes.color; if (!c || INKED_ATTR.has(c)) return;
-    const col = new THREE.Color();
-    for (let i = 0; i < c.count; i++) {
-      col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); col.getHSL(_hsl);
-      col.setHSL(_hsl.h, _hsl.s * 0.45, 0.2 + 0.72 * Math.pow(_hsl.l, 0.6));
-      c.setXYZ(i, col.r, col.g, col.b);
-    }
-    INKED_ATTR.add(c); c.needsUpdate = true;
-  });
-}
+// v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
 function faceBillboard(m, camera) {
   const bb = m.ud && m.ud.ink; if (!bb) return;
@@ -769,7 +744,7 @@ const HUD_HTML = `
 /* ------------------------------ controller ------------------------------ */
 // deps: renderer, store, profile, sfx, thumb(type, team, size, cmd), portrait(type), onBattle(encounter), onExit(), onActive(bool), dev
 export function initExplore(deps) {
-  if (art.ink) inkHubLooks();
+  // v2.45: hubs keep their own night colours and lights in the ink style (only ink outlines are added)
   const { renderer, profile, sfx } = deps;
   const save = createExploreSave(deps.store);
   // The current zone (v2.22: Ashford or Khemet; you come back to the one you were last in).
@@ -808,7 +783,7 @@ export function initExplore(deps) {
     const moon = new THREE.DirectionalLight(look.sun[0], look.sun[1]); moon.position.set(...look.sunPos); scene.add(moon);
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
-    if (art.ink) { inkVertexColors(city.group); inkifyTree(city.group, { paper: look.inkPaper, maxVerts: 400000, maxRadius: 1e9 }); }
+    if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = hubModel('symbol', 'player', 'orphan', 0.95);
@@ -830,7 +805,7 @@ export function initExplore(deps) {
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
     const npcs = zone.npcs.map((n, i) => { const p = townsperson(n.coat, n.hat); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = townsperson(0x6a4a2a, 0x2a1e14); trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root);
-    if (art.ink) { for (const o of npcs) inkifyTree(o.p.root); inkifyTree(trader.root); for (const o of caches) inkifyTree(o.k.root); }
+    if (art.ink) { for (const o of npcs) inkifyTree(o.p.root, { convert: false }); inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
     // Labels over the exits and the wild yard.
     const labels = [];
     const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
