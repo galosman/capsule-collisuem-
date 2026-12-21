@@ -9,7 +9,7 @@ import {
   abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, ultAreaVictims, waveDamage, formationAllies, turnStamp
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -173,6 +173,12 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
       if (d <= 2) v += 1.6; else if (d <= 3) v += 1; else v -= (d - 3) * 0.5;
     }
     return v;
+  }
+  // v2.49 Stealth: a badly hurt assassin/scout slips out of reveal range to hide and heal
+  if (stealthy(unit) && unit.hp < unit.maxHp * 0.5) {
+    let near = 99;
+    for (const f of livingUnits(state, opposing(unit.team))) if (!isProp(f)) near = Math.min(near, chebyshev(f, { x, z }));
+    if (near > STEALTH.reveal) v += 8 * (1 - unit.hp / unit.maxHp);
   }
   // press toward the enemy Symbol (ranged units are happy a tile short)
   const d = ctx.distTo(unit, x, z);

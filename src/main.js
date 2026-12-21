@@ -9,7 +9,7 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
-  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
+  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty
 } from './rules.js';
@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.48.0';
+const VERSION = '2.49.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -842,12 +842,12 @@ function refreshUI() {
 /* ------------------------------ v2.33 danger zone + move path ------------------------------ */
 let pendMove = null, apSeen = { t: -1, turn: '', n: 0 }, dangerCache = { sig: '', set: new Set() };
 function dangerTiles() {
-  const sig = state.turnNumber + '|' + SIZE + '|' + state.units.map((u) => (u.alive ? u.id + ':' + u.x + ',' + u.z + (u.status && u.status.stun ? 's' : '') + (u.frozen ? 'f' : '') : '')).join(';');
+  const sig = state.turnNumber + '|' + SIZE + '|' + state.units.map((u) => (u.alive ? u.id + ':' + u.x + ',' + u.z + (u.status && u.status.stun ? 's' : '') + (u.frozen ? 'f' : '') + (u.stealth ? 'h' : '') : '')).join(';');
   if (sig === dangerCache.sig) return dangerCache.set;
   const set = new Set(), budget = apMaxOf(state, 'enemy') - CONFIG.attackCost;
   for (const e of livingUnits(state, 'enemy')) {
     const c = cfgOf(e);
-    if (isProp(e) || !(c.atk > 0) || isFrozen(e) || (e.status && e.status.stun)) continue;
+    if (isProp(e) || !(c.atk > 0) || isFrozen(e) || (e.status && e.status.stun) || hiddenNow(state, e)) continue;
     const r = reachable(state, e);
     for (const [k, cost] of r.dist) {
       if (cost > budget && cost > 0) continue;
@@ -1798,6 +1798,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'burn' || ev.type === 'passive') await playCmdEvent(ev);
     else if (ev.type === 'melt') await playMelt(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
+    else if (ev.type === 'stealth') await playStealth(ev);
   }
   if (tk !== runToken) return;
   if (state.winner) { finishGame(); return; }
@@ -2070,8 +2071,8 @@ let jumpOpen = false;
 })();
 function paintJump() {
   const cur = sel || lockId || insp, nameOf = (u) => cfgOf(u).name;
-  const chip = (u) => '<button class="jc' + (u.team === 'enemy' ? ' e' : '') + (u.id === cur ? ' cur' : '') + '" data-id="' + u.id + '"><img alt="" src="' + monsterThumb(u.type, u.team, 96) + '"><b>' + nameOf(u) + '</b><s><i style="width:' + Math.round(100 * u.hp / u.maxHp) + '%"></i></s></button>';
-  const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol);
+  const chip = (u) => '<button class="jc' + (u.team === 'enemy' ? ' e' : '') + (u.id === cur ? ' cur' : '') + '" data-id="' + u.id + '"><img alt="" src="' + monsterThumb(u.type, u.team, 96) + '"><b>' + nm(u) + '</b><s><i style="width:' + Math.round(100 * u.hp / u.maxHp) + '%"></i></s></button>';
+  const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol && !hiddenNow(state, u));
   $('jumpBar').innerHTML = '<div class="jl">YOUR MONSTERS</div><div class="jr">' + jumpList('player').map(chip).join('') + '</div>' +
     (foes.length ? '<div class="jl">ENEMIES</div><div class="jr">' + foes.map(chip).join('') + '</div>' : '');
 }
@@ -2090,7 +2091,7 @@ function pick(cx, cy) {
   raycaster.setFromCamera(ndc, camera);
   // Capsules overlap on screen, so among everything under the finger pick the unit whose centre is nearest to it.
   // In the shoulder view the followed unit stands in front of the lens: taps pass through it to the tiles beyond.
-  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
+  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(u.team === 'enemy' && hiddenNow(state, u)) && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
   if (hits.length) {
     let best = hits[0], bd = Infinity;
     for (const h of hits) {
@@ -2826,13 +2827,42 @@ const fxSprite = (color, sx, sy, y) => { const s = new THREE.Sprite(new THREE.Sp
 // Fogfall wraps the team's units in mist; Sands of the Dead leaves a flame on burning units.
 function syncCmdFx(v, T) {
   const u = U(v.id); if (!u || !state.cmd) { if (v.fogFx) v.fogFx.visible = false; if (v.burnFx) v.burnFx.visible = false; if (v.iceFx) v.iceFx.visible = false; return; }
-  const fog = u.alive && fogged(state, u), burn = u.alive && !!u.burn, ice = u.alive && isFrozen(u);
+  const fog = u.alive && teamFogged(state, u), burn = u.alive && !!u.burn, ice = u.alive && isFrozen(u);
   if (ice && !v.iceFx) { v.iceFx = fxSprite(0x7ff0c8, 1.25, 1.6, 0.75); v.root.add(v.iceFx); }
   if (v.iceFx) { v.iceFx.visible = ice; if (ice) v.iceFx.material.opacity = 0.5 + 0.12 * Math.sin(T * 2.3 + v.phase); }
   if (fog && !v.fogFx) { const L = leaderOf(u.team); v.fogFx = fxSprite((L && L.fx.fog) || 0xbfdcff, 1.6, 1.3, 0.7); v.root.add(v.fogFx); }
   if (burn && !v.burnFx) { v.burnFx = fxSprite(burnColor(v.id), 0.6, 0.9, 0.45); v.root.add(v.burnFx); }
   if (v.fogFx) { v.fogFx.visible = fog; if (fog) v.fogFx.material.opacity = 0.42 + 0.14 * Math.sin(T * 1.7 + v.phase); }
   if (v.burnFx) { v.burnFx.visible = burn; if (burn) { const k = 0.5 + 0.5 * Math.sin(T * 11 + v.phase); v.burnFx.material.opacity = 0.55 + 0.35 * k; v.burnFx.scale.set(0.55 + 0.1 * k, 0.8 + 0.25 * k, 1); } }
+}
+
+// v2.49 Stealth: your hidden pieces wear a dark veil (fainter once an enemy is close enough to see them).
+let veilTex = null;
+function syncStealthFx(v, T) {
+  const u = U(v.id), on = !!(u && u.team === 'player' && inStealth(u));
+  if (on && !v.veilFx) {
+    if (!veilTex) veilTex = softTexture();
+    v.veilFx = new THREE.Sprite(new THREE.SpriteMaterial({ map: veilTex, color: 0x4a2a78, transparent: true, opacity: 0, depthWrite: false }));
+    v.veilFx.scale.set(1.5, 1.7, 1); v.veilFx.position.y = 0.8; v.veilFx.renderOrder = 3; v.root.add(v.veilFx);
+  }
+  if (!v.veilFx) return;
+  v.veilFx.visible = on;
+  if (on) v.veilFx.material.opacity = (hiddenNow(state, u) ? 0.55 : 0.25) + 0.1 * Math.sin(T * 2.2 + v.phase);
+}
+async function playStealth(ev) {
+  const mine = ev.team === 'player';
+  for (const id of ev.hid) {
+    const u = U(id); if (!u) continue;
+    if (mine) { const p = uPos(u); fx.burst(up(p, 0.6), 0x3a2060, { count: 16, speed: 1.1, size: 0.35, life: 0.9 }); fx.text('HIDDEN', up(p, 1.1), { color: '#c9a8ff', size: 0.55, life: 1.1 }); }
+    logLine(mine ? '<b>' + nm(u) + '</b> slips into the shadows: hidden and healing ' + STEALTH.heal + ' HP a turn.' : 'An enemy ' + nm(u) + ' slipped into the shadows.', mine ? 'p' : 'e');
+  }
+  for (const h of ev.heals) {
+    const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue;
+    if (!mine && hiddenNow(state, u)) continue;   // you can't see a hidden enemy heal
+    fx.text('+' + h.heal, uPos(u), { color: '#b89cff' }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true;
+  }
+  for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (u && v) { setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; } }
+  if (ev.hid.length || ev.heals.length) { if (mine) sfx.swoosh(); await sleep(mine ? 380 : 120); }
 }
 
 /* ------------------------------ main loop ------------------------------ */
@@ -2876,6 +2906,7 @@ function frame() {
       if (v.flashT > 0) { v.flashT = Math.max(0, v.flashT - dt); v.flash.material.opacity = Math.min(1, v.flashT * 3.2); }
     }
     syncCmdFx(v, T);
+    syncStealthFx(v, T);
     if (state.ult) syncMultFx(v, T);
     for (const s of v.spin) {
       if (s.kind === 'spin') s.o.rotation.y += dt * s.speed;
@@ -2924,7 +2955,10 @@ function frame() {
     if (v.root.visible && v !== cine.tv && v.root.position.distanceToSquared(cine.cp) > 0.05 && v.root.position.distanceToSquared(camera.position) < 9) { v.root.visible = false; hidCine.push(v); }
   }
   else if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
+  const hidSt = [];   // v2.49: hidden enemy assassins are invisible
+  if (state && started) for (const u of state.units) if (u.team === 'enemy' && u.stealth && hiddenNow(state, u)) { const v = views.get(u.id); if (v && v.root.visible) { v.root.visible = false; hidSt.push(v); } }
   renderer.render(scene, camera);
+  for (const v of hidSt) v.root.visible = true;
   for (const v of hidHp) v.hp.sprite.visible = true;
   for (const v of hidCine) v.root.visible = true;
   if (sh > 0.001) camera.position.sub(tmpV);

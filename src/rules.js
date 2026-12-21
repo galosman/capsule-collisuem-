@@ -499,7 +499,18 @@ export const ultCd = (s, team) => (s.ult && s.ult[team] && s.ult[team].cd) || 0;
 // Phattra's passive: this unit moved 2+ tiles this turn, so its attacks deal +15%.
 export const vesselBonus = (s, u) => u.lead === 'phattra' && !u.cmd && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
 // Fogfall: units of a fogged team can't be targeted or damaged by the other side.
-export const fogged = (s, u) => !!(s.fog && s.fog[u.team]);
+export const fogged = (s, u) => !!(s.fog && s.fog[u.team]) || hiddenNow(s, u);
+export const teamFogged = (s, u) => !!(s.fog && s.fog[u.team]);
+// v2.49 Stealth (Justin's idea for assassins/scouts): after STEALTH.turns own turns in a row without attacking or
+// being hit, the unit slips into stealth at the start of its turn: it heals STEALTH.heal HP every own turn start and
+// can't be seen or targeted while no enemy stands within STEALTH.reveal tiles. Being hit or attacking ends it.
+export const STEALTH = { units: ['shadowFiend', 'wraith', 'talia', 'compassScout'], turns: 2, heal: 6, reveal: 2 };
+export const stealthy = (u) => !!u && STEALTH.units.includes(u.type) && !u.cmd && !u.adv;
+export const inStealth = (u) => !!(u && u.alive && u.stealth);
+export const hiddenNow = (s, u) => inStealth(u) && !s.units.some((e) => e.alive && e.team !== u.team && !isProp(e) && chebyshev(e, u) <= STEALTH.reveal);
+const STEALTH_TEXT = ` Stealth: ${STEALTH.turns} turns without attacking or being hit = hidden (unseen unless an enemy is within ${STEALTH.reveal} tiles) and +${STEALTH.heal} HP every turn until hit. Attacking ends it.`;
+for (const t of STEALTH.units) if (CONFIG.monsters[t]) CONFIG.monsters[t].trait = (CONFIG.monsters[t].trait || '') + STEALTH_TEXT;
+function breakStealth(u) { if (!u || !stealthy(u)) return; u.loud = true; u.quiet = 0; u.stealth = false; }
 function gain(s, team, amount) {
   if (!team || !amount || !s.ult || !s.ult[team]) return;
   if (s.ult[team].mode === 'monsters') { s.ult[team].meter = Math.min(MONSTER_ULT_CHARGE, s.ult[team].meter + amount); return; }
@@ -1131,6 +1142,7 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   const rd = {}, taken = redirect(state, d, damage, a.team, rd);
   if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke) delete a.status.masterstroke; }
   const before = d.hp;
+  breakStealth(a); breakStealth(d);
   d.hp = Math.max(0, d.hp - taken);
   charge(state, a.team, d, before - d.hp);
   if (p.spot) delete d.status.spot;
@@ -1178,7 +1190,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   if (!state.winner && defender.alive && attacker.alive && timing.parry === 'perfect' && dc0.parryType === 'timed' &&
       dc0.counterStrike && chebyshev(defender, attacker) <= dc0.range) {
     const damage = Math.min(attacker.hp, dc0.counterStrike);
-    attacker.hp -= damage;
+    attacker.hp -= damage; breakStealth(attacker);
     charge(state, defender.team, attacker, damage);
     const killed = attacker.hp <= 0;
     if (killed) { attacker.alive = false; if (cfgOf(attacker).isSymbol) { state.winner = defender.team; state.winReason = 'symbol'; } else checkWipeout(state); }
@@ -1213,7 +1225,7 @@ function pileHit(state, n, a) {
   const p = previewDamage(state, n, a, { ability: true, scale: PILE_ON });
   const shielded = consumeAegis(a);
   const rd = {}, damage = Math.min(a.hp, redirect(state, a, Math.max(1, p.normal), n.team, rd));
-  a.hp -= damage;
+  a.hp -= damage; breakStealth(a); breakStealth(n);
   charge(state, n.team, a, damage);
   if (p.spot) delete a.status.spot;
   const killed = a.hp <= 0;
@@ -1273,6 +1285,7 @@ export function endTurn(state) {
     if (u.rush && u.team === state.turn) delete u.rush;
     if (u.hype && u.hype.by === state.turn && --u.hype.turns <= 0) delete u.hype;
   }
+  for (const u of state.units) if (u.alive && u.team === state.turn && stealthy(u)) { if (!u.loud) u.quiet = (u.quiet || 0) + 1; u.loud = false; }
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
   if (next === 'player') state.turnNumber++;
@@ -1305,6 +1318,15 @@ export function endTurn(state) {
       const h = Math.min(CMD.seraphinaHeal, u.maxHp - u.hp); u.hp += h; heals.push({ unitId: u.id, heal: h, hpAfter: u.hp });
     }
     if (heals.length) events.push({ type: 'passive', id: 'grace', team: next, heals });
+  }
+  {   // Stealth: quiet units slip away; units in stealth heal.
+    const hid = [], heals = [];
+    for (const u of livingUnits(state, next)) {
+      if (!stealthy(u)) continue;
+      if (!u.stealth && (u.quiet || 0) >= STEALTH.turns) { u.stealth = true; hid.push(u.id); }
+      if (u.stealth && u.hp < u.maxHp) { const h = Math.min(STEALTH.heal, u.maxHp - u.hp); u.hp += h; heals.push({ unitId: u.id, heal: h, hpAfter: u.hp }); }
+    }
+    if (hid.length || heals.length) events.push({ type: 'stealth', team: next, hid, heals });
   }
   // Sands of the Dead: burning units take damage at the start of their team's turn.
   for (const u of livingUnits(state, next)) {
@@ -1513,6 +1535,7 @@ function hit(state, source, d, damage) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
   const shielded = consumeAegis(d);
   const rd = {}, dealt = redirect(state, d, damage, source.team, rd);
+  if (source.team !== d.team) { breakStealth(d); breakStealth(source); }
   const before = d.hp;
   d.hp = Math.max(0, d.hp - dealt);
   charge(state, source.team, d, before - d.hp);
