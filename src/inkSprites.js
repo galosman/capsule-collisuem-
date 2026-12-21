@@ -42,7 +42,7 @@ export async function loadSpriteManifest() {
   await Promise.all(entries.map(([id, o]) => new Promise((ok) => {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
-    im.onload = () => { clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: (o && o.h) || 1.6 }; ok(); };
+    im.onload = () => { clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), flip: !!(o && o.flip) }; ok(); };
     im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
     im.src = 'assets/sprites/' + id + '.png';
   })));
@@ -195,7 +195,7 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
   const flat = SPRITE_ART[id] && SPRITE_ART[id].flat && FLAT_IMG[id];
   if (flat) {   // v2.45: one hand-drawn PNG for every state (the animations are tweens + the white flash)
     const im = FLAT_IMG[id], a = SPRITE_ART[id], h = a.h, t = texOf(im, a.pixel);
-    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames: { idle: t, attack: t, hit: t }, listeners: [], pixel: a.pixel, back: null };
+    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames: { idle: t, attack: t, hit: t }, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     cache.set(key, e); return e;
   }
   try {
@@ -280,6 +280,30 @@ function inkShadowTexture() {
   }
   shadowTex = new THREE.CanvasTexture(c); shadowTex.userData.shared = true; return shadowTex;
 }
+// v2.46 a hand-brushed ensō-style ring (white, tinted by the team colour): three loose passes with uneven width and a
+// tapered dry-brush gap, so the glowing team ring reads as one stroke of ink rather than a perfect torus.
+let brushTex = null;
+function brushRingTexture() {
+  if (brushTex) return brushTex;
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  let sd = 41; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  g.lineCap = 'round';
+  const R = N * 0.4;
+  for (const [w, a, off] of [[N * 0.07, 0.95, 0.15], [N * 0.04, 0.8, 0.9], [N * 0.022, 0.65, 2.1]]) {
+    const span = Math.PI * 2 * (0.9 + rnd() * 0.06), steps = 64;
+    for (let i = 0; i < steps; i++) {   // short segments: the width swells and tapers like a loaded brush
+      const t0 = i / steps, t1 = (i + 1) / steps, th0 = off + span * t0, th1 = off + span * t1;
+      const taper = Math.min(1, t0 * 6, (1 - t0) * 3.5), r = R + Math.sin(t0 * 9 + off) * N * 0.008;
+      g.strokeStyle = `rgba(255,255,255,${a * (0.55 + 0.45 * taper)})`; g.lineWidth = Math.max(1, w * (0.35 + 0.65 * taper) * (0.85 + rnd() * 0.3));
+      g.beginPath(); g.arc(N / 2, N / 2, r, th0, th1 + 0.01); g.stroke();
+    }
+  }
+  for (let i = 0; i < 14; i++) {   // flecks thrown off the stroke
+    const th = rnd() * 7, r = R + (rnd() - 0.5) * N * 0.1;
+    g.fillStyle = `rgba(255,255,255,${0.35 + rnd() * 0.4})`; g.beginPath(); g.arc(N / 2 + Math.cos(th) * r, N / 2 + Math.sin(th) * r, 1 + rnd() * 2.2, 0, 7); g.fill();
+  }
+  brushTex = new THREE.CanvasTexture(c); brushTex.colorSpace = THREE.SRGBColorSpace; brushTex.userData.shared = true; return brushTex;
+}
 const SH = { geo: null, mat: null, disc: null, discMat: null, ring: null, halo: null };
 function sharedBase() {
   if (SH.geo) return SH;
@@ -287,7 +311,7 @@ function sharedBase() {
   SH.mat = new THREE.MeshBasicMaterial({ map: inkShadowTexture(), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.9 }); SH.mat.userData.shared = true;
   SH.disc = new THREE.CylinderGeometry(0.4, 0.45, 0.07, 40); SH.disc.userData.shared = true;
   SH.discMat = new THREE.MeshStandardMaterial({ color: 0x5a5248, roughness: 0.7, metalness: 0.1 }); SH.discMat.userData.shared = true;
-  SH.ring = new THREE.TorusGeometry(0.42, 0.034, 8, 48); SH.ring.userData.shared = true;
+  SH.ring = new THREE.PlaneGeometry(1.12, 1.12); SH.ring.rotateX(-Math.PI / 2); SH.ring.userData.shared = true;   // brushed ring decal
   SH.halo = new THREE.RingGeometry(0.45, 0.66, 48); SH.halo.rotateX(-Math.PI / 2); SH.halo.userData.shared = true;
   return SH;
 }
@@ -296,7 +320,7 @@ function ringMat(team, kind) {
   const k = team + kind;
   if (!ringMats[k]) {
     const col = team === 'player' ? INK.ally : INK.enemy;
-    ringMats[k] = kind === 'ring' ? new THREE.MeshBasicMaterial({ color: col, toneMapped: false })
+    ringMats[k] = kind === 'ring' ? new THREE.MeshBasicMaterial({ color: col, map: brushRingTexture(), transparent: true, depthWrite: false, toneMapped: false })
       : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false });
     ringMats[k].userData.shared = true;
   }
@@ -307,7 +331,7 @@ export function buildTeamBase(team, fp = null, scale = 1) {
   const S = sharedBase(), g = new THREE.Group();
   const shadow = new THREE.Mesh(S.geo, S.mat); shadow.scale.set(1.55, 1, 1.25); shadow.position.y = 0.02; shadow.renderOrder = 1; g.add(shadow);
   const disc = new THREE.Mesh(S.disc, S.discMat); disc.position.y = 0.065; disc.receiveShadow = true; g.add(disc);
-  const ring = new THREE.Mesh(S.ring, ringMat(team, 'ring')); ring.rotation.x = Math.PI / 2; ring.position.y = 0.105; g.add(ring);
+  const ring = new THREE.Mesh(S.ring, ringMat(team, 'ring')); ring.position.y = 0.106; ring.renderOrder = 2; g.add(ring);
   const halo = new THREE.Mesh(S.halo, ringMat(team, 'halo')); halo.position.y = 0.035; halo.renderOrder = 2; g.add(halo);
   if (fp) g.scale.set(fp.cols * 1.15, 1, fp.rows * 1.05);
   else g.scale.set(scale, 1, scale);
@@ -321,6 +345,7 @@ export function buildBillboard(type, team, cmd = null, rival = null) {
   const body = new THREE.Group(), flip = new THREE.Group(); body.add(flip); flip.position.y = BASE_TOP;
   const mat = spriteMaterial(e.frames.idle);
   const plane = new THREE.Mesh(planeGeo(e), mat); plane.renderOrder = 2; flip.add(plane);
+  if (e.flip) plane.scale.x = -1;   // manifest "flip": art drawn facing left is mirrored to face right
   const bb = { body, flip, plane, mat, entry: e, state: 'idle', h: e.h, w: e.w, sign: 1, view: 'front' };
   const apply = () => {
     const b = bb.view === 'back' && backOf(bb.entry);

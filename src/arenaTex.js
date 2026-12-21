@@ -4,6 +4,8 @@
 // so each tile reads clearly in the tactical and shoulder views. Obstacle maps are light grey detail that
 // multiplies the obstacle's own colour.
 import * as THREE from '../vendor/three.module.min.js';
+import { art } from './artStyle.js';
+import { inkTileEdges } from './inkWorld.js';
 
 const S = 256;
 const cache = new Map();
@@ -154,6 +156,7 @@ export function tileTexture(theme, type, base, variant = 0) {
   const [c, g] = canvas(), seed = 11 + variant * 977 + type.length * 31, rnd = seeded(seed);
   (PAINT[theme + '.' + type] || generic)(g, rnd, base, seed);
   grout(g, type === 'Lava' ? 6 : 7, type === 'Ice' ? 0.4 : 0.6);
+  if (art.ink) inkTileEdges(c, seed);   // v2.46 hand-brushed ink tile edges (colours kept)
   const t = toTex(c); cache.set(k, t); return t;
 }
 // Emissive mask for lava tiles: only the veins glow.

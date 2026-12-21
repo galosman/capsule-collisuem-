@@ -6,8 +6,10 @@
 
 const CSS = `
 html.ink{--ink:#1b1814;--paper:#f3ead8;--paper2:#e6d9bf;--indigo:#2b47c8;--verm:#d8401c;--ochre:#d9a032}
-html.ink #inkPaper{position:fixed;inset:0;pointer-events:none;z-index:0;   /* v2.45: a soft dark ink vignette, no paper grain over the scene */
-  background:radial-gradient(130% 100% at 50% 45%,#0000 58%,#05060c55 85%,#030408a0 100%);opacity:.9}
+html.ink #inkPaper{position:fixed;inset:0;pointer-events:none;z-index:0;   /* v2.45 soft dark ink vignette */
+  background:radial-gradient(130% 100% at 50% 45%,#0000 62%,#3a2c1a33 88%,#2a1e1066 100%);opacity:.9}
+html.ink #inkPaper::after{content:"";position:absolute;inset:0;background-image:var(--washi);background-size:240px 240px;   /* v2.46 washi grain */
+  mix-blend-mode:multiply;opacity:.16}
 html.ink body.exploring #inkPaper,html.ink body.titleOn #inkPaper{opacity:.55}
 html.ink #hud .panel,html.ink #setPanel,html.ink #jumpBar,html.ink #ultPanel{background:linear-gradient(170deg,#f7f0e2 0%,#efe4cd 70%,#e5d6b8 100%);color:var(--ink);
   border:2px solid var(--ink);border-radius:5px;box-shadow:3px 4px 0 #1b181430,inset 0 0 0 3px #f7f0e2,inset 0 0 0 4px #1b181422;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -66,27 +68,59 @@ html.ink .logo{background:linear-gradient(#fffaf0,#f0dcb0 70%,#d9a032);-webkit-b
 html.ink body #xHud .xp{background:rgba(27,24,20,.86);border:1.5px solid #e6d9bf88;border-radius:6px}
 html.ink button.primary{background:linear-gradient(#3654d8,#22389e);border-color:#9fb0ff}
 html.ink button.danger{background:linear-gradient(#e2502a,#a52c12);border-color:#ffb49a}
+/* v2.46 rough ink-brush borders (border-image from a generated SVG, so sizes and hit targets don't change) */
+html.ink #hud .panel,html.ink #setPanel,html.ink #jumpBar,html.ink #ultPanel,html.ink #hint,html.ink #rivalChip{border-image:var(--brushP) 24 / 7px / 2px round}
+html.ink #hud button,html.ink #ultPanel button,html.ink #setPanel button,html.ink #jumpBtn{border-image:var(--brushB) 24 / 6px / 2px round}
+html.ink #btnEnd{border-image:var(--brushB) 24 / 7px / 2px round!important}
+html.ink #hud .panel,html.ink #hint,html.ink #btnMenu,html.ink #btnMusic,html.ink #btnGear,html.ink #btnUndo,html.ink #btnView,html.ink #btnAttack:not(.primary):not(.danger),html.ink #jumpBtn:not(.on){background-image:var(--washi),linear-gradient(170deg,#f7f0e2,#e9dcc2)!important;background-size:240px 240px,100% 100%!important;background-blend-mode:multiply}
+html.ink #hud button.primary,html.ink #btnEnd.primary{background-image:var(--washi),radial-gradient(120% 140% at 30% 20%,#4a68e0 0%,#2a42b0 45%,#1a2a78 100%)!important;background-size:240px 240px,100% 100%!important;background-blend-mode:multiply}
 `;
 
-function grainURL() {
+// v2.46 washi grain: warm fibres + mottled pulp, tiled under mix-blend-mode multiply (darkens, never washes out).
+function washiURL() {
   try {
-    const c = document.createElement('canvas'); c.width = c.height = 180; const g = c.getContext('2d'), im = g.createImageData(180, 180);
-    let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < im.data.length; i += 4) {   // rice-paper fibres: sparse dark specks + faint light flecks
-      const r = rnd(), dark = r < 0.5;
-      im.data[i] = dark ? 60 : 255; im.data[i + 1] = dark ? 45 : 250; im.data[i + 2] = dark ? 25 : 235; im.data[i + 3] = Math.round((dark ? 0.06 : 0.05) * 255 * rnd());
+    const N = 240, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    g.fillStyle = '#fbf3e4'; g.fillRect(0, 0, N, N);
+    let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 90; i++) {   // pulp mottling
+      const x = rnd() * N, y = rnd() * N, r = 8 + rnd() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(150,120,80,${0.05 + rnd() * 0.07})`); gr.addColorStop(1, 'rgba(150,120,80,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
-    g.putImageData(im, 0, 0);
-    g.strokeStyle = 'rgba(80,60,30,.05)'; g.lineWidth = 1;
-    for (let i = 0; i < 26; i++) { const x = rnd() * 180, y = rnd() * 180; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y + rnd() * 8, x + 14 + rnd() * 18, y + (rnd() - 0.5) * 10); g.stroke(); }
+    g.lineCap = 'round';
+    for (let i = 0; i < 55; i++) {   // kozo fibres
+      const x = rnd() * N, y = rnd() * N, a = rnd() * 6.3, L = 6 + rnd() * 18;
+      g.strokeStyle = `rgba(120,95,60,${0.06 + rnd() * 0.1})`; g.lineWidth = 0.5 + rnd() * 0.9;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.6) * L * 0.5, y + Math.sin(a + 0.6) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    }
     return 'url(' + c.toDataURL('image/png') + ')';
   } catch (e) { return 'none'; }
+}
+// v2.46 a rough brushed rectangle as an SVG data URI for border-image: a loaded stroke + a dry second pass, both pushed
+// through turbulence displacement so the edges fray like a brush on paper. Drawn at 96 px, sliced at 24 and repeated.
+function brushURL(seed) {
+  let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const n = 96, path = (o, j) => {
+    const pts = [], k = 8, e = (v) => (v + (rnd() - 0.5) * j).toFixed(1), L = n - 2 * o;
+    for (let i = 0; i < k; i++) pts.push([o + L * i / k, o]);
+    for (let i = 0; i < k; i++) pts.push([n - o, o + L * i / k]);
+    for (let i = 0; i < k; i++) pts.push([n - o - L * i / k, n - o]);
+    for (let i = 0; i < k; i++) pts.push([o, n - o - L * i / k]);
+    return 'M' + pts.map(([x, y]) => e(x) + ' ' + e(y)).join('L') + 'Z';
+  };
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${n}' height='${n}' viewBox='0 0 ${n} ${n}'>` +
+    `<filter id='b' x='-10%' y='-10%' width='120%' height='120%'><feTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='2' seed='${seed % 97}'/>` +
+    `<feDisplacementMap in='SourceGraphic' scale='7'/></filter><g filter='url(%23b)' fill='none' stroke='%231b1814' stroke-linejoin='round' stroke-linecap='round'>` +
+    `<path d='${path(9, 3)}' stroke-width='11' opacity='.95'/>` +
+    `<path d='${path(13, 4)}' stroke-width='3.5' opacity='.5'/></g></svg>`;
+  return `url("data:image/svg+xml,${svg.replace(/</g, '%3C').replace(/>/g, '%3E')}")`;
 }
 
 export function initInkHud() {
   const st = document.createElement('style'); st.id = 'inkCss'; st.textContent = CSS; document.head.appendChild(st);
   const paper = document.createElement('div'); paper.id = 'inkPaper'; paper.setAttribute('aria-hidden', 'true');
-  paper.style.setProperty('--grain', grainURL());
+  const root = document.documentElement.style;
+  root.setProperty('--washi', washiURL());
+  root.setProperty('--brushP', brushURL(11)); root.setProperty('--brushB', brushURL(23));
   const scene = document.getElementById('scene');
   if (scene && scene.parentNode) scene.parentNode.insertBefore(paper, scene.nextSibling); else document.body.appendChild(paper);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9dcc3');

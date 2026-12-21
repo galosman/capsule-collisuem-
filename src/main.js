@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.45.2';
+const VERSION = '2.46.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -248,12 +248,29 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 /* ------------------------------ overlays ------------------------------ */
 function tileTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
+  if (art.ink) return inkTileTexture(c);
   const g = c.getContext('2d');
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.fillStyle = 'rgba(255,255,255,.34)'; rr(8, 8, 112, 112, 16); g.fill();
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; rr(8, 8, 112, 112, 16); g.stroke();
   return new THREE.CanvasTexture(c);
 }
+// v2.46 ink overlays (Justin's paint-style spec): a translucent wash inside a dry-brush frame, tinted by OV_INK
+// (indigo move, vermilion attack / danger), bright enough to read on the warm charcoal night scene.
+function inkTileTexture(c) {
+  const g = c.getContext('2d'); let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const jit = (pts, j) => pts.map(([x, y]) => [x + (rnd() - 0.5) * j, y + (rnd() - 0.5) * j]);
+  const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  g.fillStyle = 'rgba(255,255,255,.36)'; poly(jit([[12, 12], [64, 9], [116, 12], [119, 64], [116, 116], [64, 119], [12, 116], [9, 64]], 6)); g.fill();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let pass = 0; pass < 3; pass++) {   // three loose brush passes = uneven ink density along the frame
+    g.strokeStyle = 'rgba(255,255,255,' + [1, 0.65, 0.5][pass] + ')'; g.lineWidth = [8, 4.5, 2.5][pass];
+    const o = 13 + pass * 1.5; poly(jit([[o, o], [128 - o, o], [128 - o, 128 - o], [o, 128 - o]], 5)); g.stroke();
+  }
+  for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(8 + rnd() * 112, rnd() < 0.5 ? 7 + rnd() * 6 : 115 + rnd() * 6, 1 + rnd() * 2, 0, 7); g.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+const OV_INK = { danger: 0xff3a1c, movePick: 0x9fb4ff, move: 0x4a68ff, attack: 0xff4a1e, threat: 0xff8a2a, threatMove: 0xe8661a, special: 0xb45cff, ability: 0xffc23a, abilityPick: 0xfff0b0, charge: 0xff2a10 };
 const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
 let tileTex = null;
 function buildOverlays() {
@@ -269,7 +286,7 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) { m.material.color.setHex(OV_COLOR[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+    if (mode) { m.material.color.setHex((art.ink ? OV_INK : OV_COLOR)[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
   }
   if (art.ink) inkArrows(map);
 }

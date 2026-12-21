@@ -60,6 +60,15 @@ function createGiantModel(type, team) {
   return root;
 }
 
+// v2.46 ink style: 3D pieces stand on the same brushed ink ring + ink shadow as the sprites (indigo ally, vermilion
+// enemy; an oval over both tiles for a Colossus) instead of the glossy team cylinder.
+function inkBase(root, type, team, cmd) {
+  const ud = root.userData;
+  for (const o of [ud.base, ud.rim]) if (o && o.parent === root) root.remove(o);
+  const fp = CONFIG.monsters[type] && CONFIG.monsters[type].footprint;
+  const b = buildTeamBase(team, fp && (fp.cols > 1 || fp.rows > 1) ? fp : null, cmd ? 1.08 : 1);
+  root.add(b.group); ud.base = b.group; ud.rim = b.ring;
+}
 // v2.39: in the ink art style every unit (not props like barricades / ice walls) is a UnitBillboard (inkSprites.js).
 export function createModel(type, team, cmd = null, rival = null, adv = null) {
   // v2.41 an advisor holding the back line: the orphan's own piece when it has one, else a portrait standee.
@@ -67,7 +76,9 @@ export function createModel(type, team, cmd = null, rival = null, adv = null) {
   else if (type === 'symbol' && adv && advisorOf(adv)) return createCommanderModel(null, team, null, adv);
   // v2.45: a unit is a 2D billboard only when it has hand-drawn art (assets/sprites/manifest.json); else its 3D piece
   if (art.ink && hasSpriteArt(rival || cmd || type) && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
-  return createModel3D(type, team, cmd, rival);
+  const root = createModel3D(type, team, cmd, rival);
+  if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) inkBase(root, type, team, cmd);
+  return root;
 }
 function inkAura(color) {
   const aura = new THREE.Group(); aura.visible = false;

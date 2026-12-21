@@ -1,6 +1,7 @@
 // Capsule Coliseum v2.39 — Sumi-e / ink-wash look for the 3D arenas (geometry unchanged, so camera rotation and
 // the shoulder view still work). Applied once at load when the ink art style is on:
-//  - applyInkLooks(): v2.45 twilight slate-indigo skies + charcoal-ink fog, arena colours/lights/glows kept.
+//  - applyInkLooks(): parchment page + ink-smoke sky, parchment mist fog (v2.46), arena colours/lights/glows kept.
+//  - inkTileEdges(): hand-brushed black ink frame painted over a tile texture (colours untouched).
 //  - inkCanvas(): post-pass for the procedural tile / obstacle textures (softer colour, darker crack lines, paper grain).
 //  - inkifyTree(): after an arena is built, swaps its materials for matte ink-wash versions (cached, so shared
 //    materials are converted once), adds crisp black EdgesGeometry outlines to props, pillars, rooftops and walls,
@@ -9,14 +10,16 @@ import * as THREE from '../vendor/three.module.min.js';
 import { LOOKS } from './arenaLook.js';
 
 // v2.45 (Justin: the ink update washed the scene out): the ink style now keeps every arena's own colours, textures,
-// lights and glows, under a deep slate-indigo twilight sky with dark charcoal-ink fog. Only the black ink outlines
+// lights and glows. Only the black ink outlines
 // (inkifyTree with convert: false), darker tile crevices and stronger key-light shadows are added on top.
+// v2.46 (Justin's sumi-e mock-up, 2026-12-21: "how the maps should look WITH COLOR"): a warm parchment page with
+// charcoal ink-wash smoke at the top and parchment mist for fog; the arena itself keeps its full colours and lights.
 const NIGHT = {
-  coliseum: { bg: 'radial-gradient(120% 90% at 50% 16%,#2a3560 0%,#161c38 45%,#0b0e1c 80%,#06070e 100%)', fog: 0x141826 },
-  khemet: { bg: 'radial-gradient(120% 95% at 50% 12%,#5a3a52 0%,#2a2346 32%,#141631 62%,#08090f 100%)', fog: 0x1c1620 },
-  ashford: { bg: 'linear-gradient(180deg,#0b0f1a 0%,#1a2236 42%,#26304a 70%,#0a0d14 100%)', fog: 0x161b26 },
-  azurea: { bg: 'linear-gradient(180deg,#05060f 0%,#141a3e 38%,#2a2458 66%,#3a2d63 82%,#141428 100%)', fog: 0x1a1a34 },
-  therma: { bg: 'linear-gradient(180deg,#0b0d16 0%,#1c2034 45%,#2a2c40 72%,#0b0c12 100%)', fog: 0x181a24 }
+  coliseum: { bg: 'radial-gradient(55% 30% at 22% 8%,#2a241daa,#0000 72%),radial-gradient(48% 26% at 78% 16%,#2a241d88,#0000 70%),radial-gradient(70% 22% at 50% 0%,#2a241d66,#0000 75%),linear-gradient(180deg,#d8cbb2 0%,#ece3d0 46%,#e2d6bf 100%)', fog: 0xe0d4bc },
+  khemet: { bg: 'radial-gradient(55% 30% at 22% 8%,#3a2a1caa,#0000 72%),radial-gradient(48% 26% at 78% 16%,#3a2a1c88,#0000 70%),radial-gradient(70% 22% at 50% 0%,#3a2a1c66,#0000 75%),linear-gradient(180deg,#dcc6a0 0%,#eedfc4 46%,#e4cfa8 100%)', fog: 0xe2cfae },
+  ashford: { bg: 'radial-gradient(55% 30% at 22% 8%,#22252aaa,#0000 72%),radial-gradient(48% 26% at 78% 16%,#22252a88,#0000 70%),radial-gradient(70% 22% at 50% 0%,#22252a66,#0000 75%),linear-gradient(180deg,#cfcbc2 0%,#e6e2d8 46%,#d9d4c8 100%)', fog: 0xd8d3c8 },
+  azurea: { bg: 'radial-gradient(55% 30% at 22% 8%,#262236aa,#0000 72%),radial-gradient(48% 26% at 78% 16%,#26223688,#0000 70%),radial-gradient(70% 22% at 50% 0%,#26223666,#0000 75%),linear-gradient(180deg,#d0c9cf 0%,#e8e1de 46%,#d8d0d4 100%)', fog: 0xdad2d4 },
+  therma: { bg: 'radial-gradient(55% 30% at 22% 8%,#26241faa,#0000 72%),radial-gradient(48% 26% at 78% 16%,#26241f88,#0000 70%),radial-gradient(70% 22% at 50% 0%,#26241f66,#0000 75%),linear-gradient(180deg,#d2cbbe 0%,#e7e0d2 46%,#dad2c2 100%)', fog: 0xdad2c4 }
 };
 export function applyInkLooks() {
   for (const [theme, L] of Object.entries(LOOKS)) {
@@ -119,4 +122,32 @@ export function inkifyTree(root, { edges = true, convert = true, paper = 0xe8dcc
   });
   for (const o of add) { const l = new THREE.LineSegments(edgesOf(o.geometry), inkLineMaterial()); l.userData.inked = true; l.raycast = () => {}; o.add(l); }
   return root;
+}
+
+// v2.46: a hand-brushed black ink frame around a tile texture (in place). Only the border is painted, so the tile keeps
+// its own colour; three loose, jittered strokes of uneven density read as a brush rather than a ruled grout line.
+export function inkTileEdges(c, seed = 3) {
+  const g = c.getContext('2d'), S = c.width; let sd = seed * 7919 + 13;
+  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  const side = (x0, y0, x1, y1, o, w, a) => {   // one brush stroke along a side, wobbling inward/outward
+    const n = 7, nx = y1 === y0 ? 0 : 1, ny = y1 === y0 ? 1 : 0;
+    g.strokeStyle = `rgba(8,7,6,${a})`; g.lineWidth = w * (0.75 + rnd() * 0.5); g.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, j = (rnd() - 0.5) * S * 0.018, x = x0 + (x1 - x0) * t + nx * (o + j), y = y0 + (y1 - y0) * t + ny * (o + j);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  };
+  for (const [w, a, o] of [[S * 0.05, 0.55, S * 0.012], [S * 0.026, 0.7, S * 0.03], [S * 0.012, 0.45, S * 0.05]]) {
+    const L = -S * 0.02, H = S * 1.02;
+    side(L, 0, H, 0, o, w, a); side(L, S, H, S, -o, w, a);
+    side(0, L, 0, H, o, w, a); side(S, L, S, H, -o, w, a);
+  }
+  for (let i = 0; i < 6; i++) {   // dry-brush specks near the frame
+    g.fillStyle = `rgba(8,7,6,${0.25 + rnd() * 0.35})`; const e = rnd() < 0.5, f = rnd() < 0.5;
+    const x = e ? (f ? rnd() * S * 0.08 : S - rnd() * S * 0.08) : rnd() * S, y = e ? rnd() * S : (f ? rnd() * S * 0.08 : S - rnd() * S * 0.08);
+    g.beginPath(); g.arc(x, y, 0.8 + rnd() * S * 0.008, 0, 7); g.fill();
+  }
+  g.restore();
 }
