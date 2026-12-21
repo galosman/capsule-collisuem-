@@ -282,6 +282,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
       // Commanders (v2.12): every unit of the team carries its leader (`lead`); the Symbol becomes the Commander.
       const cmd = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
       if (cmd) { unit.lead = cmd; if (fld ? c.fieldCmd === cmd : c.isSymbol) unit.cmd = cmd; }
+      if (unit.cmd && c.isSymbol) unit.home = { x, z };   // v2.44 commanders may walk; Orphan Man's passive needs his post
       if (fld && c.isSymbol) { unit.adv = fld.advisor; unit.alias = ADVISORS[fld.advisor].name; }   // the advisor holds the back line
       if (cmd === 'cleo' && !c.isSymbol) unit.rush = true;   // Sun-Called: +1 move on the first turn   // Sun-Called: +1 move on the first turn
       // Ladder rival (v2.19): leads with a commander kit under its own name; `element` retargets a +ATK% passive.
@@ -345,7 +346,7 @@ function leadCfg(u) {
   if (!u.lead) return jammed(u) ? jamCfg(modCfg(u)) : modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (jammed(u) ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (jammed(u) ? 1 : 0) + '|' + (u.leadAway ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
@@ -356,7 +357,7 @@ function leadCfg(u) {
     if (u.lead === 'solar' && b.element === (u.leadEl || 'Fire') && b.atk > 0) c.atk = Math.round(b.atk * (1 + (u.leadPct || CMD.cleoFireAtk)));
     if (u.lead === 'cleo' && u.rush) c.move = b.move + CMD.cleoRushMove;   // Sun-Called (first turn)
     if (u.lead === 'mist' && (b.movement || 'walk') === 'stride') c.move = b.move + CMD.thermaStrideMove;
-    if (u.lead === 'orphan' && !b.isSymbol && b.def > 0) c.def = b.def + CMD.orphanDef;   // v2.39 Remote Interception: fortified
+    if (u.lead === 'orphan' && !b.isSymbol && b.def > 0 && !u.leadAway) c.def = b.def + CMD.orphanDef;   // off while he's left his post   // v2.39 Remote Interception: fortified
     if (u.hype && !b.isSymbol) c.move = c.move + CMD.hypeMove;                    // v2.39 Glasses Off: HYPE
     if (u.rage && b.atk > 0) c.atk = c.atk + u.rage;
     if (jammed(u)) c.move = Math.max(1, c.move - 1);                              // v2.41 Watch Jammer
@@ -545,6 +546,15 @@ function cleanse(u) {
 }
 // v2.39 damage hooks for commander passives, run before a hit lands on d. Returns the damage d still takes and
 // fills `ev` with what happened: ward (Orphan Man's shields), icpt (Remote Interception), contract (Cleo).
+// v2.44 (Justin): commanders can walk (never attack). Orphan Man's Remote Interception and +3 DEF only work
+// while he stands on his starting tile; a field Orphan Man (no `home`) keeps them wherever he is.
+export const atPost = (c) => !c.home || (c.x === c.home.x && c.z === c.home.z);
+function syncPost(s, c) {
+  if (c.cmd !== 'orphan' || !c.home) return null;
+  const away = !atPost(c);
+  for (const u of s.units) if (u.team === c.team) { if (away) u.leadAway = true; else delete u.leadAway; }
+  return away;
+}
 function redirect(s, d, damage, byTeam, ev) {
   if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
   const st = d.status && d.status.ward;
@@ -559,7 +569,7 @@ function redirect(s, d, damage, byTeam, ev) {
     const c = s.units.find((u) => u.alive && u.team === d.team && u.cmd);
     const g = s.ult && s.ult[d.team], stamp = turnStamp(s);
     const take = c ? Math.min(c.hp, Math.max(1, Math.round(damage * CMD.orphanShare))) : 0;
-    if (c && g && !c.frozen && !(g.icpt && g.icpt.at === stamp && g.icpt.n >= CMD.orphanBlocks) && chebyshev(c, d) <= CMD.orphanReach && c.hp - take >= c.maxHp * 0.25) {
+    if (c && g && !c.frozen && atPost(c) && !(g.icpt && g.icpt.at === stamp && g.icpt.n >= CMD.orphanBlocks) && chebyshev(c, d) <= CMD.orphanReach && c.hp - take >= c.maxHp * 0.25) {
       g.icpt = { at: stamp, n: (g.icpt && g.icpt.at === stamp ? g.icpt.n : 0) + 1 };
       c.hp -= take; charge(s, byTeam, c, take);
       ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: c.hp <= 0, saved: damage };
@@ -1185,7 +1195,10 @@ export function performMove(state, unit, x, z) {
   let heal = 0;
   const c = cfgOf(unit);
   if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null };
+  const wasAway = !!unit.home && !(from.x === unit.home.x && from.z === unit.home.z);
+  const away = syncPost(state, unit);
+  const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.

@@ -47,7 +47,7 @@ export const COMMANDERS = {
   orphan: {
     id: 'orphan', name: 'Orphan Man', district: 'The Cellar', title: 'The Nameless Architect', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0x9fd8ff },
     unlockAt: 5,
-    passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +3 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 15% of the blow himself. He stops intercepting below a quarter of his HP.' },
+    passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +3 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 15% of the blow himself. He stops intercepting below a quarter of his HP. It all works only from his post: if he walks off his starting tile, the passive switches off until he goes back.' },
     ult: { id: 'ward', name: 'Architect\'s Ward', kind: 'self', charge: 65, desc: 'Every monster of yours gets a shield that soaks the next 45 damage, until the end of your next turn.' },
     bio: 'A former architect who woke in a dark orphanage cellar after a failed Quota drove a village mad and the staff fled. His curse strips away solo offense: he can only equip, fortify and protect. So he trained the five orphans with him into one interlocking unit, and his battered watch shows only raw, shifting numbers. He hides his real name so the kids never come looking for him once their curses are broken.'
   },

@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.43.0';
+const VERSION = '2.44.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1357,6 +1357,11 @@ async function animateMove(ev) {
   v.root.position.copy(prev);
   if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
+  if (ev.post) {   // v2.44 Orphan Man left / returned to his post: Remote Interception off / on
+    const side = U(ev.unitId).team === 'player' ? 'p' : 'e', back = ev.post === 'back';
+    fx.text(back ? 'INTERCEPTION ON' : 'INTERCEPTION OFF', up(prev, 0.4), { color: back ? '#9fd8ff' : '#ff9a7a', size: 0.6, life: 1.3 });
+    logLine('<b>' + nm(U(ev.unitId)) + '</b> ' + (back ? 'is back at his post: Remote Interception and +3 DEF are on again.' : 'leaves his post: Remote Interception and +3 DEF are off until he returns.'), side);
+  }
 }
 
 // v2.33 hit feel: the struck piece flashes pure white for a few frames (its meshes swap to one shared

@@ -155,3 +155,19 @@ test('AI uses every new ULT and full games run clean', () => {
   }
   assert.ok(ultCharge('therma') > 0);
 });
+
+test('v2.44 commanders can walk; Orphan Man\'s passive only works from his post', async () => {
+  const m = await import('../src/rules.js');
+  const s = m.createState({ commanders: { player: 'orphan', enemy: 'cleo' } });
+  const o = s.units.find((u) => u.id === 'player-symbol'), k = s.units.find((u) => u.id === 'player-ironKnight');
+  k.z = 4;
+  const def = m.cfgOf(k).def;
+  assert.ok(m.movableTiles(s, o).length > 0, 'the Commander can walk');
+  assert.equal(m.attackTargets(s, o).length, 0, 'but never attacks');
+  assert.equal(m.performMove(s, o, 0, 6).post, 'left');
+  assert.equal(m.cfgOf(k).def, def - 3, '+3 DEF off');
+  assert.ok(!m.atPost(o));
+  s.ap = 6;
+  assert.equal(m.performMove(s, o, 0, 7).post, 'back');
+  assert.equal(m.cfgOf(k).def, def, '+3 DEF back');
+});

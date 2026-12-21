@@ -229,7 +229,7 @@ export function initProfiles(ctx) {
       (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
       (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +
       (u.frozen ? '<div class="pfBox">❄ Frozen by Life-Break: no ULT this turn.</div>' : '') +
-      '<div class="pfQuote">Commanders never move or attack. If this one falls, the match is over.</div>', null, true);
+      '<div class="pfQuote">Commanders can walk (1 tile per AP) but never attack. If this one falls, the match is over.</div>', null, true);
   }
 
   // A ladder rival on the board (tap its info card): sprite, HP, meter, its own passive and ULT.
@@ -240,7 +240,7 @@ export function initProfiles(ctx) {
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
       '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + '</b> · once per match<br>' + esc(r.ult.desc) + '</div>' +
-      '<div class="pfQuote">The rival never moves or attacks. Bring them down and the stage is yours.</div>');
+      '<div class="pfQuote">The rival can walk but never attacks. Bring them down and the stage is yours.</div>');
   }
 
   /* ---------------- in-fight rival chip ---------------- */
