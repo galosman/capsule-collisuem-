@@ -10,11 +10,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { LOOKS } from './arenaLook.js';
 
 const PAPER = {
-  coliseum: { bg: 'radial-gradient(120% 90% at 50% 22%,#f7f0e1 0%,#eadfc6 55%,#cdb994 100%)', fog: 0xe8dcc3 },
-  khemet: { bg: 'radial-gradient(120% 95% at 50% 18%,#f8ecd2 0%,#ecd4a8 50%,#c79a62 100%)', fog: 0xeedbb4 },
-  ashford: { bg: 'linear-gradient(180deg,#eceae4 0%,#dcdad3 45%,#c3c3bd 100%)', fog: 0xdedcd5 },
-  azurea: { bg: 'linear-gradient(180deg,#e9e7ef 0%,#d7d5e3 50%,#b4b3c9 100%)', fog: 0xdcdae6 },
-  therma: { bg: 'linear-gradient(180deg,#ebe8e1 0%,#d8d4ca 50%,#bdb7aa 100%)', fog: 0xdcd8ce }
+  coliseum: { bg: 'radial-gradient(120% 90% at 50% 22%,#f7f0e1 0%,#eadfc6 55%,#cdb994 100%)', fog: 0xe8dcc3, ground: 0xb3a07a },
+  khemet: { bg: 'radial-gradient(120% 95% at 50% 18%,#f8ecd2 0%,#ecd4a8 50%,#c79a62 100%)', fog: 0xeedbb4, ground: 0xc8955c },
+  ashford: { bg: 'linear-gradient(180deg,#eceae4 0%,#dcdad3 45%,#c3c3bd 100%)', fog: 0xdedcd5, ground: 0x9ea2a3 },
+  azurea: { bg: 'linear-gradient(180deg,#e9e7ef 0%,#d7d5e3 50%,#b4b3c9 100%)', fog: 0xdcdae6, ground: 0xb4b2c8 },
+  therma: { bg: 'linear-gradient(180deg,#ebe8e1 0%,#d8d4ca 50%,#bdb7aa 100%)', fog: 0xdcd8ce, ground: 0xa49c8c }
 };
 export function applyInkLooks() {
   for (const [theme, L] of Object.entries(LOOKS)) {
@@ -24,7 +24,7 @@ export function applyInkLooks() {
       hemi: [0xfff7ea, 0x80725f, 2.1], key: [0xfff0da, theme === 'khemet' ? 2.9 : 2.5],
       fill: [L.fill[0], Math.min(L.fill[1], theme === 'khemet' ? 26 : 12)],
       rim: [0xffffff, 0.25], fog: null, fogExp: [P.fog, theme === 'azurea' ? 0.006 : 0.008],
-      edge: 0x1b1814, edgeOpacity: 0.5, stone: 0x5e564c, inkPaper: P.fog,
+      edge: 0x1b1814, edgeOpacity: 0.5, stone: 0x5e564c, inkPaper: P.ground, inkWash: P.fog,
       frameColor: 0x2a2622, baseColor: 0x4a4238
     });
     const t = L.tiles || (L.tiles = {});
@@ -35,7 +35,7 @@ export function applyInkLooks() {
       azurea: { Plains: 0xb9b8c6, Lava: 0x7a3a2a, Ice: 0xdde6ee, Water: 0x7f92a1, Forest: 0x8a9a84 }
     }[theme];
     if (T) Object.assign(t, T);
-    if (L.floor !== undefined) L.floor = P.fog;
+    if (L.floor !== undefined) L.floor = P.ground;   // v2.43.1: the ground keeps a wash of its own colour, so boards stand on it instead of floating on the page
   }
 }
 
@@ -101,7 +101,7 @@ export function inkLineMaterial() {
   if (!lineMat) { lineMat = new THREE.LineBasicMaterial({ color: 0x15120e, transparent: true, opacity: 0.85 }); lineMat.userData.shared = true; }
   return lineMat;
 }
-export function inkifyTree(root, { edges = true, paper = 0xe8dcc3, maxVerts = 2500, maxRadius = 4 } = {}) {
+export function inkifyTree(root, { edges = true, paper = 0xe8dcc3, wash = paper, maxVerts = 2500, maxRadius = 4 } = {}) {
   const add = [];
   root.traverse((o) => {
     if (o.userData.inked) return;
@@ -111,9 +111,9 @@ export function inkifyTree(root, { edges = true, paper = 0xe8dcc3, maxVerts = 25
     if (o.isMesh && !o.isInstancedMesh && o.geometry && o.material.color && !o.material.transparent && !o.material.userData.wash) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       const sc = Math.max(o.scale.x, o.scale.y, o.scale.z), far = Math.hypot(o.position.x, o.position.z);
-      if (o.geometry.boundingSphere.radius * sc > 5 && far > 14) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(paper), 0.6); o.material.userData.wash = true; }
+      if (o.geometry.boundingSphere.radius * sc > 5 && far > 14) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(wash), 0.3); o.material.userData.wash = true; }
     }
-    // the far ground plane under an arena becomes the page itself
+    // the far ground plane under an arena: a flat wash in the map's ground colour
     if (o.isMesh && o.geometry && (o.geometry.type === 'CircleGeometry' || o.geometry.type === 'PlaneGeometry') && o.material.color && !o.material.transparent && !o.material.map) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       if (o.geometry.boundingSphere.radius > 12) { o.material = o.material.clone(); o.material.color.setHex(paper); o.material.emissive && o.material.emissive.setHex(0); }

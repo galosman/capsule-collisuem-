@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.44.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.44.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -113,6 +113,7 @@ Current version: **2.44.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Arenas (`src/inkWorld.js`): `applyInkLooks()` rewrites arenaLook LOOKS (paper CSS bg, flat warm light, paper FogExp2, washed tile palettes, ink grid edge); `inkCanvas()` post-pass on arenaTex tile/obstacle textures; `inkifyTree()` after every board/surroundings build converts materials in place (hue at 45% saturation, lightness remapped, matte; strong emissive kept for lava/flames/windows; additive glows → normal), adds black EdgesGeometry outlines (cached per shared geometry), pales big distant shapes and turns the far ground into the page. buildBoard adds vertical tile edges to its single line mesh. Overlays: brushed tile texture (`inkTileTexture`), `OV_INK` colours (indigo move, vermilion attack/danger), `inkArrows` on move tiles next to the selected piece, vermilion reticle on the target (tgtRing).
   - Hubs: explore.js `inkHubLooks()` (paper clear/fog, daylight), `inkVertexColors` lifts the merged city colours, `inkifyTree` with edges on the merged city mesh, NPCs/trader/chests; works for any zone builder (Ashford, Khemet, Therma).
   - HUD (`src/inkHud.js`, `html.ink`): parchment battle HUD (turn chip, AP pips, unit card, hint, preview, dock, ULT/TEAM, ⚙ panel, ULT panel, TEAM strip), black-ink lacquer menu sheets (keeps all light-on-dark text readable), rice-paper grain + vignette overlay `#inkPaper` (CSS only, z 0 under the HUD), ink title logo in portrait.
+  - v2.44.1 (Justin: "why are my maps all floating"): the ground under each arena keeps its own washed colour (`PAPER[theme].ground`, sand / ochre / snow-grey / lavender) instead of turning into the page; big distant shapes pale only 30% toward the fog (`inkWash`). Azurea still floats on purpose (sky rooftops).
   - Perf: ink draws fewer calls/triangles than classic (Khemet 434 vs 463 calls, 21k vs 39k tris at 390x844).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).

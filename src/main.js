@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.44.0';
+const VERSION = '2.44.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -169,7 +169,7 @@ function applyArena(theme, size) {
   scene.remove(arena.group);
   disposeTree(arena.group);
   arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
-  if (art.ink) inkifyTree(arena.group, { paper: look.inkPaper });
+  if (art.ink) inkifyTree(arena.group, { paper: look.inkPaper, wash: look.inkWash });
   scene.add(arena.group);
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
