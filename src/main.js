@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.46.0';
+const VERSION = '2.46.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1339,23 +1339,24 @@ async function animateMove(ev) {
         fx.burst(up(to, 0.06), 0xdff4ff, { count: 10, speed: 1.2, size: 0.14, life: 0.45, gravity: 0.3 });
         fx.text('SLIDE', up(to, 0.2), { color: '#bfe8ff', size: 0.5, life: 0.6 });
       } else if (step.fly) {   // Flying: a glide that clears water, trees and low walls
-        faceTo(v, from, to, 60); sfx.swoosh();
+        faceTo(v, from, to, 60); sfx.swoosh(); if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.12;
         const i = ev.path.indexOf(step), h0 = i === 0 ? 0 : 0.6, h1 = i === ev.path.length - 1 ? 0 : 0.6;
         if (i === 0) fx.burst(up(from, 0.08), color, { count: 8, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.3 });
         await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += h0 + (h1 - h0) * k + Math.sin(k * Math.PI) * 0.12; });
       } else if (step.stride) {   // Stride: a quick dash
-        faceTo(v, from, to, 60); sfx.swoosh();
+        faceTo(v, from, to, 60); sfx.swoosh(); if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.16;
         await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
         fx.burst(up(to, 0.08), color, { count: 5, speed: 0.8, size: 0.14, life: 0.35, gravity: 0.3 });
       } else {
-        faceTo(v, from, to, 100); sfx.step();
-        await tween(170, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.2; });
+        faceTo(v, from, to, 90); sfx.step();   // v2.46: facing turns while walking, so steps chain without a stop
+        if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.09;
+        await tween(165, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * (v.ink ? 0.13 : 0.2); });
         fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
       }
       prev = to;
     }
   }
-  v.root.position.copy(prev);
+  v.root.position.copy(prev); if (v.ink) leanTo(v, 0, 140);
   if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
   if (ev.post) {   // v2.44 Orphan Man left / returned to his post: Remote Interception off / on
@@ -1438,10 +1439,15 @@ async function playAttack(ev) {
   else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   await faceTo(A, pa, pd, 140);
   sfx.windup();
-  // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target
-  const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.24) : pa;
+  // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target, leaning back
+  const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.3) : pa;
+  const sx = screenSide(lungeDir, A.sign || 1);   // +1 target is screen-right of the attacker
   if (A.ink) A.ink.setFrame('attack');
-  await tween(130, (k) => { A.body.scale.set(1 + 0.1 * k, 1 - 0.15 * k, 1 + 0.1 * k); if (back !== pa) A.root.position.lerpVectors(pa, back, ease.out(k)); });
+  await tween(A.ink ? 190 : 130, (k) => {
+    const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
+    if (back !== pa) A.root.position.lerpVectors(pa, back, e);
+    if (A.ink) A.ink.lean = sx * 0.2 * e;
+  });
   const impact = () => {
     sfx[ev.crit ? 'crit' : 'hit']();
     if (ev.aim === 'gold' || ev.aim === 'green') sfx.bright();
@@ -1467,34 +1473,49 @@ async function playAttack(ev) {
   };
   if (ev.ranged) {
     sfx.shoot(); fx.flash(up(pa, 0.9), color, { size: 1.6 });
-    await tween(90, (k) => A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k));
+    const kick = pa.clone().addScaledVector(lungeDir, -0.12);
+    await tween(90, (k) => {
+      A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
+      if (A.ink) { A.root.position.lerpVectors(pa, kick, Math.sin(k * Math.PI)); A.ink.lean = sx * 0.2 * (1 - k) - sx * 0.12 * Math.sin(k * Math.PI); }
+    });
+    if (A.ink) leanTo(A, 0, 220);
     await fx.projectile(up(pa, 0.9), up(pd, 0.85), color, 330);
     impact();
     if (ev.crit || ev.killed || ev.aim === 'gold') await hitStop(ev.killed ? 60 : 50);
+    else if (D.ink) await hitStop(30);
   } else {
     const end = pa.clone().lerp(pd, 0.55);
     let trails = 0;
-    await tween(A.ink ? 100 : 120, (k) => {
-      A.root.position.lerpVectors(back, end, ease.out(k)); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
-      if (A.ink) { if (k > trails * 0.3 && trails < 3) { trails++; inkSmear(A, a.team); } }
+    await tween(A.ink ? 115 : 120, (k) => {
+      // v2.46 the lunge accelerates into the hit (ease-in), hops a little and leans hard forward
+      const e = A.ink ? k * k : ease.out(k);
+      A.root.position.lerpVectors(back, end, e); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
+      if (A.ink) { A.root.position.y += Math.sin(k * Math.PI) * 0.16; A.ink.lean = sx * 0.2 * (1 - k) - sx * 0.32 * k; if (k > trails * 0.3 && trails < 3) { trails++; inkSmear(A, a.team); } }
       else if (k > trails * 0.3 && trails < 4) { trails++; fx.streak(up(A.root.position, 0.6), color, { size: 0.7 }); }
     });
     impact();
     if (ev.crit || ev.killed) await hitStop(ev.killed ? 60 : 50);
-    tween(170, (k) => A.root.position.lerpVectors(end, pa, ease.out(k)));
+    else if (A.ink || D.ink) await hitStop(40);   // every ink melee hit lands with a short freeze
+    // follow-through: hold the pose for a beat, then spring home with a small overshoot
+    tween(A.ink ? 280 : 170, (k) => {
+      if (!A.ink) { A.root.position.lerpVectors(end, pa, ease.out(k)); return; }
+      const h = Math.max(0, (k - 0.18) / 0.82), e = ease.back(h);
+      A.root.position.lerpVectors(end, pa, e); A.ink.lean = -sx * 0.32 * (1 - ease.out(h));
+    }).then(() => { if (A.ink) A.ink.lean = 0; });
   }
   A.body.scale.set(1, 1, 1); if (A.ink) A.ink.setFrame('idle');
   // reaction
-  const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.34 : 0.2);
-  await tween(260, (k) => {
+  const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
+  await tween(D.ink ? 380 : 260, (k) => {
     const sq = Math.sin(k * Math.PI);
-    if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, then settle back
-      const j = k < 0.2 ? ease.out(k / 0.2) : 1 - ease.inOut((k - 0.2) / 0.8);
+    if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, a rocking tilt, then a damped settle
+      const j = k < 0.16 ? ease.out(k / 0.16) : 1 - ease.inOut((k - 0.16) / 0.84);
       D.root.position.copy(base).addScaledVector(kb, j);
+      D.ink.lean = -sx * (ev.crit || ev.killed ? 0.42 : 0.3) * Math.exp(-k * 5) * Math.cos(k * 13);
     } else { const s = Math.sin(k * 30) * 0.07 * (1 - k); D.root.position.set(base.x + s, base.y, base.z + s * 0.6); }
     D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
   });
-  D.body.scale.set(1, 1, 1); D.root.position.copy(base);
+  D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0;
   if (ev.killed) await deathAnim(D, color);
   A.root.position.copy(pa);
   await sleep(120);
@@ -2884,6 +2905,7 @@ function inkBillboards() {
     // steep cameras (bird's-eye aiming view): lean the sprite back toward the lens so it never turns edge-on
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
+    v.ink.flip.rotation.z = v.ink.lean || 0;   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
@@ -2892,6 +2914,16 @@ function inkBillboards() {
     v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot ? 0 : 1;
   }
 }
+// v2.46 screen-space side of a world direction: +1 when it points to the right of the screen, -1 to the left.
+const _camR = new THREE.Vector3();
+// Straight into / out of the screen (shoulder view) it falls back to the way the sprite faces (`fb`), so a lunge
+// always leans somewhere.
+function screenSide(dir, fb = 1) {
+  _camR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  const l = Math.hypot(dir.x, dir.z) || 1, d = (_camR.x * dir.x + _camR.z * dir.z) / l;
+  return Math.abs(d) < 0.2 ? fb : Math.sign(d);
+}
+function leanTo(v, to, ms) { const from = v.ink.lean || 0; return tween(ms, (k) => { v.ink.lean = from + (to - from) * ease.out(k); }); }
 // Motion smear: fading translucent ink-tinted copies of the sprite left behind on a lunge.
 function inkSmear(v, team) {
   v.root.updateMatrixWorld(true);
