@@ -37,7 +37,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.39.0';
+const VERSION = '2.39.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -397,6 +397,14 @@ function faceTo(v, from, to, ms = 130) {
 /* ------------------------------ camera ------------------------------ */
 // Screen space taken by HUD panels, so the board is framed in the free area between them.
 function reserves() {
+  const r = baseReserves();
+  if (birdEye) {   // bird's-eye aiming: frame the board above the ULT panel (and below the top bar), never under it
+    const p = $('ultPanel'), b = p && !p.classList.contains('hidden') && p.getBoundingClientRect();
+    if (b && b.height && b.top > innerHeight * 0.3 && b.left < innerWidth / 2) r.B = Math.max(r.B, innerHeight - b.top + 8);
+  }
+  return r;
+}
+function baseReserves() {
   const W = innerWidth, H = innerHeight, dockH = $('dock').offsetHeight + 8;
   // v2.33 live title screen: portrait shows the arena in the gap under the logo, landscape left of the menu sheet
   if (titleLive) return W > H || W >= 900 ? { L: 0, R: Math.min(460, W * 0.55), T: 0, B: 0 } : { L: 0, R: 0, T: hero.top, B: Math.max(0, H - hero.end) };
@@ -444,7 +452,8 @@ function onResize() {
 // top (straight overhead) is built but left out of the cycle for now (Justin: shoulder view only).
 const CAM_MODES = ['tac', 'pov'], CAM_LABEL = { tac: 'TACTICAL', pov: 'SHOULDER', top: 'TOP-DOWN' };
 let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'tac';
-const camEff = () => (started && !menuOpen && !(state && state.winner) ? camMode : 'tac');
+let birdEye = false;   // set by refreshUI while a ULT / multi-target ability is being aimed (Justin: too cluttered, impossible in first person)
+const camEff = () => (started && !menuOpen && !(state && state.winner) ? (birdEye ? 'top' : camMode) : 'tac');
 let camLast = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
 const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPivot = new THREE.Vector3(), povPrev = new THREE.Vector3();
 const POV_PITCH = -0.6;
@@ -507,13 +516,13 @@ function updateCam(dt) {
     } else {
       if (camLast === 'tac') camDir.copy(controls.target).sub(camera.position).normalize();
       controls.enabled = false; camera.near = eff === 'pov' ? 0.3 : 0.5; camera.updateProjectionMatrix();
-      povId = null; camLast = eff;
+      povId = null; camLast = eff; applyViewOffset();
     }
   }
   const fovGoal = eff === 'pov' ? 54 : 38;
   if (Math.abs(camera.fov - fovGoal) > 0.05) { camera.fov += (fovGoal - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
   if (eff === 'tac') return false;
-  if (eff === 'top') topGoal(); else if (!povGoal(dt)) topGoal();
+  if (eff === 'top') { applyViewOffset(); topGoal(); } else if (!povGoal(dt)) topGoal();
   camera.position.lerp(camGoal, 1 - Math.exp(-dt * (eff === 'pov' ? 9 : 4)));
   camDir.lerp(dirGoal, 1 - Math.exp(-dt * (looking ? 30 : 6))).normalize();
   camera.lookAt(tmpV.copy(camera.position).add(camDir));
@@ -652,6 +661,8 @@ function refreshUI() {
   // AP spend tone (only real spending on your own turn, not undo)
   if (started && state.turn === 'player' && apSeen.t === state.turnNumber && apSeen.turn === 'player' && state.ap < apSeen.n) sfx.ap(apSeen.n - state.ap);
   apSeen = { t: state.turnNumber, turn: state.turn, n: state.ap };
+  // v2.39 bird's-eye: picking a ULT target, or an ability with more than one spot, switches to the top-down view
+  birdEye = act && (!!ultMode || (!!aim && [...map.values()].filter((v) => v === 'ability' || v === 'abilityPick').length > 1));
   setOverlays(map);
   updateCard();
   if (cu) cu.sync();
@@ -2687,7 +2698,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
-  get cam() { return { ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
+  get cam() { return { bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },
   screenOf(x, z, yOff = 0.3) {
