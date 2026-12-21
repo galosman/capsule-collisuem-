@@ -27,7 +27,7 @@ export const SPRITE_ART = {
 // Units with a sprite stand as camera-facing billboards on their glowing team ring; every other unit keeps its
 // 3D piece. The manifest is read once at load (one request, so missing art never shows as 404s) and the listed
 // PNGs are preloaded with crisp nearest filtering.
-const FLAT_IMG = {}, FRAME_IMG = {};
+const FLAT_IMG = {}, FRAME_IMG = {}, LOOP_IMG = {};
 export const hasFrame = (id, n) => !!(FRAME_IMG[id] && FRAME_IMG[id][n]);
 export async function loadSpriteManifest() {
   let list = null;
@@ -48,10 +48,22 @@ export async function loadSpriteManifest() {
       // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
-      if (!names.length) return ok();
+      // v2.51 frame loops: "loops": {"idle": {"n": 12, "fps": 8}} = assets/sprites/<id>/idle_00.png ... idle_11.png,
+      // played on repeat while the billboard is in that state (same canvas as the other frames).
+      const loops = Object.entries((o && o.loops) || {}).filter(([n, l]) => /^[a-z]+$/.test(n) && l && +l.n > 1 && +l.n <= 48);
+      const files = names.map((n) => [n, n]);
+      for (const [n, l] of loops) {
+        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), imgs: new Array(+l.n).fill(null) };
+        for (let i = 0; i < +l.n; i++) files.push([n + '_' + String(i).padStart(2, '0'), [n, i]]);
+      }
+      if (!files.length) return ok();
       FRAME_IMG[id] = {};
-      let left = names.length; const done = () => { if (--left === 0) ok(); };
-      for (const n of names) { const f = new Image(); f.onload = () => { FRAME_IMG[id][n] = f; done(); }; f.onerror = done; f.src = 'assets/sprites/' + id + '/' + n + '.png'; }
+      let left = files.length; const done = () => { if (--left === 0) ok(); };
+      for (const [file, slot] of files) {
+        const f = new Image();
+        f.onload = () => { if (typeof slot === 'string') FRAME_IMG[id][slot] = f; else LOOP_IMG[id][slot[0]].imgs[slot[1]] = f; done(); };
+        f.onerror = done; f.src = 'assets/sprites/' + id + '/' + file + '.png';
+      }
     };
     im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
     im.src = 'assets/sprites/' + id + '.png';
@@ -207,7 +219,9 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const im = FLAT_IMG[id], a = SPRITE_ART[id], h = a.h, t = texOf(im, a.pixel);
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
-    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    const loops = {};   // v2.51: { state: { fps, tex: [..] } }, missing frames skipped
+    for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) { const tex = l.imgs.filter(Boolean).map((f) => texOf(f, a.pixel)); if (tex.length > 1) loops[n] = { fps: l.fps, tex }; }
+    e = { w: h * im.width / im.height, h, y0: 0, canvas: im, frames, loops, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     cache.set(key, e); return e;
   }
   try {
@@ -361,12 +375,21 @@ export function buildBillboard(type, team, cmd = null, rival = null) {
   const bb = { body, flip, plane, mat, entry: e, state: 'idle', h: e.h, w: e.w, sign: 1, view: 'front' };
   const apply = () => {
     const b = bb.view === 'back' && backOf(bb.entry);
-    const t = b ? b.tex : bb.entry.frames[bb.state] || bb.entry.frames.idle, g = planeGeo(b || bb.entry);
+    const lp = !b && bb.entry.loops && bb.entry.loops[bb.state];
+    const t = b ? b.tex : lp ? lp.tex[bb.li % lp.tex.length] : bb.entry.frames[bb.state] || bb.entry.frames.idle, g = planeGeo(b || bb.entry);
     if (mat.map !== t) mat.map = t;
     if (plane.geometry !== g) plane.geometry = g;
   };
   bb.setFrame = (k) => { bb.state = k; apply(); };
-  bb.has = (k) => !!e.frames[k] && e.frames[k] !== e.frames.idle;   // a real pose frame for k (not the idle fallback)
+  bb.has = (k) => (!!e.frames[k] && e.frames[k] !== e.frames.idle) || !!(e.loops && e.loops[k] && k !== 'idle');   // a real pose for k (not the idle fallback)
+  // v2.51 loops: main.js calls tick(seconds) every frame; a looping state steps through its frames at its fps.
+  // `phase` desyncs pieces sharing the same art. `once` (attack sequences) is not needed yet: loops repeat.
+  bb.li = 0; bb.phase = Math.random() * 10;
+  bb.tick = (sec) => {
+    const lp = e.loops && e.loops[bb.state]; if (!lp) return;
+    const i = Math.floor((sec + bb.phase) * lp.fps) % lp.tex.length;
+    if (i !== bb.li) { bb.li = i; apply(); }
+  };
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
   e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });

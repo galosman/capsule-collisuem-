@@ -43,7 +43,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.50.3';
+const VERSION = '2.51.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1454,7 +1454,9 @@ async function playAttack(ev) {
   // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target, leaning back
   const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.3) : pa;
   const sx = screenSide(lungeDir, A.sign || 1);   // +1 target is screen-right of the attacker
-  if (A.ink) A.ink.setFrame(A.ink.has('windup') && !ev.ranged ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
+  // v2.51 drawn attack sequences: a 'tap' frame (Kira taps her tablet) plays first, then the wind-up even when ranged
+  if (A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
+  if (A.ink) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
   await tween(A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
     if (back !== pa) A.root.position.lerpVectors(pa, back, e);
@@ -1484,6 +1486,7 @@ async function playAttack(ev) {
     if (ev.leech > 0) { fx.text('+' + ev.leech, up(pa, 0.2), { color: '#ff8fa0', size: 0.85 }); setFrac(A, ev.attackerHp / a.maxHp); A.dirty = true; }
   };
   if (ev.ranged) {
+    if (A.ink) A.ink.setFrame('attack');
     sfx.shoot(); fx.flash(up(pa, 0.9), color, { size: 1.6 });
     const kick = pa.clone().addScaledVector(lungeDir, -0.12);
     await tween(90, (k) => {
@@ -1516,7 +1519,9 @@ async function playAttack(ev) {
       A.root.position.lerpVectors(end, pa, e); A.ink.lean = -sx * 0.32 * (1 - ease.out(h));
     }).then(() => { if (A.ink) A.ink.lean = 0; });
   }
-  A.body.scale.set(1, 1, 1); if (A.ink) A.ink.setFrame(restFrame(A));
+  A.body.scale.set(1, 1, 1);
+  if (A.ink && A.ink.has('follow')) { A.ink.setFrame('follow'); await sleep(170); }   // v2.51 follow-through frame
+  if (A.ink) A.ink.setFrame(restFrame(A));
   // reaction
   const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
   await tween(D.ink ? 380 : 260, (k) => {
@@ -3057,8 +3062,9 @@ function inkBillboards() {
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
     v.ink.flip.rotation.z = v.ink.lean || 0;
-    if (v.ink.state === 'idle' || v.ink.state === 'ult') { const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
-    const b = 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);
+    if (v.ink.state === 'idle' || v.ink.state === 'ult' || v.ink.state === 'ready') { const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
+    if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
+    const b = v.ink.entry.loops && v.ink.entry.loops.idle ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
     v.ink.flip.position.y = v.ink.baseY + 0.035 * b;   // v2.45 gentle idle bob
@@ -3070,12 +3076,17 @@ function inkBillboards() {
 // pose is its ULT form, if the art has one; otherwise idle.
 const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
 function restFrame(v) {
-  if (!v.ink || !v.ink.has('ult')) return 'idle';
-  if (v.castUntil && performance.now() < v.castUntil) return v.ink.state;   // commander ULT cast pose
+  if (!v.ink) return 'idle';
   const u = state && U(v.id);
   if (!u || !u.alive) return 'idle';
-  const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
-  return on ? 'ult' : 'idle';
+  if (v.ink.has('ult')) {
+    if (v.castUntil && performance.now() < v.castUntil) return v.ink.state;   // commander ULT cast pose
+    const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
+    if (on) return 'ult';
+  }
+  // v2.51: art with a fighting stance ('ready') takes it while you have the piece selected
+  if (v.id === sel && !busy && v.ink.has('ready')) return 'ready';
+  return 'idle';
 }
 // v2.46 screen-space side of a world direction: +1 when it points to the right of the screen, -1 to the left.
 const _camR = new THREE.Vector3();

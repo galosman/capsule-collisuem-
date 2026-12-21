@@ -35,3 +35,14 @@ Names go left to right. The tool cuts each pose out (keys out a flat background 
 generators paint around figures), drops ink specks, lines the poses up on their feet, scales to 512 px tall,
 quantizes, and writes `<id>.png` + `<id>/<pose>.png`. Then list the other poses under "frames" here.
 Commanders: `attack` (or `ult`) shows while they cast their ULT; `hit` when they take damage.
+
+Frame LOOPS (an animation drawn as N frames in equal grid cells, over one or more sheets):
+
+    python3 -I tools/slice-sheet.py A.jpg,B.jpg,C.jpg kira --loop idle --grid 4 --holes
+
+writes `kira/idle_00.png ... idle_11.png`; list it as `"loops": {"idle": {"n": 12, "fps": 8}}`. A looping state plays on
+repeat (desynced per piece); a drawn idle loop turns off the code's idle bob. Every file of an id shares one canvas
+(the tool pads them all to the widest, feet centred), so run the sheets for one character into the same folder.
+Extra poses the game uses (all optional): `tap` (before the wind-up, then the wind-up also plays for ranged attacks),
+`follow` (follow-through after a hit), `ready` (fighting stance while the piece is selected).
+
