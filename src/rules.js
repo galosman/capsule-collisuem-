@@ -135,18 +135,24 @@ export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monster
 // v2.41 field commanders (fieldCommanders.js): unit types that only appear when a commander takes the field (not in ROSTER).
 Object.assign(CONFIG.monsters, FIELD_UNITS);
 // A field commander's team: the commander (2 slots) + the first 3 slots' worth of the saved team (not the advisor).
-export function fieldTeam(cmd, types, adv = null) {
+export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
   const out = []; let n = squadCost(f.type);
-  for (const t of (isValidTeam(types) ? types : ORIGINAL_TEAM)) if (t !== adv && n + squadCost(t) <= TEAM_SIZE) { out.push(t); n += squadCost(t); }
+  for (const t of (isValidTeam(types, size) ? types : defaultTeam(size))) if (t !== adv && n + squadCost(t) <= size) { out.push(t); n += squadCost(t); }
+  if (!out.length) return null;   // he can't attack, so he never fights alone (2v2 and smaller keep him home)
   out.push(f.type);   // he spawns last, a row up, with room to move
-  return n === TEAM_SIZE ? out : null;
+  return n === size ? out : null;
 }
 const validField = (cmd, f) => !!(f && FIELD[cmd] && FIELD[cmd].advisors.includes(f.advisor));
 export const isPropType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].isProp);
 export const isProp = (u) => !!u && isPropType(u.type);
 export { NEUTRAL };
 export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
+// v2.47 any-size squads (Skirmish SQUAD SIZE): 1v1 up to 8v8. AP per turn scales so each piece acts about as
+// often as in 5v5 (tuned with tools/squad-sim.mjs). The Symbol / Commander never takes a slot.
+export const SQUAD_MIN = 1, SQUAD_MAX = 8;
+export const SQUAD_AP = { 1: 3, 2: 4, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 };
+export const squadOk = (n) => Number.isInteger(n) && n >= SQUAD_MIN && n <= SQUAD_MAX;
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
 export const teamSlots = (types) => (types || []).reduce((n, t) => n + squadCost(t), 0);
 export const isGiantType = (type) => !!(CONFIG.monsters[type] && CONFIG.monsters[type].footprint);
@@ -238,10 +244,28 @@ export function generateBoard(seed) {
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
 // A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
 const giantAnchor = (team, n) => (team === 'player' ? [1, n - 2] : [n - 3, 1]);
-const spawnsFor = (team, types, n = 8) => {
+// Spawn tiles for a squad of any size (player side, bottom-left): the 5 classic slots first, then the nearest
+// standable tiles of the corner (ring by ring), so 6-8 pieces fit. The enemy side is the 180-degree mirror.
+const SPAWN_OK = new Set(['Plains', 'Forest', 'Ice']);
+export function squadSlots(n, board, count) {
+  const base = spawnTable(n).player.slice(1).map(([, x, z]) => [x, z]);
+  if (count <= base.length) return base.slice(0, count);
+  const out = base.slice(), seen = new Set(out.map(([x, z]) => x + ',' + z).concat(['0,' + (n - 1)]));
+  const cand = [];
+  for (let x = 0; x < Math.min(n, 6); x++) for (let z = n - 1; z >= Math.max(0, n - 6); z--) cand.push([x, z]);
+  cand.sort((a, b) => Math.max(a[0], n - 1 - a[1]) - Math.max(b[0], n - 1 - b[1]) || (a[0] + n - 1 - a[1]) - (b[0] + n - 1 - b[1]) || a[0] - b[0]);
+  for (const [x, z] of cand) {
+    if (out.length >= count) break;
+    if (seen.has(x + ',' + z) || (board && !SPAWN_OK.has(board[z][x]))) continue;
+    seen.add(x + ',' + z); out.push([x, z]);
+  }
+  return out;
+}
+const spawnsFor = (team, types, n = 8, board = null) => {
   const table = spawnTable(n)[team];
   if (!types) return table;
-  const slots = table.slice(1).map(([, x, z]) => [x, z]);
+  const mir = ([x, z]) => (team === 'player' ? [x, z] : [n - 1 - x, n - 1 - z]);
+  const slots = squadSlots(n, board, Math.max(5, types.length + 1)).map(mir);
   const out = [table[0]];
   const giant = types.find(isGiantType);
   let free = slots;
@@ -254,23 +278,46 @@ const spawnsFor = (team, types, n = 8) => {
   types.filter((t) => t !== giant).forEach((t, i) => { if (free[i]) out.push([t, free[i][0], free[i][1]]); });
   return out;
 };
-export const isValidTeam = (types) => Array.isArray(types) && teamSlots(types) === TEAM_SIZE && new Set(types).size === types.length &&
+export const isValidTeam = (types, size = TEAM_SIZE) => Array.isArray(types) && teamSlots(types) === size && new Set(types).size === types.length &&
   types.every((t) => ROSTER.includes(t)) && types.filter(isGiantType).length <= 1;
+// A full team of `size` slots: the original 5 first, then the other common monsters (no rares, no Colossus).
+export function defaultTeam(size = TEAM_SIZE) {
+  const pool = [...ORIGINAL_TEAM, ...ROSTER.filter((t) => !ORIGINAL_TEAM.includes(t) && !RARE.includes(t) && squadCost(t) === 1)];
+  return pool.slice(0, size);
+}
+// A random valid team of `size` slots for the skirmish foe (common monsters and humans; at most one 2-slot piece).
+export function randomTeam(size, rng = Math.random) {
+  const pool = ROSTER.filter((t) => !RARE.includes(t));
+  for (let tries = 0; tries < 50; tries++) {
+    const out = [], bag = pool.slice();
+    while (teamSlots(out) < size && bag.length) {
+      const t = bag.splice(Math.floor(rng() * bag.length), 1)[0];
+      if (teamSlots(out) + squadCost(t) > size || (squadCost(t) > 1 && out.some((x) => squadCost(x) > 1))) continue;
+      out.push(t);
+    }
+    if (isValidTeam(out, size)) return out;
+  }
+  return defaultTeam(size);
+}
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
   const n = board.length;
-  const ap = { player: CONFIG.startingAP, enemy: CONFIG.startingAP, ...(apBy || {}) };
-  const units = [];
+  const size = squadOk(squad) ? squad : TEAM_SIZE;
+  const ap0 = size === TEAM_SIZE ? CONFIG.startingAP : SQUAD_AP[size];
+  const ap = { player: ap0, enemy: ap0, ...(apBy || {}) };
+  const units = [], fielded = {};
   for (const team of ['player', 'enemy']) {
     const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
-    const fld = field && validField(cmd0, field[team]) ? field[team] : null;
-    const picked = fld ? fieldTeam(cmd0, teams && teams[team], fld.advisor) : teams && isValidTeam(teams[team]) ? teams[team] : null;
-    for (const [type, x, z] of spawnsFor(team, picked, n)) {
+    const fTeam = field && validField(cmd0, field[team]) ? fieldTeam(cmd0, teams && teams[team], field[team].advisor, size) : null;
+    const fld = fTeam ? field[team] : null;
+    if (fld) fielded[team] = true;
+    const picked = fld ? fTeam : teams && isValidTeam(teams[team], size) ? teams[team] : size === TEAM_SIZE ? null : defaultTeam(size);
+    for (const [type, x, z] of spawnsFor(team, picked, n, board)) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
@@ -303,7 +350,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     // A cooldown active (Phattra's Life-Break) starts ready; the meter only shows the cooldown.
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
-  for (const t of ['player', 'enemy']) if (field && cm[t] && validField(cm[t], field[t])) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
+  if (size !== TEAM_SIZE) st.squad = size;
+  for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   // Monster ULTs (v2.30): ultSource { team: 'monsters' } swaps that team's commander ULT for its monsters' ULTs.

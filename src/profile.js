@@ -1,7 +1,7 @@
 // Capsule Coliseum — saved progress (collection, deck, win count). Storage is injected so Node tests work.
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
-import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam } from './rules.js';
+import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam, squadOk } from './rules.js';
 import { HUMAN_UNLOCK } from './humansData.js';
 
 const KEY = 'capsule.profile.v1';
@@ -28,14 +28,16 @@ export function createProfile(storage, opts = {}) {
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
-  const fixTeam = (t, d) => {
+  // size: team slots (v2.47 squad sizes 1-8; 5 = the main team). Short teams top up from the originals, then any
+  // other unlocked one-slot monster.
+  const fixTeam = (t, d, size = TEAM_SIZE) => {
     const team = [];
     for (const id of (Array.isArray(t) ? t : [])) {
-      if (!ROSTER.includes(id) || !isUnlocked(id, d) || team.includes(id) || teamSlots(team) + squadCost(id) > TEAM_SIZE) continue;
+      if (!ROSTER.includes(id) || !isUnlocked(id, d) || team.includes(id) || teamSlots(team) + squadCost(id) > size) continue;
       if (squadCost(id) > 1 && team.some((x) => squadCost(x) > 1)) continue;
       team.push(id);
     }
-    for (const id of ORIGINAL_TEAM) if (teamSlots(team) < TEAM_SIZE && !team.includes(id)) team.push(id);
+    for (const id of [...ORIGINAL_TEAM, ...ROSTER]) if (teamSlots(team) < size && !team.includes(id) && squadCost(id) === 1 && isUnlocked(id, d)) team.push(id);
     return team;
   };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
@@ -54,7 +56,9 @@ export function createProfile(storage, opts = {}) {
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
     const commander = cmdUnlocked(d.commander, { ladder }) ? d.commander : 'cleo';
     const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
-    return { wins, ladder, player, used, commander, recruits, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    const squads = {};
+    for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, { ladder, recruits }, +k);
+    return { wins, ladder, player, used, commander, recruits, squads, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -93,6 +97,17 @@ export function createProfile(storage, opts = {}) {
     setTeam(list) {
       if (!isValidTeam(list) || !list.every((id) => isUnlocked(id))) return false;
       data.team = list.slice(); write(); return true;
+    },
+    // v2.47 Skirmish squad sizes: the team for n slots (5 = the main team). A size never saved starts from the
+    // main team (trimmed, or topped up with other unlocked monsters).
+    teamFor(n) {
+      if (!squadOk(n) || n === TEAM_SIZE) return data.team.slice();
+      return (data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, data, n)).slice();
+    },
+    setTeamFor(n, list) {
+      if (!squadOk(n) || n === TEAM_SIZE) return api.setTeam(list);
+      if (!isValidTeam(list, n) || !list.every((id) => isUnlocked(id))) return false;
+      (data.squads = data.squads || {})[n] = list.slice(); write(); return true;
     },
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.
     clearStage(i) {

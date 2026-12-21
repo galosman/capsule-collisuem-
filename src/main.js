@@ -8,7 +8,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
-  ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam,
+  ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty
@@ -42,7 +42,7 @@ import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.46.1';
+const VERSION = '2.47.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -56,7 +56,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, danger: false, pathPreview: true, juice: true, art: 'ink' };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
@@ -799,7 +799,7 @@ function refreshUI() {
   const mine = state.turn === 'player';
   $('turnBadge').textContent = mine ? 'YOUR TURN' : 'ENEMY TURN'; $('turnBadge').className = mine ? '' : 'enemy';
   $('turnNo').textContent = 'TURN ' + state.turnNumber; $('apNum').textContent = state.ap + ' AP';
-  const dots = $('apDots'); dots.innerHTML = '';
+  const dots = $('apDots'); dots.innerHTML = ''; dots.classList.toggle('many', apMaxOf(state, state.turn) > 6);   // big squads: 7-9 AP
   for (let i = 0, n = apMaxOf(state, state.turn); i < n; i++) { const d = document.createElement('i'); d.className = 'apdot' + (i < state.ap ? ' on' : ''); dots.appendChild(d); }
   const stuck = act && !hasUsefulAction(state);
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
@@ -2479,11 +2479,14 @@ const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 strai
 const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks · moves its whole 2-tile body, 1 tile per AP' :
   (c.flying ? 'Flies · over water, trees and low walls · ' : '') + MOVE_LABEL[c.movement || 'walk'] + (c.move > 2 ? ' · max 2 AP a move' : '');
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
-let teamDraft = null;
+let teamDraft = null, teamSize = TEAM_SIZE;
+// v2.47 any-size squads: Skirmish fights use settings.squad slots per side (1-8); ladder, story and wild fights stay 5.
+const squadN = () => (settings.mode === 'skirmish' && squadOk(+settings.squad) ? +settings.squad : TEAM_SIZE);
+const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
-  const n = ROSTER.filter((t) => profile.isUnlocked(t)).length, locked = ROSTER.length - n;
-  $('teamSum').innerHTML = teamSummaryText(profile.team) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
+  const n = ROSTER.filter((t) => profile.isUnlocked(t)).length, locked = ROSTER.length - n, sq = squadN();
+  $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
 }
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
@@ -2513,7 +2516,9 @@ function paintTeam() {
     b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
     slots.appendChild(b);
   });
-  for (let i = teamSlots(teamDraft); i < TEAM_SIZE; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
+  slots.className = 'tslots n' + teamSize;
+  $('teamKicker').textContent = teamSize === TEAM_SIZE ? 'CHOOSE 5 FIGHTERS' : teamSize + 'V' + teamSize + ' SQUAD · CHOOSE ' + teamSize + (teamSize > 1 ? ' FIGHTERS' : ' FIGHTER');
+  for (let i = teamSlots(teamDraft); i < teamSize; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
   list.classList.toggle('compact', settings.teamView !== 'details');
   $('btnTeamView').textContent = settings.teamView === 'details' ? 'COMPACT' : 'DETAILS';
   paintTeamChips();
@@ -2526,7 +2531,7 @@ function paintTeam() {
     t.addEventListener('click', () => {
       if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + ' is locked. ' + profile.unlockHint(type); return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
-      else if (teamSlots(teamDraft) + squadCost(type) <= TEAM_SIZE) { teamDraft.push(type); sfx.select(); }
+      else if (teamSlots(teamDraft) + squadCost(type) <= teamSize) { teamDraft.push(type); sfx.select(); }
       else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
       paintTeam();
     });
@@ -2534,8 +2539,8 @@ function paintTeam() {
   }
   $('teamNone').classList.toggle('hidden', shown > 0);
   const n = teamSlots(teamDraft);
-  $('teamInfo').textContent = n === TEAM_SIZE ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (TEAM_SIZE - n) + ' more slot' + (TEAM_SIZE - n > 1 ? 's' : '') + ' (' + n + '/' + TEAM_SIZE + ')';
-  $('btnTeamDone').textContent = n === TEAM_SIZE ? 'DONE' : 'FILL ' + (TEAM_SIZE - n) + ' MORE';
+  $('teamInfo').textContent = n === teamSize ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (teamSize - n) + ' more slot' + (teamSize - n > 1 ? 's' : '') + ' (' + n + '/' + teamSize + ')';
+  $('btnTeamDone').textContent = n === teamSize ? 'DONE' : 'FILL ' + (teamSize - n) + ' MORE';
 }
 // v2.28 quick filters: one active chip at a time; the search box matches any text on a tile (name, element,
 // class, ability, perks), every word must match.
@@ -2561,14 +2566,14 @@ function paintTeamChips() {
   for (const b of box.children) b.classList.toggle('on', b.dataset.chip === teamChip);
 }
 function openTeam() {
-  teamDraft = profile.team; teamChip = 'all'; $('teamSearch').value = '';
+  teamSize = squadN(); teamDraft = profile.teamFor(teamSize); teamChip = 'all'; $('teamSearch').value = '';
   $('team').classList.remove('hidden'); paintTeam(); $('teamChips').scrollLeft = 0;
   document.querySelector('#team .sheet').scrollTop = 0;
 }
 // Back arrow / double tap / Esc: keeps the team if it is a full 5, otherwise leaves the saved team as it was.
 function exitTeam() {
   if ($('team').classList.contains('hidden')) return;
-  const changed = JSON.stringify(teamDraft) !== JSON.stringify(profile.team), saved = changed && profile.setTeam(teamDraft);
+  const changed = JSON.stringify(teamDraft) !== JSON.stringify(profile.teamFor(teamSize)), saved = changed && profile.setTeamFor(teamSize, teamDraft);
   sfx.deselect(); $('teamSearch').blur(); $('team').classList.add('hidden'); paintMenu();
   if (saved && started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
 }
@@ -2588,7 +2593,7 @@ $('teamSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.ta
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('team').classList.contains('hidden') && document.activeElement !== $('teamSearch')) exitTeam(); });
 }
 $('btnTeamDone').addEventListener('click', () => {
-  if (!profile.setTeam(teamDraft)) { sfx.error(); return; }
+  if (!profile.setTeamFor(teamSize, teamDraft)) { sfx.error(); return; }
   sfx.select(); $('team').classList.add('hidden'); paintMenu();
   if (started && !state.winner) logLine('Team saved. It joins the next fight (Restart to use it now).');
 });
@@ -2657,6 +2662,10 @@ function paintMenu() {
   if (lad) paintLadder();
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
+  for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
+  { const n = squadN(), small = ['classic', 'random'].includes(settings.map);
+    $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] + ' AP a turn. Edit Team keeps a separate team for this size.') +
+      (n >= 6 && small ? ' Tip: big squads have more room on Khemet, Ashford or Azurea.' : '') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('diffNote').textContent = NOTES[settings.difficulty];
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
@@ -2670,6 +2679,13 @@ function paintMenu() {
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segMap').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.map = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+// Picking 6v6 or more on an 8x8 field moves the pick to Khemet (10x10) once; the player can still pick an 8x8 map back.
+$('segSquad').addEventListener('click', (e) => {
+  const v = e.target.closest('button'); if (!v) return;
+  const n = +v.dataset.v, was = squadN();
+  settings.squad = n; if (n >= 6 && was < 6 && ['classic', 'random'].includes(settings.map)) settings.map = 'khemet';
+  saveSettings(); sfx.select(); paintMenu();
+});
 function openMenu() { menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
 function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
 
@@ -2679,7 +2695,7 @@ function newGame() {
   const ladder = !wild && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
-  let enemyCards, opts;
+  let enemyCards, opts, sq = TEAM_SIZE;
   if (wild) {
     match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
     enemyCards = wild.cards || [];
@@ -2692,14 +2708,15 @@ function newGame() {
     match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
-    opts = { map: settings.map };
+    sq = squadN();
+    opts = { map: settings.map, squad: sq };
   }
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
   // Ladder (v2.19): the stage's rival leads with its borrowed kit under its own name (ladderRivals.js).
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.team, enemy: wild ? wild.team : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
@@ -2736,16 +2753,16 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : settings.map, profile.team.join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
+  return { lad, si, key: [lad ? 'L' + si : settings.map + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 function fieldOpt() { const a = settings.field && settings.field[profile.commander]; return a ? { player: { advisor: a } } : null; }
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
-  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: settings.map };
+  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: settings.map, squad: squadN() };
   const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: profile.team }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
+  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
 }
 function refreshIdle() {
