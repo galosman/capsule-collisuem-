@@ -73,7 +73,7 @@ await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await
 await ev(() => window.__capsule.profile.setCommander('cleo'));
 await start('http://game.test/index.html?dev');
 const row = await ev(() => { const s = window.__capsule.state, e = s.units.find((u) => u.team === 'enemy' && u.alive && u.type !== 'symbol'); return { x: e.x, z: e.z, id: e.id, hp: e.hp }; });
-await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(300);
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(1200); // bird's-eye camera glide (v2.39.1)
 ok(await ev(() => document.getElementById('ultUse').disabled), 'Rewrite needs a square first');
 const pt = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [row.x, row.z]);
 await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(300);
