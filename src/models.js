@@ -288,7 +288,7 @@ export function buildBoard(board, theme = 'coliseum') {
       const p = world(x, z);
       if (type === 'Pillar' || type === 'Crate') {
         const o = buildObstacle(type, theme, x, z);
-        o.obj.position.set(p.x, h + 0.03, p.z); group.add(o.obj);
+        o.obj.position.set(p.x, h + 0.03, p.z); o.obj.userData.occ = true; group.add(o.obj);
         if (o.anim) anim.push(o.anim);
       } else if (type === 'Forest') {
         for (let i = 0; i < 3; i++) {
@@ -353,7 +353,7 @@ export function buildArena(size = 8) {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.16, 0.2, 10), mat(0x3b2a1a, 0.6, 0.5)); bowl.position.y = 2.72;
     const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: i % 2 ? 0xff9a3c : 0xffb347, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     flame.position.y = 3.0; flame.scale.set(1.0, 1.3, 1);
-    pil.add(col, cap, bowl, flame); group.add(pil);
+    pil.add(col, cap, bowl, flame); pil.userData.occ = true; group.add(pil);
     const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08 + Math.sin(t * 13 + ph) * 0.05; flame.scale.set(1.0 * k, 1.3 * k, 1); });
   }
   // embers

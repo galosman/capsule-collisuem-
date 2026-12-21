@@ -169,6 +169,9 @@ function boxes(list, material) {
   return inst;
 }
 
+// v2.47: city blocks may turn see-through (seeThrough.js) when they hide a piece
+const occInst = (inst) => { inst.userData.occInst = true; return inst; };
+
 // Lit windows as one instanced plane mesh facing the board.
 function windows(list, color) {
   const inst = new THREE.InstancedMesh(shared('g.win', () => new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }), list.length);
@@ -194,7 +197,7 @@ export function buildSurroundings(theme, size, ts) {
       const tip = new THREE.Mesh(shared('g.kh.tip', () => new THREE.ConeGeometry(0.55, 0.9, 4)), obsid); tip.position.y = 3.85; tip.rotation.y = Math.PI / 4;
       const flame = glowSprite(i % 2 ? 0xff5a1a : 0xff2a4a, 1.4, 1.9); flame.position.y = 4.6;
       const core = glowSprite(0xffe2a0, 0.55, 0.8, 1); core.position.y = 4.45;
-      o.add(col, tip, flame, core); group.add(o);
+      o.add(col, tip, flame, core); o.userData.occ = true; group.add(o);
       const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08 + Math.sin(t * 13 + ph) * 0.05; flame.scale.set(1.4 * k, 1.9 * k, 1); core.material.opacity = 0.75 + 0.25 * Math.sin(t * 11 + ph); });
     }
     // distant pyramids
@@ -217,18 +220,18 @@ export function buildSurroundings(theme, size, ts) {
       }
     };
     ring(half + 5.5, 18, 3, 7); ring(half + 11, 22, 6, 12);
-    group.add(boxes(blds, M(0x3a2a2a, 0.95)), windows(wins, 0xffc070));
+    group.add(occInst(boxes(blds, M(0x3a2a2a, 0.95))), windows(wins, 0xffc070));
     // smokestacks with smog puffs
     const brick = M(0x4a3030, 0.9);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.3 + 0.4, R = half + 12, st = new THREE.Mesh(shared('g.stack', () => new THREE.CylinderGeometry(0.5, 0.7, 12, 8)), brick);
-      st.position.set(Math.cos(a) * R, 5.5, Math.sin(a) * R); group.add(st);
+      st.position.set(Math.cos(a) * R, 5.5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
       const puff = glowSprite(0x4a5060, 6, 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12.5, st.position.z); group.add(puff);
       const ph = i; anim.push((t) => { puff.position.y = 12.5 + ((t * 0.4 + ph) % 3); puff.material.opacity = 0.35 * (1 - ((t * 0.4 + ph) % 3) / 3); });
     }
     // perimeter gaslamps (glow only, no extra real lights)
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.39, R = half + 2.2; const s = glowSprite(0xff9a3a, 1.7, 1.7, 0.6); s.position.set(Math.cos(a) * R, 2.3, Math.sin(a) * R); group.add(s);
-      const post = new THREE.Mesh(shared('g.as.post2', () => new THREE.CylinderGeometry(0.06, 0.09, 2.8, 6)), M(0x15181d, 0.5, 0.6)); post.position.set(s.position.x, 0.9, s.position.z); group.add(post); }
+      const post = new THREE.Mesh(shared('g.as.post2', () => new THREE.CylinderGeometry(0.06, 0.09, 2.8, 6)), M(0x15181d, 0.5, 0.6)); post.position.set(s.position.x, 0.9, s.position.z); post.userData.occ = true; group.add(post); }
     // heavy snowfall through the smog
     const snow = particles(200, 0xffffff, 0.14, half + 7, 9, (a, i, t, s, h) => { let y = a[i * 3 + 1] - 0.022 - (s % 1) * 0.01; if (y < -0.4) y = h; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 1.3 + s) * 0.006; a[i * 3 + 2] += Math.cos(t * 1.1 + s) * 0.004; }, 0.85, false);
     group.add(snow.pts); anim.push(snow.anim);
@@ -255,7 +258,7 @@ export function buildSurroundings(theme, size, ts) {
       for (let k = 0; k < 6; k++) if (rnd() < 0.6) wins.push({ x: x - Math.cos(a) * (w / 2 + 0.02) + Math.sin(a) * (rnd() - 0.5) * w * 0.7, y: y0 + 1 + rnd() * (h - 2), z: z - Math.sin(a) * (w / 2 + 0.02) - Math.cos(a) * (rnd() - 0.5) * w * 0.7, s: 0.3 });
     }
     const neon = wins.filter((w, i) => i % 3 === 0), cool = wins.filter((w, i) => i % 3 !== 0);
-    group.add(boxes(blds, M(0x161a2c, 0.7, 0.3)), boxes(spires, M(0x22263a, 0.6, 0.3)), windows(cool, 0x7fe8ff), windows(neon, 0xff5ad8));
+    group.add(occInst(boxes(blds, M(0x161a2c, 0.7, 0.3))), occInst(boxes(spires, M(0x22263a, 0.6, 0.3))), windows(cool, 0x7fe8ff), windows(neon, 0xff5ad8));
     // city bokeh: big soft neon dots drifting slowly around the rooftops (one draw call per colour)
     for (const [col, n0] of [[0x4fe8ff, 22], [0xff5ad8, 18]]) {
       const b = particles(n0, col, 0.9, half + 9, 6, (a, i, t, s) => { a[i * 3 + 1] = 0.5 + ((s * 7 + t * 0.12) % 1) * 6; a[i * 3] += Math.sin(t * 0.2 + s) * 0.004; }, 0.22);

@@ -37,7 +37,7 @@ ok(await ev(() => window.__capsule.settings.danger === true), 'danger toggled on
 const dz = await ev(() => window.__capsule.overlayModes().filter(([, m]) => m === 'danger').length);
 ok(dz > 0, 'danger tiles shown: ' + dz);
 ok(await ev(() => JSON.parse(localStorage.getItem('capsule.settings.v2')).danger === true), 'setting saved');
-await tapTile(3, 3); await page.waitForTimeout(150);
+await page.touchscreen.tap(w * 0.5, h * 0.72); await page.waitForTimeout(150);   // v2.47: the taller panel (Focus fade row) covers tile 3,3
 ok(!(await page.isVisible('#setPanel')), 'tapping the board closes the panel');
 await page.screenshot({ path: '/tmp/e2e39-danger-' + tag + '.png' });
 

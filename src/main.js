@@ -40,9 +40,10 @@ import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from
 import { initExplore } from './explore.js';
 import { ZONES } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
+import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.47.0';
+const VERSION = '2.48.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -56,7 +57,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink' };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.35 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
@@ -155,7 +156,8 @@ function makeUnitEnv(look) {
   unitEnv = rt;
 }
 
-let arena = buildArena(); scene.add(arena.group);
+const seeThru = createSeeThrough();   // v2.47: buildings / obstacles between the camera and a piece fade out
+let arena = buildArena(); scene.add(arena.group); seeThru.track(arena.group);
 makeUnitEnv(lookOf('coliseum'));
 // v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
 let arenaKey = art.ink ? '' : 'coliseum|8';   // ink: the first applyArena rebuilds with the paper look
@@ -167,10 +169,11 @@ function applyArena(theme, size) {
   if (k === arenaKey) return;
   arenaKey = k;
   scene.remove(arena.group);
+  seeThru.clear(arena.group);
   disposeTree(arena.group);
   arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
   if (art.ink) inkifyTree(arena.group, { convert: false });   // v2.45: outlines only, the arena keeps its colours
-  scene.add(arena.group);
+  scene.add(arena.group); seeThru.track(arena.group);
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
   fill.color.setHex(look.fill[0]); fill.intensity = look.fill[1];
@@ -451,10 +454,12 @@ function disposeTree(root) {
   });
 }
 function buildWorld() {
+  seeThru.clear(boardHolder);
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
   if (art.ink) inkifyTree(board.group, { convert: false });
+  seeThru.track(board.group);
   buildOverlays(); syncZones(true);
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
   syncViews();
@@ -2670,7 +2675,9 @@ function paintMenu() {
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : 'START DUEL';
-  $('btnRestart').classList.toggle('hidden', !inGame);
+  $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
+  if (!inGame) $('rsAsk').classList.add('hidden');
+  $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame);
   if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
@@ -2686,7 +2693,7 @@ $('segSquad').addEventListener('click', (e) => {
   settings.squad = n; if (n >= 6 && was < 6 && ['classic', 'random'].includes(settings.map)) settings.map = 'khemet';
   saveSettings(); sfx.select(); paintMenu();
 });
-function openMenu() { menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
+function openMenu() { $('rsAsk').classList.add('hidden'); menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
 function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
 
 function newGame() {
@@ -2735,7 +2742,21 @@ function newGame() {
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
-$('btnRestart').addEventListener('click', newGame);
+// v2.47 (Justin): Restart asks "are you sure?" first, with YES / NO buttons in place of the Restart button.
+function askRestart(on) { $('rsAsk').classList.toggle('hidden', !on); paintMenu(); }
+$('btnRestart').addEventListener('click', () => { unlock(); sfx.select(); askRestart(true); });
+$('rsYes').addEventListener('click', () => { askRestart(false); newGame(); });
+$('rsNo').addEventListener('click', () => { sfx.undo(); askRestart(false); });
+// v2.47 (Justin): while paused (the ☰ menu over a running fight), a double tap anywhere that isn't a control resumes.
+{
+  let last = null;
+  $('menu').addEventListener('pointerup', (e) => {
+    if (!started || state.winner || $('menu').classList.contains('hidden') || e.target.closest('button,input,select,textarea,a,label,#ladderBar')) { last = null; return; }
+    const now = performance.now();
+    if (last && now - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) { last = null; unlock(); askRestart(false); closeMenu(); return; }
+    last = { t: now, x: e.clientX, y: e.clientY };
+  });
+}
 // Quit: leave the fight and go back to the menu. No reward, no result recorded. Needs a second tap.
 $('btnQuit').addEventListener('click', () => {
   unlock();
@@ -2892,6 +2913,8 @@ function frame() {
   fx.update(dt);
   const sh = fx.shake;
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
+  { const pts = []; for (const v of views.values()) if (v.root.visible) pts.push(seePt(v)); seeThru.update(camera, pts, Math.min(0.05, raw)); }
+  focusFade(Math.min(0.05, raw));
   if (art.ink) inkBillboards();
   // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
   const hidHp = [];
@@ -2910,6 +2933,29 @@ function frame() {
 // v2.39 UnitBillboards: each sprite turns around Y to face the camera (never tilts), mirrors itself when its unit
 // faces screen-left, and breathes (STATE_01 idle: a small squash-and-stretch, offset per unit so armies don't bob
 // in unison). HP bars stay faint at full health unless the piece is active, picked or targeted.
+// v2.47 focus fade (Justin: less clutter): while you pick a piece, every other piece fades a little (⚙ Focus fade
+// slider, Off to Strong). The picked piece and its target stay solid. Any action snaps everyone back at once.
+function focusFade(dt) {
+  const f = +settings.focusFade || 0, on = f > 0.001 && started && state && !state.winner && !busy && !cine && !menuOpen && !(ex && ex.active);
+  const focus = on ? sel || insp : null;
+  for (const v of views.values()) {
+    const keep = !focus || v.id === focus || v.id === target || v.id === ringId || v.id === lockId;
+    const want = keep ? 1 : 1 - 0.75 * f;
+    const fd = v.fade || (v.fade = { o: v.root, a: 1, mats: null });
+    if (v.flashing || Math.abs(fd.a - want) < 0.001) continue;
+    fd.a = !on ? want : fd.a + Math.sign(want - fd.a) * Math.min(Math.abs(want - fd.a), dt * 4);
+    if (fd.a < 0.999 && !fd.mats) matsOn(fd);
+    if (fd.mats) { if (fd.a >= 0.999) { fd.a = 1; matsOff(fd); } else setAlpha(fd, fd.a); }
+  }
+}
+
+// the points a building must not hide: each piece's chest (its head too for tall pieces)
+const seePts = new WeakMap();
+function seePt(v) {
+  let p = seePts.get(v); if (!p) { p = new THREE.Vector3(); seePts.set(v, p); }
+  return p.set(v.root.position.x, v.root.position.y + (v.giant ? 0.9 : v.cmd ? 1.1 : 0.6), v.root.position.z);
+}
+
 function inkBillboards() {
   const cx = camera.position.x, cz = camera.position.z;
   for (const v of views.values()) {
@@ -2971,7 +3017,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
