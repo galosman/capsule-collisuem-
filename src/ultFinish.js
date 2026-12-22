@@ -61,7 +61,14 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 #ufOv .blur{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(14px) brightness(.45) saturate(1.3)}
 #ufOv .frame{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);height:min(56.25vw,100vh);transform:translate(-50%,-50%);overflow:hidden;box-shadow:0 0 0 2px #fff4,0 0 40px #000}
 #ufOv .half .frame.sq{width:min(92vw,62vh);height:min(92vw,62vh)}
-@media (orientation:landscape){#ufOv .half .ban.hi{top:max(10px,3vh);transform:none}#ufOv .frame.art img{transform-origin:50% 96%}#ufOv .ban.hi b{font-size:clamp(28px,min(8.5vw,14vh),84px)}}
+@media (orientation:landscape){
+  /* v2.69.1: the banner gets its own strip at the top and the art sits fully below it, so no face is ever covered */
+  #ufOv .half{--bh:clamp(64px,16vh,150px)}
+  #ufOv .half .ban.hi{top:0;transform:none;height:var(--bh);padding:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+  #ufOv .half .frame.art{top:var(--bh);height:calc(100vh - var(--bh));width:min(100vw,calc((100vh - var(--bh)) * 1.7778));transform:translateX(-50%)}
+  #ufOv .frame.art img{transform-origin:50% 96%}
+  #ufOv .ban.hi b{font-size:calc(var(--bh) * .46)}
+  #ufOv .ban.hi small{margin-top:calc(var(--bh) * .05);font-size:max(10px,calc(var(--bh) * .1))}}
 @media (orientation:portrait){#ufOv .frame{top:38%}#ufOv .half .ban{top:79%}
   #ufOv .frame.art{width:100vw;height:68vh;top:34%;box-shadow:none;-webkit-mask:linear-gradient(#000 74%,transparent 89%);mask:linear-gradient(#000 74%,transparent 89%)}
   #ufOv .frame.art img{object-position:46% 40%}
