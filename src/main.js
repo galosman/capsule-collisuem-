@@ -29,6 +29,7 @@ import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, 
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { initChatter } from './chatter.js';
+import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
@@ -45,7 +46,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.57.0';
+const VERSION = '2.58.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -618,7 +619,13 @@ function layout() {
 
 /* ------------------------------ HUD ------------------------------ */
 const logHist = [];
-function logLine(html, cls = '') {
+// v2.58 battle log: every line of the fight (battleLog.js). logLine = ticker + log (`full` = a longer wording for the
+// log); logNote = log only, for things too small for the ticker.
+const blog = createBattleLog({ sfx });
+const sideOf = (u) => (u && u.team === 'player' ? 'p' : 'e');
+const logNote = (html, cls = '', kind = 'minor') => blog.add(html, cls, kind);
+function logLine(html, cls = '', full = html) {
+  blog.add(full, cls);
   logHist.push(html.replace(/<[^>]+>/g, '')); if (logHist.length > 40) logHist.shift();
   const t = $('ticker'), d = document.createElement('div');
   d.className = 'tick ' + cls; d.innerHTML = html; t.appendChild(d);
@@ -1011,6 +1018,11 @@ async function playMonsterUlt(ev) {
   if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
 }
 async function playMultHits(ev, col) {
+  {
+    const m = Object.values(MONSTER_ULTS).find((x) => x.id === ev.id), part = (l, f) => (l || []).filter((h) => !h.fogged && U(h.unitId)).map(f);
+    const bits = [...part(ev.hits, (h) => nm(U(h.unitId)) + ' −' + h.damage), ...part(ev.drains, (d) => nm(U(d.unitId)) + ' −' + d.damage), ...part(ev.heals, (h) => nm(U(h.unitId)) + ' +' + h.heal)];
+    if (m && bits.length) logNote(m.name + ': ' + bits.join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
+  }
   for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
   if ((ev.heals || []).length) sfx.select();
   for (const d of ev.drains || []) { const a = U(d.unitId), av = views.get(d.unitId); if (!a || !av) continue; fx.text('-' + d.damage + ' FRENZY', uPos(a), { color: '#ff6a80', size: 0.8 }); setFrac(av, d.hpAfter / a.maxHp); av.dirty = true; }
@@ -1176,6 +1188,7 @@ async function playCmdEvent(ev) {
     const v = views.get(ev.unitId); if (!v) return;
     const p = uPos(U(ev.unitId));
     const bc = burnColor(ev.unitId);
+    logNote('<b>' + nm(U(ev.unitId)) + '</b> burns for ' + ev.damage + '.', sideOf(U(ev.unitId)));
     sfx.lava(); fx.text('-' + ev.damage, p, { color: '#' + bc.toString(16).padStart(6, '0') }); fx.burst(up(p, 0.4), bc, { count: 18, speed: 2.2 });
     setFrac(v, ev.hpAfter / U(ev.unitId).maxHp); v.dirty = true;
     await sleep(340);
@@ -1218,6 +1231,7 @@ const sayV = new THREE.Vector3();
 chat = initChatter({
   reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
   enabled: () => settings.chatter !== false,
+  onLine: (id, text) => { const t = text[0] === '*' ? '<i>' + text.slice(1).trim() + '</i>' : '“' + text + '”'; logNote('<b>' + nm(U(id)) + '</b>: ' + t, sideOf(U(id)), 'say'); },
   blocked: () => !started || menuOpen || !!state.winner || !!cine || !!aim || !!ultMode || !!target || document.body.classList.contains('tmOn') || $('cutIn').classList.contains('show') || (uf && uf.info.active),
   speaker(id) {
     const u = U(id), v = u && views.get(id); if (!v || !u.alive || !v.root.visible) return null;
@@ -1466,6 +1480,8 @@ function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor(
 
 async function deathAnim(v, color) {
   const by = ringId;
+  const fallen = v && views.get(v.id) === v && U(v.id);
+  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> is knocked out.', sideOf(fallen), 'ko');
   if (v) await maybeFinish(v);
   sayDeath(v, by);
   v.hp.sprite.visible = false; sfx.death();
@@ -1614,6 +1630,13 @@ async function playAttack(ev) {
 
 // v2.39 commander damage hooks on a hit: Ward soaked, Orphan Man intercepted, Cleo's contract, Kael/Therma cuts.
 async function redirectFx(h, at) {
+  {
+    const t = U(h.unitId || h.defenderId), sd = sideOf(t), n = t ? '<b>' + nm(t) + '</b>' : '';
+    if (t && h.ward) blog.defer(n + '\'s ward soaks ' + h.ward + '.', sd, 'minor');
+    if (t && h.absorbed) blog.defer(n + ' absorbs ' + h.absorbed + '.', sd, 'minor');
+    if (t && h.icpt && U(h.icpt.unitId)) blog.defer('<b>' + nm(U(h.icpt.unitId)) + '</b> intercepts the hit on ' + nm(t) + ' and takes ' + h.icpt.damage + '.', sd, 'minor');
+    if (t && h.contract && U(h.contract.unitId)) blog.defer('<b>' + nm(U(h.contract.unitId)) + '</b> takes ' + h.contract.damage + ' for ' + nm(t) + ' (Dual Contract).', sd, 'minor');
+  }
   if (h.ward) { fx.text('WARD -' + h.ward, up(at, 0.9), { color: '#9fd8ff', size: 0.62, life: 1.0 }); syncStatus(); }
   if (h.icpt && !h.icpt.killed) sayFor('help', h.icpt.unitId, h.defenderId || h.unitId);
   if (h.absorbed) fx.text('ABSORBED ' + h.absorbed, up(at, -0.55), { color: '#ff7088', size: 0.55, life: 1.0 });
@@ -1855,6 +1878,7 @@ async function playAbility(ev) {
 async function playLava(ev) {
   const v = views.get(ev.unitId); if (!v) return;
   const p = uPos(U(ev.unitId));
+  logNote('<b>' + nm(U(ev.unitId)) + '</b> takes ' + ev.damage + ' from the ' + (themeOf(state) === 'khemet' ? 'cursed rift' : 'lava') + '.', sideOf(U(ev.unitId)));
   sfx.lava(); fx.text('-' + ev.damage, p, { color: '#ff8a4a' }); fx.burst(up(p, 0.3), 0xff6a20, { count: 18, speed: 2 });
   setFrac(v, ev.hpAfter / U(ev.unitId).maxHp); v.dirty = true;
   await sleep(380);
@@ -1885,7 +1909,14 @@ function checkAutoEnd() {
   }, 900);
 }
 
+// The log's wording for a move: how far, or which dash. Hidden foes don't give away more than the ticker does.
+function moveLine(ev) {
+  const u = U(ev.unitId); let n = 0, x = ev.from.x, z = ev.from.z;
+  for (const st of ev.path || [ev.to]) { n += Math.max(Math.abs(st.x - x), Math.abs(st.z - z)); x = st.x; z = st.z; }
+  return '<b>' + nm(u) + '</b> ' + (ev.skill ? 'uses ' + ev.skill : 'moves') + ' ' + n + ' tile' + (n === 1 ? '' : 's') + (ev.heal ? ' and heals ' + ev.heal + ' in the forest' : '') + '.';
+}
 async function beginTurn(events, tk) {
+  if (tk === runToken) blog.turn(state.turnNumber, state.turn);
   for (const ev of events) {
     if (tk !== runToken) return;
     if (ev.type === 'lava') await playLava(ev);
@@ -1894,6 +1925,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'melt') await playMelt(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'stealth') await playStealth(ev);
+    if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
   if (state.winner) { finishGame(); return; }
@@ -1936,7 +1968,8 @@ async function runEnemyTurn(tk) {
       if (!ev) break;
       ringId = u.id; ringColor = 0xff5a72; focusGoal.set(u.x * 0.2 - FO(), 0, u.z * 0.2 - FO());
       refreshUI(); await animateMove(ev);
-      logLine('<b>' + nm(u) + '</b> advances.', 'e');
+      if (tk !== runToken) return;
+      const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, 'e', hiddenNow(state, u) ? adv : moveLine(ev));
     } else if (a.type === 'ability') {
       const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
       if (!evs) break;
@@ -2053,6 +2086,7 @@ function finishGame() {
       $('resultTitle').textContent = 'DEFEAT';
       $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
+    blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     const newHumans = wild ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
     if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
@@ -2065,11 +2099,12 @@ function finishGame() {
 }
 
 /* ------------------------------ player actions ------------------------------ */
+const undoMarks = new WeakMap();   // where the battle log stood before each undoable move
 async function playerMove(unit, x, z) {
   const snap = cloneState(state), tk = runToken;
   const ev = performMove(state, unit, x, z);
   if (!ev) { sfx.error(); return; }
-  undoStack.push(snap); busy = true; refreshUI();
+  undoStack.push(snap); undoMarks.set(snap, blog.mark()); logNote(moveLine(ev), 'p'); busy = true; refreshUI();
   await animateMove(ev);
   if (tk !== runToken) return;
   busy = false; refreshUI(); checkAutoEnd();
@@ -2111,7 +2146,7 @@ async function playerAttack(attackerId, defenderId) {
 
 function undo() {
   if (!playerCanAct() || !undoStack.length) return;
-  state = undoStack.pop(); sfx.undo(); cancelAuto(); target = null; aim = aimPick = null;
+  state = undoStack.pop(); if (undoMarks.has(state)) blog.rewind(undoMarks.get(state)); sfx.undo(); cancelAuto(); target = null; aim = aimPick = null;
   syncViews();
   if (sel && !(U(sel) && U(sel).alive)) sel = null;
   refreshUI();
@@ -2418,6 +2453,7 @@ function gpRoot() {
   const vis = (id) => { const e = $(id); return e && !e.classList.contains('hidden') && e.getClientRects().length ? e : null; };
   const x = (e) => () => { const b = e.querySelector('.pfX'); if (b) b.click(); };
   let e;
+  if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
@@ -2487,7 +2523,8 @@ $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
-ui2 = initPolish({ settings, saveSettings, sfx, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+$('btnLog').addEventListener('click', () => blog.open());
+ui2 = initPolish({ settings, saveSettings, sfx, onLog: () => blog.open(), onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
@@ -2867,7 +2904,7 @@ function newGame() {
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
-  buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
+  buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Take down her or every monster she brings. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
@@ -2876,6 +2913,7 @@ function newGame() {
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
   if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': Orphan Man leads from the field.' : 'commander.') + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
+  blog.turn(1, state.turn);
   refreshUI();
   const tk = runToken;
   banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
@@ -3212,7 +3250,7 @@ window.__capsuleReady = true;
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
   spriteLoadsLeft,
-  timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
+  timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },

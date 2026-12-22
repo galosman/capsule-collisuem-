@@ -87,8 +87,8 @@ html.ink #say::after{border-color:#1b1814;border-width:0 1.5px 1.5px 0}
 const TOP = ['topbar', 'ticker', 'rivalChip'], BOTTOM = ['card', 'hint', 'preview', 'dock', 'ultPanel', 'jumpBar', 'ultBtn', 'jumpBtn', 'btnDanger'];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// deps: enabled(), blocked() (don't show now), speaker(id) → { name, img, x, y, seen } in screen pixels or null when gone
-export function initChatter({ enabled, blocked, speaker, reduced = false, rng = () => Math.random() }) {
+// deps: onLine(id, text) (a line was just spoken), enabled(), blocked() (don't show now), speaker(id) → { name, img, x, y, seen } in screen pixels or null when gone
+export function initChatter({ enabled, blocked, speaker, onLine = null, reduced = false, rng = () => Math.random() }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'say'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el);
   const dir = createDirector(rng), history = [];
@@ -103,6 +103,7 @@ export function initChatter({ enabled, blocked, speaker, reduced = false, rng = 
     const line = talk.lines.shift(), s = line && speaker(line.id);
     if (!s) { talk = null; return; }
     paint(line, s); history.push(s.name + ': ' + line.text); if (history.length > 40) history.shift();
+    if (onLine) onLine(line.id, line.text);   // the battle log keeps it
     talk.id = line.id; talk.text = line.text; talk.from = now; talk.till = now + lineMs(line.text); talk.pos = null;
   }
   const stop = () => { wait = talk = null; alpha = 0; el.style.visibility = 'hidden'; };

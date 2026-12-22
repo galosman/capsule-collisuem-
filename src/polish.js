@@ -46,7 +46,7 @@ body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -59,6 +59,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange }) {
   const row = (id, label, sub) => '<div class="srow"><div class="tx">' + label + '<small>' + sub + '</small></div><button id="' + id + '"></button></div>';
   panel.innerHTML = '<h4>BATTLE SETTINGS</h4>' +
     '<div class="srow"><div class="tx">Sound effects<small>Taps, steps, hits, ULTs</small></div></div>' +
+    '<div class="srow"><div class="tx">Battle log<small>Everything that happened this fight</small></div><button id="setLog">OPEN</button></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish') +
@@ -86,6 +87,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange }) {
   gear.addEventListener('click', (e) => { e.stopPropagation(); open(panel.classList.contains('hidden')); sfx.tick(); });
   // Tapping anywhere else closes it (the tap still goes through to the board).
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
+  document.getElementById('setLog').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onLog) onLog(); });
   paint();
 
   // ULT cut-in: a slanted band slides across with the leader's portrait and the ULT name (~1 s).
