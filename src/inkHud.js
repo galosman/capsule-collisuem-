@@ -48,7 +48,7 @@ html.ink #jumpBar .jc{background:#f7f0e2;border:1.5px solid var(--ink);color:var
 html.ink #jumpBar .jc.e{border-color:var(--verm)}
 html.ink #jumpBar .jc b{color:var(--ink)}
 html.ink #setPanel .srow{border-top-color:#1b181426}
-html.ink #setPanel .srow .tx{color:var(--ink)}html.ink #setPanel .srow .tx small{color:#5d554a}
+html.ink #setPanel .srow .tx{color:var(--ink)}html.ink #setPanel .srow .tx small{color:#5d554a}html.ink #setPanel .srow .fv{color:#2b47c8}
 html.ink #setPanel .srow button.on{background:linear-gradient(#3654d8,#22389e);color:#f7f0e2}
 html.ink #ultPanel,html.ink #ultPanel *{color:var(--ink)}
 html.ink #ultPanel .rwEl.Fire{color:#c2361a!important}html.ink #ultPanel .rwEl.Water{color:#1f5fa8!important}html.ink #ultPanel .rwEl.Wood{color:#2a7a3a!important}

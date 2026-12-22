@@ -49,16 +49,24 @@ import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
 import { ZONES, exitOpen } from './hubZones.js';
+import { readDevMode, setDevMode } from './devMode.js';
+import * as PR from './practice.js';
+import { initPracticeUI } from './practiceUI.js';
+import { FIELD_UNITS } from './fieldCommanders.js';
+import { STORY_UNITS } from './storyUnits.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.68.0';
+const VERSION = '2.69.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
-const DEV = new URLSearchParams(location.search).has('dev');
+// v2.69 (Justin: "take off the dev mode" without losing the prologues): the switch in ⚙ and the menu turns the cheats
+// off or on (devMode.js). TESTER = this browser has used ?dev; testers keep the switch and the unreleased prologues.
+let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mode */ }
+const { tester: TESTER, dev: DEV } = readDevMode(location.search, rawStore);
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson' };
 const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
@@ -500,6 +508,10 @@ function reserves() {
     const p = $('ultPanel'), b = p && !p.classList.contains('hidden') && p.getBoundingClientRect();
     if (b && b.height && b.top > innerHeight * 0.3 && b.left < innerWidth / 2) r.B = Math.max(r.B, innerHeight - b.top + 8);
   }
+  if (document.body.classList.contains('prOpen')) {   // v2.69 the practice panel: the board moves into what is left of the screen
+    const b = $('prPanel').getBoundingClientRect();
+    if (b.width > innerWidth * 0.7) r.B = Math.max(r.B, innerHeight - b.top + 8); else r.R = Math.max(r.R, innerWidth - b.left + 8);
+  }
   return r;
 }
 function baseReserves() {
@@ -810,12 +822,13 @@ function updateCard() {
 function playerCanAct() { return started && !menuOpen && !busy && !state.winner && state.turn === 'player'; }
 
 function refreshUI() {
-  devUltFill();
+  devUltFill(); pracFill();
   syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
   if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; }
+  if (pracTool && !(prac() && act)) pracTool = null;
   if (ultMode && (!act || !(ultMode[0] === 'm' ? mUltReady(state, 'player') : ultReady(state, 'player')))) ultMode = null;
   if (act && ultMode === 'mtile') {
     // Maelstrom: gold tiles in range; the picked tile shows the 3x3 whirlpool, enemies in it red.
@@ -841,6 +854,10 @@ function refreshUI() {
     // Life-Break: every enemy that can be frozen glows gold; the picked one is marked.
     const pu = cu ? cu.unit() : null;
     for (const t of ultTargets(state, 'player')) { const f = U(t.unitId); for (const q of tilesOf(f)) map.set(key(q.x, q.z), f.id === pu ? 'abilityPick' : 'ability'); }
+  } else if (act && pracTool) {   // v2.69 practice: every tile the piece in hand can be put on
+    const pu = pracTool.id ? U(pracTool.id) : PR.makePiece(state, pracTool.type, pracTool.team);
+    if (pu) for (const t of PR.standTiles(state, pu)) for (const q of tilesOf(pu, t.x, t.z)) map.set(key(q.x, q.z), 'ability');
+    if (pu && pracTool.id) for (const q of tilesOf(pu)) map.set(key(q.x, q.z), 'abilityPick');
   } else if (act && aim) {
     const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
     for (const t of tg) map.set(key(t.x, t.z), 'ability');
@@ -940,7 +957,8 @@ function refreshUI() {
   for (let i = 0, n = apMaxOf(state, state.turn); i < n; i++) { const d = document.createElement('i'); d.className = 'apdot' + (i < state.ap ? ' on' : ''); dots.appendChild(d); }
   const stuck = act && !hasUsefulAction(state);
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
-  if (!confirmEnd) $('btnEnd').textContent = 'END TURN';
+  if (!confirmEnd) $('btnEnd').textContent = prac() && !pracOpts().foe ? 'SKIP TURN' : 'END TURN';
+  if (prac() && mine && pracOpts().free) { $('turnBadge').textContent = 'FREE ROAM'; $('apNum').textContent = '∞ AP'; dots.innerHTML = ''; }
   $('btnUndo').disabled = !act || !undoStack.length; $('btnSound').textContent = isMuted() ? '🔇' : '🔊';
   $('btnMusic').classList.toggle('off', !musicEnabled()); $('btnMusic').setAttribute('aria-pressed', String(musicEnabled()));
   updateMusic();
@@ -949,6 +967,7 @@ function refreshUI() {
   let h;
   if (!started) h = 'Choose a difficulty and start the duel';
   else if (state.winner) h = 'Match over';
+  else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
   else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
@@ -970,7 +989,7 @@ function refreshUI() {
   const tip = coachTip();
   $('hint').classList.toggle('coach', !!tip);
   if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
-  paintGoalChip();
+  paintGoalChip(); if (prUI) prUI.sync();
   layout();
 }
 
@@ -2090,7 +2109,7 @@ async function playMelt(ev) {
 function cancelAuto() { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } }
 function checkAutoEnd() {
   cancelAuto();
-  if (!playerCanAct() || hasUsefulAction(state)) return;
+  if (prac() || !playerCanAct() || hasUsefulAction(state)) return;   // practice: your turn never ends by itself
   const tk = runToken;
   autoEnd = setTimeout(() => {
     autoEnd = null;
@@ -2123,6 +2142,8 @@ async function beginTurn(events, tk) {
   if (tk !== runToken) return;
   if (state.winner) { finishGame(); return; }
   focusGoal.set(0, 0, 0);
+  if (prac() && state.turn === 'enemy' && !pracOpts().foe) { refreshUI(); await beginTurn(endTurn(state), tk); return; }   // practice: the enemy just stands there
+  if (prac() && state.turn === 'player') { sfx.turn(); busy = false; ringId = null; refreshUI(); return; }
   if (state.turn === 'enemy') {
     sfx.enemyTurn(); refreshUI(); await banner('ENEMY TURN', 'e', 'THEY ARE PLANNING');
     await runEnemyTurn(tk);
@@ -2244,6 +2265,7 @@ function showReward(w) {
   return firstClear;
 }
 function finishGame() {
+  if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken;
   setTimeout(() => {
@@ -2401,7 +2423,7 @@ let jumpOpen = false;
   btn.addEventListener('click', () => { unlock(); sfx.select(); setJump(!jumpOpen); });
   bar.addEventListener('click', (e) => { const c = e.target.closest('.jc'); if (!c) return; unlock(); jumpTo(U(c.dataset.id)); setJump(false); });
   addEventListener('keydown', (e) => {
-    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const m = { ArrowLeft: ['player', -1], ArrowRight: ['player', 1], ArrowUp: ['enemy', -1], ArrowDown: ['enemy', 1] }[e.key];
     if (m && started && !menuOpen && !(ex && ex.active)) { e.preventDefault(); jump(m[0], m[1]); }
   });
@@ -2451,6 +2473,7 @@ function onTap(cx, cy) {
 }
 // What a tap (or the gamepad cursor's A press) on `hit` = {unitId} | {x, z} | null does in a fight.
 function handleHit(hit) {
+  if (pracTool) { pracTap(hit); return; }
   if (ultMode === 'mtile') {   // placing a Maelstrom
     const pu = cu && U(cu.unit()); let t = hit && (hit.unitId ? { x: U(hit.unitId).x, z: U(hit.unitId).z } : { x: hit.x, z: hit.z });
     if (t && pu && mUltTargets(state, pu).some((p) => p.x === t.x && p.z === t.z)) cu.setTile(t); else sfx.error();
@@ -2602,6 +2625,7 @@ function gpMoveCur(dir) {
 }
 function gpHit() { const o = unitAt(state, gpCur.x, gpCur.z); return o ? { unitId: o.id } : { x: gpCur.x, z: gpCur.z }; }
 function gpBack() {
+  if (pracTool) { pracTool = null; sfx.deselect(); refreshUI(); return; }
   if (cu && cu.isOpen()) { const b = $('ultBack') || $('ultCancel'); if (b) b.click(); else cu.close(); refreshUI(); return; }
   if (aim) { aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
   if (pendMove) { pendMove = null; sfx.deselect(); refreshUI(); return; }
@@ -2672,6 +2696,8 @@ function gpRoot() {
   if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
   if ((e = vis('result'))) return { el: e, back: null };
   if ((e = vis('menu'))) return { el: e, back: started && !state.winner ? () => { sfx.deselect(); closeMenu(); } : null };
+  if (prUI && prUI.picking()) return { el: $('prPick'), back: prUI.closePicker };
+  if ((e = vis('prPanel'))) return { el: e, back: () => prUI.setOpen(false) };
   if (jumpOpen) return { el: $('jumpBar'), back: () => setJump(false) };
   if ((e = vis('setPanel'))) return { el: e, back: () => $('btnGear').click() };
   if (cu && cu.isOpen() && !ultMode) return { el: $('ultPanel'), back: gpBack };
@@ -2718,11 +2744,13 @@ function gpHint(h) {
   return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
 }
 
+function switchDev() { sfx.select(); if (setDevMode(rawStore, !DEV)) location.reload(); }
+
 /* ------------------------------ buttons & menu ------------------------------ */
 $('btnEnd').addEventListener('click', () => {
   unlock();
   if (!playerCanAct()) return;
-  if (state.ap >= CONFIG.attackCost && hasUsefulAction(state) && !confirmEnd) {
+  if (!prac() && state.ap >= CONFIG.attackCost && hasUsefulAction(state) && !confirmEnd) {
     $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : 'TAP AGAIN TO END TURN'; sfx.select();
     confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); return;
   }
@@ -2736,7 +2764,7 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, onLog: () => blog.open(), onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, dev: TESTER ? { on: DEV, set: switchDev, ask: () => started && !state.winner } : null, onLog: () => blog.open(), onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
@@ -3031,7 +3059,7 @@ function storyStats(id) {
 }
 function paintStory() {
   if (!ex) return;
-  $('btnOrigins').classList.toggle('hidden', !DEV);   // v2.64 dev only until Justin says to show players
+  $('btnOrigins').classList.toggle('hidden', !TESTER);   // v2.64 testers only until Justin says to show players (v2.69: with the cheats off too)
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
   const bar = $('storyBar'); bar.innerHTML = '';
   let doneN = 0;
@@ -3073,9 +3101,9 @@ function paintMenu() {
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
-  $('btnExplore').classList.toggle('hidden', inGame || story);
+  $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
   if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
-  if (!confirmQuit) $('btnQuit').textContent = 'QUIT FIGHT';
+  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -3093,6 +3121,7 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
+  if (match.mode === 'practice') { startPractice(); return; }
   const wild = wildEnc;
   const ladder = !wild && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
@@ -3164,6 +3193,7 @@ $('btnQuit').addEventListener('click', () => {
 });
 function quitFight() {
   if (match.mode === 'mission' && mission) { sfx.undo(); backToMission(); return; }
+  if (match.mode === 'practice') { match = IDLE_MATCH(); pracTool = null; }
   const toHub = match.mode === 'wild' && wildEnc;
   resetToIdle(); sfx.undo();
   if (toHub) backToHub(); else openMenu();
@@ -3179,8 +3209,8 @@ function idleSpec() {
 // Story mode: the title board shows the arena of the zone you'll explore.
 function idleMap() { if (settings.mode !== 'story' || !ex) return settings.map; const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
 // v2.62: the field version is a level reward (profile.fieldOpen), so a saved choice only counts once it is open.
-function fieldAdv() { return (profile.fieldOpen(profile.commander) && settings.field && settings.field[profile.commander]) || null; }
-function fieldOpt() { const a = fieldAdv(); return a ? { player: { advisor: a } } : null; }
+function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
+function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
@@ -3263,6 +3293,128 @@ function coachTip() {
   if (h && h.glow && $(h.glow)) $(h.glow).classList.add('coachGlow');
   return h && h.text;
 }
+
+/* ------------------------------ practice mode (v2.69) ------------------------------ */
+// Justin: "a practice mode where we could just change settings on the fly, add a character, a free roam, no turns".
+// A normal battle board (match.mode 'practice') whose edits live in practice.js and whose controls fold away in
+// practiceUI.js. It never ends (finishGame hands over to pracStandUp), so no XP, wins, unlocks or rewards are touched.
+// Only the switches are remembered (settings.practice).
+const prac = () => started && match.mode === 'practice';
+const pracOpts = () => (settings.practice = { ...PR.PRACTICE_DEFAULTS, ...settings.practice });
+const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? PR.storyMaps() : [])];   // the prologue battlefields aren't public yet
+const pracCmds = () => COMMANDER_IDS.filter((id) => TESTER || profile.isCommanderUnlocked(id));
+const pracSeed = () => (Math.random() * 1e9) | 0;
+function startPractice() {
+  unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  const o = pracOpts(); if (!pracMaps().includes(o.map)) o.map = pracMaps().includes(settings.map) ? settings.map : 'classic';
+  wildEnc = null; match = { mode: 'practice', stage: null, ai: o.level, style: null };
+  const list = pracCmds(), foe = list.find((id) => id !== profile.commander) || list[0];
+  started = true; menuOpen = false; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
+  $('ticker').innerHTML = ''; blog.clear(); blog.close();
+  pracBoard({ map: o.map, cmds: { player: profile.commander, enemy: foe }, lists: { player: profile.teamFor(TEAM_SIZE), enemy: ORIGINAL_TEAM } });
+  logLine('Practice: move and attack as much as you like. <b>🛠 PRACTICE</b> has every setting. Nothing here counts.');
+  sfx.turn(); updateMusic();
+  if (TESTER) loadLazySprites();
+}
+// Put a new board on the table (fight start, new map, new commander, reset).
+function pracBoard(spec) {
+  runToken++; busy = false;
+  state = PR.practiceState({ seed: pracSeed(), ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt(spec.cmds.player), ...spec });
+  match.map = spec.map; pracTool = null; ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
+  undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  buildWorld(); userMoved = false; syncTitle(); fitCamera(true); blog.turn(1, state.turn); refreshUI();
+}
+const pracLists = () => ({ player: PR.pieces(state, 'player').map((u) => u.type), enemy: PR.pieces(state, 'enemy').map((u) => u.type) });
+// Rebuild with something changed. Same map: everyone stays where they are; a new map: back to the start tiles.
+function pracRebuild({ map = match.map, cmds = {}, reset = false } = {}) {
+  const same = map === match.map && !reset, posts = {}, old = state;
+  for (const t of ['player', 'enemy']) { const c = symbolOf(state, t); posts[t] = { x: c.x, z: c.z }; }
+  const next = { map, cmds: { ...state.cmd, ...cmds }, lists: pracLists(), ap: { ...state.apBy } };
+  if (same) Object.assign(next, { posts, seed: old.seed, at: [...PR.pieces(old, 'player', false), ...PR.pieces(old, 'enemy', false)].map(({ type, team, x, z, hp }) => ({ type, team, x, z, hp })) });
+  else if (map === match.map) next.seed = old.seed;
+  pracBoard(next);
+}
+function pracFill() {
+  if (!prac() || !state.practice) return;
+  for (const id of PR.fillPractice(state, pracOpts())) if (!busy) { const v = views.get(id), u = U(id); if (v) { v.frac = u.hp / u.maxHp; v.dirty = true; } }
+  if (!busy) for (const u of state.units) { const v = views.get(u.id); if (v && u.alive && Math.abs(v.frac - u.hp / u.maxHp) > 0.001) { v.frac = u.hp / u.maxHp; v.dirty = true; } }
+}
+// Throw a piece's model away; syncViews builds a fresh one for whoever is alive.
+function dropView(id) {
+  const v = views.get(id); if (!v) return;
+  unitGroup.remove(v.root); disposeTree(v.root); views.delete(id);
+  for (let i = hitboxes.length - 1; i >= 0; i--) if (hitboxes[i].userData.unitId === id) hitboxes.splice(i, 1);
+}
+function pracViews() {
+  const fresh = state.units.filter((u) => u.alive && !views.has(u.id));
+  syncViews();
+  for (const u of fresh) { const v = views.get(u.id); if (u.face == null) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } }
+}
+function pracEdited() { undoStack = []; target = null; pendMove = null; aim = aimPick = null; pracViews(); refreshUI(); }
+function pracStandUp() {   // a commander fell: say so, stand them up again and carry on
+  const tk = runToken, wasEnemy = state.turn === 'enemy';
+  for (const id of PR.undoWin(state)) { logLine('<b>' + nm(U(id)) + '</b> falls. In a real fight that ends it; here they stand up again.'); dropView(id); }
+  sel = insp = target = ringId = null; undoStack = [];
+  pracViews();
+  if (wasEnemy) { busy = true; refreshUI(); beginTurn(endTurn(state), tk); } else { busy = false; refreshUI(); }
+}
+// A tap on the board while a piece is in hand: { id } = put an existing piece, { type, team } = add copies of a character.
+let pracTool = null, prUI = null;
+function pracTap(hit) {
+  if (!hit) return;
+  const tl = pracTool;
+  if (tl.id) {
+    if (hit.unitId && hit.unitId !== tl.id) { pracTool = { id: hit.unitId }; sfx.select(); refreshUI(); return; }   // pick up another one
+    const at = hit.unitId ? null : pracSpot(U(tl.id), hit);
+    if (!at || !PR.movePiece(state, tl.id, at.x, at.z)) { sfx.error(); return; }
+  } else {
+    const at = hit.unitId ? null : pracSpot(PR.makePiece(state, tl.type, tl.team), hit);
+    if (!at) { sfx.error(); return; }
+    if (!PR.addPiece(state, tl.type, tl.team, at.x, at.z)) { sfx.error(); logLine(PR.MAX_PIECES + ' pieces a side is the limit.'); pracTool = null; refreshUI(); return; }
+  }
+  sfx.select(); pracEdited();
+}
+// A two-tile body also fits when its second tile is the one that was tapped.
+const pracSpot = (u, t) => tilesOf(u, 0, 0).map((q) => ({ x: t.x - q.x, z: t.z - q.z })).find((p) => PR.canStand(state, u, p.x, p.z)) || null;
+const pracPicked = () => { const u = U(sel) || U(insp); return u && u.alive ? u : null; };
+function pracAct(name, arg) {
+  if (!prac()) return;
+  if (name === 'done') { pracTool = null; refreshUI(); return; }
+  if (!playerCanAct()) return;
+  const p = pracPicked();
+  if (name === 'skip') endPlayerTurn();
+  else if (name === 'heal') { for (const u of state.units) if (!u.alive) dropView(u.id); PR.restoreAll(state); pracEdited(); }
+  else if (name === 'reset') pracRebuild({ reset: true });
+  else if (name === 'map') { pracOpts().map = arg; settings.practice.map = arg; saveSettings(); pracRebuild({ map: arg }); }
+  else if (name === 'cmdP' || name === 'cmdE') pracRebuild({ cmds: { [name === 'cmdP' ? 'player' : 'enemy']: arg } });
+  else if (name === 'add') { sel = insp = null; ringId = null; pracTool = arg; refreshUI(); }
+  else if (name === 'ultP' || name === 'ultE') { if (name === 'ultP' && pracOpts().ult) pracSet('ult', false); PR.setUltFill(state, name === 'ultP' ? 'player' : 'enemy', arg / 100); refreshUI(); }
+  else if (name === 'apP' || name === 'apE') { if (name === 'apP' && pracOpts().free) pracSet('free', false); PR.setAp(state, name === 'apP' ? 'player' : 'enemy', arg); undoStack = []; refreshUI(); }
+  else if (!p) return;
+  else if (name === 'hp') { PR.setHp(state, p.id, arg); undoStack = []; refreshUI(); }
+  else if (name === 'move') { sel = insp = null; ringId = null; pracTool = { id: p.id }; refreshUI(); }
+  else if (name === 'remove') { const gone = PR.removePiece(state, p.id); if (!gone.length) { sfx.error(); return; } sel = insp = ringId = null; gone.forEach(dropView); pracEdited(); }
+}
+function pracSet(k, v) {
+  pracOpts()[k] = v; saveSettings(); if (k === 'level') match.ai = v;
+  if (k === 'free' && playerCanAct()) state.ap = apMaxOf(state, 'player');
+  refreshUI();
+}
+prUI = initPracticeUI({
+  onShow: () => { if (!prac()) return; applyViewOffset(); if (camEff() === 'tac') fitCamera(true); },
+  sfx, opts: pracOpts, set: pracSet, act: pracAct, thumb: (t) => portraitOf(t) || monsterThumb(t, 'player', 128),
+  roster: () => [...new Set([...ROSTER.filter((t) => TESTER || profile.isUnlocked(t)), ...(TESTER ? [...Object.keys(FIELD_UNITS), ...Object.keys(STORY_UNITS)] : [])])].map((type) => ({ type, name: CONFIG.monsters[type].name + (FIELD_UNITS[type] ? ' (field)' : '') })),
+  status: () => {
+    if (!prac() || menuOpen) return null;
+    const p = pracPicked(), baseAp = (t) => (state.apBy && state.apBy[t]) || CONFIG.startingAP;
+    return {
+      tool: pracTool, busy: !playerCanAct(), map: match.map, maps: pracMaps().map((m) => [m, PR.mapName(m)]), cmds: pracCmds().map((id) => [id, COMMANDERS[id].name]), cmdP: state.cmd.player, cmdE: state.cmd.enemy,
+      piece: p && { name: nm(p), team: p.team, hp: p.hp, maxHp: p.maxHp, canRemove: PR.isPiece(p) || isProp(p) },
+      ultP: Math.round(PR.ultFill(state, 'player') * 100), ultE: Math.round(PR.ultFill(state, 'enemy') * 100), apP: baseAp('player'), apE: baseAp('enemy')
+    };
+  }
+});
+$('btnPractice').addEventListener('click', () => { if (started && !state.winner) return; if (started) resetToIdle(); startPractice(); });
 
 function backToHub() {
   if (mission) closeMission();
@@ -3561,7 +3713,7 @@ window.__capsule = {
   select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
   chat: () => chat, say: (k, id, f) => sayFor(k, id, f),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
-  quit: () => quitFight(),
+  quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
@@ -3583,6 +3735,13 @@ window.__capsule = {
   }
 }
 if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
+if (TESTER) {   // v2.69 the same switch as in ⚙, at the end of the menu's settings
+  const g = document.createElement('div'); g.className = 'group'; g.id = 'devGroup';
+  g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button></div>' +
+    '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the character prologues either way. Only you see this. Switching reloads the game.</p>';
+  $('ver').before(g);
+  for (const b of g.querySelectorAll('button')) { b.classList.toggle('on', (b.dataset.v === 'on') === DEV); b.addEventListener('click', () => { if ((b.dataset.v === 'on') !== DEV) switchDev(); }); }
+}
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
 if (DEV) {
   const v = $('ver'), b = document.createElement('button'), ids = ['auto', ...Object.keys(SHOT_STYLES)];
@@ -3667,7 +3826,7 @@ if (DEV) {
   if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
-  if (!DEV || !settings.devUlt || !started || !state.ult || !state.ult.player || state.winner) return;
+  if (!DEV || !settings.devUlt || prac() || !started || !state.ult || !state.ult.player || state.winner) return;
   const g = state.ult.player;
   if (g.mode === 'monsters') { g.meter = MONSTER_ULT_CHARGE; g.spent = {}; return; }
   const id = state.cmd && state.cmd.player; if (!id) return;

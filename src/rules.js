@@ -593,6 +593,8 @@ function charge(s, byTeam, d, damage) {
   if (byTeam && byTeam !== d.team) gain(s, byTeam, damage * ULT_GAIN.dealt);
   gain(s, d.team, damage * ULT_GAIN.taken);
 }
+// v2.69 practice mode (practice.js): with "No KOs" on, a hit stops at 1 HP.
+const noKo = (s) => !!(s.practice && s.practice.noKo);
 export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
 export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min((s.field && s.field[team] && FIELD[s.field[team].cmd].waveMax) || CMD.waveMax, Math.round(penalty(s, team))));
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
@@ -687,6 +689,7 @@ function syncPost(s, c) {
   return away;
 }
 function redirect(s, d, damage, byTeam, ev) {
+  if (noKo(s) && !isProp(d)) damage = Math.min(damage, Math.max(0, d.hp - 1));   // v2.69 practice
   if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
   const st = d.status && d.status.ward;
   if (st && st.hp > 0) { const w = Math.min(st.hp, damage); st.hp -= w; damage -= w; ev.ward = w; if (st.hp <= 0) delete d.status.ward; }
@@ -1419,7 +1422,7 @@ export function endTurn(state) {
   // Sands of the Dead: burning units take damage at the start of their team's turn.
   for (const u of livingUnits(state, next)) {
     if (!u.burn) continue;
-    const dmg = Math.min(u.hp, u.burn.dmg); u.hp -= dmg; charge(state, u.burn.by, u, dmg);
+    const dmg = Math.min(noKo(state) ? u.hp - 1 : u.hp, u.burn.dmg); u.hp -= dmg; charge(state, u.burn.by, u, dmg);
     const killed = u.hp <= 0;
     if (killed) { u.alive = false; if (cfgOf(u).isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
     events.push({ type: 'burn', unitId: u.id, damage: dmg, killed, hpAfter: u.hp });
@@ -1446,7 +1449,7 @@ export function endTurn(state) {
     const c = cfgOf(u);
     if (onTerrain(state, u, 'Lava') && c.element !== 'Fire' && !c.lavaImmune) {
       const lb = u.hp;
-      u.hp = Math.max(0, u.hp - CONFIG.lavaDamage);
+      u.hp = Math.max(noKo(state) ? 1 : 0, u.hp - CONFIG.lavaDamage);
       charge(state, null, u, lb - u.hp);
       const killed = u.hp <= 0;
       if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
@@ -1454,7 +1457,7 @@ export function endTurn(state) {
       if (state.winner) break;
     }
   }
-  if (!state.winner && next === 'player' && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
+  if (!state.winner && next === 'player' && !state.practice && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
   syncDeaths(state);
   return events;
@@ -1465,7 +1468,7 @@ export const monstersLeft = (state, team) => livingUnits(state, team).filter((u)
 
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {
-  if (state.winner) return;
+  if (state.winner || state.practice) return;
   for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && wavesLeft(state))) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
 }
 
@@ -1707,7 +1710,7 @@ export function performAbility(state, u, x, z) {
       ev.hits.push(r);
       if (f.alive && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
       // Azurea (v2.11): knocked into a gap or off the edge = falls and is out. The Symbol and Colossi never fall.
-      if (state.fall && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
+      if (state.fall && !noKo(state) && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
         const tx = f.x + t.dir[0], tz = f.z + t.dir[1];
         if (!inBounds(tx, tz) || terrainAt(state, tx, tz) === 'Void') {
           ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: tx, z: tz }, fell: true });

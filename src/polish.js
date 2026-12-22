@@ -46,7 +46,7 @@ body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, dev = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -64,7 +64,8 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish') +
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
-    '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>';
+    '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
+    (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
 
@@ -88,6 +89,16 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   // Tapping anywhere else closes it (the tap still goes through to the board).
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
   document.getElementById('setLog').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onLog) onLog(); });
+  if (dev) {   // v2.69 testers only: cheats on / off. In a fight it asks once more, because the reload ends the fight.
+    const b = document.getElementById('setDev'), note = document.getElementById('setDevS'), idle = note.textContent; let sure = null;
+    const show = () => { b.textContent = dev.on ? 'ON' : 'OFF'; b.classList.toggle('on', dev.on); b.setAttribute('aria-pressed', String(dev.on)); note.textContent = idle; };
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (dev.ask() && !sure) { sfx.select(); b.textContent = 'SURE?'; note.textContent = 'This fight will be lost. Tap again to switch'; sure = setTimeout(() => { sure = null; show(); }, 3000); return; }
+      clearTimeout(sure); sure = null; dev.set();
+    });
+    show();
+  }
   paint();
 
   // ULT cut-in: a slanted band slides across with the leader's portrait and the ULT name (~1 s).
