@@ -61,7 +61,7 @@ ok(cs.every(inView), 'all 4 board corners on screen (8x8) ' + cs.map((p) => p.x.
 await page.screenshot({ path: `${SCRATCH}/wide-${tag}-battle.png` });
 // Back from the shoulder view the board is framed the same as at the start (fov used to still be easing).
 const d1 = await ev(() => Math.hypot(...window.__capsule.cam.pos));
-await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(1200); await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(1500);
+await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(1200); await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(600); await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(1500);
 const d2 = await ev(() => Math.hypot(...window.__capsule.cam.pos));
 ok(Math.abs(d1 - d2) / d1 < 0.04, 'tactical framing after CAM round trip matches the start (' + d1.toFixed(1) + ' vs ' + d2.toFixed(1) + ')');
 await ev(() => window.__capsule.quit()); await page.waitForTimeout(1200);

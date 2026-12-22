@@ -16,7 +16,7 @@ await page.tap('#btnStart'); await page.waitForTimeout(3500);
 const ovOpen = () => ev(() => { const o = document.getElementById('pfOv'); return !!o && !o.classList.contains('hidden'); });
 if (await ovOpen()) await ev(() => document.querySelector('#pfOv .pfX').click());
 for (const mode of ['tac', 'pov']) {
-  if ((await cam()).mode !== mode) { await page.tap('#btnView'); await page.waitForTimeout(1500); }
+  while ((await cam()).mode !== mode) { await page.tap('#btnView'); await page.waitForTimeout(1500); }
   await ev(() => { const s = window.__capsule.state; s.ult.player.meter = 100; s.ult.player.used = false; window.__capsule.refresh(); });
   await page.waitForTimeout(300);
   await ev(() => document.getElementById('ultBtn').click()); await page.waitForTimeout(2500);

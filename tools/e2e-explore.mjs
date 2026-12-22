@@ -183,7 +183,7 @@ ok(Math.abs((await ev(() => window.__capsule.explore().camYaw)) - y0) > 0.3, 'dr
 await tp(16.5, 21.5); await page.waitForTimeout(500); await shot('pov-canal');
 ok(await ev(() => window.__capsule.explore().renderInfo().calls) < 200, 'shoulder view draw calls ' + await ev(() => window.__capsule.explore().renderInfo().calls));
 await page.tap('#xCam'); await page.waitForTimeout(300);
-ok(!(await ev(() => window.__capsule.explore().pov)) && await ev(() => window.__capsule.settings.cam) === 'tac', 'CAM back to isometric');
+ok(!(await ev(() => window.__capsule.explore().pov)) && await ev(() => window.__capsule.settings.cam) === 'close', 'CAM back to isometric');
 
 const errs = logs.filter((l) => l.includes('pageerror') || l.includes('[error]'));
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''));
