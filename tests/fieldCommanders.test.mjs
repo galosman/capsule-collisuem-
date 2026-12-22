@@ -38,12 +38,16 @@ test('+2 AP while he stands; none once he falls; his ULT goes with him', () => {
   assert.ok(!s.winner, 'losing him does not lose the match');
 });
 
-test('he cannot attack, moves, and does not count for wipeout', () => {
+test('v2.63: he attacks (very weakly), has very high protection, moves, and counts for wipeout', () => {
   const s = mk(); const o = orphan(s);
-  assert.equal(attackTargets(s, o).length, 0);
-  assert.ok(movableTiles(s, o).length > 0, 'room to move at the start');
+  const foe = s.units.find((u) => u.team === 'enemy' && !cfgOf(u).isSymbol);
+  o.x = 3; o.z = 3; foe.x = 3; foe.z = 2;
+  assert.ok(attackTargets(s, o).some((t) => t.id === foe.id || t.unitId === foe.id || t === foe), 'can hit an adjacent foe');
+  const ref = s.units.find((u) => u.team === 'player' && u.type === 'flameDragon') || mine(s).find((u) => !cfgOf(u).isSymbol && u !== o);
+  assert.ok(previewDamage(s, o, foe).normal < previewDamage(s, ref, foe).normal, 'his hit is weak');
+  assert.ok(cfgOf(o).def >= 30 && cfgOf(o).hp >= 110, 'hard to kill');
   for (const u of mine(s)) if (!cfgOf(u).isSymbol && u !== o) u.alive = false;
-  assert.equal(monstersLeft(s, 'player'), 0);
+  assert.equal(monstersLeft(s, 'player'), 1, 'he still fights, so no wipeout yet');
 });
 
 test('team-up: Kira +damage, Bram -damage taken, only within 2 tiles of him', () => {
@@ -113,7 +117,7 @@ test('Phattra on the field: Cleo advises, Life-Bind, Life-Break comes back a tur
   const s = mkC('phattra', 'cleo'), p = s.units.find((u) => u.type === 'fieldPhattra');
   assert.equal(p.cmd, 'phattra'); assert.equal(mine(s).find((u) => cfgOf(u).isSymbol).adv, 'cleo');
   assert.equal(cfgOf(mine(s).find((u) => cfgOf(u).isSymbol)).name, 'Cleo');
-  assert.equal(attackTargets(s, p).length, 0);
+  assert.ok(cfgOf(p).atk > 0 && cfgOf(p).range === 1, 'Phattra fights up close');
   const tg = ultTargets(s, 'player')[0]; assert.ok(performUlt(s, 'player', { unitId: tg.unitId }));
   assert.equal(s.ult.player.cd, 5);
   p.x = 3; p.z = 3; assert.ok(Array.isArray(abilityTargets(s, p)));

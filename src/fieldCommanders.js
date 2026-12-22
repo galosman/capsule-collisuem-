@@ -9,25 +9,26 @@
 // Adding one: a FIELD entry (unit type, advisors, tunables), a unit config in FIELD_UNITS, 2 ADVISORS.
 
 export const FIELD_UNITS = {
-  // Orphan Man's curse: no solo offense. He can't attack; he protects (Shield Projection = Aegis at range 3).
+  // v2.63 (Justin): commanders on the field are players and attack like any capsule. Orphan Man's curse (no solo
+  // offense) makes his hit very weak; his protection is very high. `support` keeps the AI from leading with him.
   fieldOrphan: {
-    name: 'Orphan Man', element: 'Neutral', hp: 90, atk: 0, def: 22, move: 4, range: 0, crit: 0, movement: 'stride',
-    model: 'symbol', squadCost: 2, fieldCmd: 'orphan', human: true, noAttack: true,
-    role: 'Field Commander', trait: 'Takes 2 team slots. Can\'t attack (his curse). Remote Interception works from wherever he stands. +2 AP to your team each turn while he stands.',
+    name: 'Orphan Man', element: 'Neutral', hp: 120, atk: 12, def: 30, move: 4, range: 1, crit: 0, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'orphan', human: true, support: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. A very weak hit (his curse), very high protection. Remote Interception works from wherever he stands. +2 AP to your team each turn while he stands. If he falls, your ULT is gone for the fight.',
     ability: { id: 'aegis', name: 'Shield Projection', kind: 'ally', cost: 2, range: 3, desc: 'Projects a barrier onto an ally within 3 tiles: the next hit on it does half damage (lasts until your next turn).' }
   },
   // v2.56 Cleo leads from the front with the Life Staff: she commands, her people strike.
   fieldCleo: {
-    name: 'Cleo', element: 'Neutral', hp: 105, atk: 0, def: 20, move: 4, range: 0, crit: 0, movement: 'stride',
-    model: 'symbol', squadCost: 2, fieldCmd: 'cleo', human: true, noAttack: true,
-    role: 'Field Commander', trait: 'Takes 2 team slots. Commanders don\'t attack. Dual Contract works wherever she stands. +2 AP to your team each turn while she stands. Rewrite the Quota tops out at 2×2 on the field.',
+    name: 'Cleo', element: 'Neutral', hp: 125, atk: 22, def: 21, move: 4, range: 2, crit: 0.05, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'cleo', human: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. Strikes with the Life Staff from 2 tiles. Dual Contract works wherever she stands. +2 AP to your team each turn while she stands. Rewrite the Quota tops out at 2×2 on the field. If she falls, your ULT is gone for the fight.',
     ability: { id: 'decree', name: 'Royal Decree', kind: 'ally', cost: 2, range: 3, desc: 'Points the Life Staff at an ally within 3 tiles: it deals +25% damage and gets +1 move for the rest of this turn.' }
   },
   // v2.56 Phattra: the disruptor, binding enemies with what Cleo taught her.
   fieldPhattra: {
-    name: 'Phattra', element: 'Neutral', hp: 95, atk: 0, def: 16, move: 4, range: 0, crit: 0, movement: 'stride',
-    model: 'symbol', squadCost: 2, fieldCmd: 'phattra', human: true, noAttack: true,
-    role: 'Field Commander', trait: 'Takes 2 team slots. Commanders don\'t attack. +2 AP to your team each turn while she stands. Life-Break takes a turn longer to come back on the field.',
+    name: 'Phattra', element: 'Neutral', hp: 120, atk: 25, def: 18, move: 4, range: 1, crit: 0.05, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'phattra', human: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. Fights up close. +2 AP to your team each turn while she stands. Life-Break takes a turn longer to come back on the field. If she falls, your ULT is gone for the fight.',
     ability: { id: 'jam', name: 'Life-Bind', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Binds an enemy within 3 tiles (no line of sight needed): no skills and 1 less move until the end of its next turn.' }
   }
 };

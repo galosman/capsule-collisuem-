@@ -139,7 +139,7 @@ export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
   const out = []; let n = squadCost(f.type);
   for (const t of (isValidTeam(types, size) ? types : defaultTeam(size))) if (t !== adv && n + squadCost(t) <= size) { out.push(t); n += squadCost(t); }
-  if (!out.length) return null;   // he can't attack, so he never fights alone (2v2 and smaller keep him home)
+  if (!out.length) return null;   // a field commander needs at least one other piece (2v2 and smaller keep them home)
   out.push(f.type);   // he spawns last, a row up, with room to move
   return n === size ? out : null;
 }
@@ -1383,7 +1383,7 @@ export function endTurn(state) {
 }
 
 // Monsters (everything but the Symbol) still alive for a team.
-export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u) && !cfgOf(u).noAttack).length;   // a field Orphan Man can't fight alone
+export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u)).length;   // v2.63: field commanders fight, so they count
 
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {

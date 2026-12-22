@@ -162,6 +162,11 @@
     "n": 12,
     "fps": 8
    },
+   "attack": {
+    "n": 6,
+    "fps": 14,
+    "once": true
+   },
    "walk": {
     "n": 6,
     "fps": 10

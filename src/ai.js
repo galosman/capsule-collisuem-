@@ -163,9 +163,9 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
   if (c.isSymbol) return v;
-  if (c.noAttack) {
-    // v2.41 field commander (Orphan Man): can't attack. Stay out of reach, behind his monsters, close enough to
-    // intercept for them (3 tiles) and give the advisor's team-up (2 tiles).
+  if (c.support) {
+    // v2.41 field Orphan Man: his hit is very weak (v2.63), so he stays behind his monsters, close enough to
+    // intercept for them (3 tiles) and give the advisor's team-up (2 tiles). He still swings when a foe is in reach.
     v -= dangerAt(state, ctx, unit, x, z) * 0.25;
     for (const a of livingUnits(state, unit.team)) {
       if (a === unit || isProp(a) || cfgOf(a).isSymbol) continue;

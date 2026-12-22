@@ -60,6 +60,29 @@ const ac = await page.textContent('#pfBody');
 ok(ac.includes('BRAM') && ac.includes('Shield Wall') && ac.includes('match is lost'), 'advisor card: name, team-up, champion rule' + (ac.includes('Shield Wall') ? '' : ': ' + ac.slice(0, 200)));
 await shot('advisor-card');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
+// v2.63 field commanders attack (Orphan Man very weakly); a fallen field commander locks the ULT for the fight.
+{
+  const pair = await ev(() => {
+    const c = window.__capsule, s = c.state, o = s.units.find((u) => u.type === 'fieldOrphan' && u.team === 'player');
+    const f = s.units.find((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol');
+    const spots = [[0, -1], [0, 1], [1, 0], [-1, 0]].map(([dx, dz]) => [o.x + dx, o.z + dz]);
+    const free = spots.find(([x, z]) => x >= 0 && z >= 0 && x < s.board.length && z < s.board.length && !s.units.some((u) => u.alive && u.x === x && u.z === z) && s.board[z][x] === 'Plains')
+      || spots.find(([x, z]) => x >= 0 && z >= 0 && x < s.board.length && z < s.board.length && !s.units.some((u) => u.alive && u.x === x && u.z === z));
+    f.x = free[0]; f.z = free[1]; c.views.get(f.id).root.position.copy(c.world(f.x, f.z));
+    s.ap = Math.max(s.ap, 4); c.refresh(); return { id: f.id, hp: f.hp };
+  });
+  await ev(() => window.__capsule.select('player-fieldOrphan')); await page.waitForTimeout(300);
+  ok(await ev(() => window.__capsule.overlayModes().some(([, k]) => k === 'attack')), 'Orphan Man has a red attack tile');
+  const p = await ev((id) => { const c = window.__capsule, u = c.state.units.find((u) => u.id === id); return c.screenOf(u.x, u.z, 0.6); }, pair.id);
+  await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  if (await page.isVisible('#btnAttack')) await page.tap('#btnAttack');
+  await page.waitForTimeout(2200);
+  const hp1 = await ev((id) => window.__capsule.state.units.find((u) => u.id === id).hp, pair.id);
+  ok(hp1 < pair.hp && pair.hp - hp1 <= 12, 'Orphan Man lands a weak hit (' + (pair.hp - hp1) + ')');
+  await ev(() => { const c = window.__capsule, o = c.state.units.find((u) => u.type === 'fieldOrphan' && u.team === 'player'); o.alive = false; o.hp = 0; c.state.ult.player.meter = 999; c.refresh(); });
+  await page.waitForTimeout(300);
+  ok((await page.textContent('#ultBtn')).includes('DOWN'), 'ULT button reads DOWN once he falls');
+}
 // v2.56 Cleo on the field with a devotee advisor, then Phattra with Cleo.
 await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.waitForTimeout(800);
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);

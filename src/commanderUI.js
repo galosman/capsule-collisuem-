@@ -85,7 +85,7 @@ export function initCommanderUI(ctx) {
     if (!s.ready) {
       try { sfx.error(); } catch (e) { /* */ }
       const nm = COMMANDERS[s.cmd].ult.name;
-      ctx.log(s.frozen ? 'Your Commander is frozen — no ULT this turn.' : s.cd ? nm + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
+      ctx.log(s.down ? 'Your field commander has fallen — no ULT for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : s.cd ? nm + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
       return;
     }
     if (open) { click(); close(); return; }
@@ -217,8 +217,8 @@ export function initCommanderUI(ctx) {
       return;
     }
     btn.style.setProperty('--m', s.used ? 0 : s.pct);
-    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used || s.frozen);
-    btn.querySelector('small').textContent = s.used ? 'USED' : s.frozen ? 'FROZEN' : s.ready ? (s.pen ? 'READY ' + s.pen : 'READY') : s.cd ? 'CD ' + s.cd : s.pct + '%';
+    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used || s.frozen || s.down);
+    btn.querySelector('small').textContent = s.down ? 'DOWN' : s.used ? 'USED' : s.frozen ? 'FROZEN' : s.ready ? (s.pen ? 'READY ' + s.pen : 'READY') : s.cd ? 'CD ' + s.cd : s.pct + '%';
     if (open && (!s.ready || !s.canAct)) close();
   }
 
@@ -297,7 +297,7 @@ export function initCommanderUI(ctx) {
       const P = FIELD[cid].she ? { He: 'She', he: 'she', him: 'her', His: 'Her', his: 'her' } : { He: 'He', he: 'he', him: 'him', His: 'His', his: 'his' };
       html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '"' + (fOpen ? '' : ' disabled') + '>' + (fOpen ? '' : '🔒 ') + 'THE FIELD</button></div>' +
         (!fOpen ? 'Reach level ' + FIELD_LEVEL + ' with ' + esc(nm) + ' to bring ' + P.him + ' onto the board (now level ' + profile.levelOf(cid) + ').' :
-        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' can\'t attack. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + P.His + ' ULT is weaker. If ' + P.he + ' falls you keep fighting, without ' + P.his + ' passive, AP or ULT.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
+        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, ATK ' + u.atk + ', DEF ' + u.def + ', Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' attacks like any capsule' + (u.support ? ' (a very weak hit, very high protection)' : '') + '. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + P.His + ' ULT is weaker. If ' + P.he + ' falls you keep fighting, but the ULT is gone for the rest of the fight, with ' + P.his + ' passive and AP.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
           '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
           : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.')) + '</div>';
     }

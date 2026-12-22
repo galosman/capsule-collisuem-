@@ -47,7 +47,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.62.1';
+const VERSION = '2.63.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1658,7 +1658,9 @@ async function playAttack(ev) {
   const sx = screenSide(lungeDir, A.sign || 1);   // +1 target is screen-right of the attacker
   // v2.51 drawn attack sequences: a 'tap' frame (Kira taps her tablet) plays first, then the wind-up even when ranged
   if (A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
-  if (A.ink) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
+  const atkSeq = !!(A.ink && A.ink.seq && A.ink.seq('attack'));   // v2.63 drawn attack sequence (field Orphan Man's punch) plays through the swing
+  if (atkSeq) A.ink.play('attack');
+  else if (A.ink) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
   await tween(A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
     if (back !== pa) A.root.position.lerpVectors(pa, back, e);
@@ -1688,7 +1690,7 @@ async function playAttack(ev) {
     if (ev.leech > 0) { fx.text('+' + ev.leech, up(pa, 0.2), { color: '#ff8fa0', size: 0.85 }); setFrac(A, ev.attackerHp / a.maxHp); A.dirty = true; }
   };
   if (ev.ranged) {
-    if (A.ink) A.ink.setFrame('attack');
+    if (A.ink && !atkSeq) A.ink.setFrame('attack');
     sfx.shoot(); fx.flash(up(pa, 0.9), color, { size: 1.6 });
     const kick = pa.clone().addScaledVector(lungeDir, -0.12);
     await tween(90, (k) => {
@@ -1702,7 +1704,7 @@ async function playAttack(ev) {
     else if (D.ink) await hitStop(30);
   } else {
     const end = pa.clone().lerp(pd, 0.55);
-    if (A.ink) A.ink.setFrame('attack');
+    if (A.ink && !atkSeq) A.ink.setFrame('attack');
     let trails = 0;
     await tween(A.ink ? 115 : 120, (k) => {
       // v2.46 the lunge accelerates into the hit (ease-in), hops a little and leans hard forward
@@ -2887,7 +2889,7 @@ cu = initCommanderUI({
     if (!state.cmd || !state.cmd.player) return null;
     const id = state.cmd.player, m = ultMeter(state, 'player'), need = ultCharge(id);
     const me = symbolOf(state, 'player');
-    return { cmd: id, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), canAct: playerCanAct() };
+    return { cmd: id, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), down: !!(state.field && state.field.player && !fieldLeader(state, 'player')), canAct: playerCanAct() };   // v2.63 fallen field commander = no ULT
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,

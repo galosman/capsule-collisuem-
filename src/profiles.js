@@ -236,12 +236,12 @@ export function initProfiles(ctx) {
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT METER') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
-      (isFieldType(u.type) ? '<div class="pfBox sp"><b style="color:#9fd8ff">ON THE FIELD</b> · Move ' + cfgOf(u).move + ' · DEF ' + cfgOf(u).def + '<br>' + esc(cfgOf(u).trait) + '<br><b style="color:#f4c66a">✦ ' + esc(cfgOf(u).ability.name) + '</b> · ' + cfgOf(u).ability.cost + ' AP: ' + esc(cfgOf(u).ability.desc) + ' The ULT is weaker on the field.</div>' : '') +
+      (isFieldType(u.type) ? '<div class="pfBox sp"><b style="color:#9fd8ff">ON THE FIELD</b> · Move ' + cfgOf(u).move + ' · DEF ' + cfgOf(u).def + ' · ATK ' + cfgOf(u).atk + ' · Range ' + cfgOf(u).range + '<br>' + esc(cfgOf(u).trait) + '<br><b style="color:#f4c66a">✦ ' + esc(cfgOf(u).ability.name) + '</b> · ' + cfgOf(u).ability.cost + ' AP: ' + esc(cfgOf(u).ability.desc) + ' The ULT is weaker on the field.</div>' : '') +
       '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : 'once per match') + '<br>' + esc(cm.ult.desc) + '</div>' +
       (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
       (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +
       (u.frozen ? '<div class="pfBox">❄ Frozen by Life-Break: no ULT this turn.</div>' : '') +
-      '<div class="pfQuote">Commanders can walk (1 tile per AP) but never attack. If this one falls, the match is over.</div>', null, true);
+      (isFieldType(u.type) ? '<div class="pfQuote">On the field a commander fights like any capsule. If they fall, your ULT is gone for the fight.</div>' : '<div class="pfQuote">Commanders can walk (1 tile per AP) but never attack from the back line. If this one falls, the match is over.</div>'), null, true);
   }
 
   // A ladder rival on the board (tap its info card): sprite, HP, meter, its own passive and ULT.
