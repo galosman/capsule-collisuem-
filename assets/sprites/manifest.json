@@ -76,5 +76,49 @@
    }
   },
   "y0": -0.021
+ },
+ "horusBlade": {
+  "h": 2.3,
+  "smooth": true,
+  "frames": [
+   "windup",
+   "attack",
+   "hit",
+   "walk",
+   "ko"
+  ]
+ },
+ "compassScout": {
+  "h": 2.2,
+  "smooth": true,
+  "frames": [
+   "windup",
+   "attack",
+   "hit",
+   "walk",
+   "ko"
+  ]
+ },
+ "veiledSpy": {
+  "h": 2.2,
+  "smooth": true,
+  "frames": [
+   "windup",
+   "attack",
+   "hit",
+   "walk",
+   "ko"
+  ]
+ },
+ "trayServant": {
+  "h": 2.1,
+  "smooth": true,
+  "frames": [
+   "windup",
+   "attack",
+   "hit",
+   "walk",
+   "ko"
+  ]
  }
 }
