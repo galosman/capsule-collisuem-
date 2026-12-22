@@ -73,7 +73,7 @@ test('reward data fits the roster; missing content is announced, not given', () 
   for (const u of Object.values(RELATED)) if (u) assert.ok(CONFIG.monsters[u] && SKINS[u], u);
   for (const id of COMMANDER_IDS) assert.ok(SKINS[id], id);
   const field = REWARDS.find((r) => r.kind === 'field'), acc = REWARDS.find((r) => r.kind === 'accessory'), cap = REWARDS.find((r) => r.kind === 'capsule');
-  assert.equal(rewardReady('orphan', field), true); assert.equal(rewardReady('kael', field), false);
+  assert.equal(rewardReady('orphan', field), true); assert.equal(rewardReady('kael', field), true); assert.equal(rewardReady('therma', field), false);
   assert.equal(rewardReady('orphan', acc), false); assert.equal(rewardReady('therma', cap), false);
   assert.deepEqual(skinSource('kira'), { cmd: 'orphan', level: 7 }); assert.equal(skinSource('flameDragon'), null);
   assert.equal(rewardLabel('orphan', 'Orphan Man', cap, (t) => CONFIG.monsters[t].name), 'Kira recolor: Crimson Fatigues');

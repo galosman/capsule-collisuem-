@@ -1,0 +1,95 @@
+// Story campaign (v2.65): the six origins and their prologue missions. Pure logic + data, no DOM.
+// A mission is a list of steps. The current step is the first one whose flag isn't in the save yet, so a mission can be
+// left and picked up again anywhere, and adding a beat = adding a line here (+ its scene in campaignScenes.js).
+//
+// Step kinds: scene { id }                      plays by itself          talk { npc, scene }        walk up and talk
+//             gather { npcs: { id: scene } }    talk to all, any order   spot { spot, scene }       use a thing in the room
+//             code { spot, code, hint }         number lock puzzle       battle { fight }           a fight from storyBattles.js
+// `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
+import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
+import { ORIGIN_IDS } from './campaignSave.js';
+
+export const ORIGINS = {
+  kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'Day forty. His little brother has one bell left to ring.', ready: true },
+  orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Five kids, one locked cage, and a man who won\'t say his name.', ready: true },
+  cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
+  therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
+  seraphina: { id: 'seraphina', name: 'Seraphina', place: 'Azurea', form: 'seraphina', img: 'assets/avatars/seraphina.webp', line: 'She inherited her father\'s Quota. It wants Lucien.' },
+  phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
+};
+export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
+
+export const MISSIONS = {
+  kael: {
+    id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'],
+    steps: [
+      { k: 'scene', id: 'kael-arrive' },
+      { k: 'talk', npc: 'orin', scene: 'kael-orin', goal: 'Find Orin near the bridge' },
+      { k: 'talk', npc: 'clerk', scene: 'kael-clerk', goal: 'Ask the Quota clerk about Orin\'s page' },
+      { k: 'battle', fight: 'quay', goal: 'Stop the collectors on the quay' },
+      { k: 'scene', id: 'kael-bell' },
+      // Justin's lore: the Enforcer baton is modelled on the stick Orin always played with. Kael picking it up here is a
+      // suggestion he hasn't agreed to yet: remove `off` to play it.
+      { k: 'scene', id: 'kael-stick', off: true },
+      { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Reach the wheel: cross the bridge to the stoker' },
+      { k: 'battle', fight: 'wheel', goal: 'Hold the wheel court' },
+      { k: 'scene', id: 'kael-end' },
+      // Justin's video (2026-12-22) as the closing cut scene; its last shot jumps past the time skip. Not confirmed yet: `off: true` removes it.
+      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end.mp4', poster: 'assets/cutscenes/kael_prologue_end.jpg' }
+    ]
+  },
+  orphan: {
+    id: 'orphan', zone: 'cellar', name: 'The Cellar', base: 'orphan', party: [],
+    steps: [
+      { k: 'scene', id: 'cell-arrive' },
+      { k: 'talk', npc: 'kira', scene: 'cell-kira', goal: 'Talk to Kira' },
+      { k: 'gather', npcs: { bram: 'cell-bram', ezra: 'cell-ezra', jude: 'cell-jude' }, goal: 'Ask the kids about the lockbox' },
+      { k: 'code', spot: 'lockbox', code: [6, 3, 5], hint: 'Kira: "Barrels, then candles, then us. Count them. There are six barrels."', goal: 'Open the lockbox: barrels, candles, kids' },
+      { k: 'spot', spot: 'cage', scene: 'cell-free', goal: 'Unlock the cage' },
+      { k: 'battle', fight: 'breakout', goal: 'Get everyone to the stairs' },
+      { k: 'scene', id: 'cell-end' }
+    ]
+  }
+};
+
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' ? Object.values(s.npcs).every((q) => has('seen:' + q))
+  : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
+
+// One running prologue. `save` = createCampaignSave.
+export function createMission(id, save) {
+  const def = MISSIONS[id]; if (!def) return null;
+  const base = CAMPAIGN_ZONES[def.zone], has = (f) => save.has(id, f), steps = def.steps.filter((s) => !s.off);
+  const m = {
+    id, def, name: def.name, base: def.base, party: def.party, save: save.adapter(id, base.id), has,
+    zone: () => zoneView(base, has),
+    sig: () => id + ':' + ((save.data.prologues[id] || { flags: [] }).flags.length),
+    step: () => steps.find((s) => !stepDone(s, has)) || null,
+    get finished() { return !m.step(); },
+    set: (flag) => save.set(id, flag),
+    // Objective line + where it points (cell centre), or null while a scene is about to play.
+    goal() {
+      const s = m.step(); if (!s || !s.goal) return null;
+      const z = m.zone(), at = (e, half) => (e ? { x: e.x + (half ? 0.5 : 0), z: e.z + (half ? 0.5 : 0) } : null);
+      let where = null, text = s.goal;
+      if (s.k === 'talk') where = [at(z.npcs.find((n) => n.id === s.npc), true)];
+      if (s.k === 'gather') { const left = Object.keys(s.npcs).filter((n) => !has('seen:' + s.npcs[n])), all = Object.keys(s.npcs).length; where = left.map((n) => at(z.npcs.find((q) => q.id === n), true)); text += ' ' + (all - left.length) + '/' + all; }
+      if (s.k === 'spot' || s.k === 'code') where = [at(z.spots.find((q) => q.id === s.spot))];
+      if (s.k === 'battle') where = [at(z.encounters.find((e) => e.id === s.fight))];
+      return { text, at: (where || []).filter(Boolean) };
+    },
+    // Scene to play when you talk to this person now, or null (they just chat).
+    talk(npc) {
+      const s = m.step(); if (!s) return null;
+      if (s.k === 'talk' && s.npc === npc) return s.scene;
+      if (s.k === 'gather' && s.npcs[npc] && !has('seen:' + s.npcs[npc])) return s.npcs[npc];
+      return null;
+    },
+    // What using this spot does now: { scene } | { code, hint } | null.
+    use(spot) {
+      const s = m.step(); if (!s || s.spot !== spot) return null;
+      return s.k === 'spot' ? { scene: s.scene } : { code: s.code, hint: s.hint };
+    },
+    solve(spot) { return m.set('code:' + spot); }
+  };
+  return m;
+}

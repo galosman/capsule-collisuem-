@@ -1,0 +1,107 @@
+// Story mission fights (v2.65). Pure data, no DOM. Each fight brings its own map, squads and goal, so it never touches
+// skirmish, the ladder or the walkable-city fights. `storyBattle(id, squad, opts)` turns one into createState options.
+// Map glyphs are the arena ones (arenas.js). `theme` = the look (arenaLook.js / arenaTex.js / inkWorld.js).
+//
+// slots: team slots for the player (Kael and Orphan Man take 2). lead: the field character who is always there.
+// lend: people who fight in this mission even if you haven't unlocked them. fit: roster pieces that may come along once
+// you own them. places: spawn tiles, Symbol first, then the squad in order. coach: this fight can show the first-timer hints.
+import { CONFIG, squadCost } from './rules.js';
+
+export const STORY_BATTLES = {
+  // Aethel 1: the Quota collectors corner Kael on the quay.
+  quay: {
+    id: 'quay', name: 'Collectors on the Quay', theme: 'aethel', arenaName: 'Aethel Quay', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 5 }, lead: 'kaelYoung', coach: true,
+    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: ['thug', 'scrapper'], pick: ['dockworker', 'fishSeller'],
+    enemy: ['thug', 'scrapper', 'enforcerRecruit', 'scrapper'], symbol: "Collectors' Strongbox", symbolHp: 0.7,
+    goalText: 'Beat every collector, or smash their strongbox.',
+    rows: [
+      '.C....P..',
+      '......C..',
+      'P........',
+      '...C....C',
+      '~~.....~~',
+      'C....C...',
+      '........P',
+      '..C......',
+      '......C..'
+    ],
+    places: { player: [[0, 8], [1, 6], [0, 7], [2, 8], [1, 8], [0, 6]], enemy: [[8, 0], [6, 2], [7, 2], [5, 1], [7, 0]] }
+  },
+  // Aethel 2: the penalty comes in. Hold the wheel court while the crimson eats the floor.
+  wheel: {
+    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 9 }, lead: 'kaelYoung',
+    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: ['thug', 'scrapper'], pick: ['dockworker', 'stoker'],
+    enemy: ['crimsonShade', 'crimsonShade', 'crimsonWraith'], symbol: 'Crimson Core', symbolHp: 1.8,
+    goalText: 'Hold out for 5 rounds. The crimson spreads every round.',
+    goal: {
+      kind: 'survive', turns: 5,
+      waves: [
+        { turn: 2, types: ['crimsonShade', 'crimsonShade'], at: [[2, 1], [7, 1]] },
+        { turn: 3, types: ['crimsonShade', 'crimsonWraith'], at: [[7, 1], [2, 1]] },
+        { turn: 4, types: ['crimsonWraith', 'crimsonShade'], at: [[5, 2], [2, 2]] },
+        { turn: 5, types: ['crimsonShade', 'crimsonShade'], at: [[2, 2], [7, 2]] }
+      ],
+      spread: [
+        { turn: 2, tiles: [[3, 2], [4, 2], [5, 2], [6, 2]] },
+        { turn: 3, tiles: [[1, 3], [2, 3], [7, 3], [8, 3]] },
+        { turn: 4, tiles: [[0, 4], [1, 4], [8, 4], [9, 4], [3, 3], [6, 3]] },
+        { turn: 5, tiles: [[1, 5], [3, 5], [6, 5], [8, 5]] }
+      ]
+    },
+    rows: [
+      '~~P....P~~',
+      '~........~',
+      'P.......CP',
+      '..........',
+      '....PP....',
+      '..C....C..',
+      '..........',
+      'P..C..C..P',
+      '~........~',
+      '~~......~~'
+    ],
+    places: { player: [[4, 9], [4, 6], [5, 7], [2, 7], [7, 7], [5, 8]], enemy: [[5, 0], [3, 1], [6, 1], [4, 1]] }
+  },
+  // The Cellar: get Orphan Man up the stairs.
+  breakout: {
+    id: 'breakout', name: 'Up the Stairs', theme: 'cellar', arenaName: 'The Cellar', cmd: 'orphan', slots: 5, ap: { player: 6, enemy: 7 }, lead: 'fieldOrphan', field: true, coach: true,
+    lend: ['scrapper', 'thug', 'bountyHunter'], fit: ['enforcerRecruit', 'compassScout', 'trayServant'], pick: ['scrapper', 'thug', 'bountyHunter'],
+    enemy: ['enforcerRecruit', 'thug', 'enforcerRecruit', 'bountyHunter', 'thug'], symbol: 'Quota Beacon', symbolHp: 1.6,
+    goalText: 'Get Orphan Man to the glowing stairs. If he falls, it\'s over.',
+    goal: { kind: 'reach', who: 'fieldOrphan', tiles: [[5, 0], [6, 0]], waves: [{ turn: 3, types: ['enforcerRecruit'], at: [[5, 1]] }, { turn: 5, types: ['thug', 'bountyHunter'], at: [[6, 1], [5, 1]] }] },
+    rows: [
+      'PPPPP..PP',
+      'P.......P',
+      'P.C...C.P',
+      '...PP....',
+      '....C....',
+      'C..P..P..',
+      '......C..',
+      '.......CP',
+      '..P...PPP'
+    ],
+    places: { player: [[0, 8], [1, 7], [0, 6], [2, 7], [1, 6], [0, 7], [1, 8]], enemy: [[2, 1], [5, 2], [6, 1], [7, 3], [3, 1]] }
+  }
+};
+export const isStoryBattle = (id) => !!STORY_BATTLES[id];
+
+// Who may join: the lent people first, then fitting roster pieces the player owns.
+export function squadPool(b, owns = () => false) {
+  return [...b.lend, ...(b.fit || []).filter((t) => !b.lend.includes(t) && owns(t))];
+}
+export const freeSlots = (b) => b.slots - squadCost(b.lead);
+// A legal pick list: from the pool, no repeats, no more than the free slots; short lists are topped up.
+export function fixSquad(b, picks, owns) {
+  const pool = squadPool(b, owns), out = [], room = freeSlots(b), used = () => out.reduce((n, t) => n + squadCost(t), 0);
+  for (const t of [...(picks || []), ...b.pick, ...pool]) if (pool.includes(t) && !out.includes(t) && used() + squadCost(t) <= room) out.push(t);
+  return out;
+}
+export function storyBattle(id, picks, owns) {
+  const b = STORY_BATTLES[id]; if (!b) return null;
+  return {
+    mapRows: b.rows, apBy: { ...b.ap }, commanders: { player: b.cmd }, field: b.field ? { player: { advisor: 'hero' } } : null,
+    symbolHpMult: { enemy: b.symbolHp || 1 },
+    story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, goal: b.goal || null }
+  };
+}
+export const unitName = (t) => (CONFIG.monsters[t] ? CONFIG.monsters[t].name : t);

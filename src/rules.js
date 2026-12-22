@@ -9,6 +9,7 @@ import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
+import { STORY_UNITS } from './storyUnits.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -134,6 +135,8 @@ export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadow
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol && !CONFIG.monsters[t].isProp);
 // v2.41 field commanders (fieldCommanders.js): unit types that only appear when a commander takes the field (not in ROSTER).
 Object.assign(CONFIG.monsters, FIELD_UNITS);
+// v2.64 story mission units (storyUnits.js): also outside the ROSTER.
+Object.assign(CONFIG.monsters, STORY_UNITS);
 // A field commander's team: the commander (2 slots) + the first 3 slots' worth of the saved team (not the advisor).
 export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
@@ -241,6 +244,58 @@ export function generateBoard(seed) {
 
 /* ------------------------------ state ------------------------------ */
 
+// v2.64 story spawns: [type, x, z] for the Symbol + story.teams[team]. `story.places[team]` = tiles in that order
+// (Symbol first); without it the usual corner slots.
+function storySpawns(team, story, n, board) {
+  const types = (story.teams[team] || []).filter((t) => CONFIG.monsters[t]), at = story.places && story.places[team];
+  if (!at) return spawnsFor(team, types, n, board);
+  return ['symbol', ...types].slice(0, at.length).map((t, i) => [t, at[i][0], at[i][1]]);
+}
+// v2.64 mission goals (state.goal, set by story fights only; every other fight has none and plays as before):
+//   { kind: 'survive', turns: 5 }                          still standing after round 5 = you win
+//   { kind: 'reach', who: 'fieldOrphan', tiles: [[x, z]] } that piece reaches a tile = you win; it falls = you lose
+// Extras for any goal: `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
+// `spread` [{ turn, tiles: [[x, z], ...] }] turn into Lava then (they burn from the next turn on).
+export const wavesLeft = (s) => ((s.goal && s.goal.waves) || []).some((w) => w.turn > s.turnNumber);
+const goalWon = (s) => { s.winner = 'player'; s.winReason = 'goal'; };
+function checkReach(s, u) {
+  const g = s.goal;
+  if (!g || g.kind !== 'reach' || s.winner || u.type !== g.who || u.team !== 'player') return;
+  if (g.tiles.some(([x, z]) => u.x === x && u.z === z)) goalWon(s);
+}
+function freeNear(s, x, z) {
+  let best = null, bd = 99;
+  for (let j = 0; j < s.board.length; j++) for (let i = 0; i < s.board.length; i++) {
+    const d = Math.max(Math.abs(i - x), Math.abs(j - z));
+    if (d < bd && SPAWN_OK.has(s.board[j][i]) && !unitAt(s, i, j)) { best = [i, j]; bd = d; }
+  }
+  return best;
+}
+// Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
+function goalTurn(s) {
+  const g = s.goal, out = [];
+  if (!g || s.winner) return out;
+  if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
+  const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
+  if (sp) {
+    const tiles = sp.tiles.filter(([x, z]) => SPAWN_OK.has(s.board[z][x]));
+    for (const [x, z] of tiles) s.board[z][x] = 'Lava';
+    if (tiles.length) out.push({ type: 'spread', tiles: tiles.map(([x, z]) => ({ x, z })) });
+  }
+  (g.waves || []).forEach((w, wi) => {
+    if (w.turn !== s.turnNumber) return;
+    const ids = [];
+    w.types.forEach((type, i) => {
+      const c = CONFIG.monsters[type], want = w.at[i % w.at.length], at = c && freeNear(s, want[0], want[1]); if (!at) return;
+      const u = { id: 'enemy-w' + wi + '-' + type + '-' + i, type, team: 'enemy', x: at[0], z: at[1], hp: c.hp, maxHp: c.hp, alive: true };
+      if (s.cmd && s.cmd.enemy) u.lead = s.cmd.enemy;
+      s.units.push(u); ids.push(u.id);
+    });
+    if (ids.length) out.push({ type: 'wave', ids });
+  });
+  return out;
+}
+
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
 // A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
 const giantAnchor = (team, n) => (team === 'player' ? [1, n - 2] : [n - 3, 1]);
@@ -302,7 +357,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -313,18 +368,23 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const units = [], fielded = {};
   for (const team of ['player', 'enemy']) {
     const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
-    const fTeam = field && validField(cmd0, field[team]) ? fieldTeam(cmd0, teams && teams[team], field[team].advisor, size) : null;
+    const fTeam = story ? (field && field[team] && FIELD[cmd0] && ADVISORS[field[team].advisor] ? story.teams[team] : null)
+      : field && validField(cmd0, field[team]) ? fieldTeam(cmd0, teams && teams[team], field[team].advisor, size) : null;
     const fld = fTeam ? field[team] : null;
     if (fld) fielded[team] = true;
     const picked = fld ? fTeam : teams && isValidTeam(teams[team], size) ? teams[team] : size === TEAM_SIZE ? null : defaultTeam(size);
-    for (const [type, x, z] of spawnsFor(team, picked, n, board)) {
+    // v2.64 story fights bring their own squads (any size, repeats allowed) and spawn tiles.
+    const spawns = story ? storySpawns(team, story, n, board) : spawnsFor(team, picked, n, board), dup = {};
+    for (const [type, x, z] of spawns) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
       let hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
       if (c.isSymbol && symbolHpMult && symbolHpMult[team]) hp = Math.round(hp * symbolHpMult[team]);
       if (c.isSymbol && fld) hp = Math.round(hp * (ADVISORS[fld.advisor].hpMult || 1));
-      const unit = { id: team + '-' + type, type, team, x, z, hp, maxHp: hp, alive: true };
+      dup[type] = (dup[type] || 0) + 1;
+      const unit = { id: team + '-' + type + (dup[type] > 1 ? '-' + dup[type] : ''), type, team, x, z, hp, maxHp: hp, alive: true };
+      if (c.isSymbol && story && story.symbol && story.symbol[team]) unit.alias = story.symbol[team];
       if (mod) unit.mod = mod;
       // Commanders (v2.12): every unit of the team carries its leader (`lead`); the Symbol becomes the Commander.
       const cmd = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
@@ -351,6 +411,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
   if (size !== TEAM_SIZE) st.squad = size;
+  if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
@@ -392,7 +453,12 @@ export function cfgOf(u) {
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
   return w;
 }
+const aliasCache = new Map();
 function leadCfg(u) {
+  if (!u.lead && u.alias) {   // v2.64 story: the enemy Symbol under its own name
+    if (!aliasCache.has(u.alias)) aliasCache.set(u.alias, { ...modCfg(u), name: u.alias });
+    return aliasCache.get(u.alias);
+  }
   if (!u.lead) return jammed(u) ? jamCfg(modCfg(u)) : modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
@@ -526,13 +592,14 @@ function charge(s, byTeam, d, damage) {
   gain(s, d.team, damage * ULT_GAIN.taken);
 }
 export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
-export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min(CMD.waveMax, Math.round(penalty(s, team))));
+export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min((s.field && s.field[team] && FIELD[s.field[team].cmd].waveMax) || CMD.waveMax, Math.round(penalty(s, team))));
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
 function syncDeaths(s) {
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
     u.downed = true;
+    if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (!s.ult || cfgOf(u).isSymbol || isProp(u)) continue;
     gain(s, u.team, ULT_GAIN.ko);
     if (s.cmd && s.cmd[u.team] === 'march') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
@@ -621,7 +688,7 @@ function redirect(s, d, damage, byTeam, ev) {
   const st = d.status && d.status.ward;
   if (st && st.hp > 0) { const w = Math.min(st.hp, damage); st.hp -= w; damage -= w; ev.ward = w; if (st.hp <= 0) delete d.status.ward; }
   const lead = s.cmd[d.team], g0 = s.ult && s.ult[d.team];
-  if (lead === 'kael' && damage > 1 && !d.cmd && !cfgOf(d).isSymbol && g0) {   // Penalty Absorption
+  if (lead === 'kael' && damage > 1 && !cfgOf(d).isSymbol && g0) {   // Penalty Absorption
     const cut = Math.max(1, Math.round(damage * CMD.kaelAbsorb));
     damage -= cut; ev.absorbed = cut; g0.pen = (g0.pen || 0) + cut * CMD.kaelStore;
   }
@@ -699,6 +766,10 @@ export function performUlt(s, team, target = {}) {
     if (ult.id === 'crimsonWave') {
       ev.damage = waveDamage(s, team); s.ult[team].pen = 0;
       for (const f of victims) { const r = hit(s, { team }, f, ev.damage); if (r) ev.hits.push(r); if (s.winner) break; }
+    } else if (ult.id === 'maelstrom') {   // v2.64 the player's character opens the Serpent's whirlpool anywhere
+      const sym = symbolOf(s, team), zn = { id: 'maelstrom', team, by: sym && sym.id, x: t.x, z: t.z, r: 1, turns: MONSTER_ULTS.seaSerpent.turns };
+      s.zones = zonesOf(s).concat([zn]); ev.zone = zn; ev.heals = [];
+      mUltPulse(s, 'maelstrom', team, zn, ev); ev.hits = ev.hits.filter(Boolean);
     } else if (tt.effect === 'calm') {
       for (const f of victims) { setStatus(f, 'calm', (s.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); ev.units.push(f.id); }
     } else {
@@ -761,7 +832,7 @@ function mUltPulse(s, id, team, src, ev) {
   if (id === 'infernoAura' || id === 'maelstrom') {
     const zn = id === 'maelstrom' ? src : { x: src.x, z: src.z, r: 1 };
     const caster = id === 'maelstrom' ? unitById(s, src.by) : src;
-    const type = caster ? caster.type : (id === 'maelstrom' ? 'seaSerpent' : 'flameDragon');
+    const type = caster && caster.type !== 'symbol' ? caster.type : (id === 'maelstrom' ? 'seaSerpent' : 'flameDragon');
     const foes = livingUnits(s, opposing(team)).filter((f) => (id === 'infernoAura' ? chebyshev(f, src) <= 1 : inZone(zn, f)));
     for (const f of foes) {
       if (s.winner) break;
@@ -1099,6 +1170,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (spot) raw *= SPOT_MULT;                                         // Spotted: x2, used up by this hit
   if (!o.counter && rewritten(attacker)) raw *= 1 + CMD.rewriteAtk;
   if (!o.counter && attacker.lead === 'cleo' && !attacker.cmd) raw *= 1 + (ac.human ? CMD.cleoHumanDmg : CMD.cleoDmg);   // Sun-Called   // Rewrite the Quota: Cleo's own people
+  if (!o.counter && attacker.lead === 'hero' && !attacker.cmd) raw *= 1 + CMD.heroDmg;        // v2.64 the player's own character: Field Orders
+  if (ac.grit && attacker.hp < attacker.maxHp / 2) raw *= 1 + ac.grit;                       // young Kael: Stand Your Ground
   const dagger = !o.counter && !o.ability && daggerReady(ac, attacker);
   if (dagger) raw *= ac.hiddenDagger;                                 // Tray Servant's first attack
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
@@ -1260,6 +1333,7 @@ export function performMove(state, unit, x, z) {
   if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
   const wasAway = !!unit.home && !(from.x === unit.home.x && from.z === unit.home.z);
   const away = syncPost(state, unit);
+  checkReach(state, unit);
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
   return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post };
 }
@@ -1378,6 +1452,7 @@ export function endTurn(state) {
     }
   }
   if (!state.winner && next === 'player' && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
+  if (next === 'player' && state.goal) events.push(...goalTurn(state));
   syncDeaths(state);
   return events;
 }
@@ -1388,7 +1463,7 @@ export const monstersLeft = (state, team) => livingUnits(state, team).filter((u)
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {
   if (state.winner) return;
-  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
+  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && wavesLeft(state))) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
 }
 
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.

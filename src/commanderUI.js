@@ -91,7 +91,7 @@ export function initCommanderUI(ctx) {
     if (open) { click(); close(); return; }
     const U0 = COMMANDERS[s.cmd].ult, kind = U0.kind;
     if (U0.modes) { pickArea.effect = U0.modes.includes(pickArea.effect) ? pickArea.effect : U0.modes[0]; pickArea.size = U0.size || 3; }
-    else if (U0.shape) pickArea.effect = 'wave';
+    else if (U0.shape || U0.fixed) { pickArea.effect = 'wave'; pickArea.size = U0.size || pickArea.size; }
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
     click(); open = true; pickRow = pickUnit = null; ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : null); paint();
   });
@@ -140,14 +140,14 @@ export function initCommanderUI(ctx) {
       pick = f ? 'Chosen: ' + esc(f) + ' — cleansed, free move + free attack, next hit ignores DEF.' : 'Tap one of your glowing monsters.';
       ok = !!f;
     }
-    if (u.kind === 'area' && (u.modes || u.shape)) {   // v2.39 Glasses Off (CALM / HYPE) and Crimson Wave (+ cross)
+    if (u.kind === 'area' && (u.modes || u.shape || u.fixed)) {   // v2.39 Glasses Off (CALM / HYPE) and Crimson Wave (+ cross)
       const A = pickArea, caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size, A.effect) : null;
-      const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' hit for <b>' + s.pen + '</b>';
+      const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + (u.fixed ? ' caught' : ' hit for <b>' + s.pen + '</b>');
       const n = caught ? (A.effect === 'hype' ? caught.mine : caught.foes) : 0;
       panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4>' +
         (u.modes ? '<div class="rwRow">' + u.modes.map((m) => '<button data-mode="' + m + '" class="' + (A.effect === m ? 'on' : '') + '">' + m.toUpperCase() + '</button>').join('') + '</div>' +
           '<p style="margin:4px 0">' + (A.effect === 'hype' ? 'Your units in the 3×3: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies in the 3×3 can\'t attack or use abilities on their next turn.') + '</p>'
-          : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
+          : u.fixed ? '<p style="margin:4px 0">' + esc(u.desc) + '</p>' : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
         '<div class="pick">' + (caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' : 'Tap the board to place it.') + '</div>' +
         '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
       panel.classList.remove('hidden');

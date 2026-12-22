@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { obstacleTexture } from './arenaTex.js';
 import { boardTexture, neonTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 
+import { STORY_LOOKS, isStoryTheme, storyObstacle, storySurroundings } from './storyArenas.js';
 export const LOOKS = {
   coliseum: {
     bg: 'radial-gradient(120% 90% at 50% 18%,#16294a 0%,#0a1224 55%,#050810 100%)',
@@ -33,6 +34,7 @@ export const LOOKS = {
     wet: 0.48, frame: false, tileDepth: 0.9, edge: 0x4fe8ff, edgeOpacity: 0.32, stone: 0x8a92aa
   }
 };
+Object.assign(LOOKS, STORY_LOOKS);   // v2.64 story-only maps (storyArenas.js)
 export const lookOf = (theme) => LOOKS[theme] || LOOKS.coliseum;
 
 const M = (color, roughness = 0.7, metalness = 0.05, emissive = 0x000000, ei = 0.5) =>
@@ -64,7 +66,9 @@ const glowSprite = (color, sx, sy = sx, opacity = 0.9) => {
 export function buildObstacle(kind, theme, x, z) {
   const g = new THREE.Group(), alt = (x * 7 + z * 3) % 2 === 0;
   let anim = null;
-  if (theme === 'khemet') {
+  if (isStoryTheme(theme)) {
+    const s = storyObstacle(KIT(), kind, theme, x, z); g.add(s.obj); anim = s.anim;
+  } else if (theme === 'khemet') {
     if (kind === 'Pillar') {
       const sand = shared('kh.sand', () => MT('sandstone', 0xe0ae70, 0.85)), obs = shared('kh.obs', () => M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4));
       const gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
@@ -181,10 +185,13 @@ function windows(list, color) {
   return inst;
 }
 
+const KIT = () => ({ M, MT, shared, glowSprite, boxes, windows, particles, occInst });
+
 // Theme dressing around a board of `size` tiles (tile size ts). Coliseum uses models.buildArena instead.
 export function buildSurroundings(theme, size, ts) {
   const group = new THREE.Group(), anim = [], half = size * ts / 2, rnd = seeded(size * 31 + theme.length);
   const look = lookOf(theme);
+  if (isStoryTheme(theme)) return storySurroundings(KIT(), theme, size, ts, look, rnd);
   if (theme === 'khemet') {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, 0.95)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.55; floor.receiveShadow = true; group.add(floor);
     // dunes

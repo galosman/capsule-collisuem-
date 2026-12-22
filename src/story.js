@@ -3,7 +3,10 @@
 // camera looks (`focus`, zone cell coordinates; omitted = keep the last focus, null focus = the player).
 // Scenes play once each (exploreSave `seen`); the zone says when (hubZones.js `scenes`).
 
+import { CAMPAIGN_SPEAKERS, CAMPAIGN_SCENES } from './campaignScenes.js';
+
 export const SPEAKERS = {
+  ...CAMPAIGN_SPEAKERS,   // v2.64 story campaign
   orphan: { name: 'Orphan Man', color: '#d8f0ff' },
   warden: { name: 'Ankhara', color: '#e2b444' },
   enforcer: { name: 'Gate Enforcer', color: '#ff8a7a' },
@@ -12,6 +15,7 @@ export const SPEAKERS = {
 };
 
 export const SCENES = {
+  ...CAMPAIGN_SCENES,
   // Ashford, once the three wild packs in the yard are cleared.
   'ashford-gate': [
     { who: 'narrator', text: 'The wild yard falls quiet.', focus: { x: 27, z: 6 } },

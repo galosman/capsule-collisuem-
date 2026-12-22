@@ -25,10 +25,10 @@ export function createProfile(storage, opts = {}) {
     if (h) return h.stage ? !!(d && d.ladder && d.ladder.cleared >= h.stage) : !!(d && Array.isArray(d.recruits) && d.recruits.includes(id));
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [] });
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [] });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
-  const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
+  const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && (!!opts.unlockAll || !!(d && Array.isArray(d.cmds) && d.cmds.includes(id)) || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
   // size: team slots (v2.47 squad sizes 1-8; 5 = the main team). Short teams top up from the originals, then any
   // other unlocked one-slot monster.
   const fixTeam = (t, d, size = TEAM_SIZE) => {
@@ -65,11 +65,12 @@ export function createProfile(storage, opts = {}) {
     const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) || (/^cmd:/.test(p.avatar) && avatarOpen(p.avatar, { xp })) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
-    const commander = cmdUnlocked(d.commander, { ladder }) ? d.commander : 'cleo';
+    const cmds = (Array.isArray(d.cmds) ? d.cmds : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);   // v2.64 opened by finishing their prologue
+    const commander = cmdUnlocked(d.commander, { ladder, cmds }) ? d.commander : 'cleo';
     const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, { ladder, recruits }, +k);
-    return { wins, xp, skins, fieldKept, ladder, player, used, commander, recruits, squads, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    return { wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, recruits, squads, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
 
@@ -94,6 +95,8 @@ export function createProfile(storage, opts = {}) {
     // The commander that leads the player's team (replaces the Symbol on the board).
     get commander() { return data.commander; },
     isCommanderUnlocked: (id) => cmdUnlocked(id),
+    // A finished prologue opens that commander everywhere (the ladder unlocks stay as they are).
+    unlockCommander(id) { if (RELATED[id] === undefined || data.cmds.includes(id)) return false; data.cmds.push(id); write(); return true; },
     setCommander(id) { if (!cmdUnlocked(id)) return false; data.commander = id; write(); return true; },
     // --- Commander levels (v2.62) ---
     xpOf: (id) => data.xp[id] || 0,

@@ -20,7 +20,7 @@ export function buildCommanderBody(THREE, id, { mat, softTexture }) {
   const cloth = (hex) => { const m = mat(hex, 0.85, 0.02); m.side = THREE.DoubleSide; return m; };
   let auraColor = 0xffd36b;
 
-  if (id === 'orphan') {
+  if (id === 'orphan' || id === 'hero') {   // hero: stand-in body in the Classic 3D style
     // Tall dark capsule, tattered hood + weathered travel cloak, scarred pale mask, glowing eyes. Grim.
     auraColor = 0xd8f0ff;
     const dark = mat(0x1c1c22, 0.7, 0.15), cloak = cloth(0x3a342e), hood = cloth(0x2b2723);

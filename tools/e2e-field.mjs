@@ -15,8 +15,8 @@ const shot = (n) => page.screenshot({ path: `${SCRATCH}/field-${tag}-${n}.png` }
 
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
-await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(300);
-ok(!(await page.isVisible('#cmField')), 'no field switch for a commander without advisors (Kael)');
+await page.tap('.cmCard[data-id=therma]'); await page.waitForTimeout(300);
+ok(!(await page.isVisible('#cmField')), 'no field switch for a commander without advisors (Therma)');
 await page.tap('.cmCard[data-id=orphan]'); await page.waitForTimeout(300);
 ok(await page.isVisible('#cmField'), 'Orphan Man shows the FIGHTS FROM switch');
 await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);

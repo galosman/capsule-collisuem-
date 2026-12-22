@@ -23,6 +23,7 @@ const NIGHT = {
 };
 export function applyInkLooks() {
   for (const [theme, L] of Object.entries(LOOKS)) {
+    if (L.keepBg) { Object.assign(L, { key: [L.key[0], L.key[1] * 1.15], edge: 0x050507, edgeOpacity: 0.8 }); continue; }   // story maps with their own sky
     const N = NIGHT[theme] || NIGHT.coliseum;
     const dens = (L.fogExp && L.fogExp[1]) || 0.009;
     Object.assign(L, {

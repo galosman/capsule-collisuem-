@@ -18,15 +18,15 @@ test('field team: advisor in the Symbol spot, Orphan Man + 3 monsters, 5 slots',
   assert.equal(mine(s).length, 5);
   assert.ok(!ROSTER.includes('fieldOrphan'), 'not pickable in Edit Team');
   assert.deepEqual(fieldTeam('orphan', ['enforcer', 'flameDragon', 'ironKnight', 'seaSerpent']), ['enforcer', 'flameDragon', 'fieldOrphan']);
-  assert.equal(fieldTeam('kael', ['flameDragon']), null);
+  assert.equal(fieldTeam('therma', ['flameDragon']), null);
   assert.deepEqual(fieldTeam('orphan', ['kira', 'bram', 'talia', 'ezra'], 'kira'), ['bram', 'talia', 'ezra', 'fieldOrphan'], 'the advisor is not fielded twice');
 });
 
 test('no field without a valid advisor, and the enemy side is unaffected', () => {
   const s = createState({ commanders: { player: 'orphan', enemy: 'kael' }, field: { player: { advisor: 'nobody' } } });
   assert.ok(!s.field); assert.ok(mine(s).find((u) => cfgOf(u).isSymbol).cmd === 'orphan');
-  const k = createState({ commanders: { player: 'kael' }, field: { player: { advisor: 'kira' } } });
-  assert.ok(!k.field, 'Kael has no advisors yet');
+  const k = createState({ commanders: { player: 'therma' }, field: { player: { advisor: 'kira' } } });
+  assert.ok(!k.field, 'Therma has no advisors yet');
 });
 
 test('+2 AP while he stands; none once he falls; his ULT goes with him', () => {

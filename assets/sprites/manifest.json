@@ -192,5 +192,53 @@
     "once": true
    }
   }
+ },
+ "hero": {
+  "h": 2.03,
+  "smooth": true,
+  "lazy": true
+ },
+ "kaelYoung": {
+  "h": 2.2,
+  "smooth": true,
+  "lazy": true
+ },
+ "orin": {
+  "h": 1.68,
+  "smooth": true,
+  "lazy": true
+ },
+ "dockworker": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "fishSeller": {
+  "h": 2.19,
+  "smooth": true,
+  "lazy": true
+ },
+ "stoker": {
+  "h": 2.26,
+  "smooth": true,
+  "lazy": true
+ },
+ "watchman": {
+  "h": 2.3,
+  "smooth": true,
+  "lazy": true
+ },
+ "clerk": {
+  "h": 2.19,
+  "smooth": true,
+  "lazy": true
+ },
+ "errandBoy": {
+  "h": 2.03,
+  "smooth": true,
+  "lazy": true
+ },
+ "crimsonShade": {
+  "as": "shadowFiend"
  }
 }

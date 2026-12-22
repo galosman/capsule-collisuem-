@@ -15,12 +15,12 @@ import {
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader,
 } from './rules.js';
-import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
-import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, spriteLoadsLeft } from './inkSprites.js';
+import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
@@ -42,19 +42,27 @@ import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
+import { createCampaignSave } from './campaignSave.js';
+import { createMission } from './campaign.js';
+import { initCampaignUI } from './campaignUI.js';
+import { STORY_BATTLES, storyBattle } from './storyBattles.js';
+import { createCoach } from './coach.js';
+import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
 import { ZONES, exitOpen } from './hubZones.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.64.0';
+const VERSION = '2.65.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
 const DEV = new URLSearchParams(location.search).has('dev');
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma' };   // hub music per zone (Ashford = 'explore')
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson' };
+const hubTheme = () => (ex.zone.crimson ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
+let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
 let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists
 const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
@@ -73,16 +81,18 @@ setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
-  if (ex && ex.active) { playTheme(HUB_THEME[ex.zone.id] || 'explore'); return; }
+  if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : 'arena');
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? (match.fight === 'wheel' ? 'stage5' : 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store, { unlockAll: DEV });
+const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
+const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
 initSkins((id) => profile.skinOn(id));
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
 if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
@@ -168,7 +178,7 @@ let arena = buildArena(); scene.add(arena.group); seeThru.track(arena.group);
 makeUnitEnv(lookOf('coliseum'));
 // v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
 let arenaKey = art.ink ? '' : 'coliseum|8';   // ink: the first applyArena rebuilds with the paper look
-const themeOf = (s) => arenaOf(s && s.arena).theme || 'coliseum';
+const themeOf = (s) => (s && s.theme) || arenaOf(s && s.arena).theme || 'coliseum';
 function applyArena(theme, size) {
   const k = theme + '|' + size;
   const look = lookOf(theme);
@@ -954,7 +964,10 @@ function refreshUI() {
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '');
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
-  $('hint').textContent = gp.on ? gpHint(h) : h;
+  const tip = coachTip();
+  $('hint').classList.toggle('coach', !!tip);
+  if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
+  paintGoalChip();
   layout();
 }
 
@@ -1003,7 +1016,7 @@ function drawPath(s) {
 
 /* ------------------------------ selection ------------------------------ */
 let lockId = null;   // a piece the d-pad locked the camera on (enemies: no selection, the camera still follows it)
-function select(id) { pendMove = null; lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
+function select(id) { coach.note('select'); pendMove = null; lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
 function inspectEnemy(id) { lockId = null; sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
 function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
 
@@ -1062,7 +1075,7 @@ function aimTap(hit) {
 }
 async function playerAbility(unitId, x, z) {
   const u = U(unitId), tk = runToken;
-  const evs = performAbility(state, u, x, z);
+  const evs = performAbility(state, u, x, z); coach.note('ability');
   if (!evs) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
   for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
@@ -1078,7 +1091,7 @@ async function playerAbility(unitId, x, z) {
 async function playerUlt(target) {
   if (!playerCanAct()) return;
   const tk = runToken;
-  const ev = performUlt(state, 'player', target);
+  const ev = performUlt(state, 'player', target); coach.note('ult');
   if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
   await playUlt(ev);
@@ -1263,6 +1276,12 @@ async function playUlt(ev) {
     if (v) v.flashT = 0.4;
     fx.text('FROZEN', up(p, 1.2), { color: '#9ff5d0', size: 0.9, life: 1.3 });
     logLine('<b>Life-Break</b> freezes ' + (mine ? 'enemy ' : 'your ') + '<b>' + nm(u) + '</b> until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
+  } else if (ev.id === 'maelstrom') {   // v2.64 the story commander's borrowed Maelstrom
+    syncZones(); sfx.lava();
+    for (const t of ev.area) { const p = world(t.x, t.z); fx.ring(p, 0x3fb8ff, { max: 1.2, life: 0.6 }); fx.burst(up(p, 0.15), 0x3fb8ff, { count: 9, speed: 1.6, size: 0.2, life: 0.6 }); }
+    await sleep(200);
+    logLine(ultName + ': ' + ev.hits.length + ' caught in the current.', mine ? 'p' : 'e');
+    await playMultHits(ev, 0x3fb8ff);
   } else if (ev.id === 'glassesOff' || ev.id === 'crimsonWave') {
     // v2.39 Therma takes her glasses off (CALM lilac / HYPE pink) or Kael's crimson cross.
     const c1 = ev.id === 'crimsonWave' ? 0xe0304a : ev.effect === 'hype' ? 0xff6aa8 : 0xb8a8ff;
@@ -2007,6 +2026,43 @@ async function playLava(ev) {
 }
 
 // Glacier Walls melting at the start of their builder's turn: sink + mist.
+// v2.64 story goals: crimson eats floor tiles, and reinforcements arrive.
+async function playSpread(ev) {
+  await camWait(ev.tiles, 150);
+  sfx.lava(); fx.kick(0.2);
+  for (const t of ev.tiles) { const p = world(t.x, t.z); fx.ring(p, 0xff2a3a, { max: 1.3, life: 0.6 }); fx.burst(up(p, 0.1), 0xff2a3a, { count: 14, speed: 1.8, size: 0.24 }); }
+  seeThru.clear(boardHolder); disposeTree(boardHolder); boardHolder.clear();
+  board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
+  if (art.ink) inkifyTree(board.group, { convert: false });
+  seeThru.track(board.group); syncGoal();
+  logLine('The crimson spreads: ' + ev.tiles.length + ' more tiles burn.', 'e');
+  await sleep(420);
+}
+async function playWave(ev) {
+  const us = ev.ids.map(U).filter(Boolean); if (!us.length) return;
+  await camWait(us, 150); syncViews();
+  for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } sfx.windup(); fx.flash(up(p, 0.8), 0xff3a4a, { size: 2.4 }); fx.burst(up(p, 0.4), 0xff3a4a, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
+  logLine('Reinforcements: ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
+  await sleep(300);
+}
+// Gold tiles to reach + the objective chip under the turn counter (story fights only).
+const goalGroup = new THREE.Group(); scene.add(goalGroup);
+function syncGoal() {
+  for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
+  const g = started && state.story ? state.goal : null;
+  if (g && g.tiles) for (const [x, z] of g.tiles) {
+    const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
+  }
+}
+function paintGoalChip() {
+  let el = $('goalChip');
+  const b = started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null;
+  if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
+  el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
+  const g = state.goal;
+  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE STAIRS' : 'BEAT THE COLLECTORS';
+}
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
   if (!ws.length) return;
@@ -2046,6 +2102,8 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'melt') await playMelt(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'stealth') await playStealth(ev);
+    else if (ev.type === 'spread') await playSpread(ev);
+    else if (ev.type === 'wave') await playWave(ev);
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
@@ -2066,6 +2124,7 @@ async function endPlayerTurn() {
   cancelAuto(); confirmEnd = null; undoStack = []; busy = true; sel = insp = target = null; ringId = null;
   const tk = runToken;
   refreshUI();
+  coach.note('end');
   await beginTurn(endTurn(state), tk);
 }
 
@@ -2181,7 +2240,7 @@ function finishGame() {
     const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
     const humansBefore = [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id));
     // v2.62: the commander who led earns XP, once per fight
-    const xpGain = !xpGiven && state.cmd && state.cmd.player ? profile.addXp(state.cmd.player, w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null;
+    const xpGain = !xpGiven && state.cmd && state.cmd.player ? profile.addXp(match.mode === 'mission' && mission ? mission.base : state.cmd.player, w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null;
     xpGiven = true; cu.paintResult($('resultXp'), xpGain);
     const firstClear = showReward(w);
     const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id) && !cmdBefore.includes(id));
@@ -2192,8 +2251,11 @@ function finishGame() {
     const qv = rv || bv;
     rvBox.innerHTML = qv && w === 'player' ? rivalQuoteHTML(qv, qv.defeatLine) : qv && w === 'enemy' ? rivalQuoteHTML(qv, qv.victoryLine) : '';
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
-    const wild = match.mode === 'wild' ? wildEnc : null;
-    if (wild) {
+    const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
+    if (story) {
+      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && state.winReason === 'goal' ? (state.goal.kind === 'survive' ? 'You held the wheel court.' : 'Everyone made it to the stairs.') : 'Nobody is left to stop you.'; }
+      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' fell before the stairs. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
+    } else if (wild) {
       const r = ex.battleResult(wild, w === 'player');
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
       if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them in Edit Team!' : ''); }
@@ -2215,12 +2277,12 @@ function finishGame() {
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
-    const newHumans = wild ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
+    const newHumans = wild || story ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
     if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
     $('btnNext').classList.toggle('hidden', nxt === null);
-    $('btnAgain').textContent = wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
-    $('resultStats').textContent = wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
+    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
+    $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
       : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + arenaOf(state.arena).name.toUpperCase();
   }, 1100);
@@ -2233,8 +2295,10 @@ async function playerMove(unit, x, z) {
   const ev = performMove(state, unit, x, z);
   if (!ev) { sfx.error(); return; }
   undoStack.push(snap); undoMarks.set(snap, blog.mark()); logNote(moveLine(ev), 'p'); busy = true; refreshUI();
+  coach.note('move');
   await animateMove(ev);
   if (tk !== runToken) return;
+  if (state.winner) { finishGame(); return; }   // v2.64 a mission goal can be reached by walking
   busy = false; refreshUI(); checkAutoEnd();
 }
 
@@ -2255,6 +2319,7 @@ async function playerAttack(attackerId, defenderId) {
     if (tk !== runToken) return;
     busy = false;
   }
+  coach.note('attack');
   const evs = performAttack(state, at, df, Math.random, timing);
   if (!evs) { sfx.error(); return; }
   undoStack = []; target = null; busy = true; refreshUI();
@@ -2586,6 +2651,8 @@ function gpRoot() {
   let e;
   if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
+  if ((e = $('svOv'))) return { el: e, back: skipVideo };
+  if ((e = vis('cgOv'))) return { el: e, back: x(e) };
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
   if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
@@ -2661,10 +2728,10 @@ $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMu
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
-  if (ex && ex.active) { playTheme(HUB_THEME[ex.zone.id] || 'explore'); return; }
+  if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : 'arena');
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? (match.fight === 'wheel' ? 'stage5' : 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true }); saveSettings(); sfx.select(); refreshUI(); });
@@ -2950,6 +3017,7 @@ function storyStats(id) {
 }
 function paintStory() {
   if (!ex) return;
+  $('btnOrigins').classList.toggle('hidden', !DEV);   // v2.64 dev only until Justin says to show players
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
   const bar = $('storyBar'); bar.innerHTML = '';
   let doneN = 0;
@@ -3010,6 +3078,7 @@ function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refr
 
 function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   const wild = wildEnc;
   const ladder = !wild && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
@@ -3080,6 +3149,7 @@ $('btnQuit').addEventListener('click', () => {
   clearTimeout(confirmQuit); confirmQuit = null; quitFight();
 });
 function quitFight() {
+  if (match.mode === 'mission' && mission) { sfx.undo(); backToMission(); return; }
   const toHub = match.mode === 'wild' && wildEnc;
   resetToIdle(); sfx.undo();
   if (toHub) backToHub(); else openMenu();
@@ -3120,15 +3190,76 @@ function resetToIdle() {
 function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !r.photo } : null; }
 // Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
 function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
+/* ------------------------------ story campaign (v2.64) ------------------------------ */
+// A mission is walked in the hub (explore.js mission mode); its fights are normal battles with their own map and goal.
+const IDLE_MATCH = () => ({ mode: 'skirmish', stage: null, ai: settings.difficulty, style: null });
+const STORY_ART = ['kaelYoung', 'dockworker', 'stoker', 'watchman', 'fishSeller'];
+const heroName = () => campaign.hero.name || 'Commander';
+async function openOrigins() {
+  unlock(); if (started && !state.winner) return;
+  sfx.select(); const go = await cg.origins(); if (!go) { paintMenu(); return; }
+  if (go.restart) campaign.replay(go.origin);
+  campaign.setCurrent(go.origin);
+  await loadLazySprites();
+  if (started) resetToIdle();
+  mission = createMission(go.origin, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
+  walkMission();
+}
+function walkMission() {
+  wildEnc = null; match = IDLE_MATCH();
+  menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
+  ex.enterMission(mission); updateMusic();
+}
+function backToMission() { if (started) resetToIdle(); walkMission(); }
+async function retryMission() { const f = match.fight; const s = await cg.squad(f); if (s) missionFight(f, s); else backToMission(); }
+function closeMission() { mission = null; ex.endMission(); }
+async function missionDone(m) {
+  const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
+  profile.unlockCommander(m.base); sfx.win();
+  await cg.complete(m.id, { first, origin });
+  closeMission(); openMenu(); updateMusic();
+}
+function missionFight(id, squad) {
+  unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  const b = STORY_BATTLES[id];
+  match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...storyBattle(id, squad, (t) => profile.isUnlocked(t)) });
+  state.theme = b.crimson ? b.theme + 'Red' : b.theme;
+  ultMode = null; ultAnnounced = {}; if (cu) cu.close();
+  rewardGiven = false; xpGiven = false;
+  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
+  menuOpen = false; $('menu').classList.add('hidden');
+  userMoved = false; syncTitle(); fitCamera(true);
+  logLine('<b>' + b.name + '</b>. ' + b.goalText + ' Protect <b>' + heroName() + '</b>.');
+  blog.turn(1, state.turn); refreshUI(); updateMusic();
+  const tk = runToken;
+  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk === runToken) checkAutoEnd(); });
+  sfx.turn();
+}
+// The one hint for this moment, or null (hints off, enemy turn, something animating).
+function coachTip() {
+  document.querySelectorAll('.coachGlow').forEach((e) => e.classList.remove('coachGlow'));
+  if (match.mode !== 'mission' || !started || state.winner || busy || ultMode || aim || state.turn !== 'player' || menuOpen) return null;
+  const b = STORY_BATTLES[match.fight], s = sel && U(sel), ab = s && !$('btnAbility').classList.contains('hidden') && !$('btnAbility').disabled ? abilityOf(s) : null;
+  const h = coach.current({
+    lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
+    sel: !!s, canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
+  });
+  if (h && h.glow && $(h.glow)) $(h.glow).classList.add('coachGlow');
+  return h && h.text;
+}
+
 function backToHub() {
+  if (mission) closeMission();
   if (started) resetToIdle();
   wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enter(); updateMusic();
 }
-$('btnAgain').addEventListener('click', () => { if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
-$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'wild') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
+$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
@@ -3368,13 +3499,22 @@ function inkSmear(v, team) {
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
+cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t) => portraitOf(t) || (STORY_ART.includes(t) ? 'assets/sprites/' + t + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
+$('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
   renderer, store, profile, sfx, dev: DEV,
   thumb: monsterThumb, portrait: portraitOf,
-  onBattle: (enc) => startWild(enc),
-  onExit: () => { wildEnc = null; openMenu(); updateMusic(); },
+  onBattle: (enc) => (mission ? missionFight(enc.id, missionSquad) : startWild(enc)),
+  heroName: () => heroName(),
+  walkTip: () => coach.walkTip(),
+  onMissionFight: async (m, e) => { missionSquad = await cg.squad(e.id); return !!missionSquad; },
+  onMissionCode: (m, s, u) => cg.lock({ code: u.code, hint: u.hint, title: s.sub }),
+  onMissionVideo: async (s) => { setMusicEnabled(false); await playStoryVideo({ src: s.src, poster: s.poster, muted: settings.muted }); setMusicEnabled(settings.music); updateMusic(); },
+  onMissionDone: (m) => missionDone(m),
+  onTalk: () => coach.talked(),
+  onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden'),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen(),
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
   getCam: () => camMode,
@@ -3389,7 +3529,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  spriteLoadsLeft,
+  spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 

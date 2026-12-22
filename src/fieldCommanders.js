@@ -30,13 +30,22 @@ export const FIELD_UNITS = {
     model: 'symbol', squadCost: 2, fieldCmd: 'phattra', human: true,
     role: 'Field Commander', trait: 'Takes 2 team slots. Fights up close. +2 AP to your team each turn while she stands. Life-Break takes a turn longer to come back on the field. If she falls, your ULT is gone for the fight.',
     ability: { id: 'jam', name: 'Life-Bind', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Binds an enemy within 3 tiles (no line of sight needed): no skills and 1 less move until the end of its next turn.' }
+  },
+  // v2.64 Kael the Enforcer: the hardest hitter of the field commanders, straight into the middle of it. Justin's lore:
+  // a physical specimen, famous in the Quota world for his baton work; the baton is modelled on Orin's play stick.
+  fieldKael: {
+    name: 'Kael', element: 'Neutral', hp: 150, atk: 31, def: 23, move: 4, range: 1, crit: 0.1, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'kael', human: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. A master of the Enforcer baton who fights in the front line. Penalty Absorption covers his squad wherever he stands. +2 AP to your team each turn while he stands. Crimson Wave tops out at 28 damage on the field. If he falls, your ULT is gone for the fight.',
+    ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn.' }
   }
 };
 
 export const FIELD = {
   orphan: { type: 'fieldOrphan', advisors: ['kira', 'bram'], bonusAp: 2, wardHp: 25 },
   cleo: { type: 'fieldCleo', advisors: ['phattra', 'horusBlade', 'compassScout', 'veiledSpy', 'trayServant'], bonusAp: 2, ultMaxSize: 2, she: true },
-  phattra: { type: 'fieldPhattra', advisors: ['cleo'], bonusAp: 2, ultCdPlus: 1, she: true }   // a second advisor comes with Justin's next character
+  phattra: { type: 'fieldPhattra', advisors: ['cleo'], bonusAp: 2, ultCdPlus: 1, she: true },   // a second advisor comes with Justin's next character
+  kael: { type: 'fieldKael', advisors: ['enforcerRecruit', 'bountyHunter'], bonusAp: 2, waveMax: 28 }
 };
 
 // Team-up boosts apply to your monsters within `reach` tiles of the living field commander. Kinds: dmg (+pct damage),
@@ -92,6 +101,26 @@ export const ADVISORS = {
     boost: { kind: 'dmg', pct: 0.15, reach: 2, name: 'Queen\'s Favour' },
     desc: 'Queen\'s Favour: your monsters within 2 tiles of Phattra deal +15% damage.',
     bio: 'The queen who named her. Cleo stays at the back for once and lets her protégé lead, and anyone near Phattra fights to impress them both.'
+  },
+  // v2.64 Kael's advisors (Claude's pick: the two humans who work the Arbiters' side of the street).
+  enforcerRecruit: {
+    id: 'enforcerRecruit', cmd: 'kael', name: 'Enforcer Recruit', title: 'Arbiter Enforcers', img: 'assets/portraits/enforcerRecruit.jpg', hpMult: 0.9,
+    boost: { kind: 'guard', pct: 0.12, reach: 2, name: 'By the Book' },
+    desc: 'By the Book: your monsters within 2 tiles of Kael take 12% less damage.',
+    bio: 'First year in the uniform. The recruit copies everything Kael does, and Kael pretends not to notice.'
+  },
+  bountyHunter: {
+    id: 'bountyHunter', cmd: 'kael', name: 'Quota Bounty Hunter', title: 'Freelance', img: 'assets/portraits/bountyHunter.jpg', hpMult: 0.9,
+    boost: { kind: 'dmg', pct: 0.15, reach: 2, name: 'Open Warrant' },
+    desc: 'Open Warrant: your monsters within 2 tiles of Kael deal +15% damage.',
+    bio: 'Sells names to the Arbiters and never asks what happens next. From the back line the hunter tells Kael who to hit first.'
+  },
+  // v2.64 story only: the player's own character holds the back line for whoever takes the field.
+  hero: {
+    id: 'hero', cmd: 'orphan', asCmd: 'hero', name: 'You', title: 'The Commander', img: 'assets/sprites/hero.png', hpMult: 1,
+    boost: { kind: 'dmg', pct: 0.10, reach: 2, name: 'Field Orders' },
+    desc: 'Field Orders: your squad within 2 tiles of the field commander deals +10% damage.',
+    bio: 'Your own character.'
   }
 };
 

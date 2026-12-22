@@ -16,6 +16,8 @@ export const SKINS = {
   kira: { name: 'Crimson Fatigues', rules: [{ from: { s: [0, 0.36], v: [0, 0.62] }, to: { h: 354, s: 0.55, vk: 1.15, va: 0.02 } }] },
   horusBlade: { name: 'Crimson Falcon', rules: [{ from: { h: [155, 45], s: [0.2, 1], v: [0, 1] }, to: { h: 356, s: 0.75, vk: 1.1, va: 0.03 } }] },
   veiledSpy: { name: 'Emerald Veil', rules: [{ from: { s: [0, 0.5], v: [0, 0.5] }, to: { h: 158, s: 0.45, vk: 1.12, va: 0.02 } }] },
+  // v2.64 not a reward: how the penalty's shades look (storyUnits.js `skin`).
+  crimsonShade: { name: 'The Penalty', rules: [{ from: { s: [0, 1], v: [0, 1] }, to: { h: 354, s: 0.85, vk: 1.5, va: 0.06 } }] },
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;

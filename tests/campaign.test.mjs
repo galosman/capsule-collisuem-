@@ -1,0 +1,87 @@
+// v2.65 story campaign: mission data is consistent, saves survive junk, story goals work, hints play once.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { MISSIONS, createMission, originList } from '../src/campaign.js';
+import { CAMPAIGN_ZONES } from '../src/campaignZones.js';
+import { createCampaignSave } from '../src/campaignSave.js';
+import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
+import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots } from '../src/storyBattles.js';
+import { createState, endTurn, squadCost, CONFIG, ROSTER } from '../src/rules.js';
+import { createCoach } from '../src/coach.js';
+import { createProfile } from '../src/profile.js';
+
+const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+const none = () => false;
+
+test('six origins, two of them playable', () => {
+  const l = originList(); assert.equal(l.length, 6);
+  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['kael', 'orphan']);
+});
+
+test('every mission step points at something that exists', () => {
+  for (const m of Object.values(MISSIONS)) {
+    const mission = createMission(m.id, createCampaignSave(store())), z = mission.zone();
+    for (const s of m.steps) {
+      for (const id of s.k === 'scene' ? [s.id] : s.scene ? [s.scene] : s.npcs ? Object.values(s.npcs) : []) assert.ok(CAMPAIGN_SCENES[id], id);
+      for (const n of s.npc ? [s.npc] : s.npcs ? Object.keys(s.npcs) : []) assert.ok(z.npcs.some((q) => q.id === n), n);
+      if (s.fight) assert.ok(STORY_BATTLES[s.fight] && CAMPAIGN_ZONES[m.zone].encounters.some((e) => e.id === s.fight), s.fight);
+      if (s.k === 'video') for (const f of [s.src, s.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
+    }
+  }
+});
+
+test('a mission walks from the first step to finished, and survives a reload', () => {
+  for (const id of Object.keys(MISSIONS)) {
+    const st = store(); let save = createCampaignSave(st), m = createMission(id, save), n = 0;
+    while (!m.finished && n++ < 30) {
+      const s = m.step();
+      if (s.k === 'scene' || s.k === 'video') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+      else if (s.k === 'gather') Object.values(s.npcs).forEach((q) => m.set('seen:' + q)); else if (s.k === 'code') m.solve(s.spot); else if (s.k === 'spot') m.set('seen:' + s.scene); else m.set('won:' + s.fight);
+      save = createCampaignSave(st); m = createMission(id, save);
+    }
+    assert.ok(m.finished, id); assert.equal(save.finish(id), true); assert.equal(save.originId, id); assert.equal(createCampaignSave(st).done(id), true);
+  }
+});
+
+test('the first finished prologue is the origin; a second one does not replace it', () => {
+  const s = createCampaignSave(store()); s.finish('orphan'); s.finish('kael'); assert.equal(s.originId, 'orphan');
+});
+
+test('junk in the save falls back to a fresh one', () => {
+  for (const junk of ['{', '[]', 'null', '{"prologues":5,"hero":[],"originId":"x"}']) { const s = createCampaignSave(store({ 'capsule.campaign.v1': junk })); assert.equal(s.originId, null); assert.ok(createMission('kael', s).step()); }
+});
+
+test('story fights: the lead always stands on the board and takes 2 slots', () => {
+  for (const b of Object.values(STORY_BATTLES)) {
+    assert.equal(squadCost(b.lead), 2);
+    const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3);
+    const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
+    assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);
+    const spots = new Set(s.units.map((u) => u.x + ',' + u.z)); assert.equal(spots.size, s.units.length);
+  }
+});
+
+test('the wheel: waves arrive, crimson spreads, holding out wins', () => {
+  const b = STORY_BATTLES.wheel, s = createState({ seed: 1, ...storyBattle('wheel', b.pick, none) }), n = s.units.length; let waves = 0, spreads = 0;
+  for (const u of s.units) { u.hp = u.maxHp = 9999; }
+  for (let i = 0; i < 12 && !s.winner; i++) for (const e of endTurn(s) || []) { if (e.type === 'wave') waves++; if (e.type === 'spread') spreads++; for (const u of s.units) if (u.alive) u.hp = Math.max(u.hp, 500); }
+  assert.equal(s.winner, 'player'); assert.equal(s.winReason, 'goal'); assert.ok(waves >= 3 && spreads >= 3 && s.units.length > n);
+});
+
+test('story people stay out of the normal roster', () => { for (const t of ['kaelYoung', 'dockworker', 'crimsonShade']) { assert.ok(CONFIG.monsters[t]); assert.ok(!ROSTER.includes(t)); } });
+
+test('finishing a prologue opens that commander, old saves load unchanged', () => {
+  const st = store({ 'capsule.profile.v1': JSON.stringify({ wins: 3, commander: 'therma', ladder: { cleared: 1 } }) }), p = createProfile(st);
+  assert.equal(p.commander, 'therma'); assert.equal(p.isCommanderUnlocked('kael'), false);
+  assert.equal(p.unlockCommander('kael'), true); assert.equal(p.unlockCommander('hero'), false);
+  assert.equal(createProfile(st).isCommanderUnlocked('kael'), true); assert.equal(createProfile(st).isCommanderUnlocked('orphan'), false);
+});
+
+test('hints: off means silent, each one retires after you do it', () => {
+  const done = new Set(), n = { lead: 'Kael', goal: 'Win.', protect: 'Ro', round: 1, ap: 6, sel: false };
+  const off = createCoach({ on: () => false, done: () => false, finish: () => {} }); assert.equal(off.current(n), null);
+  const c = createCoach({ on: () => true, done: (id) => done.has(id), finish: (id) => done.add(id) });
+  assert.match(c.current(n).text, /Kael/); c.note('select');
+  const next = c.current({ ...n, sel: true }); assert.match(next.text, /Blue tiles/); assert.ok(done.size >= 1);
+});

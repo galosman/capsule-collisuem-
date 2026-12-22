@@ -311,6 +311,7 @@ export function nearestInteractable(zone, pos, done) {
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);
   for (const n of zone.npcs) consider('npc', n, centre(n, true), RANGE.npc);
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
+  for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions
   return best;
 }
 // A wild encounter close enough to start a fight by walking into it.

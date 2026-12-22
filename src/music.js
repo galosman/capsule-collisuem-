@@ -74,6 +74,22 @@ export const THEMES = {
     drums: { k: 'x.....x...x.....', w: '...w.......w..w.', h: '', vol: 0.45 },
     lead: { vol: 0.03, type: 'triangle', density: 0.25, oct: 2 }
   },
+  exploreAethel: { // Aethel Harbor — a slow accordion waltz-feel over bell buoys and low tide
+    name: 'Low Tide at Aethel', bpm: 78, root: 52, mode: 'dorian', prog: [0, 3, 0, 4],
+    pad: { type: 'sawtooth', vol: 0.02, cutoff: 900 },
+    bass: { p: '0.....2.....1...', vol: 0.10, type: 'sine' },
+    arp: { p: '0..2..3..2..1..2', vol: 0.032, type: 'triangle', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x...........x...', n: 'n...............', h: '', vol: 0.35 },
+    lead: { vol: 0.028, type: 'triangle', density: 0.3, oct: 1 }
+  },
+  exploreCrimson: { // after the bell doesn't ring, and the Cellar — low, close, a pulse under the floor
+    name: 'Blank Page', bpm: 66, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
+    pad: { type: 'triangle', vol: 0.05, cutoff: 700 },
+    bass: { p: '0...0.......0...', vol: 0.12, type: 'sine' },
+    arp: { p: '0.......3.......', vol: 0.025, type: 'sine', oct: 1, echo: true },
+    drums: { k: 'x...x...........', h: '', vol: 0.45 },
+    lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
+  },
   exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats and rain noise
     name: 'Northeast Rain', bpm: 92, root: 53, mode: 'dorian', prog: [0, 5, 3, 4],
     pad: { type: 'sine', vol: 0.055, cutoff: 1300 },

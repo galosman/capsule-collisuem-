@@ -6,6 +6,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { art } from './artStyle.js';
 import { inkTileEdges } from './inkWorld.js';
+import { storyPaint } from './storyArenas.js';
 
 const S = 256;
 const cache = new Map();
@@ -148,6 +149,7 @@ function ripples(g, rnd, base) {
   g.strokeStyle = 'rgba(190,230,255,.22)'; g.lineWidth = 2;
   for (let i = 0; i < 9; i++) { const x = rnd() * S, y = rnd() * S, w = 20 + rnd() * 40; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 5, x + w, y); g.stroke(); }
 }
+Object.assign(PAINT, storyPaint({ S, shade, hexCss, blotches, grain, crack, ripples, veins }));   // v2.64 story maps
 // Every other theme/type: the flat colour with soft variation and grain.
 function generic(g, rnd, base) {
   g.fillStyle = hexCss(base); g.fillRect(0, 0, S, S);

@@ -1,0 +1,123 @@
+// Looks for the story-only battle maps (v2.65): Aethel Harbor (day), Aethel after the penalty lands (aethelRed), the Cellar.
+// arenaLook.js merges STORY_LOOKS into LOOKS and hands its helpers over as `kit` (material / geometry cache, instancing,
+// particles), so everything here shares the same caches and disposal rules. arenaTex.js merges STORY_PAINT.
+import * as THREE from '../vendor/three.module.min.js';
+
+const AETHEL_TILES = { Plains: 0x9c9080, Water: 0x4d7078, Forest: 0x6f7a58, Lava: 0x5c0f1e, Ice: 0x9cc8e6 };
+export const STORY_LOOKS = {
+  aethel: {   // overcast noon, wet stone, warm lamps (Justin's harbor pictures)
+    bg: 'linear-gradient(180deg,#8fa0a8 0%,#c9cfc9 45%,#a9aca4 100%)',
+    hemi: [0xdfe8ee, 0x5a5348, 1.75], key: [0xfff0d8, 2.7], fill: [0xffc078, 20], fillY: 2.6, rim: [0xcfe0ea, 0.6], fog: [0xc4cac6, 22, 60], fogExp: [0xc4cac6, 0.009],
+    tiles: AETHEL_TILES, frame: true, frameColor: 0x5a5044, baseColor: 0x3f3a34, edge: 0x2a241c, stone: 0x8a7f70, floor: 0x476670
+  },
+  aethelRed: {   // forty days gone: the same quay under a crimson sky
+    bg: 'linear-gradient(180deg,#2a0a10 0%,#7a1a20 45%,#3a0c12 100%)', keepBg: true,
+    hemi: [0xd8b0ac, 0x2a1416, 1.4], key: [0xffd8c8, 2.3], fill: [0xff2a3a, 16], fillY: 0.9, rim: [0xff4a4a, 1.1], fog: [0x5a141a, 20, 56], fogExp: [0x5a141a, 0.012],
+    tiles: { ...AETHEL_TILES, Plains: 0x85756c, Water: 0x4a2a34 }, lavaEmissive: 0xff2030, laneGlow: 0xff2a3a, frame: true, frameColor: 0x3a2826, baseColor: 0x241616, edge: 0x1a0808, stone: 0x6a5850, floor: 0x3a1c26
+  },
+  cellar: {   // vaulted stone, candle light, no sky
+    bg: 'radial-gradient(90% 70% at 50% 40%,#2c241d 0%,#15110e 60%,#080706 100%)', keepBg: true,
+    hemi: [0xb0a090, 0x1c1612, 1.35], key: [0xffdcae, 2.0], fill: [0xff9a3a, 46], fillY: 2.0, rim: [0x7f9ac0, 0.7], fog: [0x15110e, 16, 46], fogExp: [0x15110e, 0.016],
+    tiles: { Plains: 0x6b6259, Water: 0x2a3a3e, Forest: 0x54503c, Lava: 0x7a3a2a, Ice: 0x9cc8e6 }, frame: true, frameColor: 0x2a241f, baseColor: 0x17130f, edge: 0x0a0806, stone: 0x5f564c, floor: 0x1c1814
+  }
+};
+export const isStoryTheme = (t) => !!STORY_LOOKS[t];
+
+// Tile painters: laid setts for the quay, worn flagstones below ground. `T` = arenaTex helpers.
+export const storyPaint = (T) => {
+  const { S, shade, hexCss, blotches, grain, crack, ripples } = T;
+  const setts = (g, rnd, base) => {
+    g.fillStyle = shade(base, -0.55); g.fillRect(0, 0, S, S);
+    const rows = 5, h = S / rows;
+    for (let r = 0; r < rows; r++) {
+      const w = S / 3, off = r % 2 ? -w / 2 : 0;
+      for (let c = 0; c < 4; c++) { g.fillStyle = shade(base, (rnd() - 0.5) * 0.28); g.beginPath(); g.roundRect(c * w + off + 3, r * h + 3, w - 6, h - 6, 8); g.fill(); g.fillStyle = 'rgba(255,250,235,.12)'; g.fillRect(c * w + off + 9, r * h + 6, w - 20, 4); }
+    }
+    blotches(g, rnd, 6, 'rgba(40,50,60,A)', 0.2); grain(g, rnd, 800, 0.08);
+  };
+  const crimson = (g, rnd, base, seed) => { g.fillStyle = '#2a070c'; g.fillRect(0, 0, S, S); blotches(g, rnd, 10, 'rgba(120,14,24,A)', 0.6); grain(g, rnd, 600, 0.12, 3); T.veins(g, seed, '#ff6a6a', '#ff1030', 4); };
+  const flags = (g, rnd, base) => {
+    g.fillStyle = shade(base, -0.6); g.fillRect(0, 0, S, S);
+    for (const [x, y, w, h] of [[0, 0, 150, 120], [150, 0, 106, 120], [0, 120, 96, 136], [96, 120, 160, 136]]) { g.fillStyle = shade(base, (rnd() - 0.5) * 0.24); g.beginPath(); g.roundRect(x + 4, y + 4, w - 8, h - 8, 7); g.fill(); }
+    blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
+  };
+  return {
+    'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags,
+    'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base),
+    'aethel.Lava': crimson, 'aethelRed.Lava': crimson, 'cellar.Lava': crimson
+  };
+};
+
+export function storyObstacle(kit, kind, theme, x, z) {
+  const { M, MT, shared, glowSprite } = kit, g = new THREE.Group(), alt = (x * 7 + z * 3) % 2 === 0, mesh = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+  let anim = null;
+  const wood = shared('st.wood', () => MT('wood', 0x8a6238, 0.85)), iron = shared('st.iron', () => MT('iron', 0x2c2e32, 0.5, 0.6)), barrel = shared('g.st.barrel', () => new THREE.CylinderGeometry(0.27, 0.24, 0.62, 10)), hoop = shared('g.st.hoop', () => new THREE.CylinderGeometry(0.285, 0.285, 0.06, 10));
+  const cask = (px, pz, py = 0.31) => { mesh(barrel, wood, px, py, pz); mesh(hoop, iron, px, py + 0.14, pz); mesh(hoop, iron, px, py - 0.14, pz); };
+  if (kind === 'Pillar' && theme === 'cellar') {   // a stone pier with a candle bracket
+    const st = shared('st.pier', () => MT('sandstone', 0x7a6f63, 0.95));
+    mesh(shared('g.st.pier', () => new THREE.BoxGeometry(0.86, 1.9, 0.86)), st, 0, 0.95, 0); mesh(shared('g.st.pcap', () => new THREE.BoxGeometry(1.04, 0.24, 1.04)), st, 0, 2.0, 0); mesh(shared('g.st.pfoot', () => new THREE.BoxGeometry(1.0, 0.22, 1.0)), st, 0, 0.11, 0);
+    if ((x + z) % 3 === 0) { const f = glowSprite(0xffa040, 0.9, 1.1, 0.8); f.position.set(0, 1.25, 0.56); g.add(f); const ph = x * 2 + z; anim = (t) => { f.material.opacity = 0.65 + 0.2 * Math.sin(t * 9 + ph) * Math.sin(t * 4.3 + ph); }; }
+  } else if (kind === 'Pillar') {
+    if (alt) {   // chimney stack of a net loft
+      const br = shared('st.brick', () => MT('brick', 0xa2543c, 0.9));
+      mesh(shared('g.st.stack', () => new THREE.BoxGeometry(0.8, 2.1, 0.8)), br, 0, 1.05, 0); mesh(shared('g.st.scap', () => new THREE.BoxGeometry(0.94, 0.16, 0.94)), shared('st.lead', () => M(0x4a4c50, 0.7)), 0, 2.14, 0);
+      for (const px of [-0.2, 0.2]) mesh(shared('g.st.pot', () => new THREE.CylinderGeometry(0.1, 0.13, 0.36, 8)), shared('st.pot', () => M(0xb56a48, 0.9)), px, 2.4, 0);
+    } else {   // harbor lamp: brass lantern on an iron post (red once the crimson is in)
+      const red = theme === 'aethelRed', c = red ? 0xff3040 : 0xffc060;
+      mesh(shared('g.st.plinth', () => new THREE.BoxGeometry(0.62, 0.5, 0.62)), shared('st.plinth', () => MT('sandstone', 0x9a9080, 0.9)), 0, 0.25, 0);
+      mesh(shared('g.st.post', () => new THREE.CylinderGeometry(0.07, 0.1, 1.5, 6)), iron, 0, 1.2, 0);
+      mesh(shared('g.st.lamp', () => new THREE.CylinderGeometry(0.2, 0.13, 0.38, 6)), shared('st.lamp' + red, () => M(c, 0.3, 0.1, c, 1.4)), 0, 2.1, 0); mesh(shared('g.st.hat', () => new THREE.ConeGeometry(0.26, 0.24, 6)), iron, 0, 2.4, 0);
+      const h = glowSprite(c, 1.5, 1.5, red ? 0.9 : 0.55); h.position.y = 2.1; g.add(h);
+      if (red) { const ph = x + z; anim = (t) => { h.material.opacity = 0.55 + 0.35 * Math.sin(t * 5 + ph); }; }
+    }
+  } else if (alt) { cask(-0.2, 0.08); cask(0.24, -0.14); if (theme !== 'cellar') cask(0.1, 0.26, 0.31); }
+  else {
+    const b = mesh(shared('g.st.crate', () => new THREE.BoxGeometry(0.78, 0.6, 0.78)), wood, 0, 0.3, 0); b.rotation.y = 0.2;
+    for (const y of [0.1, 0.5]) mesh(shared('g.st.strap', () => new THREE.BoxGeometry(0.82, 0.07, 0.82)), iron, 0, y, 0).rotation.y = 0.2;
+  }
+  return { obj: g, anim };
+}
+
+export function storySurroundings(kit, theme, size, ts, look, rnd) {
+  const { M, MT, shared, glowSprite, boxes, windows, particles, occInst } = kit;
+  const group = new THREE.Group(), anim = [], half = size * ts / 2, red = theme === 'aethelRed';
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, theme === 'cellar' ? 0.95 : 0.35, theme === 'cellar' ? 0 : 0.2)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.55; floor.receiveShadow = true; group.add(floor);
+  if (theme === 'cellar') {
+    // vaulted walls all round, shelves of candles, dust in the light
+    const wall = [], R = half + 2.6, n = 20, st = MT('sandstone', 0x574d43, 0.95);
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = Math.cos(a) * (R + 1.5), z = Math.sin(a) * (R + 1.5); wall.push({ x, y: 1.6, z, w: 2.6 + half * 0.12, h: 4.4, d: 1, r: -a + Math.PI / 2 }); if (i % 2) wall.push({ x: Math.cos(a) * (R + 0.7), y: 1.9, z: Math.sin(a) * (R + 0.7), w: 0.8, h: 5, d: 0.9, r: -a + Math.PI / 2 }); }
+    group.add(occInst(boxes(wall, st)));
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.16, f = glowSprite(0xffa040, 1.5, 1.8, 0.75); f.position.set(Math.cos(a) * (R + 0.2), 1.5, Math.sin(a) * (R + 0.2)); group.add(f); const ph = i * 1.9; anim.push((t) => { f.material.opacity = 0.6 + 0.2 * Math.sin(t * 8 + ph) * Math.sin(t * 3.7 + ph); }); }
+    const dust = particles(70, 0xffd9a0, 0.09, half + 3, 4, (a, i, t, s, h) => { a[i * 3 + 1] += 0.002 + Math.sin(t * 0.5 + s) * 0.0015; if (a[i * 3 + 1] > h) a[i * 3 + 1] = 0; a[i * 3] += Math.sin(t * 0.3 + s) * 0.002; }, 0.5);
+    group.add(dust.pts); anim.push(dust.anim);
+    return { group, anim };
+  }
+  // brick warehouses across the water, slate roofs, lit windows, a few mill chimneys
+  const blds = [], roofs = [], wins = [];
+  const ring = (R, count, h0, h1) => { for (let i = 0; i < count; i++) {
+    const a = i / count * 6.283 + rnd() * 0.08, h = h0 + rnd() * (h1 - h0), w = 2.6 + rnd() * 1.6, x = Math.cos(a) * R, z = Math.sin(a) * R, r = -a + Math.PI / 2;
+    blds.push({ x, y: h / 2 - 0.5, z, w, h, d: 2.4, r }); roofs.push({ x, y: h - 0.3, z, w: w * 1.06, h: 0.4, d: 2.6, r });
+    for (let k = 0; k < 4; k++) if (rnd() < 0.6) { const off = (rnd() - 0.5) * w * 0.7; wins.push({ x: x - Math.cos(a) * 1.23 + Math.sin(a) * off, y: 0.7 + rnd() * (h - 1.6), z: z - Math.sin(a) * 1.23 - Math.cos(a) * off, s: 0.34 }); }
+  } };
+  ring(half + 7.5, 18, 3, 6); ring(half + 13, 22, 5, 9);
+  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : 0xa8614a, 0.92))), boxes(roofs, M(red ? 0x2a1c20 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890));
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.27 + 0.5, R = half + 12, st = new THREE.Mesh(shared('g.st.mill', () => new THREE.CylinderGeometry(0.42, 0.6, 11, 8)), shared('st.mill', () => MT('brick', 0x8a4a38, 0.9))); st.position.set(Math.cos(a) * R, 5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
+    const puff = glowSprite(red ? 0x2a1014 : 0x6a6a6a, 6, 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(puff); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = 0.4 * (1 - k / 3); });
+  }
+  // the great water wheel stands over the far side of the board
+  const W = new THREE.Group(), wood = shared('st.wheel', () => MT('wood', 0x7a4a2c, 0.85)), iron = shared('st.wiron', () => MT('iron', 0x2c2e32, 0.5, 0.6)), r0 = 3.7;
+  for (const s of [-0.65, 0.65]) { const rim = new THREE.Mesh(shared('g.st.rim', () => new THREE.TorusGeometry(3.7, 0.2, 6, 28)), wood); rim.position.z = s; W.add(rim); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(shared('g.st.spoke', () => new THREE.BoxGeometry(7.3, 0.2, 0.14)), wood); sp.position.z = s; sp.rotation.z = i / 6 * Math.PI; W.add(sp); } }
+  const pads = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; pads.push([Math.cos(a) * r0, Math.sin(a) * r0, a]); }
+  const inst = new THREE.InstancedMesh(shared('g.st.pad', () => new THREE.BoxGeometry(0.75, 0.1, 1.4)), wood, pads.length), d = new THREE.Object3D(); pads.forEach(([x, y, a], i) => { d.position.set(x, y, 0); d.rotation.set(0, 0, a); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }); W.add(inst);
+  const hub = new THREE.Mesh(shared('g.st.hub', () => new THREE.CylinderGeometry(0.5, 0.5, 2.2, 12)), iron); hub.rotation.x = Math.PI / 2; W.add(hub);
+  W.position.set(0, 2.2, -(half + 3.2)); W.userData.occ = true; group.add(W); anim.push((t) => { W.rotation.z = -t * (red ? 0.08 : 0.35); });
+  if (red) {   // crimson arcs around the wheel, embers and blank pages in the air
+    const arcs = [0, 1, 2, 3].map((i) => { const q = glowSprite(0xff2030, 3.4, 3.4, 0.7); q.position.set(Math.cos(i * 1.6) * 3.4, 2.4 + Math.sin(i * 1.6) * 3.2, -(half + 2.2)); group.add(q); return q; }); anim.push((t) => arcs.forEach((q, i) => { q.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 3 + i * 2.1)); }));
+    const em = particles(110, 0xff3040, 0.17, half + 6, 7, (a, i, t, s, h) => { let y = a[i * 3 + 1] + 0.014; if (y > h) y = 0; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.6 + s) * 0.004; }); group.add(em.pts); anim.push(em.anim);
+    const pg = particles(40, 0xf2e6d4, 0.26, half + 6, 6, (a, i, t, s, h) => { let y = a[i * 3 + 1] - 0.012; if (y < 0) y = h; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 1.4 + s) * 0.014; }, 0.8, false); group.add(pg.pts); anim.push(pg.anim);
+  } else {
+    const mist = particles(46, 0xf0f4f2, 1.9, half + 7, 1.6, (a, i, t, s) => { a[i * 3] += 0.006; if (a[i * 3] > half + 7) a[i * 3] = -(half + 7); a[i * 3 + 1] = -0.2 + Math.sin(t * 0.3 + s) * 0.3; }, 0.13, false); group.add(mist.pts); anim.push(mist.anim);
+  }
+  return { group, anim };
+}

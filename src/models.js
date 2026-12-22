@@ -73,7 +73,7 @@ function inkBase(root, type, team, cmd) {
 // v2.62 recolours (skins.js): main.js says which of YOUR units wear theirs; the enemy never does.
 let skinWorn = () => false;
 export const initSkins = (worn) => { skinWorn = worn; };
-export const wornSkin = (id, team) => (team === 'player' && skinWorn(id) ? skinOf(id) : null);
+export const wornSkin = (id, team) => (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : team === 'player' && skinWorn(id) ? skinOf(id) : null);
 // A 3D piece (no sprite): its body materials are swapped for repainted private copies.
 export function paintModel(root, skin) {
   if (!skin) return root;
@@ -129,6 +129,7 @@ function createInkModel(type, team, cmd, rival) {
 }
 
 export function createModel3D(type, team, cmd = null, rival = null) {
+  { const st = CONFIG.monsters[type]; if (st && (st.modelAs || st.look)) type = st.modelAs || st.look; }   // v2.64 story units borrow a body when they have no sprite
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
   if ((type === 'symbol' || (CONFIG.monsters[type] && CONFIG.monsters[type].fieldCmd)) && cmd) return createCommanderModel(cmd, team, rival);
   const root = new THREE.Group(), body = new THREE.Group();
@@ -321,7 +322,7 @@ export function buildBoard(board, theme = 'coliseum') {
           const ph = rnd() * 6; anim.push((t) => { crown.rotation.z = Math.sin(t * 1.3 + ph) * 0.05; });
         }
       } else if (type === 'Lava') {
-        const glowColor = theme === 'khemet' ? 0xff2a4a : 0xff6a20;
+        const glowColor = theme === 'khemet' || theme.startsWith('aethel') ? 0xff2a4a : 0xff6a20;
         // additive heat haze over the rift + a soft red underglow that spills onto neighbouring tiles
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: glowColor, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
         glow.position.set(p.x, h + 0.35, p.z); glow.scale.set(1.3, 0.9, 1); group.add(glow);

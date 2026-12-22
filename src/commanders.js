@@ -72,6 +72,14 @@ export const COMMANDERS = {
     passive: { name: 'Nothing Left to Lose', desc: 'Each time one of your monsters falls, the rest gain +2 ATK (up to +4).' },
     ult: { id: 'lastMarch', name: 'Last March', kind: 'self', charge: 130, desc: 'Every monster of yours gets one free move and one free attack this turn.' }
   },
+  // v2.64 the player's own character, who leads the story missions. Hidden from Choose Commander; its ULT is a slot
+  // filled from HERO_ULTS (setHeroUlt), so new or secret ULTs are one entry there.
+  hero: {
+    id: 'hero', name: 'You', district: 'Unknown', title: 'The Commander', colors: { primary: '#4E8FD0', accent: '#101A2C', glow: 0x6fc4ff }, unlockAt: 99, hidden: true,
+    passive: { name: 'Field Orders', desc: 'Your squad deals +5% damage.' },
+    ult: null,
+    bio: 'Nobody in the city knows where you came from. They follow your orders anyway.'
+  },
   // Phattra (v2.19, Justin's design): a cooldown active instead of a once-per-match meter ULT.
   phattra: {
     id: 'phattra', name: 'Phattra', district: 'West Side', title: 'Cleo\'s Protégé · Disruptor', colors: { primary: '#E2B84A', accent: '#1E8C62', glow: 0x46e0a0 },
@@ -82,6 +90,16 @@ export const COMMANDERS = {
   }
 };
 export const COMMANDER_IDS = ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan'];
+// ULTs the player's character can carry. `from` = where it was seen first. (Later: rare and secret ones from XP and drops.)
+export const HERO_ULTS = {
+  maelstrom: { from: 'Sea Serpent', ult: { id: 'maelstrom', name: 'Maelstrom', kind: 'area', size: 3, fixed: true, charge: 60, desc: 'Opens a 3×3 whirlpool anywhere for 2 turns. Enemies in it take 9 damage now and again at the start of your next turn, and moving out of it costs them double AP.' } },
+  overclock: { from: 'Uplink', ult: { id: 'overclock', name: 'Overclock', kind: 'self', charge: 70, desc: 'A second wind: gain a full extra set of AP this turn.' } },
+  sands: { from: 'Khemet', ult: { id: 'sands', name: 'Sands of the Dead', kind: 'row', charge: 75, desc: 'A molten rift splits a row you choose: every enemy in it takes 24 damage now and burns for 12 at the start of each of their next 2 turns.' } }
+};
+export const HERO_ULT_IDS = Object.keys(HERO_ULTS);
+export function setHeroUlt(id) { COMMANDERS.hero.ult = (HERO_ULTS[id] || HERO_ULTS.maelstrom).ult; return COMMANDERS.hero.ult; }
+export function setHeroName(name) { COMMANDERS.hero.name = name || 'You'; }
+setHeroUlt('maelstrom');
 // unlockAt = ladder stages cleared (Therma + Cleo are the starters). Since v2.14 the ladder opponents are
 // their own rivals (ladderRivals.js), which borrow these kits under their own names.
 // Later: Silas, Kai, Jacob. (Phattra joined in v2.21 as a starter.)
@@ -106,6 +124,7 @@ export const CMD = {
   orphanRage: 2, orphanRageMax: 4,
   sandsHit: 24, sandsBurn: 12, sandsTurns: 2,
   resurrectFrac: 0.5,
+  heroDmg: 0.05,   // Field Orders
   phattraMove: 1, phattraDash: 0.15, phattraDashTiles: 2,
   // v2.39 rework
   cleoContract: 0.15, cleoContractReach: 1,                         // Dual Contract: share of Cleo's damage passed to her nearest monster

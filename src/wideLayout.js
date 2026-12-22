@@ -25,6 +25,7 @@ const CSS = `
   #topbar button{width:50px;min-height:50px;font-size:19px}
   #btnMenu{margin-right:auto}
   #turnChip{position:absolute;left:50%;top:0;transform:translateX(-50%);flex:none;width:min(560px,calc(100vw - 2 * var(--safe) - 260px));min-height:50px;padding:6px 14px}
+  #goalChip{top:calc(var(--sT) + 58px)!important}
   #ticker{left:var(--sL);top:calc(var(--sT) + 62px);width:min(320px,26vw)}
   #setPanel{right:var(--sR)!important;top:calc(var(--sT) + 60px)!important}
   #rivalChip{right:var(--sR)!important;top:calc(var(--sT) + 62px)!important}
@@ -62,6 +63,7 @@ const CSS = `
   #xShop .sheet{width:min(560px,100%)}
   .pfOv .sheet{width:min(560px,100%)}
   /* hub */
+  body #xGoal{left:var(--sL);top:calc(var(--sT) + 72px)}
   body #xZone{left:var(--sL);top:var(--sT);padding:9px 16px 9px 11px}
   body #xZone .cmp{width:36px;height:36px;font-size:15px}body #xZone small{font-size:10px}body #xZone b{font-size:16px}
   body #xCount,body #xGold{position:fixed;left:var(--sL);top:calc(var(--sT) + 64px);margin:0;padding:6px 12px;border-radius:10px;background:rgba(12,16,24,.82);border:1px solid #c9a96a66;font-size:11.5px}

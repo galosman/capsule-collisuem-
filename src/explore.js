@@ -9,6 +9,8 @@ import { inkifyTree } from './inkWorld.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
+import { campaignLooks } from './campaignLooks.js';
+import { hasSpriteArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices } from './cards.js';
@@ -655,6 +657,8 @@ const LOOKS = {
       H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
+Object.assign(LOOKS, campaignLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture }));   // v2.64 story missions
+
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
 function faceBillboard(m, camera) {
@@ -718,6 +722,10 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xZone .cmp{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid #c9a96a;display:grid;place-items:center;font-size:13px;color:#ffd27a;font-weight:900;background:#0a0d14}
 #xZone small{display:block;font-size:9px;letter-spacing:.18em;color:#e9c37a;font-weight:900}
 #xZone b{display:block;font-size:13.5px;letter-spacing:.05em;font-weight:900;line-height:1.15}
+#xGoal{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));max-width:min(62vw,340px);padding:7px 12px;border-color:#ffc860}
+#xGoal.hidden{display:none}#xGoal small{display:block;font-size:9px;letter-spacing:.18em;color:#ffc860;font-weight:900}#xGoal b{display:block;font-size:13.5px;line-height:1.25}#xGoal p{margin:4px 0 0;font-size:12px;line-height:1.3;color:#bfe6ff}
+body.mission #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal{display:none!important}
+#xWho.photo,#xWho.full{image-rendering:auto}#xWho.photo{object-position:50% 18%}#xWho.full{width:64px;height:92px;border-radius:10px;object-fit:cover;object-position:50% 0;background:#2a3040}
 #xSquad{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));display:flex;gap:4px;pointer-events:auto;cursor:pointer;align-items:center;-webkit-tap-highlight-color:transparent}
 #xSquad .ed{position:absolute;left:0;top:46px;height:26px;padding:0 8px;border-radius:13px;border:1.5px solid #c9a96a;background:#0a0d14d9;color:#ffd27a;font-size:10px;font-weight:900;letter-spacing:.08em;display:grid;place-items:center;white-space:nowrap}
 #xSquad:active .ed{background:#3a2a08}
@@ -776,6 +784,7 @@ body.xScene #xHud{display:none}
 
 const HUD_HTML = `
 <div id="xZone" class="xp"><span class="cmp">N</span><div><small>EXPLORING:</small><b id="xZoneName"></b></div></div>
+<div id="xGoal" class="xp hidden"></div>
 <div id="xSquad" role="button" aria-label="Edit team"></div>
 <div id="xMap" class="xp"><div id="xRadar"><canvas width="102" height="78"></canvas></div><div id="xCount"></div><div id="xGold"></div></div>
 <button id="xMenu" class="panel">☰ MENU</button>
@@ -790,18 +799,24 @@ const HUD_HTML = `
 export function initExplore(deps) {
   // v2.45: hubs keep their own night colours and lights in the ink style (only ink outlines are added)
   const { renderer, profile, sfx } = deps;
-  const save = createExploreSave(deps.store);
+  // v2.64: a story mission (campaign.js createMission) borrows this whole hub: its own zone, save and look. `save` is
+  // whichever is running; `worldSave` always is the walkable cities' save (the only one main.js sees).
+  const worldSave = createExploreSave(deps.store);
+  let save = worldSave, mission = null;
   // The current zone (v2.22: Ashford or Khemet; you come back to the one you were last in).
   let zone, grid, W, H, look;
   const X = (x) => x - W / 2, Z = (z) => z - H / 2;
-  function useZone(id) { zone = zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford; }
+  function useZone(id) {
+    zone = mission ? mission.zone() : zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford;
+    if (zone.crimson && look.alt) look = { ...look, ...look.alt };
+  }
   useZone(save.where);
-  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), dev: !!deps.dev };
+  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), get dev() { return !!deps.dev && !mission; } };
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
   const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
-  const openSig = () => [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
+  const openSig = () => (mission ? [mission.id, zone.crimson, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
@@ -831,7 +846,7 @@ export function initExplore(deps) {
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
-    const pl = hubModel('symbol', 'player', 'orphan', 0.95);
+    const pl = hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);
     pl.root.add(ringMesh(0x5fe0ff, 0.46, 0.05)); pl.root.add(blob(0.34)); scene.add(pl.root);
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
@@ -848,9 +863,10 @@ export function initExplore(deps) {
       return { e, v, ward, phase: hash(e.x, e.z) * 6 };
     });
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
-    const npcs = zone.npcs.map((n, i) => { const p = townsperson(n.coat, n.hat); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
-    const trader = townsperson(0x6a4a2a, 0x2a1e14); trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root);
-    if (art.ink) { for (const o of npcs) inkifyTree(o.p.root, { convert: false }); inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
+    const mates = (mission ? mission.party : []).map((type) => { const v = hubModel(type, 'player', null, 0.95); v.root.add(blob(0.34)); scene.add(v.root); return { type, v, x: me.x, z: me.z + 0.9, face: 0, moving: false }; });
+    const npcs = zone.npcs.map((n, i) => { const p = person(n); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
+    const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
+    if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
     // Labels over the exits and the wild yard.
     const labels = [];
     const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
@@ -865,6 +881,11 @@ export function initExplore(deps) {
     for (const s of zone.signs) { const l = labelSprite(s.text, { color: '#ffe3a0', bg: 'rgba(42,30,20,.95)', border: '#8a6a3a', h: 0.42 }); l.position.set(X(s.x), s.y, Z(s.z) + 0.1); addLabel(l); }
     // Tap-to-move target marker.
     const marker = ringMesh(0x5fe0ff, 0.3, 0.07); marker.visible = false; scene.add(marker);
+    // Story missions: a gold beacon over whatever the objective points at.
+    const beacons = [0, 1, 2].map(() => {
+      const g = new THREE.Group(), ring = ringMesh(0xffc860, 0.55, 0.08), pin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd36b }));
+      pin.rotation.x = Math.PI; pin.position.y = 2.5; g.add(ring, pin); g.userData = { ring, pin }; g.visible = false; scene.add(g); return g;
+    });
     // Weather around the player: falling snow in Ashford, drifting embers and sand in Khemet.
     const N = 260, sp = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { sp[i * 3] = (Math.random() - 0.5) * 26; sp[i * 3 + 1] = Math.random() * 9; sp[i * 3 + 2] = (Math.random() - 0.5) * 26; }
@@ -873,7 +894,7 @@ export function initExplore(deps) {
     const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: pt.color, size: 3, sizeAttenuation: false, transparent: true, opacity: pt.opacity, depthWrite: false }));
     snow.frustumCulled = false; scene.add(snow);
     const persp = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 90);
-    built = { labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
+    built = { mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
   }
   function syncEntities() {
     for (const { e, v, ward } of built.encs) { v.root.visible = !save.cleared(e.id); if (ward) ward.visible = !isOpen(e, done); }
@@ -960,7 +981,8 @@ export function initExplore(deps) {
     const dot = (x, z, color, r = 2.2) => { g.fillStyle = color; g.beginPath(); g.arc(x * 3, z * 3, r, 0, 7); g.fill(); };
     for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
-    dot(zone.trader.x, zone.trader.z, '#ffd36b');
+    if (zone.trader) dot(zone.trader.x, zone.trader.z, '#ffd36b');
+    if (mission && goal) for (const p of goal.at) dot(p.x, p.z, '#ffc860', 3);
     for (const ex of zone.exits) dot(ex.x, ex.z, exitOpen(ex, done) ? '#5dff8f' : '#c8d4e8', 1.8);
     dot(me.x, me.z, '#5fe0ff', 3);
     // Turn the map so "up" is where the camera looks (45° for the isometric view, your heading in the shoulder view).
@@ -972,12 +994,13 @@ export function initExplore(deps) {
     const t = $('xToast'); t.innerHTML = html; t.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
   }
-  const ACT = { encounter: ['⚔ ENGAGE', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], exit: ['🔒 LOCKED', 'lock'] };
+  const ACT = { encounter: ['⚔ ENGAGE', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], spot: ['✦ USE', ''], exit: ['🔒 LOCKED', 'lock'] };
   function paintAct() {
     const b = $('xAct');
     if (!near || busy) { b.classList.add('hidden'); return; }
     let [label, cls] = ACT[near.kind];
     let sub = near.kind === 'encounter' ? near.e.name.toUpperCase() : near.kind === 'exit' ? 'COMING SOON' : 'INTERACT';
+    if (near.kind === 'spot') { label = near.e.act; sub = near.e.sub; }
     if (near.kind === 'encounter' && near.e.boss) { if (isOpen(near.e, done)) label = '⚔ CHALLENGE'; else { label = '🔒 SEALED'; cls = 'lock'; } sub = 'BOSS · ' + near.e.name.split(',')[0].toUpperCase(); }
     if (near.kind === 'exit' && exitOpen(near.e, done)) { label = '➜ TRAVEL'; cls = ''; sub = near.e.label; }
     else if (near.kind === 'exit' && near.e.to) sub = 'SEALED';
@@ -1000,7 +1023,7 @@ export function initExplore(deps) {
       const c = entityCentre(o.n, true);
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, o.n.lines[o.line % o.n.lines.length], X(c.x), 1.75, Z(c.z));
     }
-    if (Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
+    if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
     if (near && near.kind !== 'npc') {
       const c = entityCentre(near.e, near.kind === 'cache'), red = near.kind === 'encounter';
       bubble('mark', '!', X(c.x), red ? 1.9 : near.kind === 'exit' ? 1.2 : 1.25 + 0.06 * Math.sin(T * 6), Z(c.z), 'mark' + (red ? ' red' : ''));
@@ -1014,6 +1037,8 @@ export function initExplore(deps) {
     if (n.kind === 'encounter') return engage(n.e);
     if (n.kind === 'cache') return openCache(n.e);
     if (n.kind === 'trader') return openShop();
+    if (n.kind === 'npc' && mission && mission.talk(n.e.id)) { if (deps.onTalk) deps.onTalk(); return missionBeat(() => playScene(mission.talk(n.e.id))); }
+    if (n.kind === 'spot') return useSpot(n.e);
     if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; sfx.select(); return; }
     if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); sfx.error(); toast('🔒 ' + n.e.msg); }
   }
@@ -1077,6 +1102,11 @@ export function initExplore(deps) {
     if (e.boss && !isOpen(e, done)) { sfx.error(); toast('🔒 ' + e.locked); return; }
     busy = true; path = null; pending = null; built.marker.visible = false; paintAct();
     save.setPos(zone.id, me.x, me.z, me.face);
+    if (mission) {   // v2.64 pick the squad first; backing out leaves you where you stand
+      sfx.select(); const go = await deps.onMissionFight(mission, e);
+      if (!go) { busy = false; return; }
+      sfx.windup(); await fade(true); leave(true); deps.onBattle(e); fade(false); return;
+    }
     if (e.boss && zone.scenes && zone.scenes.bossBefore) await playScene(zone.scenes.bossBefore);
     sfx.windup(); toast(e.boss ? '⚔ <b>BOSS: ' + e.name.toUpperCase() + '</b><br>' + e.blurb : '⚔ <b>' + (e.human ? e.name.toUpperCase() : 'WILD ' + CONFIG.monsters[e.type].name.toUpperCase()) + '!</b><br>' + e.blurb, 1200);
     setTimeout(() => { leave(); deps.onBattle(e); }, 850);
@@ -1097,24 +1127,81 @@ export function initExplore(deps) {
     storyBeats();
   }
 
+  /* ---------- story missions (v2.64) ---------- */
+  let goal = null;
+  // Something in the mission happened: play it, then every beat that follows by itself, and redraw what changed.
+  async function missionBeat(act) {
+    if (!mission || busy) return;
+    busy = true; path = null; pending = null; paintAct();
+    const m = mission;
+    if (act) await act();
+    refreshMission();
+    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video'); s = m.step()) {
+      if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (!(await playScene(s.id))) break;
+      refreshMission();
+    }
+    busy = false;
+    if (mission === m && active && m.finished) deps.onMissionDone(m);
+  }
+  function refreshMission() {
+    if (!mission) return;
+    const was = built, crim = zone.crimson; useZone();
+    ensureBuilt(); goal = mission.goal(); paintGoal();
+    if (built !== was) {
+      if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; } });
+      if (gridSolidAt(me.x, me.z)) { me.x = zone.spawn.x; me.z = zone.spawn.z; }
+      renderer.setClearColor(look.clear, 1); syncEntities(); paintRadarBase(); applyView(); near = null;
+      if (zone.crimson && !crim) { sfx.lava(); if (deps.onZone) deps.onZone(zone); }
+    }
+    built.beacons.forEach((b, i) => { const p = goal && goal.at[i]; b.visible = !!p; if (p) b.position.set(X(p.x), 0, Z(p.z)); });
+  }
+  function paintGoal() {
+    const el = $('xGoal'), tip = mission && deps.walkTip && deps.walkTip();
+    el.classList.toggle('hidden', !mission || !goal); if (!goal) return;
+    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
+  }
+  function useSpot(s) {
+    const u = mission && mission.use(s.id); if (!u) { sfx.error(); toast('Not yet.'); return; }
+    sfx.select();
+    if (u.scene) return missionBeat(() => playScene(u.scene));
+    return missionBeat(async () => { if (await deps.onMissionCode(mission, s, u)) { mission.solve(s.id); toast('🗝 <b>A KEY</b><br>It fits the cage.', 2200); } });
+  }
+  function person(n) {   // an NPC: its own sprite / piece when it has one, else a townsperson
+    const cmd = n.art && n.art.startsWith('cmd:') ? n.art.slice(4) : null, art1 = cmd ? 'symbol' : n.art;
+    if (!n.art || (!cmd && !CONFIG.monsters[art1] && !(art.ink && hasSpriteArt(art1)))) return townsperson(n.coat || 0x4a4036, n.hat || 0x2a2420);
+    return hubModel(art1, 'player', cmd, n.scale || 0.95);
+  }
+  // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
+  function enterMission(m) {
+    mission = m; save = m.save; goal = null; built = null;
+    useZone(); document.body.classList.add('mission');
+    enter();
+  }
+  function endMission() {
+    if (!mission) return;
+    mission = null; save = worldSave; goal = null; document.body.classList.remove('mission'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
+  }
+
   /* ---------- cut scenes (v2.22) ---------- */
   // Letterbox bars + a dialogue box; the camera glides to each shot's focus (always the isometric view).
   const sceneEl = document.createElement('div'); sceneEl.id = 'xScene'; sceneEl.className = 'hidden';
   sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
   document.body.appendChild(sceneEl);
   let scene = null;
+  const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const speakerImg = (who) => SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
   function showLine() {
     const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
     if (l.focus !== undefined) scene.focus = l.focus;
     const img = $('xWho'), src = speakerImg(l.who);
     img.style.display = src ? '' : 'none'; if (src) img.src = src;
-    $('xName').textContent = sp.name.toUpperCase(); $('xName').style.color = sp.color;
+    img.className = src.startsWith('assets/sprites/') ? 'full' : src.startsWith('assets/') ? 'photo' : '';
+    $('xName').textContent = named(sp.name).toUpperCase(); $('xName').style.color = sp.color;
     $('xLine').classList.toggle('narr', l.who === 'narrator');
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
   }
   function playScene(id) {
-    const lines = SCENES[id];
+    const lines = SCENES[id] && SCENES[id].map((l) => ({ ...l, text: named(l.text) }));
     if (!lines || save.seen(id) || scene) return Promise.resolve(false);
     return new Promise((resolve) => {
       scene = { id, lines, i: 0, focus: null, t: 0, shown: 0, resolve, pov };
@@ -1161,7 +1248,8 @@ export function initExplore(deps) {
     for (const e of zone.encounters) if (!save.cleared(e.id)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
     for (const n of zone.npcs) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
-    cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
+    for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
+    if (zone.trader) cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
     for (const x of zone.exits) cands.push({ kind: 'exit', e: x, c: entityCentre(x), y: 1.2 });
     let best = null, bd = 34;
     for (const k of cands) {
@@ -1296,6 +1384,19 @@ export function initExplore(deps) {
     if (pl.ud.cmdAnim) pl.ud.cmdAnim(T, dt);
     pl.body.position.y = me.moving ? Math.abs(Math.sin(T * 11)) * 0.06 : Math.sin(T * 2) * 0.015;
     pl.body.rotation.x = me.moving ? 0.1 : 0;
+    if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
+    // Story companions keep a step behind you.
+    for (const o of built.mates) {
+      const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz);
+      o.moving = d > (o.moving ? 1.0 : 1.35);
+      if (d > 6) { o.x = me.x; o.z = me.z; }
+      else if (o.moving) { const st = Math.min(d - 0.9, SPEED * 1.08 * dt), p = moveCircle(grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
+      o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face;
+      o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
+      if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
+    }
+    for (const b of built.beacons) if (b.visible) { b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
+    if (built.city.anim) built.city.anim(T, dt);
     // Wild monsters idle and watch you; NPCs bob and turn to you when close.
     for (const o of built.encs) {
       if (!o.v.root.visible) continue;
@@ -1310,7 +1411,7 @@ export function initExplore(deps) {
       const c = entityCentre(o.n, true);
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
     }
-    built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;
+    if (built.trader) built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;
     for (const { k } of built.caches) if (k.glow.visible) k.glow.material.opacity = 0.45 + 0.3 * Math.sin(T * 3);
     if (built.marker.visible) built.marker.scale.setScalar(1 + 0.15 * Math.sin(T * 8));
     // Snow follows the camera.
@@ -1323,14 +1424,14 @@ export function initExplore(deps) {
       near = nearestInteractable(zone, me, done);
       for (const id of [...aggroBlock]) { const e = zone.encounters.find((x) => x.id === id); if (!e || Math.hypot(me.x - e.x, me.z - e.z) > RANGE.aggro + 0.4) aggroBlock.delete(id); }
       const ag = aggroEncounter(zone, me, done);
-      if (ag && !aggroBlock.has(ag.id)) engage(ag);
+      if (ag && !mission && !aggroBlock.has(ag.id)) engage(ag);
     }
     if (scene) near = null;
     paintAct();
     placeCamera(false, dt);
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
-    if (art.ink) { const c = cam(); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); }
+    if (art.ink) { const c = cam(); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
     renderer.render(built.scene, cam());
   }
   function arrive() {
@@ -1347,43 +1448,44 @@ export function initExplore(deps) {
     ensureBuilt();
     // v2.33: encounters that gained a recruit later (Cleo's devotees in Khemet) pay it out if already beaten.
     const late = [];
-    for (const z of Object.values(ZONES)) for (const e of z.encounters) if (e.recruit && save.cleared(e.id) && profile.recruit(e.recruit)) late.push(CONFIG.monsters[e.recruit].name);
+    for (const z of Object.values(ZONES)) for (const e of z.encounters) if (e.recruit && worldSave.cleared(e.id) && profile.recruit(e.recruit)) late.push(CONFIG.monsters[e.recruit].name);
     if (late.length) setTimeout(() => toast('⚙ <b>' + late.join(', ') + '</b> joined your roster for battles you already won · add them in Edit Team', 3200), 400);
     const p = save.pos(zone.id);
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
     aggroBlock = new Set(zone.encounters.filter((e) => Math.hypot(me.x - e.x, me.z - e.z) <= RANGE.aggro + 0.4).map((e) => e.id));
     path = null; pending = null; built.marker.visible = false; near = null;
-    $('xZoneName').textContent = zone.name.toUpperCase(); $('xShopName').textContent = zone.trader.name.toUpperCase();
+    $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
     renderer.setClearColor(look.clear, 1);
     camYaw = me.face; lookPitch = 0;
     syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true);
   }
   function enter() {
-    if (save.where !== zone.id) useZone(save.where);
+    if (!mission && save.where !== zone.id) useZone(save.where);
     busy = false;
     active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
     prevClear = renderer.getClearAlpha();
     pov = deps.getCam ? deps.getCam() === 'pov' : pov;
     prepare(); paintSquad();
     if (deps.onActive) deps.onActive(true);
-    storyBeats();
+    if (mission) { refreshMission(); missionBeat(); } else storyBeats();
   }
   const gridSolidAt = (x, z) => !WALKABLE.has(cellAt(grid, Math.floor(x), Math.floor(z)));
-  function leave() {
-    if (scene) endScene();
+  function leave(keep = false) {
+    if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
     renderer.setClearColor(0x000000, prevClear);
     if (deps.onActive) deps.onActive(false);
   }
-  function exitHub() { save.setPos(zone.id, me.x, me.z, me.face); leave(); deps.onExit(); }
+  function exitHub() { save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); deps.onExit(); }
 
   return {
     get active() { return active; },
-    enter, frame, exit: exitHub, pad, paintSquad, toast,
+    enter, enterMission, get mission() { return mission; }, get goal() { return goal; }, endMission() { if (active) leave(); endMission(); }, frame, exit: exitHub, pad, paintSquad, toast,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
       if (!won) return { gold: 0, first: false, recruit: null };
+      if (mission) return { gold: 0, first: save.clear(enc.id), recruit: null };
       const first = save.clear(enc.id);
       const gold = first ? enc.gold : 0;
       if (gold) save.addGold(gold);
@@ -1391,10 +1493,10 @@ export function initExplore(deps) {
       const recruit = enc.recruit && profile.recruit(enc.recruit) ? enc.recruit : null;
       return { gold, first, recruit };
     },
-    save, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
+    get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
-    get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },
+    free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },
     screenOf(x, z, y = 0.3) { if (!built) return null; _v.set(X(x), y, Z(z)).project(cam()); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; },
     renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })
   };
