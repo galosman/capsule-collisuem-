@@ -35,7 +35,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
 .cmSrc{margin-top:10px;padding:10px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff1c;text-align:left;font-size:11.5px;line-height:1.4;color:#c6d5e9}
 .cmSrc .seg{display:flex;gap:6px;margin:6px 0}.cmSrc .seg button{flex:1;font-size:11px}.cmSrc .seg button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
-.cmAdv{display:flex;gap:8px;margin-top:6px}.cmAdv>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
+.cmAdv{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:6px}.cmAdv>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
 .cmAdv>div.on{border-color:#ffd75a;box-shadow:0 0 0 2px #ffd75a55}.cmAdv img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid #ffffff33}
 .cmAdv b{color:#eef4ff;letter-spacing:.06em}.cmAdv small{color:#9fb4d0;font-size:10.5px}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
@@ -144,9 +144,10 @@ export function initCommanderUI(ctx) {
     }
     if (u.kind === 'area') {   // compact: size + effect buttons, then tap the board
       const A = pickArea, els = ['Fire', 'Water', 'Wood', 'Light', 'Dark', 'Neutral'];
+      if (A.size > (s.maxSize || 3)) A.size = s.maxSize || 3;   // v2.56 field Cleo: up to 2x2
       const caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size) : null;
       panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4>' +
-        '<div class="rwRow">' + [1, 2, 3].map((n) => '<button data-size="' + n + '" class="' + (A.size === n ? 'on' : '') + '">' + n + '×' + n + '</button>').join('') + '</div>' +
+        '<div class="rwRow">' + [1, 2, 3].filter((n) => n <= (s.maxSize || 3)).map((n) => '<button data-size="' + n + '" class="' + (A.size === n ? 'on' : '') + '">' + n + '×' + n + '</button>').join('') + '</div>' +
         '<div class="rwRow">' + els.map((e) => '<button data-el="' + e + '" class="rwEl ' + e + (A.effect === 'element' && A.el === e ? ' on' : '') + '">' + (e === 'Neutral' ? '⚙' : e.toUpperCase()) + '</button>').join('') +
         '<button data-wings="1" class="' + (A.effect === 'wings' ? 'on' : '') + '">WINGS</button></div>' +
         '<div class="pick">' + (caught ? 'Caught: <b>' + caught.foes + '</b> enem' + (caught.foes === 1 ? 'y' : 'ies') + ', <b>' + caught.mine + '</b> of yours (+' + Math.round(CMD.rewriteAtk * 100) + '% ATK). Tap to move it.' : 'Tap the board to place the square.') + '</div>' +
@@ -236,10 +237,11 @@ export function initCommanderUI(ctx) {
     const cid = profile.commander;
     if (canField(cid)) {
       const fa = ctx.field(), u = FIELD_UNITS[FIELD[cid].type], nm = COMMANDERS[cid].name;
+      const P = FIELD[cid].she ? { He: 'She', he: 'she', him: 'her', His: 'Her', his: 'her' } : { He: 'He', he: 'he', him: 'him', His: 'His', his: 'his' };
       html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '">THE FIELD</button></div>' +
-        (fa ? 'He takes 2 team slots and moves on the board (your first 3 slots fight beside him): ' + esc(u.hp + ' HP, Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while he stands. He can\'t attack; ' + esc(u.ability.name) + ' shields an ally within ' + u.ability.range + '. His ULT is weaker. If he falls you keep fighting, without his passive, AP or ULT.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in his place. Lose them and you lose.' +
+        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' can\'t attack. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + P.His + ' ULT is weaker. If ' + P.he + ' falls you keep fighting, without ' + P.his + ' passive, AP or ULT.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
           '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
-          : 'He stays home as your king piece. Switch to THE FIELD to bring him onto the board with one of his orphans as advisor.') + '</div>';
+          : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.') + '</div>';
     }
     $('cmBody').innerHTML = html + '<div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
     ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;

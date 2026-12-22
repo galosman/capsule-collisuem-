@@ -370,6 +370,8 @@ export const apMaxOf = (s, team) => ((s.apBy && s.apBy[team]) || CONFIG.starting
 // v2.41 the team's living field commander (null when its commander stays home or has fallen).
 export const fieldLeader = (s, team) => (s.field && s.field[team] ? s.units.find((u) => u.alive && u.team === team && u.cmd && !CONFIG.monsters[u.type].isSymbol) || null : null);
 // Advisor team-up boost of `kind` ('dmg' | 'guard') for unit u standing at pos: the fraction, or 0.
+// v2.56 a field commander's area ULT can be smaller (Cleo's Rewrite: 2x2 on the field).
+export const ultMaxSize = (s, team) => (s.field && s.field[team] && FIELD[s.field[team].cmd].ultMaxSize) || (s.cmd && s.cmd[team] && COMMANDERS[s.cmd[team]].ult.maxSize) || 3;
 export function teamUp(s, u, kind, pos = u) {
   const f = s.field && s.field[u.team]; if (!f || u.cmd || u.isProp || CONFIG.monsters[u.type].isSymbol || CONFIG.monsters[u.type].isProp) return 0;
   const b = ADVISORS[f.advisor].boost; if (b.kind !== kind) return 0;
@@ -707,7 +709,7 @@ export function performUlt(s, team, target = {}) {
     for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) { setStatus(u, 'ward', { hp: s.field && s.field[team] ? FIELD[s.field[team].cmd].wardHp : CMD.wardHp, turns: CMD.wardTurns }); ev.units.push(u.id); }
   } else if (ult.kind === 'area') {
     const t = target || {}, size = t.size | 0, eff = t.effect === 'wings' ? 'wings' : 'element';
-    if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z) || size < 1 || size > (ult.maxSize || 3)) return null;
+    if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z) || size < 1 || size > ultMaxSize(s, team)) return null;
     if (eff === 'element' && !CMD.rewriteEls.includes(t.el)) return null;
     ev.x = t.x; ev.z = t.z; ev.size = size; ev.effect = eff; ev.el = eff === 'element' ? t.el : null;
     ev.area = rewriteArea(t.x, t.z, size); ev.units = [];
@@ -719,7 +721,7 @@ export function performUlt(s, team, target = {}) {
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
-  if (ultCooldown(id)) s.ult[team].cd = ultCooldown(id); else s.ult[team].used = true;
+  if (ultCooldown(id)) s.ult[team].cd = ultCooldown(id) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0); else s.ult[team].used = true;   // v2.56 field: slower Life-Break
   s.ult[team].meter = 0;
   syncDeaths(s);
   return ev;
@@ -1083,7 +1085,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const aEl = matchEl(attacker), dEl = matchEl(defender);
   const pierce = (CONFIG.elements[aEl].pierce || []).includes(dEl) ? ELEMENT_PIERCE : 1;  // Wood vs Water
   const msk = !o.counter && !o.ability && !!(attacker.status && attacker.status.masterstroke);   // v2.39 Masterstroke
-  const defCut = msk ? 0 : o.defPierce ? 1 - o.defPierce : 1;                             // Horus Strike
+  let defCut = msk ? 0 : o.defPierce ? 1 - o.defPierce : 1;                               // Horus Strike
+  if (state.field && !o.counter) defCut *= 1 - teamUp(state, attacker, 'pierce', aPos);        // v2.56 advisor: Falcon's Eye
   const sqd = squadDef(state, defender, dPos);                                              // v2.41 Cellar Squad
   let raw = Math.max(3, atk * attackMultiplier(attacker.type, aT) - (dc.def + sqd) * fort * defenseMultiplier(defender.type, dT) * pierce * defCut * 0.42);
   if (ac.lavaAttackBonus && aT === 'Lava') raw += ac.lavaAttackBonus; // Pyroclast: Magma Surge bonus
@@ -1125,7 +1128,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
     mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, led, close, line: line < 1, squad: sqd > 0,
-    critChance: ac.crit
+    critChance: ac.crit + (state.field && !o.counter ? teamUp(state, attacker, 'crit', aPos) : 0)
   };
 }
 
@@ -1136,7 +1139,7 @@ export function canAttack(state, attacker, defender) {
 
 function resolveHit(state, a, d, counter, rng, t = {}) {
   const p = previewDamage(state, a, d, { counter, aim: t.aim, parry: t.parry });
-  const crit = rng() < cfgOf(a).crit;
+  const crit = rng() < cfgOf(a).crit + (state.field ? teamUp(state, a, 'crit') : 0);   // v2.56 advisor: Whispered Weakness
   const damage = crit ? p.crit : p.normal;
   const shielded = consumeAegis(d);
   const rd = {}, taken = redirect(state, d, damage, a.team, rd);
@@ -1311,6 +1314,14 @@ export function endTurn(state) {
     if (ids.length) events.push({ type: 'passive', id: 'clearHead', team: next, ids });
   }
   if (lead === 'uplink' && state.turnNumber % CMD.kaelEvery === 0) { state.ap += CMD.kaelBonusAp; events.push({ type: 'passive', id: 'uplink', team: next, ap: CMD.kaelBonusAp }); }
+  if (state.field && state.field[next]) {   // v2.56 advisor: Field Rations (heal near the field commander)
+    const heals = [];
+    for (const u of livingUnits(state, next)) {
+      const h = Math.min(teamUp(state, u, 'heal'), u.maxHp - u.hp); if (h <= 0 || isProp(u)) continue;
+      u.hp += h; heals.push({ unitId: u.id, heal: h, hpAfter: u.hp });
+    }
+    if (heals.length) events.push({ type: 'passive', id: 'grace', team: next, heals, name: ADVISORS[state.field[next].advisor].boost.name });
+  }
   if (lead === 'grace') {
     const heals = [];
     for (const u of livingUnits(state, next)) {
@@ -1481,6 +1492,8 @@ export function abilityTargets(state, u) {
   } else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'formation') {
     if (formationAllies(state, u).length) out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.id === 'decree') {   // v2.56 field Cleo: an ally that can still fight
+    for (const a of allies) if (a !== u && !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0 && !a.hype && chebyshev(a, u) <= ab.range) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'jam') {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !jammed(f) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'waypoint') {
@@ -1670,6 +1683,8 @@ export function performAbility(state, u, x, z) {
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
   else if (ab.id === 'formation') {
     ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; return a.id; });
+  } else if (ab.id === 'decree') {
+    const a = unitById(state, t.unitId); a.hype = { by: u.team, turns: 1 }; ev.targetId = a.id;   // ends with this turn
   } else if (ab.id === 'jam') {
     const f = unitById(state, t.unitId);
     setStatus(f, 'jam', { by: u.team, turns: ab.turns }); ev.targetId = f.id;

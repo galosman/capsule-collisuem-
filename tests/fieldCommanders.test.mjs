@@ -70,3 +70,51 @@ test('advisor falls = match lost', async () => {
   assert.ok(applyAction(s, { type: 'attack', attackerId: foe.id, defenderId: sym.id }, () => 0.5));
   assert.equal(s.winner, 'enemy');
 });
+
+// v2.56 Cleo + Phattra on the field.
+const mkC = (cmd, adv) => createState({ commanders: { player: cmd, enemy: 'kael' }, field: { player: { advisor: adv } }, teams: { player: ['horusBlade', 'flameDragon', 'ironKnight', 'seaSerpent', 'forestGolem'] } });
+test('Cleo: 5 advisors, a devotee advisor is not fielded twice, Rewrite capped at 2x2', async () => {
+  const { ultMaxSize } = await import('../src/rules.js');
+  assert.deepEqual(advisorsFor('cleo').map((a) => a.id), ['phattra', 'horusBlade', 'compassScout', 'veiledSpy', 'trayServant']);
+  const s = mkC('cleo', 'horusBlade');
+  const types = mine(s).map((u) => u.type);
+  assert.equal(types.filter((t) => t === 'horusBlade').length, 0, 'Horus Blade is the advisor, not a unit');
+  assert.ok(types.includes('fieldCleo'));
+  assert.equal(mine(s).find((u) => cfgOf(u).isSymbol).adv, 'horusBlade');
+  assert.equal(ultMaxSize(s, 'player'), 2);
+  assert.equal(ultMaxSize(createState({ commanders: { player: 'cleo' } }), 'player'), 3);
+});
+test('Royal Decree hypes an ally for this turn only', async () => {
+  const { abilityTargets, performAbility } = await import('../src/rules.js');
+  const s = mkC('cleo', 'phattra'), c = s.units.find((u) => u.type === 'fieldCleo');
+  const t = abilityTargets(s, c)[0]; assert.ok(t);
+  const ally = s.units.find((u) => u.id === t.unitId);
+  const foe = s.units.find((u) => u.team === 'enemy' && !cfgOf(u).isSymbol);
+  const before = previewDamage(s, ally, foe).normal, mv = cfgOf(ally).move;
+  assert.ok(performAbility(s, c, t.x, t.z));
+  assert.ok(previewDamage(s, ally, foe).normal > before); assert.equal(cfgOf(ally).move, mv + 1);
+  endTurn(s); assert.ok(!ally.hype, 'gone when the turn ends');
+});
+test('advisor team-ups: pierce, crit, heal', async () => {
+  const { endTurn: et } = await import('../src/rules.js');
+  for (const [adv, kind] of [['horusBlade', 'pierce'], ['veiledSpy', 'crit'], ['trayServant', 'heal']]) {
+    const s = mkC('cleo', adv), c = s.units.find((u) => u.type === 'fieldCleo');
+    const ally = mine(s).find((u) => !cfgOf(u).isSymbol && u !== c), foe = s.units.find((u) => u.team === 'enemy' && u.type === 'ironKnight');
+    ally.x = 3; ally.z = 4; foe.x = 3; foe.z = 3; c.x = 4; c.z = 5;
+    assert.equal(teamUp(s, ally, kind), ADVISORS[adv].boost.pct, adv);
+    if (kind === 'pierce') { const n = previewDamage(s, ally, foe).normal; c.x = 7; c.z = 7; assert.ok(previewDamage(s, ally, foe).normal < n); }
+    if (kind === 'crit') assert.ok(previewDamage(s, ally, foe).critChance > cfgOf(ally).crit);
+    if (kind === 'heal') { ally.hp -= 20; const h = ally.hp; et(s); const ev = et(s); assert.equal(ally.hp, h + ADVISORS.trayServant.boost.pct); assert.ok(ev.some((e) => e.id === 'grace' && e.name === 'Field Rations')); }
+  }
+});
+test('Phattra on the field: Cleo advises, Life-Bind, Life-Break comes back a turn later', async () => {
+  const { abilityTargets, performUlt, ultTargets } = await import('../src/rules.js');
+  assert.deepEqual(advisorsFor('phattra').map((a) => a.id), ['cleo']);
+  const s = mkC('phattra', 'cleo'), p = s.units.find((u) => u.type === 'fieldPhattra');
+  assert.equal(p.cmd, 'phattra'); assert.equal(mine(s).find((u) => cfgOf(u).isSymbol).adv, 'cleo');
+  assert.equal(cfgOf(mine(s).find((u) => cfgOf(u).isSymbol)).name, 'Cleo');
+  assert.equal(attackTargets(s, p).length, 0);
+  const tg = ultTargets(s, 'player')[0]; assert.ok(performUlt(s, 'player', { unitId: tg.unitId }));
+  assert.equal(s.ult.player.cd, 5);
+  p.x = 3; p.z = 3; assert.ok(Array.isArray(abilityTargets(s, p)));
+});

@@ -11,7 +11,7 @@ import {
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
-  rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty,
+  rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader,
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
@@ -46,7 +46,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.58.0';
+const VERSION = '2.59.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -906,6 +906,7 @@ function abilityPreview(s) {
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= w.hp ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
+  if (ab.id === 'decree') return '<b>Royal Decree</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
   if (ab.kind === 'wall') return '<b>Glacier Wall</b>: ' + pick.lane.length + ' ice block' + (pick.lane.length > 1 ? 's' : '') + ' · ' + CONFIG.monsters.iceWall.hp + ' HP each · blocks moves + shots · melts after 2 enemy turns' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old wall shatters' : '');
@@ -1195,7 +1196,7 @@ async function playCmdEvent(ev) {
     if (ev.killed) await deathAnim(v, 0xff6a20);
   } else if (ev.type === 'passive' && ev.id === 'grace') {
     for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue; const p = uPos(u); fx.text('+' + h.heal, p, { color: '#7fe0a2' }); fx.ring(p, 0xfff0b0, { max: 1.1, life: 0.5 }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; }
-    if (ev.heals.length) { sfx.select(); const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ' heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
+    if (ev.heals.length) { sfx.select(); const L = leaderOf(ev.team); logLine((ev.name || L.name + '\'s ' + L.passive) + ' heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
   } else if (ev.type === 'passive' && ev.id === 'clearHead') {
     for (const id of ev.ids) { const u = U(id); if (!u) continue; const p = uPos(u); fx.ring(p, 0x6ec8ff, { max: 1.2, life: 0.5 }); fx.text('CLEAR HEAD', up(p, 1.1), { color: '#9fe0ff', size: 0.55, life: 1.1 }); }
     syncStatus(); const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ' clears ' + ev.ids.length + ' unit' + (ev.ids.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
@@ -1694,6 +1695,11 @@ async function playAbility(ev) {
     for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     await sleep(450);
     logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
+  } else if (ev.id === 'decree') {   // v2.56 field Cleo points the Life Staff
+    const t = U(ev.targetId), q = uPos(t);
+    await faceTo(v, p, q, 140); sfx.shoot(); await fx.projectile(up(p, 1.0), up(q, 0.9), 0xffb84a, 260);
+    sfx.heal(); fx.ring(q, 0xffb84a, { max: 1.8, life: 0.6 }); fx.text('DECREE', up(q, 1.1), { color: '#ffcf6b', size: 0.6, life: 1.1 }); syncStatus(); await sleep(220);
+    logLine('<b>' + nm(u) + '</b> issues a Royal Decree: ' + nm(t) + ' hits harder and moves further this turn.', side);
   } else if (ev.id === 'aegis') {
     const t = U(ev.targetId), q = uPos(t);
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
@@ -2755,7 +2761,7 @@ cu = initCommanderUI({
     if (!state.cmd || !state.cmd.player) return null;
     const id = state.cmd.player, m = ultMeter(state, 'player'), need = ultCharge(id);
     const me = symbolOf(state, 'player');
-    return { cmd: id, pen: id === 'kael' ? waveDamage(state, 'player') : 0, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), canAct: playerCanAct() };
+    return { cmd: id, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), canAct: playerCanAct() };
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
@@ -2911,7 +2917,7 @@ function newGame() {
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
-  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': Orphan Man leads from the field.' : 'commander.') + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   blog.turn(1, state.turn);
   refreshUI();

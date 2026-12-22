@@ -6,10 +6,10 @@
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  abilityOf, attackedOut, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -356,6 +356,14 @@ function abilityOptions(state, ctx, prof, u) {
       const f = unitById(state, t.unitId);
       out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult)) - (ab.id === 'hitRun' ? 1.2 : 1.6), action: act(t) });
     }
+  } else if (ab.id === 'decree') {   // v2.56 field Cleo: hype an ally that can swing this turn
+    if (state.ap - ab.cost >= CONFIG.attackCost) for (const t of targets) {
+      const a = unitById(state, t.unitId); if (attackedOut(state, a)) continue;
+      const ac = cfgOf(a), reach = state.ap - ab.cost >= CONFIG.attackCost + 1 ? ac.move + 1 + ac.range : ac.range;
+      let best = 0;
+      for (const f of ctx.foes) if (!isProp(f) && chebyshev(a, f) <= reach) best = Math.max(best, previewDamage(state, a, f).normal);
+      if (best > 0) out.push({ score: best * 0.25 * 0.6 + 2.2, action: act(t) });
+    }
   } else if (ab.id === 'jam') {
     for (const t of targets) {
       const f = unitById(state, t.unitId), fc = cfgOf(f);
@@ -530,7 +538,7 @@ function rewriteBest(state, team) {
   const base = adv();
   let best = null;
   const seen = new Set();
-  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) for (const size of [1, 2, 3]) {
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) for (const size of [1, 2, 3].filter((n) => n <= ultMaxSize(state, team))) {
     const caught = rewriteVictims(state, team, x, z, size);
     if (!caught.length) continue;
     const k = caught.map((u) => u.id).sort().join('|'); if (seen.has(k)) continue; seen.add(k);

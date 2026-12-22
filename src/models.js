@@ -72,6 +72,7 @@ function inkBase(root, type, team, cmd) {
 // v2.39: in the ink art style every unit (not props like barricades / ice walls) is a UnitBillboard (inkSprites.js).
 export function createModel(type, team, cmd = null, rival = null, adv = null) {
   // v2.41 an advisor holding the back line: the orphan's own piece when it has one, else a portrait standee.
+  if (type === 'symbol' && adv && advisorOf(adv) && advisorOf(adv).asCmd) return createModel(type, team, advisorOf(adv).asCmd, rival);   // a commander advising
   if (type === 'symbol' && adv && CONFIG.monsters[adv]) type = adv;
   else if (type === 'symbol' && adv && advisorOf(adv)) return createCommanderModel(null, team, null, adv);
   // v2.45: a unit is a 2D billboard only when it has hand-drawn art (assets/sprites/manifest.json); else its 3D piece

@@ -15,14 +15,32 @@ export const FIELD_UNITS = {
     model: 'symbol', squadCost: 2, fieldCmd: 'orphan', human: true, noAttack: true,
     role: 'Field Commander', trait: 'Takes 2 team slots. Can\'t attack (his curse). Remote Interception works from wherever he stands. +2 AP to your team each turn while he stands.',
     ability: { id: 'aegis', name: 'Shield Projection', kind: 'ally', cost: 2, range: 3, desc: 'Projects a barrier onto an ally within 3 tiles: the next hit on it does half damage (lasts until your next turn).' }
+  },
+  // v2.56 Cleo leads from the front with the Life Staff: she commands, her people strike.
+  fieldCleo: {
+    name: 'Cleo', element: 'Neutral', hp: 105, atk: 0, def: 20, move: 4, range: 0, crit: 0, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'cleo', human: true, noAttack: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. Commanders don\'t attack. Dual Contract works wherever she stands. +2 AP to your team each turn while she stands. Rewrite the Quota tops out at 2×2 on the field.',
+    ability: { id: 'decree', name: 'Royal Decree', kind: 'ally', cost: 2, range: 3, desc: 'Points the Life Staff at an ally within 3 tiles: it deals +25% damage and gets +1 move for the rest of this turn.' }
+  },
+  // v2.56 Phattra: the disruptor, binding enemies with what Cleo taught her.
+  fieldPhattra: {
+    name: 'Phattra', element: 'Neutral', hp: 95, atk: 0, def: 16, move: 4, range: 0, crit: 0, movement: 'stride',
+    model: 'symbol', squadCost: 2, fieldCmd: 'phattra', human: true, noAttack: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. Commanders don\'t attack. +2 AP to your team each turn while she stands. Life-Break takes a turn longer to come back on the field.',
+    ability: { id: 'jam', name: 'Life-Bind', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Binds an enemy within 3 tiles (no line of sight needed): no skills and 1 less move until the end of its next turn.' }
   }
 };
 
 export const FIELD = {
-  orphan: { type: 'fieldOrphan', advisors: ['kira', 'bram'], bonusAp: 2, wardHp: 25 }
+  orphan: { type: 'fieldOrphan', advisors: ['kira', 'bram'], bonusAp: 2, wardHp: 25 },
+  cleo: { type: 'fieldCleo', advisors: ['phattra', 'horusBlade', 'compassScout', 'veiledSpy', 'trayServant'], bonusAp: 2, ultMaxSize: 2, she: true },
+  phattra: { type: 'fieldPhattra', advisors: ['cleo'], bonusAp: 2, ultCdPlus: 1, she: true }   // a second advisor comes with Justin's next character
 };
 
-// Team-up boosts apply to your monsters within `reach` tiles of the living field commander.
+// Team-up boosts apply to your monsters within `reach` tiles of the living field commander. Kinds: dmg (+pct damage),
+// guard (-pct damage taken), pierce (ignore pct of DEF), crit (+pct crit chance), heal (pct = HP healed at your turn start).
+// `asCmd`: the advisor is a commander and stands in their own commander piece.
 export const ADVISORS = {
   kira: {
     id: 'kira', cmd: 'orphan', name: 'Kira', title: 'Squad Leader', img: 'assets/portraits/kira.jpg', hpMult: 0.9,
@@ -35,6 +53,44 @@ export const ADVISORS = {
     boost: { kind: 'guard', pct: 0.12, reach: 2, name: 'Shield Wall' },
     desc: 'Shield Wall: your monsters within 2 tiles of Orphan Man take 12% less damage.',
     bio: 'Sixteen and built like a wall. He lifts rubble off the others and stands in front so they never have to.'
+  },
+  // v2.56 Cleo's advisors: her protégé, or one of her West Side devotees (they keep their own pieces).
+  phattra: {
+    id: 'phattra', cmd: 'cleo', asCmd: 'phattra', name: 'Phattra', title: 'Cleo\'s Protégé', img: 'assets/avatars/phattra.webp', hpMult: 0.9,
+    boost: { kind: 'dmg', pct: 0.15, reach: 2, name: 'Protégé\'s Edge' },
+    desc: 'Protégé\'s Edge: your monsters within 2 tiles of Cleo deal +15% damage.',
+    bio: 'The nameless refugee Cleo named and dressed in the Life Staff\'s colours. She holds the back line the way Cleo taught her: patient, and watching for the opening.'
+  },
+  horusBlade: {
+    id: 'horusBlade', cmd: 'cleo', name: 'Horus Blade', title: 'West Side Devotee', img: 'assets/portraits/horusBlade.jpg', hpMult: 0.9,
+    boost: { kind: 'pierce', pct: 0.3, reach: 2, name: 'Falcon\'s Eye' },
+    desc: 'Falcon\'s Eye: attacks from your monsters within 2 tiles of Cleo ignore 30% of the target\'s DEF.',
+    bio: 'Cleo\'s blade on the West Side. From the back line he reads the armour on every foe and calls out where it is thin.'
+  },
+  compassScout: {
+    id: 'compassScout', cmd: 'cleo', name: 'Compass Scout', title: 'West Side Devotee', img: 'assets/portraits/compassScout.jpg', hpMult: 0.9,
+    boost: { kind: 'guard', pct: 0.15, reach: 2, name: 'Safe Route' },
+    desc: 'Safe Route: your monsters within 2 tiles of Cleo take 15% less damage.',
+    bio: 'She knows every alley of the West Side and steers Cleo\'s people around the worst of every fight.'
+  },
+  veiledSpy: {
+    id: 'veiledSpy', cmd: 'cleo', name: 'Veiled Spy', title: 'West Side Devotee', img: 'assets/portraits/veiledSpy.jpg', hpMult: 0.9,
+    boost: { kind: 'crit', pct: 0.12, reach: 2, name: 'Whispered Weakness' },
+    desc: 'Whispered Weakness: your monsters within 2 tiles of Cleo get +12% critical chance.',
+    bio: 'One of Cleo\'s spies. She has watched every enemy long before the fight and whispers where to strike.'
+  },
+  trayServant: {
+    id: 'trayServant', cmd: 'cleo', name: 'Tray Servant', title: 'West Side Devotee', img: 'assets/portraits/trayServant.jpg', hpMult: 0.9,
+    boost: { kind: 'heal', pct: 8, reach: 2, name: 'Field Rations' },
+    desc: 'Field Rations: at the start of your turn, your monsters within 2 tiles of Cleo heal 8 HP.',
+    bio: 'Serves the queen\'s table and keeps a dagger under the tray. From the back line she keeps Cleo\'s people fed and standing.'
+  },
+  // v2.56 Phattra's advisor: Cleo herself. (Her second advisor waits for Justin's script.)
+  cleo: {
+    id: 'cleo', cmd: 'phattra', asCmd: 'cleo', name: 'Cleo', title: 'Ambitious Queen', img: 'assets/avatars/cleo.webp', hpMult: 0.9,
+    boost: { kind: 'dmg', pct: 0.15, reach: 2, name: 'Queen\'s Favour' },
+    desc: 'Queen\'s Favour: your monsters within 2 tiles of Phattra deal +15% damage.',
+    bio: 'The queen who named her. Cleo stays at the back for once and lets her protégé lead, and anyone near Phattra fights to impress them both.'
   }
 };
 

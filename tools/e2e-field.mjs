@@ -15,7 +15,8 @@ const shot = (n) => page.screenshot({ path: `${SCRATCH}/field-${tag}-${n}.png` }
 
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
-ok(!(await page.isVisible('#cmField')), 'no field switch for a commander without advisors');
+await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(300);
+ok(!(await page.isVisible('#cmField')), 'no field switch for a commander without advisors (Kael)');
 await page.tap('.cmCard[data-id=orphan]'); await page.waitForTimeout(300);
 ok(await page.isVisible('#cmField'), 'Orphan Man shows the FIGHTS FROM switch');
 await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
@@ -59,6 +60,45 @@ const ac = await page.textContent('#pfBody');
 ok(ac.includes('BRAM') && ac.includes('Shield Wall') && ac.includes('match is lost'), 'advisor card: name, team-up, champion rule' + (ac.includes('Shield Wall') ? '' : ': ' + ac.slice(0, 200)));
 await shot('advisor-card');
 await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
+// v2.56 Cleo on the field with a devotee advisor, then Phattra with Cleo.
+await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.waitForTimeout(800);
+await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+await page.tap('#btnCommander'); await page.waitForTimeout(400);
+await page.tap('.cmCard[data-id=cleo]'); await page.waitForTimeout(300);
+await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
+ok((await page.$$('#cmField .cmAdv>div')).length === 5, 'Cleo: five advisors (Phattra + 4 devotees)');
+ok((await page.textContent('#cmField')).includes('Royal Decree') && (await page.textContent('#cmField')).startsWith('CLEO FIGHTS FROM'), 'Cleo field text: her ability, her name');
+await page.tap('#cmField .cmAdv>div[data-adv=veiledSpy]'); await page.waitForTimeout(300);
+await page.locator('#cmField').scrollIntoViewIfNeeded(); await shot('cleo-chooser');
+await page.tap('#cmDone'); await page.waitForTimeout(300);
+await page.tap('#btnStart'); await page.waitForTimeout(2800);
+const cs = await ev(() => { const s = window.__capsule.state; return { f: s.field && s.field.player, mine: s.units.filter((u) => u.team === 'player').map((u) => [u.type, u.cmd || '', u.adv || '']) }; });
+ok(cs.f && cs.f.cmd === 'cleo' && cs.f.advisor === 'veiledSpy', 'Cleo on the field with the Veiled Spy');
+ok(cs.mine.some(([t, c]) => t === 'fieldCleo' && c === 'cleo') && cs.mine.some(([t, , a]) => t === 'symbol' && a === 'veiledSpy'), 'board: Cleo piece + Veiled Spy on the back line (' + cs.mine.map((m) => m[0]).join(',') + ')');
+await ev(() => window.__capsule.select('player-fieldCleo')); await page.waitForTimeout(300);
+ok(await page.isVisible('#btnAbility'), 'gold ability button for Royal Decree');
+await page.tap('#btnAbility'); await page.waitForTimeout(400);
+const dg = await ev(() => window.__capsule.overlayModes().filter(([, k]) => k === 'ability').map(([k]) => k));
+ok(dg.length >= 1, 'Decree targets glow (' + dg.length + ')');
+if (dg.length) {
+  const [x, z] = dg[0].split(',').map(Number);
+  await ev(([x, z]) => window.__capsule.aimTap(x, z), [x, z]); await page.waitForTimeout(250);
+  ok((await ev(() => document.getElementById('preview').innerText)).includes('Royal Decree'), 'preview explains the Decree');
+  await page.tap('#btnAbility'); await page.waitForTimeout(1800);
+  ok(await ev(() => window.__capsule.state.units.some((u) => u.team === 'player' && u.hype)), 'Royal Decree hypes an ally');
+}
+await shot('cleo-board');
+await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.waitForTimeout(800);
+await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+await page.tap('#btnCommander'); await page.waitForTimeout(400);
+await page.tap('.cmCard[data-id=phattra]'); await page.waitForTimeout(300);
+await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
+ok((await page.$$('#cmField .cmAdv>div')).length === 1 && await page.isVisible('#cmField .cmAdv>div[data-adv=cleo].on'), 'Phattra: Cleo is her advisor, picked by default');
+await page.tap('#cmDone'); await page.waitForTimeout(300);
+await page.tap('#btnStart'); await page.waitForTimeout(2800);
+ok(await ev(() => { const s = window.__capsule.state, v = window.__capsule.views.get('player-symbol'); return s.field.player.cmd === 'phattra' && s.field.player.advisor === 'cleo' && !!v; }), 'Phattra on the field, Cleo on the back line');
+ok(await ev(() => !!window.__capsule.views.get('player-fieldPhattra')), 'Phattra piece on the board');
+await shot('phattra-board');
 const errs = logs.filter((l) => !/^\[(warning|log|info|debug)\]/.test(l) && !/404|Failed to load resource/.test(l));
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await browser.close();
