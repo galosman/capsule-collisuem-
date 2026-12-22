@@ -73,7 +73,7 @@ function inkBase(root, type, team, cmd) {
 // v2.62 recolours (skins.js): main.js says which of YOUR units wear theirs; the enemy never does.
 let skinWorn = () => false;
 export const initSkins = (worn) => { skinWorn = worn; };
-export const wornSkin = (id, team) => (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : team === 'player' && skinWorn(id) ? skinOf(id) : null);
+export const wornSkin = (id, team) => (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : skinOf('npc:' + id) || (team === 'player' && skinWorn(id) ? skinOf(id) : null));
 // A 3D piece (no sprite): its body materials are swapped for repainted private copies.
 export function paintModel(root, skin) {
   if (!skin) return root;

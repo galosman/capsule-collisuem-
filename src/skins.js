@@ -18,6 +18,11 @@ export const SKINS = {
   veiledSpy: { name: 'Emerald Veil', rules: [{ from: { s: [0, 0.5], v: [0, 0.5] }, to: { h: 158, s: 0.45, vk: 1.12, va: 0.02 } }] },
   // v2.64 not a reward: how the penalty's shades look (storyUnits.js `skin`).
   crimsonShade: { name: 'The Penalty', rules: [{ from: { s: [0, 1], v: [0, 1] }, to: { h: 354, s: 0.85, vk: 1.5, va: 0.06 } }] },
+  // v2.67 story extras that share one drawing (id = 'npc:' + the art id): only the coat changes.
+  'npc:kidPip': { name: 'Rust', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 18, s: 0.55, vk: 1.25, va: 0.03 } }] },
+  'npc:kidWren': { name: 'Moss', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 110, s: 0.38, vk: 1.15, va: 0.02 } }] },
+  'npc:kidMoss': { name: 'Plum', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 315, s: 0.4, vk: 1.15, va: 0.02 } }] },
+  'npc:kidFinch': { name: 'Ochre', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 44, s: 0.6, vk: 1.3, va: 0.03 } }] },
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;

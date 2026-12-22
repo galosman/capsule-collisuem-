@@ -6,7 +6,7 @@
 //
 // Aethel's glyphs: '.' wet cobbles  'P' pier timber  'S' stone island  '=' bridge (walkable)   '#' brick warehouse  '~' harbor
 //   'F' iron railing  'A' market stall  'L' gaslamp  'x' crate  'b' barrel  'k' clerk's desk  'm' mooring post  'B' the wheel bell  'j' pump house (solid)
-// The Cellar: '.' flagstones  '#' stone wall  'F' cage bars  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
+// The Cellar: '.' flagstones  '#' stone wall  'd' locked door 'O' open door (solid)  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
 export const CAMPAIGN_ZONES = {
   aethel: {
     id: 'aethel', name: 'Aethel Harbor', short: 'AETHEL', theme: 'aethel', w: 34, h: 26, spawn: { x: 7.5, z: 22.6, face: Math.PI },
@@ -42,26 +42,34 @@ export const CAMPAIGN_ZONES = {
     ],
     dusk: 'seen:kael-bell', crimson: 'seen:kael-wheel', scenes: {}
   },
-  cellar: {
-    id: 'cellar', name: 'The Cellar', short: 'THE CELLAR', theme: 'cellar', w: 20, h: 16, spawn: { x: 4.5, z: 12.5, face: Math.PI },
-    rects: [[0, 0, 19, 0, '#'], [0, 0, 0, 15, '#'], [0, 15, 19, 15, 'W'], [19, 0, 19, 15, 'W'], [13, 1, 13, 5, 'F'], [13, 5, 18, 5, 'F'], [8, 1, 10, 2, 'S']],
-    cells: [[2, 2, 'e'], [2, 4, 'e'], [2, 6, 'e'], [17, 8, 'k'], [16, 8, 'k'], [4, 14, 'x'], [17, 13, 'x'],
-      [1, 9, 'b'], [1, 10, 'b'], [2, 10, 'b'], [12, 13, 'b'], [13, 13, 'b'], [17, 14, 'b'], [6, 1, 'L'], [12, 7, 'L'], [18, 10, 'L']],
-    encounters: [{ id: 'breakout', type: 'enforcerRecruit', x: 9.5, z: 3.6, name: 'Arbiter Patrol', human: true, team: [], gold: 0, blurb: 'Get Orphan Man up the stairs.', when: 'seen:cell-free' }],
-    caches: [], trader: null, exits: [], signs: [], labels: [],
-    spots: [
-      { id: 'lockbox', x: 16.5, z: 9.3, r: 1.6, act: '🔒 OPEN', sub: 'IRON LOCKBOX', until: 'code:lockbox' },
-      { id: 'cage', x: 13, z: 6.2, r: 1.7, act: '🗝 UNLOCK', sub: 'THE CAGE', when: 'code:lockbox', until: 'seen:cell-free' }
-    ],
-    doors: [{ when: 'seen:cell-free', cells: [[14, 5, '.'], [15, 5, '.']] }],
+  cellar: {   // half its first size (Justin): one locked room, one door, two Enforcers in front of it
+    id: 'cellar', name: 'The Cellar', short: 'THE CELLAR', theme: 'cellar', w: 12, h: 12, spawn: { x: 6.5, z: 8, face: Math.PI },
+    rects: [[0, 0, 11, 0, '#'], [0, 0, 0, 11, '#'], [0, 11, 11, 11, 'W'], [11, 0, 11, 11, 'W'], [5, 1, 7, 2, 'S'], [6, 0, 6, 0, 'd']],
+    cells: [[1, 3, 'e'], [1, 5, 'e'], [1, 7, 'e'], [9, 1, 'b'], [10, 1, 'b'], [10, 2, 'b'], [10, 9, 'x'], [10, 10, 'b'], [3, 1, 'L'], [10, 6, 'L'], [1, 10, 'L']],
+    encounters: [{ id: 'breakout', type: 'keyWarden', x: 6.5, z: 3.5, name: 'Enforcers at the Door', human: true, team: [], gold: 0, blurb: 'One of them has the key.', when: 'seen:cell-choice' }],
+    caches: [], trader: null, exits: [], signs: [], labels: [], spots: [],
+    doors: [{ when: 'won:breakout', cells: [[6, 0, 'O']] }],
     npcs: [
-      { id: 'kira', art: 'kira', scale: 0.78, x: 7, z: 10, lines: ['Keep your voice down. They listen at the stairs.', 'He won\'t tell us his name. Says it\'s safer.'] },
-      { id: 'talia', art: 'talia', scale: 0.72, x: 4, z: 6, lines: ['I\'ve timed the guards. Nine steps down, one breath, nine steps up.'] },
-      { id: 'bram', art: 'bram', scale: 0.8, x: 4, z: 9, lines: ['I count barrels when I can\'t sleep.'] },
-      { id: 'ezra', art: 'ezra', scale: 0.74, x: 11, z: 9, lines: ['Candles are the only way to tell the days apart.'] },
-      { id: 'jude', art: 'jude', scale: 0.7, x: 15, z: 10, lines: ['The box takes three numbers. I heard it click three times.'] },
-      { id: 'orphanMan', art: 'cmd:orphan', x: 16, z: 3, lines: ['Don\'t waste the key on me. Take the kids.'], until: 'seen:cell-free' },
-      { id: 'orphanFree', art: 'cmd:orphan', x: 12, z: 6, lines: ['Stay behind me. All of you.'], when: 'seen:cell-free' }
+      { id: 'guard1', art: 'enforcerRecruit', x: 4, z: 3, lines: ['Back against the wall.', 'You\'ll be told when you need to know.'], until: 'seen:cell-choice' },
+      { id: 'guard2', art: 'enforcerRecruit', x: 8, z: 3, lines: ['Nobody comes near this door.'], until: 'won:breakout' },
+      { id: 'kira', art: 'kira', scale: 0.76, x: 5, z: 6, lines: ['I\'m not scared. I\'m just cold.', 'Why does everyone keep looking at me?'], until: 'won:breakout' },
+      { id: 'bram', art: 'bram', scale: 0.78, x: 3, z: 4, lines: ['It\'s only a door. Doors open.'], until: 'won:breakout' },
+      { id: 'talia', art: 'talia', scale: 0.7, x: 9, z: 9, lines: ['Eleven steps from here to the door. I counted.'], until: 'won:breakout' },
+      { id: 'ezra', art: 'ezra', scale: 0.72, x: 8, z: 6, lines: ['Left side of his belt. There. See it?'], until: 'won:breakout' },
+      { id: 'jude', art: 'jude', scale: 0.68, x: 6, z: 9, lines: ['If I had one more spoon...'], until: 'won:breakout' },
+      { id: 'orphanMan', art: 'cmd:orphan', x: 9, z: 5, lines: ['Find another corner.'], until: 'won:breakout' },
+      // the four who don't make it out
+      { id: 'pip', art: 'kidPip', scale: 0.56, coat: 0x8a5a3a, x: 4, z: 7, lines: ['Her sleeve is warm.', 'Is it morning yet?'] },
+      { id: 'wren', art: 'kidWren', scale: 0.64, coat: 0x4a6a48, x: 3, z: 6, lines: ['My dad\'s coming to get me. He is.'] },
+      { id: 'moss', art: 'kidMoss', scale: 0.68, coat: 0x6a4668, x: 3, z: 9, lines: ['Shh. If we\'re quiet they forget about us.'] },
+      { id: 'finch', art: 'kidFinch', scale: 0.6, coat: 0x8a7a3a, x: 4, z: 9, lines: ['I had a dog. I hope somebody\'s feeding him.'] },
+      // on the stairs once the door is open
+      { id: 'out-man', art: 'cmd:orphan', x: 7, z: 3, lines: ['Go!'], when: 'won:breakout' },
+      { id: 'out-kira', art: 'kira', scale: 0.76, x: 5, z: 3, lines: ['Pip, hold on to me!'], when: 'won:breakout' },
+      { id: 'out-bram', art: 'bram', scale: 0.78, x: 4, z: 4, lines: ['I\'ve got the door!'], when: 'won:breakout' },
+      { id: 'out-talia', art: 'talia', scale: 0.7, x: 6, z: 2, lines: ['Come on!'], when: 'won:breakout' },
+      { id: 'out-ezra', art: 'ezra', scale: 0.72, x: 8, z: 5, lines: ['It\'s clear.'], when: 'won:breakout' },
+      { id: 'out-jude', art: 'jude', scale: 0.68, x: 5, z: 2, lines: ['Go, go, go!'], when: 'won:breakout' }
     ],
     scenes: {}
   }

@@ -87,13 +87,12 @@ if (PART !== 'kael') {
   await begin('orphan', true);
   ok(await scene('cell-arrive'), 'cellar opens'); await wait(700); await skip(); await wait(500); await shot('cellar-hub');
   await useGoal(); ok(await scene('cell-kira'), 'Kira talks'); await skip();
-  for (const k of ['bram', 'ezra', 'jude']) { await useGoal(); ok(await until(() => window.__capsule.explore().scene), 'kid talks: ' + k); await skip(); }
-  await useGoal(); ok(await until(() => !!document.querySelector('.cgL')), 'lockbox opens'); await shot('lock');
-  await ev(() => { const code = [6, 3, 5]; document.querySelectorAll('.cgL [data-d="1"]').forEach((b, i) => { for (let k = 0; k < code[i]; k++) b.click(); }); document.getElementById('cgGo').click(); }); await wait(500);
-  await useGoal(); ok(await scene('cell-free'), 'cage opens'); await skip();
-  await fight('breakout'); ok(!(await ev(() => document.getElementById('hint').classList.contains('coach'))), 'no tips after YES, played before');
-  await win(); ok(await scene('cell-end'), 'ending scene'); await skip();
-  ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await click('#cgGo'); await wait(500);
+  for (const k of ['bram', 'talia', 'ezra', 'jude']) { await useGoal(); ok(await until(() => window.__capsule.explore().scene), 'stranger talks: ' + k); await skip(); }
+  await useGoal(); ok(await scene('cell-choice'), 'Orphan Man chooses'); await wait(700); await shot('choice'); await skip(); await wait(400); await shot('cellar-door');
+  await fight('breakout'); ok(!(await ev(() => document.getElementById('hint').classList.contains('coach'))), 'no tips after YES, played before'); ok((await page.textContent('#goalChip')) === 'GET THE KEY', 'goal chip');
+  await ev(() => window.__capsule.endTurn()); ok(await until(() => window.__capsule.state.turn === 'player' && !window.__capsule.busy, null, 90000), 'enemy turn'); await wait(1200); await shot('breakout-r2');
+  await win(); ok(await scene('cell-end'), 'ending scene'); await wait(900); await shot('cellar-end'); await skip();
+  ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('orphan-done'); await click('#cgGo'); await wait(500);
 }
 const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404/.test(l)); ok(!bad.length, 'no page errors ' + bad.slice(0, 5).join(' | '));
 await browser.close();

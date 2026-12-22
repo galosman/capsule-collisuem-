@@ -303,9 +303,10 @@ export const exitOpen = (x, done) => !!x.to && isOpen(x, done);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // The closest thing the player can interact with, or null. done: { cache(id), cleared(id) } from the save.
-export function nearestInteractable(zone, pos, done) {
-  let best = null;
-  const consider = (kind, e, c, r) => { const d = dist(pos, c); if (d <= r && (!best || d < best.d)) best = { kind, e, d }; };
+// `goals` (story missions): the current objective wins over whoever happens to stand a little closer in a crowded room.
+export function nearestInteractable(zone, pos, done, goals = []) {
+  let best = null; const wanted = (c) => goals.some((g) => Math.abs(g.x - c.x) < 0.1 && Math.abs(g.z - c.z) < 0.1);
+  const consider = (kind, e, c, r) => { const real = dist(pos, c), d = wanted(c) ? real - 0.8 : real; if (real <= r && (!best || d < best.d)) best = { kind, e, d }; };
   for (const e of zone.encounters) if (!done.cleared(e.id)) consider('encounter', e, centre(e), RANGE.encounter);
   for (const c of zone.caches) if (!done.cache(c.id)) consider('cache', c, centre(c, true), RANGE.cache);
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);

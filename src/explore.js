@@ -977,8 +977,11 @@ export function initExplore(deps) {
   }
   function paintRadar() {
     const cv = hud.querySelector('#xRadar canvas'), g = cv.getContext('2d');
-    g.clearRect(0, 0, cv.width, cv.height); g.drawImage(radarBase, 0, 0);
-    const dot = (x, z, color, r = 2.2) => { g.fillStyle = color; g.beginPath(); g.arc(x * 3, z * 3, r, 0, 7); g.fill(); };
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    const fit = Math.min(cv.width / radarBase.width, cv.height / radarBase.height), k = fit > 1.5 ? fit * 0.85 : 1;   // a small room fills the dial
+    if (k !== 1) { g.imageSmoothingEnabled = false; g.setTransform(k, 0, 0, k, (cv.width - radarBase.width * k) / 2, (cv.height - radarBase.height * k) / 2); }
+    g.drawImage(radarBase, 0, 0);
+    const dot = (x, z, color, r = 2.2) => { g.fillStyle = color; g.beginPath(); g.arc(x * 3, z * 3, r / k, 0, 7); g.fill(); };
     for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
     if (zone.trader) dot(zone.trader.x, zone.trader.z, '#ffd36b');
@@ -1021,6 +1024,7 @@ export function initExplore(deps) {
     for (const el of bubbles.values()) el.dataset.seen = '';
     for (const o of built.npcs) {
       const c = entityCentre(o.n, true);
+      if (mission && !(near && near.e === o.n)) continue;   // crowded story rooms: only the person you are next to speaks
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, o.n.lines[o.line % o.n.lines.length], X(c.x), 1.75, Z(c.z));
     }
     if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
@@ -1459,7 +1463,7 @@ export function initExplore(deps) {
     sp.needsUpdate = true; built.snow.position.set(camTarget.x, 0, camTarget.z);
     // Interactions.
     if (!busy && !scene) {
-      near = nearestInteractable(zone, me, done);
+      near = nearestInteractable(zone, me, done, mission && goal ? goal.at : []);
       for (const id of [...aggroBlock]) { const e = zone.encounters.find((x) => x.id === id); if (!e || Math.hypot(me.x - e.x, me.z - e.z) > RANGE.aggro + 0.4) aggroBlock.delete(id); }
       const ag = aggroEncounter(zone, me, done);
       if (ag && !mission && !aggroBlock.has(ag.id)) engage(ag);
@@ -1475,7 +1479,7 @@ export function initExplore(deps) {
   function arrive() {
     if (!pending) return;
     const p = pending; pending = null;
-    const n = nearestInteractable(zone, me, done);
+    const n = nearestInteractable(zone, me, done, mission && goal ? goal.at : []);
     if (n && n.e === p.e && p.kind !== 'encounter') interact(n);
   }
 

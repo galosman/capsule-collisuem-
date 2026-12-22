@@ -32,6 +32,37 @@ export const STORY_UNITS = {
     role: 'Healer', trait: 'Human (Neutral). Feeds half the harbor and patches up the rest.',
     ability: { id: 'offering', name: 'Patch Up', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
+  // The Cellar: the kids before anybody trained them (their grown squad versions are humansData.js ORPHANS). One slot
+  // each, weak hits, small tricks: Orphan Man is the one who takes the damage.
+  youngKira: {
+    name: 'Kira', element: 'Neutral', human: true, hp: 92, atk: 19, def: 13, move: 3, range: 1, crit: 0.06, model: 'kira', modelAs: 'kira', unitClass: 'melee',
+    role: 'Scared, still here', trait: 'Human (Neutral). Nobody\'s leader. She just notices who is hurt first.',
+    ability: { id: 'offering', name: 'Look at Me', kind: 'ally', cost: 1, range: 1, heal: 16, desc: 'Calms an adjacent ally: heals 16 HP and clears stun, freeze, burn, Mark and Spotted.' }
+  },
+  youngBram: {
+    name: 'Bram', element: 'Neutral', human: true, hp: 122, atk: 20, def: 20, move: 2, range: 1, crit: 0.04, model: 'bram', modelAs: 'bram', unitClass: 'defender',
+    role: 'Big for his age', trait: 'Human (Neutral). Stronger than he likes to be. Slow.',
+    ability: { id: 'holdLine', name: 'Stand Here', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
+  },
+  youngTalia: {
+    name: 'Talia', element: 'Neutral', human: true, hp: 74, atk: 21, def: 9, move: 4, range: 1, crit: 0.1, movement: 'stride', model: 'talia', modelAs: 'talia', unitClass: 'melee',
+    role: 'Runner', trait: 'Human (Neutral). Fast and fragile, strides 2 tiles at a time.',
+    ability: { id: 'hitRun', name: 'Kick & Run', kind: 'enemy', cost: 3, range: 1, mult: 1.0, desc: 'Kicks an adjacent enemy (no counter, no Pile-On), then her next move this turn is free.' }
+  },
+  youngEzra: {
+    name: 'Ezra', element: 'Neutral', human: true, hp: 62, atk: 19, def: 8, move: 2, range: 3, crit: 0.08, model: 'ezra', modelAs: 'ezra', closeShot: 0.6, unitClass: 'melee',
+    role: 'Good aim', trait: 'Human (Neutral). Throws loose bricks from 3 tiles away; up close they deal only 60%.'
+  },
+  youngJude: {
+    name: 'Jude', element: 'Neutral', human: true, hp: 76, atk: 17, def: 11, move: 3, range: 2, crit: 0.05, model: 'jude', modelAs: 'jude', unitClass: 'melee',
+    role: 'Tinkerer', trait: 'Human (Neutral). Has a spoon and an idea.',
+    ability: { id: 'jam', name: 'Spoon Trick', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Makes an enemy\'s armor stutter within 3 tiles: no skills and 1 less move until the end of its next turn.' }
+  },
+  keyWarden: {
+    name: 'Key Enforcer', element: 'Neutral', human: true, hp: 104, atk: 23, def: 17, move: 2, range: 1, crit: 0.05, model: 'enforcerRecruit', modelAs: 'enforcerRecruit', unitClass: 'melee',
+    role: 'Has the key', trait: 'Human (Neutral). The key to the only door hangs on the left side of his belt.',
+    ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
+  },
   // What a missed Quota sends: red shadows of the people it took.
   crimsonShade: {
     name: 'Crimson Shade', element: 'Neutral', hp: 58, atk: 21, def: 9, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'shadowFiend', modelAs: 'shadowFiend', skin: 'crimsonShade', unitClass: 'melee',

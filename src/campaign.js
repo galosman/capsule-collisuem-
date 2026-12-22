@@ -11,7 +11,7 @@ import { ORIGIN_IDS } from './campaignSave.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
-  orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Five kids, one locked cage, and a man who won\'t say his name.', ready: true },
+  orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true },
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'Azurea', form: 'seraphina', img: 'assets/avatars/seraphina.webp', line: 'She inherited her father\'s Quota. It wants Lucien.' },
@@ -47,13 +47,13 @@ export const MISSIONS = {
   },
   orphan: {
     id: 'orphan', zone: 'cellar', name: 'The Cellar', base: 'orphan', party: [],
+    coda: '“When this comes off my wrist, I\'m gone,” he tells them. The next morning he is still there.',
     steps: [
       { k: 'scene', id: 'cell-arrive' },
-      { k: 'talk', npc: 'kira', scene: 'cell-kira', goal: 'Talk to Kira' },
-      { k: 'gather', npcs: { bram: 'cell-bram', ezra: 'cell-ezra', jude: 'cell-jude' }, goal: 'Ask the kids about the lockbox' },
-      { k: 'code', spot: 'lockbox', code: [6, 3, 5], hint: 'Kira: "Barrels, then candles, then us. Count them. There are six barrels."', goal: 'Open the lockbox: barrels, candles, kids' },
-      { k: 'spot', spot: 'cage', scene: 'cell-free', goal: 'Unlock the cage' },
-      { k: 'battle', fight: 'breakout', goal: 'Get everyone to the stairs' },
+      { k: 'talk', npc: 'kira', scene: 'cell-kira', goal: 'Talk to the girl by the cots' },
+      { k: 'gather', npcs: { bram: 'cell-bram', talia: 'cell-talia', ezra: 'cell-ezra', jude: 'cell-jude' }, goal: 'Find out who else is locked in here' },
+      { k: 'talk', npc: 'orphanMan', scene: 'cell-choice', goal: 'Talk to the man in the corner' },
+      { k: 'battle', fight: 'breakout', goal: 'Take the key from the Enforcers at the door' },
       { k: 'scene', id: 'cell-end' }
     ]
   }

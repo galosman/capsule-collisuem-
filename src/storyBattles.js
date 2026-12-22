@@ -13,7 +13,7 @@ export const STORY_BATTLES = {
     id: 'quay', name: 'Collectors on the Quay', theme: 'aethel', arenaName: 'Aethel Quay', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 5 }, lead: 'kaelYoung', coach: true,
     lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: ['thug', 'scrapper'], pick: ['dockworker', 'fishSeller'],
     enemy: ['thug', 'scrapper', 'enforcerRecruit', 'scrapper'], symbol: "Collectors' Strongbox", symbolHp: 0.7,
-    goalText: 'Beat every collector, or smash their strongbox.',
+    goalText: 'Beat every collector, or smash their strongbox.', chip: 'BEAT THE COLLECTORS',
     rows: [
       '.C....P..',
       '......C..',
@@ -63,24 +63,23 @@ export const STORY_BATTLES = {
     places: { player: [[4, 9], [4, 6], [5, 7], [2, 7], [7, 7], [5, 8]], enemy: [[5, 0], [3, 1], [6, 1], [4, 1]] }
   },
   // The Cellar: get Orphan Man up the stairs.
+  // Everybody here is a stranger to the others. Orphan Man takes the hits, the older kids do what they can (storyUnits.js).
   breakout: {
-    id: 'breakout', name: 'Up the Stairs', theme: 'cellar', arenaName: 'The Cellar', cmd: 'orphan', slots: 5, ap: { player: 6, enemy: 7 }, lead: 'fieldOrphan', field: true, coach: true,
-    lend: ['scrapper', 'thug', 'bountyHunter'], fit: ['enforcerRecruit', 'compassScout', 'trayServant'], pick: ['scrapper', 'thug', 'bountyHunter'],
-    enemy: ['enforcerRecruit', 'thug', 'enforcerRecruit', 'bountyHunter', 'thug'], symbol: 'Quota Beacon', symbolHp: 1.6,
-    goalText: 'Get Orphan Man to the glowing stairs. If he falls, it\'s over.',
-    goal: { kind: 'reach', who: 'fieldOrphan', tiles: [[5, 0], [6, 0]], waves: [{ turn: 3, types: ['enforcerRecruit'], at: [[5, 1]] }, { turn: 5, types: ['thug', 'bountyHunter'], at: [[6, 1], [5, 1]] }] },
+    id: 'breakout', name: 'The Only Door', theme: 'cellar', arenaName: 'The Cellar', cmd: 'orphan', slots: 5, ap: { player: 6, enemy: 6 }, lead: 'fieldOrphan', field: true, coach: true,
+    lend: ['youngBram', 'youngKira', 'youngTalia', 'youngEzra', 'youngJude'], fit: [], pick: ['youngBram', 'youngKira', 'youngEzra'],
+    enemy: ['keyWarden', 'enforcerRecruit', 'enforcerRecruit'], symbol: 'The Cellar Lock', symbolHp: 1.6,
+    goalText: 'Knock out the Enforcer with the key, or break the lock.', chip: 'GET THE KEY', win: 'The key is yours. The door is open.',
+    goal: { kind: 'beat', who: 'keyWarden', waves: [{ turn: 4, types: ['enforcerRecruit'], at: [[2, 1]] }] },
     rows: [
-      'PPPPP..PP',
-      'P.......P',
-      'P.C...C.P',
-      '...PP....',
-      '....C....',
-      'C..P..P..',
-      '......C..',
-      '.......CP',
-      '..P...PPP'
+      'PP...PP',
+      'P.....P',
+      '..C.C..',
+      '.......',
+      'P..C..P',
+      '.......',
+      '.......'
     ],
-    places: { player: [[0, 8], [1, 7], [0, 6], [2, 7], [1, 6], [0, 7], [1, 8]], enemy: [[2, 1], [5, 2], [6, 1], [7, 3], [3, 1]] }
+    places: { player: [[3, 6], [3, 5], [2, 5], [4, 5], [1, 5], [5, 5]], enemy: [[3, 0], [3, 1], [2, 1], [4, 1]] }
   }
 };
 export const isStoryBattle = (id) => !!STORY_BATTLES[id];

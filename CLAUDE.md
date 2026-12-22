@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.66.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.67.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -150,9 +150,10 @@ Current version: **2.66.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Looks: `storyArenas.js` (battle themes aethel, aethelRed, cellar; plugged into arenaLook / arenaTex with a helper kit), `campaignLooks.js` (walkable places). explore.js mission mode: `enterMission(m)`, `endMission()`, `#xGoal` line, gold beacons, followers. main.js section "story campaign": `openOrigins`, `missionFight`, `missionDone`, `playSpread`, `playWave`, `#goalChip`.
   - Tutorial: "HAVE YOU PLAYED BEFORE?" on Origin Select; NO = `src/coach.js` HINTS shown in `#hint` with a TIP tag, one at a time, each retires once done; fights opt in with `coach: true`.
   - v2.66 chase (Justin): after the quay fight the town goes dark (zone `dusk` flag → look `dusk`), Orin runs for the wheelhouse and you run after him: step `k: 'chase'` (route cells, shouts, `time` s) → explore.js `startChase` / `runChase` / `lostHim` (time up = starts over). Story facts (Justin): Orin keeps his Quota SECRET and acts normal, Kael only nags about duties and finds out at the wheelhouse; the Quota was a punishment for missed village duties and this is his last time late. UNDECIDED, only hint: how he got it, what causes the curse, why people are punished. `coda` = the line on PROLOGUE COMPLETE.
+  - v2.67 the Cellar redone to Justin's brief: 12x12 room (was 20x16), one door, no lockbox or cage. Everyone is a STRANGER; nobody leads, Kira neither (she may only show she's sharp). Orphan Man is the only adult, got his Quota by being selfish, may walk out alone, stays for the kids (his watch stops for one second). 7x7 fight: goal kind `beat` (`who: 'keyWarden'`, gold key over them) or break the lock. Squad = weak `young*` versions of the five (storyUnits.js); battle fields `chip` / `win` = goal chip + result text. Pip, Wren, Moss, Finch don't make it out: off-screen, fate left open. No hints of Orphan Man's later story in here. NPC recolours of one drawing = SKINS `'npc:<id>'` + manifest `as`. The current objective wins over closer NPCs (`nearestInteractable` goals); in missions only the nearest person shows a bubble. `code` / `spot` steps still exist for later prologues.
   - Closing video = Justin's (2026-12-22) `assets/cutscenes/kael_prologue_end.mp4` (720p, 2.2 MB, original in project files), `src/storyVideo.js` (loaded on demand, SKIP, still-picture fallback). `kael-stick` (Kael picks up Orin's stick) is written but `off`.
   - Also new: field Kael (`fieldKael`, Baton Break, advisors Enforcer Recruit / Bounty Hunter = Claude's picks), so his level 5 reward is live. Sprites marked `lazy` in the manifest load only via `loadLazySprites()`.
-  - Sims (`tools/story-sim.mjs 60 <battle>`, AI stand-in): quay 100, wheel 88, breakout 95%. Tests `tests/campaign.test.mjs`, `tools/e2e-campaign.mjs W H tag` (PART=kael|orphan, URL env). Hooks `__capsule.mission`, `campaign`, `forceEnd(w, why)`.
+  - Sims (`tools/story-sim.mjs 60 <battle>`, AI stand-in): quay 100, wheel 88, breakout 98%. Tests `tests/campaign.test.mjs`, `tools/e2e-campaign.mjs W H tag` (PART=kael|orphan, URL env). Hooks `__capsule.mission`, `campaign`, `forceEnd(w, why)`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -29,6 +29,7 @@ const CSS = `
 .cgL{display:flex;justify-content:center;gap:12px;margin:14px 0}.cgL div{display:flex;flex-direction:column;align-items:center;gap:6px}.cgL button{width:64px;min-height:48px;font-size:18px;padding:0}.cgL b{width:64px;height:70px;border-radius:10px;border:2px solid #c9a96a;background:#0a0d14;display:grid;place-items:center;font-size:36px;color:#ffd27a}
 .cgL.bad{animation:cgShake .35s}@keyframes cgShake{25%{transform:translateX(-7px)}60%{transform:translateX(7px)}}
 #cgDone{text-align:center}#cgDone img{width:120px;height:150px;object-fit:cover;object-position:50% 0;border-radius:12px;border:2px solid #ffc860;background:#1c222e}
+@media (max-height:540px){#cgDone img{width:64px;height:76px}}
 @media (orientation:landscape) and (max-height:540px){.cgO{grid-template-columns:repeat(3,1fr)}.cgS{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:900px) and (min-height:600px){#cgOv .sheet{width:min(820px,100%)}.cgO,.cgS{grid-template-columns:repeat(3,1fr)}}
 `;

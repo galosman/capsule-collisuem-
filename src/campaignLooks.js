@@ -120,24 +120,30 @@ export function campaignLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, P
       const c = at(x, z), h = hash(x, z), px = X(x + 0.5), pz = Z(z + 0.5);
       if (c === '#') { for (let y = 0; y < 4; y++) put(S, BOX, px + (y % 2 ? 0.02 : -0.02), 0.36 + y * 0.72, pz, 1.02, 0.7, 1.02, CEL.wall[Math.floor(hash(x, z, y) * 3)]); continue; }
       if (c === 'W') { put(S, BOX, px, 0.12, pz, 1, 0.5, 1, CEL.wall[Math.floor(h * 3)]); continue; }
-      if (c === 'S') continue;
+      if (c === 'S' || c === 'd' || c === 'O') continue;
       put(S, BOX, px, -0.27, pz, 0.97, 0.54, 0.97, CEL.floor[Math.floor(h * 4)]);
       if (h > 0.86) put(S, BOX, px, 0.006, pz, 0.6, 0.008, 0.4, 0x6a7a88);
-      if (c === 'F') {
-        const alongZ = x === 13 && z < 5;
-        for (let i = 0; i < 3; i++) put(S, CYL, px + (alongZ ? 0 : (i - 1) * 0.33), 1.1, pz + (alongZ ? (i - 1) * 0.33 : 0), 0.035, 2.2, 0.035, CEL.bar);
-        for (const y of [0.3, 2.1]) put(S, BOX, px, y, pz, alongZ ? 0.07 : 1, 0.07, alongZ ? 1 : 0.07, 0x5a6068);
-      }
       if (c === 'b') { put(S, CYL, px, 0.38, pz, 0.32, 0.76, 0.32, 0x6a4a30); for (const y of [0.18, 0.58]) put(S, CYL, px, y, pz, 0.34, 0.05, 0.34, 0x2a2c32); }
       if (c === 'x') { put(S, BOX, px, 0.34, pz, 0.7, 0.68, 0.7, 0x7a5a3c, h); put(S, BOX, px, 0.34, pz, 0.73, 0.08, 0.73, 0x50361f, h); }
       if (c === 'e') { put(S, BOX, px + 0.3, 0.26, pz, 1.5, 0.12, 0.7, CEL.wood); put(S, BOX, px + 0.3, 0.36, pz, 1.42, 0.1, 0.64, CEL.cot); put(S, BOX, px - 0.25, 0.45, pz, 0.3, 0.1, 0.5, 0xc8bca0); }
-      if (c === 'k') { put(S, BOX, px, 0.5, pz, 1, 0.08, 0.7, CEL.wood); put(S, BOX, px, 0.24, pz + 0.2, 0.9, 0.46, 0.08, 0x4a3422); if (x === 16) { put(S, BOX, px, 0.68, pz, 0.5, 0.28, 0.38, 0x50565e); put(G, BOX, px, 0.68, pz + 0.2, 0.1, 0.1, 0.02, 0xffd36b); lamps.push({ x: px, y: 0.8, z: pz, color: 0xffd36b, s: 1 }); } }
+      if (c === 'k') { put(S, BOX, px, 0.5, pz, 1, 0.08, 0.7, CEL.wood); put(S, BOX, px, 0.24, pz + 0.2, 0.9, 0.46, 0.08, 0x4a3422); }
       if (c === 'L') { put(S, CYL, px, 0.5, pz, 0.05, 1, 0.05, 0x2a2c32); put(S, CYL, px, 1.02, pz, 0.16, 0.05, 0.16, 0x2a2c32); put(S, CYL, px, 1.16, pz, 0.07, 0.24, 0.07, 0xf0e6cc); put(G, CONE, px, 1.36, pz, 0.05, 0.16, 0.05, 0xffe0a0); lamps.push({ x: px, y: 1.36, z: pz, color: CEL.warm, s: 1 }); pools.push({ x: px, z: pz, r: 3, color: CEL.warm }); }
     }
-    // The stairs climb to a door with grey daylight behind it.
-    for (let i = 0; i < 5; i++) put(S, BOX, X(9.5), 0.1 + i * 0.22, Z(2.8 - i * 0.4), 3, 0.22 + i * 0.44, 0.4, CEL.floor[i % 4]);
-    put(G, BOX, X(9.5), 1.9, Z(0.98), 1.5, 1.7, 0.06, 0xbfd4e8); put(S, BOX, X(9.5), 2.85, Z(1.02), 1.9, 0.2, 0.2, CEL.wood); for (const s of [-0.85, 0.85]) put(S, BOX, X(9.5) + s, 1.9, Z(1.02), 0.18, 1.8, 0.2, CEL.wood);
-    lamps.push({ x: X(9.5), y: 2, z: Z(1.2), color: 0xbfd4e8, s: 1 }); pools.push({ x: X(9.5), z: Z(3.4), r: 2.4, color: 0x9fc0e8 });
+    // Three steps up to the only door: iron-bound and shut, until somebody has the key. Then grey daylight.
+    const dx = X(6.5), open = at(6, 0) === 'O';
+    for (let i = 0; i < 5; i++) put(S, BOX, dx, 0.06 + i * 0.1, Z(2.8 - i * 0.4), 3, 0.12 + i * 0.2, 0.4, CEL.floor[i % 4]);
+    for (let y = 0; y < 4; y++) for (const e of [-1, 1]) put(S, BOX, dx + e * 1.2, 0.36 + y * 0.72, Z(0.5), 0.7, 0.7, 1.02, CEL.wall[(y + 1) % 3]);
+    put(S, BOX, dx, 0.5, Z(0.4), 1.8, 1, 0.8, CEL.wall[1]); put(S, BOX, dx, 2.8, Z(0.86), 2.1, 0.26, 0.4, CEL.wood);
+    for (const e of [-0.86, 0.86]) put(S, BOX, dx + e, 1.85, Z(0.9), 0.2, 1.7, 0.3, CEL.wood);
+    if (open) {
+      put(G, BOX, dx, 1.85, Z(0.8), 1.5, 1.7, 0.06, 0xbfd4e8); put(S, BOX, dx - 0.8, 1.85, Z(1.45), 0.1, 1.66, 1.3, 0x5a3e2a);
+      lamps.push({ x: dx, y: 2, z: Z(1.2), color: 0xbfd4e8, s: 1.6 }); pools.push({ x: dx, z: Z(3.4), r: 3, color: 0x9fc0e8 });
+    } else {
+      for (let i = 0; i < 5; i++) put(S, BOX, dx - 0.6 + i * 0.3, 1.85, Z(0.86), 0.28, 1.66, 0.12, i % 2 ? 0x5a3e2a : 0x664832);
+      for (const y of [1.35, 2.35]) put(S, BOX, dx, y, Z(0.94), 1.5, 0.14, 0.08, 0x3a3e46);
+      put(S, BOX, dx + 0.45, 1.8, Z(0.96), 0.24, 0.32, 0.08, 0x50565e); put(G, BOX, dx + 0.45, 1.8, Z(1.01), 0.07, 0.14, 0.02, 0xff5a48);
+      lamps.push({ x: dx + 0.45, y: 1.8, z: Z(1.1), color: 0xff5a48, s: 0.5 }); pools.push({ x: dx, z: Z(3.6), r: 2.2, color: 0xc87858 });
+    }
     // Chalk marks on the wall: the days.
     for (let i = 0; i < 14; i++) put(G, BOX, X(1) + 0.03, 1.3 + Math.floor(i / 5) * -0.3, Z(6.4 + (i % 5) * 0.16 + (i % 5 === 4 ? -0.3 : 0)), 0.02, 0.2, 0.03, 0xb8bcc4, 0, i % 5 === 4 ? 1.1 : 0);
     put(S, BOX, 0, -0.9, 0, 80, 0.3, 80, 0x0c0d12);

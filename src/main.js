@@ -53,7 +53,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.66.0';
+const VERSION = '2.67.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2046,10 +2046,21 @@ async function playWave(ev) {
   await sleep(300);
 }
 // Gold tiles to reach + the objective chip under the turn counter (story fights only).
+let _keyTex = null;
+function keyTex() {
+  if (_keyTex) return _keyTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 32); x.rotate(-Math.PI / 4); x.lineCap = 'round';
+  for (const [w, col] of [[13, '#1a1208'], [6, '#ffc83a']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); x.arc(-13, 0, 8, 0, 7); x.moveTo(-5, 0); x.lineTo(22, 0); x.moveTo(13, 0); x.lineTo(13, 8); x.moveTo(21, 0); x.lineTo(21, 9); x.stroke(); }
+  _keyTex = new THREE.CanvasTexture(c); _keyTex.colorSpace = THREE.SRGBColorSpace; return _keyTex;
+}
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 function syncGoal() {
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
   const g = started && state.story ? state.goal : null;
+  if (g && g.kind === 'beat') {   // a gold key over whoever carries it
+    const u = state.units.find((q) => q.type === g.who && q.team === 'enemy' && q.alive), v = u && views.get(u.id);
+    if (v && !v.root.getObjectByName('goalKey')) { const k = new THREE.Sprite(new THREE.SpriteMaterial({ map: keyTex(), transparent: true, depthWrite: false })); k.name = 'goalKey'; k.scale.set(0.62, 0.62, 1); k.position.y = 2.95; v.root.add(k); }
+  }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
@@ -2061,7 +2072,7 @@ function paintGoalChip() {
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
   const g = state.goal;
-  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE STAIRS' : 'BEAT THE COLLECTORS';
+  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : b.chip || 'WIN THE FIGHT';
 }
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
@@ -2253,8 +2264,8 @@ function finishGame() {
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
     if (story) {
-      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && state.winReason === 'goal' ? (state.goal.kind === 'survive' ? 'You held the wheel court.' : 'Everyone made it to the stairs.') : 'Nobody is left to stop you.'; }
-      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' fell before the stairs. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
+      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && state.winReason === 'goal' ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player');
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
@@ -3499,7 +3510,7 @@ function inkSmear(v, team) {
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
-cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t) => portraitOf(t) || (STORY_ART.includes(t) ? 'assets/sprites/' + t + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
+cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + t + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
   renderer, store, profile, sfx, dev: DEV,

@@ -8,7 +8,7 @@ import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
 import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots } from '../src/storyBattles.js';
-import { createState, endTurn, squadCost, CONFIG, ROSTER } from '../src/rules.js';
+import { createState, endTurn, performAttack, squadCost, CONFIG, ROSTER } from '../src/rules.js';
 import { createCoach } from '../src/coach.js';
 import { createProfile } from '../src/profile.js';
 
@@ -76,6 +76,12 @@ test('the wheel: waves arrive, crimson spreads, holding out wins', () => {
   for (const u of s.units) { u.hp = u.maxHp = 9999; }
   for (let i = 0; i < 12 && !s.winner; i++) for (const e of endTurn(s) || []) { if (e.type === 'wave') waves++; if (e.type === 'spread') spreads++; for (const u of s.units) if (u.alive) u.hp = Math.max(u.hp, 500); }
   assert.equal(s.winner, 'player'); assert.equal(s.winReason, 'goal'); assert.ok(waves >= 3 && spreads >= 3 && s.units.length > n);
+});
+
+test('the cellar: whoever knocks out the Enforcer with the key wins; other Enforcers falling is not enough', () => {
+  const s = createState({ seed: 1, ...storyBattle('breakout', null, none) }), me = s.units.find((u) => u.type === 'youngBram'), hit = (foe) => { me.x = 3; me.z = 3; foe.x = 3; foe.z = 2; foe.hp = 1; s.board[2][3] = 'Plains'; delete me.attackedAt; s.ap = 6; performAttack(s, me, foe, () => 0.5); };
+  hit(s.units.find((u) => u.type === 'enforcerRecruit')); assert.equal(s.winner, null);
+  hit(s.units.find((u) => u.type === 'keyWarden')); assert.equal(s.winner, 'player'); assert.equal(s.winReason, 'goal');
 });
 
 test('story people stay out of the normal roster', () => { for (const t of ['kaelYoung', 'dockworker', 'crimsonShade']) { assert.ok(CONFIG.monsters[t]); assert.ok(!ROSTER.includes(t)); } });

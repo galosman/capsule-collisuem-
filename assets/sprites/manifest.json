@@ -240,5 +240,20 @@
  },
  "crimsonShade": {
   "as": "shadowFiend"
+ },
+ "kidPip": {
+  "as": "errandBoy"
+ },
+ "kidWren": {
+  "as": "errandBoy"
+ },
+ "kidMoss": {
+  "as": "errandBoy"
+ },
+ "kidFinch": {
+  "as": "errandBoy"
+ },
+ "youngKira": {
+  "as": "kira"
  }
 }

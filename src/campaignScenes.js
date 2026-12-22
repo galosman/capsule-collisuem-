@@ -14,7 +14,8 @@ export const CAMPAIGN_SPEAKERS = {
   ezra: { name: 'Ezra', color: '#a0b8ff', img: 'assets/portraits/ezra.jpg' },
   jude: { name: 'Jude', color: '#ffb878', img: 'assets/portraits/jude.jpg' },
   orphanMan: { name: 'Orphan Man', color: '#d8f0ff', img: 'assets/avatars/orphan.webp' },
-  patrol: { name: 'Arbiter Patrol', color: '#ff8a7a', img: 'assets/portraits/enforcerRecruit.jpg' }
+  pip: { name: 'Pip', color: '#ffe0b0', img: 'assets/sprites/errandBoy.png' },
+  patrol: { name: 'Arbiter Enforcer', color: '#ff8a7a', img: 'assets/portraits/enforcerRecruit.jpg' }
 };
 
 export const CAMPAIGN_SCENES = {
@@ -79,33 +80,65 @@ export const CAMPAIGN_SCENES = {
     { who: 'narrator', text: 'It was already past sundown.' }
   ],
   /* ---------------- Orphan Man: the Cellar ---------------- */
+  // Justin (2026-12-22): everyone in here is a STRANGER, thrown together by force. Nobody leads, Kira neither: they are
+  // scared kids. Orphan Man is the only adult; being selfish is how he got his Quota. The Enforcers at the door hold the
+  // key. He has to pick himself or the kids, picks the kids, and that is the first crack in his Quota. He keeps his name
+  // to himself so nobody looks for him later. Four more kids don't make it out: their fate stays open, nothing is shown.
   'cell-arrive': [
-    { who: 'narrator', text: 'A trapdoor, a shove, and a long way down.', focus: { x: 9, z: 3 } },
-    { who: 'kira', text: 'New one\'s awake. Can you stand?', focus: { x: 7.5, z: 10.5 } },
-    { who: 'hero', text: 'Where am I?', focus: null },
-    { who: 'kira', text: 'Under the orphanage. The staff ran when the village lost its mind. The Arbiters just locked the door behind them.', focus: { x: 7.5, z: 10.5 } }
+    { who: 'narrator', text: 'A hood. A cart. Stairs going down. Then the hood comes off.', focus: { x: 6.5, z: 3 } },
+    { who: 'patrol', text: 'One more. In with the rest.', focus: { x: 6.5, z: 3.6 } },
+    { who: 'narrator', text: 'A locked room. Nine kids and one man. Nobody is standing next to anybody.', focus: { x: 5, z: 7 } },
+    { who: 'hero', text: 'Does anyone know why we\'re here?', focus: null },
+    { who: 'narrator', text: 'Nobody answers. Somebody small is trying not to cry.', focus: { x: 4.5, z: 7.5 } }
   ],
   'cell-kira': [
-    { who: 'kira', text: 'I\'m Kira. That\'s Bram, Talia, Ezra, Jude. The man in the cage looks after us.', focus: { x: 16, z: 3.5 } },
-    { who: 'orphanMan', text: 'Leave the cage. Get the kids out.' },
-    { who: 'kira', text: 'He says that every day. The key\'s in the iron lockbox. Three numbers.', focus: { x: 16.5, z: 8.5 } },
-    { who: 'kira', text: 'The guard who set it only ever counted what was in this room. Ask the others what they\'ve seen.', focus: { x: 7.5, z: 10.5 } }
+    { who: 'kira', text: 'Don\'t come any closer. Please.', focus: { x: 5.5, z: 6.5 } },
+    { who: 'hero', text: 'I\'m {name}. I\'m locked in too.', focus: null },
+    { who: 'kira', text: '... Kira. I don\'t know any of them. This little one just grabbed my sleeve and won\'t let go.' },
+    { who: 'pip', text: 'Are you two in charge?', focus: { x: 4.5, z: 7.5 } },
+    { who: 'kira', text: 'No. Nobody is. I don\'t know what to do either, okay?', focus: { x: 5.5, z: 6.5 } }
   ],
-  'cell-bram': [{ who: 'bram', text: 'First number\'s the barrels. He kicked every one of them on his way past. Go look, they\'re all around the walls.', focus: { x: 4.5, z: 9.5 } }],
-  'cell-ezra': [{ who: 'ezra', text: 'Second is the candles. He\'s scared of the dark, so he always checks how many are lit.', focus: { x: 11.5, z: 9.5 } }],
-  'cell-jude': [{ who: 'jude', text: 'Third one\'s us. The kids. He counted heads and laughed. You don\'t count, sorry. Neither does he.', focus: { x: 15.5, z: 10.5 } }],
-  'cell-free': [
-    { who: 'narrator', text: 'The lock gives. The door hasn\'t moved in years.', focus: { x: 14.5, z: 4.5 } },
-    { who: 'orphanMan', text: 'I can\'t win a fight. My curse took that. But nothing gets past me to them.' },
-    { who: 'kira', text: 'Boots. On the stairs.', focus: { x: 9.5, z: 3 } },
-    { who: 'patrol', text: 'Cage is open! Lock the cellar down!' },
-    { who: 'orphanMan', text: '{name}, was it? Call the steps. I\'ll take the hits.', focus: null }
+  'cell-bram': [
+    { who: 'bram', text: 'I tried the door when they threw me in. Couldn\'t move it. I can always move it.', focus: { x: 3.5, z: 4.5 } },
+    { who: 'bram', text: 'I\'m Bram. If anybody\'s cold, that\'s my coat on the cot. Tell them they can have it.' }
+  ],
+  'cell-talia': [
+    { who: 'talia', text: 'I almost got past them. Almost. I\'m quick.', focus: { x: 9.5, z: 9.5 } },
+    { who: 'talia', text: 'Talia. Don\'t bother remembering it. We\'re not staying.' }
+  ],
+  'cell-ezra': [
+    { who: 'ezra', text: 'The key\'s on the big one\'s belt. Left side. He checks it every time the pipes knock.', focus: { x: 8.5, z: 6.5 } },
+    { who: 'hero', text: 'You can see that from here?', focus: null },
+    { who: 'ezra', text: 'I look at things. It\'s easier than talking to people. I\'m Ezra.', focus: { x: 8.5, z: 6.5 } }
+  ],
+  'cell-jude': [
+    { who: 'jude', text: 'Their armor runs on the same stuff as the watches. I could make it stutter. Maybe. With this spoon.', focus: { x: 6.5, z: 9.5 } },
+    { who: 'jude', text: 'I\'m Jude. Ask the man in the corner. He\'s the only grown-up here, and he hasn\'t said one word to us.', focus: { x: 9.5, z: 5.5 } }
+  ],
+  'cell-choice': [
+    { who: 'orphanMan', text: 'Whatever you\'re planning, leave me out of it.', focus: { x: 9.5, z: 5.5 } },
+    { who: 'hero', text: 'They\'re kids. You\'re the only adult in this room.', focus: null },
+    { who: 'orphanMan', text: 'You want to know how I got this watch? I looked after myself. Every time. Every person I ever stepped over is counted on it.' },
+    { who: 'orphanMan', text: 'And I can\'t throw a punch any more. It took that too. All I\'m good for is standing in the way.' },
+    { who: 'patrol', text: 'You, in the corner. The order says kids. A grown man can walk, right now. The rest stay.', focus: { x: 6.5, z: 3.6 } },
+    { who: 'narrator', text: 'The lock turns. The door opens just wide enough for one.', focus: { x: 6.5, z: 2.5 } },
+    { who: 'orphanMan', text: '... So that\'s how I get out of this.', focus: { x: 9.5, z: 5.5 } },
+    { who: 'pip', text: 'Mister? It\'s okay. You can go.', focus: { x: 4.5, z: 7.5 } },
+    { who: 'narrator', text: 'He stands up. He walks to the door. Then he turns around and puts his back to it.', focus: { x: 6.5, z: 4.5 } },
+    { who: 'orphanMan', text: 'Get behind me. All of you.' },
+    { who: 'kira', text: 'Bram, the big one. Ezra, tell us when he reaches for the key. I don\'t know, just... somebody do something!', focus: { x: 5.5, z: 6.5 } }
   ],
   'cell-end': [
-    { who: 'narrator', text: 'Cold air. Rain. The kids have never been so quiet.', focus: { x: 9.5, z: 2.5 } },
-    { who: 'kira', text: 'You never told us your name.', focus: null },
-    { who: 'orphanMan', text: 'If you don\'t know it, you can\'t come looking for me.' },
-    { who: 'kira', text: 'Then we\'ll just have to stay.' },
-    { who: 'narrator', text: 'His watch flickers: a number, another number, another. Nobody has ever been able to read it.' }
+    { who: 'narrator', text: 'The key turns. Cold air. Rain. Stairs, going up.', focus: { x: 6.5, z: 2.5 } },
+    { who: 'orphanMan', text: 'Go! Don\'t look back, just go!' },
+    { who: 'narrator', text: 'Five of them are through when the doorway gives. Stone, dust, and then a wall where the door was.' },
+    { who: 'kira', text: 'Pip! He was holding my sleeve! He was right behind me!', focus: { x: 4.5, z: 7.5 } },
+    { who: 'narrator', text: 'They dig until their hands won\'t close. Nobody on the other side answers.', focus: { x: 6.5, z: 2.5 } },
+    { who: 'orphanMan', text: 'More of them are coming. We have to move. I\'m sorry. We have to move.' },
+    { who: 'narrator', text: 'Later, under a bridge. Six strangers and a man, out of breath.' },
+    { who: 'kira', text: 'You could have walked out of there. Who are you?' },
+    { who: 'orphanMan', text: 'Nobody. When this thing comes off my wrist I\'m gone, and I don\'t want anyone looking for me.' },
+    { who: 'narrator', text: 'On his watch the numbers have always run. For one second, they stop.' },
+    { who: 'narrator', text: 'He pulls his sleeve down before anyone can see. Then he gives Kira his coat.' }
   ]
 };

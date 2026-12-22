@@ -254,6 +254,7 @@ function storySpawns(team, story, n, board) {
 // v2.64 mission goals (state.goal, set by story fights only; every other fight has none and plays as before):
 //   { kind: 'survive', turns: 5 }                          still standing after round 5 = you win
 //   { kind: 'reach', who: 'fieldOrphan', tiles: [[x, z]] } that piece reaches a tile = you win; it falls = you lose
+//   { kind: 'beat', who: 'keyWarden' }                      that enemy falls = you win (its Symbol still counts too)
 // Extras for any goal: `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
 // `spread` [{ turn, tiles: [[x, z], ...] }] turn into Lava then (they burn from the next turn on).
 export const wavesLeft = (s) => ((s.goal && s.goal.waves) || []).some((w) => w.turn > s.turnNumber);
@@ -600,6 +601,7 @@ function syncDeaths(s) {
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
     u.downed = true;
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
+    if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (!s.ult || cfgOf(u).isSymbol || isProp(u)) continue;
     gain(s, u.team, ULT_GAIN.ko);
     if (s.cmd && s.cmd[u.team] === 'march') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
