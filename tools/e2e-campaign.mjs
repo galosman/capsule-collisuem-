@@ -61,7 +61,13 @@ if (PART !== 'orphan') {
   await ev(() => window.__capsule.quit()); await wait(800);
   ok(await ev(() => window.__capsule.explore().active && window.__capsule.explore().goal.text.includes('collectors')), 'quit goes back to the harbor, same objective');
   await fight('quay'); await win();
-  ok(await scene('kael-bell'), 'the bell scene follows the fight'); await wait(700); await shot('kael-bell'); await skip(); await wait(600); await shot('kael-crimson');
+  ok(await scene('kael-bell'), 'the bell scene follows the fight'); await wait(700); await shot('kael-bell'); await skip();
+  ok(await until(() => !!window.__capsule.explore().chase), 'the chase starts'); await ev(() => { window.__capsule.explore().chaseLeft = 0.2; }); await wait(1600);
+  ok(await until(() => { const c = window.__capsule.explore().chase; return c && c.left > 40; }), 'too slow: the chase starts over');
+  await ev(() => { window.__run = setInterval(() => { const e = window.__capsule.explore(), c = e.chase; if (!c) return; const d = Math.hypot(c.x - e.me.x, c.z - e.me.z); if (d > 2) e.tapGround(c.x, c.z); }, 150); });
+  await wait(3500); await shot('kael-chase');
+  ok(await until(() => window.__capsule.explore().scene === 'kael-wheel', null, 56000), 'caught up at the wheelhouse on foot'); await ev(() => clearInterval(window.__run)); await wait(900); await shot('kael-wheel');
+  await skip(); await wait(600); await shot('kael-crimson');
   await useGoal(); ok(await scene('kael-stoker'), 'stoker talks'); await skip();
   await fight('wheel'); ok((await page.textContent('#goalChip')).includes('1 / 5'), 'goal chip: ' + await page.textContent('#goalChip'));
   const n0 = await ev(() => [window.__capsule.state.units.length, window.__capsule.state.board.flat().filter((t) => (t.type || t) === 'Lava').length]);

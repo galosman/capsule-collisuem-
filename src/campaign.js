@@ -10,7 +10,7 @@ import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
 
 export const ORIGINS = {
-  kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'Day forty. His little brother has one bell left to ring.', ready: true },
+  kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
   orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Five kids, one locked cage, and a man who won\'t say his name.', ready: true },
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
@@ -22,16 +22,23 @@ export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
 export const MISSIONS = {
   kael: {
     id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'],
+    coda: 'Years later, an Enforcer carries a baton shaped like a boy\'s stick. “It warned him every day,” he says. “Nobody ever asks why.”',
     steps: [
       { k: 'scene', id: 'kael-arrive' },
       { k: 'talk', npc: 'orin', scene: 'kael-orin', goal: 'Find Orin near the bridge' },
-      { k: 'talk', npc: 'clerk', scene: 'kael-clerk', goal: 'Ask the Quota clerk about Orin\'s page' },
+      { k: 'talk', npc: 'clerk', scene: 'kael-clerk', goal: 'Ask the Quota clerk who the collectors are here for' },
       { k: 'battle', fight: 'quay', goal: 'Stop the collectors on the quay' },
       { k: 'scene', id: 'kael-bell' },
+      // Justin's beat: the town goes dark, Orin runs for the wheelhouse, you run after him. `route` = cells he runs through,
+      // `shouts` = [route index, who, line]. Out of `time` (seconds) = you lost him, the chase starts over.
+      { k: 'chase', id: 'kael-chase', runner: 'orin', scale: 0.95, time: 55, goal: 'Catch up with Orin!', start: [14, 13],
+        route: [[14, 10], [8, 12], [3, 12], [3, 7], [8, 6], [16, 6], [18, 10], [14, 15], [18, 12], [21, 10], [25, 11], [29, 14], [31, 11], [27, 9]],
+        shouts: [[1, 'KAEL', 'Orin! Where are you going?'], [3, 'ORIN', 'I can still make it!'], [5, 'KAEL', 'Make WHAT? Talk to me!'], [7, 'ORIN', 'I was going to tell you!'], [9, 'KAEL', 'The wheelhouse? Orin, wait!'], [11, 'ORIN', 'The bell! I just have to ring the bell!']] },
+      { k: 'scene', id: 'kael-wheel' },
       // Justin's lore: the Enforcer baton is modelled on the stick Orin always played with. Kael picking it up here is a
       // suggestion he hasn't agreed to yet: remove `off` to play it.
       { k: 'scene', id: 'kael-stick', off: true },
-      { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Reach the wheel: cross the bridge to the stoker' },
+      { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Get help from the stoker' },
       { k: 'battle', fight: 'wheel', goal: 'Hold the wheel court' },
       { k: 'scene', id: 'kael-end' },
       // Justin's video (2026-12-22) as the closing cut scene; its last shot jumps past the time skip. Not confirmed yet: `off: true` removes it.
@@ -52,7 +59,7 @@ export const MISSIONS = {
   }
 };
 
-const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' ? Object.values(s.npcs).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' ? Object.values(s.npcs).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.

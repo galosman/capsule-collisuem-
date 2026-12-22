@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { MISSIONS, createMission, originList } from '../src/campaign.js';
-import { CAMPAIGN_ZONES } from '../src/campaignZones.js';
+import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
+import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
 import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots } from '../src/storyBattles.js';
@@ -31,12 +32,20 @@ test('every mission step points at something that exists', () => {
   }
 });
 
+test('the chase route is walkable from end to end', () => {
+  for (const m of Object.values(MISSIONS)) for (const s of m.steps.filter((q) => q.k === 'chase')) {
+    const grid = buildGrid(zoneView(CAMPAIGN_ZONES[m.zone], () => false));
+    assert.ok(!isSolid(grid, s.start[0], s.start[1])); s.route.forEach((c, i) => { assert.ok(!isSolid(grid, c[0], c[1]), 'solid ' + c); if (i) assert.ok(findPath(grid, { x: s.route[i - 1][0], z: s.route[i - 1][1] }, { x: c[0], z: c[1] }), 'no way to ' + c); });
+    s.shouts.forEach((q) => assert.ok(q[0] < s.route.length));
+  }
+});
+
 test('a mission walks from the first step to finished, and survives a reload', () => {
   for (const id of Object.keys(MISSIONS)) {
     const st = store(); let save = createCampaignSave(st), m = createMission(id, save), n = 0;
     while (!m.finished && n++ < 30) {
       const s = m.step();
-      if (s.k === 'scene' || s.k === 'video') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
       else if (s.k === 'gather') Object.values(s.npcs).forEach((q) => m.set('seen:' + q)); else if (s.k === 'code') m.solve(s.spot); else if (s.k === 'spot') m.set('seen:' + s.scene); else m.set('won:' + s.fight);
       save = createCampaignSave(st); m = createMission(id, save);
     }

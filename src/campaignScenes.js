@@ -19,42 +19,56 @@ export const CAMPAIGN_SPEAKERS = {
 
 export const CAMPAIGN_SCENES = {
   /* ---------------- Kael: Aethel Harbor ---------------- */
+  // Justin (2026-12-22): Orin keeps his Quota SECRET and acts normal; Kael only nags him about his duties, like a big
+  // brother. He finds out during the chase. Left open on purpose (undecided): how Orin got it, what causes the curse, why
+  // people are really punished. Only hint that there may be a reason bigger than good and evil.
   'kael-arrive': [
     { who: 'narrator', text: 'Aethel. A harbor town of brick, rope and rain. The morning boat ties up.', focus: { x: 7.5, z: 21 } },
-    { who: 'kael', text: 'You\'re the one the Arbiters sent to look at our numbers? {name}, right? Kael.', focus: null },
-    { who: 'kael', text: 'My brother Orin is on day forty of his Quota. Ring the wheel bell before sundown, forty days in a row. One left.' },
-    { who: 'hero', text: 'And if he misses one?' },
-    { who: 'kael', text: 'He won\'t.' }
+    { who: 'kael', text: 'You\'re the one they sent to look at the harbor? {name}, right? Kael.', focus: null },
+    { who: 'kael', text: 'Everybody here has a duty. Nets, pumps, crates, the evening bell. Miss yours and somebody else carries it.' },
+    { who: 'hero', text: 'And who misses theirs?' },
+    { who: 'kael', text: 'My little brother. Come on. I need to go yell at him.' }
   ],
   'kael-orin': [
     { who: 'orin', text: 'Kael! Watch! This is the finishing move.', focus: { x: 13.5, z: 11.5 } },
     { who: 'narrator', text: 'He swings his stick at a crate. The crate wins.' },
-    { who: 'kael', text: 'Good grip. Bad crate. Did you sign in with the clerk yet?' },
-    { who: 'orin', text: 'I told him this morning! He said my page looks funny.' },
-    { who: 'kael', text: 'Funny how?', focus: null },
-    { who: 'orin', text: 'Dunno. I\'ll get the bell. You two do the boring part!' }
+    { who: 'kael', text: 'The nets, Orin. This morning. And the bell, twice this week.' },
+    { who: 'orin', text: 'I was busy! I\'ll do the bell tonight. Promise.' },
+    { who: 'kael', text: 'You promised yesterday. I can\'t keep covering for you.', focus: null },
+    { who: 'narrator', text: 'Orin tugs his sleeve down over his watch, and smiles.' },
+    { who: 'orin', text: 'You worry too much. Go be boring with your friend!' }
   ],
   'kael-clerk': [
-    { who: 'clerk', text: 'Orin of Aethel… no. Thirty-nine days of nothing. The page is blank.', focus: { x: 8.5, z: 14.5 } },
-    { who: 'kael', text: 'The whole harbor hears that bell every night.' },
-    { who: 'clerk', text: 'The ledger hears what it is told to hear. The collectors have already been called.' },
-    { who: 'collector', text: 'Blank page, blank kid. Move aside, big man.', focus: { x: 14.5, z: 13.5 } },
+    { who: 'clerk', text: 'Duties, late marks, debts. It all goes in the book. Somebody in Aethel is out of chances.', focus: { x: 8.5, z: 14.5 } },
+    { who: 'kael', text: 'Out of chances with who?' },
+    { who: 'clerk', text: 'It doesn\'t give me a name. It only says tonight. So they sent collectors.' },
+    { who: 'collector', text: 'Nobody leaves the quay until we find out whose it is. Move aside, big man.', focus: { x: 14.5, z: 13.5 } },
     { who: 'kael', text: '{name}. You call it, I\'ll hit it.', focus: null }
   ],
   'kael-bell': [
     { who: 'narrator', text: 'The collectors run. The sun touches the water.', focus: { x: 14, z: 13 } },
-    { who: 'kael', text: 'He should have rung it by now.', focus: null },
-    { who: 'narrator', text: 'No bell.', focus: { x: 28.5, z: 7.5 } },
-    { who: 'narrator', text: 'Under the wheel, something red opens like an eye.' },
-    { who: 'watchman', text: 'The canal! The light\'s coming up through the canal!', focus: { x: 21, z: 10 } },
-    { who: 'kael', text: 'ORIN!', focus: null }
+    { who: 'orin', text: 'Is it… is it sundown already?' },
+    { who: 'narrator', text: 'Red light leaks out from under his sleeve. Along the quay, the daylight goes out.' },
+    { who: 'kael', text: 'Orin. What\'s that on your wrist?', focus: null },
+    { who: 'orin', text: 'It\'s nothing! I can still make it!', focus: { x: 14, z: 10.5 } },
+    { who: 'kael', text: 'Make what? Where are you going? ORIN!', focus: null }
+  ],
+  'kael-wheel': [
+    { who: 'kael', text: 'Orin! Stop! Show me.', focus: { x: 27.5, z: 9 } },
+    { who: 'orin', text: 'It\'s a Quota. I got it for skipping my duties. This is the last time I\'m allowed to be late.' },
+    { who: 'kael', text: 'How long have you had that?' },
+    { who: 'orin', text: 'You\'d have been mad.' },
+    { who: 'kael', text: '…I was mad. I was mad about nets.', focus: null },
+    { who: 'orin', text: 'It\'s weird, Kael. It isn\'t mean. It warned me every single day. Like it needed me to do it.', focus: { x: 27.5, z: 9 } },
+    { who: 'narrator', text: 'The sun goes under. Beneath the wheel, something red opens like an eye.', focus: { x: 28.5, z: 5.5 } },
+    { who: 'orin', text: 'The bell! I can still ring the bell!' }
   ],
   'kael-stick': [
-    { who: 'narrator', text: 'On the bridge, a stick with a taped grip.', focus: { x: 21, z: 10 } },
+    { who: 'narrator', text: 'On the stones, a stick with a taped grip.', focus: { x: 27, z: 9 } },
     { who: 'kael', text: '…He never drops this.', focus: null }
   ],
   'kael-stoker': [
-    { who: 'stoker', text: 'Bell rope\'s been cut! The boy climbed up to ring it by hand!', focus: { x: 25.5, z: 9.5 } },
+    { who: 'stoker', text: 'The bell rope\'s burned through! The boy\'s climbing up to ring it by hand!', focus: { x: 25.5, z: 9.5 } },
     { who: 'kael', text: 'Then we give him the time to do it.' },
     { who: 'stoker', text: 'Those things don\'t stop coming, lad.' },
     { who: 'kael', text: 'Neither do I.', focus: { x: 28.5, z: 9 } }
@@ -62,10 +76,7 @@ export const CAMPAIGN_SCENES = {
   'kael-end': [
     { who: 'narrator', text: 'The bell rings. Once.', focus: { x: 28.5, z: 7.5 } },
     { who: 'orin', text: 'Kael! I did it! Did you hea—' },
-    { who: 'narrator', text: 'The page was still blank.' },
-    { who: 'narrator', text: 'The crimson wave takes the wheel, the harbor, the town. Kael is still running when it reaches him.', focus: null },
-    { who: 'narrator', text: 'Years later, an Enforcer reads the old Aethel ledger by lamplight. His baton is shaped like a boy\'s stick.' },
-    { who: 'kael', text: 'Somebody blanked that page. I\'m going to find out who.' }
+    { who: 'narrator', text: 'It was already past sundown.' }
   ],
   /* ---------------- Orphan Man: the Cellar ---------------- */
   'cell-arrive': [

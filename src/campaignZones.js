@@ -31,15 +31,16 @@ export const CAMPAIGN_ZONES = {
     ],
     caches: [], trader: null, exits: [], signs: [{ text: 'AETHEL HARBOR', x: 9, z: 2.1, y: 2.6 }], labels: [], spots: [],
     npcs: [
-      { id: 'orin', art: 'orin', x: 13, z: 11, lines: ['Watch this. One hit, any crab.', 'Forty days, Kael! After today I\'m done.'], until: 'seen:kael-bell' },
+      { id: 'orin', art: 'orin', x: 13, z: 11, lines: ['Watch this. One hit, any crab.', 'Watch? What watch? It\'s just a watch.'], until: 'seen:kael-bell' },
+      { id: 'orinWheel', art: 'orin', x: 27, z: 8, lines: ['Hurry, Kael!'], when: 'seen:kael-chase', until: 'seen:kael-wheel' },
       { id: 'clerk', art: 'clerk', x: 8, z: 14, lines: ['Every name. Every day. The ledger doesn\'t forget.'], until: 'seen:kael-bell' },
-      { id: 'fishSeller', art: 'fishSeller', x: 9, z: 6, lines: ['Fresh off the boat this morning.', 'That little brother of his swings a mean stick.'], until: 'seen:kael-bell' },
+      { id: 'fishSeller', art: 'fishSeller', x: 9, z: 6, lines: ['Fresh off the boat this morning.', 'Orin was meant to help with the nets. Again.'], until: 'seen:kael-bell' },
       { id: 'watchman', art: 'watchman', x: 17, z: 16, lines: ['Tide\'s wrong today. Too quiet.', 'The bell rings at sundown. Always has.'] },
       { id: 'dockworker', art: 'dockworker', x: 11, z: 15, lines: ['Need something heavy moved? Ask Kael. Kid\'s built like a crane.'], until: 'seen:kael-bell' },
       { id: 'errandBoy', art: 'errandBoy', x: 4, z: 10, lines: ['Can\'t stop! Late, late, late!'], until: 'seen:kael-bell' },
-      { id: 'stoker', art: 'stoker', x: 25, z: 9, lines: ['Wheel feeds the pumps, pumps keep the harbor out. Simple.', 'The bell hangs over there. The boy rings it every evening.'] }
+      { id: 'stoker', art: 'stoker', x: 25, z: 9, lines: ['Wheel feeds the pumps, pumps keep the harbor out. Simple.', 'Orin rings the evening bell. When he turns up.'] }
     ],
-    crimson: 'seen:kael-bell', scenes: {}
+    dusk: 'seen:kael-bell', crimson: 'seen:kael-wheel', scenes: {}
   },
   cellar: {
     id: 'cellar', name: 'The Cellar', short: 'THE CELLAR', theme: 'cellar', w: 20, h: 16, spawn: { x: 4.5, z: 12.5, face: Math.PI },
@@ -70,7 +71,7 @@ const there = (e, has) => (!e.when || has(e.when)) && !(e.until && has(e.until))
 export function zoneView(zone, has) {
   const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells));
   return {
-    ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)),
+    ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)),
     npcs: zone.npcs.filter((n) => there(n, has)), encounters: zone.encounters.filter((e) => there(e, has)),
     spots: (zone.spots || []).filter((s) => there(s, has)), labels: (zone.labels || []).filter((l) => there(l, has))
   };

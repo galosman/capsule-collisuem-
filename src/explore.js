@@ -808,7 +808,7 @@ export function initExplore(deps) {
   const X = (x) => x - W / 2, Z = (z) => z - H / 2;
   function useZone(id) {
     zone = mission ? mission.zone() : zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford;
-    if (zone.crimson && look.alt) look = { ...look, ...look.alt };
+    const mood = zone.crimson ? look.alt : zone.dark ? look.dusk : null; if (mood) look = { ...look, ...mood };
   }
   useZone(save.where);
   const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), get dev() { return !!deps.dev && !mission; } };
@@ -816,7 +816,7 @@ export function initExplore(deps) {
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
   const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
-  const openSig = () => (mission ? [mission.id, zone.crimson, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
+  const openSig = () => (mission ? [mission.id, zone.crimson, zone.dark, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
@@ -1141,24 +1141,59 @@ export function initExplore(deps) {
       refreshMission();
     }
     busy = false;
+    const st = mission === m && active && m.step(); if (st && st.k === 'chase') startChase(st);
     if (mission === m && active && m.finished) deps.onMissionDone(m);
   }
   function refreshMission() {
     if (!mission) return;
-    const was = built, crim = zone.crimson; useZone();
+    const was = built, crim = zone.crimson, dark = zone.dark; useZone();
     ensureBuilt(); goal = mission.goal(); paintGoal();
     if (built !== was) {
       if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; } });
       if (gridSolidAt(me.x, me.z)) { me.x = zone.spawn.x; me.z = zone.spawn.z; }
       renderer.setClearColor(look.clear, 1); syncEntities(); paintRadarBase(); applyView(); near = null;
+      if (zone.dark && !dark && deps.onZone) deps.onZone(zone);
       if (zone.crimson && !crim) { sfx.lava(); if (deps.onZone) deps.onZone(zone); }
     }
     built.beacons.forEach((b, i) => { const p = goal && goal.at[i]; b.visible = !!p; if (p) b.position.set(X(p.x), 0, Z(p.z)); });
   }
+  /* ---------- the chase (v2.66): someone runs through the town, you run after them ---------- */
+  let chase = null;
+  const RUN = 1.3;   // everybody is faster while it lasts
+  function startChase(s) {
+    const m = mission, v = hubModel(s.runner, 'player', null, s.scale || 0.95); v.root.add(blob(0.3));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: 0xff2a3a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.y = 0.8; v.root.add(glow);
+    if (art.ink) inkifyTree(v.root, { convert: false });
+    let at = s.route[0]; const path = [], marks = [0];
+    for (const c of s.route.slice(1)) { const leg = findPath(grid, { x: at[0], z: at[1] }, { x: c[0], z: c[1] }) || [{ x: c[0], z: c[1] }]; path.push(...leg); marks.push(path.length); at = c; }
+    chase = { s, m, v, glow, path, marks, i: 0, x: s.route[0][0] + 0.5, z: s.route[0][1] + 0.5, face: 0, left: s.time, said: 0, shown: -1, scene: built.scene };
+    built.scene.add(v.root); sfx.windup(); toast('<b>GO AFTER HIM!</b>', 1500);
+  }
+  function endChase() { if (!chase) return; chase.scene.remove(chase.v.root); chase = null; }
+  async function lostHim() {
+    const s = chase.s; busy = true; endChase(); sfx.error(); toast('<b>YOU LOST HIM</b><br>Try again. He runs, so run.', 2200);
+    await fade(true); me.x = s.start[0] + 0.5; me.z = s.start[1] + 0.5; me.face = Math.PI; for (const o of built.mates) { o.x = me.x; o.z = me.z + 0.6; } placeCamera(true); await fade(false);
+    busy = false; if (mission && active) startChase(s);
+  }
+  function runChase(dt) {
+    const c = chase, d = Math.hypot(me.x - c.x, me.z - c.z), home = c.i >= c.path.length;
+    if (!home) {   // he stays just out of reach, and looks back when you fall behind
+      const w = c.path[c.i], dx = w.x + 0.5 - c.x, dz = w.z + 0.5 - c.z, l = Math.hypot(dx, dz), v = SPEED * RUN * (d < 3 ? 1.25 : d < 5 ? 1 : d < 8 ? 0.7 : 0), st = Math.min(l, v * dt);
+      if (l < 0.08) c.i++; else if (st) { c.x += dx / l * st; c.z += dz / l * st; c.face = Math.atan2(dx, dz); } else c.face = Math.atan2(me.x - c.x, me.z - c.z);
+      c.v.body.position.y = st ? Math.abs(Math.sin(T * 13)) * 0.08 : 0;
+      const sh = c.s.shouts[c.said]; if (sh && c.i >= c.marks[sh[0]] - 1) { c.said++; toast('<b>' + sh[1] + '</b><br>' + sh[2], 2300); }
+    }
+    c.v.root.position.set(X(c.x), 0, Z(c.z)); c.v.root.rotation.y = c.face;
+    const hurry = 1 - c.left / c.s.time; c.glow.material.opacity = 0.45 + 0.4 * Math.abs(Math.sin(T * (3 + hurry * 7))); c.glow.scale.setScalar(1.6 + hurry);
+    goal.at = [{ x: c.x, z: c.z }]; const b = built.beacons[0]; b.visible = true; b.position.set(X(c.x), 0, Z(c.z));
+    c.left -= dt; const n = Math.max(0, Math.ceil(c.left));
+    if (n !== c.shown) { c.shown = n; paintGoal(); if (n <= 10 && sfx.tick) sfx.tick(); }
+    if (home && d < 2.4) { const m = c.m, id = c.s.id; endChase(); missionBeat(() => { m.set('seen:' + id); me.moving = false; }); } else if (c.left <= 0) lostHim();
+  }
   function paintGoal() {
     const el = $('xGoal'), tip = mission && deps.walkTip && deps.walkTip();
     el.classList.toggle('hidden', !mission || !goal); if (!goal) return;
-    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
+    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
   }
   function useSpot(s) {
     const u = mission && mission.use(s.id); if (!u) { sfx.error(); toast('Not yet.'); return; }
@@ -1173,12 +1208,14 @@ export function initExplore(deps) {
   }
   // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
   function enterMission(m) {
+    endChase();
     mission = m; save = m.save; goal = null; built = null;
     useZone(); document.body.classList.add('mission');
     enter();
   }
   function endMission() {
     if (!mission) return;
+    endChase();
     mission = null; save = worldSave; goal = null; document.body.classList.remove('mission'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
   }
 
@@ -1370,7 +1407,7 @@ export function initExplore(deps) {
     } else mag = 0;
     me.moving = mag > 0.15 && (mx || mz);
     if (me.moving) {
-      const step = SPEED * mag * dt, before = { x: me.x, z: me.z };
+      const step = SPEED * (chase ? RUN : 1) * mag * dt, before = { x: me.x, z: me.z };
       const p = moveCircle(grid, me, mx * step, mz * step, 0.28); me.x = p.x; me.z = p.z;
       if (path && Math.hypot(me.x - before.x, me.z - before.z) < step * 0.05) { path = null; built.marker.visible = false; }   // stuck on a corner
       let a = Math.atan2(mx, mz), d = a - me.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
@@ -1390,11 +1427,12 @@ export function initExplore(deps) {
       const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz);
       o.moving = d > (o.moving ? 1.0 : 1.35);
       if (d > 6) { o.x = me.x; o.z = me.z; }
-      else if (o.moving) { const st = Math.min(d - 0.9, SPEED * 1.08 * dt), p = moveCircle(grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
+      else if (o.moving) { const st = Math.min(d - 0.9, SPEED * (chase ? RUN : 1) * 1.08 * dt), p = moveCircle(grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
       o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face;
       o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
       if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
     }
+    if (chase && !busy && !scene) runChase(dt);
     for (const b of built.beacons) if (b.visible) { b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
     if (built.city.anim) built.city.anim(T, dt);
     // Wild monsters idle and watch you; NPCs bob and turn to you when close.
@@ -1431,7 +1469,7 @@ export function initExplore(deps) {
     placeCamera(false, dt);
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
-    if (art.ink) { const c = cam(); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
+    if (art.ink) { const c = cam(); if (chase) faceBillboard(chase.v, c); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
     renderer.render(built.scene, cam());
   }
   function arrive() {
@@ -1496,6 +1534,8 @@ export function initExplore(deps) {
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
+    get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
+    tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },
     free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },
     screenOf(x, z, y = 0.3) { if (!built) return null; _v.set(X(x), y, Z(z)).project(cam()); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; },
     renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })

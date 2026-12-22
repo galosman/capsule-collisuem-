@@ -110,7 +110,7 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
   function complete(id, { first, origin }) {
     const o = ORIGINS[id];
     const p = open('<div id="cgDone"><div class="logo-kicker">PROLOGUE COMPLETE</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
-      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p></div><button class="primary go" id="cgGo">CONTINUE</button>');
+      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });
     return p;
   }

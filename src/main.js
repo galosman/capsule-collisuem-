@@ -53,7 +53,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.65.0';
+const VERSION = '2.66.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -61,7 +61,7 @@ injectRivalStyles(); preloadRivals();
 const DEV = new URLSearchParams(location.search).has('dev');
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson' };
-const hubTheme = () => (ex.zone.crimson ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
+const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
 let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists

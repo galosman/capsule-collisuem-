@@ -147,6 +147,7 @@ export function campaignLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, P
   return {
     aethel: { build: buildAethel, clear: 0xb4bcbc, fog: 0xb4bcbc, hemi: [0xe8eef0, 0x8a7c6c, 1.9], amb: [0x8a8a8c, 0.8], sun: [0xfff0d8, 1.9], sunPos: [-7, 14, 8],
       alt: { clear: 0x2a1016, fog: 0x3a141c, hemi: [0xff9a90, 0x3a1a20, 0.9], amb: [0x6a2a34, 0.5], sun: [0xff8a78, 1.0] },   // once the zone turns crimson
+      dusk: { clear: 0x161b2a, fog: 0x161b2a, hemi: [0x6a7cb0, 0x1c1a24, 0.75], amb: [0x343c5c, 0.6], sun: [0x8a9cd8, 0.55] },   // the daylight goes out when Orin's watch does
       particles: { color: 0xc8d4e0, fall: 5, opacity: 0.4, size: 0.035 },
       radar: { '#': '#4a2e28', '~': '#22404e', P: '#7a5a3c', '=': '#8a8478', S: '#5a564e', F: '#3a4250', A: '#c8b890', j: '#5a3028', B: '#e0b040', '.': '#33343a' } },
     cellar: { build: buildCellar, clear: 0x08090d, fog: 0x0a0c12, hemi: [0xc8b8a0, 0x4a3a2c, 1.5], amb: [0x6a5a4c, 0.9], sun: [0xffdcae, 1.1], sunPos: [-5, 14, 8],
