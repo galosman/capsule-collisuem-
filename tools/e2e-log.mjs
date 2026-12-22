@@ -46,7 +46,7 @@ ok((await all()).some((x) => x.kind === 'say'), 'spoken lines are kept: ' + ((aw
 const duel = (foe) => ev(async ({ D, foe }) => {
   const { world } = await import(new URL('src/models.js', location.href).href), c = window.__capsule, s = c.state;
   const mv = (id, x, z) => { const u = s.units.find((q) => q.id === id); u.x = x; u.z = z; c.views.get(id).root.position.copy(world(x, z)); return u; };
-  mv(D, 3, 3); const f = mv(foe, 3, 4);
+  const d = mv(D, 3, 3), f = mv(foe, 3, 4); d.frozen = null; d.status = {};   // the random enemy commander may be Phattra (Life-Break)
   for (let i = 0; i < 4 && f.alive; i++) { s.ap = 4; f.hp = 1; await c.attack(D, foe); }   // the random enemy commander may shield it (Orphan Man intercepts twice)
 }, { D, foe });
 await duel('enemy-shadowFiend');
