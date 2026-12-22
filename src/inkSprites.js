@@ -29,6 +29,42 @@ export const SPRITE_ART = {
 // PNGs are preloaded with crisp nearest filtering.
 const FLAT_IMG = {}, FRAME_IMG = {}, LOOP_IMG = {};
 export const hasFrame = (id, n) => !!(FRAME_IMG[id] && FRAME_IMG[id][n]);
+// v2.56 background loading: the game only waits for the manifest + each id's main <id>.png (that decides sprite vs 3D
+// piece). Pose frames and loops then stream in behind the menu, a few at a time; an id that gets drawn (inkSprite) jumps
+// the queue. Until a pose arrives the piece just shows its main picture; a loop only plays once ALL its frames are in.
+const ALIAS = {};            // alias id -> source id ("as")
+const LIVE = {};             // source id -> sprite cache entries to fill as frames arrive
+const PEND = new Map();      // source id -> [file, slot] jobs still to fetch (Map keeps the queue order)
+let busyLoads = 0, front = [];   // front: ids drawn on screen, newest first
+const MAX_LOADS = 4;
+export const spriteLoadsLeft = () => { let n = busyLoads; for (const j of PEND.values()) n += j.length; return n; };
+function nextJob() {
+  // most recently promoted id first, then manifest order
+  for (const id of [...front, ...PEND.keys()]) { const j = PEND.get(id); if (j && j.length) return [id, j.shift()]; }
+  return null;
+}
+function pump() {
+  while (busyLoads < MAX_LOADS) {
+    const nj = nextJob(); if (!nj) return;
+    const [id, [file, slot]] = nj; busyLoads++;
+    const f = new Image();
+    const fin = (ok) => { busyLoads--; gotFrame(id, slot, ok ? f : false); pump(); };
+    f.onload = () => fin(true); f.onerror = () => fin(false);
+    f.src = 'assets/sprites/' + id + '/' + file + '.png';
+  }
+}
+function gotFrame(id, slot, f) {
+  const a = SPRITE_ART[id]; if (!a) return;
+  if (typeof slot === 'string') {
+    if (!f) return;   // a pose that failed to load: the main picture stands in
+    FRAME_IMG[id][slot] = f;
+    for (const e of LIVE[id] || []) e.frames[slot] = texOf(f, a.pixel);
+  } else {
+    const l = LOOP_IMG[id][slot[0]]; l.imgs[slot[1]] = f;   // false = failed, skipped
+    if (l.imgs.every((x) => x !== null)) for (const e of LIVE[id] || []) addLoop(e, slot[0], l, a.pixel);
+  }
+}
+function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, tex: ok.map((f) => texOf(f, pixel)) }; }
 export async function loadSpriteManifest() {
   let list = null;
   try {
@@ -49,21 +85,18 @@ export async function loadSpriteManifest() {
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
       // v2.51 frame loops: "loops": {"idle": {"n": 12, "fps": 8}} = assets/sprites/<id>/idle_00.png ... idle_11.png,
-      // played on repeat while the billboard is in that state (same canvas as the other frames).
-      const loops = Object.entries((o && o.loops) || {}).filter(([n, l]) => /^[a-z]+$/.test(n) && l && +l.n > 1 && +l.n <= 48);
-      const files = names.map((n) => [n, n]);
+      // played on repeat while the billboard is in that state (same canvas as the other frames). Idle first.
+      const loops = Object.entries((o && o.loops) || {}).filter(([n, l]) => /^[a-z]+$/.test(n) && l && +l.n > 1 && +l.n <= 48)
+        .sort((x, y) => (x[0] === 'idle' ? -1 : 0) - (y[0] === 'idle' ? -1 : 0));
+      const files = [];
       for (const [n, l] of loops) {
         LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, imgs: new Array(+l.n).fill(null) };
         for (let i = 0; i < +l.n; i++) files.push([n + '_' + String(i).padStart(2, '0'), [n, i]]);
       }
-      if (!files.length) return ok();
+      for (const n of names) files.push([n, n]);
       FRAME_IMG[id] = {};
-      let left = files.length; const done = () => { if (--left === 0) ok(); };
-      for (const [file, slot] of files) {
-        const f = new Image();
-        f.onload = () => { if (typeof slot === 'string') FRAME_IMG[id][slot] = f; else LOOP_IMG[id][slot[0]].imgs[slot[1]] = f; done(); };
-        f.onerror = done; f.src = 'assets/sprites/' + id + '/' + file + '.png';
-      }
+      if (files.length) PEND.set(id, files);
+      ok();
     };
     im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
     im.src = 'assets/sprites/' + id + '.png';
@@ -72,10 +105,11 @@ export async function loadSpriteManifest() {
   for (const [id, o] of entries) {
     const src = o && o.as;
     if (typeof src !== 'string' || !SPRITE_ART[src]) continue;
-    SPRITE_ART[id] = SPRITE_ART[src]; FLAT_IMG[id] = FLAT_IMG[src];
+    ALIAS[id] = src; SPRITE_ART[id] = SPRITE_ART[src]; FLAT_IMG[id] = FLAT_IMG[src];
     if (FRAME_IMG[src]) FRAME_IMG[id] = FRAME_IMG[src];
     if (LOOP_IMG[src]) LOOP_IMG[id] = LOOP_IMG[src];
   }
+  setTimeout(pump, 0);   // frames stream in after the game has started
 }
 export const hasSpriteArt = (id) => !!SPRITE_ART[id];
 
@@ -227,9 +261,11 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const im = FLAT_IMG[id], a = SPRITE_ART[id], h = a.h, t = texOf(im, a.pixel);
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
-    const loops = {};   // v2.51: { state: { fps, tex: [..] } }, missing frames skipped
-    for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) { const tex = l.imgs.filter(Boolean).map((f) => texOf(f, a.pixel)); if (tex.length > 1) loops[n] = { fps: l.fps, once: l.once, tex }; }
+    const loops = {};   // v2.51: { state: { fps, tex: [..] } }; v2.56: a loop joins once all its frames have loaded
     e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) if (l.imgs.every((x) => x !== null)) addLoop(e, n, l, a.pixel);
+    const src = ALIAS[id] || id; (LIVE[src] = LIVE[src] || []).push(e);
+    if (PEND.has(src)) { front = [src, ...front.filter((x) => x !== src)]; pump(); }
     cache.set(key, e); return e;
   }
   try {

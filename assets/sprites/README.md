@@ -56,3 +56,8 @@ If the tool says the canvas grew (effects below the feet / above the head), set 
 
 Commanders: `ult` once-sequence plays on their ULT; `skill` once-sequence plays before any ability effect of that unit.
 `"as": "otherId"` in the manifest reuses another id's art (e.g. `"mayor": {"as": "therma"}`).
+
+## Loading (v2.56)
+The game waits only for `manifest.json` and each `<id>.png` before it starts. Everything in the `<id>/` folders
+(poses, loops) loads in the background afterwards, so adding more animation frames doesn't slow startup.
+Until a pose or loop has fully arrived, the piece just shows its main `<id>.png`.

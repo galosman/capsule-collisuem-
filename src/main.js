@@ -19,7 +19,7 @@ import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
-import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest } from './inkSprites.js';
+import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
@@ -44,7 +44,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.55.0';
+const VERSION = '2.56.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -63,7 +63,7 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
 art.ink = settings.art !== 'classic';
-if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); await loadSpriteManifest(); }   // v2.45: hand-drawn sprites listed in assets/sprites/manifest.json
+if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); await loadSpriteManifest(); }   // v2.45: hand-drawn sprites listed in assets/sprites/manifest.json (v2.56: waits only for each main picture; poses stream in)
 const oneTapMove = !!window.__e2eOneTapMove;   // older browser tests tap once to move (see tools/lib.mjs)
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 setMuted(settings.muted);
@@ -3172,6 +3172,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  spriteLoadsLeft,
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
