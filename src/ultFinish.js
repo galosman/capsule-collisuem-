@@ -20,11 +20,11 @@ export const FINISH_QUOTES = {
   therma: 'Breathe. It\'s over now.',             // v2.39: the therapist who changes how people feel
   phattra: 'Nobody cages me twice.',
   kael: 'For Aethel. For Orin.',                // v2.39: Crimson Wave, the brother he couldn't save
-  orphan: 'Every number adds up. You\'re covered.',   // v2.39: Justin's notes (the Nameless Architect)
+  orphan: 'This is bigger than me now!',   // v2.53.2: lettered on Justin's splash art (was 'Every number adds up. You\'re covered.' from his v2.39 notes)
   seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
 };
 // Splash art that already has the quote lettered into it: the card doesn't print it twice.
-export const ART_HAS_CAPTION = new Set(['cleo']);
+export const ART_HAS_CAPTION = new Set(['cleo', 'orphan']);
 export const DEFAULT_QUOTE = 'The coliseum has spoken.';
 
 const CSS = `
