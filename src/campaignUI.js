@@ -81,7 +81,7 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
   function squad(fight) {
     const b = STORY_BATTLES[fight], pool = squadPool(b, owns), room = freeSlots(b); let picks = fixSquad(b, kept[fight], owns);
     const used = () => picks.reduce((n, t) => n + squadCost(t), 0), pic = (t) => portrait(t) || thumb(t, 'player', 128);
-    const card = (t, lead) => { const m = CONFIG.monsters[t]; return '<button data-t="' + t + '" class="' + (lead ? 'lead' : '') + '"' + (lead ? ' disabled style="opacity:1"' : '') + '><img alt="" src="' + pic(t) + '"><span><b>' + esc(m.name) + '</b><small>' + (lead ? 'Leads the fight · 2 slots' : esc(m.role || '') + (m.ability ? ' · ' + esc(m.ability.name) : '')) + '</small></span></button>'; };
+    const card = (t, lead) => { const m = CONFIG.monsters[t]; return '<button data-t="' + t + '" class="' + (lead ? 'lead' : '') + '"' + (lead ? ' disabled style="opacity:1"' : '') + '><img alt="" src="' + pic(t) + '"><span><b>' + esc(m.name) + '</b><small>' + (lead ? 'Leads the fight · ' + squadCost(t) + (squadCost(t) === 1 ? ' slot' : ' slots') : esc(m.role || '') + (m.ability ? ' · ' + esc(m.ability.name) : '')) + '</small></span></button>'; };
     const p = open(X + '<div class="logo-kicker">CHOOSE YOUR SQUAD</div><div class="logo">' + esc(b.name.toUpperCase()) + '</div><p class="nt">' + esc(b.goalText) + '</p><div class="cgS">' + card(b.lead, true) + pool.map((t) => card(t)).join('') + '</div>' +
       '<p class="nt" id="cgN"></p><button class="primary go" id="cgGo">FIGHT</button>');
     const paint = () => { all('.cgS button:not(.lead)').forEach((e) => e.classList.toggle('on', picks.includes(e.dataset.t))); $('#cgN').textContent = used() + ' of ' + room + ' slots filled. You hold the back line.'; $('#cgGo').disabled = used() !== room; };
@@ -111,7 +111,7 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
   function complete(id, { first, origin }) {
     const o = ORIGINS[id];
     const p = open('<div id="cgDone"><div class="logo-kicker">PROLOGUE COMPLETE</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
-      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your capsules (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });
     return p;
   }

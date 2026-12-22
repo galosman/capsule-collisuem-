@@ -191,6 +191,7 @@ export const LEADERS = {
 
 // VOICES: what a capsule says for itself. start = the answer to the commander's opening line, ko = after its own KO.
 export const VOICES = {
+  kaelYoung: { start: ['Point me at them.'], ko: ['Stay down. Please.'] },
   flameDragon: { start: ['* eager crackle'], ko: ['* smug puff of smoke'] },
   ironKnight: { start: ['The line will hold.'], ko: ['None shall pass.'] },
   seaSerpent: { start: ['* bubbling laugh'], ko: ['* bubbling laugh'] },

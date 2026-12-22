@@ -43,7 +43,8 @@ export const HUMAN_UNLOCK = {
   scrapper: { recruit: true, how: 'Beat the Scrapper Gang in Explore Ashford to recruit him.' },
   thug: { recruit: true, price: 150, how: 'Beat the Black Market Crew in Explore Ashford, or buy him from the Capsule Trader.' },
   bountyHunter: { stage: 2, how: 'Clear Coliseum Ladder stage 2 to unlock.' },
-  enforcerRecruit: { stage: 3, how: 'Clear Coliseum Ladder stage 3 to unlock.' }
+  enforcerRecruit: { stage: 3, how: 'Clear Coliseum Ladder stage 3 to unlock.' },
+  kaelYoung: { recruit: true, how: 'Finish Kael\'s prologue, Aethel Harbor, in Story mode to unlock him.' }
 };
 
 export const HUMANS_CONFIG = { ...HUMANS, barricade: BARRICADE };

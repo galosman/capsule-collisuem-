@@ -26,7 +26,7 @@ export const CAMPAIGN_ZONES = {
       [28, 7, 'B'], [9, 14, 'k'], [25, 16, 'x'], [32, 12, 'b']
     ],
     encounters: [
-      { id: 'quay', type: 'thug', x: 14.5, z: 13.5, name: 'Quota Collectors', human: true, team: [], gold: 0, blurb: 'Beat the collectors before the bell.', when: 'seen:kael-clerk' },
+      { id: 'quay', type: 'dutyHauler', x: 14.5, z: 13.5, name: 'Quota Collectors', human: true, team: [], gold: 0, blurb: 'Beat the collectors before the bell.', when: 'seen:kael-clerk' },
       { id: 'wheel', type: 'crimsonShade', x: 28.5, z: 10.5, name: 'The Penalty', human: true, team: [], gold: 0, blurb: 'Hold the wheel court.', when: 'seen:kael-stoker' }
     ],
     caches: [], trader: null, exits: [], signs: [{ text: 'AETHEL HARBOR', x: 9, z: 2.1, y: 2.6 }], labels: [], spots: [],

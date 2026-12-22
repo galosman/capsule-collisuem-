@@ -8,7 +8,7 @@ import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
 import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots } from '../src/storyBattles.js';
-import { createState, endTurn, performAttack, squadCost, CONFIG, ROSTER } from '../src/rules.js';
+import { createState, endTurn, performAttack, squadCost, CONFIG, ROSTER, randomTeam, mulberry32 } from '../src/rules.js';
 import { createCoach } from '../src/coach.js';
 import { createProfile } from '../src/profile.js';
 
@@ -61,9 +61,9 @@ test('junk in the save falls back to a fresh one', () => {
   for (const junk of ['{', '[]', 'null', '{"prologues":5,"hero":[],"originId":"x"}']) { const s = createCampaignSave(store({ 'capsule.campaign.v1': junk })); assert.equal(s.originId, null); assert.ok(createMission('kael', s).step()); }
 });
 
-test('story fights: the lead always stands on the board and takes 2 slots', () => {
+test('story fights: the lead always stands on the board and takes their slots', () => {
   for (const b of Object.values(STORY_BATTLES)) {
-    assert.equal(squadCost(b.lead), 2);
+    assert.equal(squadCost(b.lead), b.lead === 'kaelYoung' ? 1 : 2);
     const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3);
     const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
     assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);
@@ -84,7 +84,20 @@ test('the cellar: whoever knocks out the Enforcer with the key wins; other Enfor
   hit(s.units.find((u) => u.type === 'keyWarden')); assert.equal(s.winner, 'player'); assert.equal(s.winReason, 'goal');
 });
 
-test('story people stay out of the normal roster', () => { for (const t of ['kaelYoung', 'dockworker', 'crimsonShade']) { assert.ok(CONFIG.monsters[t]); assert.ok(!ROSTER.includes(t)); } });
+test('story people stay out of the normal roster', () => { for (const t of ['dutyHauler', 'dockworker', 'crimsonShade']) { assert.ok(CONFIG.monsters[t]); assert.ok(!ROSTER.includes(t)); } });
+
+test('the harbor holds only people of Aethel, on both sides and in the picker', () => {
+  const town = ['kaelYoung', 'dockworker', 'stoker', 'watchman', 'fishSeller', 'dutyHauler', 'dutyWatch', 'dutyClerk', 'crimsonShade', 'crimsonWraith'];
+  for (const id of ['quay', 'wheel']) { const b = STORY_BATTLES[id]; for (const t of [b.lead, ...squadPool(b, () => true), ...b.enemy, ...((b.goal && b.goal.waves) || []).flatMap((w) => w.types)]) assert.ok(town.includes(t), id + ': ' + t); }
+});
+
+test('young Kael is a 1-slot capsule: locked until the harbor is finished, never a random foe', () => {
+  assert.ok(ROSTER.includes('kaelYoung')); assert.equal(squadCost('kaelYoung'), 1);
+  const st = store(), p = createProfile(st), team = ['kaelYoung', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
+  assert.equal(p.isUnlocked('kaelYoung'), false); assert.equal(p.setTeam(team), false);
+  assert.equal(p.recruit(MISSIONS.kael.recruit), true); assert.equal(p.setTeam(team), true); assert.deepEqual(createProfile(st).team, team);
+  for (let i = 0; i < 200; i++) assert.ok(!randomTeam(8, mulberry32(i)).includes('kaelYoung'));
+});
 
 test('finishing a prologue opens that commander, old saves load unchanged', () => {
   const st = store({ 'capsule.profile.v1': JSON.stringify({ wins: 3, commander: 'therma', ladder: { cleared: 1 } }) }), p = createProfile(st);

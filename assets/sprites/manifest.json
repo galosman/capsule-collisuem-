@@ -200,8 +200,7 @@
  },
  "kaelYoung": {
   "h": 2.2,
-  "smooth": true,
-  "lazy": true
+  "smooth": true
  },
  "orin": {
   "h": 1.68,
@@ -255,5 +254,14 @@
  },
  "youngKira": {
   "as": "kira"
+ },
+ "dutyHauler": {
+  "as": "dockworker"
+ },
+ "dutyWatch": {
+  "as": "watchman"
+ },
+ "dutyClerk": {
+  "as": "clerk"
  }
 }

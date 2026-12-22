@@ -135,8 +135,9 @@ export const ORIGINAL_TEAM = ['flameDragon', 'ironKnight', 'seaSerpent', 'shadow
 export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monsters[t].isSymbol && !CONFIG.monsters[t].isProp);
 // v2.41 field commanders (fieldCommanders.js): unit types that only appear when a commander takes the field (not in ROSTER).
 Object.assign(CONFIG.monsters, FIELD_UNITS);
-// v2.64 story mission units (storyUnits.js): also outside the ROSTER.
+// v2.64 story mission units (storyUnits.js): outside the ROSTER unless `roster: true`.
 Object.assign(CONFIG.monsters, STORY_UNITS);
+ROSTER.push(...Object.keys(STORY_UNITS).filter((t) => STORY_UNITS[t].roster));   // young Kael is also a normal capsule
 // A field commander's team: the commander (2 slots) + the first 3 slots' worth of the saved team (not the advisor).
 export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
@@ -343,7 +344,7 @@ export function defaultTeam(size = TEAM_SIZE) {
 }
 // A random valid team of `size` slots for the skirmish foe (common monsters and humans; at most one 2-slot piece).
 export function randomTeam(size, rng = Math.random) {
-  const pool = ROSTER.filter((t) => !RARE.includes(t));
+  const pool = ROSTER.filter((t) => !RARE.includes(t) && !STORY_UNITS[t]);   // no story characters as random foes
   for (let tries = 0; tries < 50; tries++) {
     const out = [], bag = pool.slice();
     while (teamSlots(out) < size && bag.length) {

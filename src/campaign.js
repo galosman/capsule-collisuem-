@@ -21,7 +21,7 @@ export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
 
 export const MISSIONS = {
   kael: {
-    id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'],
+    id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'], recruit: 'kaelYoung',   // joins your capsules once this is finished
     coda: 'Years later, an Enforcer carries a baton shaped like a boy\'s stick. “It warned him every day,” he says. “Nobody ever asks why.”',
     steps: [
       { k: 'scene', id: 'kael-arrive' },
@@ -41,7 +41,8 @@ export const MISSIONS = {
       { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Get help from the stoker' },
       { k: 'battle', fight: 'wheel', goal: 'Hold the wheel court' },
       { k: 'scene', id: 'kael-end' },
-      // Justin's video (2026-12-22) as the closing cut scene; its last shot jumps past the time skip. Not confirmed yet: `off: true` removes it.
+      // Justin's closing video. A longer, smoother one (20-30 s) is coming. To swap: save it as H.264 720p under a NEW file
+      // name (phones cache the old one), add a still .jpg, change these two paths. Any length works, SKIP is always there.
       { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end.mp4', poster: 'assets/cutscenes/kael_prologue_end.jpg' }
     ]
   },

@@ -43,7 +43,7 @@ import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
-import { createMission } from './campaign.js';
+import { createMission, MISSIONS } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { createCoach } from './coach.js';
@@ -53,7 +53,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.67.0';
+const VERSION = '2.68.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -91,7 +91,10 @@ document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { c
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store, { unlockAll: DEV });
+// v2.68 a capsule that only a prologue unlocks stays out of the lists while the prologues are hidden (dev only for now).
+const LISTED = () => ROSTER.filter((t) => DEV || !CONFIG.monsters[t].roster || profile.isUnlocked(t));
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
+for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
 const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
 initSkins((id) => profile.skinOn(id));
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
@@ -772,7 +775,7 @@ function terrainNote(u) {
 // Class badge: icon + class + skill tag (v2.9).
 function classBadge(c) {
   const k = CLASS_INFO[c.unitClass]; if (!k) return '';
-  return '<span class="clsb" style="--cc:' + k.color + '">' + k.icon + ' ' + k.label + '<i>' + c.skillTag + '</i></span>';
+  return '<span class="clsb" style="--cc:' + k.color + '">' + k.icon + ' ' + k.label + '<i>' + (c.skillTag || 'STANDARD') + '</i></span>';
 }
 (function injectClassCss() {
   const st = document.createElement('style');
@@ -2836,7 +2839,7 @@ const squadN = () => (settings.mode === 'skirmish' && squadOk(+settings.squad) ?
 const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
-  const n = ROSTER.filter((t) => profile.isUnlocked(t)).length, locked = ROSTER.length - n, sq = squadN();
+  const all = LISTED(), n = all.filter((t) => profile.isUnlocked(t)).length, locked = all.length - n, sq = squadN();
   $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
 }
 function monsterTile(type, on) {
@@ -2875,7 +2878,7 @@ function paintTeam() {
   paintTeamChips();
   const q = $('teamSearch').value.trim().toLowerCase(), chip = TEAM_CHIPS.find((c) => c.id === teamChip) || TEAM_CHIPS[0];
   let shown = 0;
-  for (const type of ROSTER) {
+  for (const type of LISTED()) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     const hit = chip.test(CONFIG.monsters[type], on) && (!q || q.split(/\s+/).every((w) => (t.textContent + ' ' + type).toLowerCase().includes(w)));
     if (!hit) t.classList.add('hidden'); else shown++;
@@ -2952,7 +2955,7 @@ $('btnTeamDone').addEventListener('click', () => {
 });
 
 pf = initProfiles({
-  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf,
+  profile, sfx, CONFIG, cfgOf, STAGES, get ROSTER() { return LISTED(); }, thumb: monsterThumb, portraitOf,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
@@ -3226,7 +3229,7 @@ async function retryMission() { const f = match.fight; const s = await cg.squad(
 function closeMission() { mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
-  profile.unlockCommander(m.base); sfx.win();
+  profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit); sfx.win();
   await cg.complete(m.id, { first, origin });
   closeMission(); openMenu(); updateMusic();
 }

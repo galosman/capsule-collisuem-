@@ -2,7 +2,7 @@
 // skirmish, the ladder or the walkable-city fights. `storyBattle(id, squad, opts)` turns one into createState options.
 // Map glyphs are the arena ones (arenas.js). `theme` = the look (arenaLook.js / arenaTex.js / inkWorld.js).
 //
-// slots: team slots for the player (Kael and Orphan Man take 2). lead: the field character who is always there.
+// slots: team slots for the player (Orphan Man takes 2, young Kael 1). lead: the field character who is always there.
 // lend: people who fight in this mission even if you haven't unlocked them. fit: roster pieces that may come along once
 // you own them. places: spawn tiles, Symbol first, then the squad in order. coach: this fight can show the first-timer hints.
 import { CONFIG, squadCost } from './rules.js';
@@ -11,8 +11,8 @@ export const STORY_BATTLES = {
   // Aethel 1: the Quota collectors corner Kael on the quay.
   quay: {
     id: 'quay', name: 'Collectors on the Quay', theme: 'aethel', arenaName: 'Aethel Quay', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 5 }, lead: 'kaelYoung', coach: true,
-    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: ['thug', 'scrapper'], pick: ['dockworker', 'fishSeller'],
-    enemy: ['thug', 'scrapper', 'enforcerRecruit', 'scrapper'], symbol: "Collectors' Strongbox", symbolHp: 0.7,
+    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: [], pick: ['dockworker', 'fishSeller', 'watchman'],
+    enemy: ['dutyHauler', 'dutyClerk', 'dutyWatch', 'dutyHauler'], symbol: "Collectors' Strongbox", symbolHp: 0.7,
     goalText: 'Beat every collector, or smash their strongbox.', chip: 'BEAT THE COLLECTORS',
     rows: [
       '.C....P..',
@@ -29,8 +29,8 @@ export const STORY_BATTLES = {
   },
   // Aethel 2: the penalty comes in. Hold the wheel court while the crimson eats the floor.
   wheel: {
-    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 9 }, lead: 'kaelYoung',
-    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: ['thug', 'scrapper'], pick: ['dockworker', 'stoker'],
+    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 8 }, lead: 'kaelYoung',
+    lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: [], pick: ['dockworker', 'stoker', 'fishSeller'],
     enemy: ['crimsonShade', 'crimsonShade', 'crimsonWraith'], symbol: 'Crimson Core', symbolHp: 1.8,
     goalText: 'Hold out for 5 rounds. The crimson spreads every round.',
     goal: {
@@ -62,7 +62,6 @@ export const STORY_BATTLES = {
     ],
     places: { player: [[4, 9], [4, 6], [5, 7], [2, 7], [7, 7], [5, 8]], enemy: [[5, 0], [3, 1], [6, 1], [4, 1]] }
   },
-  // The Cellar: get Orphan Man up the stairs.
   // Everybody here is a stranger to the others. Orphan Man takes the hits, the older kids do what they can (storyUnits.js).
   breakout: {
     id: 'breakout', name: 'The Only Door', theme: 'cellar', arenaName: 'The Cellar', cmd: 'orphan', slots: 5, ap: { player: 6, enemy: 6 }, lead: 'fieldOrphan', field: true, coach: true,

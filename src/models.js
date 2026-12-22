@@ -11,6 +11,7 @@ import { advisorOf } from './fieldCommanders.js';
 import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
+import { townsperson } from './townsperson.js';
 import { art } from './artStyle.js';
 import { skinOf, skinUniforms, recolor } from './skins.js';
 import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
@@ -129,6 +130,7 @@ function createInkModel(type, team, cmd, rival) {
 }
 
 export function createModel3D(type, team, cmd = null, rival = null) {
+  const town = CONFIG.monsters[type] && CONFIG.monsters[type].coat ? CONFIG.monsters[type] : null;
   { const st = CONFIG.monsters[type]; if (st && (st.modelAs || st.look)) type = st.modelAs || st.look; }   // v2.64 story units borrow a body when they have no sprite
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
   if ((type === 'symbol' || (CONFIG.monsters[type] && CONFIG.monsters[type].fieldCmd)) && cmd) return createCommanderModel(cmd, team, rival);
@@ -142,7 +144,9 @@ export function createModel3D(type, team, cmd = null, rival = null) {
   const sphere = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; body.add(o); return o; };
   const cone = (r, h, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(x, y, z); o.rotation.z = rot; o.castShadow = true; body.add(o); return o; };
   const cyl = (r1, r2, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; body.add(o); return o; };
-  if (HUMANS_CONFIG[type] || DEVOTEES[type] || ORPHANS[type]) {
+  if (town) {
+    const p = townsperson(town.coat, town.hat); p.root.scale.setScalar(1.12); p.root.position.y = 0.1; p.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); body.add(p.root);
+  } else if (HUMANS_CONFIG[type] || DEVOTEES[type] || ORPHANS[type]) {
     // Quota humans + the Scrapper's barricade (humansData.js): people in gear, no capsule sphere under them.
     const built = buildHumanMesh(THREE, type, team);
     for (const o of [...built.body.children]) body.add(o);

@@ -1,34 +1,36 @@
 // Story campaign units (v2.65): pieces that only exist inside story missions. They are merged into CONFIG.monsters by
-// rules.js but never into the ROSTER, so Edit Team, skirmish and the ladder don't see them.
+// rules.js but never into the ROSTER (except `roster: true`), so Edit Team, skirmish and the ladder don't see them.
+// `coat` / `hat` = the plain townsperson drawn when there is no sprite (Classic 3D style).
 // Pure data. Art: assets/sprites/<id>.png + a "lazy" manifest entry (loaded when a mission opens). `look` = the 3D
 // person drawn when there is no sprite (Classic 3D style); `modelAs` = borrow another unit's art, `skin` = recoloured.
 //
 // Aethel's people come from Justin's lineup picture. kaelYoung is a placeholder pose until the animated art arrives:
 // replace assets/sprites/kaelYoung.png and list its frames / loops in the manifest, nothing else changes.
 export const STORY_UNITS = {
-  // Kael before the Enforcers (form kael_pre_enforcer): a field character with one passive and no ULT.
+  // Kael before the Enforcers (form kael_pre_enforcer): leads the harbor fights, no ULT. One slot, and (Justin) the one
+  // story piece that is also a normal capsule: `roster: true` puts him in the ROSTER, finishing the harbor unlocks him.
   kaelYoung: {
-    name: 'Kael', element: 'Neutral', human: true, hp: 150, atk: 28, def: 18, move: 4, range: 1, crit: 0.12, movement: 'stride', squadCost: 2,
-    model: 'kaelYoung', look: 'scrapper', unitClass: 'melee', grit: 0.25, form: 'kael_pre_enforcer',
-    role: 'Field character', trait: 'Takes 2 team slots. A gifted fighter long before the baton. Stand Your Ground: below half HP he hits 25% harder. No ULT yet.'
+    name: 'Young Kael', element: 'Neutral', human: true, roster: true, hp: 104, atk: 26, def: 15, move: 3, range: 1, crit: 0.1, movement: 'stride',
+    model: 'kaelYoung', coat: 0x3a4a5e, hat: 0x1c1a1e, unitClass: 'melee', grit: 0.25, form: 'kael_pre_enforcer',
+    role: 'Fighter', trait: 'Human (Neutral). A gifted fighter long before the baton. Stand Your Ground: below half HP he hits 25% harder.'
   },
   dockworker: {
-    name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', look: 'thug', unitClass: 'defender',
+    name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', coat: 0xb8a888, hat: 0x3a3a3a, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). Slow, and very hard to move.',
     ability: { id: 'holdLine', name: 'Hold the Line', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
   },
   stoker: {
-    name: 'Pump-house Stoker', element: 'Neutral', human: true, hp: 110, atk: 23, def: 18, move: 2, range: 1, crit: 0.05, model: 'stoker', look: 'enforcerRecruit', unitClass: 'melee',
+    name: 'Pump-house Stoker', element: 'Neutral', human: true, hp: 110, atk: 23, def: 18, move: 2, range: 1, crit: 0.05, model: 'stoker', coat: 0x3a322c, hat: 0x2a2624, unitClass: 'melee',
     role: 'Bruiser', trait: 'Human (Neutral). Twenty years of shovelling coal.',
     ability: { id: 'baton', name: 'Shovel Slam', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
   },
   watchman: {
-    name: 'Harbor Watchman', element: 'Neutral', human: true, hp: 98, atk: 21, def: 16, move: 3, range: 1, crit: 0.06, model: 'watchman', look: 'enforcerRecruit', unitClass: 'melee',
+    name: 'Harbor Watchman', element: 'Neutral', human: true, hp: 98, atk: 21, def: 16, move: 3, range: 1, crit: 0.06, model: 'watchman', coat: 0x26304e, hat: 0x1a2038, unitClass: 'melee',
     role: 'Spotter', trait: 'Human (Neutral). He has walked these piers every night for thirty years.',
     ability: { id: 'mark', name: 'Lantern Mark', kind: 'enemy', cost: 2, range: 4, dmgMult: 1.25, turns: 2, desc: 'Holds his lantern on an enemy in range: it takes +25% damage from every attack and ability for 2 turns.' }
   },
   fishSeller: {
-    name: 'Fish Seller', element: 'Neutral', human: true, hp: 88, atk: 17, def: 13, move: 3, range: 1, crit: 0.05, model: 'fishSeller', look: 'trayServant', unitClass: 'melee',
+    name: 'Fish Seller', element: 'Neutral', human: true, hp: 88, atk: 17, def: 13, move: 3, range: 1, crit: 0.05, model: 'fishSeller', coat: 0xb0a488, hat: 0xcabfa0, unitClass: 'melee',
     role: 'Healer', trait: 'Human (Neutral). Feeds half the harbor and patches up the rest.',
     ability: { id: 'offering', name: 'Patch Up', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
@@ -62,6 +64,21 @@ export const STORY_UNITS = {
     name: 'Key Enforcer', element: 'Neutral', human: true, hp: 104, atk: 23, def: 17, move: 2, range: 1, crit: 0.05, model: 'enforcerRecruit', modelAs: 'enforcerRecruit', unitClass: 'melee',
     role: 'Has the key', trait: 'Human (Neutral). The key to the only door hangs on the left side of his belt.',
     ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
+  },
+  // The quay's Quota collectors: people of Aethel too, working off their own late marks (Justin: only townspeople in the
+  // harbor, no slum or black market characters). They borrow the townspeople's drawings in the Quota's dark red.
+  dutyHauler: {
+    name: 'Duty Hauler', element: 'Neutral', human: true, hp: 104, atk: 24, def: 13, move: 2, range: 1, crit: 0.05, model: 'dutyHauler', skin: 'dutyHauler', coat: 0x7a2c2c, hat: 0x3a3a3a, unitClass: 'melee',
+    role: 'Collector', trait: 'Human (Neutral). Carries crates by day. Collects by night, until his own marks are paid off.'
+  },
+  dutyWatch: {
+    name: 'Duty Watch', element: 'Neutral', human: true, hp: 98, atk: 20, def: 18, move: 3, range: 1, crit: 0.05, model: 'dutyWatch', skin: 'dutyWatch', coat: 0x6a2428, hat: 0x2a1418, unitClass: 'melee',
+    role: 'Collector', trait: 'Human (Neutral). Traded the harbor\'s blue coat for the Quota\'s red one.',
+    ability: { id: 'mark', name: 'Name on the List', kind: 'enemy', cost: 2, range: 4, dmgMult: 1.25, turns: 2, desc: 'Points out an enemy in range: it takes +25% damage from every attack and ability for 2 turns.' }
+  },
+  dutyClerk: {
+    name: 'Duty Clerk', element: 'Neutral', human: true, hp: 78, atk: 19, def: 12, move: 3, range: 2, crit: 0.05, model: 'dutyClerk', skin: 'dutyClerk', coat: 0x5a2a2c, hat: 0x2a2020, unitClass: 'melee',
+    role: 'Collector', trait: 'Human (Neutral). Reads out what everybody owes, starting with himself.'
   },
   // What a missed Quota sends: red shadows of the people it took.
   crimsonShade: {

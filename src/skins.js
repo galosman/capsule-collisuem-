@@ -18,6 +18,10 @@ export const SKINS = {
   veiledSpy: { name: 'Emerald Veil', rules: [{ from: { s: [0, 0.5], v: [0, 0.5] }, to: { h: 158, s: 0.45, vk: 1.12, va: 0.02 } }] },
   // v2.64 not a reward: how the penalty's shades look (storyUnits.js `skin`).
   crimsonShade: { name: 'The Penalty', rules: [{ from: { s: [0, 1], v: [0, 1] }, to: { h: 354, s: 0.85, vk: 1.5, va: 0.06 } }] },
+  // The harbor's collectors: townspeople in the Quota's dark red (storyUnits.js `skin`).
+  dutyHauler: { name: 'Quota Red', rules: [{ from: { h: [40, 22], s: [0.08, 0.36], v: [0.5, 1] }, to: { h: 356, s: 0.62, vk: 0.68, va: 0 } }] },
+  dutyWatch: { name: 'Quota Red', rules: [{ from: { h: [224, 34], s: [0.2, 1], v: [0, 0.75] }, to: { h: 354, s: 0.68, vk: 1.15, va: 0.02 } }] },
+  dutyClerk: { name: 'Quota Red', rules: [{ from: { h: [28, 22], s: [0.3, 0.8], v: [0.12, 0.52] }, to: { h: 354, s: 0.6, vk: 1.1, va: 0.02 } }] },
   // v2.67 story extras that share one drawing (id = 'npc:' + the art id): only the coat changes.
   'npc:kidPip': { name: 'Rust', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 18, s: 0.55, vk: 1.25, va: 0.03 } }] },
   'npc:kidWren': { name: 'Moss', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 110, s: 0.38, vk: 1.15, va: 0.02 } }] },

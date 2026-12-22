@@ -25,7 +25,7 @@ test('who has abilities: 21 of 26, with a mix of types and costs', () => {
     horusBlade: 'horusStrike:3', compassScout: 'waypoint:2', veiledSpy: 'spot:2', trayServant: 'offering:1',
     kira: 'formation:1', talia: 'hitRun:3', bram: 'holdLine:2', ezra: 'longShot:3', jude: 'jam:2', fieldOrphan: 'aegis:2', fieldCleo: 'decree:2', fieldPhattra: 'jam:2', fieldKael: 'baton:4',
     dockworker: 'holdLine:2', stoker: 'baton:4', watchman: 'mark:2', fishSeller: 'offering:1',
-    youngKira: 'offering:1', youngBram: 'holdLine:2', youngTalia: 'hitRun:3', youngJude: 'jam:2', keyWarden: 'baton:4' });   // v2.41 Orphan Man on the field: Shield Projection
+    youngKira: 'offering:1', youngBram: 'holdLine:2', youngTalia: 'hitRun:3', youngJude: 'jam:2', keyWarden: 'baton:4', dutyWatch: 'mark:2' });   // v2.41 Orphan Man on the field: Shield Projection
   for (const t of ['flameDragon', 'seaSerpent', 'shadowFiend', 'tidewarden', 'wraith']) assert.equal(CONFIG.monsters[t].ability, undefined, t + ' is stat-only');
 });
 

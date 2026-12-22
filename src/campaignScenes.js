@@ -7,7 +7,7 @@ export const CAMPAIGN_SPEAKERS = {
   clerk: { name: 'Quota Clerk', color: '#d8c8a0', img: 'assets/sprites/clerk.png' },
   stoker: { name: 'Stoker', color: '#ffb080', img: 'assets/sprites/stoker.png' },
   watchman: { name: 'Watchman', color: '#c8d4e8', img: 'assets/sprites/watchman.png' },
-  collector: { name: 'Collector', color: '#ff9a8a', img: 'assets/portraits/thug.jpg' },
+  collector: { name: 'Collector', color: '#ff9a8a', img: 'assets/sprites/dockworker.png' },
   kira: { name: 'Kira', color: '#ff9a9a', img: 'assets/portraits/kira.jpg' },
   talia: { name: 'Talia', color: '#8fd8d0', img: 'assets/portraits/talia.jpg' },
   bram: { name: 'Bram', color: '#c8d0a0', img: 'assets/portraits/bram.jpg' },
@@ -42,8 +42,9 @@ export const CAMPAIGN_SCENES = {
   'kael-clerk': [
     { who: 'clerk', text: 'Duties, late marks, debts. It all goes in the book. Somebody in Aethel is out of chances.', focus: { x: 8.5, z: 14.5 } },
     { who: 'kael', text: 'Out of chances with who?' },
-    { who: 'clerk', text: 'It doesn\'t give me a name. It only says tonight. So they sent collectors.' },
-    { who: 'collector', text: 'Nobody leaves the quay until we find out whose it is. Move aside, big man.', focus: { x: 14.5, z: 13.5 } },
+    { who: 'clerk', text: 'It doesn\'t give me a name. It only says tonight. So the collectors are out.' },
+    { who: 'kael', text: 'That\'s Marrow from the crane. They\'re our neighbours.', focus: { x: 14.5, z: 13.5 } },
+    { who: 'collector', text: 'And we\'ve got late marks of our own to work off. Nobody leaves the quay until we know whose it is. Sorry, Kael.' },
     { who: 'kael', text: '{name}. You call it, I\'ll hit it.', focus: null }
   ],
   'kael-bell': [

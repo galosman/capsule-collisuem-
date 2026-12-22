@@ -28,6 +28,7 @@ export const BIOS = {
   barricade: 'Planks, sheet metal and an old tyre. Ugly, but it stops a bullet.',
   rimeback: 'A glacier tortoise from the frozen canals under Ashford. Where it plants its feet, the water turns to walls of blue ice.',
   iceWall: 'Canal water frozen solid in a heartbeat. Fire chews through it; everything else just bounces off.',
+  kaelYoung: 'The strongest kid on the Aethel docks, years before anyone handed him a baton. Most of his fights are about getting his little brother home on time.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';
