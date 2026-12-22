@@ -28,6 +28,7 @@ import { Fx, tween, sleep, ease } from './fx.js';
 import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
+import { initChatter } from './chatter.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
@@ -44,7 +45,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.56.0';
+const VERSION = '2.57.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -58,7 +59,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.35 };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'tac', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.35, chatter: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
@@ -455,7 +456,7 @@ function disposeTree(root) {
   });
 }
 function buildWorld() {
-  seeThru.clear(boardHolder);
+  seeThru.clear(boardHolder); if (chat) chat.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
@@ -1167,6 +1168,7 @@ async function playUlt(ev) {
     for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.burst(up(p, 0.5), F.fog || 0xbfdcff, { count: 20, speed: 1.4, size: 0.4, life: 1.2 }); }
     logLine(ultName + ': ' + (mine ? 'your units are' : 'the enemy is') + ' hidden until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
   }
+  if (cv) sayFor('ult', cv.id);
   await sleep(300);
 }
 async function playCmdEvent(ev) {
@@ -1191,6 +1193,39 @@ async function playCmdEvent(ev) {
     const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ': +1 AP this turn.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
   }
 }
+
+/* ------------------------------ character dialog (v2.57) ------------------------------ */
+// Short lines between your commander and capsules. Words: dialogLines.js. When / how: chatter.js. Never awaited.
+let chat = null;
+const whoIs = (u) => u.adv || u.cmd || u.type;   // an advisor holding the back line speaks as themselves
+const talker = (u) => ({ id: u.id, who: whoIs(u), name: nm(u), leader: !u.adv && !!u.cmd });
+// `forId`: only that piece may react (the one who was shielded or healed)
+function sayFor(kind, id = null, forId = null) {
+  if (!chat || !started || state.winner) return;
+  const u = id && U(id); if (kind !== 'start' && (!u || u.team !== 'player' || isProp(u))) return;
+  const side = state.units.filter((o) => o.team === 'player' && o.alive && !isProp(o) && (!forId || o.id === forId || o === u));
+  chat.note(kind, u ? talker(u) : null, side.map(talker));
+}
+function sayDeath(v, by) {
+  const u = v && U(v.id); if (!u || isProp(u)) return;
+  if (u.team === 'player') sayFor('fall', u.id); else sayFor('ko', by);
+}
+function sayFace(u) {
+  const id = whoIs(u), e = portraitEntry(id);
+  return e ? e.src : portraitOf(id) || (u.adv || u.cmd ? leaderPortrait(leaderOf(u.team), u.team).src : monsterThumb(u.type, u.team, 96));
+}
+const sayV = new THREE.Vector3();
+chat = initChatter({
+  reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
+  enabled: () => settings.chatter !== false,
+  blocked: () => !started || menuOpen || !!state.winner || !!cine || !!aim || !!ultMode || !!target || document.body.classList.contains('tmOn') || $('cutIn').classList.contains('show') || (uf && uf.info.active),
+  speaker(id) {
+    const u = U(id), v = u && views.get(id); if (!v || !u.alive || !v.root.visible) return null;
+    sayV.copy(v.root.position); sayV.y += v.hp.sprite.position.y + 0.15; sayV.project(camera);
+    const seen = sayV.z < 1 && Math.abs(sayV.x) < 1 && Math.abs(sayV.y) < 1, k = sayV.z < 1 ? 1 : -1;
+    return { name: nm(u), img: sayFace(u), seen, x: (sayV.x * k * 0.5 + 0.5) * innerWidth, y: (-sayV.y * k * 0.5 + 0.5) * innerHeight };
+  }
+});
 
 /* ------------------------------ Ultimate Finish (v2.35) ------------------------------ */
 // A ULT "arms" a finish window for the rest of that turn (Justin: two tiers, scored with points). Every KO the ULT's
@@ -1427,10 +1462,12 @@ function flashUnit(v, ms = 90) {
 let freezeUntil = 0;
 async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms; await sleep(ms); }
 const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
-function setFrac(v, frac) { if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
+function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor('hurt', v.id); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
+  const by = ringId;
   if (v) await maybeFinish(v);
+  sayDeath(v, by);
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
   if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
@@ -1578,6 +1615,7 @@ async function playAttack(ev) {
 // v2.39 commander damage hooks on a hit: Ward soaked, Orphan Man intercepted, Cleo's contract, Kael/Therma cuts.
 async function redirectFx(h, at) {
   if (h.ward) { fx.text('WARD -' + h.ward, up(at, 0.9), { color: '#9fd8ff', size: 0.62, life: 1.0 }); syncStatus(); }
+  if (h.icpt && !h.icpt.killed) sayFor('help', h.icpt.unitId, h.defenderId || h.unitId);
   if (h.absorbed) fx.text('ABSORBED ' + h.absorbed, up(at, -0.55), { color: '#ff7088', size: 0.55, life: 1.0 });
   if (h.calmCut) fx.text('CLEAR HEAD', up(at, -0.55), { color: '#9fe0ff', size: 0.5, life: 0.9 });
   for (const [r, word, col] of [[h.icpt, 'INTERCEPTED', 0x9fd8ff], [h.contract, 'CONTRACT', 0xffb347]]) {
@@ -1637,7 +1675,7 @@ async function playAbility(ev) {
     const t = U(ev.targetId), q = uPos(t);
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
     sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
-    logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side);
+    logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side); sayFor('help', u.id, t.id);
   } else if (ev.id === 'barricade') {
     if (ev.removed) { const w = views.get(ev.removed); if (w) deathAnim(w, 0x8a6a4a); }
     const b = U(ev.spawned), q = uPos(b);
@@ -1699,7 +1737,7 @@ async function playAbility(ev) {
     for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
     syncStatus(); await sleep(260);
-    logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side);
+    logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side); if (ev.targetId !== u.id) sayFor('help', u.id, ev.targetId);
   } else if (ev.id === 'horusStrike') {  // Horus Blade: emerald slash through the armour
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 120); sfx.windup();
@@ -2840,7 +2878,7 @@ function newGame() {
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   refreshUI();
   const tk = runToken;
-  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) checkAutoEnd(); });
+  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
@@ -3050,6 +3088,7 @@ function frame() {
   { const pts = []; for (const v of views.values()) if (v.root.visible) pts.push(seePt(v)); seeThru.update(camera, pts, Math.min(0.05, raw)); }
   focusFade(Math.min(0.05, raw));
   if (art.ink) inkBillboards();
+  if (chat) chat.update(Math.min(0.05, raw));
   // shoulder view: HP bars right in front of the lens would fill the screen, so hide them for this render only
   const hidHp = [];
   const hidCine = [];
@@ -3188,6 +3227,7 @@ window.__capsule = {
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
   select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
+  chat: () => chat, say: (k, id, f) => sayFor(k, id, f),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   quit: () => quitFight(),
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,

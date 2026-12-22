@@ -6,10 +6,11 @@
 const CSS = `
 #btnGear{position:relative}
 #btnGear.dz::after{content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 6px #ff4d5e}
-#setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px}
+#setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px;max-height:calc(100dvh - 74px - var(--sat,0px) - var(--sab,0px));overflow-y:auto}
 #setPanel.hidden{display:none}
+body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #setPanel h4{margin:0 0 4px;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
-#setPanel .srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
+#setPanel .srow{display:flex;flex:none;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
 #setPanel .srow:first-of-type{border-top:0}
 #setPanel .srow .tx{flex:1;min-width:0;font-size:13px;font-weight:800;color:#e8f2ff;line-height:1.2}
 #setPanel .srow .tx small{display:block;font-size:10.5px;font-weight:600;color:#9fb4cf;margin-top:2px}
@@ -61,11 +62,12 @@ export function initPolish({ settings, saveSettings, sfx, onChange }) {
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish') +
+    row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>';
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
 
-  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice' };
+  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
   const paint = () => {
     for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
     gear.classList.toggle('dz', !!settings.danger);
