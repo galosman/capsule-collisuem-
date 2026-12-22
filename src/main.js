@@ -20,7 +20,7 @@ import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
-import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, spriteLoadsLeft } from './inkSprites.js';
+import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, loadLazyArt, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
@@ -46,6 +46,7 @@ import { createCampaignSave } from './campaignSave.js';
 import { createMission, MISSIONS } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { STORY_BATTLES, storyBattle } from './storyBattles.js';
+import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
 import { ZONES, exitOpen } from './hubZones.js';
@@ -58,7 +59,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.69.1';
+const VERSION = '2.70.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -104,7 +105,15 @@ const LISTED = () => ROSTER.filter((t) => DEV || !CONFIG.monsters[t].roster || p
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
 for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
 const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
-initSkins((id) => profile.skinOn(id));
+// What your units wear: their recolour or outfit from the profile. In a story mission the outfits follow the story instead
+// (young Kael's clothes are torn from the wheel fight on).
+initSkins((id) => {
+  if (!mission || !isOutfit(id)) return profile.skinOn(id);
+  return Object.values(STORY_BATTLES).some((b) => b.outfits && b.outfits.includes(id) && (mission.has('won:' + b.id) || (match && match.mode === 'mission' && match.fight === b.id)));
+});
+// Art that only loads when it's needed: capsules from the prologues you own, outfits you wear.
+const myLazyArt = () => (art.ink ? loadLazyArt([...ROSTER.filter((t) => CONFIG.monsters[t].roster && profile.isUnlocked(t)), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
+await myLazyArt();
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
 if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
 
@@ -3009,7 +3018,7 @@ cu = initCommanderUI({
   useMonster: (id, t) => playerMUlt(id, t),
   ultSource: () => settings.ultSource,
   field: () => fieldAdv(),
-  onSkin: () => { if (menuOpen) refreshIdle(); },
+  onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
   setField: (adv) => { settings.field = { ...(settings.field || {}) }; if (adv) settings.field[profile.commander] = adv; else delete settings.field[profile.commander]; saveSettings(); idleKey = null; refreshIdle(); },
   setUltSource: (v) => { settings.ultSource = v === 'monsters' ? 'monsters' : 'commander'; saveSettings(); },
   monsterName: (t) => CONFIG.monsters[t].name,
@@ -3665,7 +3674,7 @@ function inkSmear(v, team) {
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
-cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + t + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
+cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
   renderer, store, profile, sfx, dev: DEV,

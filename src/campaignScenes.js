@@ -1,8 +1,10 @@
 // Story campaign dialogue (v2.65). PLACEHOLDER WRITING by Claude: Justin rewrites it; only the text needs to change.
-// Same format as story.js (which merges these in): { who, text, focus }. {name} = the player's own character.
+// Same format as story.js (which merges these in): { who, text, focus }. `play: [npc id, 'attack']` = that person plays
+// a drawn move while the line shows (manifest play-once sequence). `unit` on a speaker = their picture follows that
+// unit's outfit. {name} = the player's own character.
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
-  kael: { name: 'Kael', color: '#8fe3ea', img: 'assets/sprites/kaelYoung.png' },
+  kael: { name: 'Kael', color: '#8fe3ea', img: 'assets/sprites/kaelYoung.png', unit: 'kaelYoung' },
   orin: { name: 'Orin', color: '#ffd9a0', img: 'assets/sprites/orin.png' },
   clerk: { name: 'Quota Clerk', color: '#d8c8a0', img: 'assets/sprites/clerk.png' },
   stoker: { name: 'Stoker', color: '#ffb080', img: 'assets/sprites/stoker.png' },
@@ -31,9 +33,11 @@ export const CAMPAIGN_SCENES = {
     { who: 'kael', text: 'My little brother. Come on. I need to go yell at him.' }
   ],
   'kael-orin': [
-    { who: 'orin', text: 'Kael! Watch! This is the finishing move.', focus: { x: 13.5, z: 11.5 } },
-    { who: 'narrator', text: 'He swings his stick at a crate. The crate wins.' },
-    { who: 'kael', text: 'The nets, Orin. This morning. And the bell, twice this week.' },
+    { who: 'orin', text: 'Kael! You have to see this. Best stick in Aethel.', focus: { x: 13.5, z: 11.5 } },
+    { who: 'orin', text: 'And this is the finishing move!', play: ['orin', 'attack'] },
+    { who: 'narrator', text: 'The stick whistles past a crate. The crate wins anyway.' },
+    { who: 'kael', text: '…Your elbow\'s too high. It\'s a good stick, though.' },
+    { who: 'kael', text: 'But the nets, Orin. This morning. And the bell, twice this week.' },
     { who: 'orin', text: 'I was busy! I\'ll do the bell tonight. Promise.' },
     { who: 'kael', text: 'You promised yesterday. I can\'t keep covering for you.', focus: null },
     { who: 'narrator', text: 'Orin tugs his sleeve down over his watch, and smiles.' },

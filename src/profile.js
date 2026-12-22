@@ -3,7 +3,8 @@ import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
 import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam, squadOk } from './rules.js';
 import { HUMAN_UNLOCK } from './humansData.js';
-import { XP, LEVEL_XP, FIELD_LEVEL, REWARDS, RELATED, levelInfo, levelFor, skinSource } from './progress.js';
+import { XP, LEVEL_XP, FIELD_LEVEL, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
+import { isOutfit } from './skins.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -43,10 +44,10 @@ export function createProfile(storage, opts = {}) {
   };
   // Commander levels (v2.62): xp per commander; what a level opens is looked up in progress.js, never stored.
   const lvl = (id, d = data) => levelFor((d && d.xp && d.xp[id]) || 0);
-  const skinOpen = (id, d = data) => { const s = skinSource(id); return !!s && (!!opts.unlockAll || lvl(s.cmd, d) >= s.level); };
+  const skinOpen = (id, d = data) => { if (isOutfit(id)) return isUnlocked(id, d); const s = skinSource(id); return !!s && (!!opts.unlockAll || lvl(s.cmd, d) >= s.level); };
   const AVATAR_LEVEL = (REWARDS.find((r) => r.kind === 'avatar') || {}).level;
-  // A picture is a roster monster, or 'cmd:<id>' = a commander's portrait.
-  const avatarOpen = (a, d = data) => { const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && isUnlocked(a, d); };
+  // A picture is a roster monster, 'cmd:<id>' = a commander's portrait, or 'npc:<id>' = someone from the story.
+  const avatarOpen = (a, d = data) => { const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && isUnlocked(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && isUnlocked(a, d); };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: stays in memory */ } };
   const sanitize = (d) => {
@@ -60,14 +61,14 @@ export function createProfile(storage, opts = {}) {
     const p = d.player && typeof d.player === 'object' ? d.player : {};
     const xp = {};
     for (const [id, n] of Object.entries(d.xp && typeof d.xp === 'object' ? d.xp : {})) if (RELATED[id] !== undefined && Math.floor(n) > 0) xp[id] = Math.min(LEVEL_XP[LEVEL_XP.length - 1], Math.floor(n));
-    const skins = (Array.isArray(d.skins) ? d.skins : []).filter((id, i, a) => a.indexOf(id) === i && skinOpen(id, { xp }));
+    const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
+    const skins = (Array.isArray(d.skins) ? d.skins : []).filter((id, i, a) => a.indexOf(id) === i && skinOpen(id, { xp, ladder, recruits }));
     const fieldKept = (Array.isArray(d.fieldKept) ? d.fieldKept : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);
-    const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) || (/^cmd:/.test(p.avatar) && avatarOpen(p.avatar, { xp })) ? p.avatar : '' };
+    const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) || (/^(cmd|npc):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
     const cmds = (Array.isArray(d.cmds) ? d.cmds : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);   // v2.64 opened by finishing their prologue
     const commander = cmdUnlocked(d.commander, { ladder, cmds }) ? d.commander : 'cleo';
-    const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, { ladder, recruits }, +k);
     return { wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, recruits, squads, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };

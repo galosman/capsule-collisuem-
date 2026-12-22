@@ -26,6 +26,9 @@ export const REWARDS = [
   { level: 10, kind: 'accessory' }
 ];
 
+// v2.70 profile pictures from the story ('npc:<id>'): open once you own the capsule that prologue gives you.
+export const STORY_AVATARS = { orin: { name: 'Orin', src: 'assets/avatars/orin.webp', needs: 'kaelYoung' } };
+
 export const levelFor = (xp) => { let l = 1; while (l < MAX_LEVEL && xp >= LEVEL_XP[l]) l++; return l; };
 // { level, into, need, frac }: progress inside the current level (need 0 = max level).
 export function levelInfo(xp) {

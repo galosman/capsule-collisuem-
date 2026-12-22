@@ -168,8 +168,8 @@
     "once": true
    },
    "walk": {
-    "n": 6,
-    "fps": 10
+    "n": 4,
+    "fps": 6
    },
    "skill": {
     "n": 6,
@@ -200,12 +200,83 @@
  },
  "kaelYoung": {
   "h": 2.2,
-  "smooth": true
+  "smooth": true,
+  "lazy": true,
+  "frames": [
+   "windup",
+   "attack",
+   "follow"
+  ],
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 8
+   },
+   "walk": {
+    "n": 6,
+    "fps": 9
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   }
+  }
+ },
+ "kaelTorn": {
+  "h": 2.2,
+  "smooth": true,
+  "lazy": true,
+  "frames": [
+   "windup",
+   "attack",
+   "follow"
+  ],
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 8
+   },
+   "walk": {
+    "n": 4,
+    "fps": 6
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   }
+  }
  },
  "orin": {
-  "h": 1.68,
+  "h": 1.77,
   "smooth": true,
-  "lazy": true
+  "lazy": true,
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 7
+   },
+   "walk": {
+    "n": 6,
+    "fps": 10
+   },
+   "attack": {
+    "n": 6,
+    "fps": 8,
+    "once": true
+   }
+  }
  },
  "dockworker": {
   "h": 2.35,

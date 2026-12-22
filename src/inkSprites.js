@@ -96,10 +96,18 @@ function aliases() {
 // v2.64 "lazy": true = story characters, loaded when a mission opens (loadLazySprites) instead of at startup.
 const LAZY = [];
 let lazyP = null;
+const lazyOne = {};          // id -> its load, so an entry never loads twice
+const loadOnce = (en) => lazyOne[en[0]] || (lazyOne[en[0]] = loadEntry(en));
 export function loadLazySprites() {
-  if (!lazyP) lazyP = Promise.all(LAZY.map(loadEntry)).then(() => { aliases(); setTimeout(pump, 0); });   // an alias of lazy art resolves now
+  if (!lazyP) lazyP = Promise.all(LAZY.map(loadOnce)).then(() => { aliases(); setTimeout(pump, 0); });   // an alias of lazy art resolves now
   return lazyP;
 }
+// v2.70: only these ids (a capsule you own whose art is lazy, an outfit you wear).
+export function loadLazyArt(ids) {
+  return Promise.all(LAZY.filter(([id]) => ids.includes(id)).map(loadOnce)).then(() => { setTimeout(pump, 0); });
+}
+// v2.70 an outfit (skins.js `art`) is drawn from its own sprite set, so it needs no repainting on top.
+const outfitArt = (skin) => (skin && skin.art && hasSpriteArt(skin.art) ? skin.art : null);
 function loadEntry([id, o]) {
   return new Promise((ok) => {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || (o && o.as)) return ok();
@@ -328,6 +336,7 @@ function loadArt(id, art, e) {
 
 // A square portrait of the ink sprite (menus, TEAM strip, cut-ins), as a data URL.
 export function inkThumb(type, team, N, cmd = null, skin = null) {
+  const fit = outfitArt(skin); if (fit) { type = fit; cmd = skin = null; }
   const e = inkSprite(type, team, cmd), src = e.canvas, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
   g.imageSmoothingQuality = 'high'; g.drawImage(src, (N - w) / 2, N - h - N * 0.02, w, h);
@@ -430,6 +439,7 @@ export function buildTeamBase(team, fp = null, scale = 1) {
 /* ------------------------------ the UnitBillboard ------------------------------ */
 // body (the group main.js squashes, bobs and turns to the camera) > flip (mirrors left/right) > plane.
 export function buildBillboard(type, team, cmd = null, rival = null, skin = null) {
+  const fit = outfitArt(skin); if (fit) { type = fit; cmd = skin = null; }
   const e = inkSprite(type, team, cmd, rival);
   const body = new THREE.Group(), flip = new THREE.Group(); body.add(flip); flip.position.y = BASE_TOP;
   const mat = spriteMaterial(e.frames.idle, skin);

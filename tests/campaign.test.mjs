@@ -113,3 +113,16 @@ test('hints: off means silent, each one retires after you do it', () => {
   assert.match(c.current(n).text, /Kael/); c.note('select');
   const next = c.current({ ...n, sel: true }); assert.match(next.text, /Blue tiles/); assert.ok(done.size >= 1);
 });
+
+test('v2.70: torn outfit and Orin picture open with young Kael, and survive a reload', async () => {
+  const { SKINS } = await import('../src/skins.js'), { readFileSync, existsSync } = await import('node:fs');
+  const man = JSON.parse(readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url)));
+  const st = store(), p = createProfile(st);
+  assert.equal(p.setSkin('kaelYoung', true), false); assert.equal(p.setAvatar('npc:orin'), false);
+  p.recruit('kaelYoung');
+  assert.equal(p.setSkin('kaelYoung', true), true); assert.equal(p.setAvatar('npc:orin'), true); assert.equal(p.setAvatar('npc:nobody'), false);
+  const q = createProfile(st); assert.equal(q.skinOn('kaelYoung'), true); assert.equal(q.avatar, 'npc:orin');
+  assert.ok(man[SKINS.kaelYoung.art]); assert.deepEqual(STORY_BATTLES.wheel.outfits, ['kaelYoung']);
+  for (const id of ['kaelYoung', 'kaelTorn', 'orin']) for (const [n, l] of Object.entries(man[id].loops)) for (let i = 0; i < l.n; i++) assert.ok(existsSync(new URL('../assets/sprites/' + id + '/' + n + '_' + String(i).padStart(2, '0') + '.png', import.meta.url)), id + ' ' + n + i);
+  for (const s of MISSIONS.kael.steps) if (s.k === 'video') assert.ok(existsSync(new URL('../' + s.src, import.meta.url)));
+});

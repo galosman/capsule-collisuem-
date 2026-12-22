@@ -5,6 +5,7 @@ import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
 import { REWARDS, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
+import { MISSIONS } from './campaign.js';
 import { canField, advisorsFor, FIELD, FIELD_UNITS } from './fieldCommanders.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -250,8 +251,14 @@ export function initCommanderUI(ctx) {
     return '<div class="rwLine' + (open ? '' : ' lk') + '" data-kind="' + r.kind + '"><span class="lv">LV ' + r.level + '</span>' + rewardPic(id, r) + '<span class="tx">' + esc(label(id, r)) + '<small>' + sub + '</small></span>' +
       (open && u ? '<button data-skin="' + u + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'WEAR') + '</button>' : open && r.kind === 'avatar' ? '<button data-av="' + id + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'USE') + '</button>' : '') + '</div>';
   }
+  // v2.70 the outfit of the capsule this commander's prologue gave you (young Kael), once you own it.
+  function outfitRow(id) {
+    const u = MISSIONS[id] && MISSIONS[id].recruit, sk = u && skinOf(u); if (!sk || !sk.art || !profile.skinOpen(u)) return '';
+    const on = profile.skinOn(u);
+    return '<div class="rwLine" data-kind="outfit"><span class="lv">STORY</span><img alt="" src="assets/sprites/' + sk.art + '.png"><span class="tx">' + esc(ctx.monsterName(u) + ' outfit: ' + sk.name) + '<small>' + (on ? 'Wearing it' : 'Unlocked') + '</small></span><button data-skin="' + u + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'WEAR') + '</button></div>';
+  }
   function rewardsBox(id) {
-    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.map((r) => rewardRow(id, r)).join('') + '</div>';
+    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.map((r) => rewardRow(id, r)).join('') + outfitRow(id) + '</div>';
   }
   function bindRewards(root, again) {
     root.querySelectorAll('button[data-skin]').forEach((b) => b.addEventListener('click', () => { const u = b.dataset.skin; if (profile.setSkin(u, !profile.skinOn(u))) { click(); ctx.onSkin(); again(); } }));

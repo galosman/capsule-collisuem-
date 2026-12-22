@@ -35,15 +35,15 @@ export const MISSIONS = {
         route: [[14, 10], [8, 12], [3, 12], [3, 7], [8, 6], [16, 6], [18, 10], [14, 15], [18, 12], [21, 10], [25, 11], [29, 14], [31, 11], [27, 9]],
         shouts: [[1, 'KAEL', 'Orin! Where are you going?'], [3, 'ORIN', 'I can still make it!'], [5, 'KAEL', 'Make WHAT? Talk to me!'], [7, 'ORIN', 'I was going to tell you!'], [9, 'KAEL', 'The wheelhouse? Orin, wait!'], [11, 'ORIN', 'The bell! I just have to ring the bell!']] },
       { k: 'scene', id: 'kael-wheel' },
-      // Justin's lore: the Enforcer baton is modelled on the stick Orin always played with. Kael picking it up here is a
-      // suggestion he hasn't agreed to yet: remove `off` to play it.
+      // Justin's lore: the Enforcer baton is modelled on the stick Orin always played with. Kael finds it in the ruins in
+      // the closing video now (Justin, 2026-12-22), so this earlier version stays off.
       { k: 'scene', id: 'kael-stick', off: true },
       { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Get help from the stoker' },
       { k: 'battle', fight: 'wheel', goal: 'Hold the wheel court' },
       { k: 'scene', id: 'kael-end' },
       // Justin's closing video. A longer, smoother one (20-30 s) is coming. To swap: save it as H.264 720p under a NEW file
       // name (phones cache the old one), add a still .jpg, change these two paths. Any length works, SKIP is always there.
-      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end.mp4', poster: 'assets/cutscenes/kael_prologue_end.jpg' }
+      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end2.mp4', poster: 'assets/cutscenes/kael_prologue_end.jpg' }
     ]
   },
   orphan: {

@@ -44,9 +44,11 @@ if (PART !== 'orphan') {
   ok(await scene('kael-arrive'), 'arrival scene'); await wait(900); await shot('kael-arrive'); await skip(); await wait(500); await shot('kael-hub');
   console.log('hub', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal'));
   ok(await page.isVisible('#xGoal'), 'objective line');
-  await useGoal(); ok(await scene('kael-orin'), 'Orin talks'); await skip();
+  await useGoal(); ok(await scene('kael-orin'), 'Orin talks');
+  for (let i = 0; i < 2; i++) { await until(() => window.__capsule.spriteLoadsLeft() === 0); await click('#xLine'); await wait(120); } await wait(450); await shot('kael-stick'); await skip();
   await useGoal(); ok(await scene('kael-clerk'), 'clerk talks'); await skip();
   await fight('quay');
+  ok(await ev(() => { const s = window.__capsule.state, v = window.__capsule.views.get(s.units.find((u) => u.type === 'kaelYoung').id); return v.ink.entry.canvas.src.includes('kaelYoung'); }), 'clean clothes on the quay');
   console.log('fight', JSON.stringify(await ev(() => window.__capsule.renderInfo())));
   const tip = () => ev(() => { const e = document.getElementById('hint'); return e.classList.contains('coach') ? e.textContent : ''; });
   ok((await tip()).includes('Kael'), 'first tip: ' + await tip());
@@ -69,7 +71,8 @@ if (PART !== 'orphan') {
   ok(await until(() => window.__capsule.explore().scene === 'kael-wheel', null, 56000), 'caught up at the wheelhouse on foot'); await ev(() => clearInterval(window.__run)); await wait(900); await shot('kael-wheel');
   await skip(); await wait(600); await shot('kael-crimson');
   await useGoal(); ok(await scene('kael-stoker'), 'stoker talks'); await skip();
-  await fight('wheel'); ok((await page.textContent('#goalChip')).includes('1 / 5'), 'goal chip: ' + await page.textContent('#goalChip'));
+  const outfit = () => ev(() => { const s = window.__capsule.state, v = window.__capsule.views.get(s.units.find((u) => u.type === 'kaelYoung').id); return v.ink ? v.ink.entry.canvas.src : ''; });
+  await fight('wheel'); ok((await outfit()).includes('kaelTorn'), 'torn clothes in the wheel fight'); ok((await page.textContent('#goalChip')).includes('1 / 5'), 'goal chip: ' + await page.textContent('#goalChip'));
   const n0 = await ev(() => [window.__capsule.state.units.length, window.__capsule.state.board.flat().filter((t) => (t.type || t) === 'Lava').length]);
   await ev(() => window.__capsule.endTurn()); ok(await until(() => window.__capsule.state.turn === 'player' && !window.__capsule.busy, null, 90000), 'round 2 of the wheel'); await wait(1200); await shot('wheel-r2');
   const n1 = await ev(() => [window.__capsule.state.units.length, window.__capsule.state.board.flat().filter((t) => (t.type || t) === 'Lava').length, window.__capsule.views.size]);
@@ -82,6 +85,12 @@ if (PART !== 'orphan') {
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
   ok(await ev(() => window.__capsule.campaign.originId === 'kael' && window.__capsule.campaign.done('kael')), 'origin saved as Kael');
+  // the torn outfit + Orin's picture
+  await ev(() => { window.__capsule.profile.setCommander('kael'); }); await click('#btnCommander'); await wait(500);
+  ok(await page.isVisible('[data-kind=outfit]'), 'outfit row under Kael'); await ev(() => document.querySelector('[data-kind=outfit]').scrollIntoView({ block: 'center' })); await click('[data-kind=outfit] button'); await wait(500); await shot('outfit');
+  ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && window.__capsule.profile.setAvatar('npc:orin')), 'outfit worn, Orin picture set');
+  await page.reload({ waitUntil: 'load' }); await wait(1500);
+  ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && document.getElementById('pfMenuPic').src.includes('orin.webp')), 'both kept after a reload'); await ev(() => document.getElementById('youGroup').scrollIntoView()); await shot('orin-pic');
 }
 if (PART !== 'kael') {
   await begin('orphan', true);

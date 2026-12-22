@@ -3,7 +3,7 @@
 // The static city is merged into a few vertex-coloured meshes (≈ 3 draw calls), so walking stays smooth on an iPhone.
 // Rules / layout live in hubZones.js (pure); progress in exploreSave.js. New zones = new ZONES entries + a look here.
 import * as THREE from '../vendor/three.module.min.js';
-import { createModel, softTexture } from './models.js';
+import { createModel, wornSkin, softTexture } from './models.js';
 import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
@@ -1174,9 +1174,12 @@ export function initExplore(deps) {
     if (!home) {   // he stays just out of reach, and looks back when you fall behind
       const w = c.path[c.i], dx = w.x + 0.5 - c.x, dz = w.z + 0.5 - c.z, l = Math.hypot(dx, dz), v = SPEED * RUN * (d < 3 ? 1.25 : d < 5 ? 1 : d < 8 ? 0.7 : 0), st = Math.min(l, v * dt);
       if (l < 0.08) c.i++; else if (st) { c.x += dx / l * st; c.z += dz / l * st; c.face = Math.atan2(dx, dz); } else c.face = Math.atan2(me.x - c.x, me.z - c.z);
-      c.v.body.position.y = st ? Math.abs(Math.sin(T * 13)) * 0.08 : 0;
+      const bb = c.v.ud.ink, legs = bb && bb.has('walk'); if (legs) bb.setFrame(st ? 'walk' : 'idle');
+      c.v.body.position.y = st ? Math.abs(Math.sin(T * 13)) * (legs ? 0.04 : 0.08) : 0;
       const sh = c.s.shouts[c.said]; if (sh && c.i >= c.marks[sh[0]] - 1) { c.said++; toast('<b>' + sh[1] + '</b><br>' + sh[2], 2300); }
     }
+    else if (c.v.ud.ink) c.v.ud.ink.setFrame('idle');
+    if (c.v.ud.ink) c.v.ud.ink.tick(T * 1.7);   // his walk, sped up to a run
     c.v.root.position.set(X(c.x), 0, Z(c.z)); c.v.root.rotation.y = c.face;
     const hurry = 1 - c.left / c.s.time; c.glow.material.opacity = 0.45 + 0.4 * Math.abs(Math.sin(T * (3 + hurry * 7))); c.glow.scale.setScalar(1.6 + hurry);
     goal.at = [{ x: c.x, z: c.z }]; const b = built.beacons[0]; b.visible = true; b.position.set(X(c.x), 0, Z(c.z));
@@ -1220,7 +1223,8 @@ export function initExplore(deps) {
   document.body.appendChild(sceneEl);
   let scene = null;
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
-  const speakerImg = (who) => SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
+  const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
+  const speakerImg = (who) => outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
   function showLine() {
     const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
     if (l.focus !== undefined) scene.focus = l.focus;
@@ -1229,6 +1233,7 @@ export function initExplore(deps) {
     img.className = src.startsWith('assets/sprites/') ? 'full' : src.startsWith('assets/') ? 'photo' : '';
     $('xName').textContent = named(sp.name).toUpperCase(); $('xName').style.color = sp.color;
     $('xLine').classList.toggle('narr', l.who === 'narrator');
+    if (l.play) { const o = built && built.npcs.find((q) => q.n.id === l.play[0]), bb = o && o.p.ud && o.p.ud.ink, ms = bb ? bb.play(l.play[1]) : 0; if (ms) { o.act = T + ms / 1000 + 0.35; sfx.windup(); } }   // then back to standing
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
   }
   function playScene(id) {
@@ -1439,7 +1444,10 @@ export function initExplore(deps) {
       if (o.ward && o.ward.visible) { o.ward.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.4); o.ward.rotation.y += dt * 0.6; }
     }
     for (const o of built.npcs) {
-      o.p.body.position.y = Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
+      const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
+      o.p.body.position.y = drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
+      if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
+      if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
     }
@@ -1528,6 +1536,7 @@ export function initExplore(deps) {
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
+    pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), bb = o && o.p.ud && o.p.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
     get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },
     free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },

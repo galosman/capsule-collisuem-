@@ -109,7 +109,7 @@ await D.shot('hub'); await D.ctx.close();
 if (part('E')) {
 const E = await open({ wins: 30, ladder: { cleared: 5 }, commander: 'kael', xp: { kael: 1400 }, skins: ['kael', 'enforcerRecruit'], team: ['enforcerRecruit', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] }, { art: 'classic' });
 await E.page.tap('#btnCommander'); await E.page.waitForTimeout(400); await E.ev(() => document.getElementById('cmRewards').scrollIntoView({ block: 'center' })); await E.page.waitForTimeout(200); await E.shot('classic');
-ok(/Coming soon/.test(await E.page.textContent('#cmRewards .rwLine[data-kind=field]')), 'Kael: field version announced as coming soon');
+ok(!/Coming soon/.test(await E.page.textContent('#cmRewards .rwLine[data-kind=field]')), 'Kael: field version is available');
 await E.ctx.close();
 }
 const errs = logs.filter((l) => /\[(error|pageerror)\]/.test(l) && !/GPU stall|ReadPixels/.test(l)); ok(!errs.length, 'no errors ' + errs.join(' | '));

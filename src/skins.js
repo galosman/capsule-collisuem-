@@ -22,6 +22,9 @@ export const SKINS = {
   dutyHauler: { name: 'Quota Red', rules: [{ from: { h: [40, 22], s: [0.08, 0.36], v: [0.5, 1] }, to: { h: 356, s: 0.62, vk: 0.68, va: 0 } }] },
   dutyWatch: { name: 'Quota Red', rules: [{ from: { h: [224, 34], s: [0.2, 1], v: [0, 0.75] }, to: { h: 354, s: 0.68, vk: 1.15, va: 0.02 } }] },
   dutyClerk: { name: 'Quota Red', rules: [{ from: { h: [28, 22], s: [0.3, 0.8], v: [0.12, 0.52] }, to: { h: 354, s: 0.6, vk: 1.1, va: 0.02 } }] },
+  // v2.70 an outfit: `art` = another sprite set (manifest id) worn instead of the usual one. The rules only stand in where
+  // that art isn't there (Classic 3D). It opens together with the capsule itself (profile.js skinOpen), no level needed.
+  kaelYoung: { name: 'Torn Clothes', art: 'kaelTorn', rules: [{ from: { h: [218, 32], s: [0.16, 1], v: [0, 0.7] }, to: { h: 40, s: 0.07, vk: 1, va: 0 } }] },
   // v2.67 story extras that share one drawing (id = 'npc:' + the art id): only the coat changes.
   'npc:kidPip': { name: 'Rust', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 18, s: 0.55, vk: 1.25, va: 0.03 } }] },
   'npc:kidWren': { name: 'Moss', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 110, s: 0.38, vk: 1.15, va: 0.02 } }] },
@@ -30,6 +33,7 @@ export const SKINS = {
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;
+export const isOutfit = (id) => !!(SKINS[id] && SKINS[id].art);
 
 const EDGE = { h: 12, s: 0.06, v: 0.06 };   // soft borders, so shading never shows a hard seam
 const clamp01 = (x) => Math.max(0, Math.min(1, x));

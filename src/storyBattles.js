@@ -29,7 +29,7 @@ export const STORY_BATTLES = {
   },
   // Aethel 2: the penalty comes in. Hold the wheel court while the crimson eats the floor.
   wheel: {
-    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 8 }, lead: 'kaelYoung',
+    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 8 }, lead: 'kaelYoung', outfits: ['kaelYoung'],   // torn clothes from this fight on (skins.js)
     lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: [], pick: ['dockworker', 'stoker', 'fishSeller'],
     enemy: ['crimsonShade', 'crimsonShade', 'crimsonWraith'], symbol: 'Crimson Core', symbolHp: 1.8,
     goalText: 'Hold out for 5 rounds. The crimson spreads every round.',
