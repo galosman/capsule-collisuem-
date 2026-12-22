@@ -39,9 +39,10 @@ const ASHFORD = {
     [7, 3, 'L'], [15, 7, 'L'], [21, 7, 'L'], [8, 11, 'L'], [17, 13, 'L'], [25, 14, 'L'], [5, 15, 'L'],
     [9, 21, 'L'], [20, 21, 'L'], [28, 17, 'L'], [14, 23, 'L'], [26, 8, 'L']
   ],
+  // symbolHp values are tuned for cards OFF (v2.60); with cards on: ash-ember 1, khe-boss 1.25.
   encounters: [
     { id: 'ash-ember', type: 'flameDragon', x: 25.5, z: 4.5, name: 'Ember Pack', gold: 60,
-      team: ['flameDragon', 'pyroclast', 'shadowFiend', 'forestGolem', 'seaSerpent'], blurb: 'A wild Flame Dragon and its pack.' },
+      team: ['flameDragon', 'pyroclast', 'shadowFiend', 'forestGolem', 'seaSerpent'], symbolHp: 0.75, blurb: 'A wild Flame Dragon and its pack.' },
     { id: 'ash-tide', type: 'seaSerpent', x: 30.5, z: 4.5, name: 'Canal Brood', gold: 80,
       team: ['seaSerpent', 'tidewarden', 'briarbow', 'ironKnight', 'wraith'], cards: [], blurb: 'A Sea Serpent that crawled out of the canal.' },
     { id: 'ash-enforcer', type: 'enforcer', x: 28.5, z: 7.5, name: 'Rogue Enforcer', gold: 120,
@@ -57,7 +58,7 @@ const ASHFORD = {
     { id: 'ash-c2', x: 32, z: 11, reward: { card: true } },
     { id: 'ash-c3', x: 2, z: 24, reward: { gold: 80 } }
   ],
-  trader: { x: 17.5, z: 5, face: 0, name: 'Bronze & Capsules', line: 'Gold for cards, friend. No refunds.' },
+  trader: { x: 17.5, z: 5, face: 0, name: 'Bronze & Capsules', line: 'Gold talks, friend. No refunds.' },
   npcs: [
     { id: 'n1', x: 7, z: 8, coat: 0x5b4636, hat: 0x2a2420, lines: ['Enforcers at the gate…', 'They say Khemet shut its border for good.'] },
     { id: 'n2', x: 17, z: 22, coat: 0x3d4a5c, hat: 0x6b2a2a, lines: ['Canal froze solid again.', 'Mind the ice by the bridge.'] },
@@ -108,14 +109,14 @@ const KHEMET = {
     { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300, recruit: 'trayServant',
       requires: ['khe-dune', 'khe-pyre', 'khe-tomb'], locked: 'The Warden waits behind a sealed ward. Clear the three wild packs first.',
       team: ['pyroclast', 'flameDragon', 'wraith', 'shadowFiend', 'forestGolem'], cards: [{ id: 'emberCore', level: 1 }, { id: 'vitality', level: 1 }],
-      symbolHp: 1.25, blurb: 'The Warden of the Seal rises.' }
+      symbolHp: 1, blurb: 'The Warden of the Seal rises.' }
   ],
   caches: [
     { id: 'khe-c1', x: 2, z: 2, reward: { gold: 90 } },
     { id: 'khe-c2', x: 30, z: 2, reward: { card: true } },
     { id: 'khe-c3', x: 29, z: 21, reward: { gold: 120 } }
   ],
-  trader: { x: 5.5, z: 18, face: 0, name: 'Sun Bazaar', line: 'Relics, cards, curses. Mostly cards.' },
+  trader: { x: 5.5, z: 18, face: 0, name: 'Sun Bazaar', line: 'Relics, charms, curses. Mostly curses.' },
   npcs: [
     { id: 'k1', x: 11, z: 20, coat: 0xc9a46a, hat: 0xe8e0cc, lines: ['You came through the Ashford gate?', 'Nobody comes through that gate.'] },
     { id: 'k2', x: 19, z: 17, coat: 0x8a4a2a, hat: 0x2a1e14, lines: ['Don’t touch the rift.', 'It burns everything except fire.'] },

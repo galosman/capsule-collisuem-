@@ -40,7 +40,7 @@ ok(await ev(() => window.__capsule.state.winner) === 'player' && await ev(() => 
 ok(await page.textContent('#resultTitle') === 'VICTORY' && /Every enemy monster/.test(await page.textContent('#resultText')), 'win screen: ' + await page.textContent('#resultText'));
 ok(await ev(() => window.__capsule.state.units.find(u => u.id === 'enemy-symbol').alive), 'enemy Symbol was still standing');
 await page.screenshot({ path: `${SCRATCH}/v24-${tag}-wipeout-win.png` });
-await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.getElementById('reward').classList.contains('hidden') && !document.getElementById('resultBtns').classList.contains('hidden')), 'no reward pick (cards off, v2.60)');
 // wipeout loss: enemy kills our last monster on its turn
 await page.tap('#btnAgain'); await page.waitForTimeout(2600);
 await ev(async () => {

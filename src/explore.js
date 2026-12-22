@@ -10,7 +10,7 @@ import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteract
 import { SCENES, SPEAKERS } from './story.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
-import { CARDS, RARITY, rewardChoices } from './cards.js';
+import { CARDS_ON, CARDS, RARITY, rewardChoices } from './cards.js';
 import { CONFIG } from './rules.js';
 import { HUMAN_UNLOCK } from './humansData.js';
 
@@ -978,7 +978,8 @@ export function initExplore(deps) {
     if (!save.openCache(c.id)) return;
     sfx.bright();
     let msg;
-    if (c.reward.card) {
+    if (c.reward.card && !CARDS_ON) { save.addGold(100); msg = 'Capsule cache: <b>+100 GOLD</b>'; }
+    else if (c.reward.card) {
       const ids = rewardChoices(1, Math.random, profile.collection, { boost: { uncommon: 2, rare: 2 } });
       if (ids.length) {
         const res = profile.addCard(ids[0], 1), card = CARDS[ids[0]];
@@ -990,7 +991,7 @@ export function initExplore(deps) {
     syncEntities(); paintCounts();
   }
   function paintShop() {
-    const offers = save.offers(zone.id, profile.collection), list = $('xShopList'); list.innerHTML = '';
+    const offers = CARDS_ON ? save.offers(zone.id, profile.collection) : [], list = $('xShopList'); list.innerHTML = '';
     $('xShopInfo').innerHTML = 'You have <span class="gold">◆ ' + save.gold + ' gold</span>. Win wild fights and open caches to earn more.';
     // v2.19: the Black Market Thug is for hire here too (until he is on your roster).
     for (const [id, h] of Object.entries(HUMAN_UNLOCK)) {
@@ -1022,7 +1023,8 @@ export function initExplore(deps) {
       });
       row.appendChild(b); list.appendChild(row);
     });
-    if (!offers.some(Boolean)) list.insertAdjacentHTML('beforeend', '<p class="note2">Sold out — you own every card at max level.</p>');
+    if (!CARDS_ON) { if (!list.children.length) list.innerHTML = '<p class="note2">Nothing for sale right now. New stock is on the way.</p>'; }
+    else if (!offers.some(Boolean)) list.insertAdjacentHTML('beforeend', '<p class="note2">Sold out — you own every card at max level.</p>');
   }
   function openShop() { sfx.select(); shop.classList.remove('hidden'); paintShop(); }
   $('xShopDone').addEventListener('click', () => { sfx.deselect(); shop.classList.add('hidden'); });

@@ -7,17 +7,7 @@ const page = await ctx.newPage(); const logs = []; watch(page, logs);
 await installRoutes(page, ROOT);
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 console.log('ready:', await page.evaluate(() => window.__capsuleReady), '| version:', await page.textContent('#ver'));
-console.log('deck summary:', (await page.textContent('#deckSum')).replace(/\s+/g,' '));
-await page.screenshot({ path: `${SCRATCH}/v21-${tag}-menu.png` });
-await page.tap('#btnDeck'); await page.waitForTimeout(400);
-console.log('deck info:', await page.textContent('#deckInfo'));
-await page.screenshot({ path: `${SCRATCH}/v21-${tag}-deck.png` });
-// unequip first card, then re-equip it
-await page.tap('#deckSlots .ctile >> nth=0'); await page.waitForTimeout(200);
-console.log('after unequip:', await page.evaluate(() => document.querySelectorAll('#deckSlots .ctile:not(.empty)').length), 'equipped,', await page.evaluate(() => document.querySelectorAll('#deckColl .ctile').length), 'in collection');
-await page.tap('#deckColl .ctile >> nth=0'); await page.waitForTimeout(200);
-console.log('after re-equip:', await page.evaluate(() => document.querySelectorAll('#deckSlots .ctile:not(.empty)').length), 'equipped');
-await page.tap('#btnDeckDone'); await page.waitForTimeout(200);
+console.log('deck group hidden (cards off):', !(await page.isVisible('#btnDeck')));
 await page.tap('#btnStart'); await page.waitForTimeout(2600);
 
 // special move via touch
@@ -57,11 +47,7 @@ await page.evaluate(() => window.__capsule.select('player-flameDragon')); await 
 p = await page.evaluate(() => window.__capsule.screenOf(7, 0, 0.6)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
 await page.tap('#btnAttack'); await page.waitForTimeout(3800);
 console.log('winner:', await page.evaluate(() => window.__capsule.state.winner));
-console.log('reward title:', await page.textContent('#rewardTitle'), '| offers:', await page.evaluate(() => document.querySelectorAll('#rewardList .ctile').length), '| buttons hidden:', await page.evaluate(() => document.getElementById('resultBtns').classList.contains('hidden')));
-await page.screenshot({ path: `${SCRATCH}/v21-${tag}-reward.png` });
-await page.tap('#rewardList .ctile >> nth=1'); await page.waitForTimeout(500);
-console.log('picked ->', await page.textContent('#rewardTitle'), '|', await page.textContent('#rewardNote'));
-await page.screenshot({ path: `${SCRATCH}/v21-${tag}-picked.png` });
+console.log('reward hidden:', !(await page.isVisible('#reward')), '| buttons visible:', await page.isVisible('#btnAgain'));
 console.log('saved profile:', await page.evaluate(() => localStorage.getItem('capsule.profile.v1')));
 await page.tap('#btnAgain'); await page.waitForTimeout(2500);
 console.log('new match: winner=', await page.evaluate(() => window.__capsule.state.winner), 'alive=', await page.evaluate(() => window.__capsule.state.units.filter(u => u.alive).length));

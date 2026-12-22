@@ -1,6 +1,11 @@
 // Capsule Coliseum — deck cards. Pure data + helpers (no DOM), so it is unit-testable.
 // A card has levels 1..max. Owning a duplicate levels it up. Equipped cards boost your team at match start.
 
+// v2.60 (Justin): the card system and the post-fight card rewards are switched off for now. false = no cards in fights
+// (either side), no deck screen, no reward pick, no cards at traders or in caches. Saved collections and decks stay in the
+// profile untouched. Turning it back on also needs a ladder/story retune (ladder.js + hubZones.js notes, tools/nocards-sim.mjs).
+export const CARDS_ON = false;
+
 export const RARITY = { common: { weight: 60, color: '#9db8d8' }, uncommon: { weight: 30, color: '#7be0a2' }, rare: { weight: 10, color: '#ffc861' } };
 
 export const CARDS = {

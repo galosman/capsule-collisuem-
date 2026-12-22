@@ -107,7 +107,7 @@ await page.waitForFunction(() => document.getElementById('resultTitle').textCont
 ok((await page.textContent('#resultTitle')) === 'BOSS DEFEATED' && (await page.textContent('#resultText')).includes('+350 GOLD') && (await page.textContent('#resultText')).includes('Mayor Therma backs you'), 'result: ' + await page.textContent('#resultText'));
 ok((await page.textContent('#result')).includes('MAYOR THERMA'), 'boss quote on the result screen');
 await shot('boss-won');
-await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.getElementById('reward').classList.contains('hidden') && !document.getElementById('resultBtns').classList.contains('hidden')), 'no reward pick (cards off, v2.60)');
 ok((await page.textContent('#btnAgain')) === 'BACK TO THERMA CITY', 'BACK TO THERMA CITY button');
 await page.tap('#btnAgain'); await page.waitForTimeout(900);
 ok(await sceneId() === 'therma-won', 'ending scene back in Therma City');

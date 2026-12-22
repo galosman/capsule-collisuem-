@@ -1,4 +1,6 @@
 // Capsule Coliseum — the 5-stage Coliseum Ladder. Pure data + helpers (no DOM).
+// v2.60: tuned for cards OFF (see CARDS_ON in cards.js). With cards on it was: S1/S2 symbolHp 1, S5 enemyAP 7 + symbolHp 2.
+// `cards` and `reward` below are only used while cards are on.
 import { CLASSIC_MAP } from './rules.js';
 import { ARENAS } from './arenas.js';
 
@@ -10,7 +12,7 @@ export const STAGES = [
     id: 1, name: 'The Gatekeeper', short: 'Gatekeeper', theme: 'Balanced',
     blurb: 'The classic arena and a well-rounded opponent. Learn the ropes.',
     rules: 'Classic map · standard AI',
-    map: CLASSIC_MAP, ai: 'normal', style: null, enemyAP: 6, symbolHp: 1,
+    map: CLASSIC_MAP, ai: 'normal', style: null, enemyAP: 6, symbolHp: 0.85,
     cards: [{ id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1, rare: 1 }, bonusLevelChance: 0, guaranteeUncommon: false }
   },
@@ -20,7 +22,7 @@ export const STAGES = [
     rules: 'Heavy water map · Serpent-focused AI',
     map: mirror(['..~~....', '.~~~~...', '~~~..F.~', '~..F..~.']), ai: 'normal',
     style: { seaSerpent: { atk: 1.4, aggression: 1.5, water: 3, danger: 0.5 } },
-    enemyAP: 6, symbolHp: 1,
+    enemyAP: 6, symbolHp: 0.85,
     cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1.3, rare: 1.5 }, bonusLevelChance: 0.15, guaranteeUncommon: true }
   },
@@ -46,11 +48,11 @@ export const STAGES = [
   },
   {
     id: 5, name: 'Coliseum Champion', short: 'Champion', theme: 'Boss · Azurea Sky-Grid',
-    blurb: 'The undefeated champion, on the rooftops above the clouds. 7 AP every turn and a Symbol with double health. Gaps are deadly.',
-    rules: 'Azurea Sky-Grid 12×12 · 7 AP per turn · Symbol double HP',
+    blurb: 'The undefeated champion, on the rooftops above the clouds. Ruthless, patient and hard to reach. Gaps are deadly.',
+    rules: 'Azurea Sky-Grid 12×12 · smartest AI · deadly gaps',
     map: ARENAS.azurea.rows, arena: 'azurea', ai: 'hard',
     style: { flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, ironKnight: { aggression: 1.1 }, seaSerpent: { aggression: 1.1 }, forestGolem: { aggression: 1.0 } },
-    enemyAP: 7, symbolHp: 2,
+    enemyAP: 6, symbolHp: 1,
     cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
     reward: { boost: { uncommon: 2.5, rare: 4 }, bonusLevelChance: 0.6, guaranteeUncommon: true }
   }

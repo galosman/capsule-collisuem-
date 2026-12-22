@@ -28,10 +28,9 @@ await ev(() => window.__capsule.select('player-flameDragon')); await page.waitFo
 let p = await ev(() => window.__capsule.screenOf(7, 0, 0.6)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
 await page.tap('#btnAttack'); await page.waitForTimeout(3800);
 console.log('winner:', await ev(() => window.__capsule.state.winner), '|', await page.textContent('#resultTitle'), '|', await page.textContent('#resultText'));
-console.log('reward:', await page.textContent('#rewardTitle'), '| offers', await ev(() => document.querySelectorAll('#rewardList .ctile').length), '| buttons hidden', await ev(() => document.getElementById('resultBtns').classList.contains('hidden')));
+console.log('reward hidden:', !(await page.isVisible('#reward')), '| buttons visible:', await page.isVisible('#btnAgain'));
 await page.screenshot({ path: `${SCRATCH}/v22-${tag}-stage-clear.png` });
-await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
-console.log('picked:', await page.textContent('#rewardTitle'), '| next visible:', await ev(() => !document.getElementById('btnNext').classList.contains('hidden')), '| again label:', await page.textContent('#btnAgain'));
+console.log('next visible:', await ev(() => !document.getElementById('btnNext').classList.contains('hidden')), '| again label:', await page.textContent('#btnAgain'));
 console.log('cleared:', await ev(() => window.__capsule.profile.ladderCleared), '| saved:', await ev(() => JSON.parse(localStorage.getItem('capsule.profile.v1')).ladder.cleared));
 await page.screenshot({ path: `${SCRATCH}/v22-${tag}-picked.png` });
 await page.tap('#btnNext'); await page.waitForTimeout(300); await fightIfAsked(page); await page.waitForTimeout(2800);

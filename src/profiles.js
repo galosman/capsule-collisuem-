@@ -1,6 +1,7 @@
 // Profiles: rival cards (before a stage, tap-to-view in a fight, Rivals page), the player's own
 // profile (picture, name, title, stats) and the monster card (tap a unit's info card).
 // All markup and CSS are created here so index.html needs no changes.
+import { CARDS_ON } from './cards.js';
 import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
 import { rivalById } from './ladderRivals.js';
@@ -110,7 +111,7 @@ export function initProfiles(ctx) {
       '<div class="pfQuote">“' + esc(r.introDialogue.join(' ')) + '”</div>' +
       '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
       '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + ':</b> ' + esc(r.ult.desc) + '</div>' +
-      '<div class="pfStats"><div><b>' + esc(stage.theme) + '</b><span>STYLE</span></div><div><b>' + (stage.cards || []).length + '</b><span>CARDS</span></div><div><b class="' + (beaten ? 'up' : '') + '">' + (beaten ? 'YES' : 'NO') + '</b><span>BEATEN</span></div></div>' +
+      '<div class="pfStats"><div><b>' + esc(stage.theme) + '</b><span>STYLE</span></div>' + (CARDS_ON ? '<div><b>' + (stage.cards || []).length + '</b><span>CARDS</span></div>' : '') + '<div><b class="' + (beaten ? 'up' : '') + '">' + (beaten ? 'YES' : 'NO') + '</b><span>BEATEN</span></div></div>' +
       (beaten ? '<div class="pfQuote" style="font-size:12px;color:#9fb2cc">After you won: “' + esc(r.defeatLine) + '”</div>' : '') +
       (withFight ? '<div class="pfRow"><button id="pfBack">BACK</button><button id="pfFight" class="primary">FIGHT!</button></div>' : '');
   }
@@ -150,7 +151,7 @@ export function initProfiles(ctx) {
       '<div class="pfName">' + esc((profile.name || 'Challenger').toUpperCase()) + '</div>' +
       '<div class="pfSub">' + esc(profile.title.toUpperCase()) + (profile.ladderCleared < STAGES.length ? ' · clear stage ' + (profile.ladderCleared + 1) + ' to become ' + esc(next) : ' · top of the Coliseum') + '</div>' +
       '<div class="pfStats"><div><b>' + w + '</b><span>WINS</span></div><div><b>' + l + '</b><span>LOSSES</span></div><div><b>' + (games ? Math.round(100 * w / games) + '%' : '—') + '</b><span>WIN RATE</span></div>' +
-      '<div><b>' + profile.ladderCleared + '/' + STAGES.length + '</b><span>STAGES</span></div><div><b>' + unlocked.length + '/' + ctx.ROSTER.length + '</b><span>MONSTERS</span></div><div><b>' + Object.keys(profile.collection || {}).length + '</b><span>CARDS</span></div></div>' +
+      '<div><b>' + profile.ladderCleared + '/' + STAGES.length + '</b><span>STAGES</span></div><div><b>' + unlocked.length + '/' + ctx.ROSTER.length + '</b><span>MONSTERS</span></div>' + (CARDS_ON ? '<div><b>' + Object.keys(profile.collection || {}).length + '</b><span>CARDS</span></div>' : '') + '</div>' +
       '<div class="pfLab">FAVORITE MONSTER</div>' +
       (fav ? '<div class="pfFav"><img alt="" src="' + thumb(fav, 'player', 128) + '"><div><b>' + esc(CONFIG.monsters[fav].name) + '</b><br><span style="font-size:11px;color:#a9c4e6">Taken into ' + used[fav] + ' fight' + (used[fav] > 1 ? 's' : '') + '</span></div></div>'
         : '<div class="pfFav" style="font-size:12px;color:#a9c4e6">Finish a fight to find out.</div>') +
@@ -191,7 +192,7 @@ export function initProfiles(ctx) {
       (base.rare ? '<span class="pfChip2" style="background:#4a3a10;color:#f4c66a">RARE</span>' : '') + '</div>' +
       '<div class="pfSub" style="margin-top:6px">' + esc(c.role) + (tags.length ? ' · ' + tags.join(' · ') : '') + (!u.alive ? ' · DEFEATED' : '') + '</div>' +
       '<div class="pfTbl" style="--rc:' + col + '">' + rows + '</div>' +
-      '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are bonuses from cards.</div>' +
+      '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are ' + (CARDS_ON ? 'bonuses from cards.' : 'active bonuses.') + '</div>' +
       (c.ability ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability.name) + '</b> · ' + c.ability.cost + ' AP<br>' + esc(c.ability.desc) + '</div>' : '') +
       (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns · Monster ULT mode<br>' + esc(monsterUltOf(u.type).desc) + '</div>' : '') +
       (c.special ? '<div class="pfBox sp"><b style="color:#d9b8ff">◆ ' + esc(c.special.name) + '</b> · ' + c.special.cost + ' AP dash<br>' + esc(c.special.desc) + '</div>' : '') +

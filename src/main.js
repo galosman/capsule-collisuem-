@@ -34,7 +34,7 @@ import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
-import { CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
+import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
@@ -46,7 +46,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.59.0';
+const VERSION = '2.60.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2030,6 +2030,7 @@ function showReward(w) {
   const won = w === 'player';
   const firstClear = ladder && won ? profile.clearStage(match.stage) : false;
   const { slotUnlocked } = profile.recordResult(won, state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type));
+  if (!CARDS_ON) { box.classList.add('hidden'); btns.classList.remove('hidden'); return firstClear; }   // v2.60: no post-fight rewards
   const rw = ladder && won ? ladder.reward : null;
   const picks = rewardChoices(won ? 3 : 2, Math.random, profile.collection, rw ? { boost: rw.boost, guaranteeUncommon: rw.guaranteeUncommon } : {});
   const offers = picks.map((id) => ({ id, levels: rw ? grantLevels(Math.random, rw.bonusLevelChance) : 1 }));
@@ -2082,7 +2083,7 @@ function finishGame() {
       if (stage) {
         const last = nxt === null;
         $('resultTitle').textContent = last ? 'LADDER CHAMPION' : 'STAGE CLEARED';
-        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage for more cards.' + (firstClear ? ' ☀ RARE MONSTER UNLOCKED: Solarion — add it in Edit Team!' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
+        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage you like.' + (firstClear ? ' ☀ RARE MONSTER UNLOCKED: Solarion — add it in Edit Team!' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
         $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
@@ -2090,7 +2091,7 @@ function finishGame() {
     } else if (w === 'enemy') {
       res.classList.add('lose'); sfx.lose();
       $('resultTitle').textContent = 'DEFEAT';
-      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your deck and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
+      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     const newHumans = wild ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
@@ -2557,13 +2558,15 @@ $('btnHow').addEventListener('click', () => $('how').classList.toggle('hidden'))
 
 const NOTES = {
   easy: 'A forgiving enemy that misses good moves and ignores danger.',
-  normal: 'A balanced opponent that focuses fire and protects its Symbol. Brings about half as many cards as you.',
-  hard: 'Precise and threat-aware, and brings as many random cards as you equip.',
+  normal: 'A balanced opponent that focuses fire and protects its Symbol.' + (CARDS_ON ? ' Brings about half as many cards as you.' : ''),
+  hard: CARDS_ON ? 'Precise and threat-aware, and brings as many random cards as you equip.' : 'Precise and threat-aware. It punishes every mistake.',
   classic: 'The handcrafted symmetric arena.',
   random: 'A fresh, fair (mirrored) battlefield every match.',
   khemet: ARENAS.khemet.note, ashford: ARENAS.ashford.note, azurea: ARENAS.azurea.note
 };
 function paintDeckSummary() {
+  $('deckGroup').classList.toggle('hidden', !CARDS_ON);
+  if (!CARDS_ON) return;
   const eq = profile.equipped();
   $('deckSum').innerHTML = (eq.length ? eq.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + ' ' + c.level).join(' · ') : 'No cards equipped') + '<br><span style="color:#8ea3c0">' + eq.length + '/' + profile.slots + ' slots · ' + profile.wins + ' win' + (profile.wins === 1 ? '' : 's') + '</span>';
 }
@@ -2798,7 +2801,7 @@ function paintLadder() {
   });
   $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
   const st = STAGES[settings.stage], r = st.reward;
-  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ') + '</div>';
+  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
 }
 // v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
 // tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
@@ -2901,12 +2904,13 @@ function newGame() {
     sq = squadN();
     opts = { map: settings.map, squad: sq };
   }
+  if (!CARDS_ON) enemyCards = [];
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
   // Ladder (v2.19): the stage's rival leads with its borrowed kit under its own name (ladderRivals.js).
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: profile.equipped(), enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null;
@@ -2917,7 +2921,7 @@ function newGame() {
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
-  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   blog.turn(1, state.turn);
   refreshUI();

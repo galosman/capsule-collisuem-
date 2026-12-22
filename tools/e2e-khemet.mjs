@@ -113,7 +113,7 @@ await page.waitForFunction(() => document.getElementById('resultTitle').textCont
 ok((await page.textContent('#resultTitle')) === 'BOSS DEFEATED' && (await page.textContent('#resultText')).includes('+300 GOLD'), 'result: ' + await page.textContent('#resultText'));
 ok((await page.textContent('#result')).includes('ANKHARA'), 'boss quote on the result screen');
 await shot('boss-won');
-await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.getElementById('reward').classList.contains('hidden') && !document.getElementById('resultBtns').classList.contains('hidden')), 'no reward pick (cards off, v2.60)');
 ok((await page.textContent('#btnAgain')) === 'BACK TO KHEMET', 'BACK TO KHEMET button');
 await page.tap('#btnAgain'); await page.waitForTimeout(900);
 ok(await sceneId() === 'khemet-won', 'ending scene back in Khemet');

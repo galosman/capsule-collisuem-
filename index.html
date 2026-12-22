@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.59.0">
+<meta name="game-version" content="2.60.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -364,9 +364,8 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
           <b>Quota Bounty Hunter</b> sniper, range 4, <b>Mark Target</b> (2 AP: the target takes +25% damage for 2 turns, red reticle) ·
           <b>Enforcer Recruit</b> tank, <b>Shock Baton</b> (4 AP heavy hit, no counter, stuns: the target skips its next turn).
           Recruit the Scrapper and the Thug by beating their gangs in <b>Explore Ashford</b> (the Capsule Trader also sells the Thug). Clear ladder stage 2 for the Bounty Hunter, stage 3 for the Enforcer Recruit.</li>
-        <li><b>Team:</b> pick any 5 monsters in <b>Edit Team</b>. Cards for a monster you left on the bench do nothing.</li>
-        <li><b>Coliseum Ladder:</b> 5 stages, each with its own opponent and arena. Win to unlock the next and earn a better card reward. Replay any unlocked stage.</li>
-        <li><b>Rewards:</b> after every match pick a card. Equip cards in your <b>Deck</b> to boost your team. Duplicates level a card up. Win more to unlock slots.</li>
+        <li><b>Team:</b> pick any 5 monsters in <b>Edit Team</b>.</li>
+        <li><b>Coliseum Ladder:</b> 5 stages, each with its own opponent and arena. Win to unlock the next. Replay any unlocked stage.</li>
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
@@ -380,10 +379,10 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group"><label>YOUR TEAM</label>
       <p id="teamSum"></p>
       <button id="btnTeam" style="width:100%">EDIT TEAM</button></div>
-    <div class="group"><label>YOUR DECK</label>
+    <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.59.0</div>
+    <div id="ver">VERSION 2.60.0</div>
   </div>
 </div>
 

@@ -85,19 +85,16 @@ await tp(31.5, 11.5); await page.waitForTimeout(300);
 ok((await page.textContent('#xAct')).includes('OPEN CACHE'), 'INTERACT button reads OPEN CACHE');
 const cardsBefore = await ev(() => JSON.stringify(window.__capsule.profile.collection));
 await page.tap('#xAct'); await page.waitForTimeout(300);
-ok(cardsBefore !== await ev(() => JSON.stringify(window.__capsule.profile.collection)), 'card cache adds a card: ' + await page.textContent('#xToast'));
+ok(cardsBefore === await ev(() => JSON.stringify(window.__capsule.profile.collection)), 'card cache pays gold instead (cards off): ' + await page.textContent('#xToast'));
 
 // Trader.
 await tp(17.5, 6.6); await page.waitForTimeout(300);
 ok((await page.textContent('#xAct')).includes('TRADE'), 'TRADE near the stall');
 await page.tap('#xAct'); await page.waitForTimeout(400);
-ok(await page.isVisible('#xShop') && await ev(() => document.querySelectorAll('#xShop .row:not([id^="xHire"])').length) === 3, 'shop with 3 offers');
+ok(await page.isVisible('#xShop') && await ev(() => document.querySelectorAll('#xShop .row:not([id^="xHire"])').length) === 0, 'no cards for sale (cards off)');
 ok(await ev(() => !!document.getElementById('xHire-thug') === !window.__capsule.profile.isUnlocked('thug')), 'Thug for hire until he is on the roster');
 await shot('shop');
-const buyable = await ev(() => [...document.querySelectorAll('#xShop .row:not([id^="xHire"]) .buy')].findIndex((b) => !b.disabled));
-ok(buyable === 0, 'common card affordable with 50 gold, others not');
-await page.tap('#xShop .row:not([id^="xHire"]) .buy >> nth=0'); await page.waitForTimeout(300);
-ok(await ev(() => window.__capsule.explore().save.gold) === 10, 'paid 40 gold');
+ok(await ev(() => window.__capsule.explore().save.gold) === 150 && await page.isEnabled('#xHire-thug .buy'), '150 gold, the Thug is affordable');
 await page.tap('#xShopDone'); await page.waitForTimeout(200);
 ok(!(await page.isVisible('#xShop')), 'shop closes');
 
@@ -144,13 +141,13 @@ ok(await until(() => window.__capsule.state.winner === 'player', 8000), 'wild ba
 await page.waitForFunction(() => document.getElementById('resultTitle').textContent === 'ENCOUNTER CLEARED', null, { timeout: 6000 }).catch(() => {});
 ok((await page.textContent('#resultTitle')) === 'ENCOUNTER CLEARED' && (await page.textContent('#resultText')).includes('+60 GOLD'), 'result: ' + await page.textContent('#resultText'));
 await shot('won');
-await page.tap('#rewardList .ctile >> nth=0'); await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.getElementById('reward').classList.contains('hidden') && !document.getElementById('resultBtns').classList.contains('hidden')), 'no reward pick (cards off, v2.60)');
 ok((await page.textContent('#btnAgain')) === 'BACK TO ASHFORD', 'BACK TO ASHFORD button');
 await page.tap('#btnAgain'); await page.waitForTimeout(900);
 ok(await ev(() => window.__capsule.explore().active && !window.__capsule.started), 'back in the hub');
 b = await me(); ok(Math.hypot(b.x - hubSpot.x, b.z - hubSpot.z) < 0.05, 'returned to the exact spot (' + b.x.toFixed(2) + ', ' + b.z.toFixed(2) + ')');
 ok(await ev(() => window.__capsule.explore().save.cleared('ash-ember')) && (await page.textContent('#xCount')).includes('WILD 4'), 'encounter cleared, 4 left');
-ok(await ev(() => window.__capsule.explore().save.gold) === 70, 'gold 10 + 60');
+ok(await ev(() => window.__capsule.explore().save.gold) === 210, 'gold 150 + 60');
 await page.waitForTimeout(400); await shot('after');
 
 // Lose path: engage the Sea Serpent via the button, quit the fight -> back to the hub, encounter still there.
