@@ -3,6 +3,8 @@
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
+import { REWARDS, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
+import { skinOf } from './skins.js';
 import { canField, advisorsFor, FIELD, FIELD_UNITS } from './fieldCommanders.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,6 +40,18 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmAdv{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:6px}.cmAdv>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
 .cmAdv>div.on{border-color:#ffd75a;box-shadow:0 0 0 2px #ffd75a55}.cmAdv img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid #ffffff33}
 .cmAdv b{color:#eef4ff;letter-spacing:.06em}.cmAdv small{color:#9fb4d0;font-size:10.5px}
+.cmLv{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10px;font-weight:900;letter-spacing:.08em;color:#ffd75a}
+.xpBar{flex:1;height:7px;border-radius:7px;background:#ffffff1c;overflow:hidden}.xpBar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#e0a21a,#ffe08a)}
+.cmLv small{font-size:10px;color:#9fb4d0;letter-spacing:0}
+.cmRw{grid-column:1/-1;margin-top:0}.rwLine{display:flex;align-items:center;gap:9px;margin-top:8px;min-height:44px}
+.rwLine .lv{flex:none;width:36px;margin:0;padding:0;font-weight:900;color:#ffd75a;font-size:11px}.rwLine img,.rwLine .q{flex:none;width:44px;height:44px;border-radius:10px;background:#0f2238;object-fit:contain}
+.rwLine .q{display:grid;place-items:center;font-size:17px;color:#7f94b0}.rwLine img.ph{object-fit:cover}.rwLine .tx{flex:1;min-width:0;color:#eef4ff}.rwLine .tx small{display:block;color:#9fb4d0;font-size:10.5px}
+.rwLine.lk img{filter:brightness(.6) saturate(.6)}.rwLine.lk .tx{color:#9fb4d0}.rwLine button{flex:none;min-width:74px;font-size:11px;padding:9px 8px}.rwLine button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
+#resultXp{margin:4px 0 14px;padding:10px 12px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffc23a55;text-align:left;font-size:12px;color:#c6d5e9}
+#resultXp .hd{display:flex;align-items:center;gap:10px}#resultXp .hd img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #ffc23a}
+#resultXp .hd b{color:#eef4ff;letter-spacing:.06em;font-size:14px}#resultXp .hd .g{margin-left:auto;font-weight:900;color:#ffd75a;font-size:15px;white-space:nowrap}
+#resultXp .xpBar{display:block;flex:none;margin-top:8px;height:9px}#resultXp .xpBar i{transition:width .9s ease-out}
+#resultXp .up{margin-top:9px;font-weight:900;letter-spacing:.1em;color:#ffd75a}#resultXp .nx{margin-top:7px;font-size:11px;color:#9fb4d0}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
 #ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}#ultPanel .fallen button[disabled]{opacity:.4}
 .cmSum{display:flex;align-items:center;gap:10px;margin-top:8px;text-align:left}.cmSum img{width:42px;height:42px;border-radius:10px;background:#08111d;object-fit:contain}
@@ -216,17 +230,60 @@ export function initCommanderUI(ctx) {
   ov.querySelector('.pfX').addEventListener('click', () => { click(); closeChooser(); });
   ov.addEventListener('click', (e) => { if (e.target === ov) { click(); closeChooser(); } });
   const speed = (id) => { if (ultCooldown(id)) return 'every ' + ultCooldown(id) + ' turns'; const c = ultCharge(id); return c <= 60 ? 'fast' : c <= 110 ? 'medium' : c <= 150 ? 'slow' : 'very slow'; };
+  // v2.62 commander levels: the level line on every card, and the reward track under the chosen one.
+  function levelLine(id) {
+    const i = profile.levelInfo(id);
+    return '<span class="cmLv">LV ' + i.level + '<span class="xpBar"><i style="width:' + Math.round(100 * i.frac) + '%"></i></span><small>' + (i.need ? i.into + '/' + i.need + ' XP' : 'MAX') + '</small></span>';
+  }
+  const label = (id, r) => rewardLabel(id, COMMANDERS[id].name, r, ctx.monsterName);
+  const rewardPic = (id, r) => {
+    const u = rewardUnit(id, r), sk = u && skinOf(u);
+    if (sk) return '<img alt="" src="' + (r.kind === 'skin' ? thumb('symbol', 'player', 128, id, sk) : thumb(u, 'player', 128, null, sk)) + '">';
+    if (r.kind === 'accessory' || !rewardReady(id, r)) return '<span class="q">?</span>';
+    const p = portrait(id, 128); return r.kind === 'field' ? '<img alt="" src="' + thumb('symbol', 'player', 128, id) + '">' : '<img class="ph" alt="" src="' + esc(p.src) + '">';
+  };
+  // One reward row. An earned recolour / picture gets a switch.
+  function rewardRow(id, r) {
+    const ready = rewardReady(id, r), open = ready && (r.kind === 'field' ? profile.fieldOpen(id) : profile.rewardOpen(id, r)), u = rewardUnit(id, r);
+    const on = open && (u ? profile.skinOn(u) : r.kind === 'avatar' && profile.avatar === 'cmd:' + id);
+    const sub = !ready ? 'Coming soon' : !open ? 'Reach level ' + r.level : r.kind === 'field' ? 'Unlocked. Pick it below.' : u ? (on ? 'Wearing it' : 'Unlocked') : on ? 'Your picture' : 'Unlocked';
+    return '<div class="rwLine' + (open ? '' : ' lk') + '" data-kind="' + r.kind + '"><span class="lv">LV ' + r.level + '</span>' + rewardPic(id, r) + '<span class="tx">' + esc(label(id, r)) + '<small>' + sub + '</small></span>' +
+      (open && u ? '<button data-skin="' + u + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'WEAR') + '</button>' : open && r.kind === 'avatar' ? '<button data-av="' + id + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'USE') + '</button>' : '') + '</div>';
+  }
+  function rewardsBox(id) {
+    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.map((r) => rewardRow(id, r)).join('') + '</div>';
+  }
+  function bindRewards(root, again) {
+    root.querySelectorAll('button[data-skin]').forEach((b) => b.addEventListener('click', () => { const u = b.dataset.skin; if (profile.setSkin(u, !profile.skinOn(u))) { click(); ctx.onSkin(); again(); } }));
+    root.querySelectorAll('button[data-av]').forEach((b) => b.addEventListener('click', () => { const a = 'cmd:' + b.dataset.av; if (profile.setAvatar(profile.avatar === a ? '' : a)) { click(); again(); } }));
+  }
+  // Result screen: XP earned, the bar filling, and what a level-up unlocked. g = profile.addXp's answer, or null.
+  function paintResult(box, g, animate = true) {
+    box.classList.toggle('hidden', !g); if (!g) { box.innerHTML = ''; return; }
+    const c = COMMANDERS[g.id], i = profile.levelInfo(g.id), up = g.after > g.before, p = portrait(g.id, 128);
+    const got = REWARDS.filter((r) => r.level > g.before && r.level <= g.after && rewardReady(g.id, r));
+    const next = REWARDS.find((r) => r.level > g.after && rewardReady(g.id, r) && !(r.kind === 'field' && profile.fieldOpen(g.id)));
+    box.innerHTML = '<div class="hd"><img alt="" src="' + esc(p.src) + '"><div><b>' + esc(c.name.toUpperCase()) + '</b><br>Level ' + i.level + (i.need ? ' · ' + i.into + '/' + i.need + ' XP' : ' · MAX') + '</div><span class="g">' + (g.gain ? '+' + g.gain + ' XP' : 'MAX LEVEL') + '</span></div>' +
+      '<span class="xpBar"><i></i></span>' + (up ? '<div class="up">★ LEVEL ' + g.after + '!' + (got.length ? ' UNLOCKED:' : '') + '</div>' + got.map((r) => rewardRow(g.id, r)).join('') : '') +
+      (next ? '<div class="nx">Next at level ' + next.level + ': ' + esc(label(g.id, next)) + '</div>' : '');
+    const bar = box.querySelector('.xpBar i'), end = Math.round(100 * i.frac) + '%';
+    if (animate) { bar.style.width = (up ? 0 : Math.round(100 * (i.need ? Math.max(0, i.into - g.gain) / i.need : 1))) + '%'; bar.getBoundingClientRect(); }
+    bar.style.width = end;
+    bindRewards(box, () => paintResult(box, g, false));
+  }
   function openChooser() {
+    const again = !ov.classList.contains('hidden'), top = ov.querySelector('.sheet').scrollTop;   // a repaint keeps its place
     let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.</div><div class="cmList">';
     for (const id of COMMANDER_IDS) {
       const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, p = portrait(id, 128);
       const stage = c.unlockAt;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
         '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
-        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' +
+        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + (un ? levelLine(id) : '') +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
         (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + ' to unlock</span>') + '</div></div>';
+      if (on) html += rewardsBox(id);
     }
     const src = ctx.ultSource();
     html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">ULT SOURCE</b><div class="seg"><button data-src="commander" class="' + (src !== 'monsters' ? 'on' : '') + '">COMMANDER ULT</button><button data-src="monsters" class="' + (src === 'monsters' ? 'on' : '') + '">MONSTER ULTS</button></div>' +
@@ -236,15 +293,17 @@ export function initCommanderUI(ctx) {
     // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
     const cid = profile.commander;
     if (canField(cid)) {
-      const fa = ctx.field(), u = FIELD_UNITS[FIELD[cid].type], nm = COMMANDERS[cid].name;
+      const fa = ctx.field(), fOpen = profile.fieldOpen(cid), u = FIELD_UNITS[FIELD[cid].type], nm = COMMANDERS[cid].name;
       const P = FIELD[cid].she ? { He: 'She', he: 'she', him: 'her', His: 'Her', his: 'her' } : { He: 'He', he: 'he', him: 'him', His: 'His', his: 'his' };
-      html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '">THE FIELD</button></div>' +
+      html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '"' + (fOpen ? '' : ' disabled') + '>' + (fOpen ? '' : '🔒 ') + 'THE FIELD</button></div>' +
+        (!fOpen ? 'Reach level ' + FIELD_LEVEL + ' with ' + esc(nm) + ' to bring ' + P.him + ' onto the board (now level ' + profile.levelOf(cid) + ').' :
         (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' can\'t attack. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + P.His + ' ULT is weaker. If ' + P.he + ' falls you keep fighting, without ' + P.his + ' passive, AP or ULT.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
           '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
-          : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.') + '</div>';
+          : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.')) + '</div>';
     }
     $('cmBody').innerHTML = html + '<div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
-    ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = 0;
+    ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = again ? top : 0;
+    bindRewards(ov, openChooser);
     $('cmDone').addEventListener('click', () => { click(); closeChooser(); });
     ov.querySelectorAll('#cmField .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.f === 'field' ? (ctx.field() || advisorsFor(cid)[0].id) : null); openChooser(); }));
     ov.querySelectorAll('#cmField .cmAdv>div').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.adv); openChooser(); }));
@@ -264,9 +323,9 @@ export function initCommanderUI(ctx) {
     const id = profile.commander, c = COMMANDERS[id], p = portrait(id, 128);
     const img = $('cmSumPic'); if (img.getAttribute('src') !== p.src) img.src = p.src;
     img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
-    $('cmSumName').textContent = c.name;
+    $('cmSumName').textContent = c.name + ' · LV ' + profile.levelOf(id);
     const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
     $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + (ctx.ultSource() === 'monsters' ? 'Monster ULTs' : c.ult.name);
   }
-  return { sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
+  return { paintResult, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

@@ -758,6 +758,7 @@ export function initExplore(deps) {
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
+  const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
   const openSig = () => [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
@@ -774,9 +775,9 @@ export function initExplore(deps) {
   /* ---------- scene ---------- */
   function ensureBuilt() {
     const sig = openSig(), have = builtBy[zone.id];
-    if (have && have.sig === sig) { built = have; return; }
+    if (have && have.sig === sig && have.look === lookSig()) { built = have; return; }
     if (have) have.scene.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== QUAD && o.geometry !== ROCK && o.geometry !== PRISM && o.isMesh && o.parent === have.city.group) o.geometry.dispose(); });
-    build(new Set(sig ? sig.split(',') : [])); built.sig = sig; builtBy[zone.id] = built;
+    build(new Set(sig ? sig.split(',') : [])); built.sig = sig; built.look = lookSig(); builtBy[zone.id] = built;
   }
   function build(open) {
     const scene = new THREE.Scene();

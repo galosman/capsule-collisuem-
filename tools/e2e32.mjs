@@ -21,7 +21,7 @@ async function start(url, mode = 'skirmish') {
 
 // Choose Commander (normal save): Cleo default, Therma open, Kael / Seraphina / Orphan Man locked.
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
-ok((await page.textContent('#cmSumName')) === 'Cleo', 'menu shows Cleo as the default commander');
+ok((await page.textContent('#cmSumName')).startsWith('Cleo · LV '), 'menu shows Cleo as the default commander');
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 ok(await ev(() => document.querySelectorAll('.cmCard').length) === 6, '6 commanders listed');
 ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
@@ -34,7 +34,7 @@ await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
 ok(await ev(() => window.__capsule.profile.commander) === 'cleo', 'locked Kael cannot be picked');
 await page.tap('.cmCard[data-id=therma]'); await page.waitForTimeout(300);
 await page.tap('#cmDone'); await page.waitForTimeout(300);
-ok((await page.textContent('#cmSumName')) === 'Therma', 'Therma picked');
+ok((await page.textContent('#cmSumName')).startsWith('Therma · LV '), 'Therma picked');
 ok((await ev(() => document.getElementById('cmSumPic').getAttribute('src'))) === 'assets/avatars/therma.webp', 'menu line shows Therma\'s photo');
 
 // Skirmish with Therma: commander on the board, meter, Fogfall from the button.

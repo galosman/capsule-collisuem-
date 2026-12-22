@@ -12,6 +12,7 @@ import { monsterUltOf } from './monsterUlts.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { advisorOf, isFieldType } from './fieldCommanders.js';
 import { NAME_MAX, TITLES } from './profile.js';
+import { RELATED } from './progress.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hexOf = (n) => '#' + Number(n).toString(16).padStart(6, '0');
@@ -98,7 +99,13 @@ export function initProfiles(ctx) {
     lastUp = { t, x: e.clientX, y: e.clientY };
   });
 
-  const avatarSrc = () => (profile.avatar ? thumb(profile.avatar, 'player', 128) : DEFAULT_AVATAR);
+  // A picture is a monster, or 'cmd:<id>' = a commander's portrait (their level 2 reward).
+  const avatarSrc = () => {
+    const a = profile.avatar;
+    if (!a) return DEFAULT_AVATAR;
+    if (!a.startsWith('cmd:')) return thumb(a, 'player', 128);
+    const e = portraitEntry(a.slice(4)); return e ? e.src : thumb('symbol', 'player', 128, a.slice(4));
+  };
   const ring = (r) => 'border-color:' + r.colors.primary + ';box-shadow:0 0 0 3px ' + r.colors.accent + ',0 0 22px ' + r.colors.primary + '88';
 
   /* ---------------- rival card ---------------- */
@@ -147,7 +154,7 @@ export function initProfiles(ctx) {
     const w = profile.wins, l = profile.losses, games = w + l, fav = profile.favorite, used = profile.used;
     const unlocked = ctx.ROSTER.filter((t) => profile.isUnlocked(t));
     const next = TITLES[Math.min(TITLES.length - 1, profile.ladderCleared + 1)];
-    let html = '<img class="pfBig" alt="Your picture" src="' + avatarSrc() + '" style="margin-top:12px;object-fit:contain">' +
+    let html = '<img class="pfBig" alt="Your picture" src="' + avatarSrc() + '" style="margin-top:12px;object-fit:' + (profile.avatar.startsWith('cmd:') ? 'cover' : 'contain') + '">' +
       '<div class="pfName">' + esc((profile.name || 'Challenger').toUpperCase()) + '</div>' +
       '<div class="pfSub">' + esc(profile.title.toUpperCase()) + (profile.ladderCleared < STAGES.length ? ' · clear stage ' + (profile.ladderCleared + 1) + ' to become ' + esc(next) : ' · top of the Coliseum') + '</div>' +
       '<div class="pfStats"><div><b>' + w + '</b><span>WINS</span></div><div><b>' + l + '</b><span>LOSSES</span></div><div><b>' + (games ? Math.round(100 * w / games) + '%' : '—') + '</b><span>WIN RATE</span></div>' +
@@ -158,6 +165,10 @@ export function initProfiles(ctx) {
       '<div class="pfLab">YOUR NAME</div><input id="pfNameIn" class="pfInput" maxlength="' + NAME_MAX + '" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type your name" value="' + esc(profile.name) + '">' +
       '<div class="pfLab">YOUR PICTURE</div><div class="pfGrid"><button data-a="" class="' + (profile.avatar ? '' : 'on') + '" aria-label="Default picture"><img alt="" src="' + DEFAULT_AVATAR + '" style="border-radius:50%"></button>';
     for (const t of unlocked) html += '<button data-a="' + t + '" class="' + (profile.avatar === t ? 'on' : '') + '" aria-label="' + esc(CONFIG.monsters[t].name) + '"><img alt="" src="' + thumb(t, 'player', 128) + '"></button>';
+    for (const id of Object.keys(RELATED)) {
+      const a = 'cmd:' + id, e = portraitEntry(id); if (!e || !profile.avatarOpen(a)) continue;
+      html += '<button data-a="' + a + '" class="' + (profile.avatar === a ? 'on' : '') + '" aria-label="' + esc(COMMANDERS[id].name) + '"><img alt="" src="' + esc(e.src) + '" style="object-fit:cover;border-radius:10px"></button>';
+    }
     html += '</div><div class="pfRow"><button id="pfDone" class="primary">DONE</button></div>';
     show(html);
     const inp = $('pfNameIn');

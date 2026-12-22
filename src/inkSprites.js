@@ -15,6 +15,7 @@
 // tones, inner ink lines, paper grain). No image downloads, so nothing can 404.
 import * as THREE from '../vendor/three.module.min.js';
 import { INK } from './artStyle.js';
+import { SKIN_GLSL, skinUniforms, recolorImage } from './skins.js';
 
 export const SPRITE_ART = {
   // flameDragon: { sheet: true },
@@ -311,10 +312,11 @@ function loadArt(id, art, e) {
 }
 
 // A square portrait of the ink sprite (menus, TEAM strip, cut-ins), as a data URL.
-export function inkThumb(type, team, N, cmd = null) {
+export function inkThumb(type, team, N, cmd = null, skin = null) {
   const e = inkSprite(type, team, cmd), src = e.canvas, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
   g.imageSmoothingQuality = 'high'; g.drawImage(src, (N - w) / 2, N - h - N * 0.02, w, h);
+  if (skin) g.putImageData(recolorImage(g.getImageData(0, 0, N, N), skin), 0, 0);
   return c.toDataURL('image/png');
 }
 
@@ -326,12 +328,14 @@ function planeGeo(e) {
   return geoCache.get(k);
 }
 // Unlit sprite material with a white hit-flash uniform (shares one shader program across every unit).
-export function spriteMaterial(tex) {
+// v2.62: plus the unit's recolour (skins.js), as uniforms, so every pose and loop frame is repainted on the GPU.
+export function spriteMaterial(tex, skin = null) {
   const m = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
-  m.userData.flash = { value: 0 };
+  m.userData.flash = { value: 0 }; m.userData.skin = skin ? skin.name : '';
+  const uSkin = { value: skinUniforms(skin).map((a) => new THREE.Vector4(...a)) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uFlash = m.userData.flash;
-    s.fragmentShader = 'uniform float uFlash;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);');
+    s.uniforms.uFlash = m.userData.flash; s.uniforms.uSkin = uSkin;
+    s.fragmentShader = 'uniform float uFlash;\n' + SKIN_GLSL + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(skinPaint(diffuseColor.rgb), vec3(1.0), uFlash);');
   };
   m.customProgramCacheKey = () => 'inkSpriteFlash';
   return m;
@@ -410,10 +414,10 @@ export function buildTeamBase(team, fp = null, scale = 1) {
 
 /* ------------------------------ the UnitBillboard ------------------------------ */
 // body (the group main.js squashes, bobs and turns to the camera) > flip (mirrors left/right) > plane.
-export function buildBillboard(type, team, cmd = null, rival = null) {
+export function buildBillboard(type, team, cmd = null, rival = null, skin = null) {
   const e = inkSprite(type, team, cmd, rival);
   const body = new THREE.Group(), flip = new THREE.Group(); body.add(flip); flip.position.y = BASE_TOP;
-  const mat = spriteMaterial(e.frames.idle);
+  const mat = spriteMaterial(e.frames.idle, skin);
   const plane = new THREE.Mesh(planeGeo(e), mat); plane.renderOrder = 2; flip.add(plane);
   if (e.flip) plane.scale.x = -1;   // manifest "flip": art drawn facing left is mirrored to face right
   const bb = { body, flip, plane, mat, entry: e, state: 'idle', h: e.h, w: e.w, sign: 1, view: 'front' };

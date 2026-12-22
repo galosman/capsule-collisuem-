@@ -12,6 +12,7 @@ import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 import { art } from './artStyle.js';
+import { skinOf, skinUniforms, recolor } from './skins.js';
 import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
 
 export const TS = 1.35;
@@ -69,6 +70,22 @@ function inkBase(root, type, team, cmd) {
   const b = buildTeamBase(team, fp && (fp.cols > 1 || fp.rows > 1) ? fp : null, cmd ? 1.08 : 1);
   root.add(b.group); ud.base = b.group; ud.rim = b.ring;
 }
+// v2.62 recolours (skins.js): main.js says which of YOUR units wear theirs; the enemy never does.
+let skinWorn = () => false;
+export const initSkins = (worn) => { skinWorn = worn; };
+export const wornSkin = (id, team) => (team === 'player' && skinWorn(id) ? skinOf(id) : null);
+// A 3D piece (no sprite): its body materials are swapped for repainted private copies.
+export function paintModel(root, skin) {
+  if (!skin) return root;
+  const U = skinUniforms(skin), made = new Map();
+  const paint = (c) => { const h = c.getHex(THREE.SRGBColorSpace); c.setRGB(...recolor(U, (h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255), THREE.SRGBColorSpace); };
+  root.userData.body.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.color) return;
+    if (!made.has(o.material)) { const m = o.material.clone(); m.userData = { ...m.userData, shared: false }; paint(m.color); made.set(o.material, m); }
+    o.material = made.get(o.material);
+  });
+  return root;
+}
 // v2.39: in the ink art style every unit (not props like barricades / ice walls) is a UnitBillboard (inkSprites.js).
 export function createModel(type, team, cmd = null, rival = null, adv = null) {
   // v2.41 an advisor holding the back line: the orphan's own piece when it has one, else a portrait standee.
@@ -78,6 +95,7 @@ export function createModel(type, team, cmd = null, rival = null, adv = null) {
   // v2.45: a unit is a 2D billboard only when it has hand-drawn art (assets/sprites/manifest.json); else its 3D piece
   if (art.ink && hasSpriteArt(rival || cmd || type) && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
   const root = createModel3D(type, team, cmd, rival);
+  paintModel(root, rival ? null : wornSkin(cmd || type, team));
   if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) inkBase(root, type, team, cmd);
   return root;
 }
@@ -92,7 +110,7 @@ function inkAura(color) {
 }
 function createInkModel(type, team, cmd, rival) {
   const fp = CONFIG.monsters[type] && CONFIG.monsters[type].footprint;
-  const root = new THREE.Group(), bb = buildBillboard(type, team, cmd, rival);
+  const root = new THREE.Group(), bb = buildBillboard(type, team, cmd, rival, rival ? null : wornSkin(cmd || type, team));
   root.add(bb.body);
   const base = buildTeamBase(team, fp, cmd ? 1.08 : 1); root.add(base.group);
   const hitH = fp ? 1.9 : cmd ? 1.7 : 1.3;   // same tap targets as the 3D pieces (taller ones would swallow tile taps in the shoulder view)

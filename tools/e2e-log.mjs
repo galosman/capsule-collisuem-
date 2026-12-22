@@ -84,6 +84,7 @@ if (await page.$('#rewardList .ctile')) { await page.tap('#rewardList .ctile >> 
 await page.screenshot({ path: `${SCRATCH}/vlog-${tag}-result.png` });
 await page.tap('#btnLog'); await page.waitForTimeout(300);
 r = await rows();
+ok(/earns \d+ XP/.test(r.pop().text), 'last row: the commander\'s XP (v2.62)');
 ok(await isOpen() && /^VICTORY/.test(r[r.length - 1].text) && /Iron Knight is knocked out/.test(r[r.length - 2].text), 'VIEW LOG on the result screen, ends with: ' + r[r.length - 1].text);
 await page.screenshot({ path: `${SCRATCH}/vlog-${tag}-end.png` });
 await page.tap('#logX'); await page.tap('#btnAgain'); await page.waitForTimeout(1500);

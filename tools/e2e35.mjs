@@ -25,7 +25,7 @@ ok(/WEST SIDE/.test(txt) && /DISRUPTOR/.test(txt) && txt.includes("No One's Vess
 await page.tap(card); await page.waitForTimeout(300);
 await page.locator(card).scrollIntoViewIfNeeded(); await shot('chooser');
 await page.tap('#cmDone'); await page.waitForTimeout(300);
-ok((await page.textContent('#cmSumName')) === 'Phattra', 'Phattra picked, menu line updated');
+ok((await page.textContent('#cmSumName')).startsWith('Phattra · LV '), 'Phattra picked, menu line updated');
 ok(await ev(() => JSON.parse(localStorage.getItem('capsule.profile.v1')).commander) === 'phattra', 'choice saved');
 
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2800);

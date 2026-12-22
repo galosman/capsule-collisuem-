@@ -1,6 +1,6 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
 import { ADVISORS } from './fieldCommanders.js';
-import { THREE, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { THREE, initSkins, wornSkin, paintModel, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { contactShadowTexture } from './arenaTex.js';
@@ -47,7 +47,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.61.0';
+const VERSION = '2.62.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -83,6 +83,9 @@ document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { c
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store, { unlockAll: DEV });
+initSkins((id) => profile.skinOn(id));
+// v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
+if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
 
 /* ------------------------------ renderer ------------------------------ */
 let renderer;
@@ -2132,6 +2135,7 @@ function cardTile(id, level, o = {}) {
   el.innerHTML = '<span class="ico">' + c.icon + '</span><span class="tx"><span class="nm">' + c.name + '<i>' + c.rarity.toUpperCase() + '</i></span><span class="ds" style="display:block">' + c.text(level) + '</span></span>' + (c.max > 1 ? '<span class="lv">' + pips + '</span>' : '');
   return el;
 }
+let xpGiven = false;   // this fight's commander XP has been paid
 function showReward(w) {
   const box = $('reward'), list = $('rewardList'), btns = $('resultBtns');
   list.innerHTML = ''; $('rewardNote').textContent = '';
@@ -2174,6 +2178,9 @@ function finishGame() {
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
     const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
     const humansBefore = [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id));
+    // v2.62: the commander who led earns XP, once per fight
+    const xpGain = !xpGiven && state.cmd && state.cmd.player ? profile.addXp(state.cmd.player, w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null;
+    xpGiven = true; cu.paintResult($('resultXp'), xpGain);
     const firstClear = showReward(w);
     const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id) && !cmdBefore.includes(id));
     let rvBox = $('resultRival');
@@ -2205,6 +2212,7 @@ function finishGame() {
       $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
+    if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
     const newHumans = wild ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
     if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
@@ -2708,10 +2716,11 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 // Portraits: each monster rendered once into a small render target with the main renderer
 // (no extra WebGL context), then cached as data URLs.
 const thumbs = {};
-function monsterThumb(type, team = 'player', N = 128, cmd = null) {
-  const tk = type + '|' + team + '|' + N + '|' + (cmd || '');
+// skin: a recolour to show even if it isn't worn (reward previews); left out = whatever that unit wears now.
+function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSkin(cmd || type, team)) {
+  const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '');
   if (thumbs[tk]) return thumbs[tk];
-  if (art.ink && hasSpriteArt(cmd || type)) { try { thumbs[tk] = inkThumb(type, team, N, cmd); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
+  if (art.ink && hasSpriteArt(cmd || type)) { try { thumbs[tk] = inkThumb(type, team, N, cmd, skin); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
     const rt = new THREE.WebGLRenderTarget(N, N);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -2721,7 +2730,7 @@ function monsterThumb(type, team = 'player', N = 128, cmd = null) {
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     if (CONFIG.monsters[type].footprint) { cam.position.set(1.6, 2.3, 4.9); cam.lookAt(0, 0.95, 0); } else { cam.position.set(0.9, 1.25, 2.6); cam.lookAt(0, 0.62, 0); }
     if (cmd) { cam.position.set(0.95, 1.45, 3.1); cam.lookAt(0, 0.85, 0); }
-    const model = createModel3D(type, team, cmd); model.rotation.y = -0.45; sc.add(model);
+    const model = paintModel(createModel3D(type, team, cmd), skin); model.rotation.y = -0.45; sc.add(model);
     if (model.userData.cmdAnim) model.userData.cmdAnim(0.6, 0);
     const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
@@ -2888,7 +2897,8 @@ cu = initCommanderUI({
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
   ultSource: () => settings.ultSource,
-  field: () => (settings.field && settings.field[profile.commander]) || null,
+  field: () => fieldAdv(),
+  onSkin: () => { if (menuOpen) refreshIdle(); },
   setField: (adv) => { settings.field = { ...(settings.field || {}) }; if (adv) settings.field[profile.commander] = adv; else delete settings.field[profile.commander]; saveSettings(); idleKey = null; refreshIdle(); },
   setUltSource: (v) => { settings.ultSource = v === 'monsters' ? 'monsters' : 'commander'; saveSettings(); },
   monsterName: (t) => CONFIG.monsters[t].name,
@@ -3026,7 +3036,7 @@ function newGame() {
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
-  rewardGiven = false;
+  rewardGiven = false; xpGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
@@ -3077,12 +3087,14 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : ''].join('|') };
+  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.')].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
 function idleMap() { if (settings.mode !== 'story' || !ex) return settings.map; const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
-function fieldOpt() { const a = settings.field && settings.field[profile.commander]; return a ? { player: { advisor: a } } : null; }
+// v2.62: the field version is a level reward (profile.fieldOpen), so a saved choice only counts once it is open.
+function fieldAdv() { return (profile.fieldOpen(profile.commander) && settings.field && settings.field[profile.commander]) || null; }
+function fieldOpt() { const a = fieldAdv(); return a ? { player: { advisor: a } } : null; }
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
