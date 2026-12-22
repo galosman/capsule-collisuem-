@@ -37,6 +37,7 @@ const fight = async (id) => {
 const win = async () => { await ev(() => window.__capsule.forceEnd('player')); ok(await until(() => !document.getElementById('result').classList.contains('hidden')), 'result screen: ' + await page.textContent('#resultTitle')); await wait(300); await shot('result'); await click('#btnAgain'); await wait(900); };
 
 await page.goto(URL, { waitUntil: 'load' }); await wait(1500);
+await until(() => !!window.__capsule, null, 40000); await wait(500);
 console.log('version', await ev(() => window.__capsule.version));
 
 if (PART !== 'orphan') {
@@ -89,7 +90,7 @@ if (PART !== 'orphan') {
   await ev(() => { window.__capsule.profile.setCommander('kael'); }); await click('#btnCommander'); await wait(500);
   ok(await page.isVisible('[data-kind=outfit]'), 'outfit row under Kael'); await ev(() => document.querySelector('[data-kind=outfit]').scrollIntoView({ block: 'center' })); await click('[data-kind=outfit] button'); await wait(500); await shot('outfit');
   ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && window.__capsule.profile.setAvatar('npc:orin')), 'outfit worn, Orin picture set');
-  await page.reload({ waitUntil: 'load' }); await wait(1500);
+  await page.reload({ waitUntil: 'load' }); await until(() => !!window.__capsule, null, 40000); await wait(1500);
   ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && document.getElementById('pfMenuPic').src.includes('orin.webp')), 'both kept after a reload'); await ev(() => document.getElementById('youGroup').scrollIntoView()); await shot('orin-pic');
 }
 if (PART !== 'kael') {
