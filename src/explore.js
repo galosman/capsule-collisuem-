@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { createModel, softTexture } from './models.js';
 import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
+import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { portraitURL } from './rivalSprites.js';
@@ -250,7 +251,7 @@ function buildKhemet(zone, grid, open = new Set()) {
   const W = zone.w, H = zone.h, X = (x) => x - W / 2, Z = (z) => z - H / 2;
   const at = (x, z) => cellAt(grid, x, z);
   const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [];
-  const temple = (x, z) => x >= 11 && x <= 20 && z >= 1 && z <= 5;
+  const temple = (x, z) => x >= 11 && x <= 20 && z >= 1 && z <= 5, kClocks = [];
   const sealed = !open.has('khe-boss');
   // Ground: sand (drifts against the walls), the pale plaza, the dark tomb court, the burning rift.
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
@@ -331,6 +332,7 @@ function buildKhemet(zone, grid, open = new Set()) {
       put(G, CONE, cx, 1.02, cz, 0.2, 0.4, 0.2, 0xff8a2a); put(G, CONE, cx, 0.98, cz, 0.12, 0.26, 0.12, 0xffe08a);
       lamps.push({ x: cx, y: 1.05, z: cz, color: 0xff9a3a }); pools.push({ x: cx, z: cz, r: 1.7, color: 0xff9a40 });
     } else if (ch === 'K') {
+      kClocks.push([cx, cz]);
       put(S, BOX, cx, 0.12, cz, 0.62, 0.24, 0.62, 0x8a6a48); put(S, BOX, cx, 1.35, cz, 0.38, 2.3, 0.38, 0x3a2e2a);
       put(G, CONE, cx, 2.68, cz, 0.3, 0.36, 0.3, KHE.gold, Math.PI / 4);
       put(G, BOX, cx, 1.5, cz + 0.2, 0.06, 1.6, 0.01, KHE.teal); put(G, BOX, cx + 0.2, 1.5, cz, 0.01, 1.6, 0.06, KHE.teal);
@@ -354,11 +356,39 @@ function buildKhemet(zone, grid, open = new Set()) {
   for (let i = 0; i < 6; i++) put(S, BOX, X(4.25 + i * 0.5), 2.25, Z(18.0), 0.5, 0.06, 2.4, i % 2 ? 0xe8dcc0 : 0x1f8a86, 0, -0.28);
   for (let i = 0; i < 4; i++) put(G, CYL, X(4.4 + i * 0.7), 1.08, Z(18.65), 0.11, 0.26, 0.11, i % 2 ? 0x6fe7d0 : 0xffc85a);
   lamps.push({ x: X(5.5), y: 1.3, z: Z(18.7), color: 0xffc070 }); pools.push({ x: X(5.5), z: Z(19.3), r: 1.8, color: 0xffb060 });
-  // Outside the walls: dunes.
+  // v2.64 (story-refs/khemet-balcony-cleo-over-city.png): the city beyond the north ruins: a giant Anubis and a
+  // falcon-headed Horus with a sun disc, an elevated road on pylons with brass pipelines and gold lamps, and
+  // holographic Quota clocks floating over the plaza obelisks. All merged into the city mesh except the clocks.
+  for (const [sx, kind] of [[6, 'anubis'], [25, 'horus']]) {
+    const b = kind === 'anubis' ? 0x2e2622 : 0xd0a46c, cx = X(sx), cz = Z(-7), k = 1.6;
+    put(S, BOX, cx, 0.5 * k, cz, 3.2 * k, 1 * k, 2.4 * k, 0xc8a070);
+    for (const lx of [-0.5, 0.5]) put(S, BOX, cx + lx * k, 2.5 * k, cz, 0.65 * k, 2.8 * k, 0.75 * k, b);
+    put(G, BOX, cx, 4.1 * k, cz, 1.8 * k, 0.9 * k, 1.0 * k, KHE.gold);
+    put(S, BOX, cx, 5.7 * k, cz, 1.7 * k, 2.3 * k, 0.9 * k, b); put(G, BOX, cx, 6.8 * k, cz + 0.05, 1.9 * k, 0.32 * k, 1.0 * k, KHE.gold);
+    for (const ax of [-1.1, 1.1]) put(S, BOX, cx + ax * k, 5.5 * k, cz, 0.45 * k, 2.5 * k, 0.55 * k, b);
+    put(S, BOX, cx, 7.5 * k, cz, 0.85 * k, 0.95 * k, 0.9 * k, b);
+    if (kind === 'anubis') {
+      put(S, BOX, cx, 7.35 * k, cz + 0.7 * k, 0.42 * k, 0.38 * k, 0.85 * k, b);
+      for (const ex of [-0.26, 0.26]) put(S, CONE, cx + ex * k, 8.45 * k, cz, 0.2 * k, 1.1 * k, 0.2 * k, b, Math.PI / 4);
+      put(G, BOX, cx + 1.1 * k, 6.0 * k, cz + 0.5 * k, 0.13 * k, 6.2 * k, 0.13 * k, KHE.gold);
+    } else {
+      put(G, CONE, cx, 7.35 * k, cz + 0.7 * k, 0.2 * k, 0.65 * k, 0.2 * k, KHE.gold, Math.PI / 4, Math.PI / 2);
+      put(G, CYL, cx, 8.8 * k, cz - 0.1, 0.72 * k, 0.12 * k, 0.72 * k, 0xff8a2a, 0, Math.PI / 2);
+      lamps.push({ x: cx, y: 8.8 * k, z: cz + 0.2, color: 0xff8a2a, s: 2.2 });
+    }
+    for (const ex of [-0.17, 0.17]) put(G, BOX, cx + ex * k, 7.6 * k, cz + 0.46 * k, 0.12 * k, 0.08 * k, 0.02, kind === 'anubis' ? 0xffc040 : 0x4fe8ff);
+  }
+  { const rz = Z(-3.6), L = W + 24;
+    put(S, BOX, X(W / 2), 5.4, rz, L, 0.35, 2.2, 0x6a5a4a); put(G, BOX, X(W / 2), 5.6, rz + 1.12, L, 0.06, 0.04, KHE.gold);
+    for (let x = -10; x < W + 12; x += 4.5) { put(S, BOX, X(x), 2.6, rz, 0.7, 5.2, 0.7, 0xc8a070); lamps.push({ x: X(x), y: 6.0, z: rz + 1.0, color: 0xffc860, s: 0.6 }); }
+    for (const [dz, y, r] of [[-1.6, 3.0, 0.35], [-2.4, 2.2, 0.26]]) put(S, CYL, X(W / 2), y, rz + dz, r, L, r, 0xb88a4a, 0, 0, null, Math.PI / 2);
+  }
   for (const [x0, z0, x1, z1] of [[-10, H, W + 12, H + 14], [W, -10, W + 12, H], [-10, -12, W + 12, 0], [-12, -10, 0, H + 14]])
     put(S, BOX, X((x0 + x1) / 2), -0.27, Z((z0 + z1) / 2), x1 - x0, 0.5, z1 - z0, 0xb88a56);
   for (let i = 0; i < 70; i++) { const out = i < 45, x = out ? -4 + hash(i, 1) * (W + 14) : W + 0.8 + hash(i, 6) * 10, z = out ? H + 0.8 + hash(i, 2) * 10 : -4 + hash(i, 7) * (H + 8);
     put(S, ROCK, X(x), -0.05, Z(z), 0.8 + hash(i, 3) * 1.4, 0.18 + hash(i, 8) * 0.25, 0.6 + hash(i, 4) * 1.0, hash(i, 9) > 0.5 ? 0xd0a46a : 0xc49a62, hash(i, 5) * 3); }
+  // holographic Quota clocks over the obelisks (one shared canvas; explore's frame ticks it)
+  for (const [cx, cz] of kClocks) { const h = signMesh(clockTexture(), 1.5, 0.56, { transparent: true }); h.position.set(cx, 3.35, cz); h.rotation.y = Math.PI / 4; group.add(h); }
   group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
   return finishCity(group, lamps, pools);
 }
@@ -595,6 +625,18 @@ function buildTherma(zone, grid, open = new Set()) {
     for (let fy = 1; fy < h - 0.5; fy += 0.9) put(G, BOX, X(bx) - 1.22, fy, Z(bz), 0.04, 0.3, 1.8, hash(i, fy) > 0.5 ? THE.win : THE.dark); }
   // Mayor's cordon: blue police light on the podium steps until the trouble spots are settled.
   if (sealed) lamps.push({ x: X(8.5), y: 0.6, z: Z(9.6), color: 0x6ec8ff, s: 1 });
+  // v2.64 (story-refs/therma-city-collapse-warning-avenue.png, therma-city-hall-press-steps.png): emergency screens
+  // on the north towers, MAYOR THERMA banners on the hall and WORLD FREEDOM AT ALL COST over the portico.
+  for (let b = 0; b * 3 + 2 < W; b++) {
+    const xs = [b * 3, b * 3 + 1, b * 3 + 2];
+    // the tower row ends at z = 1; its south face looks onto the avenue
+    if (!xs.every((x) => at(x, 1) === '#' && !hall(x, 2) && at(x, 2) !== '#' && at(x, 2) !== 'm')) continue;
+    const scr = signMesh(boardTexture(b % 2 ? 'directive' : 'collapse'), 2.5, 1.4); scr.position.set(X(b * 3 + 1.5), 3.6, Z(2) + 0.07); group.add(scr);
+    put(S, BOX, X(b * 3 + 1.5), 3.6, Z(2) + 0.03, 2.7, 1.6, 0.06, 0x111418);
+    pools.push({ x: X(b * 3 + 1.5), z: Z(3.2), r: 1.6, color: b % 2 ? 0x3fd0ff : 0xff3a4a });
+  }
+  for (const bx of [6.2, 10.8]) { const m = signMesh(boardTexture('mayor'), 0.6, 1.5); m.position.set(X(bx), 1.9, Z(4.65) + 0.08); group.add(m); }
+  { const f = signMesh(boardTexture('freedom'), 2.9, 0.54); f.position.set(X(8.5), 3.3, Z(5.5) + 0.62); group.add(f); }
   group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
   return finishCity(group, lamps, pools);
 }
@@ -1216,6 +1258,7 @@ export function initExplore(deps) {
   function frame(dt) {
     if (!built) return;
     T += dt;
+    tickClock(T);   // Khemet's holographic Quota clocks (no-op until a clock exists; redraws once a second)
     let ix = stick.x + padMove.x, iy = stick.y + padMove.y;
     const padL = padLook; padLook = false; padMove = { x: 0, y: 0 };   // the pad sets it again next frame (a tap switches the pad off mid-walk)
     if (keys.has('a') || keys.has('arrowleft')) ix -= 1;

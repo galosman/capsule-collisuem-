@@ -274,7 +274,9 @@ export function buildBoard(board, theme = 'coliseum') {
     const k = type + odd;
     if (!mats.has(k)) {
       // v2.23: procedural texture (grain, cracks, cobbles, seams + grout/bevel) carries the colour; odd tiles a touch lighter.
-      const ice = type === 'Ice', m = mat(odd ? 0xffffff : 0xe6e6e6, ice ? 0.2 : 0.86, ice ? 0.15 : 0.02, ice ? 0x2a5a7a : 0x000000, ice ? 0.35 : 0.4);
+      // v2.64: look.wet = roughness of rain-soaked ground (Azurea): the neon rim / fill lights streak across it.
+      const ice = type === 'Ice', wet = look.wet && type === 'Plains';
+      const m = mat(odd ? 0xffffff : 0xe6e6e6, ice ? 0.2 : wet ? look.wet : 0.86, ice ? 0.15 : wet ? 0.15 : 0.02, ice ? 0x2a5a7a : 0x000000, ice ? 0.35 : 0.4);
       m.map = tileTexture(theme, type, baseOf(type), odd);
       mats.set(k, m);
     }

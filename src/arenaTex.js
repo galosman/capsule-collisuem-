@@ -131,6 +131,12 @@ const PAINT = {
       g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(x + 1, y + 1, 3.4, 0, 7); g.fill();
       g.fillStyle = 'rgba(190,200,230,.55)'; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
     }
+    // v2.64 rain: dark wet puddles with a cyan / magenta neon sheen
+    for (let i = 0; i < 3; i++) {
+      const x = 30 + rnd() * 196, y = 30 + rnd() * 196, rx = 18 + rnd() * 34, ry = 8 + rnd() * 16;
+      g.fillStyle = 'rgba(8,10,24,.35)'; g.beginPath(); g.ellipse(x, y, rx, ry, rnd() * 3, 0, 7); g.fill();
+      g.fillStyle = rnd() < 0.5 ? 'rgba(79,232,255,.22)' : 'rgba(255,90,216,.2)'; g.beginPath(); g.ellipse(x - rx * 0.2, y - ry * 0.2, rx * 0.5, ry * 0.25, 0.2, 0, 7); g.fill();
+    }
     if (rnd() < 0.7) { const x = 20 + rnd() * 80, y = rnd() < 0.5 ? 40 : 170; g.fillStyle = 'rgba(150,160,190,.25)'; g.fillRect(x, y, 70, 10); g.fillStyle = 'rgba(0,0,0,.3)'; for (let i = 0; i < 6; i++) g.fillRect(x + 4 + i * 11, y + 2, 6, 6); }
   },
   'azurea.Water': (g, rnd) => ripples(g, rnd, 0x1d3a55),
