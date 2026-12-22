@@ -120,5 +120,72 @@
    "walk",
    "ko"
   ]
+ },
+ "therma": {
+  "h": 2.385,
+  "smooth": true,
+  "y0": -0.0045,
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 8
+   },
+   "walk": {
+    "n": 6,
+    "fps": 10
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   },
+   "ult": {
+    "n": 12,
+    "fps": 9,
+    "once": true
+   }
+  }
+ },
+ "mayor": {
+  "as": "therma"
+ },
+ "orphan": {
+  "h": 2.43,
+  "smooth": true,
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 8
+   },
+   "walk": {
+    "n": 6,
+    "fps": 10
+   },
+   "skill": {
+    "n": 6,
+    "fps": 10,
+    "once": true
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   },
+   "ult": {
+    "n": 12,
+    "fps": 9,
+    "once": true
+   }
+  }
  }
 }

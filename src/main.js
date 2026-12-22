@@ -11,7 +11,8 @@ import {
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
-  rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty
+  rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty,
+  fieldLeader,
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
@@ -43,7 +44,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.54.1';
+const VERSION = '2.55.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1064,6 +1065,15 @@ function leaderPortrait(L, team) {
   const e = portraitEntry(L.cmd); if (e) return e;
   return { src: monsterThumb('symbol', team, 128, L.cmd), pixel: false };
 }
+// commander ULT cast pose on a sprite: a drawn 'ult' sequence plays through (held on its last frame), else the
+// ult / attack pose is held (v2.50.3)
+function castUlt(sv) {
+  const castPose = sv && sv.ink && sv.ink.has && (sv.ink.has('ult') ? 'ult' : sv.ink.has('attack') ? 'attack' : null);
+  if (!castPose) return;
+  const seqMs = castPose === 'ult' && sv.ink.seq && sv.ink.seq('ult') ? sv.ink.play('ult') : (sv.ink.setFrame(castPose), 0);
+  const hold = Math.max(1850, seqMs + 350);
+  sv.castUntil = performance.now() + hold; setTimeout(() => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); }, hold + 50);
+}
 async function playUlt(ev) {
   armFinish(ev.team, { kind: 'cmd' });
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
@@ -1071,8 +1081,9 @@ async function playUlt(ev) {
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
   if (sv) { sv.flashT = 0.5; focusGoal.set(sp.x * 0.5, 0, sp.z * 0.5); }
   // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
-  const castPose = sv && sv.ink && sv.ink.has && (sv.ink.has('ult') ? 'ult' : sv.ink.has('attack') ? 'attack' : null);
-  if (castPose) { sv.ink.setFrame(castPose); sv.castUntil = performance.now() + 1850; setTimeout(() => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); }, 1900); }
+  // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
+  const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv;
+  castUlt(cv);
   const cut = settings.juice && ui2 && !fx.reduced;
   if (cut) {   // v2.33: anime cut-in first, then the board effect
     sfx.ultDrop();
@@ -1609,6 +1620,10 @@ async function playAbility(ev) {
   const color = elemColor(u.type), p = uPos(u), side = u.team === 'player' ? 'p' : 'e';
   ringId = u.id; ringColor = 0xffc23a;
   fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
+  if (v.ink && v.ink.seq && v.ink.seq('skill')) {   // v2.55 drawn ability gesture (Orphan Man's Shield Projection), then the effect
+    const ms = v.ink.play('skill'); await sleep(ms * 0.55);
+    setTimeout(() => { if (v.ink.state === 'skill') v.ink.setFrame(restFrame(v)); }, ms * 0.45 + 200);
+  }
   if (ev.id === 'fortify') {
     sfx.windup(); fx.ring(p, 0x8fb8ff, { max: 2.2, life: 0.6 }); fx.burst(up(p, 0.7), 0x8fb8ff, { count: 20, speed: 1.6 });
     syncStatus(); await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));

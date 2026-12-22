@@ -53,3 +53,6 @@ The game plays these names as sequences when they exist: `ult` (ULT cast), `hit`
 at a different cell size: slice the first loop of it without `--like` (e.g. walk), then `--like walk` for the others.
 If the tool says the canvas grew (effects below the feet / above the head), set the `h` and `"y0"` it prints.
 
+
+Commanders: `ult` once-sequence plays on their ULT; `skill` once-sequence plays before any ability effect of that unit.
+`"as": "otherId"` in the manifest reuses another id's art (e.g. `"mayor": {"as": "therma"}`).

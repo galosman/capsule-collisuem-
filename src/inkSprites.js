@@ -41,7 +41,7 @@ export async function loadSpriteManifest() {
   if (!list) return;
   const entries = Array.isArray(list) ? list.map((id) => [id, {}]) : Object.entries(list);
   await Promise.all(entries.map(([id, o]) => new Promise((ok) => {
-    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) return ok();
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || (o && o.as)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
     im.onload = () => {
       clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip) };   // y0 < 0: room under the feet for ground effects
@@ -68,6 +68,14 @@ export async function loadSpriteManifest() {
     im.onerror = () => { clearTimeout(t); ok(); };   // listed but missing: that unit keeps its 3D piece
     im.src = 'assets/sprites/' + id + '.png';
   })));
+  // v2.55 "as": another id's art (e.g. the boss Mayor Therma uses Therma's sprite)
+  for (const [id, o] of entries) {
+    const src = o && o.as;
+    if (typeof src !== 'string' || !SPRITE_ART[src]) continue;
+    SPRITE_ART[id] = SPRITE_ART[src]; FLAT_IMG[id] = FLAT_IMG[src];
+    if (FRAME_IMG[src]) FRAME_IMG[id] = FRAME_IMG[src];
+    if (LOOP_IMG[src]) LOOP_IMG[id] = LOOP_IMG[src];
+  }
 }
 export const hasSpriteArt = (id) => !!SPRITE_ART[id];
 
