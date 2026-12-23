@@ -79,7 +79,7 @@ await page.tap('#btnStart'); await page.waitForTimeout(1000); ok(await sceneId()
 await tp(20, 14.6); ok((await act()).includes('CHALLENGE'), 'Auctioneer: ' + await act()); await page.tap('#xAct');
 ok(await until(() => window.__capsule.explore().scene === 'market-boss', 4000), 'boss scene'); await tapThrough();
 ok(await until(() => window.__capsule.started, 8000), 'boss fight');
-ok(await ev(() => { const s = window.__capsule.state; return s.rival && s.rival.id === 'auctioneer' && s.theme === 'market'; }), 'the Auctioneer leads'); ok((await ev(() => window.__capsule.logText())).includes('The Auctioneer'), 'named in the log'); await page.waitForTimeout(2500); await shot('boss');
+ok(await ev(() => { const s = window.__capsule.state; return s.rival && s.rival.id === 'auctioneer' && s.theme === 'market'; }), 'the Auctioneer leads'); ok(await ev(() => ['thug', 'bountyHunter', 'enforcerRecruit'].every((t) => window.__capsule.state.units.find((u) => u.team === 'enemy' && u.type === t).alias)), 'his guards are dressed as market people'); ok((await ev(() => window.__capsule.logText())).includes('The Auctioneer'), 'named in the log'); await page.waitForTimeout(2500); await shot('boss');
 await winWild(); ok((await page.textContent('#resultText')).includes('+400 GOLD'), 'result: ' + await page.textContent('#resultText')); await page.tap('#btnAgain'); await page.waitForTimeout(1000);
 ok(await sceneId() === 'market-won', 'ending scene'); await tapThrough(); ok((await page.textContent('#xCount')).includes('BOSS ✓'), 'counter: ' + await page.textContent('#xCount'));
 await tp(31, 3.6); ok((await act()).includes('THERMA'), 'stairs: ' + await act()); await shot('stairs'); await page.tap('#xAct');

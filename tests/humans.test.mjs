@@ -176,3 +176,14 @@ test('AI plays full games with human teams without illegal moves, and uses every
 });
 import { applyAction, assertInvariants } from './helpers.mjs';
 function playOne(st, a, rng) { applyAction(st, a, rng); assertInvariants(st); }
+
+// v2.101 (Justin: "he just kept spamming shock baton"): the AI used to stun the same victim every single turn.
+test('the AI does not stun-lock one foe with the Shock Baton', () => {
+  // A Recruit next to a Dragon it stunned last round: hitting (or anything else) beats stunning it again.
+  const s = arena({ 'enemy-enforcerRecruit': [4, 4], 'player-flameDragon': [4, 5], 'player-thug': [0, 5] }), v = unitById(s, 'player-flameDragon');
+  endTurn(s); assert.equal(s.turn, 'enemy');
+  const plan = () => planAction(s, 'enemy', 'normal', () => 0.5);
+  assert.equal(plan().type, 'ability', 'the first stun is a fine move');
+  v.stunTurn = s.turnNumber - 1;
+  assert.notEqual(plan().type, 'ability');
+});

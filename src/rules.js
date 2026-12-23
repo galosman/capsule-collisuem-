@@ -1197,6 +1197,8 @@ export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(
 export const attackedOut = (s, u) => !!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s) && !(u.free && u.free.attack);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
 export const stunned = (s, u) => !!(u.status && u.status.stun) && u.status.stun === turnStamp(s);
+// Hit by the baton this round or the last one (the AI then looks for another target or another plan).
+export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {
   if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return [];
   const r = reachable(state, unit);
@@ -1937,7 +1939,7 @@ export function performAbility(state, u, x, z) {
     const r = hit(state, u, f, abilityDamage(state, u, f, ab.mult));
     ev.hits.push(r); ev.targetId = f.id;
     // Stunned for the target team's next turn (the player's next turn number is one higher).
-    if (f.alive && !r.fogged && !cfgOf(f).isSymbol) { setStatus(f, 'stun', (state.turnNumber + (f.team === 'player' && state.turn === 'enemy' ? 1 : 0)) + ':' + f.team); r.stunned = true; }
+    if (f.alive && !r.fogged && !cfgOf(f).isSymbol) { setStatus(f, 'stun', (state.turnNumber + (f.team === 'player' && state.turn === 'enemy' ? 1 : 0)) + ':' + f.team); f.stunTurn = state.turnNumber; r.stunned = true; }
   } else if (ab.id === 'nova') {
     setStatus(u, 'charge', { dir: t.dir, turns: ab.charge });
     ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir, SIZE, state.board);

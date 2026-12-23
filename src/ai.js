@@ -9,7 +9,7 @@ import {
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
+  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -399,11 +399,18 @@ function abilityOptions(state, ctx, prof, u) {
     const v = formationAllies(state, u).filter((a) => abilityOf(a).cost <= left).length * 2.2;
     out.push({ score: v - 1, action: act(targets[0]) });
   } else if (ab.id === 'baton') {
+    // v2.101: 4 AP is two normal attacks by anybody on the team, so it has to beat both of them. The stun is only worth
+    // much on a foe that would have hit us next turn, and a foe that has just sat out a turn is left alone unless the hit kills (no stun-locking).
+    let swing = 0;
+    for (const a of livingUnits(state, u.team)) for (const f of attackTargets(state, a)) swing = Math.max(swing, attackScore(state, ctx, prof, a, a, f));
     for (const t of targets) {
       const f = unitById(state, t.unitId), dmg = abilityDamage(state, u, f, ab.mult), fc = cfgOf(f);
       let v = hitValue(state, f, dmg);
-      if (dmg < f.hp && !fc.isSymbol && !isProp(f)) v += 2 + fc.atk * 0.25;   // a stunned foe loses its whole next turn
-      out.push({ score: v - 3.5, action: act(t) });   // 4 AP: must beat two normal attacks
+      if (dmg < f.hp && !fc.isSymbol && !isProp(f) && !f.frozen && !(f.status && f.status.stun)) {
+        const active = livingUnits(state, u.team).some((a) => !isProp(a) && chebyshev(a, f) <= fc.move + fc.range);
+        v += stunnedLately(state, f) ? -4 : (2 + fc.atk * 0.25) * (active ? 1 : 0.3);
+      }
+      out.push({ score: v - Math.max(3.5, swing), action: act(t) });
     }
   } else if (ab.kind === 'slam') {
     const seen = new Set();

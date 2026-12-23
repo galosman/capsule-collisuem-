@@ -46,14 +46,17 @@ export const MARKET = {
   ],
   encounters: [
     { id: 'mar-guards', type: 'enforcerRecruit', x: 9.5, z: 20.3, name: 'Lift Guards', gold: 130, human: true,
-      team: ['enforcerRecruit', 'bountyHunter', 'thug', 'scrapper', 'ironKnight'], blurb: 'Hired guns on the cage lifts. Nobody rides without paying them.' },
+      team: ['enforcerRecruit', 'bountyHunter', 'thug', 'scrapper', 'ironKnight'], symbolHp: 1.15, blurb: 'Hired guns on the cage lifts. Nobody rides without paying them.',
+      looks: { enforcerRecruit: { art: 'mkRedCloak', name: 'Red Cloak Guard' }, bountyHunter: { art: 'mkLookout', name: 'Lift Lookout' }, thug: { art: 'mkBrute', name: 'Lift Brute' }, scrapper: { art: 'mkDealer', name: 'Crooked Dealer' } } },
     { id: 'mar-debt', type: 'thug', x: 20.5, z: 21, name: 'Debt Collectors', gold: 140, human: true,
-      team: ['thug', 'scrapper', 'veiledSpy', 'bountyHunter', 'forestGolem'], blurb: 'They collect hours from people who have none left.' },
+      team: ['thug', 'scrapper', 'veiledSpy', 'bountyHunter', 'forestGolem'], blurb: 'They collect hours from people who have none left.',
+      looks: { thug: { art: 'mkBrute', name: 'Debt Breaker' }, scrapper: { art: 'mkDealer', name: 'Crooked Dealer' }, bountyHunter: { art: 'mkLookout', name: 'Debt Tracker' } } },
     { id: 'mar-cargo', type: 'wraith', x: 30.5, z: 11.7, name: 'Stolen Shipment', gold: 140,
       team: ['wraith', 'shadowFiend', 'flameDragon', 'briarbow', 'tidewarden'], blurb: 'Someone left the crates open. The capsules got out.' },
     { id: 'mar-boss', boss: true, rival: 'auctioneer', ward: 0xff4a5a, type: 'symbol', x: 20, z: 12.6, name: 'The Auctioneer', gold: 400,
       requires: ['mar-guards', 'mar-debt', 'mar-cargo'], locked: 'The bidding is closed to strangers. Settle the lifts, the collectors and the loose shipment first.',
-      team: ['bountyHunter', 'thug', 'wraith', 'valkyrie', 'enforcerRecruit'], symbolHp: 0.85, blurb: 'The hammer comes down.', winText: 'The hall goes quiet. The Auctioneer owes you a favour.' }
+      team: ['bountyHunter', 'thug', 'wraith', 'valkyrie', 'enforcerRecruit'], symbolHp: 0.92, blurb: 'The hammer comes down.', winText: 'The hall goes quiet. The Auctioneer owes you a favour.',
+      looks: { bountyHunter: { art: 'mkLookout', name: 'Hall Lookout' }, thug: { art: 'mkBrute', name: 'Hall Brute' }, enforcerRecruit: { art: 'mkRedCloak', name: 'Red Cloak Guard' } } }
   ],
   caches: [
     { id: 'mar-c1', x: 17, z: 3, reward: { gold: 120 } },

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { ZONES, zoneOf, withPreview, buildGrid, floodFrom, exitOpen, isOpen, RANGE } from '../src/hubZones.js';
 import { SCENES, SPEAKERS } from '../src/story.js';
 import { SPRITES, SPRITE_W, SPRITE_H, bossSetup, rivalById } from '../src/ladderRivals.js';
@@ -42,4 +43,12 @@ test('the Auctioneer: sealed until the three fights, sprite, and a playable figh
   assert.ok(isValidTeam(b.team)); const rs = bossSetup(b.rival);
   const st = createState({ arena: M.arena, seed: 3, teams: { enemy: b.team }, commanders: { player: 'cleo', enemy: rs.kit }, rival: rs.rival });
   assert.equal(cfgOf(st.units.find((u) => u.team === 'enemy' && u.type === 'symbol')).name, rivalById('auctioneer').name);
+});
+
+test('the people in the market fights wear the drawings of the market', () => {
+  for (const e of M.encounters) for (const [type, l] of Object.entries(e.looks || {})) {
+    assert.ok(e.team.includes(type), e.id + ' ' + type);
+    assert.ok(fs.existsSync(new URL(`../assets/sprites/${l.art}.png`, import.meta.url)), l.art);
+  }
+  assert.ok(M.encounters.find((e) => e.boss).looks.enforcerRecruit);
 });
