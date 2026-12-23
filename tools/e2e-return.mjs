@@ -29,7 +29,7 @@ await page.keyboard.press('Escape'); await wait(400); await click('#btnChapter')
 ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'the mission starts'); ok(await scene('ret-arrive'), 'arrival scene'); await wait(1000); await shot('arrive'); await skip(); await wait(900); await shot('ruins');
 console.log('ruins', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal'));
 for (let i = 1; i <= 3; i++) { await useGoal(); const id = await until(() => /^ret-clue/.test(window.__capsule.explore().scene || '')); ok(id, 'clue ' + i + ' found'); if (i === 1) { await wait(900); await shot('clue'); } await skip(); await wait(300); }
-await useGoal(); ok(await scene('ret-last'), 'the last clue'); await wait(500); await skip();
+await useGoal(); ok(await scene('ret-last'), 'under the wheel'); await wait(400); for (let i = 0; i < 6 && !(await page.isVisible('#xProp')); i++) { await click('#xLine'); await wait(200); } ok(await page.isVisible('#xProp svg'), 'close-up of the watch'); await wait(1500); await shot('watch'); for (let i = 0; i < 9 && (await page.isVisible('#xProp')); i++) { await click('#xLine'); await wait(200); } ok(!(await page.isVisible('#xProp')), 'and it goes away again'); await skip();
 ok(await until(() => !!window.__capsule.explore().flee), 'the run starts'); await wait(700); await shot('run0');
 // stand still: you fall in and start over, unhurt
 ok(await until(() => !window.__capsule.explore().flee, null, 60000), 'standing still: the ground goes'); ok(await until(() => { const f = window.__capsule.explore().flee; return f && f.front - f.d > 9; }), 'and you start again');

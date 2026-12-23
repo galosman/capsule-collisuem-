@@ -76,9 +76,9 @@ export const CAMPAIGN_ZONES = {
       [28, 7, 'B'], [32, 12, 'x'], [8, 7, 'q']
     ],
     encounters: [{ id: 'serpent', type: 'aethelSerpent', x: 7.5, z: 25.4, name: 'The Harbor Serpent', human: true, team: [], gold: 0, blurb: 'It\'s him or you.', when: 'seen:ret-run', riseIn: 'ret-serpent' }],
-    // The clues are just "clues" for now (Justin): nobody says what they are, only that they don't belong here.
+    // Three traces of somebody digging here, then the watch under the wheel (campaignScenes.js ret-*).
     spots: [
-      { id: 'clue1', x: 4.5, z: 6.5, r: 1.5, act: 'SEARCH', sub: 'SOMETHING IN THE ASH', glint: true, until: 'seen:ret-clue1' },
+      { id: 'clue1', x: 4.5, z: 6.5, r: 1.5, act: 'SEARCH', sub: 'IN THE ASH', glint: true, until: 'seen:ret-clue1' },
       { id: 'clue2', x: 17.5, z: 5.5, r: 1.5, act: 'SEARCH', sub: 'UNDER THE BEAMS', glint: true, until: 'seen:ret-clue2' },
       { id: 'clue3', x: 16.5, z: 16.5, r: 1.5, act: 'SEARCH', sub: 'BY THE WATER', glint: true, until: 'seen:ret-clue3' },
       { id: 'clue4', x: 29.5, z: 8.5, r: 1.5, act: 'SEARCH', sub: 'UNDER THE WHEEL', glint: true, until: 'seen:ret-last' }

@@ -76,7 +76,7 @@ export const MISSIONS = {
   // out of the text on purpose.
   aethelReturn: {
     id: 'aethelReturn', zone: 'aethelRuins', name: 'Return to Aethel', base: SEARCH_PARTY.xp, party: SEARCH_PARTY.walk, chapter: true,
-    coda: 'Four clues in a wet bag, and not one answer. Yet.',
+    coda: 'A child\'s watch that nothing could break. Somebody wanted it badly. Now somebody knows it\'s gone.',
     steps: [
       { k: 'scene', id: 'ret-arrive' },
       { k: 'search', spots: { clue1: 'ret-clue1', clue2: 'ret-clue2', clue3: 'ret-clue3' }, goal: 'Search the ruins for clues' },

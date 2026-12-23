@@ -10,6 +10,7 @@ import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js
 import { townsperson } from './townsperson.js';
 import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
+import { PROPS } from './storyProps.js';
 import { campaignLooks } from './campaignLooks.js';
 import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
@@ -774,6 +775,9 @@ body.xScene #xHud{display:none}
 #xScene{position:fixed;inset:0;z-index:14;pointer-events:auto;cursor:pointer}
 #xScene .bar{position:absolute;left:0;right:0;height:11vh;background:#000;animation:xBar .5s ease-out}
 #xScene .bar.t{top:0}#xScene .bar.b{bottom:0}
+#xProp{position:absolute;left:0;right:0;top:calc(11vh + 50px);bottom:calc(11vh + 150px + var(--sab));display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(closest-side,rgba(4,4,8,.82) 45%,rgba(4,4,8,0));animation:xProp .45s ease-out}
+#xProp.hidden{display:none}#xProp svg,#xProp img{max-width:78%;height:100%;max-height:360px;filter:drop-shadow(0 10px 22px #000c)}#xProp .xpPulse{animation:xPulse 2.2s ease-in-out infinite}
+@keyframes xProp{from{opacity:0;transform:scale(.86)}}@keyframes xPulse{50%{opacity:.55}}
 @keyframes xBar{from{transform:scaleY(0)}}
 #xSkip{position:absolute;right:calc(10px + var(--sar));top:calc(11vh + 8px);min-height:34px;font-size:11px;padding:0 12px;z-index:2}
 #xLine{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(11vh + 10px + var(--sab));width:min(620px,calc(100% - 20px));display:flex;gap:12px;align-items:flex-start;background:rgba(10,12,20,.92);border:1.5px solid #c9a96a;border-radius:14px;padding:12px 14px;box-shadow:0 8px 26px #000a;animation:xUp .35s ease-out}
@@ -785,7 +789,7 @@ body.xScene #xHud{display:none}
 #xNext{position:absolute;right:12px;bottom:8px;color:#ffd36b;font-size:14px;animation:xBlink 1s infinite}
 @keyframes xBlink{50%{opacity:.2}}
 @media (orientation:landscape) and (max-height:540px){
-  #xScene .bar{height:8vh}#xLine{bottom:calc(8vh + 6px)}#xSkip{top:calc(8vh + 6px)}#xLine p{font-size:14px;min-height:0}
+  #xProp{top:8vh;bottom:calc(8vh + 92px)}#xScene .bar{height:8vh}#xLine{bottom:calc(8vh + 6px)}#xSkip{top:calc(8vh + 6px)}#xLine p{font-size:14px;min-height:0}
   #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}#xCam{top:calc(188px + var(--sat));width:100px}#xTravel{top:calc(230px + var(--sat));width:100px}
   #xStick{width:108px;height:108px;bottom:calc(14px + var(--sab))}#xAct{bottom:calc(18px + var(--sab))}#xToast{bottom:calc(20px + var(--sab))}
 }`;
@@ -1356,9 +1360,9 @@ export function initExplore(deps) {
   /* ---------- cut scenes (v2.22) ---------- */
   // Letterbox bars + a dialogue box; the camera glides to each shot's focus (always the isometric view).
   const sceneEl = document.createElement('div'); sceneEl.id = 'xScene'; sceneEl.className = 'hidden';
-  sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
+  sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><div id="xProp" class="hidden"></div><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
   document.body.appendChild(sceneEl);
-  let scene = null;
+  let scene = null, propUp;   // propUp = the close-up on screen
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
   const speakerImg = (who) => outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
@@ -1371,6 +1375,7 @@ export function initExplore(deps) {
     $('xName').textContent = named(sp.name).toUpperCase(); $('xName').style.color = sp.color;
     $('xLine').classList.toggle('narr', l.who === 'narrator');
     if (l.play) { const o = built && built.npcs.find((q) => q.n.id === l.play[0]), bb = o && o.p.ud && o.p.ud.ink, ms = bb ? bb.play(l.play[1]) : 0; if (ms) { o.act = T + ms / 1000 + 0.35; sfx.windup(); } }   // then back to standing
+    if (l.show !== propUp) { propUp = l.show; $('xProp').innerHTML = PROPS[l.show] || ''; $('xProp').classList.toggle('hidden', !PROPS[l.show]); if (PROPS[l.show]) sfx.select(); }   // a close-up (storyProps.js)
     if (l.quake) { quake = l.quake; sfx.rumble(); }
     if (l.rise) { const o = built && built.encs.find((q) => q.e.id === l.rise); if (o) { o.rise = T; splash(o.e.x, o.e.z); } }
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';

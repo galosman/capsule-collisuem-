@@ -11,6 +11,7 @@ import { waveTiles, wayOut } from '../src/bossTells.js';
 import { SERPENT } from '../src/serpentTuning.js';
 import { originOpen, MISSIONS } from '../src/campaign.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
+import { PROPS } from '../src/storyProps.js';
 import { SEARCH_PARTY } from '../src/searchParty.js';
 
 const zone = CAMPAIGN_ZONES.aethelRuins;
@@ -71,9 +72,10 @@ test('hurt below half, the serpent gets more AP, once', () => {
   endTurn(s); endTurn(s); assert.equal(s.apBy.enemy, ap); for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999; b.hp = Math.floor(b.maxHp * 0.4);
   for (let i = 0; i < 6; i++) endTurn(s); assert.equal(s.apBy.enemy, ap + 2);
 });
-test('testers only, clues stay unexplained, every scene exists', () => {
+test('testers only, they find the watch, nothing gives the phone call away, every scene exists', () => {
   assert.equal(originOpen('aethelReturn', false), false); assert.equal(originOpen('aethelReturn', true), true);
   const ids = MISSIONS.aethelReturn.steps.flatMap((s) => (s.spots ? Object.values(s.spots) : [s.scene || s.id])).filter((q) => q && q !== 'ret-run');
   for (const id of ids) assert.ok(CAMPAIGN_SCENES[id], id);
-  assert.doesNotMatch(JSON.stringify(ids.map((i) => CAMPAIGN_SCENES[i])), /placed|on purpose|corporation|storm/i);
+  assert.doesNotMatch(JSON.stringify(ids.map((i) => CAMPAIGN_SCENES[i])), /placed|on purpose|corporation|enforcer|seaperia|orin|storm/i);
+  assert.ok(CAMPAIGN_SCENES['ret-last'].some((l) => l.show === 'watch')); for (const l of Object.values(CAMPAIGN_SCENES).flat()) if (l.show) assert.ok(PROPS[l.show], l.show);
 });
