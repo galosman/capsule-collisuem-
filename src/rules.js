@@ -405,7 +405,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -471,7 +471,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ms) st.ult[t] = { meter: 0, used: false, mode: 'monsters', spent: {} };
     st.zones = [];
   }
-  if (win && !story) setupWin(st, win);   // another way to win (objectives.js)
+  if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
   return st;
 }
 

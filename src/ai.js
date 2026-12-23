@@ -79,7 +79,7 @@ function buildContext(state, team, prof) {
   const ctx = {
     team, opp, foes, ownSymbol, foeSymbol, fields: new Map(), threats: [],
     urgency: Math.min(2.5, 1 + state.turnNumber * prof.patience),
-    guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && !isProp(f) && chebyshev(f, ownSymbol) <= 3) : []
+    guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && !isProp(f) && chebyshev(f, ownSymbol) <= (state.win ? 6 : 3)) : []
   };
   // An objective to play for (objectives.js): walking distance to its tiles, per unit type.
   const wm = winModeOf(state);

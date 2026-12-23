@@ -23,9 +23,9 @@ export const WIN_MODES = {};
 export const readyModes = () => Object.keys(WIN_MODES).filter((id) => WIN_MODES[id].ready);
 export const winModeOf = (s) => (s.win && WIN_MODES[s.win.mode]) || null;
 
-export function setupWin(state, mode) {
+export function setupWin(state, mode, opts) {
   const m = WIN_MODES[mode]; if (!m) return;
-  state.win = { mode, score: { player: 0, enemy: 0 }, need: 0, spots: [], ...m.setup(state) };
+  state.win = { mode, score: { player: 0, enemy: 0 }, need: 0, spots: [], ...m.setup(state, opts) };
 }
 
 // Who counts on a spot: fighters and field commanders. Not the commander's base, not walls, not somebody who is hiding.

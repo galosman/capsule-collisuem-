@@ -3,10 +3,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { QUOTA, inCircle, fillNow, paid } from './quotaMode.js';
 
-const COLOR = { player: 0x3aa0ff, enemy: 0xff4a3a, both: 0xffffff, none: 0xffc83a };
+const COLOR = { player: 0x2f7dff, enemy: 0xe8281c, both: 0xffffff, none: 0xffc83a };
 const leads = (s) => { const a = inCircle(s, 'player'), b = inCircle(s, 'enemy'); return a > b ? 'player' : b > a ? 'enemy' : a ? 'both' : 'none'; };
 
-// d = { TS, world, heightAt, camera, state(), started(), free(), look(tiles), text(str, pos, opts), sfx, kick, unitPos(id), hurt(hit), log, note, name, banner }
+// d = { TS, world, heightAt, camera, state(), started(), free(), look(tiles), text(str, pos, opts), sfx, kick, hurt(hits), log, banner }
 export function createQuotaUI(d) {
   const css = document.createElement('style');
   css.textContent = `
@@ -26,27 +26,29 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
   arrow.addEventListener('click', (e) => { e.stopPropagation(); if (!active()) return; d.sfx.select(); d.look(d.state().win.spots[0].tiles); });
 
   /* the circle: a soft floor glow and a bright rim that follow the uneven tiles, two draw calls */
-  let glow = null, rim = null, col = new THREE.Color(), want = new THREE.Color();
-  function disc(r0, r1, lift, opacity, order) {
-    const g = new THREE.RingGeometry(r0, r1, 72, r0 ? 1 : 10); g.rotateX(-Math.PI / 2);
+  const text3 = (t, o) => d.text(t, new THREE.Vector3(mid.x, 1.4, mid.z), o);
+  let glow = null, rim = null, soon = null, col = new THREE.Color(), want = new THREE.Color();
+  function disc(spot, r0, r1, lift, opacity, order) {
+    const o = (d.state().board.length - 1) / 2, g = new THREE.RingGeometry(r0, r1, 72, r0 ? 1 : 10); g.rotateX(-Math.PI / 2); g.translate((spot.cx - o) * d.TS, 0, (spot.cz - o) * d.TS);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, d.heightAt(p.getX(i), p.getZ(i)) + lift);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: COLOR.none, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = order; return m;
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: COLOR.none, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = order; return m;
   }
   function build(group) {   // called by syncGoal, which clears the group first
-    const R = (QUOTA.radius + 0.2) * d.TS;
-    glow = disc(0, R, 0.055, 0.2, 1); rim = disc(R - 0.13, R + 0.05, 0.075, 0.95, 2); group.add(glow, rim);
+    const R = (QUOTA.radius + 0.2) * d.TS, w = d.state().win, sp = w.spots[0], h = (d.state().board.length - 1) / 2; mid.set((sp.cx - h) * d.TS, 0, (sp.cz - h) * d.TS);
+    glow = disc(sp, 0, R, 0.055, 0.2, 1); rim = disc(sp, R - 0.13, R + 0.05, 0.075, 0.95, 2); group.add(glow, rim);
+    soon = w.next ? disc(w.next, R - 0.16, R, 0.07, 0.4, 2) : null; if (soon) { soon.material.color.setHex(0xf0e4c8); group.add(soon); }   // where it goes next
     col.setHex(COLOR[leads(d.state())]);
   }
-  const v = new THREE.Vector3(); let shown = null;
+  const v = new THREE.Vector3(), mid = new THREE.Vector3(); let shown = null;
   function frame(T, dt) {
     const on = active(); document.body.classList.toggle('quotaOn', on);
     if (!on || !glow) return;
     want.setHex(COLOR[leads(d.state())]); col.lerp(want, Math.min(1, dt * 6));
     glow.material.color.copy(col); rim.material.color.copy(col);
-    const k = 0.5 + 0.5 * Math.sin(T * 2.4); glow.material.opacity = 0.15 + 0.1 * k; rim.material.opacity = 0.75 + 0.25 * k;
+    const k = 0.5 + 0.5 * Math.sin(T * 2.4); glow.material.opacity = 0.2 + 0.12 * k; rim.material.opacity = 0.75 + 0.25 * k; if (soon) soon.material.opacity = 0.45 + 0.3 * k;
     // the arrow: only while the middle of the circle is outside the part of the screen the HUD leaves free
-    const f = d.free(), W = innerWidth, H = innerHeight; v.set(0, 0, 0).applyMatrix4(d.camera.matrixWorldInverse); const behind = v.z > 0;
-    v.set(0, 0, 0).project(d.camera); let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; if (behind) { x = W - x; y = H * 2; }
+    const f = d.free(), W = innerWidth, H = innerHeight; v.copy(mid).applyMatrix4(d.camera.matrixWorldInverse); const behind = v.z > 0;
+    v.copy(mid).project(d.camera); let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; if (behind) { x = W - x; y = H * 2; }
     const off = behind || x < f.l || x > f.l + f.w || y < f.t || y > f.t + f.h;
     if (off !== shown) { shown = off; arrow.classList.toggle('on', off); }
     if (!off) return;
@@ -67,15 +69,16 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
     const us = ev.team === 'player';
     if (ev.type === 'fill') {
       d.log((us ? 'Your' : 'Their') + ' <b>' + ev.n + '</b> in the circle fill <b>+' + ev.add + '</b>' + (ev.paid ? (us ? '. <b>Quota made!</b>' : '. They made their Quota.') : ' (' + ev.total + '/' + ev.need + ').'), us ? 'p' : 'e');
-      d.text(ev.paid ? 'QUOTA MADE' : '+' + ev.add, new THREE.Vector3(0, 1.4, 0), { color: us ? '#8fd0ff' : '#ff9a8a', size: 1.2, life: 1.3 }); (us ? d.sfx.select : d.sfx.tick)();
+      text3(ev.paid ? 'QUOTA MADE' : '+' + ev.add, { color: us ? '#8fd0ff' : '#ff9a8a', size: 1.2, life: 1.3 }); (us ? d.sfx.select : d.sfx.tick)();
       return;
     }
-    if (!ev.late.length) { d.log('The watch hits zero. Both sides made their Quota. Next one: <b>' + ev.next + '</b> in ' + ev.rounds + ' rounds.', ''); d.sfx.turn(); await d.banner('QUOTA PAID', 'p', 'THE NEXT ONE IS ' + ev.next); return; }
+    const moved = ev.moved ? ' The circle moves.' : '';
+    if (!ev.late.length) { d.log('The watch hits zero. Both sides made their Quota. Next one: <b>' + ev.next + '</b> in ' + ev.rounds + ' rounds.' + moved, ''); d.sfx.turn(); await d.banner('QUOTA PAID', 'p', 'THE NEXT ONE IS ' + ev.next); return; }
     const me = ev.late.includes('player'), all = ev.late.length > 1, lost = Math.round(ev.share * 100) + '%';
-    d.log('The watch hits zero. <b>' + (all ? 'Both sides' : me ? 'You' : 'They') + '</b> missed the Quota: everybody ' + (all ? '' : me ? 'on your side ' : 'on their side ') + 'loses ' + lost + ' health. Next Quota: <b>' + ev.next + '</b>.', me ? 'e' : 'p');
+    d.log('The watch hits zero. <b>' + (all ? 'Both sides' : me ? 'You' : 'They') + '</b> missed the Quota: everybody ' + (all ? '' : me ? 'on your side ' : 'on their side ') + 'loses ' + lost + ' health. Next Quota: <b>' + ev.next + '</b>.' + moved, me ? 'e' : 'p');
     d.sfx.rumble(); d.kick(0.6);
     await d.banner(all ? 'NOBODY MADE IT' : me ? 'QUOTA MISSED' : 'THEY MISSED IT', me ? 'e' : 'p', (all ? 'EVERYBODY PAYS ' : me ? 'YOUR WHOLE TEAM PAYS ' : 'THEIR WHOLE TEAM PAYS ') + lost);
     await d.hurt(ev.hits);
   }
-  return { build, frame, paint, play, active, key: () => 'quota' };
+  return { build, frame, paint, play };
 }

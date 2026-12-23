@@ -84,29 +84,20 @@ export const ARENAS = {
   }
 };
 
-// The big maps of "Make Your Quota" (quotaMode.js): an open court with the glowing circle in the middle. The larger one is
-// the 16x16 court with a belt of extra ground around it, so both play the same in the middle. Not in ARENA_ORDER.
-const COURT = [
-  '..L.....C.......',
-  '.F....P.........',
-  '...C......L.....',
-  'P....LL.........',
-  '...F......P.....',
-  '..P...........C.',
-  'L............P..',
-  'LL.C.........F..'
-];
-const turned = (rows) => [...rows, ...rows.slice().reverse().map((r) => [...r].reverse().join(''))];
-const BELT = ['....F.....P.......C.....', '..C....L......F.......P.', 'P.....LL...C......F.....', '...F........P.....C..L..'];
+// The big maps of "Make Your Quota" (quotaMode.js). The circle can lie in the middle or 4 tiles up or down the line that is
+// equally far from both teams, so everything is stamped four times: turned by 180 degrees AND mirrored across that line.
+// Every place of the circle is then exactly as good for both sides. The larger map is the same court with a belt around it.
+const COURT = { P: [[2, 8], [0, 5]], C: [[4, 9], [3, 12]], L: [[0, 9], [1, 7], [0, 0]], F: [[4, 7], [5, 12], [2, 11], [0, 7]] };
+const BELT = { P: [[2, 10], [1, 4], [3, 16]], C: [[3, 8], [6, 21], [0, 15]], L: [[0, 12], [1, 12], [0, 1], [8, 22]], F: [[1, 7], [2, 17], [9, 20], [3, 3], [0, 19]] };
 export function courtRows(size = 16) {
-  const core = turned(COURT); if (size === 16) return core;
-  const top = BELT, side = ['..F.', '....', 'C...', '...L', '.P..', '....', '..C.', 'F...'], left = turned(side.map((r) => r + '....')).map((r, i) => (i < 8 ? r.slice(0, 4) : side[i - 8].split('').reverse().join('')));
-  const mid = core.map((r, i) => left[i] + r + [...left[15 - i]].reverse().join(''));
-  return [...top, ...mid, ...top.slice().reverse().map((r) => [...r].reverse().join(''))];
+  const g = Array.from({ length: size }, () => Array(size).fill('.')), e = size - 1;
+  const stamp = (set, off) => { for (const [c, list] of Object.entries(set)) for (const [a, b] of list) { const x = a + off, z = b + off; for (const [p, q] of [[x, z], [z, x], [e - x, e - z], [e - z, e - x]]) g[q][p] = c; } };
+  stamp(COURT, (size - 16) / 2); if (size > 16) stamp(BELT, 0);
+  return g.map((r) => r.join(''));
 }
 const court = (size, inset) => ({
   name: 'The Counting Court', short: size + '×' + size, size, inset, theme: 'khemet', rows: courtRows(size),
-  note: 'A wide desert court, ' + size + '×' + size + '. The circle in the middle holds a whole squad. Cursed rifts burn non-Fire units each turn.',
+  note: 'A wide desert court, ' + size + '×' + size + '. The glowing circle holds a whole squad. Cursed rifts burn non-Fire units each turn.',
   twist: 'Cursed rifts: 5 damage to non-Fire units standing in one at the start of their turn.'
 });
 ARENAS.court = court(16, 1);

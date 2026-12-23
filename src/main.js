@@ -1,6 +1,6 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
 import { ADVISORS } from './fieldCommanders.js';
-import { THREE, initSkins, wornSkin, setFoeLooks, foeLook, paintModel, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { terrainHeight, THREE, initSkins, wornSkin, setFoeLooks, foeLook, paintModel, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { contactShadowTexture } from './arenaTex.js';
@@ -258,7 +258,7 @@ function applyArena(theme, size) {
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
   fill.color.setHex(look.fill[0]); fill.intensity = look.fill[1];
-  scene.fog = look.fogExp ? new THREE.FogExp2(look.fogExp[0], look.fogExp[1] * ((art.ink && ARENA_INK[theme] && ARENA_INK[theme].thin) || 1)) : look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
+  scene.fog = look.fogExp ? new THREE.FogExp2(look.fogExp[0], look.fogExp[1] * Math.min(1, 12 / size) * ((art.ink && ARENA_INK[theme] && ARENA_INK[theme].thin) || 1)) : look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
   rim.color.setHex(look.rim ? look.rim[0] : 0x8fb0ff); rim.intensity = look.rim ? look.rim[1] : 0.6;
   fill.position.set(look.fillY !== undefined ? 0 : 4, look.fillY !== undefined ? look.fillY : 5, look.fillY !== undefined ? 0 : -5); fill.distance = size * TS * 1.3 + 8;
   makeUnitEnv(look);
@@ -2345,7 +2345,7 @@ function syncMen() {
 }
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 const SPOT_COLOR = { none: 0xffc83a, both: 0xffffff, player: 0x3aa0ff, enemy: 0xff4a3a };
-const spotKey = () => (state.win ? state.win.spots.map((sp) => sp.round ? 'round' + state.board.length + started : heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
+const spotKey = () => (state.win ? state.win.spots.map((sp) => sp.round ? ['round', state.board.length, started, sp.cx, state.win.next && state.win.next.cx].join() : heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
 function syncGoal() {
   goalGroup.userData.spots = spotKey();
   syncMen();
@@ -3215,7 +3215,7 @@ const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks �
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null, teamSize = TEAM_SIZE;
 // v2.47 any-size squads: Skirmish fights use settings.squad slots per side (1-8); ladder, story and wild fights stay 5.
-const squadN = () => (settings.mode === 'skirmish' && !inStory() && squadOk(+settings.squad) ? +settings.squad : TEAM_SIZE);
+const squadN = () => (winPick() && WIN_MODES[winPick()].squad ? WIN_MODES[winPick()].squad : settings.mode === 'skirmish' && !inStory() && squadOk(+settings.squad) ? +settings.squad : TEAM_SIZE);
 const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
@@ -3475,8 +3475,10 @@ function paintChapter(inGame, story) {
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). 24x24 is a size test: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id) => TESTER || id !== 'court24') : null; }
+const winOpts = () => ({ stay: TESTER && !!settings.circleStay });
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.bigMap) ? settings.bigMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStay = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
@@ -3503,6 +3505,8 @@ function paintMenu() {
   $('diffNote').textContent = NOTES[settings.difficulty];
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
+  $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
+  $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStay);
   $('mapNote').textContent = (winMaps() ? ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
@@ -3550,7 +3554,7 @@ function newGame() {
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
     sq = squadN();
-    opts = { map: pickMap(), squad: sq, win: winPick() };
+    opts = { map: pickMap(), squad: sq, win: winPick(), winOpts: winOpts() };
   }
   if (!CARDS_ON) enemyCards = [];
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
@@ -3626,7 +3630,7 @@ function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
-  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick() };
+  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick(), winOpts: winOpts() };
   const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
