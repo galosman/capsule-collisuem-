@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Colours Therma's grey ink drawings (v2.100): skin, brown hair, blue suit, white shirt.
+"""Colours Therma's grey ink drawings (v2.100): skin, black hair, black suit, white shirt (v2.102, Justin: her real look).
 
   python3 -I tools/color-therma.py GREY_DIR OUT_DIR [frame ...]
   python3 -I tools/color-therma.py --closeup ULT_SHEET GREY_DIR OUT_DIR
@@ -40,10 +40,10 @@ TAGS = {
  'ult_10': dict(K=[31,50,59,63,66,60,70,71,72,77,183], W=[97,106,116,102,181], H=[90,89,162]),
  'ult_11': dict(K=[34,49,58,62,69,59,67,70,75,76,181], W=[102,109,117,103,177], H=[90,84,162]),
  'walk_00': dict(K=[24,38,44,45,51,151,162,175,168], W=[68,74,163,149]),
- 'walk_01': dict(K=[31,49,52,53,58,141,149,145], W=[70,75,88,129,139,142], H=[119]),
+ 'walk_01': dict(K=[31,49,52,53,58,141,149,145], W=[70,75,88,129,139,142], H=[119,162]),
  'walk_02': dict(K=[29,41,53,56,66,161,168,173], W=[75,80,97,159,169]),
  'walk_03': dict(K=[28,41,49,50,53,181,185], W=[75,84,101,162,178]),
- 'walk_04': dict(K=[28,35,40,44,55,68,134,144,139], W=[69,74,133,137], H=[112]),
+ 'walk_04': dict(K=[28,35,40,44,55,68,134,144,139], W=[69,74,133,137], H=[112,153]),
  'walk_05': dict(K=[22,35,40,41,43,49,154,170,172,183], W=[65,72,87,153,164]),
  'hit_00': dict(K=[26,30,44,45,49,65,72,99,102,121,148,(123,100)], W=[78,123,96,114,135,155], H=[151]),
  'hit_01': dict(K=[36,45,56,60,70,107,158,154,194,89], W=[88,114,141,150,166,204,128], H=[195]),
@@ -71,8 +71,11 @@ RAMP = {
  'K': [(0,(34,14,14)),(70,(104,56,46)),(130,(190,122,94)),(185,(233,172,138)),(228,(250,205,172)),(255,(255,224,196))],
  'W': [(0,(14,16,28)),(90,(82,96,132)),(170,(176,192,220)),(225,(238,241,248)),(255,(255,254,250))],
  'G': [(0,(20,20,30)),(120,(90,130,150)),(255,(206,240,250))],
- 'hair': [(0,(15,8,9)),(45,(50,28,25)),(110,(120,72,54)),(190,(200,142,104)),(255,(246,208,170))],
- 'suit': [(0,(7,9,18)),(35,(22,34,68)),(75,(48,76,134)),(120,(86,122,184)),(190,(120,158,214)),(255,(136,174,226))],
+ # Her blacks keep some shine. Hair leans to violet (hue 290), the suit to blue (hue 222), both too little to notice: the
+ # recolours in src/skins.js tell them apart by that, and turn them into the brown hair + blue suit of v2.100.
+ 'hair': [(0,(7,6,7)),(45,(23,20,24)),(110,(56,48,59)),(190,(98,85,103)),(255,(124,107,130))],
+ 'suit': [(0,(5,6,9)),(35,(20,23,32)),(75,(42,48,64)),(120,(66,75,98)),(190,(86,97,124)),(255,(100,112,142))],
+ 'iris': [(0,(15,8,9)),(45,(50,28,25)),(110,(120,72,54)),(190,(200,142,104)),(255,(246,208,170))],
 }
 def ramp(name, L):
     p = RAMP[name]; xs = [a for a, _ in p]
@@ -116,7 +119,7 @@ def colour(a, name, maps=False):
     core = N.binary_dilation(N.binary_erosion(solid & (L < 125) & ~head, iterations=5), iterations=6)
     finger = ~head & ~core & (L > 40) & (d[0] <= 16) & (d[0] < d[1] + 1) & (d[0] < N.distance_transform_edt(~core)) & (Y > y0 + 105)
     who = np.where(head, 3, 4); who[adopt] = near[adopt]; who[finger & ~(W | G) & ((lab == 0) | (L < 200))] = 0; who[K], who[W], who[G] = 0, 1, 2
-    if G.any() and not head[G].all():   # the frame of the loose glasses is brown like on her nose
+    if G.any() and not head[G].all():   # the frame of the loose glasses is dark like on her nose
         gy, gx = np.where(G); e = (9, 34, 30, 8) if name == 'ult_09' else (3, 6, 3, 3) if name == 'ult_01' else (8, 18, 45, 14)
         who[(who == 4) & (X >= gx.min() - e[0]) & (X <= gx.max() + e[2]) & (Y >= gy.min() - e[1]) & (Y <= gy.max() + e[3])] = 3
     out = f.copy()
@@ -125,11 +128,12 @@ def colour(a, name, maps=False):
     # lips: the only reddish strokes in the face
     lips = (not name.startswith('ko')) & head & (X <= (fx.max() if name not in HEAD else 0)) & (who == 0) & (f[..., 0] - f[..., 1] > 16) & (L < 205); out[..., :3][lips] = out[..., :3][lips] * (1.0, .72, .74)
     # painted light (teal and amber swirls, glowing eyes) keeps its own colour, a bit stronger
-    amber = (not ink) & (f[..., 0] - f[..., 2] > 24) & (L > 120) & (who > 2) & ~head
+    amber = ('ult_02' <= name <= 'ult_08') & (f[..., 0] - f[..., 2] > 24) & (L > 120) & (who > 2) & ~head
     fxm = (teal & (L > 60)) | amber
     big = N.label(~(K | W | G | H) & (L > 150) & solid)[0]; n = big.max() + 1; sz = np.bincount(big.ravel(), minlength=n); tint = np.bincount(big.ravel(), (ch > 11).ravel(), minlength=n)
     swirl = (big > 0) & (sz[big] > 40) & (tint[big] > .3 * sz[big]) & ~head & (not ink or name == "ko_05") & (name not in ("ult_09", "ult_10", "ult_11"))
     m = (fxm & (who != 1)) | (fxm & teal) | swirl
+    if not 'ult_02' <= name <= 'ult_08' and ink is False: m &= Y < y0 + 330   # no painted light around the legs here
     g = f[..., :3].mean(2, keepdims=True); out[..., :3][m] = np.clip(g + (f[..., :3] - g) * 1.7, 0, 255)[m]
     if name.startswith('ult'):
         ex = EYES[int(name[4:])]; glow = ex[4]
@@ -140,7 +144,7 @@ def colour(a, name, maps=False):
                 w = (np.exp(-np.maximum(q - 1, 0) * .9) * .34 * glow * (~e) * (who == 0))[..., None]; out[..., :3] = out[..., :3] * (1 - w) + np.array((120, 236, 240)) * w
             else:
                 w = e & (L > 205); out[..., :3][w] = out[..., :3][w] * .35 + np.array((250, 250, 248)) * .65
-                iris = (((X - x0 - cx) / 3.4) ** 2 + ((Y - y0 - cy - .5) / 3.6) ** 2 < 1) & (L > 62) & (L < 215); out[..., :3][iris] = ramp('hair', L[iris]) * (1.12, .92, .42)
+                iris = (((X - x0 - cx) / 3.4) ** 2 + ((Y - y0 - cy - .5) / 3.6) ** 2 < 1) & (L > 62) & (L < 215); out[..., :3][iris] = ramp('iris', L[iris]) * (1.12, .92, .42)
     # leftover paper between arm and body
     hole = H & (ch < 16); hole = N.binary_dilation(hole, iterations=1) & (L > 110) & ~(K | W | G) & ~(fxm)
     out[..., 3][hole] = 0
@@ -170,14 +174,24 @@ def closeup(sheet, src, dst):
             else:
                 w1 = (np.clip((1 - q) * 5, 0, 1) * np.clip((L - 200) / 25, 0, 1) * .7)[..., None]; out = out * (1 - w1) + np.array((252, 251, 248)) * w1
                 e = np.clip((1 - ((X - px) / (3.5 * S * UP)) ** 2 - ((Y - py - 1) / (3.7 * S * UP)) ** 2) * 6, 0, 1) * np.clip((L - 45) / 30, 0, 1) * np.clip((228 - L) / 20, 0, 1)
-                out = out * (1 - e[..., None]) + ramp('hair', L) * (1.15, .95, .42) * e[..., None]
+                out = out * (1 - e[..., None]) + ramp('iris', L) * (1.15, .95, .42) * e[..., None]
         al2 = np.clip((N.gaussian_filter(up(al / 255), 1.5) - .52) / .34, 0, 1)
         # paper outside her: gone, but painted light stays
         Image.fromarray(np.dstack([np.clip(out, 0, 255), al2 * 255]).astype(np.uint8)).save(os.path.join(dst, 'therma_glasses_%d.webp' % k), quality=84, method=6, alpha_quality=80)
+
+# 256 colours, but the two blacks keep their own share of the palette: mixed up, the recolours can't tell hair from suit.
+def save(a, path):
+    v = a[..., :3].astype(int); pal, idx, n = [], np.zeros(a.shape[:2], np.uint8), 0
+    for k in ('hair', 'suit'):
+        L = np.arange(0, 256, 6); c = ramp(k, L).round().astype(int); d = np.abs(v[:, :, None, :] - c).max(-1); m = (d.min(-1) <= 2) & (a[..., 3] > 235) & (idx == 0)
+        idx[m] = d.argmin(-1)[m] + n + 1; pal += [(*q, 255) for q in c]; n += len(c)
+    rest = idx == 0; b = a.copy(); b[~rest] = 0
+    q = Image.fromarray(b).quantize(256 - n - 1, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE); P = np.array(q.convert('RGBA'))[rest]
+    u, inv = np.unique(P, axis=0, return_inverse=True); idx[rest] = inv.ravel() + n + 1
+    out = Image.fromarray(idx, 'P'); out.putpalette(bytes(int(x) for c in [(0, 0, 0, 0)] + pal + [tuple(c) for c in u] for x in c), 'RGBA'); out.save(path, optimize=True)
 
 if __name__ == '__main__':
     if sys.argv[1] == '--closeup': closeup(*sys.argv[2:5]); sys.exit()   # --closeup SHEET GREY_DIR OUT_DIR
     src, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True)
     for n in sys.argv[3:] or TAGS:
-        im = Image.fromarray(colour(np.array(Image.open(os.path.join(src, n + '.png')).convert('RGBA')), n))
-        im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(os.path.join(dst, n + '.png'), optimize=True)
+        a = np.array(Image.open(os.path.join(src, n + '.png')).convert('RGBA')); save(colour(a, n), os.path.join(dst, n + '.png'))

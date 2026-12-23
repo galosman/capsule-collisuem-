@@ -78,8 +78,8 @@ export function buildCommanderBody(THREE, id, { mat, softTexture }) {
     for (const y of [0.18, 0.55]) torus(y < 0.3 ? 0.44 : 0.32, 0.014, ice, 0, y, 0);
     box(0.02, 0.8, 0.02, ice, 0, 0.66, 0.205);                                             // coat seam light
     sphere(0.135, skin, 0, 1.44, 0.03);
-    sphere(0.155, mat(0x1a2236, 0.4, 0.3), 0, 1.5, -0.05, 1.05, 0.9, 1);                    // hair
-    cone(0.13, 0.42, mat(0x1a2236, 0.4, 0.3), 0, 1.28, -0.12, 8).rotation.x = Math.PI;      // long hair down the back
+    sphere(0.155, mat(0x1c181d, 0.4, 0.3), 0, 1.5, -0.05, 1.05, 0.9, 1);                    // hair
+    cone(0.13, 0.42, mat(0x1c181d, 0.4, 0.3), 0, 1.28, -0.12, 8).rotation.x = Math.PI;      // long hair down the back
     box(0.2, 0.035, 0.04, ice, 0, 1.45, 0.15);                                              // cold visor line
     for (const s of [-1, 1]) capsule(0.065, 0.38, coat, s * 0.24, 0.88, 0).rotation.z = s * 0.1;
     const fog = new THREE.Group(); fog.position.y = 0.3; body.add(fog);

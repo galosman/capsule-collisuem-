@@ -6,7 +6,7 @@ import { HUMAN_UNLOCK } from './humansData.js';
 import { RIVAL_IDS } from './ladderRivals.js';
 import { DEMO_LOCK } from './demo.js';
 import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
-import { isOutfit } from './skins.js';
+import { isOutfit, skinUnit } from './skins.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -150,7 +150,8 @@ export function createProfile(storage, opts = {}) {
     get skins() { return data.skins.slice(); },
     setSkin(id, on) {
       if (on && !skinOpen(id)) return false;
-      data.skins = data.skins.filter((x) => x !== id); if (on) data.skins.push(id);
+      data.skins = data.skins.filter((x) => x !== id && !(on && skinUnit(x) === skinUnit(id)));   // one look at a time
+      if (on) data.skins.push(id);
       write(); return true;
     },
     inTeam: (id) => api.team.includes(id),

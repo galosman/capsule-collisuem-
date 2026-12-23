@@ -10,7 +10,9 @@ export const SKINS = {
   orphan: { name: 'Crimson Coat', rules: [{ from: { v: [0, 0.5], s: [0, 1] }, to: { h: 352, s: 0.62, vk: 1.25, va: 0.02 } }] },
   cleo: { name: 'Obsidian Queen', rules: [{ from: { s: [0, 0.3], v: [0.42, 1] }, to: { h: 262, s: 0.42, vk: 0.42, va: 0 } }] },
   phattra: { name: 'Violet Vessel', rules: [{ from: { h: [165, 45], s: [0.2, 1], v: [0, 1] }, to: { h: 280, s: 0.62, vk: 1.15, va: 0.02 } }] },
-  therma: { name: 'Plum Suit', rules: [{ from: { h: [222, 26], s: [0.36, 1], v: [0, 0.9] }, to: { h: 312, s: 0.52, vk: 0.95, va: 0.01 } }] },
+  therma: { name: 'Plum Suit', rules: [{ from: { h: [222, 26], s: [0.2, 1], v: [0, 0.62] }, to: { h: 312, s: 0.52, vk: 1.95, va: 0.01 } }] },
+  // v2.102 a second recolour for the same character: the key is '<id>:<look>', `of` says whose it is. Only one is worn at a time.
+  'therma:blue': { name: 'Blue Suit', of: 'therma', rules: [{ from: { h: [222, 26], s: [0.2, 1], v: [0, 0.62] }, to: { h: 217, s: 0.6, vk: 2.05, va: 0 } }, { from: { h: [292, 42], s: [0.06, 0.4], v: [0, 0.62] }, to: { h: 21, s: 0.5, vk: 1.98, va: 0 } }] },
   kael: { name: 'Crimson Arbiter', rules: [{ from: { s: [0, 0.4], v: [0, 0.6] }, to: { h: 356, s: 0.6, vk: 1.25, va: 0.02 } }] },
   seraphina: { name: 'Violet Sentinel', rules: [{ from: { h: [355, 14], s: [0.5, 1], v: [0, 1] }, to: { h: 275, s: 0.6, vk: 0.95, va: 0.02 } }] },
   kira: { name: 'Crimson Fatigues', rules: [{ from: { s: [0, 0.36], v: [0, 0.62] }, to: { h: 354, s: 0.55, vk: 1.15, va: 0.02 } }] },
@@ -33,6 +35,9 @@ export const SKINS = {
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;
+export const skinUnit = (id) => (SKINS[id] && SKINS[id].of) || id;   // whose recolour it is
+const LOOKS = {}; for (const id of Object.keys(SKINS)) (LOOKS[skinUnit(id)] ||= []).push(id);
+export const looksOf = (unit) => LOOKS[unit] || [];   // every recolour made for a unit
 export const isOutfit = (id) => !!(SKINS[id] && SKINS[id].art);
 
 const EDGE = { h: 12, s: 0.06, v: 0.06 };   // soft borders, so shading never shows a hard seam

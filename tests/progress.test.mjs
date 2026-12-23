@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createProfile } from '../src/profile.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { CONFIG } from '../src/rules.js';
-import { XP, LEVEL_XP, MAX_LEVEL, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelFor, levelInfo, rewardReady, rewardLabel, skinSource } from '../src/progress.js';
+import { rewardsFor, XP, LEVEL_XP, MAX_LEVEL, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelFor, levelInfo, rewardReady, rewardLabel, skinSource } from '../src/progress.js';
 import { SKINS, skinUniforms, recolor } from '../src/skins.js';
 
 const mem = (d) => { const m = new Map(); if (d) m.set('capsule.profile.v1', JSON.stringify(d)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -49,6 +49,17 @@ test('recolours: earned by level, worn only when switched on, saved', () => {
   assert.equal(p.setSkin('kira', true), true);
   assert.deepEqual(createProfile(st).skins, ['orphan', 'kira']);
   p.setSkin('orphan', false); assert.deepEqual(createProfile(st).skins, ['kira']);
+});
+
+test('Therma has two recolours (v2.102): blue at level 5, only one worn at a time', () => {
+  const st = mem(), p = createProfile(st), blue = rewardsFor('therma').find((r) => r.skin);
+  assert.equal(blue.level, 5); assert.equal(rewardReady('therma', blue), true); assert.equal(rewardLabel('therma', 'Therma', blue), 'Therma recolor: Blue Suit');
+  assert.ok(!rewardsFor('cleo').some((r) => r.cmd));
+  while (p.levelOf('therma') < 3) p.addXp('therma', 'win');
+  assert.equal(p.setSkin('therma', true), true); assert.equal(p.setSkin('therma:blue', true), false); assert.deepEqual(p.skins, ['therma']);
+  while (p.levelOf('therma') < 5) p.addXp('therma', 'win');
+  assert.equal(p.setSkin('therma:blue', true), true); assert.deepEqual(createProfile(st).skins, ['therma:blue']);
+  p.setSkin('therma', true); assert.deepEqual(p.skins, ['therma']); p.setSkin('therma', false); assert.deepEqual(p.skins, []);
 });
 
 test('commander portrait as profile picture from level 2', () => {

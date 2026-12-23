@@ -16,7 +16,7 @@ import { townsperson } from './townsperson.js';
 import { kindOf, turnOf } from './inkTiles.js';
 import { art } from './artStyle.js';
 import { blockerFeet, inkTrees } from './inkObjects.js';
-import { skinOf, skinUniforms, recolor } from './skins.js';
+import { skinOf, looksOf, skinUniforms, recolor } from './skins.js';
 import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
 
 export const TS = 1.35;
@@ -81,7 +81,7 @@ export const initSkins = (worn) => { skinWorn = worn; };
 let foeLooks = null;
 export const setFoeLooks = (looks) => { foeLooks = looks || null; };
 export const foeLook = (type, team) => { const l = team === 'enemy' && foeLooks && foeLooks[type]; return l && art.ink && hasSpriteArt(l.art) ? { name: l.name, art: l.art, rules: [] } : null; };
-export const wornSkin = (id, team) => foeLook(id, team) || (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : skinOf('npc:' + id) || (team === 'player' && skinWorn(id) ? skinOf(id) : null));
+export const wornSkin = (id, team) => foeLook(id, team) || (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : skinOf('npc:' + id) || (team === 'player' ? skinOf(looksOf(id).find(skinWorn)) : null));
 // A 3D piece (no sprite): its body materials are swapped for repainted private copies.
 export function paintModel(root, skin) {
   if (!skin) return root;

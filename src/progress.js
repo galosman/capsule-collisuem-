@@ -2,8 +2,9 @@
 // and some levels unlock something. Only looks and options: nothing here makes a fight easier. Pure data, no DOM.
 //
 // Level 5 should take about as many fights as it takes to learn a character (≈9 at a 50% win rate), level 10 ≈34.
-// Levels without a reward (4, 6, 8, 9) are open: Justin decides those later. Adding one = a line in REWARDS.
-import { skinOf } from './skins.js';
+// Levels without a reward (4, 6, 8, 9, and 5 for everybody but Therma) are open: Justin decides those later. Adding one = a
+// line in REWARDS; `cmd` + `skin` make it a reward for one commander only.
+import { skinOf, skinUnit } from './skins.js';
 import { canField } from './fieldCommanders.js';
 
 export const XP = { win: 100, loss: 60, draw: 60 };
@@ -25,6 +26,7 @@ export const REWARDS = [
   { level: 2, kind: 'avatar' },
   { level: 3, kind: 'skin' },
   { level: FIELD_LEVEL, kind: 'field' },
+  { level: 5, kind: 'skin', cmd: 'therma', skin: 'therma:blue' },   // v2.102 her brown hair + blue suit (Justin: keep it, could be a reward)
   { level: 7, kind: 'capsule' },
   { level: 10, kind: 'accessory' }
 ].filter((r) => r.kind !== 'field' || !FIELD_FROM_START);
@@ -39,23 +41,25 @@ export function levelInfo(xp) {
   if (to == null) return { level, into: 0, need: 0, frac: 1 };
   return { level, into: xp - from, need: to - from, frac: (xp - from) / (to - from) };
 }
-// The unit a skin / capsule reward repaints, or null.
-export const rewardUnit = (cmd, r) => (r.kind === 'skin' ? cmd : r.kind === 'capsule' ? RELATED[cmd] || null : null);
+export const rewardsFor = (cmd) => REWARDS.filter((r) => !r.cmd || r.cmd === cmd);
+// The recolour (skins.js id) a reward gives, or null; rewardUnit = the unit it repaints.
+export const rewardSkin = (cmd, r) => (r.skin ? r.skin : r.kind === 'skin' ? cmd : r.kind === 'capsule' ? RELATED[cmd] || null : null);
+export const rewardUnit = (cmd, r) => { const s = rewardSkin(cmd, r); return s && skinUnit(s); };
 // False = announced as "coming soon": the content isn't in the game yet.
 export function rewardReady(cmd, r) {
   if (r.kind === 'avatar') return true;
   if (r.kind === 'field') return canField(cmd);
-  if (r.kind === 'skin' || r.kind === 'capsule') return !!skinOf(rewardUnit(cmd, r));
+  if (r.kind === 'skin' || r.kind === 'capsule') return !!skinOf(rewardSkin(cmd, r));
   return false;
 }
 // Who earns the recolour of a unit: { cmd, level }, or null when nobody does.
 export function skinSource(id) {
-  for (const cmd of Object.keys(RELATED)) for (const r of REWARDS) if (rewardUnit(cmd, r) === id && rewardReady(cmd, r)) return { cmd, level: r.level };
+  for (const cmd of Object.keys(RELATED)) for (const r of rewardsFor(cmd)) if (rewardSkin(cmd, r) === id && rewardReady(cmd, r)) return { cmd, level: r.level };
   return null;
 }
 // Short text for a reward. `nameOf(unitType)` gives a unit's display name.
 export function rewardLabel(cmd, cmdName, r, nameOf) {
-  const u = rewardUnit(cmd, r), sk = u && skinOf(u);
+  const u = rewardUnit(cmd, r), sk = u && skinOf(rewardSkin(cmd, r));
   if (r.kind === 'avatar') return cmdName + ' profile picture';
   if (r.kind === 'skin') return sk ? cmdName + ' recolor: ' + sk.name : cmdName + ' recolor';
   if (r.kind === 'field') return cmdName + ' on the field';

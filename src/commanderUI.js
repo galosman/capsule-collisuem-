@@ -4,7 +4,7 @@ import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './comman
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
 import { DEMO_LOCK } from './demo.js';
-import { REWARDS, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
+import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
 import { MISSIONS, originOpen } from './campaign.js';
 import { canField, advisorsFor, FIELD, FIELD_UNITS } from './fieldCommanders.js';
@@ -241,14 +241,14 @@ export function initCommanderUI(ctx) {
   const inGame = (id, r) => !rewardUnit(id, r) || !profile.demoLocked(rewardUnit(id, r));
   const label = (id, r) => rewardLabel(id, COMMANDERS[id].name, r, ctx.monsterName);
   const rewardPic = (id, r) => {
-    const u = rewardUnit(id, r), sk = u && skinOf(u);
+    const u = rewardUnit(id, r), sk = u && skinOf(rewardSkin(id, r));
     if (sk) return '<img alt="" src="' + (r.kind === 'skin' ? thumb('symbol', 'player', 128, id, sk) : thumb(u, 'player', 128, null, sk)) + '">';
     if (r.kind === 'accessory' || !rewardReady(id, r)) return '<span class="q">?</span>';
     const p = portrait(id, 128); return r.kind === 'field' ? '<img alt="" src="' + thumb('symbol', 'player', 128, id) + '">' : '<img class="ph" alt="" src="' + esc(p.src) + '">';
   };
   // One reward row. An earned recolour / picture gets a switch.
   function rewardRow(id, r) {
-    const ready = rewardReady(id, r), open = ready && (r.kind === 'field' ? profile.fieldOpen(id) : profile.rewardOpen(id, r)), u = rewardUnit(id, r);
+    const ready = rewardReady(id, r), open = ready && (r.kind === 'field' ? profile.fieldOpen(id) : profile.rewardOpen(id, r)), u = rewardSkin(id, r);
     const on = open && (u ? profile.skinOn(u) : r.kind === 'avatar' && profile.avatar === 'cmd:' + id);
     const sub = !ready ? 'Coming soon' : !open ? 'Reach level ' + r.level : r.kind === 'field' ? 'Unlocked. Pick it below.' : u ? (on ? 'Wearing it' : 'Unlocked') : on ? 'Your picture' : 'Unlocked';
     return '<div class="rwLine' + (open ? '' : ' lk') + '" data-kind="' + r.kind + '"><span class="lv">LV ' + r.level + '</span>' + rewardPic(id, r) + '<span class="tx">' + esc(label(id, r)) + '<small>' + sub + '</small></span>' +
@@ -261,7 +261,7 @@ export function initCommanderUI(ctx) {
     return '<div class="rwLine" data-kind="outfit"><span class="lv">STORY</span><img alt="" src="assets/sprites/' + sk.art + '.png"><span class="tx">' + esc(ctx.monsterName(u) + ' outfit: ' + sk.name) + '<small>' + (on ? 'Wearing it' : 'Unlocked') + '</small></span><button data-skin="' + u + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'WEAR') + '</button></div>';
   }
   function rewardsBox(id) {
-    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.filter((r) => inGame(id, r)).map((r) => rewardRow(id, r)).join('') + outfitRow(id) + '</div>';
+    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + rewardsFor(id).filter((r) => inGame(id, r)).map((r) => rewardRow(id, r)).join('') + outfitRow(id) + '</div>';
   }
   function bindRewards(root, again) {
     root.querySelectorAll('button[data-skin]').forEach((b) => b.addEventListener('click', () => { const u = b.dataset.skin; if (profile.setSkin(u, !profile.skinOn(u))) { click(); ctx.onSkin(); again(); } }));
@@ -271,8 +271,8 @@ export function initCommanderUI(ctx) {
   function paintResult(box, g, animate = true) {
     box.classList.toggle('hidden', !g); if (!g) { box.innerHTML = ''; return; }
     const c = COMMANDERS[g.id], i = profile.levelInfo(g.id), up = g.after > g.before, p = portrait(g.id, 128);
-    const got = REWARDS.filter((r) => r.level > g.before && r.level <= g.after && rewardReady(g.id, r) && inGame(g.id, r));
-    const next = REWARDS.find((r) => r.level > g.after && rewardReady(g.id, r) && inGame(g.id, r) && !(r.kind === 'field' && profile.fieldOpen(g.id)));
+    const got = rewardsFor(g.id).filter((r) => r.level > g.before && r.level <= g.after && rewardReady(g.id, r) && inGame(g.id, r));
+    const next = rewardsFor(g.id).find((r) => r.level > g.after && rewardReady(g.id, r) && inGame(g.id, r) && !(r.kind === 'field' && profile.fieldOpen(g.id)));
     box.innerHTML = '<div class="hd"><img alt="" src="' + esc(p.src) + '"><div><b>' + esc(c.name.toUpperCase()) + '</b><br>Level ' + i.level + (i.need ? ' · ' + i.into + '/' + i.need + ' XP' : ' · MAX') + '</div><span class="g">' + (g.gain ? '+' + g.gain + ' XP' : 'MAX LEVEL') + '</span></div>' +
       '<span class="xpBar"><i></i></span>' + (up ? '<div class="up">★ LEVEL ' + g.after + '!' + (got.length ? ' UNLOCKED:' : '') + '</div>' + got.map((r) => rewardRow(g.id, r)).join('') : '') +
       (next ? '<div class="nx">Next at level ' + next.level + ': ' + esc(label(g.id, next)) + '</div>' : '');
