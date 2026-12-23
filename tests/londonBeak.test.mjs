@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { CONFIG, createState, endTurn, unitById, livingUnits, performAbility, abilityTargets, abilityOf, performSnap, canSnap, rageFull, lastCallKills, lifeLeft,
   caughtAlone, pileOnFoes, previewDamage, stealthy, squadCost, isProp, arcOptions, mulberry32, performAttack, cloneState } from '../src/rules.js';
-import { RAGE, CUT, setCut, ARC, setArcShape, arcLanes } from '../src/rage.js';
+import { RAGE, ARC, setArcShape, arcLanes } from '../src/rage.js';
 import { SNAP_SCENE } from '../src/snapScene.js';
 import { planAction } from '../src/ai.js';
 import { createProfile } from '../src/profile.js';
@@ -123,32 +123,21 @@ test('AI plays both sides of him without illegal actions, and he does snap', () 
   assert.ok(snaps > 0); assert.ok(planAction);
 });
 
-test('Health cut (dev switch): off by default; on, one ability moves the line up and the team can finish at it', () => {
+test('Health cut: Last Call moves the line up for the turn and the team can finish at it', () => {
   const no = () => 0.99, line = (f) => Math.floor(f.maxHp * 0.3);
-  assert.equal(CUT.mode, 'off');
-  let { s, b, foes: [f] } = lab([[4, 3], [4, 4]]);
-  performAbility(s, b, 4, 3); assert.ok(f.alive && !f.cut);
-  try {
-    setCut('lastCall');
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); performAttack(s, b, f, no); assert.ok(f.alive && !f.cut);   // never his normal attack
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]]));
-    let h = performAbility(s, b, 4, 3)[0].hits[0]; assert.equal(h.cut, line(f)); assert.ok(f.alive);
-    const mate = s.units.find((u) => u.team === 'player' && u !== b && !CONFIG.monsters[u.type].isSymbol && CONFIG.monsters[u.type].range === 1);
-    Object.assign(mate, { alive: true, downed: false, hp: mate.maxHp, x: 5, z: 3 }); f.hp = line(f) + 2; s.ap = 6;
-    assert.equal(lifeLeft(mate, f), 2);
-    const k = performAttack(s, mate, f, no)[0]; assert.ok(k.killed && k.cutKill && !f.alive && f.hp === 0);
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); f.hp = line(f) + 3;   // not weak enough to be finished, but his own cut gets them
-    assert.equal(lifeLeft(b, f, 'lastCall'), 3); assert.equal(lastCallKills(s, f), false);
-    const e = performAbility(s, b, 4, 3)[0]; assert.ok(e.hits[0].cutKill && !f.alive && e.again);
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); performAbility(s, b, 4, 3); assert.ok(f.cut); endTurn(s); assert.ok(!f.cut);
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); f.status = { aegis: true }; performAbility(s, b, 4, 3); assert.ok(!f.cut);   // shields hold
-    ({ s, b } = lab([[7, 7]])); const y = s.units.find((u) => u.team === 'enemy' && CONFIG.monsters[u.type].isSymbol); Object.assign(y, { x: 4, z: 3, hp: 40 });
-    performAbility(s, b, 4, 3); assert.ok(!y.cut && y.alive);   // never a commander
-    let foes; ({ s, b, foes } = lab([[4, 2], [4, 3], [4, 4]])); b.zerk = 3; performAbility(s, b, 4, 3); assert.ok(foes.every((x) => !x.cut));
-
-    setCut('redArc');
-    ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); performAbility(s, b, 4, 3); assert.ok(!f.cut);
-    ({ s, b, foes } = lab([[4, 2], [4, 3], [4, 4]])); b.zerk = 3; foes[0].hp = line(foes[0]);
-    h = performAbility(s, b, 4, 3)[0].hits; assert.equal(h.length, 3); assert.ok(!foes[0].alive); assert.ok(foes[1].cut && foes[2].cut);
-  } finally { setCut('off'); }
+  let { s, b, foes: [f] } = lab([[4, 3], [4, 4]]); performAttack(s, b, f, no); assert.ok(f.alive && !f.cut);   // never his normal attack
+  ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]]));
+  const h = performAbility(s, b, 4, 3)[0].hits[0]; assert.equal(h.cut, line(f)); assert.ok(f.alive);
+  const mate = s.units.find((u) => u.team === 'player' && u !== b && !CONFIG.monsters[u.type].isSymbol && CONFIG.monsters[u.type].range === 1);
+  Object.assign(mate, { alive: true, downed: false, hp: mate.maxHp, x: 5, z: 3 }); f.hp = line(f) + 2; s.ap = 6;
+  assert.equal(lifeLeft(mate, f), 2);
+  const k = performAttack(s, mate, f, no)[0]; assert.ok(k.killed && k.cutKill && !f.alive && f.hp === 0);
+  ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); f.hp = line(f) + 3;   // not weak enough to be finished, but his own cut gets them
+  assert.equal(lifeLeft(b, f, 'lastCall'), 3); assert.equal(lastCallKills(s, f), false);
+  const e = performAbility(s, b, 4, 3)[0]; assert.ok(e.hits[0].cutKill && !f.alive && e.again);
+  ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); performAbility(s, b, 4, 3); assert.ok(f.cut); endTurn(s); assert.ok(!f.cut);
+  ({ s, b, foes: [f] } = lab([[4, 3], [4, 4]])); f.status = { aegis: true }; performAbility(s, b, 4, 3); assert.ok(!f.cut);   // shields hold
+  ({ s, b } = lab([[7, 7]])); const y = s.units.find((u) => u.team === 'enemy' && CONFIG.monsters[u.type].isSymbol); Object.assign(y, { x: 4, z: 3, hp: 40 });
+  performAbility(s, b, 4, 3); assert.ok(!y.cut && y.alive);   // never a commander
+  let foes; ({ s, b, foes } = lab([[4, 2], [4, 3], [4, 4]])); b.zerk = 3; performAbility(s, b, 4, 3); assert.ok(foes.every((x) => !x.cut));
 });

@@ -25,18 +25,15 @@ export const ARC_SHAPES = { row: '1x3', square: '2x2' };
 export const ARC = { shape: 'row' };
 export const setArcShape = (s) => { if (ARC_SHAPES[s]) ARC.shape = s; };
 
-// Being tried out (Justin: "he preys on the weak"): one of his abilities cuts the bottom `line` off the victim's health
-// bar for the rest of the turn; anybody on his team who brings them down to that line kills on the spot. Never his normal
-// attack. `mode` = which ability does it: Last Call (one enemy) or the berserk Red Arc (everyone it hits). ?dev switch only.
-export const CUT_MODES = { off: 'OFF', lastCall: 'LAST CALL', redArc: 'BERSERK' };
-export const CUT = { mode: 'off', line: 0.3 };
-export const setCut = (m) => { CUT.mode = CUT_MODES[m] ? m : 'off'; };
-export const cutsWith = (abilityId) => CUT.mode !== 'off' && abilityId === CUT.mode;
+// The health cut (Justin: "he preys on the weak"): Last Call cuts the bottom `line` off the victim's health bar for the
+// rest of the turn; anybody on his team who brings them down to that line kills on the spot. Never his normal attack.
+export const CUT = { by: 'lastCall', line: 0.3 };
+export const cutsWith = (abilityId) => abilityId === CUT.by;
 
 const pct = (v) => Math.round(v * 100) + '%';
 export const LAST_CALL = {
   id: 'lastCall', name: 'Last Call', kind: 'enemy', cost: 3, range: 1, mult: 1.0,
-  desc: `Finishes an adjacent enemy outright at ${pct(RAGE.weak)} HP or less, or at ${pct(RAGE.alone)} or less if it was caught alone (no teammate within ${RAGE.aloneReach} tiles). Anyone else takes a normal hit, no counter. Each KO lets him use it again for free this turn. Shields stop the finish; it never works on a back-line Commander.`
+  desc: `Finishes an adjacent enemy outright at ${pct(RAGE.weak)} HP or less, or at ${pct(RAGE.alone)} or less if it was caught alone (no teammate within ${RAGE.aloneReach} tiles). Anyone else takes a normal hit, no counter, and loses the bottom ${pct(CUT.line)} of their health bar until the turn ends: whoever on his team gets them down to that line kills on the spot. Each KO lets him use it again for free this turn. Shields stop both; neither works on a back-line Commander.`
 };
 export const LAST_CALL_AGAIN = { ...LAST_CALL, cost: 0, again: true };   // the free one after a KO
 export const RED_ARC = {

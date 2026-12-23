@@ -17,7 +17,7 @@ import {
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
-import { RAGE, CUT, CUT_MODES, setCut, cutsWith, ARC, ARC_SHAPES, setArcShape } from './rage.js';
+import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.75.0';
+const VERSION = '2.76.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1088,7 +1088,7 @@ function abilityPreview(s) {
   }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
-    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (cutsWith(ab.id) ? ' · <b>CUTS HEALTH</b> 30% this turn' : '') + ' · no counter';
+    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
   }
   if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
@@ -4015,15 +4015,6 @@ if (DEV) {
   const paint = () => { setArcShape(settings.devArc); b.textContent = 'BERSERK SWING: ' + ARC_SHAPES[ARC.shape]; };
   b.onclick = (e) => { e.stopPropagation(); settings.devArc = ARC.shape === 'row' ? 'square' : 'row'; saveSettings(); paint(); if (state) refreshUI(); };
   paint(); if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
-}
-// London Beak's health cut is a test (Justin): off for players, switched here.
-if (DEV) {
-  const b = document.createElement('button'), prev = $('btnDevArc');
-  b.id = 'btnDevCut'; b.style.cssText = prev.style.cssText;
-  const modes = Object.keys(CUT_MODES);
-  const paint = () => { setCut(settings.devCut === true ? 'lastCall' : settings.devCut); b.textContent = 'BEAK HEALTH CUT: ' + CUT_MODES[CUT.mode]; };
-  b.onclick = (e) => { e.stopPropagation(); settings.devCut = modes[(modes.indexOf(CUT.mode) + 1) % modes.length]; saveSettings(); paint(); if (state) refreshUI(); };
-  paint(); prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
   if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');

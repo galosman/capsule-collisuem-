@@ -1,4 +1,4 @@
-// v2.75 test: London Beak's health cut (dev switch: off / Last Call / berserk Red Arc, never his normal attack). Usage: node tools/e2e-beakcut.mjs W H tag   (URL env = live)
+// v2.76: London Beak's health cut (Last Call only, for every player). Usage: node tools/e2e-beakcut.mjs W H tag   (URL env = live)
 import path from 'path'; import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'); fs.mkdirSync(SCRATCH, { recursive: true });
@@ -12,8 +12,7 @@ const idle = () => page.waitForFunction(() => !window.__capsule.busy && window._
 await page.goto((process.env.URL || 'http://game.test/index.html') + '?dev', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 60000 });
 await ev(() => { const c = window.__capsule; c.settings.devUlt = false; c.profile.setTeam(['londonBeak', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); });
-const sw = page.locator('#btnDevCut'); await sw.scrollIntoViewIfNeeded(); ok((await sw.textContent()).endsWith('OFF'), 'the health cut starts off');
-for (const n of ['LAST CALL', 'BERSERK', 'OFF', 'LAST CALL']) { await sw.tap(); ok((await sw.textContent()).endsWith(n), 'switch: ' + n); } await shot('0-menu');
+ok(!await page.locator('#btnDevCut').count(), 'the test switch is gone');
 await page.locator('#btnStart').scrollIntoViewIfNeeded(); await page.tap('#btnStart'); await idle();
 const ids = await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'phattra'; for (const r of s.board) r.fill('Plains');
   const by = (t, team) => s.units.find((u) => u.type === t && u.team === team), b = by('londonBeak', 'player'), k = by('ironKnight', 'player'), e = by('forestGolem', 'enemy') || s.units.find((u) => u.team === 'enemy' && !u.cmd);
@@ -32,12 +31,12 @@ await ev((i) => { const c = window.__capsule, u = c.state.units.find((x) => x.id
 await tapE(); const t = await page.textContent('#preview'); console.log('preview:', t); ok(/^KO /.test(t) && /HEALTH CUT/.test(t), 'a teammate sees the KO'); await shot('3-mate');
 await page.tap('#btnAttack'); await page.waitForTimeout(700); await shot('4-prey'); await idle();
 ok(await ev((id) => !window.__capsule.state.units.find((x) => x.id === id).alive, ids.e), 'dead at the line, not at zero');
-// berserk version: Red Arc cuts everyone it hits
-const two = await ev((i) => { const c = window.__capsule, s = c.state; c.settings.devCut = 'redArc'; document.querySelector('#btnDevCut').onclick({ stopPropagation() {} }); while (!document.querySelector('#btnDevCut').textContent.endsWith('BERSERK')) document.querySelector('#btnDevCut').onclick({ stopPropagation() {} });
+// berserk: Red Arc cuts nobody's health
+const two = await ev((i) => { const c = window.__capsule, s = c.state;
   const b = s.units.find((u) => u.id === i.b), foes = s.units.filter((u) => u.team === 'enemy' && u.alive && !u.cmd).slice(0, 2); foes.forEach((f, n) => Object.assign(f, { x: 3 + n, z: 3, hp: f.maxHp }));
   const k = s.units.find((u) => u.id === i.k); Object.assign(k, { x: 0, z: 6 }); b.zerk = 3; b.abilityUsed = null; delete b.encore; s.ap = 6; c.syncViews(); c.select(b.id); return foes.map((f) => f.id); }, ids);
-await page.waitForTimeout(700); await aim(); console.log('preview:', await page.textContent('#preview')); ok(/CUTS HEALTH/.test(await page.textContent('#preview')), 'Red Arc announces the cut'); await shot('5-arc');
+await page.waitForTimeout(700); await aim(); console.log('preview:', await page.textContent('#preview')); ok(!/HEALTH/.test(await page.textContent('#preview')), 'Red Arc announces no cut'); await shot('5-arc');
 await page.tap('#btnAbility'); await page.waitForTimeout(700); await idle(); await page.waitForTimeout(400); await shot('6-arccut');
-const cs = [await cutOf(two[0]), await cutOf(two[1])]; ok(cs.every((c) => c.cut && c.bar > 0.25), 'both lost the bottom of their bar: ' + JSON.stringify(cs));
+const cs = [await cutOf(two[0]), await cutOf(two[1])]; ok(cs.every((c) => !c.cut && c.hp < c.max), 'both hit, nobody cut: ' + JSON.stringify(cs));
 const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404|Failed to load resource/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | '));
 await browser.close();
