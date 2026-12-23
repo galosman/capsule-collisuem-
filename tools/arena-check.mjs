@@ -1,7 +1,7 @@
 // v2.11: lists every (arena, team, monster, slot) that cannot reach the enemy Symbol. node tools/arena-check.mjs [arena]
 import { CONFIG, ROSTER, createState, unitById, reachable, attackTargets, isGiantType } from '../src/rules.js';
 import { ARENAS } from '../src/arenas.js';
-const ids = process.argv[2] ? [process.argv[2]] : ['classic', 'khemet', 'ashford', 'azurea', 'south'];
+const ids = process.argv[2] ? [process.argv[2]] : ['classic', 'khemet', 'ashford', 'azurea', 'south', 'court', 'court24'];
 for (const id of ids) {
   const bad = [];
   for (const team of ['player', 'enemy']) for (const type of ROSTER) {

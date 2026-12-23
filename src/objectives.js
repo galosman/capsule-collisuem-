@@ -11,7 +11,9 @@
 //                   { need, spots: [{ id, tiles: [{ x, z }] }] }  + anything else the mode wants to remember
 //   turn(state, ended)  runs each time a team has ended its turn; change state.win, call addScore / winNow, return
 //                   events [{ type: 'objective', text, team, tiles? }] (shown and logged by main.js)
-//   goals(state, team)  where the computer player wants to stand: [{ tiles, w }], w = how much (about 4-10)
+//   goals(state, team)  where the computer player wants to stand: [{ tiles, w, gain? }], w = how much (about 4-10),
+//                   gain(mates, foes) = how much of w one more person there is worth (mates / foes = already there)
+//   maps          optional: arena ids this mode is played on (else any map)
 //   chip(state)   the one short line under the turn counter
 //   limit(state)  optional: who wins at the turn limit ('player' | 'enemy' | 'draw')
 //   wonText, lostText   the result screen
@@ -48,9 +50,9 @@ export function objectiveTurn(s, ended) { const m = winModeOf(s); return m && !s
 export function goalPull(s, goals, unit, x, z, dist) {
   let best = null;
   for (const g of goals) {
-    const kept = livingUnits(s, unit.team).some((a) => a.id !== unit.id && canHold(s, a) && standsOn(a, g.tiles));
-    const contested = livingUnits(s, opposing(unit.team)).some((f) => canHold(s, f) && standsOn(f, g.tiles));
-    const w = g.w * (kept ? (contested ? 0.6 : 0.3) : 1);
+    const mates = livingUnits(s, unit.team).filter((a) => a.id !== unit.id && canHold(s, a) && standsOn(a, g.tiles)).length;
+    const foes = livingUnits(s, opposing(unit.team)).filter((f) => canHold(s, f) && standsOn(f, g.tiles)).length;
+    const w = g.w * (g.gain ? g.gain(mates, foes) : mates ? (foes ? 0.6 : 0.3) : 1);
     const v = standsOn(unit, g.tiles, { x, z }) ? w : w * 0.5 - dist(g.tiles) * 1.4;
     if (best === null || v > best) best = v;
   }

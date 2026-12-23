@@ -84,4 +84,32 @@ export const ARENAS = {
   }
 };
 
+// The big maps of "Make Your Quota" (quotaMode.js): an open court with the glowing circle in the middle. The larger one is
+// the 16x16 court with a belt of extra ground around it, so both play the same in the middle. Not in ARENA_ORDER.
+const COURT = [
+  '..L.....C.......',
+  '.F....P.........',
+  '...C......L.....',
+  'P....LL.........',
+  '...F......P.....',
+  '..P...........C.',
+  'L............P..',
+  'LL.C.........F..'
+];
+const turned = (rows) => [...rows, ...rows.slice().reverse().map((r) => [...r].reverse().join(''))];
+const BELT = ['....F.....P.......C.....', '..C....L......F.......P.', 'P.....LL...C......F.....', '...F........P.....C..L..'];
+export function courtRows(size = 16) {
+  const core = turned(COURT); if (size === 16) return core;
+  const top = BELT, side = ['..F.', '....', 'C...', '...L', '.P..', '....', '..C.', 'F...'], left = turned(side.map((r) => r + '....')).map((r, i) => (i < 8 ? r.slice(0, 4) : side[i - 8].split('').reverse().join('')));
+  const mid = core.map((r, i) => left[i] + r + [...left[15 - i]].reverse().join(''));
+  return [...top, ...mid, ...top.slice().reverse().map((r) => [...r].reverse().join(''))];
+}
+const court = (size, inset) => ({
+  name: 'The Counting Court', short: size + '×' + size, size, inset, theme: 'khemet', rows: courtRows(size),
+  note: 'A wide desert court, ' + size + '×' + size + '. The circle in the middle holds a whole squad. Cursed rifts burn non-Fire units each turn.',
+  twist: 'Cursed rifts: 5 damage to non-Fire units standing in one at the start of their turn.'
+});
+ARENAS.court = court(16, 1);
+ARENAS.court24 = court(24, 5);
+
 export const arenaOf = (id) => ARENAS[id] || ARENAS.classic;

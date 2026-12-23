@@ -17,6 +17,8 @@ import {
   fieldLeader, inBounds,
 } from './rules.js';
 import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
+import './quotaMode.js';
+import { createQuotaUI } from './quotaUI.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
@@ -2343,13 +2345,14 @@ function syncMen() {
 }
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 const SPOT_COLOR = { none: 0xffc83a, both: 0xffffff, player: 0x3aa0ff, enemy: 0xff4a3a };
-const spotKey = () => (state.win ? state.win.spots.map((sp) => heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
+const spotKey = () => (state.win ? state.win.spots.map((sp) => sp.round ? 'round' + state.board.length + started : heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
 function syncGoal() {
   goalGroup.userData.spots = spotKey();
   syncMen();
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
   const g = started && state.story ? state.goal : null;
-  if (state.win) for (const sp of state.win.spots) {   // the objective: its colour says who holds it
+  if (started && state.win) for (const sp of state.win.spots) {   // the objective: its colour says who holds it
+    if (sp.round) { quotaUI.build(goalGroup); continue; }
     const col = SPOT_COLOR[heldBy(state, sp) || 'none'];
     for (const t of sp.tiles) {
       const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: col, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -2386,7 +2389,8 @@ function paintGoalChip() {
   const b = wm || (started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null);
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
-  if (wm) { el.textContent = wm.chip(state); return; }
+  const quota = !!wm && state.win.mode === 'quota'; el.classList.toggle('quota', quota);
+  if (wm) { if (quota) quotaUI.paint(el); else el.textContent = wm.chip(state); return; }
   const g = state.goal;
   if (isHold(state)) {
     const kids = holdKids(state), n = kids.filter((u) => inFormation(state, u)).length, at = holdGuard(state), key = at.x + ',' + at.z;
@@ -2412,6 +2416,19 @@ async function playObjective(ev) {
   await camWait(ev.tiles, 120); for (const t of ev.tiles) fx.ring(world(t.x, t.z), SPOT_COLOR[ev.team] || SPOT_COLOR.none);
   (ev.team === 'enemy' ? sfx.error : sfx.select)();
 }
+
+const quotaUI = createQuotaUI({
+  TS, camera, sfx, banner, log: logLine, state: () => state, started: () => started, kick: (n) => fx.kick(n), text: (s, p, o) => fx.text(s, p, o),
+  heightAt: (x, z) => { const h = (SIZE - 1) / 2; return terrainHeight(Math.round(x / TS + h), Math.round(z / TS + h)); },
+  free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); },
+  hurt: async (hits) => {   // everybody pays at once
+    await Promise.all(hits.map(async (h) => {
+      const v = views.get(h.unitId), u = U(h.unitId); if (!v || !u) return;
+      logNote('<b>' + nm(u) + '</b> pays ' + h.damage + ' health.', sideOf(u)); fx.text('-' + h.damage, up(uPos(u), 0.6), { color: '#ff8a7a' }); flashUnit(v); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true;
+      await sleep(420); if (h.killed) await deathAnim(v, 0xff4a3a);
+    }));
+  }
+});
 
 /* ------------------------------ turn flow ------------------------------ */
 function cancelAuto() { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } }
@@ -2447,6 +2464,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
     else if (ev.type === 'objective') await playObjective(ev);
+    else if (ev.type === 'fill' || ev.type === 'quota') { paintGoalChip(); await quotaUI.play(ev); }
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
@@ -2785,7 +2803,8 @@ function pick(cx, cy) {
     }
     return { unitId: best.object.userData.unitId };
   }
-  const th = raycaster.intersectObjects(board.group.children.filter((o) => o.userData && o.userData.type), false);
+  const th = raycaster.intersectObjects(board.group.children.filter((o) => o.userData && (o.userData.type || o.userData.at)), false);
+  if (th.length && th[0].object.userData.at) { const t = th[0].object.userData.at[th[0].instanceId]; return { x: t.x, z: t.z }; }
   if (th.length) return { x: th[0].object.userData.x, z: th[0].object.userData.z };
   return null;
 }
@@ -3454,6 +3473,10 @@ function paintChapter(inGame, story) {
 }
 // Other ways to win (objectives.js), Skirmish only. The picker stays away while the classic duel is the only one.
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
+// A mode may bring its own maps (only big ones host "Make Your Quota"). 24x24 is a size test: testers only.
+function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id) => TESTER || id !== 'court24') : null; }
+function pickMap() { const m = winMaps(); return m ? (m.includes(settings.bigMap) ? settings.bigMap : m[0]) : settings.map; }
+$('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
@@ -3474,11 +3497,13 @@ function paintMenu() {
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
   for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
   paintWin();
-  { const n = squadN(), small = ['classic', 'random'].includes(settings.map);
+  { const n = squadN(), small = ['classic', 'random'].includes(pickMap());
     $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] + ' AP a turn. Edit Team keeps a separate team for this size.') +
       (n >= 6 && small ? ' Tip: big squads have more room on Khemet, Ashford or Azurea.' : '') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('diffNote').textContent = NOTES[settings.difficulty];
-  $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
+  { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
+    if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
+  $('mapNote').textContent = (winMaps() ? ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
@@ -3497,7 +3522,7 @@ $('segMap').addEventListener('click', (e) => { const v = e.target.closest('butto
 $('segSquad').addEventListener('click', (e) => {
   const v = e.target.closest('button'); if (!v) return;
   const n = +v.dataset.v, was = squadN();
-  settings.squad = n; if (n >= 6 && was < 6 && ['classic', 'random'].includes(settings.map)) settings.map = 'khemet';
+  settings.squad = n; if (n >= 6 && was < 6 && !winMaps() && ['classic', 'random'].includes(settings.map)) settings.map = 'khemet';
   saveSettings(); sfx.select(); paintMenu();
 });
 function openMenu() { $('rsAsk').classList.add('hidden'); menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
@@ -3525,7 +3550,7 @@ function newGame() {
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
     sq = squadN();
-    opts = { map: settings.map, squad: sq, win: winPick() };
+    opts = { map: pickMap(), squad: sq, win: winPick() };
   }
   if (!CARDS_ON) enemyCards = [];
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
@@ -3594,7 +3619,7 @@ function idleSpec() {
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
-function idleMap() { if (settings.mode !== 'story' || !ex) return settings.map; const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
+function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
 // The field version may be a level reward (profile.fieldOpen; open to all since v2.86), so a saved choice only counts once it is open.
 function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
 function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
@@ -4037,6 +4062,7 @@ function frame() {
     if (v.status.stun) { v.status.stun.material.rotation -= dt * 4; v.status.stun.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(T * 11)); }
     if (v.status.stim) v.status.stim.scale.setScalar(1 + 0.06 * Math.sin(T * 9));
   }
+  quotaUI.frame(T, dt);
   for (const q of zoneGroup.children) { q.material.opacity = 0.5 + 0.18 * Math.sin(T * (q.userData.zone === 'maelstrom' ? 5 : 2.2)); }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);

@@ -191,8 +191,9 @@ const GLYPH = { '.': 'Plains', F: 'Forest', L: 'Lava', '~': 'Water', P: 'Pillar'
 export const parseMap = (rows) => rows.map((r) => [...r].map((c) => GLYPH[c]));
 
 // Spawn tiles for an N x N board: player in the bottom-left corner, enemy mirrored in the top-right.
-export function spawnTable(n = 8) {
-  const p = [['symbol', 0, n - 1], ['flameDragon', 1, n - 1], ['ironKnight', 0, n - 2], ['seaSerpent', 2, n - 1], ['shadowFiend', 1, n - 2], ['forestGolem', 2, n - 2]];
+// inset = how many tiles the home corner is moved in from the edge (arena.inset: big maps, so nobody walks for ages).
+export function spawnTable(n = 8, inset = 0) {
+  const p = [['symbol', 0, n - 1], ['flameDragon', 1, n - 1], ['ironKnight', 0, n - 2], ['seaSerpent', 2, n - 1], ['shadowFiend', 1, n - 2], ['forestGolem', 2, n - 2]].map(([t, x, z]) => [t, x + inset, z - inset]);
   return { player: p, enemy: p.map(([t, x, z]) => [t, n - 1 - x, n - 1 - z]) };
 }
 export const SPAWNS = spawnTable(8);
@@ -344,17 +345,18 @@ function goalTurn(s) {
 
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
 // A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
-const giantAnchor = (team, n) => (team === 'player' ? [1, n - 2] : [n - 3, 1]);
+const giantAnchor = (team, n, d = 0) => (team === 'player' ? [1 + d, n - 2 - d] : [n - 3 - d, 1 + d]);
 // Spawn tiles for a squad of any size (player side, bottom-left): the 5 classic slots first, then the nearest
 // standable tiles of the corner (ring by ring), so 6-8 pieces fit. The enemy side is the 180-degree mirror.
 const SPAWN_OK = new Set(['Plains', 'Forest', 'Ice']);
-export function squadSlots(n, board, count) {
-  const base = spawnTable(n).player.slice(1).map(([, x, z]) => [x, z]);
+export function squadSlots(n, board, count, inset = 0) {
+  const base = spawnTable(n, inset).player.slice(1).map(([, x, z]) => [x, z]);
   if (count <= base.length) return base.slice(0, count);
-  const out = base.slice(), seen = new Set(out.map(([x, z]) => x + ',' + z).concat(['0,' + (n - 1)]));
+  const out = base.slice(), seen = new Set(out.map(([x, z]) => x + ',' + z).concat([inset + ',' + (n - 1 - inset)]));
   const cand = [];
-  for (let x = 0; x < Math.min(n, 6); x++) for (let z = n - 1; z >= Math.max(0, n - 6); z--) cand.push([x, z]);
-  cand.sort((a, b) => Math.max(a[0], n - 1 - a[1]) - Math.max(b[0], n - 1 - b[1]) || (a[0] + n - 1 - a[1]) - (b[0] + n - 1 - b[1]) || a[0] - b[0]);
+  const m = n - inset;
+  for (let x = inset; x < Math.min(n, inset + 6); x++) for (let z = m - 1; z >= Math.max(0, m - 6); z--) cand.push([x, z]);
+  cand.sort((a, b) => Math.max(a[0] - inset, m - 1 - a[1]) - Math.max(b[0] - inset, m - 1 - b[1]) || (a[0] + m - 1 - a[1]) - (b[0] + m - 1 - b[1]) || a[0] - b[0]);
   for (const [x, z] of cand) {
     if (out.length >= count) break;
     if (seen.has(x + ',' + z) || (board && !SPAWN_OK.has(board[z][x]))) continue;
@@ -362,16 +364,16 @@ export function squadSlots(n, board, count) {
   }
   return out;
 }
-const spawnsFor = (team, types, n = 8, board = null) => {
-  const table = spawnTable(n)[team];
+const spawnsFor = (team, types, n = 8, board = null, inset = 0) => {
+  const table = spawnTable(n, inset)[team];
   if (!types) return table;
   const mir = ([x, z]) => (team === 'player' ? [x, z] : [n - 1 - x, n - 1 - z]);
-  const slots = squadSlots(n, board, Math.max(5, types.length + 1)).map(mir);
+  const slots = squadSlots(n, board, Math.max(5, types.length + 1), inset).map(mir);
   const out = [table[0]];
   const giant = types.find(isGiantType);
   let free = slots;
   if (giant) {
-    const [ax, az] = giantAnchor(team, n), fp = CONFIG.monsters[giant].footprint;
+    const [ax, az] = giantAnchor(team, n, inset), fp = CONFIG.monsters[giant].footprint;
     const covered = (x, z) => x >= ax && x < ax + fp.cols && z >= az && z < az + fp.rows;
     out.push([giant, ax, az]);
     free = slots.filter(([x, z]) => !covered(x, z));
@@ -420,7 +422,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     if (fld) fielded[team] = true;
     const picked = fld ? fTeam : teams && isValidTeam(teams[team], size) ? teams[team] : size === TEAM_SIZE ? null : defaultTeam(size);
     // v2.64 story fights bring their own squads (any size, repeats allowed) and spawn tiles.
-    const spawns = story ? storySpawns(team, story, n, board) : spawnsFor(team, picked, n, board), dup = {};
+    const spawns = story ? storySpawns(team, story, n, board) : spawnsFor(team, picked, n, board, (!mapRows && ar && ar.inset) || 0), dup = {};
     for (const [type, x, z] of spawns) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;

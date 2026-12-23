@@ -303,7 +303,7 @@ export function buildBoard(board, theme = 'coliseum') {
     }
     return mats.get(k);
   };
-  const edgePts = [];
+  const edgePts = [], big = n > 12, floor = new Map();   // big maps: the plain tiles of one kind are one instanced mesh, or 24x24 would be 500+ draw calls
   for (let z = 0; z < n; z++) {
     for (let x = 0; x < n; x++) {
       const type = board[z][x], h = terrainHeight(x, z);
@@ -317,11 +317,15 @@ export function buildBoard(board, theme = 'coliseum') {
         m.map = tileTexture(theme, groundType, baseOf(groundType), v);
         if (lava) { m.emissive.setHex(0xff6a2a); m.emissiveMap = lavaEmissiveTexture(theme, v); }
       } else m = tileMat(groundType, (x + z) % 2);
+      const turn = art.ink ? turnOf(kindOf(theme, groundType), x, z) : 0;
+      if (big && !animated) { if (!floor.has(m)) floor.set(m, []); floor.get(m).push({ x, z, type, turn, y: h + 0.03 - depth / 2 }); }
+      else {
       const mesh = new THREE.Mesh(tileGeo, m);
       mesh.position.set((x - HALF) * TS, h + 0.03 - depth / 2, (z - HALF) * TS);
-      if (art.ink) mesh.rotation.y = turnOf(kindOf(theme, groundType), x, z);
+      mesh.rotation.y = turn;
       mesh.receiveShadow = true; mesh.userData = { x, z, type };   // flat tiles don't cast: saves a shadow draw per tile
       group.add(mesh); tileMeshes.push(mesh);
+      }
       const cx = (x - HALF) * TS, cz = (z - HALF) * TS, y = h + 0.035, e = (TS - 0.045) / 2;
       edgePts.push(cx - e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz - e, cx + e, y, cz + e, cx + e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz + e, cx - e, y, cz - e);
       if (art.ink) {   // v2.39 ink blocks: the four vertical corners too, still one line mesh for the whole board
@@ -367,6 +371,11 @@ export function buildBoard(board, theme = 'coliseum') {
         for (let i = 0; i < 2; i++) stones.push({ x: p.x + (rnd() - 0.5) * 1.0, y: h + 0.03, z: p.z + (rnd() - 0.5) * 1.0, s: 0.04 + rnd() * 0.05, r: rnd() * 6 });
       }
     }
+  }
+  for (const [m, at] of floor) {
+    const inst = new THREE.InstancedMesh(tileGeo, m, at.length), o = new THREE.Object3D();
+    at.forEach((t, i) => { o.position.set((t.x - HALF) * TS, t.y, (t.z - HALF) * TS); o.rotation.y = t.turn; o.updateMatrix(); inst.setMatrixAt(i, o.matrix); });
+    inst.receiveShadow = true; inst.userData.at = at; group.add(inst); tileMeshes.push(inst);
   }
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
   group.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.edgeOpacity || 0.13 })));
