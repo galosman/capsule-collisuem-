@@ -5,6 +5,7 @@ import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
+import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
@@ -76,7 +77,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.102.0';
+const VERSION = '2.103.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -588,7 +589,28 @@ function baseReserves() {
 function applyViewOffset() {
   const r = reserves(), W = innerWidth, H = innerHeight;
   const x = Math.round((r.R - r.L) / 2), y = Math.round((r.B - r.T) / 2);
-  if (!x && !y) camera.clearViewOffset(); else camera.setViewOffset(W, H, x, y, W, H);
+  viewOff.gx = x; viewOff.gy = y;
+  if (viewOff.soft) return;   // into and out of the sky view the picture slides over (slideView), it doesn't jump
+  viewOff.x = x; viewOff.y = y; setOffset();
+}
+const viewOff = { x: 0, y: 0, gx: 0, gy: 0, soft: false };
+function setOffset() { const W = innerWidth, H = innerHeight; if (!viewOff.x && !viewOff.y) camera.clearViewOffset(); else camera.setViewOffset(W, H, viewOff.x, viewOff.y, W, H); }
+function slideView(dt) {
+  if (!viewOff.soft) return;
+  const k = 1 - Math.exp(-dt * 7), o = viewOff; o.x += (o.gx - o.x) * k; o.y += (o.gy - o.y) * k;
+  if (Math.abs(o.gx - o.x) + Math.abs(o.gy - o.y) < 0.6) { o.x = o.gx; o.y = o.gy; if (camLast !== 'top') o.soft = false; }
+  setOffset();
+}
+// Swing from the current view to another one on a curve around the point looked at (straight lines twisted near the top).
+function glideTo(p1, t1, ms) {
+  const t0 = controls.target.clone(), a = new THREE.Spherical().setFromVector3(tmpV.copy(camera.position).sub(t0)), b = new THREE.Spherical().setFromVector3(tmpV.copy(p1).sub(t1)), my = ++camTween, off = new THREE.Vector3();
+  const turn = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta));
+  tween(ms, (k) => {
+    if (camEff() !== 'tac' || my !== camTween) return;
+    const e = ease.inOut(k); controls.target.lerpVectors(t0, t1, e);
+    off.setFromSphericalCoords(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + turn * e);
+    camera.position.copy(controls.target).add(off);
+  });
 }
 /* --------------------------- close battle camera (v2.61) --------------------------- */
 // Justin's mock-up: the board close up with big sprites. The default tactical view shows a bit over 4 tiles across on
@@ -636,12 +658,11 @@ function fitClose(animated, az) {
   if (isHold(state) && !camPts) { list = [...list, holdFoe(state)]; cap = 1; bias = 0; }   // Level 5: he is always in the picture
   if (!list.length) list = [{ x: (SIZE - 1) / 2, z: (SIZE - 1) / 2 }];
   const g = framePoints(camPoints(list), { theta: az, phi, tanH: TAN_TAC, H: innerHeight, free, base, bias, max: Math.max(base, fitDist * cap) });
-  const t1 = new THREE.Vector3(g.x, 0, g.z), p1 = new THREE.Vector3().setFromSpherical(new THREE.Spherical(g.d, phi, az)).add(t1), my = ++camTween;
+  const t1 = new THREE.Vector3(g.x, 0, g.z), p1 = new THREE.Vector3().setFromSpherical(new THREE.Spherical(g.d, phi, az)).add(t1); camTween++;
   camGo = null; focusGoal.set(0, 0, 0);
   if (camEff() !== 'tac') return;
   if (!animated) { camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
-  const p0 = camera.position.clone(), t0 = controls.target.clone();
-  tween(850, (k) => { if (camEff() !== 'tac' || my !== camTween) return; const e = ease.inOut(k); camera.position.lerpVectors(p0, p1, e); controls.target.lerpVectors(t0, t1, e); });
+  glideTo(p1, t1, 850);
 }
 function closeStep(dt) {
   const T0 = controls.target, off = tmpV.copy(camera.position).sub(T0);
@@ -699,8 +720,7 @@ function fitCamera(animated) {
   focusGoal.set(0, 0, 0);
   if (camEff() !== 'tac') return;   // first-person / top-down place the camera themselves
   if (!animated) { camera.position.copy(goal); controls.target.set(0, 0, 0); controls.update(); return; }
-  const p0 = camera.position.clone(), t0 = controls.target.clone(), my = ++camTween;
-  tween(520, (k) => { if (camEff() !== 'tac' || my !== camTween) return; const e = ease.inOut(k); camera.position.lerpVectors(p0, goal, e); controls.target.lerpVectors(t0, new THREE.Vector3(), e); });
+  glideTo(goal, new THREE.Vector3(), 700);
 }
 let wasPortrait = innerWidth < innerHeight;
 function onResize() {
@@ -715,7 +735,7 @@ function onResize() {
 }
 /* --------------------------- camera modes (CAM button) --------------------------- */
 // close = near tactical view that follows the action (default, v2.61); tac = the whole board; pov = over-the-shoulder view behind the acting/selected unit (Valkyria-style).
-// top (straight overhead) is built but left out of the cycle for now (Justin: shoulder view only).
+// top = the sky view while aiming, not in the cycle.
 const CAM_MODES = ['close', 'tac', 'pov'], CAM_LABEL = { close: 'CLOSE', tac: 'WHOLE MAP', pov: 'SHOULDER', top: 'TOP-DOWN' };
 // v2.61: saves from before the close view had 'tac' as the default, so move them over once
 if (!settings.camV) { if (settings.cam !== 'pov') settings.cam = 'close'; settings.camV = 2; }
@@ -723,7 +743,7 @@ let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'close';
 if (window.__e2eCam && camMode === 'close') camMode = window.__e2eCam;   // older browser tests tap tiles all over the board
 let birdEye = false;   // set by refreshUI while a ULT / multi-target ability is being aimed (Justin: too cluttered, impossible in first person)
 const camEff = () => (started && !menuOpen && !(state && state.winner) ? (birdEye ? 'top' : camMode === 'pov' ? 'pov' : 'tac') : 'tac');
-let camLast = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
+let camLast = 'tac', camLast2 = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
 const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPivot = new THREE.Vector3(), povPrev = new THREE.Vector3();
 const POV_PITCH = -0.6;
 function cycleCam() {
@@ -742,22 +762,37 @@ function povUnit() {
   if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
   return u;
 }
-function topGoal() {
+// The sky view (skyView.js): straight down on the whole board while a ULT is aimed (close view + ability: on the gold tiles).
+const sky = createSky(); let skyGoal = null, skyLim = null, skyAt = 0;
+function frameSky() {
+  applyViewOffset();
   const r = reserves(), W = innerWidth, H = innerHeight, half = SIZE * TS / 2 + 0.7;
-  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const fitH = Math.max(0.2, (H - r.T - r.B) / H), fitW = Math.max(0.2, (W - r.L - r.R) / W) * (W / H);
-  const h = 1.06 * half / (tanH * Math.min(fitH, fitW)) + 1.5;
-  camGoal.set(0, h, h * 0.05);
-  // close view: aiming an ability looks straight down at the gold tiles only, not at the whole board
+  const full = 1.06 * half / (TAN_TAC * Math.min(fitH, fitW)) + 1.5, near = Math.min(full, distForTile(closeTilePx(camFree()), TS, TAN_TAC, H));
+  skyLim = { full, near, half: SIZE * TS / 2 }; skyGoal = { x: 0, z: 0, d: full };
   if (camMode === 'close' && aim && !ultMode) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     const add = (x, z) => { const p = world(x, z); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); };
     for (const [k, m] of overlays) if (m.visible && (m.userData.mode === 'ability' || m.userData.mode === 'abilityPick')) add(...k.split(',').map(Number));
     if (U(aim)) add(U(aim).x, U(aim).z);
-    if (x1 >= x0) { const hw = Math.max(2 * TS, (x1 - x0) / 2) + TS, hh = Math.max(2 * TS, (z1 - z0) / 2) + TS, y = Math.min(h, 1.06 * Math.max(hw / fitW, hh / fitH) / tanH + 1.5); camGoal.set((x0 + x1) / 2, y, (z0 + z1) / 2 + y * 0.05); dirGoal.set(0, -y, -y * 0.05).normalize(); return; }
+    if (x1 >= x0) { const hw = Math.max(2 * TS, (x1 - x0) / 2) + TS, hh = Math.max(2 * TS, (z1 - z0) / 2) + TS; skyGoal = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, d: Math.min(full, 1.06 * Math.max(hw / fitW, hh / fitH) / TAN_TAC + 1.5) }; }
   }
-  dirGoal.copy(camGoal).negate().normalize();
 }
+function stepSky(dt) {
+  if (!sky.on) {   // start from exactly what the camera shows now
+    const down = camDir.y < -0.05 ? Math.min(40, -camera.position.y / camDir.y) : 8, at = camLast2 === 'tac' ? controls.target.clone() : camera.position.clone().addScaledVector(camDir, down);
+    const sp = new THREE.Spherical().setFromVector3(tmpV.copy(camera.position).sub(at));
+    sky.start({ x: at.x, y: at.y, z: at.z, d: sp.radius, th: sp.theta, ph: sp.phi }); viewOff.soft = true; skyAt = 0;
+  }
+  if (performance.now() - skyAt > 120) { skyAt = performance.now(); frameSky(); }   // measuring the panels every frame costs time
+  const p = sky.step(dt, skyGoal, skyLim);
+  camDir.setFromSphericalCoords(1, p.ph, p.th); camera.position.set(p.x, p.y, p.z).addScaledVector(camDir, p.d); camDir.negate();
+  camera.lookAt(p.x, p.y, p.z);
+}
+const skyWpp = (d) => 2 * d * TAN_TAC / innerHeight;   // world units per pixel, looking down from d
+const skyOn = () => camLast === 'top' && sky.on;
+// a finger / the mouse at these pixels, measured from the middle of the free part of the screen
+const skyMid = (x, y) => [x - innerWidth / 2 + viewOff.x, y - innerHeight / 2 + viewOff.y];
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function povGoal(dt) {
   const u = povUnit(); if (!u) return false;
@@ -787,7 +822,9 @@ function povGoal(dt) {
 // Runs every frame instead of the orbit controls when the view is first person or top-down.
 function updateCam(dt) {
   const eff = camEff();
+  slideView(dt);
   if (eff !== camLast) {
+    camLast2 = camLast; sky.stop();
     if (eff === 'tac') {   // hand back to the orbit controls from wherever we are looking
       const t = camDir.y < -0.05 ? -camera.position.y / camDir.y : 8;
       controls.target.copy(camera.position).addScaledVector(camDir, Math.min(t, 40));
@@ -801,8 +838,8 @@ function updateCam(dt) {
   const fovGoal = eff === 'pov' ? 54 : 38;
   if (Math.abs(camera.fov - fovGoal) > 0.05) { camera.fov += (fovGoal - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
   if (eff === 'tac') return false;
-  if (eff === 'top') { applyViewOffset(); topGoal(); } else if (!povGoal(dt)) topGoal();
-  camera.position.lerp(camGoal, 1 - Math.exp(-dt * (eff === 'pov' ? 9 : 4)));
+  if (eff === 'top' || !povGoal(dt)) { stepSky(dt); return true; }
+  camera.position.lerp(camGoal, 1 - Math.exp(-dt * 9));
   camDir.lerp(dirGoal, 1 - Math.exp(-dt * (looking ? 30 : 6))).normalize();
   camera.lookAt(tmpV.copy(camera.position).add(camDir));
   return true;
@@ -1055,6 +1092,7 @@ function refreshUI() {
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip();
   $('hint').classList.toggle('coach', !!tip);
+  if (ultMode && birdEye && !(cu && cu.area && cu.area() && cu.area().x != null)) h += matchMedia('(pointer: coarse)').matches ? ' · pinch to zoom' : ' · scroll to zoom';
   if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
   paintGoalChip(); paintWinBtn(); if (prUI) prUI.sync();
   layout();
@@ -2795,7 +2833,7 @@ document.addEventListener('click', (e) => { if (performance.now() < swallowClick
 const HOLD_MS = 420;
 function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
 dom.addEventListener('pointerdown', (e) => {
-  unlock(); pts.set(e.pointerId, 1); cancelHold();
+  unlock(); pts.set(e.pointerId, 1); skyPts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancelHold();
   if (pts.size === 1) {
     const ti = tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
     if (started && !menuOpen && pf) holdTimer = setTimeout(() => {
@@ -2808,6 +2846,16 @@ dom.addEventListener('pointerdown', (e) => {
   } else { if (tapInfo) tapInfo.ok = false; cancelHold(); }
 });
 let lookFrom = null;
+// v2.103 sky view: one finger slides (once zoomed in), two fingers pinch around the spot between them, the wheel zooms.
+const skyPts = new Map();
+const skySpot = () => { const a = [...skyPts.values()], n = a.length; return { x: a.reduce((q, p) => q + p.x, 0) / n, y: a.reduce((q, p) => q + p.y, 0) / n, gap: n > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0 }; };
+function skyMove(e) {
+  const p = skyPts.get(e.pointerId); if (!p) return;
+  const a = skySpot(); p.x = e.clientX; p.y = e.clientY;
+  if (!skyOn() || !tapInfo || tapInfo.ok || tapInfo.held) return;
+  const b = skySpot(), w = skyWpp(sky.want.d); sky.slide(-(b.x - a.x) * w, -(b.y - a.y) * w);
+  if (a.gap > 20 && b.gap > 20) sky.zoomBy(b.gap / a.gap, ...skyMid(b.x, b.y), skyWpp);
+}
 dom.addEventListener('pointermove', (e) => {
   if (camLast === 'pov' && pts.size === 1 && pts.has(e.pointerId)) {
     if (lookFrom && lookFrom.id === e.pointerId) {
@@ -2819,16 +2867,17 @@ dom.addEventListener('pointermove', (e) => {
   } else lookFrom = null;
   if (pts.has(e.pointerId) && tapInfo && (pts.size > 1 || Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10)) camUser(pts.size > 1);
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10) { tapInfo.ok = false; cancelHold(); }
+  skyMove(e);
 });
 dom.addEventListener('pointerup', (e) => {
-  pts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold();
+  pts.delete(e.pointerId); skyPts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold();
   if (tapInfo && tapInfo.held) swallowClick = performance.now() + 500;   // the lift after a hold must not close the card it opened
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) onTap(e.clientX, e.clientY);
   if (!pts.size) tapInfo = null;
 });
-dom.addEventListener('wheel', () => requestAnimationFrame(() => camUser(true)), { passive: true });
+dom.addEventListener('wheel', (e) => { if (skyOn()) sky.zoomBy(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0022), ...skyMid(e.clientX, e.clientY), skyWpp); else requestAnimationFrame(() => camUser(true)); }, { passive: true });
 dom.addEventListener('contextmenu', (e) => e.preventDefault());
-dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold(); if (tapInfo) tapInfo.ok = false; });
+dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); skyPts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold(); if (tapInfo) tapInfo.ok = false; });
 
 /* ------------------------------ gamepad / Xbox controller (v2.35) ------------------------------ */
 // src/gamepad.js reads the pad; this section maps it onto the fight. Battle: a glowing tile cursor (left stick /
@@ -2865,7 +2914,8 @@ function gpSetCur(x, z, quiet) {
   gpCur.x = x; gpCur.z = z; if (!quiet) sfx.tick();
   // hovering a piece with nothing selected shows its strip (enemies: their orange reach)
   if (playerCanAct() && !sel && !aim && !ultMode) { const o = unitAt(state, x, z); const id = o && !isProp(o) ? o.id : null; if (id !== insp) { insp = id; lockId = null; refreshUI(); } }
-  if (closeOn()) camLook([{ x, z }], { zoom: false });
+  if (skyOn()) { const p = world(x, z), v = sky.want, w = skyWpp(v.d), f = camFree(), rx = Math.max(0, f.w / 2 * w - TS), rz = Math.max(0, f.h / 2 * w - TS), dx = p.x - v.x, dz = p.z - v.z; sky.slide(Math.sign(dx) * Math.max(0, Math.abs(dx) - rx), Math.sign(dz) * Math.max(0, Math.abs(dz) - rz)); }
+  else if (closeOn()) camLook([{ x, z }], { zoom: false });
   else if (camEff() === 'tac') { const s = gpScr(x, z); if (s.x < innerWidth * 0.14 || s.x > innerWidth * 0.86 || s.y < innerHeight * 0.16 || s.y > innerHeight * 0.8) { const p = world(x, z); focusGoal.set(p.x * 0.6, 0, p.z * 0.6); } }
 }
 // While aiming an ability or a ULT the cursor only visits valid (gold) tiles.
@@ -2910,6 +2960,7 @@ function gpBattle(f, dt) {
   const rx = f.rs.x, ry = f.rs.y;
   if (rx || ry) {
     if (camLast === 'pov') { lookYaw -= rx * dt * 2.4; lookPitch = THREE.MathUtils.clamp(lookPitch - ry * dt * 1.5, -1.05, 0.8); looking = gpCur.looking = true; }
+    else if (skyOn()) sky.zoomBy(Math.exp(-ry * dt * 1.8));   // sky view: push up = closer, the cursor brings the view along
     else if (controls.enabled) {
       const off = tmpV.copy(camera.position).sub(controls.target), sph = new THREE.Spherical().setFromVector3(off);
       sph.theta -= rx * dt * 2.1; sph.phi = THREE.MathUtils.clamp(sph.phi + ry * dt * 1.3, 0.2, 1.45);
@@ -3004,7 +3055,7 @@ function gpFrame(raw) {
 // Pad-mode hint line: the buttons that matter right now (replaces the touch wording).
 function gpHint(h) {
   if (!started || state.winner || state.turn !== 'player' || busy) return h;
-  if (ultMode) return 'Ⓐ pick · Ⓐ again or Ⓨ to use · Ⓑ cancel';
+  if (ultMode) return 'Ⓐ pick · Ⓐ again or Ⓨ to use · right stick zoom · Ⓑ cancel';
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
   if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
@@ -4176,7 +4227,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
-  get cam() { return { zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
+  get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); },
   screenOf(x, z, yOff = 0.3) {
