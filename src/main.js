@@ -19,6 +19,7 @@ import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, set
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
+import { createGlassesShot } from './glassesShot.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
@@ -75,7 +76,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.99.0';
+const VERSION = '2.100.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -537,7 +538,10 @@ function disposeTree(root) {
     for (const m of ms) if (!m.userData.shared) m.dispose();
   });
 }
-function buildWorld() { if (fx.brush) fx.brush.clear(); if (aura) aura.clear();
+function buildWorld() {
+  if (started && settings.juice && state.cmd) for (const t of ['player', 'enemy']) if (state.cmd[t] === 'therma') { const w = wornSkin(leaderOf(t).rival ? leaderOf(t).rival.id : 'therma', t); setTimeout(() => glassesShot.prefetch(w), 2500); }
+  // ^ v2.100 Therma's close-up, ready before the first ULT
+  if (fx.brush) fx.brush.clear(); if (aura) aura.clear();
   seeThru.clear(boardHolder); if (chat) chat.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
@@ -1299,10 +1303,10 @@ function leaderPortrait(L, team) {
 }
 // commander ULT cast pose on a sprite: a drawn 'ult' sequence plays through (held on its last frame), else the
 // ult / attack pose is held (v2.50.3)
-function castUlt(sv, extra = 0) {
+function castUlt(sv, extra = 0, from = 0) {   // from = the drawing a sequence starts on
   const castPose = sv && sv.ink && sv.ink.has && (sv.ink.has('ult') ? 'ult' : sv.ink.has('attack') ? 'attack' : null);
   if (!castPose) return;
-  const seqMs = castPose === 'ult' && sv.ink.seq && sv.ink.seq('ult') ? sv.ink.play('ult') : (sv.ink.setFrame(castPose), 0);
+  const seqMs = castPose === 'ult' && sv.ink.seq && sv.ink.seq('ult') ? sv.ink.play('ult', from) : (sv.ink.setFrame(castPose), 0);
   const hold = Math.max(1850, seqMs + 350) + extra;
   sv.castUntil = performance.now() + hold; setTimeout(() => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); }, hold + 50);
 }
@@ -1315,13 +1319,16 @@ async function playUlt(ev) {
   // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
   // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
   const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv;
-  castUlt(cv, auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
-  const cut = settings.juice && ui2 && !fx.reduced;
+  const cut = settings.juice && ui2 && !fx.reduced, close = cut && ev.id === 'glassesOff' && (!L.rival || L.rival.id === 'mayor');
+  if (!close) castUlt(cv, auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
   await powerUp(cv); if (!cut) scareCrows();
   if (cut) {   // v2.33: anime cut-in first, then the board effect
     sfx.ultDrop();
     const pic = leaderPortrait(L, ev.team);
-    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName }); scareCrows();
+    // v2.100 Therma: the close-up of her taking her glasses off; the piece on the board carries on from there (glasses in hand)
+    const shown = close && await glassesShot.play({ color: '#' + (ev.effect === 'hype' ? 'ff6aa8' : '8fb4ff'), name: L.name, ult: ultName, skin: wornSkin(L.rival ? L.rival.id : 'therma', ev.team) });
+    if (close) castUlt(cv, 0, 2);
+    if (!shown) await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName }); scareCrows();
   }
   powerRelease(cv); fx.splashCast(sp, col);
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
@@ -1461,7 +1468,7 @@ chat = initChatter({
   reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
   enabled: () => settings.chatter !== false,
   onLine: (id, text) => { const t = text[0] === '*' ? '<i>' + text.slice(1).trim() + '</i>' : '“' + text + '”'; logNote('<b>' + nm(U(id)) + '</b>: ' + t, sideOf(U(id)), 'say'); },
-  blocked: () => !started || menuOpen || !!state.winner || !!cine || !!aim || !!ultMode || !!target || document.body.classList.contains('tmOn') || $('cutIn').classList.contains('show') || (uf && uf.info.active),
+  blocked: () => !started || menuOpen || !!state.winner || !!cine || !!aim || !!ultMode || !!target || document.body.classList.contains('tmOn') || $('cutIn').classList.contains('show') || (uf && uf.info.active) || glassesShot.info.active,
   speaker(id) {
     const u = U(id), v = u && views.get(id); if (!v || !u.alive || !v.root.visible) return null;
     sayV.copy(v.root.position); sayV.y += v.hp.sprite.position.y + 0.15; sayV.project(camera);
@@ -3862,7 +3869,7 @@ function syncRageFx(v, T) {
   v.rageFx.scale.set(1.36 * k, 0.34 * k, 1); v.rageFx.position.y = v.hp.sprite.position.y + 0.27;
   if (v.zerkFx.visible) { v.zerkFx.material.opacity = zerk ? 0.34 + 0.16 * Math.sin(T * 9 + v.phase) : 0.12 + 0.1 * Math.abs(Math.sin(T * 5)); }
 }
-const snapScene = createSnapScene();
+const snapScene = createSnapScene(), glassesShot = createGlassesShot();
 async function playRage(ev, tk = runToken) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   const mine = ev.team === 'player', side = mine ? 'p' : 'e', seen = !hiddenNow(state, u) || mine, turns = (n) => n + ' turn' + (n > 1 ? 's' : '');
@@ -4185,7 +4192,7 @@ window.__capsule = {
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
   polish: () => ({ pend: pendMove, dots: pathGroup.userData.n || 0, ko: koMark.visible, koTarget, freezeUntil, glLost, flashing: [...views.values()].filter((v) => v.flashing).length, audio: audioState() }),
-  renderer: () => renderer, fx, ink: () => fx.brush, aura: () => aura, useUlt: (t) => playerUlt(t), powerUp: (id) => powerUp(views.get(id)), powerRelease: (id, o) => powerRelease(views.get(id), o),
+  renderer: () => renderer, fx, ink: () => fx.brush, aura: () => aura, glasses: glassesShot, useUlt: (t) => playerUlt(t), powerUp: (id) => powerUp(views.get(id)), powerRelease: (id, o) => powerRelease(views.get(id), o),
   // v2.35 gamepad hook
   gp: () => ({ on: gp.on, connected: gp.connected, focus: gp.focus ? (gp.focus.id || gp.focus.textContent.trim().slice(0, 24)) : null, cur: { x: gpCur.x, z: gpCur.z, vis: !!(gpCur.mesh && gpCur.mesh.visible) }, pend: pendMove, aim, ultMode, danger: !!settings.danger })
 };

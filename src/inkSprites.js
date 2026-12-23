@@ -485,7 +485,7 @@ export function buildBillboard(type, team, cmd = null, rival = null, skin = null
   };
   // v2.52 play-once sequences ("once": true, e.g. Kira's ULT): starts at frame 0, holds the last frame; returns ms
   bb.seq = (k) => { const l = e.loops && e.loops[bb.form + k]; return l && l.once ? l : null; };
-  bb.play = (k) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = null; bb.li = 0; bb.state = k; apply(); return 1000 * lp.tex.length / lp.fps; };
+  bb.play = (k, from = 0) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = from ? performance.now() / 1000 - from / lp.fps : null; bb.li = from; bb.state = k; apply(); return 1000 * (lp.tex.length - from) / lp.fps; };
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
   e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });
