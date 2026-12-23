@@ -22,7 +22,8 @@ ok(await until(() => !!document.querySelector('#xArrive img')), 'Therma City: th
 ok(!(await ev(() => window.__capsule.explore().scene)), 'the scene waits for it'); await page.touchscreen.tap(w / 2, h / 2);
 ok(await until(() => !document.getElementById('xArrive')), 'a tap skips it'); ok(await until(() => !!window.__capsule.explore().scene), 'then the scene starts');
 for (let i = 0; i < 6 && await ev(() => window.__capsule.explore().scene); i++) { await ev(() => window.__capsule.explore().skipScene()); await wait(400); }
-await shot('city'); console.log('city', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
+await shot('city'); { const n = await ev(() => window.__capsule.explore().life.map((l) => l.kind)); ok(['crow', 'cat', 'lantern', 'flag'].every((k) => n.includes(k)), 'crows, cats, lanterns and banners in Therma City'); }
+ok(await until(() => { const c = window.__capsule.explore().life.filter((l) => l.kind === 'cat'); window.__cats = window.__cats || c.map((l) => l.x); return c.some((l, i) => Math.abs(l.x - window.__cats[i]) > 0.5); }), 'a cat goes for a walk'); console.log('city', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
 await ev(() => { const e = window.__capsule.explore(), q = e.zone.encounters.find((x) => !x.boss && !x.requires); e.stop(); e.me.x = q.x + 1; e.me.z = q.z; }); await wait(700); await ev(() => { if (!window.__capsule.started) document.getElementById('xAct').click(); });
 if (ok(await until(() => window.__capsule.started, null, 8000), 'a fight starts'), await ev(() => window.__capsule.started)) { await ev(() => window.__capsule.quit()); await until(() => window.__capsule.explore().active); await wait(700); ok(!(await ev(() => window.__capsule.explore().arrival.on)), 'back from a fight: no card again'); }
 await open('khemet'); await ev(() => document.getElementById('btnExplore').click()); await wait(1200); ok(!(await ev(() => window.__capsule.explore().arrival.on)), 'Khemet has no card'); await shot('khemet');
@@ -31,6 +32,8 @@ for (const art of ['ink', 'classic']) {
   for (const m of art === 'ink' ? ['classic', 'khemet', 'ashford', 'azurea', 'south'] : ['khemet']) {
     await ev((m) => window.__capsule.practice().act('map', m), m); await wait(900);
     const s = await ev(() => window.__capsule.scenery()); ok(art === 'ink' ? s.on >= 2 : s.on === 0, `${art} ${m}: ${s.on} scenery layers, ${s.back} painting; ${JSON.stringify(await ev(() => window.__capsule.renderInfo().calls))} draw calls`);
+    const L = await ev(() => window.__capsule.life().map((l) => l.kind)); ok(art === 'ink' ? L.filter((k) => k === 'crow').length >= 4 : !L.length, `${art} ${m}: ${L.length} living things`);
+    if (art === 'ink' && m === 'khemet') { await ev(() => window.__capsule.scareCrows()); ok(await until(() => window.__capsule.life().some((l) => l.flee > 0)), 'crows take off'); await wait(500); await shot('crows'); ok(await until(() => window.__capsule.life().every((l) => l.kind !== 'crow' || (!l.flee || l.flee <= 0) && !l.hide), null, 120000), 'and come back'); }
   }
 }
 const bad = logs.filter((l) => /error|404/i.test(l) && !/GL Driver/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | '));

@@ -7,6 +7,7 @@ import { createModel, wornSkin, softTexture } from './models.js';
 import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
 import { zoneScenery } from './inkScenery.js';
+import { zoneLife } from './inkLife.js';
 import { createArrival } from './arrivalCard.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
@@ -862,7 +863,7 @@ export function initExplore(deps) {
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
-    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); }   // v2.94 painted sumi-e scenery
+    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);
@@ -1729,6 +1730,7 @@ export function initExplore(deps) {
       return { gold, first, recruit };
     },
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
+    get life() { const l = built && built.scene.getObjectByName('inkLife'); return l ? l.userData.life : []; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },

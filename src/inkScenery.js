@@ -32,12 +32,12 @@ export const ARENA_INK = {
     ['desert', 'palms', 6, { h: [4, 5.4], d: [5.5, 13], sway: 0.05 }], ['desert', 'palm', 6, { h: [3.6, 5], d: [5, 12], sway: 0.05 }], ['desert', 'arch', 3, { h: [3.6, 4.6], d: [6.5, 11] }], ['desert', 'jackal', 3, { h: [2, 2.6], d: [5, 8] }],
     ['desert', 'column', 7, { h: [2.2, 3.4], d: [4.8, 11] }], ['desert', 'tent', 2, { h: [2.4, 2.8], d: [5, 9] }], ['desert', 'tentBlue', 2, { h: [2.4, 2.8], d: [5, 9] }], ['desert', 'jars', 6, { h: [0.9, 1.3], d: [2, 7] }],
     ['desert', 'rock', 12, { h: [0.7, 1.7], d: [1.8, 12] }], ['desert', 'scrub', 22, { h: [0.5, 0.95], d: [1.4, 11], sway: 0.1 }],
-    ['desert', 'dune', 30, { flat: true, h: [1.6, 3.2], d: [1, 15], a: 0.7 }], ['desert', 'stain', 10, { flat: true, h: [4, 7], d: [1, 13], a: 0.3 }], ['desert', 'cracks', 8, { flat: true, h: [2, 3.4], d: [1, 9], a: 0.5 }], ['wild', 'crows', 2, { h: [1.3, 1.7], d: [7, 13], y: 5 }]
+    ['desert', 'dune', 30, { flat: true, h: [1.6, 3.2], d: [1, 15], a: 0.7 }], ['desert', 'stain', 10, { flat: true, h: [4, 7], d: [1, 13], a: 0.3 }], ['desert', 'cracks', 8, { flat: true, h: [2, 3.4], d: [1, 9], a: 0.5 }]
   ] },
   ashford: { ground: -0.5, tint: 0xf2f4fa, floor: 0xa9b4c2, rows: [
     ['town', 'bareSnow', 10, { h: [2.8, 4], d: [2.6, 8], sway: 0.03 }], ['town', 'firSnow', 14, { h: [2.6, 4], d: [2.4, 8], sway: 0.03 }], ['town', 'shackSnow', 7, { h: [2.2, 2.8], d: [3, 5.4] }],
     ['town', 'cratesSnow', 6, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'bank', 14, { h: [0.6, 1.1], d: [1.6, 6] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['town', 'laundry', 3, { h: [1.7, 2], d: [3, 5] }], ['town', 'cart', 2, { h: [1.3, 1.6], d: [2, 4] }],
-    ['town', 'terraceSnow', 9, { h: [5, 6], d: [8.6, 9.6], ring: true }], ['wild', 'peaksSnow', 8, { h: [11, 14], d: [22, 26], ring: true, back: true }], ['town', 'smoke', 7, { h: [4, 6], d: [8, 14], y: 5, sway: 0.12 }], ['wild', 'crows', 3, { h: [1.2, 1.6], d: [4, 9], y: 4 }],
+    ['town', 'terraceSnow', 9, { h: [5, 6], d: [8.6, 9.6], ring: true }], ['wild', 'peaksSnow', 8, { h: [11, 14], d: [22, 26], ring: true, back: true }], ['town', 'smoke', 7, { h: [4, 6], d: [8, 14], y: 5, sway: 0.12 }],
     ['wild', 'stain', 9, { flat: true, h: [3, 5], d: [1, 6], a: 0.24, tint: 0x5a6a86 }], ['wild', 'sweep', 14, { flat: true, h: [1.2, 2.2], d: [1, 6], a: 0.4, tint: 0x8496b0 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.45 }]
   ] },
   azurea: { ground: -2.4, tint: 0xf0ecff, sea: 0x8d89cc, mist: 0x8d89cc, backdrop: 'therma', rows: [
@@ -47,7 +47,7 @@ export const ARENA_INK = {
   ] },
   south: { ground: -0.5, tint: 0xc8bcae, mist: 0x3a342d, thin: 0.6, backdrop: 'south', rows: [
     ['town', 'shack', 4, { h: [2.2, 2.8], d: [3.4, 5.6] }], ['town', 'crates', 7, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'cart', 4, { h: [1.3, 1.7], d: [2, 5] }],
-    ['town', 'laundry', 4, { h: [1.7, 2.1], d: [2.8, 5] }], ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }], ['wild', 'crows', 3, { h: [1.2, 1.6], d: [4, 9], y: 4 }],
+    ['town', 'laundry', 4, { h: [1.7, 2.1], d: [2.8, 5] }], ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }],
     ['town', 'puddle', 9, { flat: true, h: [1.4, 2.4], d: [1, 6], a: 0.8 }], ['wild', 'sweep', 12, { flat: true, h: [1.2, 2.2], d: [1, 7], a: 0.5 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.5 }]
   ] },
   aethel: { ground: -0.5, tint: 0xf6f0e4, thin: 0.6, rows: [
@@ -55,11 +55,11 @@ export const ARENA_INK = {
     ['wild', 'ripple', 34, { flat: true, h: [1.4, 2.6], d: [1, 14], a: 0.62 }]
   ] },
   aethelRed: { ground: -0.5, tint: 0xd89a92, thin: 0.6, rows: [
-    ['wild', 'boat', 4, { h: [2.2, 3], d: [4, 11], sway: 0.05 }], ['wild', 'rockDark', 10, { h: [0.7, 1.5], d: [2, 10] }], ['wild', 'bare', 6, { h: [2.6, 3.6], d: [3.6, 9], sway: 0.03 }], ['town', 'smoke', 8, { h: [3.6, 6], d: [4, 13], sway: 0.14 }], ['wild', 'crows', 5, { h: [1.3, 1.8], d: [3.5, 10], y: 4 }],
+    ['wild', 'boat', 4, { h: [2.2, 3], d: [4, 11], sway: 0.05 }], ['wild', 'rockDark', 10, { h: [0.7, 1.5], d: [2, 10] }], ['wild', 'bare', 6, { h: [2.6, 3.6], d: [3.6, 9], sway: 0.03 }], ['town', 'smoke', 8, { h: [3.6, 6], d: [4, 13], sway: 0.14 }],
     ['wild', 'ripple', 22, { flat: true, h: [1.4, 2.4], d: [1, 12], a: 0.4 }], ['wild', 'splash', 9, { flat: true, h: [1.4, 2.6], d: [1, 8], a: 0.6 }]
   ] },
   aethelRuins: { ground: -0.5, tint: 0xb4bcc0, mist: 0x2c4048, thin: 0.5, backdrop: 'aethelRuins', rows: [
-    ['wild', 'rockDark', 14, { h: [0.7, 1.6], d: [1.6, 9] }], ['wild', 'bare', 5, { h: [2.4, 3.4], d: [3, 7], sway: 0.03 }], ['wild', 'reeds', 10, { h: [0.9, 1.4], d: [1.4, 7], sway: 0.12 }], ['town', 'smoke', 5, { h: [3.6, 6], d: [5, 12], sway: 0.14 }], ['wild', 'crows', 5, { h: [1.3, 1.8], d: [3.5, 10], y: 4 }],
+    ['wild', 'rockDark', 14, { h: [0.7, 1.6], d: [1.6, 9] }], ['wild', 'bare', 5, { h: [2.4, 3.4], d: [3, 7], sway: 0.03 }], ['wild', 'reeds', 10, { h: [0.9, 1.4], d: [1.4, 7], sway: 0.12 }], ['town', 'smoke', 5, { h: [3.6, 6], d: [5, 12], sway: 0.14 }],
     ['wild', 'ripple', 34, { flat: true, h: [1.4, 2.6], d: [1, 13], a: 0.5 }]
   ] }
 };
@@ -106,9 +106,12 @@ function sheet(src) {
   }
   return texCache.get(src);
 }
-const withSheet = (src, f) => { const e = sheet(src); e.tex ? f(e.tex) : e.wait.push(f); };
+export const withSheet = (src, f) => { const e = sheet(src); e.tex ? f(e.tex) : e.wait.push(f); };
 
-const VERT = `
+export const VERT = `
+#ifndef SOFT
+  #define SOFT 0.12
+#endif
 attribute vec3 iPos; attribute vec4 iUv; attribute vec4 iSize; attribute vec4 iLook; attribute float iGuard;
 uniform float uTime; uniform vec4 uRect; varying vec2 vUv; varying vec4 vLook; varying float vFog;
 void main() {
@@ -124,7 +127,7 @@ void main() {
     wp = iPos + right * (position.x * iSize.x + bend) + up * (position.y * iSize.y);
     // Would this card stand in front of the board? Walk along the ground it covers, away from the camera.
     float top = iPos.y + iSize.y * 1.02 - uRect.z, len = top * length(toCam.xz) / max(toCam.y - iSize.y, 0.35), near = 1.0; vec2 dir = -normalize(toCam.xz + 1e-4);
-    for (int k = 0; k <= 8; k++) { vec2 q = abs(iPos.xz + dir * min(len, 60.0) * float(k) / 8.0) - uRect.xy; near = min(near, smoothstep(0.0, 0.12, max(q.x, q.y) - iSize.w)); }
+    for (int k = 0; k <= 8; k++) { vec2 q = abs(iPos.xz + dir * min(len, 60.0) * float(k) / 8.0) - uRect.xy; near = min(near, smoothstep(0.0, SOFT, max(q.x, q.y) - iSize.w)); }
     if (uRect.w > 0.5) near = step(0.5, near);   // a fixed camera: there or not, nothing half see-through
     if (iGuard > 1.5) near *= smoothstep(-0.35, -0.6, dot(normalize(iPos.xz + 1e-4), normalize(vec2(viewMatrix[0][2], viewMatrix[2][2]) + 1e-4)));   // far scenery: only on the side you look at
     near = mix(1.0, near, min(iGuard, 1.0)); vLook.a *= near;
@@ -132,30 +135,31 @@ void main() {
   #endif
   vec4 mv = viewMatrix * vec4(wp, 1.0); vFog = -mv.z; gl_Position = projectionMatrix * mv;
 }`;
-const FRAG = `
-uniform sampler2D uMap; varying vec2 vUv; varying vec4 vLook; varying float vFog;
-#ifdef USE_FOG
+export const FOG_GLSL = { decl: `#ifdef USE_FOG
   uniform vec3 fogColor;
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
     uniform float fogNear; uniform float fogFar;
   #endif
-#endif
-void main() {
-  vec4 t = texture2D(uMap, vUv); float a = t.a * vLook.a; if (a < 0.012) discard; vec3 col = t.rgb * vLook.rgb;
-  #ifdef USE_FOG
+#endif`, mix: `#ifdef USE_FOG
     #ifdef FOG_EXP2
       float f = 1.0 - exp(-fogDensity * fogDensity * vFog * vFog);
     #else
       float f = smoothstep(fogNear, fogFar, vFog);
     #endif
     col = mix(col, fogColor, f * 0.35);
-  #endif
+  #endif` };
+const FRAG = `
+uniform sampler2D uMap; varying vec2 vUv; varying vec4 vLook; varying float vFog;
+${FOG_GLSL.decl}
+void main() {
+  vec4 t = texture2D(uMap, vUv); float a = t.a * vLook.a; if (a < 0.012) discard; vec3 col = t.rgb * vLook.rgb;
+${FOG_GLSL.mix}
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
-const fogUniforms = () => ({ fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.01 }, fogNear: { value: 1 }, fogFar: { value: 100 } });
+export const fogUniforms = () => ({ fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.01 }, fogNear: { value: 1 }, fogFar: { value: 100 } });
 
 // All standing (or all flat) pieces of one sheet as one instanced mesh; sorted back to front when the camera has turned.
 function cards(set, list, flat, rect) {
@@ -206,7 +210,7 @@ function backdrop(id, pts, height, lean, { tint = 0xffffff, y = -0.6, close = fa
 }
 
 /* ------------------------------ placing ------------------------------ */
-const seeded = (n) => { let a = (n * 2654435761) >>> 0 || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
+export const seeded = (n) => { let a = (n * 2654435761) >>> 0 || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 // Pure (tested): turns the rows into pieces around a rectangle of half size hx, hz (centre 0,0).
 export function layout(D, hx, hz, seed = 7, { ox = 0, oz = 0 } = {}) {
   const rnd = seeded(seed), out = [], rr = (a, b) => a + rnd() * (b - a), avoid = D.avoid || [];

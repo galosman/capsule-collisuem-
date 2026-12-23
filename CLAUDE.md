@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.94.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.95.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -220,6 +220,11 @@ Current version: **2.94.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - With scenery on, main.js `dressArena` removes the old plain far-off boxes (tag them `userData.plain`); `userData.farSide` = Azurea's signs hide when they stand between you and the board.
   - `src/arrivalCard.js`: `CARDS` {zone id: picture} = full-screen card when you arrive in a city (2.6 s, any tap / key / pad button skips, not after a fight). `picture(src, text)` = one wide story picture: MISSIONS.kael `after` shows the burning harbor right after the closing video (the blast is IN that video), before YOU ARE HERE.
   - Tests `tests/inkScenery.test.mjs`, `tools/e2e-scenery.mjs W H tag` (URL env without a query for live); screenshot tour `HUBS=.. MAPS=.. node tools/shots-places.mjs W H tag outDir` (story maps: `story:quay`). Other e2e tests have the cards off (`watch(.., {cards: true})` turns them on).
+- Living things (v2.95, Justin's sheet: crow, calico cat, paper lantern, banner, 4 drawn frames each; ink style only): `src/inkLife.js`, one draw call per place.
+  - `ARENA_LIFE` (battle maps by theme) / `ZONE_LIFE` (cities by zone id) = how many crows, cats, banners (+ `flag` colours: stripe, cloth) and lanterns. Banner colours must never look like a real flag; the shader recolours the blue stripes and the cloth.
+  - Crows circle outside the board and `scareCrows()` (main.js, right after the ULT cut-in of playUlt / playMonsterUlt) sends them off; they return a few seconds later. Justin may draw a SITTING crow: then they should sit around the map and fly off on an ULT.
+  - Cats stroll beside the board; in the cities they walk the streets (findPath) and run from the player. Lanterns hang on house walls ('#' above a street) in Therma City + the Black Market.
+  - Art: `python3 -I tools/ink-art/life.py SHEET` (needs scipy) cuts the sheet (original in /mnt/project-files/ink-wash/life/) into `assets/ink/life.webp`. Hooks `__capsule.life()`, `explore().life`. Tests `tests/inkLife.test.mjs`, `tools/e2e-scenery.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

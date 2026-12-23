@@ -25,6 +25,7 @@ import { art } from './artStyle.js';
 import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, loadLazyArt, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { arenaScenery, ARENA_INK } from './inkScenery.js';
+import { arenaLife } from './inkLife.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
@@ -72,7 +73,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.94.0';
+const VERSION = '2.95.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -230,8 +231,10 @@ function dressArena(theme, size) {
   for (const o of arena.group.children.filter((o) => o.userData.plain)) { arena.group.remove(o); disposeTree(o); }
   const floor = arena.group.children.find((o) => o.isMesh && o.geometry.type === 'CircleGeometry'), D = ARENA_INK[theme];
   if (floor) { floor.renderOrder = -4; if (D.floor !== undefined) floor.material.color.setHex(D.floor); }   // ground first, then the painting, then everything else
-  arena.group.add(s);
+  arena.group.add(s); const l = arenaLife(theme, size * TS / 2); if (l) arena.group.add(l);
 }
+// v2.95 (Justin): the crows around the board take off when somebody uses an ULT.
+const scareCrows = () => { const l = arena.group.getObjectByName('inkLife'); if (l && l.userData.scatter) l.userData.scatter(camera); };
 function applyArena(theme, size) {
   const k = theme + '|' + size;
   const look = lookOf(theme);
@@ -1211,7 +1214,7 @@ async function playMonsterUlt(ev) {
   if (v) v.body.scale.set(1, 1, 1);
   if (settings.juice && ui2 && !fx.reduced) {   // v2.33: same cut-in as commander ULTs, with the monster's portrait
     sfx.ultDrop();
-    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: (!foeLook(u.type, u.team) && portraitOf(u.type)) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' });
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: (!foeLook(u.type, u.team) && portraitOf(u.type)) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' }); scareCrows();
   } else {
     banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + ' · MONSTER ULT · ' + m.turns + ' TURNS');
     await sleep(600);
@@ -1306,11 +1309,11 @@ async function playUlt(ev) {
   // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
   const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv;
   castUlt(cv);
-  const cut = settings.juice && ui2 && !fx.reduced;
+  const cut = settings.juice && ui2 && !fx.reduced; if (!cut) scareCrows();
   if (cut) {   // v2.33: anime cut-in first, then the board effect
     sfx.ultDrop();
     const pic = leaderPortrait(L, ev.team);
-    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName });
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName }); scareCrows();
   }
   fx.splashCast(sp, col);
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
@@ -4104,7 +4107,7 @@ window.__capsule = {
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  seeThru: () => seeThru.stats(), scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
