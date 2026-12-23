@@ -34,7 +34,7 @@ import { initPolish } from './polish.js';
 import { initChatter } from './chatter.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
-import { initWideLayout, isWide, safePx } from './wideLayout.js';
+import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
@@ -62,7 +62,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.81.0';
+const VERSION = '2.82.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1008,7 +1008,7 @@ function refreshUI() {
   const tip = coachTip();
   $('hint').classList.toggle('coach', !!tip);
   if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
-  paintGoalChip(); if (prUI) prUI.sync();
+  paintGoalChip(); paintWinBtn(); if (prUI) prUI.sync();
   layout();
 }
 
@@ -3944,6 +3944,30 @@ if (DEV) {
   const tagP = document.querySelector('#menu .tag'), at = tagP || v;
   b.style.margin = '4px auto 10px'; b.style.padding = '10px 14px'; b.style.fontSize = '12px';
   paint(); if (at && at.parentNode) at.parentNode.insertBefore(b, at.nextSibling);
+}
+// Dev mode (v2.82, Justin: "an instant win button to skim through story runs"): a WIN pill top right in story fights
+// (wild packs, bosses, prologues). One tap ends the fight as a normal win, so rewards, scenes and gates follow as usual.
+const storyFight = () => started && !state.winner && ((match.mode === 'mission' && !!mission) || (match.mode === 'wild' && !!wildEnc));
+function instantWin() {
+  if (!DEV || !storyFight()) return;
+  runToken++;   // whatever is still playing (an enemy turn, an attack) stops here
+  if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  aim = aimPick = ultMode = pendMove = null; undoStack = []; if (cu) cu.close();
+  state.winner = 'player'; state.winReason = state.goal ? 'goal' : 'wipeout';
+  logLine('DEV: instant win.', 'p');
+  finishGame();
+}
+function paintWinBtn() { const b = $('btnDevWin'); if (b) b.classList.toggle('hidden', !storyFight() || menuOpen); }
+if (DEV) {
+  const css = document.createElement('style');
+  css.textContent = `#btnDevWin{position:fixed;right:calc(10px + var(--sar,0px));top:calc(64px + var(--sat,0px));z-index:7;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #5df0a0;background:#0f3a24f0;color:#dfffe9;font:900 12px system-ui,-apple-system,sans-serif;letter-spacing:.08em;box-shadow:0 4px 14px #0008;touch-action:manipulation}
+#btnDevWin.hidden,body.tmOn #btnDevWin,body.ufOn #btnDevWin,body.exploring #btnDevWin,body.titleOn #btnDevWin{display:none}
+body:has(#setPanel:not(.hidden)) #btnDevWin{visibility:hidden}
+@media (orientation:landscape) and (max-height:540px){#btnDevWin{top:calc(52px + var(--sat,0px))}}
+@media ${WIDE_MQ}{#btnDevWin{right:var(--sR);top:calc(var(--sT) + 62px)}}`;
+  document.head.appendChild(css);
+  const b = document.createElement('button'); b.id = 'btnDevWin'; b.className = 'hidden'; b.textContent = '⏩ WIN'; b.setAttribute('aria-label', 'Dev: win this fight now');
+  b.addEventListener('click', instantWin); document.body.appendChild(b);
 }
 // Dev mode (v2.32.1, Justin: "a dev version where the ult is always available"): DEV ULT: ALWAYS READY keeps your
 // ULT meter full (commander or monster ULTs; used monster ULTs come back) so ULTs can be practised. Dev saves only.
