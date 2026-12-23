@@ -88,7 +88,7 @@ test('testers only; the yard is walkable; everybody has a voice', () => {
 test('Orphan Man is hurt, not dead, and the party knows nothing about the call', () => { assert.doesNotMatch(JSON.stringify(LEVEL5_SCENES), /serpent|seaperia|corporation|dead|died|dies|kill/i); });
 test('the phone call opens the chapter in Justin\'s words', () => {
   assert.equal(LEVEL5_MISSION.steps[0].k, 'call'); const said = CALL.map((l) => l.text).join(' ');
-  for (const w of ['I got a new mission for you', 'Seaperia', 'Get to it.', 'Orin\'s watch', '4-eyes Therma', 'Detain them. We need them alive.', 'Only 3 people', '3 day vacation', 'What would these boys do without me?']) assert.ok(said.includes(w), w);
+  for (const w of ['I got a new mission for you', 'Seaperiar', 'Get to it.', 'Orin\'s watch', '4-eyes Therma', 'Detain them. We need them alive.', 'Only 3 people', '3 day vacation', 'What would these boys do without me?']) assert.ok(said.includes(w), w);
   const cut = CALL.findIndex((l) => l.cut); assert.ok(cut > 0); assert.equal(CALL.filter((l) => l.cut).length, 1);
   CALL.forEach((l, i) => { assert.ok(l.view === 'vp' || l.view === 'kael'); assert.ok(l.cut || CALLERS[l.who]); assert.equal(!!l.alone, i > cut, 'he only talks to himself once the line is dead'); });
 });
