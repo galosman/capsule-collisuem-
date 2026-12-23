@@ -10,6 +10,7 @@ import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
+import { RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -448,8 +449,14 @@ export const terrainAt = (s, x, z) => s.board[z][x];
 // Effective stats of a unit: base config plus any card modifiers (u.mod). Cached per type+mod.
 const cfgCache = new Map(), wingCache = new WeakMap();
 // Rewrite the Quota can give anyone wings for a while (u.wings): same stats, flying movement.
+const zerkCache = new WeakMap();
 export function cfgOf(u) {
-  const c = leadCfg(u);
+  let c = leadCfg(u);
+  if (u.zerk && c.zerkAbility) {   // v2.71 London Beak without the hat: his other ability
+    let zc = zerkCache.get(c);
+    if (!zc) { zc = { ...c, ability: c.zerkAbility }; zerkCache.set(c, zc); }
+    c = zc;
+  }
   if (!u.wings || c.flying || c.isSymbol) return c;
   let w = wingCache.get(c);
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
@@ -574,8 +581,8 @@ export const teamFogged = (s, u) => !!(s.fog && s.fog[u.team]);
 // v2.49 Stealth (Justin's idea for assassins/scouts): after STEALTH.turns own turns in a row without attacking or
 // being hit, the unit slips into stealth at the start of its turn: it heals STEALTH.heal HP every own turn start and
 // can't be seen or targeted while no enemy stands within STEALTH.reveal tiles. Being hit or attacking ends it.
-export const STEALTH = { units: ['shadowFiend', 'wraith', 'talia', 'compassScout'], turns: 2, heal: 6, reveal: 2 };
-export const stealthy = (u) => !!u && STEALTH.units.includes(u.type) && !u.cmd && !u.adv;
+export const STEALTH = { units: ['shadowFiend', 'wraith', 'talia', 'compassScout', 'londonBeak'], turns: 2, heal: 6, reveal: 2 };
+export const stealthy = (u) => !!u && STEALTH.units.includes(u.type) && !u.cmd && !u.adv && !u.zerk;
 export const inStealth = (u) => !!(u && u.alive && u.stealth);
 export const hiddenNow = (s, u) => inStealth(u) && !s.units.some((e) => e.alive && e.team !== u.team && !isProp(e) && chebyshev(e, u) <= STEALTH.reveal);
 const STEALTH_TEXT = ` Stealth: ${STEALTH.turns} turns without attacking or being hit = hidden (unseen unless an enemy is within ${STEALTH.reveal} tiles) and +${STEALTH.heal} HP every turn until hit. Attacking ends it.`;
@@ -597,15 +604,72 @@ function charge(s, byTeam, d, damage) {
 const noKo = (s) => !!(s.practice && s.practice.noKo);
 export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
 export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min((s.field && s.field[team] && FIELD[s.field[team].cmd].waveMax) || CMD.waveMax, Math.round(penalty(s, team))));
+// v2.71 London Beak's rage (numbers + the whole idea in rage.js). u.fury = { n: pips, left: turns until he snaps (only
+// when full), saw: somebody was knocked out since his last turn }, u.zerk = berserk turns left.
+export const hasRage = (u) => !!u && !!CONFIG.monsters[u.type].rage;
+export const furyOf = (u) => u.fury || (u.fury = { n: 0, left: 0, saw: false });
+export const rageFull = (u) => hasRage(u) && !u.zerk && !!u.fury && u.fury.n >= RAGE.full;
+export const canSnap = (s, u) => rageFull(u) && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
+function snap(s, u) {
+  u.zerk = RAGE.turns; u.fury = { n: 0, left: 0, saw: false };
+  u.stealth = false; u.quiet = 0; u.abilityUsed = null;
+  return { type: 'rage', phase: 'snap', unitId: u.id, team: u.team, turns: u.zerk };
+}
+// Test tools (?dev, practice): the meter is full right now, for a whole side.
+export function fillRage(s, team) { for (const u of livingUnits(s, team)) if (hasRage(u) && !u.zerk && !rageFull(u)) Object.assign(furyOf(u), { n: RAGE.full, left: RAGE.warn }); }
+// His player lets him go early (free, any time during the warning turns). Returns the event or null.
+export function performSnap(s, u) { return u && canSnap(s, u) ? snap(s, u) : null; }
+function calmRage(s) {
+  for (const u of s.units) {
+    if (!u.alive || !hasRage(u) || u.zerk || rageFull(u)) continue;
+    const f = furyOf(u); f.n = Math.max(0, f.n - RAGE.calm); f.saw = true;
+  }
+}
+// Start of a team's turn: the meter climbs, the warning runs down, he snaps.
+function rageTurn(s, team) {
+  const out = [];
+  for (const u of livingUnits(s, team)) {
+    if (!hasRage(u) || u.zerk) continue;
+    const f = furyOf(u);
+    if (f.n >= RAGE.full) {
+      f.left--;
+      out.push(f.left <= 0 ? snap(s, u) : { type: 'rage', phase: 'count', unitId: u.id, team, left: f.left });
+    } else if (f.saw) f.saw = false;
+    else {
+      f.n++;
+      if (f.n >= RAGE.full) f.left = RAGE.warn;
+      out.push({ type: 'rage', phase: f.left ? 'full' : 'up', unitId: u.id, team, n: f.n, left: f.left });
+    }
+  }
+  return out;
+}
+// Last Call: does it finish f outright? (weak, or caught alone; shields and back-line Commanders say no)
+export const caughtAlone = (s, f) => !livingUnits(s, f.team).some((a) => a !== f && !isProp(a) && chebyshev(a, f) <= RAGE.aloneReach);
+export function lastCallKills(s, f) {
+  if (cfgOf(f).isSymbol || isProp(f) || (f.status && f.status.aegis)) return false;
+  return f.hp <= f.maxHp * (caughtAlone(s, f) ? RAGE.alone : RAGE.weak);
+}
+// Red Arc: the landings that touch at least one foe. The swing stops at tall obstacles and the board's edge.
+export function arcOptions(s, u) {
+  const foes = livingUnits(s, opposing(u.team)).filter((f) => !fogged(s, f)), out = [];
+  for (const l of arcLanes(u.x, u.z, ARC.shape)) {
+    const lane = l.tiles.filter((t) => inBounds(t.x, t.z) && !CONFIG.terrain[terrainAt(s, t.x, t.z)].tall && (chebyshev(t, u) <= 1 || clearLine(s, u, t)));
+    const hits = foes.filter((f) => lane.some((t) => covers(f, t.x, t.z)));
+    if (hits.length) out.push({ dir: l.dir, lane, foes: hits });
+  }
+  return out.sort((a, b) => b.foes.filter((f) => !isProp(f)).length - a.foes.filter((f) => !isProp(f)).length);
+}
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
 function syncDeaths(s) {
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
-    u.downed = true;
+    u.downed = true; if (hasRage(u)) { delete u.zerk; delete u.fury; }
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
-    if (!s.ult || cfgOf(u).isSymbol || isProp(u)) continue;
+    if (cfgOf(u).isSymbol || isProp(u)) continue;
+    calmRage(s);
+    if (!s.ult) continue;
     gain(s, u.team, ULT_GAIN.ko);
     if (s.cmd && s.cmd[u.team] === 'march') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
   }
@@ -1174,6 +1238,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
   const spot = !o.counter && spotted(defender, attacker.team);
   if (spot) raw *= SPOT_MULT;                                         // Spotted: x2, used up by this hit
+  if (!o.counter && attacker.zerk) raw *= 1 + RAGE.dmg;               // London Beak, berserk
+  if (defender.zerk) raw *= 1 + RAGE.hurt;
   if (!o.counter && rewritten(attacker)) raw *= 1 + CMD.rewriteAtk;
   if (!o.counter && attacker.lead === 'cleo' && !attacker.cmd) raw *= 1 + (ac.human ? CMD.cleoHumanDmg : CMD.cleoDmg);   // Sun-Called   // Rewrite the Quota: Cleo's own people
   if (!o.counter && attacker.lead === 'hero' && !attacker.cmd) raw *= 1 + CMD.heroDmg;        // v2.64 the player's own character: Field Orders
@@ -1296,6 +1362,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
 // Foes that would swing at `attacker` (standing at `at`) for attacking `defender`: adjacent, able to fight,
 // not the target itself. Frozen, stunned, charging or fogged-out units, Symbols and props never swing.
 export function pileOnFoes(state, attacker, defender, at = attacker) {
+  if (attacker.zerk) return [];   // nobody wants to be near him
   const pos = at === attacker ? attacker : { type: attacker.type, x: at.x, z: at.z };
   return state.units.filter((n) => n.alive && n.team !== attacker.team && n !== defender && !isProp(n) && !n.frozen &&
     !(n.status && (n.status.stun || n.status.charge)) && !cfgOf(n).isSymbol && cfgOf(n).atk > 0 && chebyshev(n, pos) === 1);
@@ -1369,10 +1436,12 @@ export function endTurn(state) {
     if (u.hype && u.hype.by === state.turn && --u.hype.turns <= 0) delete u.hype;
   }
   for (const u of state.units) if (u.alive && u.team === state.turn && stealthy(u)) { if (!u.loud) u.quiet = (u.quiet || 0) + 1; u.loud = false; }
+  const calmed0 = [];   // v2.71 berserk counts down on his own turns
+  for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
   const next = opposing(state.turn);
   state.turn = next; state.ap = apMaxOf(state, next);
   if (next === 'player') state.turnNumber++;
-  const events = [{ type: 'turn', team: next, turnNumber: state.turnNumber }];
+  const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
   for (const u of state.units) delete u.free;
   // Glacier Walls melt when their builder's turn comes round for the last time.
@@ -1419,6 +1488,7 @@ export function endTurn(state) {
     }
     if (hid.length || heals.length) events.push({ type: 'stealth', team: next, hid, heals });
   }
+  events.push(...rageTurn(state, next));
   // Sands of the Dead: burning units take damage at the start of their team's turn.
   for (const u of livingUnits(state, next)) {
     if (!u.burn) continue;
@@ -1595,6 +1665,9 @@ export function abilityTargets(state, u) {
       if (!tiles.some((t) => foes.some((f) => covers(f, t.x, t.z)))) continue;
       for (const t of tiles) out.push({ x: t.x, z: t.z, dir: d, dirName: name, lane: tiles });
     }
+  } else if (ab.kind === 'arc') {
+    // Every tile once, with the landing that catches the most foes through it.
+    for (const o of arcOptions(state, u)) for (const t of o.lane) if (!out.some((p) => p.x === t.x && p.z === t.z)) out.push({ x: t.x, z: t.z, dir: o.dir, lane: o.lane });
   } else if (ab.kind === 'line') {
     for (const d of DIRS) {
       const lane = laneTiles(u, d, ab.length || SIZE, state.board);
@@ -1773,6 +1846,19 @@ export function performAbility(state, u, x, z) {
     const f = unitById(state, t.unitId);
     ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;
     if (ab.id === 'hitRun' && u.alive) { u.free = { ...(u.free || {}), move: true }; ev.freeMove = true; }
+  } else if (ab.id === 'lastCall') {
+    const f = unitById(state, t.unitId), fin = lastCallKills(state, f), alone = fin && f.hp > f.maxHp * RAGE.weak;
+    ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
+  } else if (ab.id === 'redArc') {
+    ev.dir = t.dir; ev.lane = t.lane;
+    const seen = new Set();
+    for (const p of t.lane) {
+      const f = unitAt(state, p.x, p.z);
+      if (!f || f.team === u.team || seen.has(f.id)) continue;
+      seen.add(f.id);
+      ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+      if (state.winner) break;
+    }
   } else if (ab.id === 'horusStrike') {
     const f = unitById(state, t.unitId);
     ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;

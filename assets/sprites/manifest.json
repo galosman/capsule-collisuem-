@@ -334,5 +334,108 @@
  },
  "dutyClerk": {
   "as": "clerk"
+ },
+ "londonBeak": {
+  "h": 2.41,
+  "y0": -0.061,
+  "smooth": true,
+  "lazy": true,
+  "frames": [
+   "attack"
+  ],
+  "loops": {
+   "idle": {
+    "n": 12,
+    "fps": 8
+   },
+   "walk": {
+    "n": 4,
+    "fps": 6
+   },
+   "hit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "ko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   },
+   "skill": {
+    "n": 7,
+    "fps": 12,
+    "once": true
+   },
+   "ult": {
+    "n": 11,
+    "fps": 8,
+    "once": true
+   },
+   "zerkidle": {
+    "n": 12,
+    "fps": 8
+   },
+   "zerkwalk": {
+    "n": 4,
+    "fps": 6
+   },
+   "zerkwindup": {
+    "n": 4,
+    "fps": 10,
+    "once": true
+   },
+   "zerkattack": {
+    "n": 4,
+    "fps": 10,
+    "once": true
+   },
+   "zerkhit": {
+    "n": 6,
+    "fps": 12,
+    "once": true
+   },
+   "zerkko": {
+    "n": 6,
+    "fps": 9,
+    "once": true
+   },
+   "zerkland": {
+    "n": 3,
+    "fps": 6,
+    "once": true
+   }
+  },
+  "reuse": {
+   "tap": {
+    "from": "skill",
+    "i": [
+     0
+    ]
+   },
+   "windup": {
+    "from": "skill",
+    "i": [
+     4
+    ]
+   },
+   "follow": {
+    "from": "skill",
+    "i": [
+     6
+    ]
+   },
+   "warn": {
+    "from": "ult",
+    "i": [
+     1,
+     2,
+     2,
+     1,
+     2
+    ],
+    "fps": 5
+   }
+  }
  }
 }

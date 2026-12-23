@@ -6,6 +6,8 @@
 //
 // Aethel's people come from Justin's lineup picture. kaelYoung is a placeholder pose until the animated art arrives:
 // replace assets/sprites/kaelYoung.png and list its frames / loops in the manifest, nothing else changes.
+import { RAGE, LAST_CALL, RED_ARC } from './rage.js';
+
 export const STORY_UNITS = {
   // Kael before the Enforcers (form kael_pre_enforcer): leads the harbor fights, no ULT. One slot, and (Justin) the one
   // story piece that is also a normal capsule: `roster: true` puts him in the ROSTER, finishing the harbor unlocks him.
@@ -13,6 +15,14 @@ export const STORY_UNITS = {
     name: 'Young Kael', element: 'Neutral', human: true, roster: true, hp: 104, atk: 26, def: 15, move: 3, range: 1, crit: 0.1, movement: 'stride',
     model: 'kaelYoung', coat: 0x3a4a5e, hat: 0x1c1a1e, unitClass: 'melee', grit: 0.25, form: 'kael_pre_enforcer',
     role: 'Fighter', trait: 'Human (Neutral). A gifted fighter long before the baton. Stand Your Ground: below half HP he hits 25% harder.'
+  },
+  // London Beak (v2.71, placeholder name: change `name` here, it shows up everywhere). Two playstyles, see rage.js.
+  londonBeak: {
+    name: 'London Beak', element: 'Neutral', human: true, roster: true, hp: 82, atk: 26, def: 11, move: 3, range: 1, crit: 0.12, movement: 'stride',
+    model: 'londonBeak', coat: 0x2c2a26, hat: 0x141210, unitClass: 'melee', rage: true,
+    role: 'Assassin / Brawler',
+    trait: `Human (Neutral). Patient, until he isn't. Rage: +1 each of his turns when nobody was knocked out, any knockout calms him by ${RAGE.calm}. Full (${RAGE.full}) = he snaps within ${RAGE.warn} turns, no way back. Berserk ${RAGE.turns} turns: Red Arc, +${RAGE.dmg * 100}% damage, no Pile-On, but he takes +${RAGE.hurt * 100}%.`,
+    ability: LAST_CALL, zerkAbility: RED_ARC
   },
   dockworker: {
     name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', coat: 0xb8a888, hat: 0x3a3a3a, unitClass: 'defender',

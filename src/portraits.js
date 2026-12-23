@@ -11,6 +11,7 @@ export const PORTRAITS = {
   tidewarden: 'assets/portraits/tidewarden.jpg',
   enforcer: 'assets/portraits/enforcer.jpg',
   // v2.19 Quota humans: Justin's pixel art, cropped square.
+  londonBeak: 'assets/portraits/londonBeak.jpg',
   scrapper: 'assets/portraits/scrapper.jpg',
   thug: 'assets/portraits/thug.jpg',
   bountyHunter: 'assets/portraits/bountyHunter.jpg',

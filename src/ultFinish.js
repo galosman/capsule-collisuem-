@@ -21,6 +21,7 @@ export const FINISH_QUOTES = {
   phattra: 'Nobody cages me twice.',
   kael: 'For Aethel. For Orin.',                // v2.39: Crimson Wave, the brother he couldn't save
   orphan: 'This is bigger than me now!',   // v2.53.2: lettered on Justin's splash art (was 'Every number adds up. You\'re covered.' from his v2.39 notes)
+  londonBeak: 'You, you are perfect!!!',        // v2.71 Justin's caption on his splash art
   seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
 };
 // Splash art that already has the quote lettered into it: the card doesn't print it twice.

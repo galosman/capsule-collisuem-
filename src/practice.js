@@ -5,7 +5,7 @@
 // with noKo, to stop any hit at 1 HP. Nothing here is ever saved to the profile.
 import {
   CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, ultMeter, mUltMode, livingUnits, useBoard,
-  MONSTER_ULT_CHARGE, apMaxOf, ORIGINAL_TEAM
+  MONSTER_ULT_CHARGE, apMaxOf, ORIGINAL_TEAM, fillRage
 } from './rules.js';
 import { COMMANDERS, ultCharge, ultCooldown } from './commanders.js';
 import { STORY_BATTLES } from './storyBattles.js';
@@ -81,7 +81,7 @@ export function restore(s, u) {
   const back = !u.alive;
   if (back) { u.alive = true; if (unitAt(s, u.x, u.z, u) || !canStand(s, u, u.x, u.z)) { const t = freeSpot(s, u, u.x, u.z); if (!t) { u.alive = false; return false; } u.x = t.x; u.z = t.z; } }
   u.hp = u.maxHp;
-  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt']) delete u[k];
+  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt', 'fury', 'zerk']) delete u[k];
   if (s.practice && s.practice.hold) delete s.practice.hold[u.id];
   return back;
 }
@@ -123,7 +123,7 @@ export function fillPractice(s, o) {
     s.ap = FREE_AP;
     for (const u of s.units) if (u.team === 'player') { delete u.abilityUsed; delete u.movedAt; delete u.attackedAt; }
   } else if (s.turn === 'player' && s.ap > apMaxOf(s, 'player') + 5) s.ap = apMaxOf(s, 'player');   // free roam was switched off
-  if (o.ult) setUltFill(s, 'player', 1);
+  if (o.ult) { setUltFill(s, 'player', 1); fillRage(s, 'player'); }
   return healed;
 }
 // A leader fell: practice never ends, so they stand up again.

@@ -65,7 +65,17 @@ function gotFrame(id, slot, f) {
     if (l.imgs.every((x) => x !== null)) for (const e of LIVE[id] || []) addLoop(e, slot[0], l, a.pixel);
   }
 }
-function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, tex: ok.map((f) => texOf(f, pixel)) }; }
+function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, tex: ok.map((f) => texOf(f, pixel)) }; reuseLoops(e, n); }
+// v2.71 "reuse": {"warn": {"from": "ult", "i": [1, 2, 2, 1], "fps": 5}} = a state made of frames another loop already
+// loaded (no extra files or textures). One frame = a pose.
+function reuseLoops(e, src) {
+  const made = e.loops[src]; if (!made) return;
+  for (const [n, r] of Object.entries(e.reuse || {})) {
+    if (!r || r.from !== src || e.loops[n] || !/^[a-z]+$/.test(n)) continue;
+    const tex = (r.i || []).map((i) => made.tex[i]).filter(Boolean);
+    if (tex.length) e.loops[n] = { fps: Math.min(30, Math.max(1, +r.fps || 8)), once: !!r.once, tex };
+  }
+}
 export async function loadSpriteManifest() {
   let list = null;
   try {
@@ -113,7 +123,7 @@ function loadEntry([id, o]) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || (o && o.as)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
     im.onload = () => {
-      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip) };   // y0 < 0: room under the feet for ground effects
+      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip), reuse: (o && o.reuse) || null };   // y0 < 0: room under the feet for ground effects
       // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
@@ -286,7 +296,7 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
     const loops = {};   // v2.51: { state: { fps, tex: [..] } }; v2.56: a loop joins once all its frames have loaded
-    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, reuse: a.reuse, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) if (l.imgs.every((x) => x !== null)) addLoop(e, n, l, a.pixel);
     const src = ALIAS[id] || id; (LIVE[src] = LIVE[src] || []).push(e);
     if (PEND.has(src)) { front = [src, ...front.filter((x) => x !== src)]; pump(); }
@@ -338,7 +348,8 @@ function loadArt(id, art, e) {
 export function inkThumb(type, team, N, cmd = null, skin = null) {
   const fit = outfitArt(skin); if (fit) { type = fit; cmd = skin = null; }
   const e = inkSprite(type, team, cmd), src = e.canvas, c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
+  const wide = src.width > src.height * 1.4;   // v2.71 a canvas made wide by its sword swings: frame the figure in the middle, not the room around it
+  const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, wide ? 9 : (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
   g.imageSmoothingQuality = 'high'; g.drawImage(src, (N - w) / 2, N - h - N * 0.02, w, h);
   if (skin) g.putImageData(recolorImage(g.getImageData(0, 0, N, N), skin), 0, 0);
   return c.toDataURL('image/png');
@@ -446,27 +457,34 @@ export function buildBillboard(type, team, cmd = null, rival = null, skin = null
   const plane = new THREE.Mesh(planeGeo(e), mat); plane.renderOrder = 2; flip.add(plane);
   if (e.flip) plane.scale.x = -1;   // manifest "flip": art drawn facing left is mirrored to face right
   const bb = { body, flip, plane, mat, entry: e, state: 'idle', h: e.h, w: e.w, sign: 1, view: 'front' };
+  // v2.71 forms (London Beak without his hat): in form "zerk" the state "walk" shows "zerkwalk"; a state the form has
+  // no art for shows the form's own idle, never the normal look.
+  const has0 = (k) => !!((e.loops && e.loops[k]) || (e.frames[k] && (k === 'idle' || e.frames[k] !== e.frames.idle)));
+  const res = (k) => (!bb.form ? k : has0(bb.form + k) ? bb.form + k : has0(bb.form + 'idle') ? bb.form + 'idle' : 'idle');
+  bb.form = '';
+  bb.setForm = (f) => { if (bb.form !== f) { bb.form = f; bb.t0 = null; bb.li = 0; apply(); } };
   const apply = () => {
+    const st = res(bb.state);
     const b = bb.view === 'back' && backOf(bb.entry);
-    const lp = !b && bb.entry.loops && bb.entry.loops[bb.state];
-    const t = b ? b.tex : lp ? lp.tex[bb.li % lp.tex.length] : bb.entry.frames[bb.state] || bb.entry.frames.idle, g = planeGeo(b || bb.entry);
+    const lp = !b && bb.entry.loops && bb.entry.loops[st];
+    const t = b ? b.tex : lp ? lp.tex[bb.li % lp.tex.length] : bb.entry.frames[st] || bb.entry.frames.idle, g = planeGeo(b || bb.entry);
     if (mat.map !== t) mat.map = t;
     if (plane.geometry !== g) plane.geometry = g;
   };
-  bb.setFrame = (k) => { if (bb.state !== k) { bb.t0 = null; if (e.loops && e.loops[k] && e.loops[k].once) bb.li = 0; } bb.state = k; apply(); };
-  bb.has = (k) => (!!e.frames[k] && e.frames[k] !== e.frames.idle) || !!(e.loops && e.loops[k] && k !== 'idle');   // a real pose for k (not the idle fallback)
+  bb.setFrame = (k) => { if (bb.state !== k) { bb.t0 = null; const l = e.loops && e.loops[res(k)]; if (l && l.once) bb.li = 0; } bb.state = k; apply(); };
+  bb.has = (k) => (bb.form) ? has0(bb.form + k) : (!!e.frames[k] && e.frames[k] !== e.frames.idle) || !!(e.loops && e.loops[k] && k !== 'idle');   // a real pose for k (not the idle fallback)
   // v2.51 loops: main.js calls tick(seconds) every frame; a looping state steps through its frames at its fps.
   // `phase` desyncs pieces sharing the same art. `once` (attack sequences) is not needed yet: loops repeat.
   bb.li = 0; bb.phase = Math.random() * 10;
   bb.tick = (sec) => {
-    const lp = e.loops && e.loops[bb.state]; if (!lp) return;
+    const lp = e.loops && e.loops[res(bb.state)]; if (!lp) return;
     let i;
     if (lp.once) { const now = performance.now() / 1000; if (bb.t0 == null) bb.t0 = now; i = Math.min(lp.tex.length - 1, Math.floor((now - bb.t0) * lp.fps)); }   // real time, so it stays in step with the effects
     else i = Math.floor((sec + bb.phase) * lp.fps) % lp.tex.length;
     if (i !== bb.li) { bb.li = i; apply(); }
   };
   // v2.52 play-once sequences ("once": true, e.g. Kira's ULT): starts at frame 0, holds the last frame; returns ms
-  bb.seq = (k) => e.loops && e.loops[k] && e.loops[k].once ? e.loops[k] : null;
+  bb.seq = (k) => { const l = e.loops && e.loops[bb.form + k]; return l && l.once ? l : null; };
   bb.play = (k) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = null; bb.li = 0; bb.state = k; apply(); return 1000 * lp.tex.length / lp.fps; };
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };

@@ -17,7 +17,7 @@ const U = unitById;
 const round = (s) => { endTurn(s); return endTurn(s); };   // player -> enemy -> player; returns the player's turn-start events
 
 test('stealth units: Fiend, Wraith, Talia, Compass Scout only', () => {
-  assert.deepEqual(STEALTH.units, ['shadowFiend', 'wraith', 'talia', 'compassScout']);
+  assert.deepEqual(STEALTH.units, ['shadowFiend', 'wraith', 'talia', 'compassScout', 'londonBeak']);
   const s = arena({});
   assert.ok(stealthy(U(s, 'player-wraith')));
   assert.ok(!stealthy(U(s, 'player-flameDragon')));

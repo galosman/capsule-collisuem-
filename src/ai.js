@@ -1,6 +1,7 @@
 // Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
 // planAction() looks at the current state and returns ONE next action for `team`:
-//   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} | {type:'end'}
+//   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} |
+//   {type:'snap', unitId} (London Beak) | {type:'end'}
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import {
@@ -9,7 +10,7 @@ import {
   abilityOf, attackedOut, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -306,6 +307,16 @@ function abilityOptions(state, ctx, prof, u) {
       const unlocksKill = now < f.hp && now * ab.dmgMult >= f.hp;
       out.push({ score: bonus * 0.45 + (unlocksKill ? 8 : 0) - 1.2, action: act(t) });
     }
+  } else if (ab.id === 'lastCall') {
+    for (const t of targets) {
+      const f = unitById(state, t.unitId);
+      out.push({ score: hitValue(state, f, lastCallKills(state, f) ? f.hp : abilityDamage(state, u, f, ab.mult)) - 1.6, action: act(t) });
+    }
+  } else if (ab.kind === 'arc') {
+    for (const o of arcOptions(state, u)) {
+      const t = targets.find((p) => o.lane.some((q) => q.x === p.x && q.z === p.z) && p.lane.length === o.lane.length && p.lane.every((q, i) => q.x === o.lane[i].x && q.z === o.lane[i].z));
+      if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult)), 0) - 1.6, action: act(t) });
+    }
   } else if (ab.id === 'horusStrike') {
     for (const t of targets) {
       const f = unitById(state, t.unitId);
@@ -427,6 +438,11 @@ function candidates(state, team, prof, rng) {
   if (mu) consider(mu.score, mu.action);
   for (const u of livingUnits(state, team)) {
     const c = cfgOf(u);
+    if (canSnap(state, u)) {   // London Beak: let go early when there are people to swing at and nobody to finish quietly
+      const near = ctx.foes.filter((f) => !isProp(f) && chebyshev(f, u) <= c.move + 1).length;
+      const quiet = state.ap >= 3 && ctx.foes.some((f) => chebyshev(f, u) <= c.move + 1 && lastCallKills(state, f));
+      if (near && state.ap >= 3 && !quiet) consider(1.5 + near * 1.5, { type: 'snap', unitId: u.id });
+    }
     if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
       for (const t of attackTargets(state, u)) consider(attackScore(state, ctx, prof, u, u, t), { type: 'attack', attackerId: u.id, defenderId: t.id });
     }

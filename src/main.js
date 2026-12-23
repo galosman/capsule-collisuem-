@@ -11,12 +11,14 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf,
+  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader,
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
+import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
+import { createSnapScene } from './snapScene.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
@@ -59,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.70.2';
+const VERSION = '2.71.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -104,7 +106,8 @@ let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store, { unlockAll: DEV });
 // v2.68 a capsule that only a prologue unlocks stays out of the lists while the prologues are hidden (dev only for now).
-const LISTED = () => ROSTER.filter((t) => DEV || !CONFIG.monsters[t].roster || profile.isUnlocked(t));
+const LISTED = () => ROSTER.filter((t) => DEV || !CONFIG.monsters[t].roster || (HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage) || profile.isUnlocked(t));
+const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
 for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
 const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
@@ -959,6 +962,7 @@ function refreshUI() {
     btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
+  $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
   syncStatus();
 
   // top bar
@@ -995,7 +999,7 @@ function refreshUI() {
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '');
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip();
@@ -1076,6 +1080,14 @@ function abilityPreview(s) {
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
   if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
   if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
+  if (ab.id === 'lastCall') {
+    const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), R0 = '<span style="color:#ff6b81">';
+    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= t.hp ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + ' · no counter';
+  }
+  if (ab.kind === 'arc') {
+    const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
+    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
+  }
   if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
@@ -1454,7 +1466,7 @@ async function playFinish(team, a, v, tier) {
   let id, name, quote, kind, color, portrait, from;
   const mu = a.kind === 'mult' && U(a.unitId);
   if (mu) {
-    const m = monsterUltOf(mu.type); id = mu.type; name = nm(mu); kind = m.name; color = m.color;
+    const m = monsterUltOf(mu.type) || { name: 'Berserk', color: 0xff2a34 }; id = mu.type; name = nm(mu); kind = m.name; color = m.color;
     quote = FINISH_QUOTES[id] || DEFAULT_QUOTE; portrait = { src: portraitOf(mu.type) || monsterThumb(mu.type, mu.team, 128), pixel: false }; from = uPos(mu);
   } else {
     const L = leaderOf(team); if (!L) return;
@@ -1610,7 +1622,7 @@ const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function noTargetText(ab, short) {
   if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
   if (ab.id === 'regrowth' || ab.id === 'offering') return 'NO ALLY NEARBY';
-  if (ab.kind === 'enemy' || ab.kind === 'line' || ab.kind === 'slam') return 'NO TARGET';
+  if (ab.kind === 'enemy' || ab.kind === 'arc' || ab.kind === 'line' || ab.kind === 'slam') return 'NO TARGET';
   if (ab.kind === 'ally') return 'NO ALLY IN RANGE';
   return 'NO ROOM';
 }
@@ -1619,6 +1631,13 @@ function abilityIdle(s) {
   if (s.team !== 'player' || abilityBlocked(state, s) || abilityTargets(state, s).length) return '';
   const ab = abilityOf(s);
   return ab.id === 'formation' ? ' (use it after an orphan within 2 tiles has used their skill this turn)' : ' (' + noTargetText(ab).toLowerCase() + ')';
+}
+// v2.71 London Beak: what his meter says, for the hint line.
+function rageHint(u) {
+  if (!hasRage(u)) return '';
+  if (u.zerk) return ' · Berserk, ' + u.zerk + ' turn' + (u.zerk > 1 ? 's' : '') + ' left';
+  const f = furyOf(u);
+  return rageFull(u) ? ' · Rage full: he snaps in ' + f.left + ' turn' + (f.left > 1 ? 's' : '') : ' · Rage ' + f.n + ' / ' + RAGE.full;
 }
 function flashUnit(v, ms = 90) {
   if (!v || !v.body) return;
@@ -1712,8 +1731,8 @@ async function playAttack(ev) {
   // v2.51 drawn attack sequences: a 'tap' frame (Kira taps her tablet) plays first, then the wind-up even when ranged
   if (A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
   const atkSeq = !!(A.ink && A.ink.seq && A.ink.seq('attack'));   // v2.63 drawn attack sequence (field Orphan Man's punch) plays through the swing
-  if (atkSeq) A.ink.play('attack');
-  else if (A.ink) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
+  const atkEnd = atkSeq ? performance.now() + A.ink.play('attack') : 0;
+  if (A.ink && !atkSeq) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
   await tween(A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
     if (back !== pa) A.root.position.lerpVectors(pa, back, e);
@@ -1778,6 +1797,7 @@ async function playAttack(ev) {
   }
   A.body.scale.set(1, 1, 1);
   if (A.ink && A.ink.has('follow')) { A.ink.setFrame('follow'); await sleep(170); }   // v2.51 follow-through frame
+  if (atkEnd > performance.now()) await sleep(Math.min(200, atkEnd - performance.now()));   // let a drawn swing finish
   if (A.ink) A.ink.setFrame(restFrame(A));
   // reaction
   const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
@@ -1850,8 +1870,10 @@ async function playAbility(ev) {
   ringId = u.id; ringColor = 0xffc23a;
   fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
   if (v.ink && v.ink.seq && v.ink.seq('skill')) {   // v2.55 drawn ability gesture (Orphan Man's Shield Projection), then the effect
-    const ms = v.ink.play('skill'); await sleep(ms * 0.55);
-    setTimeout(() => { if (v.ink.state === 'skill') v.ink.setFrame(restFrame(v)); }, ms * 0.45 + 200);
+    const hitAt = ev.id === 'lastCall' ? 0.74 : 0.55;   // the thrust is late in his swing
+    if (ev.targetId && ev.id === 'lastCall') await faceTo(v, p, uPos(U(ev.targetId)), 120);
+    const ms = v.ink.play('skill'); await sleep(ms * hitAt);
+    setTimeout(() => { if (v.ink.state === 'skill') v.ink.setFrame(restFrame(v)); }, ms * (1 - hitAt) + 200);
   }
   if (ev.id === 'fortify') {
     sfx.windup(); fx.ring(p, 0x8fb8ff, { max: 2.2, life: 0.6 }); fx.burst(up(p, 0.7), 0x8fb8ff, { count: 20, speed: 1.6 });
@@ -1934,6 +1956,34 @@ async function playAbility(ev) {
     if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
     syncStatus(); await sleep(260);
     logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side); if (ev.targetId !== u.id) sayFor('help', u.id, ev.targetId);
+  } else if (ev.id === 'lastCall') {   // v2.71 London Beak, hat on: one clean thrust
+    const t = U(ev.targetId), q = uPos(t), red = 0xff2a34;
+    if (!(v.ink && v.ink.seq && v.ink.seq('skill'))) { await faceTo(v, p, q, 120); sfx.windup(); await sleep(140); }
+    const dx = (q.x - p.x) * 0.38, dz = (q.z - p.z) * 0.38;
+    await tween(80, (k) => v.body.position.set(dx * k, 0, dz * k));
+    sfx.crit(); fx.slash(up(q, 0.8), red, { size: ev.finish ? 2.6 : 1.8 }); fx.flash(up(q, 0.8), ev.finish ? 0xffffff : red, { size: ev.finish ? 3 : 2 });
+    if (ev.finish) fx.text(ev.alone ? 'CAUGHT ALONE' : 'LAST CALL', up(q, 1.2), { color: '#ff5a5a', size: 0.85, life: 1.2 });
+    for (const h of ev.hits) await abilityHitFx(h, red, true);
+    await tween(150, (k) => v.body.position.set(dx * (1 - k), 0, dz * (1 - k)));
+    await finishHits(ev.hits, red);
+    logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone.' : '.') : 'cuts ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
+  } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
+    const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
+    await faceTo(v, p, c, 110); sfx.windup();
+    const dx = (c.x - p.x) * 0.45, dz = (c.z - p.z) * 0.45, sx = screenSide({ x: dx, z: dz }, v.sign || 1);
+    if (v.ink) v.ink.setFrame('windup');   // drawn charge-up, then the slash plays through the swing
+    if (v.ink && v.ink.seq && v.ink.seq('windup')) await sleep(170);
+    await tween(200, (k) => { v.body.position.set(-dx * 0.4 * k, 0, -dz * 0.4 * k); if (v.ink) v.ink.lean = sx * 0.25 * k; });
+    const cut = v.ink && v.ink.seq && v.ink.seq('attack') ? performance.now() + v.ink.play('attack') : 0; if (v.ink && !cut) v.ink.setFrame('attack');
+    await tween(cut ? 170 : 110, (k) => { v.body.position.set(dx * (1.4 * k - 0.4), 0, dz * (1.4 * k - 0.4)); if (v.ink) v.ink.lean = sx * (0.25 - 0.6 * k); });
+    sfx.crit(); fx.kick(0.4); fx.slash(up(c, 0.7), red, { size: 3.6 });
+    for (const t of ev.lane) { const w = world(t.x, t.z); fx.ring(w, red, { max: 1.2, life: 0.45 }); fx.burst(up(w, 0.4), red, { count: 16, speed: 2.6, size: 0.24 }); }
+    for (const h of ev.hits) await abilityHitFx(h, red, true);
+    if (cut > performance.now()) await sleep(Math.min(200, cut - performance.now()));
+    await tween(200, (k) => { v.body.position.set(dx * (1 - k), 0, dz * (1 - k)); if (v.ink) v.ink.lean = -sx * 0.35 * (1 - k); });
+    if (v.ink) { v.ink.lean = 0; v.ink.setFrame(restFrame(v)); }
+    await finishHits(ev.hits, red);
+    logLine('<b>' + nm(u) + '</b> swings a Red Arc: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + '.', side);
   } else if (ev.id === 'horusStrike') {  // Horus Blade: emerald slash through the armour
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 120); sfx.windup();
@@ -2147,6 +2197,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'melt') await playMelt(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'stealth') await playStealth(ev);
+    else if (ev.type === 'rage') await playRage(ev, tk);
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
     if (tk === runToken) blog.flush();
@@ -2192,6 +2243,9 @@ async function runEnemyTurn(tk) {
       const ev = performUlt(state, 'enemy', a.target || {});
       if (!ev) break;
       refreshUI(); await playUlt(ev); if (tk !== runToken) return;
+    } else if (a.type === 'snap') {
+      const ev = performSnap(state, U(a.unitId)); if (!ev) break;
+      await playRage(ev, tk); if (tk !== runToken) return;
     } else if (a.type === 'move') {
       const u = U(a.unitId), from = { x: u.x, z: u.z }, ev = performMove(state, u, a.x, a.z);
       if (!ev) break;
@@ -2286,7 +2340,7 @@ function finishGame() {
     const mine = livingUnits(state, 'player').length;
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
     const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
-    const humansBefore = [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id));
+    const humansBefore = NEW_UNITS().filter((id) => profile.isUnlocked(id));
     // v2.62: the commander who led earns XP, once per fight
     const xpGain = !xpGiven && state.cmd && state.cmd.player ? profile.addXp(match.mode === 'mission' && mission ? mission.base : state.cmd.player, w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null;
     xpGiven = true; cu.paintResult($('resultXp'), xpGain);
@@ -2325,7 +2379,8 @@ function finishGame() {
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
-    const newHumans = wild || story ? [] : [...Object.keys(HUMANS), ...ORPHAN_IDS].filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
+    const newHumans = wild || story ? [] : NEW_UNITS().filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
+    if (newHumans.length) myLazyArt();
     if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
     if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
     $('btnNext').classList.toggle('hidden', nxt === null);
@@ -3492,6 +3547,95 @@ async function playStealth(ev) {
   if (ev.hid.length || ev.heals.length) { if (mine) sfx.swoosh(); await sleep(mine ? 380 : 120); }
 }
 
+/* ------------------------------ v2.71 London Beak: rage meter + the snap ------------------------------ */
+// The meter hangs over his head for both players: pips while it fills, a countdown once it is full, turns left when berserk.
+const rageTex = new Map();
+function rageTexture(k, n, word) {
+  const key0 = k + n; if (rageTex.has(key0)) return rageTex.get(key0);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (k === 'pips') for (let i = 0; i < RAGE.full; i++) {
+    const x = 128 + (i - (RAGE.full - 1) / 2) * 44;
+    g.beginPath(); g.moveTo(x, 10); g.lineTo(x + 17, 32); g.lineTo(x, 54); g.lineTo(x - 17, 32); g.closePath();
+    g.fillStyle = i < n ? '#e8202c' : '#1a1414cc'; g.fill(); g.strokeStyle = '#0c0808'; g.lineWidth = 8; g.stroke(); g.strokeStyle = i < n ? '#ffd2c8' : '#a89a90'; g.lineWidth = 3; g.stroke();
+  } else {
+    g.fillStyle = k === 'warn' ? '#e8202c' : '#2a0508'; g.strokeStyle = '#0c0808'; g.lineWidth = 6; g.beginPath(); g.rect(14, 9, 228, 46); g.fill(); g.stroke();
+    g.strokeStyle = k === 'warn' ? '#ffe2d6' : '#ff4a4a'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = k === 'warn' ? '#fff' : '#ff7a6a'; g.font = '900 34px "HelveticaNeue-CondensedBlack",Impact,sans-serif'; g.fillText(word, 128, 34);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.shared = true; rageTex.set(key0, t); return t;
+}
+function syncRageFx(v, T) {
+  const u = U(v.id); if (!u || !hasRage(u)) return;
+  if (!v.rageFx) {
+    v.rageFx = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); v.rageFx.renderOrder = 11; v.root.add(v.rageFx);
+    v.zerkFx = fxSprite(0xff2030, 1.9, 2.3, 0.85); v.root.add(v.zerkFx);
+  }
+  const on = u.alive && started && !titleLive, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
+  v.rageFx.visible = on; v.zerkFx.visible = on && (zerk || rageFull(u));
+  if (!on) return;
+  const map = zerk ? rageTexture('zerk', u.zerk, 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);
+  if (v.rageFx.material.map !== map) { v.rageFx.material.map = map; v.rageFx.material.needsUpdate = true; }
+  const k = rageFull(u) ? 1 + 0.08 * Math.abs(Math.sin(T * 7)) : 1;
+  v.rageFx.scale.set(1.36 * k, 0.34 * k, 1); v.rageFx.position.y = v.hp.sprite.position.y + 0.27;
+  if (v.zerkFx.visible) { v.zerkFx.material.opacity = zerk ? 0.34 + 0.16 * Math.sin(T * 9 + v.phase) : 0.12 + 0.1 * Math.abs(Math.sin(T * 5)); }
+}
+const snapScene = createSnapScene();
+async function playRage(ev, tk = runToken) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  const mine = ev.team === 'player', side = mine ? 'p' : 'e', seen = !hiddenNow(state, u) || mine, turns = (n) => n + ' turn' + (n > 1 ? 's' : '');
+  if (ev.phase === 'up') { if (seen) logNote('<b>' + nm(u) + '</b> grows restless (rage ' + ev.n + ' of ' + RAGE.full + ').', side, 'minor'); return; }
+  if (ev.phase === 'end') {
+    if (v.ink) { v.ink.setForm(''); v.ink.setFrame(restFrame(v)); }
+    logLine('<b>' + nm(u) + '</b> picks up his hat. For now.', side); return;
+  }
+  if (ev.phase !== 'snap') {   // the warning: he shakes, hands at his head, but holds on
+    logLine('<b>' + nm(u) + '</b> ' + (ev.phase === 'full' ? 'is out of patience' : 'can barely hold it') + ': he snaps in ' + turns(ev.left) + '.', side);
+    if (!seen) return;
+    await camWait([u]); if (tk !== runToken) return;
+    const p = uPos(u); snapScene.prefetch();
+    if (v.ink) v.ink.setFrame(restFrame(v));
+    sfx.windup(); fx.text(ev.left > 1 ? 'SNAPS IN ' + ev.left + ' TURNS' : 'SNAPS NEXT TURN', up(p, 1.3), { color: '#ff5a5a', size: 0.8, life: 1.5 }); fx.ring(p, 0xff2a34, { max: 1.6, life: 0.5 });
+    await sleep(850); return;
+  }
+  // the snap: his line over the splash art, then the hat comes off on the board
+  ringId = u.id; ringColor = 0xff2a34;
+  armFinish(ev.team, { kind: 'mult', unitId: u.id });
+  logLine('<b>' + nm(u) + '</b> snaps: berserk for ' + turns(ev.turns) + '!', side);
+  await camWait([u]); if (tk !== runToken) return;
+  if (settings.juice && !fx.reduced) { await snapScene.play(); if (tk !== runToken) return; }
+  const p = uPos(u);
+  if (v.ink) {
+    v.ink.setForm('');
+    const ms = v.ink.play('ult');
+    if (ms) {   // frame 3 of 11 = the hat flies off
+      v.castUntil = performance.now() + ms + 200;
+      await sleep(ms * 3 / 11); if (tk !== runToken) return;
+      sfx.crit(); fx.kick(0.4); fx.flash(up(p, 1.3), 0xffffff, { size: 2.6 }); fx.burst(up(p, 1.5), 0x1a1210, { count: 24, speed: 3 }); fx.burst(up(p, 0.9), 0xff2030, { count: 40, speed: 3.4, size: 0.26 }); fx.ring(p, 0xff2030, { max: 3, life: 0.8 });
+      await sleep(ms * 8 / 11 - 60); if (tk !== runToken) return;
+      v.castUntil = 0;
+    } else { sfx.crit(); fx.kick(0.4); fx.burst(up(p, 0.9), 0xff2030, { count: 40, speed: 3.4, size: 0.26 }); }
+    // his hands are empty while he changes: the blade comes back in a flash and he slams it into the ground
+    v.ink.setForm('zerk'); const land = v.ink.play('land');
+    sfx.finishDrop ? sfx.finishDrop() : sfx.hit(); fx.flash(up(p, 0.5), 0xff5a4a, { size: 2.8 }); fx.ring(p, 0xff3a3a, { max: 2.4, life: 0.5 }); fx.kick(0.3); fx.burst(up(p, 0.2), 0xff4a3a, { count: 26, speed: 3, size: 0.2 });
+    if (land) await sleep(land + 120); v.ink.setFrame('idle');
+  } else { sfx.crit(); fx.kick(0.4); fx.burst(up(p, 0.9), 0xff2030, { count: 50, speed: 3.6, size: 0.26 }); fx.ring(p, 0xff2030, { max: 3, life: 0.8 }); }
+  fx.text('BERSERK', up(p, 1.3), { color: '#ff3a3a', size: 1.1, life: 1.4 });
+  await sleep(420);
+}
+async function snapNow() {
+  const u = sel && U(sel), tk = runToken; if (!playerCanAct() || !u) return;
+  const ev = performSnap(state, u); if (!ev) { sfx.error(); return; }
+  undoStack = []; aim = aimPick = null; target = null; pendMove = null; busy = true; refreshUI();
+  await playRage(ev, tk); if (tk !== runToken) return;
+  ringId = null; busy = false; refreshUI(); checkAutoEnd();
+}
+{
+  const b = document.createElement('button'); b.id = 'btnSnap'; b.className = 'hidden'; b.textContent = 'SNAP';
+  b.style.cssText = 'flex:.8;min-width:0;padding-left:0;padding-right:0;white-space:nowrap;font-size:12px;letter-spacing:.04em;background:linear-gradient(#c4121c,#6e0810);border:1.5px solid #ff6a5a;color:#fff';
+  $('btnAbility').after(b); b.addEventListener('click', () => { unlock(); snapNow(); });
+}
+
 /* ------------------------------ main loop ------------------------------ */
 const clock = new THREE.Clock(); let T = 0;
 // Title screen on/off. v2.35: also called right before a fight frames the board, so the fight camera never keeps
@@ -3535,6 +3679,7 @@ function frame() {
     syncCmdFx(v, T);
     syncStealthFx(v, T);
     if (state.ult) syncMultFx(v, T);
+    syncRageFx(v, T);
     for (const s of v.spin) {
       if (s.kind === 'spin') s.o.rotation.y += dt * s.speed;
       else if (s.kind === 'glow') s.o.material.emissiveIntensity = 0.8 + 0.5 * Math.sin(T * 4);
@@ -3632,7 +3777,12 @@ function inkBillboards() {
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
     v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
     v.ink.flip.rotation.z = v.ink.lean || 0;
-    if ((v.ink.state === 'idle' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
+    if (v.ink.setForm) {   // v2.71 berserk look (playRage switches it on itself, after the hat has come off)
+      const zu = U(v.id), z = !!(zu && zu.alive && zu.zerk);
+      if (z && !busy) v.ink.setForm('zerk'); else if (!z && zu && zu.alive) v.ink.setForm('');
+      if (v.ink.state === 'warn') v.ink.flip.rotation.z += Math.sin(T * 34) * 0.035 * Math.max(0, Math.sin(T * 2.6 + v.phase));   // the head shake comes in fits
+    }
+    if ((v.ink.state === 'idle' || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = v.ink.entry.loops && v.ink.entry.loops.idle ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
@@ -3654,6 +3804,7 @@ function restFrame(v) {
     const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
     if (on) return 'ult';
   }
+  if (rageFull(u) && v.ink.has('warn')) return 'warn';   // v2.71 London Beak, about to snap
   // v2.51: art with a fighting stance ('ready') takes it while you have the piece selected
   if (v.id === sel && !busy && v.ink.has('ready')) return 'ready';
   return 'idle';
@@ -3707,7 +3858,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
+  syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
@@ -3837,7 +3988,16 @@ if (DEV) {
   b.onclick = (e) => { e.stopPropagation(); unlock(); sfx.select(); const g = $('ufGal') || buildGallery(); g.classList.remove('hidden'); };
   if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
 }
+// v2.71 London Beak: Justin hasn't picked 1x3 or 2x2 for the berserk swing, so dev mode switches between them.
+if (DEV) {
+  const b = document.createElement('button'), prev = $('btnDevUlt');
+  b.id = 'btnDevArc'; b.style.cssText = prev ? prev.style.cssText : '';
+  const paint = () => { setArcShape(settings.devArc); b.textContent = 'BERSERK SWING: ' + ARC_SHAPES[ARC.shape]; };
+  b.onclick = (e) => { e.stopPropagation(); settings.devArc = ARC.shape === 'row' ? 'square' : 'row'; saveSettings(); paint(); if (state) refreshUI(); };
+  paint(); if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
+}
 function devUltFill() {
+  if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');
   if (!DEV || !settings.devUlt || prac() || !started || !state.ult || !state.ult.player || state.winner) return;
   const g = state.ult.player;
   if (g.mode === 'monsters') { g.meter = MONSTER_ULT_CHARGE; g.spent = {}; return; }
