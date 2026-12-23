@@ -49,7 +49,7 @@ body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, dev = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onMap = null, dev = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -69,6 +69,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
+    (onMap ? '<div class="srow"><div class="tx">Travel map<small>Dev: leave this fight and go anywhere</small></div><button id="setMap">OPEN</button></div>' : '') +
     (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
@@ -97,6 +98,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   gear.addEventListener('click', (e) => { e.stopPropagation(); open(panel.classList.contains('hidden')); sfx.tick(); });
   // Tapping anywhere else closes it (the tap still goes through to the board).
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
+  if (onMap) document.getElementById('setMap').addEventListener('click', (e) => { e.stopPropagation(); open(false); onMap(); });
   document.getElementById('setLog').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onLog) onLog(); });
   if (dev) {   // v2.69 testers only: cheats on / off. In a fight it asks once more, because the reload ends the fight.
     const b = document.getElementById('setDev'), note = document.getElementById('setDevS'), idle = note.textContent; let sure = null;

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.82.0">
+<meta name="game-version" content="2.83.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -162,10 +162,6 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 .node.sel{color:#fff}
 .node.boss .dot{border-radius:12px;width:44px;height:44px;margin-top:-2px}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 #5cb8ff66}50%{box-shadow:0 0 0 7px #5cb8ff00}}
-#storyBar{display:flex;align-items:flex-start;justify-content:space-between;position:relative;margin:4px 12% 0}
-#storyBar::before{content:'';position:absolute;left:16%;right:16%;top:19px;height:3px;background:#1e3452;z-index:0}
-#storyBar:has(.node:nth-child(5)){margin:4px 0 0}
-#storyBar:has(.node:nth-child(5)) .node>span:last-child{white-space:normal;line-height:1.15;padding:0 3px}
 #storyInfo{margin-top:12px;padding:12px;border-radius:12px;background:#0b1527;border:1px solid #1e3452;text-align:left}
 #storyInfo h3{margin:0 0 4px;font-size:15px}#storyInfo p{margin:4px 0 0;font-size:12px;line-height:1.4;color:#b9c8dd}#storyInfo .meta{margin-top:8px;font-size:11px;color:#8fa6c4;line-height:1.5}
 #stageInfo{margin-top:12px;padding:12px;border-radius:12px;background:#0b1527;border:1px solid #1e3452;text-align:left}
@@ -342,7 +338,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     </div>
     <div id="storyOpts" class="hidden">
       <div class="group"><label>STORY — <span id="storyCount"></span></label>
-        <div id="storyBar"></div>
+        <button id="storyBar"></button>
         <div id="storyInfo"></div></div>
     </div>
     <div class="stack">
@@ -392,7 +388,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.82.0</div>
+    <div id="ver">VERSION 2.83.0</div>
   </div>
 </div>
 

@@ -47,10 +47,12 @@ import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
 import { createMission, MISSIONS, ORIGINS, originOpen } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
+import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
+import { SPOTS, createTravelMap } from './travelMap.js';
 import { showYouAreHere, preloadMap, mapOpen, mapTap } from './worldMap.js';
 import { ZONES, zoneOf, exitOpen } from './hubZones.js';
 import { readDevMode, setDevMode } from './devMode.js';
@@ -62,7 +64,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.82.0';
+const VERSION = '2.83.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2790,7 +2792,8 @@ function gpFrame(raw) {
   else if (f.on) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
-    if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
+    if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
+    else if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
     else if (ex && ex.active && !$('team').classList.contains('hidden')) gp.nav($('team'), f, () => $('btnTeamBack').click());
     else if (ex && ex.active) { gp.clearFocus(); ex.pad(f, dt); }
     else {
@@ -2841,7 +2844,7 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, dev: TESTER ? { on: DEV, set: switchDev, ask: () => started && !state.winner } : null, onLog: () => blog.open(), onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, dev: TESTER ? { on: DEV, set: switchDev, ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
@@ -3117,8 +3120,8 @@ function paintLadder() {
   const st = STAGES[settings.stage], r = st.reward;
   $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
 }
-// v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
-// tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
+// v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
+// when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
 const STORY_ZONES = ['ashford', 'khemet', 'market', 'therma', 'south'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
@@ -3138,26 +3141,40 @@ function storyStats(id) {
   return { won: fights.filter((e) => ex.save.cleared(e.id)).length, fights: fights.length, boss, bossWon: !!boss && ex.save.cleared(boss.id),
     caches: z.caches.filter((c) => ex.save.cache(c.id)).length, cacheN: z.caches.length };
 }
+const placeLook = (id) => {
+  const o = SPOTS[id].origin; if (o) return campaign.done(o) ? 'cleared' : 'open';
+  if (!storyReached(id)) return 'locked';
+  const st = storyStats(id); return st.bossWon || (!st.boss && st.won === st.fights) ? 'cleared' : 'open';
+};
+const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">Fights won ' + st.won + '/' + st.fights +
+  (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold</div>'; };
+// The card beside the map. A locked place only says how to get there.
+function placeCard(id) {
+  const o = SPOTS[id].origin; if (o) return { html: '<h3>' + ORIGINS[o].name + ' · ' + ORIGINS[o].place + '</h3><p>' + ORIGINS[o].line + '</p>', go: 'PLAY THE PROLOGUE' };
+  if (!storyReached(id)) { const x = STORY_ZONES.flatMap((z) => zoneOf(z, TESTER).exits).find((e) => e.to === id); return { html: '<h3>' + PLACE_NAMES[id] + '</h3><p>' + (x ? x.msg : '') + '</p>', go: 'LOCKED', off: true }; }
+  return { html: zoneHTML(id), go: started && !state.winner && !DEV ? 'GO HERE NEXT' : 'EXPLORE ' + ZONES[id].short };
+}
+const travel = createTravelMap({
+  ids: DEV ? Object.keys(SPOTS).filter((id) => SPOTS[id].origin || STORY_ZONES.includes(id)) : STORY_ZONES, instant: DEV, sfx, look: placeLook, card: placeCard,
+  current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || ex.save.where,
+  pick: (id) => { if (!DEV && !SPOTS[id].origin) { ex.save.setWhere(id); paintMenu(); } },
+  go: travelTo
+});
+// Go to a place from wherever you are: the menu, another city, a prologue or (dev) the middle of a fight.
+function travelTo(id) {
+  unlock();
+  if (!DEV && started && !state.winner) { paintMenu(); return; }   // a paused fight goes on; the pick counts afterwards
+  if (started) resetToIdle();
+  ex.stepOut(); if (mission) closeMission();
+  if (SPOTS[id].origin) { startMission(SPOTS[id].origin, campaign.done(SPOTS[id].origin)); return; }
+  ex.save.setWhere(id); backToHub(); ex.toast('<b>' + ZONES[id].name.toUpperCase() + '</b>', 1800);
+}
 function paintStory() {
   if (!ex) return;
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
-  const bar = $('storyBar'); bar.innerHTML = '';
-  let doneN = 0;
-  STORY_ZONES.forEach((id, i) => {
-    const z = ZONES[id], st = storyStats(id), un = storyReached(id), done = st.bossWon || (!st.boss && st.won === st.fights);
-    if (done) doneN++;
-    const b = document.createElement('button');
-    b.className = 'node ' + (done ? 'cleared' : un ? 'open' : 'locked') + (ex.save.where === id ? ' sel' : '');
-    b.dataset.z = id; b.setAttribute('aria-label', z.short + (done ? ' cleared' : un ? '' : ' locked'));
-    b.innerHTML = '<span class="dot">' + (done ? '✓' : un ? i + 1 : '🔒') + '</span><span>' + z.short + '</span>';
-    b.addEventListener('click', () => { if (!un) { sfx.error(); return; } ex.save.setWhere(id); sfx.select(); paintMenu(); });
-    bar.appendChild(b);
-  });
-  $('storyCount').textContent = doneN + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  const id = ex.save.where, z = ZONES[id], st = storyStats(id);
-  $('storyInfo').innerHTML = '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">Fights won ' + st.won + '/' + st.fights +
-    (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold' +
-    '<br><b>Your team:</b> story fights use your 5-slot team. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM).</div>';
+  travel.preview($('storyBar'));
+  $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<div class="meta"><b>Your team:</b> story fights use your 5-slot team. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM).</div>';
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
@@ -3334,11 +3351,14 @@ const heroName = () => campaign.hero.name || 'Commander';
 async function openOrigins() {
   unlock(); if (started && !state.winner) return;
   sfx.select(); const go = await cg.origins(); if (!go) { paintMenu(); return; }
-  if (go.restart) campaign.replay(go.origin);
-  campaign.setCurrent(go.origin);
+  startMission(go.origin, go.restart);
+}
+async function startMission(id, restart) {
+  if (restart) campaign.replay(id);
+  campaign.setCurrent(id);
   await loadLazySprites();
   if (started) resetToIdle();
-  mission = createMission(go.origin, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
+  mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
   walkMission();
 }
 function walkMission() {
@@ -3871,7 +3891,8 @@ ex = initExplore({
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || mapOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || mapOpen() || travel.isOpen(),
+  onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
   getCam: () => camMode,
@@ -3886,6 +3907,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  travel,
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),

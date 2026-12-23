@@ -73,7 +73,8 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
     all('.cgP button').forEach((b) => b.addEventListener('click', () => { sfx.select(); played = b.dataset.p === '1'; save.setPlayed(played); paint(); }));
     $('#cgName').addEventListener('change', (e) => { e.target.value = save.setHero({ name: e.target.value }).name; });
     const go = (restart) => { save.setHero({ name: $('#cgName').value }); sfx.turn(); close({ origin: pick, restart }); };
-    $('#cgGo').addEventListener('click', () => { if (played === null) { sfx.error(); $('#cgQ').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } go(save.done(pick)); });   // unanswered: show them the question $('#cgRe').addEventListener('click', () => go(true));
+    $('#cgGo').addEventListener('click', () => { if (played === null) { sfx.error(); $('#cgQ').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } go(save.done(pick)); });   // unanswered: show them the question
+    $('#cgRe').addEventListener('click', () => go(true));
     paint(); return p;
   }
 

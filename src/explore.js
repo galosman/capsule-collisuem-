@@ -743,6 +743,7 @@ body.mission #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal
 #xGold{font-size:12px;font-weight:900;color:#ffd36b;margin-top:2px}
 #xMenu{position:absolute;right:calc(8px + var(--sar));top:calc(166px + var(--sat));width:112px;min-height:38px;font-size:12px;pointer-events:auto}
 #xCam{position:absolute;right:calc(8px + var(--sar));top:calc(210px + var(--sat));width:112px;min-height:38px;font-size:11px;pointer-events:auto}
+#xTravel{position:absolute;right:calc(8px + var(--sar));top:calc(254px + var(--sat));width:112px;min-height:38px;font-size:12px;pointer-events:auto}
 #xStick{position:absolute;left:calc(18px + var(--sal));bottom:calc(22px + var(--sab));width:124px;height:124px;border-radius:50%;background:radial-gradient(#ffffff14,#ffffff06 70%);border:2px solid #ffffff2a;pointer-events:auto;touch-action:none}
 #xStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(#cfe6ff,#6f9ccc);box-shadow:0 4px 14px #0009;opacity:.85}
 #xAct{position:absolute;right:calc(18px + var(--sar));bottom:calc(30px + var(--sab));min-width:128px;min-height:64px;border-radius:32px;font-size:14px;font-weight:950;letter-spacing:.06em;background:linear-gradient(#ffcf4d,#d8961a);color:#1d1400;border:2px solid #ffe7a6;pointer-events:auto;box-shadow:0 0 0 3px #ffc23a44,0 6px 18px #0009}
@@ -782,7 +783,7 @@ body.xScene #xHud{display:none}
 @keyframes xBlink{50%{opacity:.2}}
 @media (orientation:landscape) and (max-height:540px){
   #xScene .bar{height:8vh}#xLine{bottom:calc(8vh + 6px)}#xSkip{top:calc(8vh + 6px)}#xLine p{font-size:14px;min-height:0}
-  #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}#xCam{top:calc(188px + var(--sat));width:100px}
+  #xSquad{top:calc(58px + var(--sat))}#xMap{width:100px}#xRadar{width:84px;height:84px}#xMenu{top:calc(146px + var(--sat));width:100px}#xCam{top:calc(188px + var(--sat));width:100px}#xTravel{top:calc(230px + var(--sat));width:100px}
   #xStick{width:108px;height:108px;bottom:calc(14px + var(--sab))}#xAct{bottom:calc(18px + var(--sab))}#xToast{bottom:calc(20px + var(--sab))}
 }`;
 
@@ -793,6 +794,7 @@ const HUD_HTML = `
 <div id="xMap" class="xp"><div id="xRadar"><canvas width="102" height="78"></canvas></div><div id="xCount"></div><div id="xGold"></div></div>
 <button id="xMenu" class="panel">☰ MENU</button>
 <button id="xCam" class="panel" aria-label="Camera view">CAM · ISO</button>
+<button id="xTravel" class="panel hidden" aria-label="Travel map">✈ MAP</button>
 <div id="xStick" aria-label="Move"><i></i></div>
 <button id="xAct" class="hidden">INTERACT</button>
 <div id="xToast"></div>
@@ -1406,6 +1408,10 @@ export function initExplore(deps) {
   // v2.50: tap the squad portraits (✎ TEAM) to open Edit Team over the hub; wild fights use this 5-slot team.
   $('xSquad').addEventListener('click', () => { if (!active || scene || busy || !deps.onTeam) return; sfx.select(); keys.clear(); stick = { x: 0, y: 0, id: null }; deps.onTeam(); });
   $('xCam').addEventListener('click', () => { sfx.select(); setPov(!pov); });
+  // v2.83 dev: the travel map from anywhere in the story (main.js openTravel); standing still while it is open
+  $('xTravel').classList.toggle('hidden', !deps.dev);
+  function openTravel() { if (!active || scene || busy || !deps.onTravel) return; keys.clear(); stick = { x: 0, y: 0, id: null }; path = null; pending = null; built.marker.visible = false; deps.onTravel(); }
+  $('xTravel').addEventListener('click', openTravel);
   addEventListener('keydown', (e) => {
     if (!active || e.defaultPrevented || (deps.blocked && deps.blocked())) return;
     const k = e.key.toLowerCase();
@@ -1415,6 +1421,7 @@ export function initExplore(deps) {
     else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); interact(); }
     else if (k === 'escape') exitHub();
     else if (k === 'c') setPov(!pov);
+    else if (k === 'm' && deps.dev) openTravel();
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   // Gamepad (v2.35, main.js calls this each frame while a pad is in use): left stick / d-pad walk, right stick
@@ -1431,6 +1438,7 @@ export function initExplore(deps) {
     if (busy) return;
     if (P.has('A')) interact();
     else if (P.has('RT')) { sfx.select(); setPov(!pov); }
+    else if (P.has('LT') && deps.dev) openTravel();
     else if (P.has('MENU') || P.has('VIEW')) { sfx.select(); exitHub(); }
   }
   addEventListener('blur', () => keys.clear());
@@ -1590,7 +1598,7 @@ export function initExplore(deps) {
 
   return {
     get active() { return active; },
-    enter, enterMission, get mission() { return mission; }, get goal() { return goal; }, endMission() { if (active) leave(); endMission(); }, frame, exit: exitHub, pad, paintSquad, toast,
+    enter, enterMission, get mission() { return mission; }, get goal() { return goal; }, endMission() { if (active) leave(); endMission(); }, stepOut() { if (!active) return; save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); }, frame, exit: exitHub, pad, paintSquad, toast,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
       if (!won) return { gold: 0, first: false, recruit: null };

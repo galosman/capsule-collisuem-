@@ -1,17 +1,18 @@
 // Justin's world map (v2.79): when a prologue ends, the camera drops from the whole world onto the place it happened,
-// "YOU ARE HERE". Data first, so names and spots are one-line edits. All names are placeholders (Justin, 2026-12-23).
+// "YOU ARE HERE". Data first, so spots are one-line edits; names live in placeNames.js. The Story travel map is travelMap.js.
 //
 // x / y = where on the picture, 0-1 from its top left. `wide: true` = also named on the whole-world view.
 // NEVER name the storm city in the northeast corner here: what it is, is a story secret.
+import { PLACE_NAMES as N } from './placeNames.js';
 export const MAP_IMG = 'assets/map/world.webp', MAP_RATIO = 16 / 9;
 export const PLACES = {
-  aethel: { name: 'Aethel', x: 0.796, y: 0.382 },
-  docks: { name: 'The Docks', x: 0.5435, y: 0.601 },
-  khemet: { name: 'Khemet', x: 0.167, y: 0.228, wide: true },
-  slums: { name: 'West Side Slums', x: 0.101, y: 0.449 },
-  mainCity: { name: 'Middle City', x: 0.5435, y: 0.332, wide: true },
-  therma: { name: 'Therma City', x: 0.656, y: 0.345, wide: true },
-  ashford: { name: 'Ashford', x: 0.4775, y: 0.808, wide: true }
+  aethel: { name: N.aethel, x: 0.796, y: 0.382 },
+  docks: { name: N.docks, x: 0.5435, y: 0.601 },
+  khemet: { name: N.khemet, x: 0.167, y: 0.228, wide: true },
+  slums: { name: N.slums, x: 0.101, y: 0.449 },
+  mainCity: { name: N.mainCity, x: 0.5435, y: 0.332, wide: true },
+  therma: { name: N.therma, x: 0.656, y: 0.345, wide: true },
+  ashford: { name: N.ashford, x: 0.4775, y: 0.808, wide: true }
 };
 // Which place each prologue ends on, and the line under its name. Phattra's place is Claude's guess.
 export const ORIGIN_PLACE = {

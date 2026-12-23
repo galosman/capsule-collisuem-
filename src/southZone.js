@@ -9,9 +9,10 @@
 // top hat are cut out of his pictures. Their art loads when you walk in. The two children only talk: never opponents.
 // `looks`: which drawing and name an enemy type wears in that fight.
 // `watcher`: the man in the top hat. He stands at the edge of things and is gone when you come close.
+import { PLACE_NAMES } from './placeNames.js';
 
 export const SOUTH = {
-  id: 'south', tester: true, name: 'The South', short: 'THE SOUTH', theme: 'south', arena: 'south', w: 34, h: 26,
+  id: 'south', tester: true, name: 'The South', short: PLACE_NAMES.south.toUpperCase(), theme: 'south', arena: 'south', w: 34, h: 26,
   scatter: 'the smoke', menuSub: 'STORY MODE · THE SOUTH',
   spawn: { x: 30.5, z: 21.4, face: -Math.PI / 2 },
   watcher: { art: 'southHat', scale: 0.95, spots: [[5, 6.1], [23, 3.9], [2.8, 22.6], [16.6, 9.4]] },

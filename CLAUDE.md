@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.82.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.83.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -180,6 +180,10 @@ Current version: **2.82.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - `watcher` {art, spots}: the man in the top hat stands at a spot, fades when you come within 4.6 cells, then turns up elsewhere (`stepWatcher`, hook `explore().watcher`). Near PG: nobody names him, no killings shown.
   - Battle map `ARENAS.south` (10x10 coal wharf, canal with two 2-wide bridges; not in ARENA_ORDER, testers get it in Practice). Changing its rows: `node tools/arena-check.mjs south` must say OK (corner slots, the Enforcer's 2-wide body and Hop units are easy to wall in). Sims (AI mirror, 100): 41/59, avg 8 turns.
   - Tests `tests/south.test.mjs`, `tools/e2e-south.mjs W H tag` (URL env for live).
+- Story travel map (v2.83, Justin's clean atlas picture; the painted world map stays for "YOU ARE HERE"): `src/travelMap.js` = SPOTS (pins, ids = hub zones, spot 0-1 on the picture, side of the name) + LANDMARKS (names only) + pure camera maths + the full-screen map `#atOv`; art `assets/map/atlas.webp` (430 KB, loaded when the map opens) and `atlas-small.webp` (menu preview). ALL place names = `src/placeNames.js` (both maps, zone `short`). Never label the storm city; the factory city and the far north are undecided. A new zone needs a SPOTS entry (tested).
+  - Story menu: `#storyBar` is a small map with dots; a tap opens the big one. Slide, pinch, wheel, + / −; a tap picks the nearest pin (pins themselves ignore pointers), locked places say how to get there. main.js `placeLook` / `placeCard` / `travelTo`. Regular players never see tester zones.
+  - Dev (cheats on, so the separate dev save): `instant` = one tap on a pin goes there at once, prologues included (SPOTS with `origin`), from the Story menu, `#xTravel` MAP in any city or prologue (key M, pad LT) and ⚙ "Travel map" during a fight.
+  - Pad: stick / d-pad jumps between places, A goes, B closes, right stick slides, triggers zoom. Hook `__capsule.travel`. Tests `tests/travelMap.test.mjs`, `tools/e2e-travel.mjs W H tag` (URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

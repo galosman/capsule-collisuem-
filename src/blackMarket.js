@@ -1,3 +1,4 @@
+import { PLACE_NAMES } from './placeNames.js';
 // The Quota Black Market (v2.77, Justin's brief + five pictures, saved in /mnt/project-files/black-market/): where Quotas are
 // bought and sold, in the main city's southwest, near its western entrance (Therma City is northeast; Justin's map: /mnt/project-files/world-map/), on iron decks hung under the Middle City, above the fog and chimneys of the slums. Pure data, no DOM.
 // The walkable look and the battle look are in blackMarketLook.js; hubZones.js adds the zone to ZONES.
@@ -12,7 +13,7 @@
 //        '~' open air over the slums  '#' iron wall  'K' riveted column  'T' trader  'w' watch counter  'q' quota cart
 //        'C' lift cage  'k' bar  'j' table  'M' quota engine  'e' bond table  'U' stairs up  'p' buyer  'L' lamp  'x' crate  'b' barrel  's' sacks
 export const MARKET = {
-  id: 'market', name: 'Quota Black Market', short: 'BLACK MARKET', theme: 'market', tester: true,
+  id: 'market', name: 'Quota Black Market', short: PLACE_NAMES.market.toUpperCase(), theme: 'market', tester: true,
   arena: 'azurea', arenaTheme: 'market',   // fights: the gap map (a shove off the deck is a long way down) in the market's own look
   w: 34, h: 26, scatter: 'the crowd', menuSub: 'STORY MODE · UNDER THE MIDDLE CITY',
   spawn: { x: 7, z: 20.5, face: Math.PI },

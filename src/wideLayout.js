@@ -74,8 +74,8 @@ const CSS = `
   body #xSquad .sq{width:46px;height:46px;border-radius:11px}body #xSquad .sq.lead{width:54px;height:54px;margin-top:-8px}
   body #xStick{left:var(--sL);bottom:calc(var(--sB) + 74px)}
   body #xAct{right:var(--sR);bottom:var(--sB);min-width:170px;min-height:72px;border-radius:36px;font-size:16px}
-  body #xCam,body #xMenu{top:auto;bottom:calc(var(--sB) + 86px);width:124px;min-height:44px}
-  body #xCam{right:var(--sR)}body #xMenu{right:calc(var(--sR) + 134px)}
+  body #xCam,body #xMenu,body #xTravel{top:auto;bottom:calc(var(--sB) + 86px);width:124px;min-height:44px}
+  body #xCam{right:var(--sR)}body #xMenu{right:calc(var(--sR) + 134px)}body #xTravel{right:calc(var(--sR) + 268px)}
   body #xToast{bottom:calc(var(--sB) + 180px)}
   body #xSkip{right:var(--sR)}
 }

@@ -1,0 +1,6 @@
+// Every place name in one spot. All of them are placeholders (Justin, 2026-12-23): change one here and both maps
+// (travelMap.js, worldMap.js), the Story menu and the EXPLORE button follow. Signs and dialogue keep their own text.
+export const PLACE_NAMES = {
+  ashford: 'Ashford', khemet: 'Khemet', therma: 'Therma City', market: 'Black Market', south: 'The South',   // walkable (ids = hub zones)
+  mainCity: 'Middle City', docks: 'The Docks', slums: 'West Side Slums', aethel: 'Aethel'
+};

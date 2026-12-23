@@ -16,13 +16,14 @@
 // Therma City (v2.39) adds: 'r' wet asphalt road, 'S' civic hall steps, 'H' command HQ floor (walkable);
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
+import { PLACE_NAMES } from './placeNames.js';
 import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
 
 export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
 
 const ASHFORD = {
-  id: 'ashford', name: 'Ashford – Slum Sector 3', short: 'ASHFORD', theme: 'ashford', w: 34, h: 26,
+  id: 'ashford', name: 'Ashford – Slum Sector 3', short: PLACE_NAMES.ashford.toUpperCase(), theme: 'ashford', w: 34, h: 26,
   spawn: { x: 13.5, z: 8.5, face: 0 },
   // Each rect: [x0, z0, x1, z1, glyph] (inclusive). Later rects overwrite earlier ones.
   rects: [
@@ -83,7 +84,7 @@ const ASHFORD = {
 // Khemet – the Border Necropolis (v2.22): desert ruins past the Ashford gate, a cursed rift with two stone bridges,
 // a tomb court, and the Temple of the Seal with its boss (Ankhara) waiting on the plaza.
 const KHEMET = {
-  id: 'khemet', name: 'Khemet – Border Necropolis', short: 'KHEMET', theme: 'khemet', w: 32, h: 24,
+  id: 'khemet', name: 'Khemet – Border Necropolis', short: PLACE_NAMES.khemet.toUpperCase(), theme: 'khemet', w: 32, h: 24,
   spawn: { x: 15.5, z: 21.2, face: Math.PI },
   rects: [
     [0, 23, 31, 23, 'W'], [31, 0, 31, 23, 'W'],          // south + east: low sandstone walls
@@ -140,7 +141,7 @@ const KHEMET = {
 // Command HQ war room (NE), East River steel bridge + police chokepoint (SE), transit platform + slum market (SW),
 // fountain plaza in the middle. It rains. Battles here use the Azurea Sky-Grid (Therma's rooftops).
 const THERMA = {
-  id: 'therma', name: 'Therma City – Northeast Territory', short: 'THERMA CITY', theme: 'therma', arena: 'azurea', w: 34, h: 26,
+  id: 'therma', name: 'Therma City – Northeast Territory', short: PLACE_NAMES.therma.toUpperCase(), theme: 'therma', arena: 'azurea', w: 34, h: 26,
   scatter: 'the rain', menuSub: 'STORY MODE · THE NORTHEAST TERRITORY',
   spawn: { x: 6.5, z: 20.5, face: Math.PI },
   rects: [
