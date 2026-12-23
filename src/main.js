@@ -17,7 +17,7 @@ import {
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
-import { RAGE, CUT, setCut, ARC, ARC_SHAPES, setArcShape } from './rage.js';
+import { RAGE, CUT, CUT_MODES, setCut, cutsWith, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.74.0';
+const VERSION = '2.75.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -925,10 +925,10 @@ function refreshUI() {
   if (act && s && t && t.alive && canAttack(state, s, t)) {
     const p = previewDamage(state, s, t), tc = cfgOf(t);
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
-    const life = lifeLeft(s, t, true);
+    const life = lifeLeft(s, t);
     koTarget = p.normal >= life ? t.id : null;
     if (p.normal >= life) txt = '<span class="kob">KO</span> ' + txt; else if (p.crit >= life) txt = '<span class="kob maybe">KO ON CRIT</span> ' + txt;
-    if (life < t.hp) txt += ' · <span class="adv">' + (t.cut ? 'HEALTH CUT' : 'CUTS HEALTH') + ': dies at ' + (t.hp - life) + ' HP</span>';
+    if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
     if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
@@ -1066,7 +1066,7 @@ function abilityPreview(s) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
-  const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(null, w) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
+  const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'decree') return '<b>Royal Decree</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
@@ -1083,12 +1083,12 @@ function abilityPreview(s) {
   if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
   if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
   if (ab.id === 'lastCall') {
-    const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), R0 = '<span style="color:#ff6b81">';
-    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + (d >= lifeLeft(s, t) && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
+    const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), life = lifeLeft(s, t, ab.id), R0 = '<span style="color:#ff6b81">';
+    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= life ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol || life < t.hp ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP') + (life < t.hp && d < life ? ' · <b>CUTS HEALTH</b>: dies at ' + (t.hp - life) + ' HP this turn' : '')) + (d >= life && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
   }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
-    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
+    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (cutsWith(ab.id) ? ' · <b>CUTS HEALTH</b> 30% this turn' : '') + ' · no counter';
   }
   if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
@@ -1974,7 +1974,7 @@ async function playAbility(ev) {
     await tween(150, (k) => v.body.position.set(dx * (1 - k), 0, dz * (1 - k)));
     await finishHits(ev.hits, red);
     if (ev.again) { fx.text('AGAIN', up(uPos(u), 1.6), { color: '#ffc247', size: 0.8, life: 1.1 }); sfx.bright(); }
-    logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'cuts ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
+    logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'hits ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
   } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
     await faceTo(v, p, c, 110); sfx.windup();
@@ -4020,8 +4020,9 @@ if (DEV) {
 if (DEV) {
   const b = document.createElement('button'), prev = $('btnDevArc');
   b.id = 'btnDevCut'; b.style.cssText = prev.style.cssText;
-  const paint = () => { setCut(settings.devCut); b.textContent = 'BEAK HEALTH CUT: ' + (CUT.on ? 'ON' : 'OFF'); };
-  b.onclick = (e) => { e.stopPropagation(); settings.devCut = !settings.devCut; saveSettings(); paint(); if (state) refreshUI(); };
+  const modes = Object.keys(CUT_MODES);
+  const paint = () => { setCut(settings.devCut === true ? 'lastCall' : settings.devCut); b.textContent = 'BEAK HEALTH CUT: ' + CUT_MODES[CUT.mode]; };
+  b.onclick = (e) => { e.stopPropagation(); settings.devCut = modes[(modes.indexOf(CUT.mode) + 1) % modes.length]; saveSettings(); paint(); if (state) refreshUI(); };
   paint(); prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {

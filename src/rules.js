@@ -10,7 +10,7 @@ import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
-import { CUT, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
+import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -618,10 +618,11 @@ export const rageFull = (u) => hasRage(u) && !u.zerk && !!u.fury && u.fury.n >= 
 export const canSnap = (s, u) => rageFull(u) && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
 // The health cut (CUT in rage.js): u.cut = { by: team, hp: the line } until the turn ends.
 const cutLine = (u) => Math.floor(u.maxHp * CUT.line);
-const canCut = (a, d) => CUT.on && hasRage(a) && a.team !== d.team && !isProp(d) && !cfgOf(d).isSymbol && !(d.status && d.status.aegis);
-// How much damage from a's team it takes to knock d out right now (a = null: only a cut that is already there).
-export function lifeLeft(a, d, basic = false) {
-  const line = d.cut ? d.cut.hp : basic && a && canCut(a, d) ? cutLine(d) : 0;
+const canCut = (a, d) => a.team !== d.team && !isProp(d) && !cfgOf(d).isSymbol && !(d.status && d.status.aegis);
+// How much damage from a's team it takes to knock d out right now. abilityId = the ability about to
+// be used, when that one makes the cut itself.
+export function lifeLeft(a, d, abilityId = null) {
+  const line = d.cut ? d.cut.hp : a && cutsWith(abilityId) && canCut(a, d) ? cutLine(d) : 0;
   return Math.max(1, d.hp - line);
 }
 // After a hit: at or under the line = dead on the spot. Marks the event for the animation.
@@ -1308,11 +1309,10 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   const shielded = consumeAegis(d);
   const rd = {}, taken = redirect(state, d, damage, a.team, rd);
   if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke) delete a.status.masterstroke; }
-  const before = d.hp, cuts = !counter && taken > 0 && canCut(a, d) && !shielded && !d.cut;
+  const before = d.hp;
   breakStealth(a); breakStealth(d);
   d.hp = Math.max(0, d.hp - taken);
   charge(state, a.team, d, before - d.hp);
-  if (cuts && d.hp > 0) { d.cut = { by: a.team, hp: cutLine(d) }; rd.cut = d.cut.hp; }
   if (p.spot) delete d.status.spot;
   if (p.dagger) a.daggerUsed = true;
   let leech = 0;   // Blood Frenzy: the Fiend heals part of what its own attacks deal
@@ -1719,14 +1719,16 @@ export function canSwap(state, u, a, range) {
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
 export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.jam)) || (a.elx && a.elx.by !== a.team));
 
-function hit(state, source, d, damage) {
+function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
+  const cuts = cutsWith(abilityId) && !d.cut && canCut(source, d);   // before the shield is used up
   const shielded = consumeAegis(d);
   const rd = {}, dealt = redirect(state, d, damage, source.team, rd);
   if (source.team !== d.team) { breakStealth(d); breakStealth(source); }
   const before = d.hp;
   d.hp = Math.max(0, d.hp - dealt);
   charge(state, source.team, d, before - d.hp);
+  if (cuts && dealt > 0 && d.hp > 0) { d.cut = { by: source.team, hp: cutLine(d) }; rd.cut = d.cut.hp; }
   cutDeath(state, source.team, d, rd);
   const spot = damage > 0 && spotted(d, source.team);
   if (spot) delete d.status.spot;
@@ -1870,7 +1872,7 @@ export function performAbility(state, u, x, z) {
     if (ab.id === 'hitRun' && u.alive) { u.free = { ...(u.free || {}), move: true }; ev.freeMove = true; }
   } else if (ab.id === 'lastCall') {
     const f = unitById(state, t.unitId), fin = lastCallKills(state, f), alone = fin && f.hp > f.maxHp * RAGE.weak;
-    ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
+    ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult), ab.id)); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
     // A knockout: he may do it again for free this turn (still one enemy each, same rules).
     if (!f.alive && !isProp(f) && u.alive && !state.winner && (u.chain || 0) < RAGE.chain) { u.chain = (u.chain || 0) + 1; u.encore = true; u.abilityUsed = null; ev.again = true; }
   } else if (ab.id === 'redArc') {
@@ -1880,7 +1882,7 @@ export function performAbility(state, u, x, z) {
       const f = unitAt(state, p.x, p.z);
       if (!f || f.team === u.team || seen.has(f.id)) continue;
       seen.add(f.id);
-      ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+      ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult), ab.id));
       if (state.winner) break;
     }
   } else if (ab.id === 'horusStrike') {

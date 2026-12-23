@@ -123,11 +123,10 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
   const tc = cfgOf(target);
   if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0);   // a barricade: only worth it with nothing better to do
-  const life = lifeLeft(attacker, target, true);   // a health cut brings the end closer (London Beak)
+  const life = lifeLeft(attacker, target);   // a health cut brings the end closer (London Beak)
   const certainKill = p.normal >= life;
   const critKill = !certainKill && p.crit >= life;
   let s = exp * 0.3;
-  if (!certainKill && life < target.hp && !target.cut) s += (target.hp - life) * 0.12;   // he opens, the others finish
   if (certainKill) s += 10 + tc.hp / 25;
   else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
@@ -202,9 +201,11 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
 }
 
 // Value of dealing `dmg` to `target` with an ability (no crit, no counter).
-function hitValue(state, target, dmg) {
-  const tc = cfgOf(target), kill = dmg >= lifeLeft(null, target);
+// by + ab: only for an ability that may cut health (London Beak): the kill comes sooner, and the rest of the team can finish.
+function hitValue(state, target, dmg, by = null, ab = null) {
+  const tc = cfgOf(target), life = by ? lifeLeft(by, target, ab.id) : lifeLeft(null, target), kill = dmg >= life;
   let s = Math.min(dmg, target.hp) * 0.3;
+  if (!kill && !target.cut && life < target.hp && state.ap - ab.cost >= CONFIG.attackCost) s += (target.hp - life) * 0.12;
   if (kill) s += 10 + tc.hp / 25;
   if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);
   if (!tc.isSymbol && kill && monstersLeft(state, target.team) === 1) s += 500;
@@ -312,12 +313,12 @@ function abilityOptions(state, ctx, prof, u) {
   } else if (ab.id === 'lastCall') {
     for (const t of targets) {
       const f = unitById(state, t.unitId);
-      out.push({ score: hitValue(state, f, lastCallKills(state, f) ? f.hp : abilityDamage(state, u, f, ab.mult)) - (ab.again ? 0.1 : 1.6), action: act(t) });
+      out.push({ score: hitValue(state, f, lastCallKills(state, f) ? f.hp : abilityDamage(state, u, f, ab.mult), u, ab) - (ab.again ? 0.1 : 1.6), action: act(t) });
     }
   } else if (ab.kind === 'arc') {
     for (const o of arcOptions(state, u)) {
       const t = targets.find((p) => o.lane.some((q) => q.x === p.x && q.z === p.z) && p.lane.length === o.lane.length && p.lane.every((q, i) => q.x === o.lane[i].x && q.z === o.lane[i].z));
-      if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult)), 0) - 1.6, action: act(t) });
+      if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab), 0) - 1.6, action: act(t) });
     }
   } else if (ab.id === 'horusStrike') {
     for (const t of targets) {

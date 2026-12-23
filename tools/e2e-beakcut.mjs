@@ -1,4 +1,4 @@
-// v2.74 test: London Beak's health cut (dev switch). Usage: node tools/e2e-beakcut.mjs W H tag   (URL env = live)
+// v2.75 test: London Beak's health cut (dev switch: off / Last Call / berserk Red Arc, never his normal attack). Usage: node tools/e2e-beakcut.mjs W H tag   (URL env = live)
 import path from 'path'; import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'); fs.mkdirSync(SCRATCH, { recursive: true });
@@ -13,7 +13,7 @@ await page.goto((process.env.URL || 'http://game.test/index.html') + '?dev', { w
 await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 60000 });
 await ev(() => { const c = window.__capsule; c.settings.devUlt = false; c.profile.setTeam(['londonBeak', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); });
 const sw = page.locator('#btnDevCut'); await sw.scrollIntoViewIfNeeded(); ok((await sw.textContent()).endsWith('OFF'), 'the health cut starts off');
-await sw.tap(); ok((await sw.textContent()).endsWith('ON'), 'the dev switch turns it on'); await shot('0-menu');
+for (const n of ['LAST CALL', 'BERSERK', 'OFF', 'LAST CALL']) { await sw.tap(); ok((await sw.textContent()).endsWith(n), 'switch: ' + n); } await shot('0-menu');
 await page.locator('#btnStart').scrollIntoViewIfNeeded(); await page.tap('#btnStart'); await idle();
 const ids = await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'phattra'; for (const r of s.board) r.fill('Plains');
   const by = (t, team) => s.units.find((u) => u.type === t && u.team === team), b = by('londonBeak', 'player'), k = by('ironKnight', 'player'), e = by('forestGolem', 'enemy') || s.units.find((u) => u.team === 'enemy' && !u.cmd);
@@ -21,13 +21,23 @@ const ids = await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enem
   c.syncViews(); c.select(b.id); return { b: b.id, k: k.id, e: e.id }; });
 await page.waitForTimeout(700);
 const tapE = async () => { await ev(() => window.__capsule.tapTile(3, 3)); await page.waitForTimeout(350); };
-await tapE(); console.log('preview:', await page.textContent('#preview')); ok(/CUTS HEALTH/.test(await page.textContent('#preview')), 'preview announces the cut'); await shot('1-preview');
-await page.tap('#btnAttack'); await page.waitForTimeout(500); await idle(); await page.waitForTimeout(500);
-let e = await ev((id) => { const c = window.__capsule, u = c.state.units.find((x) => x.id === id); return { hp: u.hp, max: u.maxHp, cut: u.cut, bar: c.views.get(id).cut }; }, ids.e);
+const cutOf = (id) => ev((i) => { const c = window.__capsule, u = c.state.units.find((x) => x.id === i); return { hp: u.hp, max: u.maxHp, cut: u.cut, bar: c.views.get(i).cut }; }, id);
+await tapE(); ok(!/HEALTH/.test(await page.textContent('#preview')), 'his normal attack cuts nothing');
+const aim = async () => { await page.tap('#btnAbility'); await page.waitForTimeout(700); await ev(() => window.__capsule.aimTap(3, 3)); await page.waitForTimeout(400); };
+await aim(); console.log('preview:', await page.textContent('#preview')); ok(/CUTS HEALTH/.test(await page.textContent('#preview')), 'Last Call announces the cut'); await shot('1-preview');
+await page.tap('#btnAbility'); await page.waitForTimeout(500); await idle(); await page.waitForTimeout(500);
+const e = await cutOf(ids.e);
 ok(e.cut && e.cut.hp === Math.floor(e.max * 0.3) && e.bar > 0.25, 'the bar lost its bottom part: ' + JSON.stringify(e)); await shot('2-cut');
 await ev((i) => { const c = window.__capsule, u = c.state.units.find((x) => x.id === i.e); u.hp = u.cut.hp + 5; c.syncViews(); c.select(i.k); }, ids); await page.waitForTimeout(600);
 await tapE(); const t = await page.textContent('#preview'); console.log('preview:', t); ok(/^KO /.test(t) && /HEALTH CUT/.test(t), 'a teammate sees the KO'); await shot('3-mate');
 await page.tap('#btnAttack'); await page.waitForTimeout(700); await shot('4-prey'); await idle();
 ok(await ev((id) => !window.__capsule.state.units.find((x) => x.id === id).alive, ids.e), 'dead at the line, not at zero');
+// berserk version: Red Arc cuts everyone it hits
+const two = await ev((i) => { const c = window.__capsule, s = c.state; c.settings.devCut = 'redArc'; document.querySelector('#btnDevCut').onclick({ stopPropagation() {} }); while (!document.querySelector('#btnDevCut').textContent.endsWith('BERSERK')) document.querySelector('#btnDevCut').onclick({ stopPropagation() {} });
+  const b = s.units.find((u) => u.id === i.b), foes = s.units.filter((u) => u.team === 'enemy' && u.alive && !u.cmd).slice(0, 2); foes.forEach((f, n) => Object.assign(f, { x: 3 + n, z: 3, hp: f.maxHp }));
+  const k = s.units.find((u) => u.id === i.k); Object.assign(k, { x: 0, z: 6 }); b.zerk = 3; b.abilityUsed = null; delete b.encore; s.ap = 6; c.syncViews(); c.select(b.id); return foes.map((f) => f.id); }, ids);
+await page.waitForTimeout(700); await aim(); console.log('preview:', await page.textContent('#preview')); ok(/CUTS HEALTH/.test(await page.textContent('#preview')), 'Red Arc announces the cut'); await shot('5-arc');
+await page.tap('#btnAbility'); await page.waitForTimeout(700); await idle(); await page.waitForTimeout(400); await shot('6-arccut');
+const cs = [await cutOf(two[0]), await cutOf(two[1])]; ok(cs.every((c) => c.cut && c.bar > 0.25), 'both lost the bottom of their bar: ' + JSON.stringify(cs));
 const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404|Failed to load resource/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | '));
 await browser.close();

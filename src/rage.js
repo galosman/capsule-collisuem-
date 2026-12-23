@@ -25,10 +25,13 @@ export const ARC_SHAPES = { row: '1x3', square: '2x2' };
 export const ARC = { shape: 'row' };
 export const setArcShape = (s) => { if (ARC_SHAPES[s]) ARC.shape = s; };
 
-// Being tried out (Justin: "he preys on the weak"): his normal attack cuts the bottom `line` off the victim's health bar
-// for the rest of the turn; anybody on his team who brings them down to that line kills on the spot. ?dev switch only.
-export const CUT = { on: false, line: 0.3 };
-export const setCut = (v) => { CUT.on = !!v; };
+// Being tried out (Justin: "he preys on the weak"): one of his abilities cuts the bottom `line` off the victim's health
+// bar for the rest of the turn; anybody on his team who brings them down to that line kills on the spot. Never his normal
+// attack. `mode` = which ability does it: Last Call (one enemy) or the berserk Red Arc (everyone it hits). ?dev switch only.
+export const CUT_MODES = { off: 'OFF', lastCall: 'LAST CALL', redArc: 'BERSERK' };
+export const CUT = { mode: 'off', line: 0.3 };
+export const setCut = (m) => { CUT.mode = CUT_MODES[m] ? m : 'off'; };
+export const cutsWith = (abilityId) => CUT.mode !== 'off' && abilityId === CUT.mode;
 
 const pct = (v) => Math.round(v * 100) + '%';
 export const LAST_CALL = {
