@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { createModel, wornSkin, softTexture } from './models.js';
 import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
+import { CITY_SKINS, citySkinsReady, skinOf, paintPart, outlined, lineWidth, paintCity, cityOutline } from './inkCity.js';
 import { zoneScenery } from './inkScenery.js';
 import { zoneLife } from './inkLife.js';
 import { createArrival } from './arrivalCard.js';
@@ -37,32 +38,51 @@ const QUAD = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).toNonIndexed();
 const PRISM = (() => {
   const a = [-0.5, 0, -0.5], b = [-0.5, 0, 0.5], c = [-0.5, 1, 0], d = [0.5, 0, -0.5], e = [0.5, 0, 0.5], f = [0.5, 1, 0];
   const tris = [a, c, b, d, e, f, a, b, e, a, e, d, b, c, f, b, f, e, a, d, f, a, f, c];
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3)); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3)); g.computeVertexNormals(); g.userData.gable = true; return g;
 })();
+// PRISM's triangles face inwards (you see the far side of every roof). Ink style uses this one, turned the right way out.
+const GABLE = PRISM.clone(); { const p = GABLE.attributes.position.array; for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + k], p[i + 3 + k]] = [p[i + 3 + k], p[i + k]]; GABLE.computeVertexNormals(); }
 
 class Merge {
-  constructor() { this.p = []; this.n = []; this.c = []; this.uv = null; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.uv = null; this.k = []; this.line = []; }
   // color2: vertices whose local y > 0.5 get this colour (snow on roof ridges, lit tops).
   add(geo, m4, color, color2 = null) {
+    if (geo === PRISM && art.ink) geo = GABLE;
     const pos = geo.attributes.position, nor = geo.attributes.normal, nm = _nm.getNormalMatrix(m4);
     _c1.set(color); if (color2 !== null) _c2.set(color2);
+    let skin = -1; const from = this.p.length;
+    if (art.ink) {   // v2.99 a painted skin and a brush outline per part (inkCity.js)
+      const e = m4.elements, gable = !!geo.userData.gable, u = geo === CYL || geo === CONE || geo === ROCK ? 2 : 1, sx = Math.hypot(e[0], e[1], e[2]) * u, sy = Math.hypot(e[4], e[5], e[6]) * (geo === ROCK ? 2 : 1), sz = Math.hypot(e[8], e[9], e[10]) * u;
+      const part = { roof: gable, round: u === 2, sx, sy, sz, color, top: e[13] + (gable ? sy : (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])) / 2) }, k = skinOf(part);
+      skin = k;
+      if (geo !== QUAD && geo !== ROCK && outlined(part)) for (let i = 0; i < pos.count; i++) {
+        _v.fromBufferAttribute(pos, i); const cy = gable ? 0.5 : 0, w = lineWidth(_v.x * sx + e[12], _v.y * sy + e[13], _v.z * sz + e[14]) * 2;
+        _v.x *= 1 + w / sx; _v.y = (_v.y - cy) * (1 + w / Math.max(sy, 0.05)) + cy; _v.z *= 1 + w / sz; _v.applyMatrix4(m4); this.line.push(_v.x, _v.y, _v.z);
+      }
+    }
     for (let i = 0; i < pos.count; i++) {
       _v.fromBufferAttribute(pos, i); const top = color2 !== null && _v.y > 0.5;
       _v.applyMatrix4(m4); this.p.push(_v.x, _v.y, _v.z);
       _n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); this.n.push(_n.x, _n.y, _n.z);
       const c = top ? _c2 : _c1; this.c.push(c.r, c.g, c.b);
     }
+    if (skin >= 0) paintPart(skin, this.p, this.n, this.c, from, this.k);
   }
   mesh(material) {
+    // What was built last lies on top (paving on slabs, windows on walls): draw it first, so what it hides costs nothing.
+    if (art.ink && material.isMeshLambertMaterial && !material.transparent) for (const l of [this.p, this.n, this.c, this.k]) flipTris(l);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (art.ink && material.isMeshLambertMaterial) { g.setAttribute('aSkin', new THREE.Float32BufferAttribute(this.k, 3)); paintCity(material); }
     g.computeBoundingSphere();
-    return new THREE.Mesh(g, material);
+    const mesh = new THREE.Mesh(g, material); if (art.ink && this.line.length && !material.transparent) mesh.add(cityOutline(this.line));
+    return mesh;
   }
 }
+const flipTris = (l) => { for (let i = 0, j = l.length - 9; i < j; i += 9, j -= 9) for (let k = 0; k < 9; k++) { const t = l[i + k]; l[i + k] = l[j + k]; l[j + k] = t; } };
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const put = (mg, geo, x, y, z, sx, sy, sz, color, ry = 0, rx = 0, color2 = null, rz = 0) => {
@@ -852,7 +872,7 @@ export function initExplore(deps) {
   function ensureBuilt() {
     const sig = openSig(), have = builtBy[zone.id];
     if (have && have.sig === sig && have.look === lookSig()) { built = have; return; }
-    if (have) have.scene.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== QUAD && o.geometry !== ROCK && o.geometry !== PRISM && o.isMesh && o.parent === have.city.group) o.geometry.dispose(); });
+    if (have) have.scene.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== QUAD && o.geometry !== ROCK && o.geometry !== PRISM && o.isMesh && (o.parent === have.city.group || o.userData.cityLine)) o.geometry.dispose(); });
     build(new Set(sig ? sig.split(',') : [])); built.sig = sig; built.look = lookSig(); builtBy[zone.id] = built;
   }
   function build(open) {
@@ -1740,6 +1760,8 @@ export function initExplore(deps) {
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },
     free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },
     screenOf(x, z, y = 0.3) { if (!built) return null; _v.set(X(x), y, Z(z)).project(cam()); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; },
+    // painted houses (v2.99): parts with a skin per kind, and the outline mesh
+    houses: () => { const r = { ready: citySkinsReady(), skins: {}, lines: 0 }; built.city.group.traverse((o) => { if (o.userData.cityLine) r.lines++; const a = o.geometry && o.geometry.attributes.aSkin; if (a) for (let i = 2; i < a.array.length; i += 3) { const k = CITY_SKINS[a.array[i]]; r.skins[k] = (r.skins[k] || 0) + 1; } }); return r; },
     renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })
   };
 }

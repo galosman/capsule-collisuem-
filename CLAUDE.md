@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.98.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.99.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -237,6 +237,10 @@ Current version: **2.98.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - What blocks the way is outlined AND stands on a brushed dark square (`blockerFeet`); it stays visible when the object fades. Forest trees have neither: you can walk in.
   - `inkTrees`: 4 painted cards per Forest tile around the edge, one draw call for the board (`TREES` = which pieces per theme). They fade one by one through `userData.occCards` in seeThrough.js (body or legs of a piece covered); alpha-to-coverage, no sorting.
   - Hook `__capsule.boardInk()`. Tests `tests/inkObjects.test.mjs`, `tools/e2e-scenery.mjs`.
+- Sumi-e houses (v2.99, the walls, roofs, stalls and fences of the walkable cities, prologue places included; ink style only): `src/inkCity.js`.
+  - `assets/ink/city.webp` = 6 skins (`CITY_SKINS`: brick, stone, concrete, roof, wood, wash), painted without a seam by `node tools/ink-art/paint-city.mjs` (`city.js`). They repeat in world space, so a city stays ONE merged mesh without uv maps: explore.js `Merge.add` gives every part a skin number (`skinOf` = by shape and colour) `paintPart` works out its place on the skin and its brightness once, and `paintCity` patches the Lambert shader (one texture read, nothing more: a heavier shader cost 30% of the frame). New houses get painted by themselves; a wrong skin = tune `skinOf` (tested).
+  - `Merge` also collects a brush outline (`outlined`, `lineWidth`), one extra draw call per mesh. Dark walls are brightened, or the lines drown at night. `Merge.mesh` draws what was built last first (`flipTris`), that hides the rest for free; keep it.
+  - `PRISM` roofs were inside out; ink uses `GABLE` (right way out), Classic is untouched. Hook `explore().houses()`. Tests `tests/inkCity.test.mjs`, `tools/e2e-scenery.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
