@@ -1,5 +1,6 @@
 // "Make Your Quota" (v2.103): menu, 6v6 on the big court, circle + meters, a fill, the watch at zero, the circle moving, the arrow.
 // Usage: SCRATCH=/tmp/capsule-scratch node tools/e2e-quota.mjs 390 844 portrait   (MAP=court12 | lane | court24.. or DEV=1 = tester menu + moving circle, URL=live address without a query)
+// The enemy is always led by Kael here: Therma's Clear Head would thaw the enemies the test freezes.
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'], MAP = process.env.MAP || 'court', dev = MAP !== 'court' || process.env.DEV, SIZE = MAP === 'lane' ? 16 : +MAP.slice(5) || 16;
@@ -25,7 +26,7 @@ if (!phone && !(await page.isVisible('#circleArrow'))) console.log('NOTE a wide 
 else { ok(await page.isVisible('#circleArrow'), 'arrow while the circle is off screen'); await page.tap('#circleArrow'); await page.waitForTimeout(2200); } await shot('circle');
 ok(!(await page.isVisible('#circleArrow')), 'tap on it shows the circle, the arrow goes');
 // three of ours inside, everybody else frozen: +25 at the end of our turn
-const put = (n) => ev((n) => { const c = window.__capsule, s = c.state, t = s.win.spots[0].tiles; let i = 0; for (const u of s.units) if (u.type !== 'symbol') { if (u.team === 'enemy') u.frozen = { by: 'x' }; else if (i < n && u.alive) { const q = t[[0, 9, 21][i]]; u.x = q.x; u.z = q.z; i++; } } c.syncViews(); c.refresh && c.refresh(); }, n);
+const put = (n) => ev((n) => { const c = window.__capsule, s = c.state, t = s.win.spots[0].tiles; let i = 0; s.cmd.enemy = 'kael'; for (const u of s.units) if (u.team === 'enemy') u.lead = 'kael'; for (const u of s.units) if (u.type !== 'symbol') { if (u.team === 'enemy') u.frozen = { by: 'x' }; else if (i < n && u.alive) { const q = t[[0, 9, 21][i]]; u.x = q.x; u.z = q.z; i++; } } c.syncViews(); c.refresh && c.refresh(); }, n);
 const end = () => ev(() => { const b = document.getElementById('btnEnd'); b.click(); if (window.__capsule.state.turn === 'player') b.click(); });
 await put(3); await page.waitForTimeout(400); await end(); ok(await until(() => window.__capsule.state.win.score.player >= 20), 'people in the circle fill the Quota'); await shot('fill');
 ok(await until(() => window.__capsule.state.turn === 'player' && window.__capsule.state.turnNumber === 2 && !window.__capsule.busy), 'our turn again');

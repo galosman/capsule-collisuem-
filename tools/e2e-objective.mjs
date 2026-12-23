@@ -1,6 +1,7 @@
 // Other ways to win (src/objectives.js): the HOW TO WIN picker stays away with only the duel, shows up with a mode, the
 // spot + the chip show in a fight, points win it, the duel is untouched. It brings its own stand-in mode.
 // Usage: SCRATCH=/tmp/capsule-scratch node tools/e2e-objective.mjs 390 844 portrait
+// The enemy is always led by Kael here: Therma's Clear Head would thaw the enemies the test freezes.
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
 const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'];
@@ -27,7 +28,7 @@ await page.locator('#winGroup').scrollIntoViewIfNeeded(); await page.screenshot(
 await page.tap('#btnStart'); await until(() => window.__capsule.state.win && !document.querySelector('#goalChip.hidden') && document.getElementById('goalChip'));
 ok(/YOU 0 : 0 THEM/.test(await page.textContent('#goalChip')), 'chip in the fight');
 await page.waitForTimeout(2500);
-const end = () => ev(() => { const s = window.__capsule.state, t = s.win.spots[0].tiles, u = s.units.find((q) => q.team === 'player' && q.type !== 'symbol' && q.alive); s.units.forEach((q) => { if (q.team === 'enemy' && q.type !== 'symbol') q.frozen = { by: 'x' }; }); u.x = t[0].x; u.z = t[0].z; window.__capsule.syncViews(); const b = document.getElementById('btnEnd'); b.click(); b.click(); });
+const end = () => ev(() => { const s = window.__capsule.state, t = s.win.spots[0].tiles, u = s.units.find((q) => q.team === 'player' && q.type !== 'symbol' && q.alive); s.cmd.enemy = 'kael'; s.units.forEach((q) => { if (q.team === 'enemy') q.lead = 'kael'; if (q.team === 'enemy' && q.type !== 'symbol') q.frozen = { by: 'x' }; }); u.x = t[0].x; u.z = t[0].z; window.__capsule.syncViews(); const b = document.getElementById('btnEnd'); b.click(); b.click(); });
 await end(); ok(await until(() => window.__capsule.state.win.score.player === 1 && window.__capsule.state.turn === 'player' && window.__capsule.state.turnNumber === 2, 60000), 'a point, then the enemy turn');
 await page.waitForTimeout(1500); await page.screenshot({ path: `${SCRATCH}/objective-${tag}-fight.png` });
 await end(); ok(await until(() => !document.getElementById('result').classList.contains('hidden')), 'second point ends the fight');
