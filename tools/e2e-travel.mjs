@@ -59,7 +59,7 @@ const clean = (t, name) => { const errs = t.logs.filter((l) => /error/i.test(l))
   const t = await start('?dev', { 'capsule.explore.v1': JSON.stringify({ where: 'ashford', gold: 77 }) }), { page, ev } = t;
   const real = () => ev(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !k.startsWith('dev.') && !k.endsWith('.dev') && k !== 'capsule.tester').sort())), before = await real();
   await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300); await page.tap('#storyBar'); await page.waitForTimeout(900); await t.shot('dev');
-  ok((await ev(() => document.querySelectorAll('#atStage [data-z]').length)) === 8, 'eight places in dev');
+  ok((await ev(() => document.querySelectorAll('#atStage [data-z]').length)) === 9, 'nine places in dev');
   await t.pin('therma'); await page.waitForTimeout(800); await t.quiet(); ok((await t.where()).zone === 'therma', 'one tap: Therma City'); await t.shot('hub');
   for (const id of ['market', 'south', 'khemet', 'ashford']) { await page.tap('#xTravel'); await page.waitForTimeout(300); await t.pin(id); await page.waitForTimeout(700); await t.quiet(); const p = await t.where(); ok(p.zone === id && p.on, 'from the city: ' + id + ' ' + JSON.stringify(p)); }
   for (const [id, m] of [['aethel', 'kael'], ['docks', 'orphan']]) { await page.tap('#xTravel'); await page.waitForTimeout(300); await t.pin(id); await page.waitForFunction((q) => { const e = window.__capsule.explore(); return e.active && e.mission && e.mission.id === q; }, m, { timeout: 60000 }).catch(() => {}); await t.quiet(); ok((await t.where()).m === m, 'prologue: ' + m); await t.shot(m); }

@@ -1,0 +1,87 @@
+// v2.88 "Level 5": Kael can't be beaten, nobody falls, how you play decides how long you hold, and it always ends the same way.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createState, endTurn, reachable, performMove, performAttack, attackTargets, canAttack, chebyshev, symbolOf, stunned, unitAt } from '../src/rules.js';
+import { holdTurn, holdLast, holdKids, holdFoe, holdGuard, holdShield, inFormation, blowCost, holdBreaks, HOLD } from '../src/holdGoal.js';
+import { STORY_BATTLES, storyBattle, fixSquad, freeSlots } from '../src/storyBattles.js';
+import { SAVED, FOOTSTEPS, LEVEL5_ZONE, LEVEL5_SCENES, LEVEL5_MISSION } from '../src/levelFive.js';
+import { createMission, originOpen, MISSIONS } from '../src/campaign.js';
+import { CAMPAIGN_SPEAKERS } from '../src/campaignScenes.js';
+import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
+import { zoneView } from '../src/campaignZones.js';
+import { createCampaignSave } from '../src/campaignSave.js';
+
+const B = STORY_BATTLES.level5, fight = (seed = 1) => createState({ seed, ...storyBattle('level5', fixSquad(B, null, () => false)) });
+const rng = () => 0.5;
+function closer(s, u) {   // walk toward Orphan Man until you stand behind his shield
+  const g = holdGuard(s);
+  for (let i = 0; i < 4 && !inFormation(s, u); i++) {
+    let best = null, bd = chebyshev(g, u);
+    for (const [k, c] of reachable(s, u).dist) { const [x, z] = k.split(',').map(Number), d = Math.max(Math.abs(x - g.x), Math.abs(z - g.z)); if (c > 0 && c <= s.ap && d < bd && !unitAt(s, x, z)) { bd = d; best = [x, z]; } }
+    if (!best || !performMove(s, u, best[0], best[1])) break;
+  }
+}
+function play(s, turn) {
+  const log = [];
+  for (let i = 0; i < 12; i++) {
+    turn(s); assert.equal(s.winner, null, 'only the last blow ends it'); endTurn(s); assert.equal(s.turn, 'enemy');
+    const r = holdTurn(s); log.push(r);
+    for (const u of s.units) assert.ok(u.alive && u.hp >= 1);
+    if (r.last) return { rounds: s.turnNumber, log, end: holdLast(s) };
+    endTurn(s);
+  }
+  assert.fail('never ends');
+}
+const good = (s) => {
+  const kids = holdKids(s).sort((a, b) => chebyshev(holdGuard(s), b) - chebyshev(holdGuard(s), a)); for (const u of kids) closer(s, u);
+  for (const u of kids) if (canAttack(s, u, holdFoe(s))) performAttack(s, u, holdFoe(s), rng);
+};
+
+test('the board: he comes alone, everybody is here, no Symbol on his side', () => {
+  const s = fight(); assert.equal(fixSquad(B, null, () => false).length, 5); assert.equal(freeSlots(B), 6);
+  assert.ok(symbolOf(s, 'player')); assert.ok(!symbolOf(s, 'enemy')); assert.equal(s.units.filter((u) => u.team === 'enemy').length, 1);
+  assert.equal(holdKids(s).length, 5); assert.ok(holdKids(s).filter((u) => !inFormation(s, u)).length >= 3, 'there is something to do in round 1');
+});
+test('everybody can be behind Orphan Man after the first turn', () => { const s = fight(); good(s); assert.equal(holdKids(s).filter((u) => !inFormation(s, u)).length, 0); assert.ok(s.ap >= 0); });
+test('playing well holds longer than doing nothing; both end with the scripted blow', () => {
+  for (let seed = 0; seed < 8; seed++) {
+    const a = play(fight(seed), good), b = play(fight(seed), () => {});
+    assert.ok(a.rounds >= 3 && a.rounds <= 6, 'good ' + a.rounds); assert.ok(b.rounds >= 1 && b.rounds < a.rounds, 'idle ' + b.rounds + ' vs ' + a.rounds);
+  }
+});
+test('caught alone: hurt and stunned for a turn, never out', () => {
+  const s = fight(); endTurn(s); const r = holdTurn(s); assert.ok(r.blow && !r.blow.shielded, 'he goes for whoever stands alone');
+  const u = s.units.find((q) => q.id === r.blow.unitId); assert.ok(r.blow.damage > 0 && u.hp >= 1); endTurn(s); assert.ok(stunned(s, u), 'stunned on your turn');
+  endTurn(s); endTurn(s); assert.ok(!stunned(s, u), 'and up again');
+});
+test('Kael never falls, whatever you hit him with', () => { const s = fight(), k = holdFoe(s); k.hp = 3; const u = holdKids(s)[0]; u.x = k.x + 1; u.z = k.z; performAttack(s, u, k, rng); assert.ok(k.alive && k.hp >= 1); assert.equal(s.winner, null); });
+test('what makes a blow lighter, and what makes it heavier', () => {
+  const s = fight(); good(s); const base = blowCost(s).cost; holdFoe(s).status = { jam: { by: 'player', turns: 2 } }; assert.equal(blowCost(s).cost, base - HOLD.jam);
+  holdFoe(s).status = {}; const kid = holdKids(s)[0], at = [kid.x, kid.z]; kid.x = 0; kid.z = 0; if (!inFormation(s, kid)) assert.ok(blowCost(s).cost > base - 1); [kid.x, kid.z] = at; assert.equal(blowCost(s).cost, base);
+});
+test('the last blow: the three stand next to each other and it counts as played', () => {
+  for (let seed = 0; seed < 6; seed++) {
+    const s = fight(seed), r = play(s, seed % 2 ? good : () => {}).end, by = (id) => s.units.find((u) => u.id === id), foe = by(r.foeId), g = by(r.guardId), kid = by(r.kidId);
+    assert.equal(kid.type, SAVED); assert.equal(g.type, 'fieldOrphan'); assert.equal(chebyshev(g, foe), 1); assert.equal(chebyshev(g, kid), 1);
+    assert.equal(s.winner, 'player'); assert.equal(s.winReason, 'story'); assert.ok(g.alive && g.down); assert.equal(new Set(s.units.map((u) => u.x + ',' + u.z)).size, s.units.length);
+  }
+});
+test('it can be cut short at any moment (dev WIN)', () => { const s = fight(); const r = holdLast(s); assert.ok(r && s.winner === 'player'); assert.equal(holdLast(s), null); });
+test('swapping who is saved is one word', () => { for (const id of ['kira', 'talia', 'bram', 'ezra', 'jude']) { const s = fight(); s.goal.save = id; const r = holdLast(s); assert.equal(s.units.find((u) => u.id === r.kidId).type, id); } });
+test('testers only; the yard is walkable; everybody has a voice', () => {
+  assert.equal(originOpen('level5', false), false); assert.equal(originOpen('level5', true), true); assert.equal(MISSIONS.level5, LEVEL5_MISSION);
+  for (const id of LEVEL5_MISSION.steps.filter((s) => s.k === 'scene').map((s) => s.id)) assert.ok(LEVEL5_SCENES[id], id);
+  for (const l of Object.values(LEVEL5_SCENES).flat()) assert.ok(l.who === 'narrator' || CAMPAIGN_SPEAKERS[l.who], l.who);
+  for (const flags of [[], ['seen:lv-steps'], ['seen:lv-steps', 'seen:lv-kael'], ['seen:lv-steps', 'seen:lv-kael', 'won:level5']]) {
+    const z = zoneView(LEVEL5_ZONE, (f) => flags.includes(f)), g = buildGrid(z), bare = buildGrid({ ...z, npcs: [] }), from = { x: Math.floor(z.spawn.x), z: Math.floor(z.spawn.z) }; assert.equal(z.hushed, flags.length > 0); assert.ok(!isSolid(g, from.x, from.z));
+    for (const n of z.npcs) { assert.ok(!isSolid(bare, n.x, n.z), n.id + ' stands in something'); if (n.x !== from.x || n.z !== from.z) assert.ok(findPath(g, from, { x: n.x, z: n.z }), n.id); }
+    assert.equal(new Set(z.npcs.map((n) => n.x + ',' + n.z)).size, z.npcs.length);
+  }
+});
+test('the discovery stays unexplained, and Orphan Man is hurt, not dead', () => { assert.doesNotMatch(JSON.stringify(LEVEL5_SCENES), /watch they found|serpent|corporation|dead|died|dies|kill/i); });
+test('the video slot: empty, or both files exist', () => { if (FOOTSTEPS.src) for (const f of [FOOTSTEPS.src, FOOTSTEPS.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); else for (const f of ['l', 'r']) assert.ok(fs.existsSync(new URL('../assets/cutscenes/kael_boot_' + f + '.webp', import.meta.url))); });
+test('one mission step per beat, in order', () => {
+  const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, q = createMission('level5', createCampaignSave(st)); assert.equal(q.step().id, 'lv-arrive');
+  q.set('seen:lv-arrive'); for (const i of ['lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud']) q.set('seen:' + i); assert.equal(q.step().k, 'steps'); q.set('seen:lv-steps'); assert.equal(q.step().id, 'lv-kael'); assert.ok(q.zone().hushed);
+});

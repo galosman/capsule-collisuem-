@@ -98,6 +98,14 @@ export const THEMES = {
     drums: { k: 'x...x...........', h: '', vol: 0.45 },
     lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
   },
+  exploreParty: { // the old tram stop — pots, wrenches and one good night (stops dead at the first footstep)
+    name: 'All Accounted For', bpm: 118, root: 55, mode: 'mixolydian', prog: [0, 3, 4, 0],
+    pad: { type: 'triangle', vol: 0.035, cutoff: 1500 },
+    bass: { p: '0...2...0...2...', vol: 0.11, type: 'triangle' },
+    arp: { p: '0.2.3.2.+0.3.2.3.', vol: 0.032, type: 'triangle', oct: 1, pluck: true },
+    drums: { k: 'x...x...x...x...', s: '....x.......x..x', h: '..h...h...h...h.', vol: 0.5 },
+    lead: { vol: 0.03, type: 'triangle', density: 0.45, oct: 2 }
+  },
   exploreMarket: { // the Quota Black Market — a slow, smoky street-organ tune over chains and a ticking watch
     name: 'Second-Hand Hours', bpm: 84, root: 50, mode: 'harmonic', prog: [0, 3, 4, 0],
     pad: { type: 'triangle', vol: 0.045, cutoff: 900 },

@@ -3,6 +3,7 @@
 // a drawn move while the line shows (manifest play-once sequence). `unit` on a speaker = their picture follows that
 // unit's outfit. {name} = the player's own character.
 import { SEARCH_PARTY } from './searchParty.js';
+import { LEVEL5_SCENES, LEVEL5_SPEAKERS } from './levelFive.js';
 
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
@@ -23,6 +24,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -198,5 +200,6 @@ export const CAMPAIGN_SCENES = {
     { who: 'third', text: 'Do we know what they mean?' },
     { who: 'hero', text: 'Not yet. But they are ours now.' },
     { who: 'lead', text: 'Then let\'s get them home. All of us, this time.' }
-  ]
+  ],
+  ...LEVEL5_SCENES   // v2.88 Kael and Orphan Man
 };

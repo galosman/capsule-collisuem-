@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 import { MARKET_LOOK, marketTile, marketObstacle, marketSurroundings } from './blackMarketLook.js';
+import { TRAMYARD_LOOK, tramTile, tramObstacle, tramSurroundings } from './levelFiveLook.js';
 
 const AETHEL_TILES = { Plains: 0x9c9080, Water: 0x4d7078, Forest: 0x6f7a58, Lava: 0x5c0f1e, Ice: 0x9cc8e6 };
 export const STORY_LOOKS = {
@@ -32,6 +33,7 @@ export const STORY_LOOKS = {
     hemi: [0xb0a090, 0x1c1612, 1.35], key: [0xffdcae, 2.0], fill: [0xff9a3a, 46], fillY: 2.0, rim: [0x7f9ac0, 0.7], fog: [0x15110e, 16, 46], fogExp: [0x15110e, 0.016],
     tiles: { Plains: 0x6b6259, Water: 0x2a3a3e, Forest: 0x54503c, Lava: 0x7a3a2a, Ice: 0x9cc8e6 }, frame: true, frameColor: 0x2a241f, baseColor: 0x17130f, edge: 0x0a0806, stone: 0x5f564c, floor: 0x1c1814
   },
+  tramyard: TRAMYARD_LOOK,   // v2.88 the old tram stop (levelFiveLook.js)
   market: MARKET_LOOK   // v2.77 the Quota Black Market (blackMarketLook.js)
 };
 export const isStoryTheme = (t) => !!STORY_LOOKS[t];
@@ -55,7 +57,7 @@ export const storyPaint = (T) => {
     blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
   };
   return {
-    'market.Plains': marketTile(T),
+    'market.Plains': marketTile(T), 'tramyard.Plains': tramTile(T),
     'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
     'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
@@ -65,6 +67,7 @@ export const storyPaint = (T) => {
 
 export function storyObstacle(kit, kind, theme, x, z) {
   if (theme === 'market') return marketObstacle(kit, kind, x, z);
+  if (theme === 'tramyard') return tramObstacle(kit, kind, x, z);
   const { M, MT, shared, glowSprite } = kit, g = new THREE.Group(), alt = (x * 7 + z * 3) % 2 === 0, mesh = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
   let anim = null;
   const wood = shared('st.wood', () => MT('wood', 0x8a6238, 0.85)), iron = shared('st.iron', () => MT('iron', 0x2c2e32, 0.5, 0.6)), barrel = shared('g.st.barrel', () => new THREE.CylinderGeometry(0.27, 0.24, 0.62, 10)), hoop = shared('g.st.hoop', () => new THREE.CylinderGeometry(0.285, 0.285, 0.06, 10));
@@ -100,6 +103,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
 
 export function storySurroundings(kit, theme, size, ts, look, rnd) {
   if (theme === 'market') return marketSurroundings(kit, size, ts, look, rnd);
+  if (theme === 'tramyard') return tramSurroundings(kit, size, ts, look, rnd);
   const { M, MT, shared, glowSprite, boxes, windows, particles, occInst } = kit;
   const group = new THREE.Group(), anim = [], half = size * ts / 2, red = theme === 'aethelRed', ruin = theme === 'aethelRuins';
   const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, theme === 'cellar' ? 0.95 : 0.35, theme === 'cellar' ? 0 : 0.2)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.55; floor.receiveShadow = true; group.add(floor);

@@ -14,6 +14,7 @@ import { campaignLooks } from './campaignLooks.js';
 import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
 import { ruinsLook } from './ruinsLook.js';
+import { levelFiveLooks } from './levelFiveLook.js';
 import { createCollapse } from './collapse.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
@@ -674,7 +675,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -824,7 +825,7 @@ export function initExplore(deps) {
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
   const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
-  const openSig = () => (mission ? [mission.id, zone.crimson, zone.dark, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
+  const openSig = () => (mission ? [mission.id, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
@@ -1167,8 +1168,9 @@ export function initExplore(deps) {
     const m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
     if (act) await act();
     refreshMission();
-    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video'); s = m.step()) {
-      if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
+    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps'); s = m.step()) {
+      if (s.k === 'steps') { built.beacons.forEach((b) => { b.visible = false; }); await deps.onMissionSteps(s); m.set('seen:' + s.id); fresh = true; }
+      else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
       refreshMission();
     }
     busy = false;
@@ -1178,13 +1180,13 @@ export function initExplore(deps) {
   }
   function refreshMission() {
     if (!mission) return;
-    const was = built, crim = zone.crimson, dark = zone.dark; useZone();
+    const was = built, crim = zone.crimson, dark = zone.dark, hush = zone.hushed; useZone();
     ensureBuilt(); goal = mission.goal(); paintGoal();
     if (built !== was) {
       if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; } });
       if (gridSolidAt(me.x, me.z)) { me.x = zone.spawn.x; me.z = zone.spawn.z; }
       renderer.setClearColor(look.clear, 1); syncEntities(); paintRadarBase(); applyView(); near = null;
-      if (zone.dark && !dark && deps.onZone) deps.onZone(zone);
+      if (((zone.dark && !dark) || (zone.hushed && !hush)) && deps.onZone) deps.onZone(zone);
       if (zone.crimson && !crim) { sfx.lava(); if (deps.onZone) deps.onZone(zone); }
     }
     built.beacons.forEach((b, i) => { const p = goal && goal.at[i]; b.visible = !!p; if (p) b.position.set(X(p.x), 0, Z(p.z)); });
@@ -1600,7 +1602,11 @@ export function initExplore(deps) {
     if (built.watcher) stepWatcher(dt);
     for (const o of built.npcs) {
       const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
-      o.p.body.position.y = drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
+      if (o.n.pose) {   // lying where they fell: the last drawing of that pose, no turning, no bob
+        if (bb && bb.seq && bb.seq(o.n.pose)) { if (bb.state !== o.n.pose) { bb.play(o.n.pose); bb.t0 = -99; } bb.tick(T); } else if (!bb) o.p.body.rotation.x = -1.45;
+        continue;
+      }
+      o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);

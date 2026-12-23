@@ -5,11 +5,13 @@
 // Step kinds: scene { id }                      plays by itself          talk { npc, scene }        walk up and talk
 //             gather { npcs: { id: scene } }    talk to all, any order   spot { spot, scene }       use a thing in the room
 //             code { spot, code, hint }         number lock puzzle       battle { fight }           a fight from storyBattles.js
+//             steps { id, src, poster }         Kael's boots walk up: the video once it exists, else footsteps.js
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
 import { SEARCH_PARTY } from './searchParty.js';
+import { LEVEL5_MISSION } from './levelFive.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
@@ -22,7 +24,8 @@ export const ORIGINS = {
 // Later missions of the main story (v2.85). Same shape as an origin, but they open no commander and are never your origin.
 // Return to Aethel: `preview` = testers only until Justin has played it and opens it.
 export const CHAPTERS = {
-  aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true }
+  aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true },
+  level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true }   // v2.88 Kael and Orphan Man (levelFive.js)
 };
 export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
@@ -83,10 +86,11 @@ export const MISSIONS = {
       { k: 'battle', fight: 'serpent', auto: true, goal: 'Face the serpent' },
       { k: 'scene', id: 'ret-end' }
     ]
-  }
+  },
+  level5: LEVEL5_MISSION
 };
 
-const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.

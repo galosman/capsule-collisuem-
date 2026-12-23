@@ -13,7 +13,7 @@ import {
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
-  fieldLeader,
+  fieldLeader, inBounds,
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
@@ -46,10 +46,13 @@ import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
-import { createMission, MISSIONS, ORIGINS, originOpen, storyCard } from './campaign.js';
+import { createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
-import { STORY_BATTLES, storyBattle } from './storyBattles.js';
+import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
+import { isHold, blowCost, holdShield, holdGuard, holdKids, holdFoe, inFormation, HOLD } from './holdGoal.js';
+import { createHoldPlay } from './holdPlay.js';
+import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
@@ -65,7 +68,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.87.0';
+const VERSION = '2.88.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -78,8 +81,9 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
-const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', market: 'exploreMarket', south: 'exploreSouth' };
+let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
+const hubTheme = () => (ex.zone.hushed ? null : ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
 let pf = null; // profiles UI (rival/player/monster cards), set up after the menu exists
@@ -102,6 +106,7 @@ setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
+  if (quietNow) { playTheme(null); return; }
   if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
@@ -588,13 +593,14 @@ function camLook(list, { zoom = true, cap = 1, bias = 0 } = {}) {
   if (seen && d <= g.d * 1.3) { camGo = null; return 0; }
   camGo = g; return seen ? 0 : 420;
 }
-const camSquad = () => camLook(livingUnits(state, 'player').filter((u) => !isProp(u)), { cap: 0.75, bias: 0.9 });
+const camSquad = () => isHold(state) ? camLook([...livingUnits(state, 'player'), holdFoe(state)], { cap: 1 }) : camLook(livingUnits(state, 'player').filter((u) => !isProp(u)), { cap: 0.75, bias: 0.9 });
 // Turn on the close view (fight start, CAM button, back from the shoulder or bird's-eye view, phone rotated).
 function fitClose(animated, az) {
   const free = camFree(), base = closeBase(free), phi = (innerWidth < innerHeight ? 40 : 45) * Math.PI / 180;
   controls.minDistance = Math.min(base, fitDist) * 0.6; controls.maxDistance = Math.max(fitDist * 1.15, base);
   let list = camPts ? camPts.list.map((o) => (o.id ? U(o.id) : o)).filter((o) => o && (!o.type || o.alive)) : [], cap = camPts ? camPts.cap : 1, bias = camPts ? camPts.bias : 0;
   if (!camPoints(list).length) { list = livingUnits(state, 'player'); cap = 0.75; bias = 0.9; }
+  if (isHold(state) && !camPts) { list = [...list, holdFoe(state)]; cap = 1; bias = 0; }   // Level 5: he is always in the picture
   if (!list.length) list = [{ x: (SIZE - 1) / 2, z: (SIZE - 1) / 2 }];
   const g = framePoints(camPoints(list), { theta: az, phi, tanH: TAN_TAC, H: innerHeight, free, base, bias, max: Math.max(base, fitDist * cap) });
   const t1 = new THREE.Vector3(g.x, 0, g.z), p1 = new THREE.Vector3().setFromSpherical(new THREE.Spherical(g.d, phi, az)).add(t1), my = ++camTween;
@@ -1404,7 +1410,7 @@ const whoIs = (u) => u.adv || u.cmd || u.type;   // an advisor holding the back 
 const talker = (u) => ({ id: u.id, who: whoIs(u), name: nm(u), leader: !u.adv && !!u.cmd });
 // `forId`: only that piece may react (the one who was shielded or healed)
 function sayFor(kind, id = null, forId = null) {
-  if (!chat || !started || state.winner) return;
+  if (!chat || !started || state.winner || (match.mode === 'mission' && (STORY_BATTLES[match.fight] || {}).quiet)) return;
   const u = id && U(id); if (kind !== 'start' && (!u || u.team !== 'player' || isProp(u))) return;
   const side = state.units.filter((o) => o.team === 'player' && o.alive && !isProp(o) && (!forId || o.id === forId || o === u));
   chat.note(kind, u ? talker(u) : null, side.map(talker));
@@ -2196,6 +2202,18 @@ function crackTex() {
   }
   _crackTex = new THREE.CanvasTexture(c); _crackTex.colorSpace = THREE.SRGBColorSpace; return _crackTex;
 }
+// v2.88 Orphan Man's shield, seen only when something hits it: a dome over the formation that fades out.
+function shieldDome(p, left, life) {
+  const g = new THREE.SphereGeometry((HOLD.reach + 0.5) * TS, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), m = new THREE.MeshBasicMaterial({ color: left > 40 ? 0x7fd4ff : left > 0 ? 0xffb070 : 0xff6a5a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), o = new THREE.Mesh(g, m); o.position.copy(p); o.scale.y = 0.75; scene.add(o);
+  let age = 0; fx.add({ update: (dt) => { age += dt; const k = age / life; m.opacity = 0.4 * Math.max(0, 1 - k); if (!left) o.scale.set(1 + k * 0.5, 0.75 + k * 0.4, 1 + k * 0.5); return age < life; }, dispose: () => { scene.remove(o); g.dispose(); m.dispose(); } });
+}
+const hold = createHoldPlay({
+  state: () => state, unit: (id) => U(id), view: (id) => views.get(id), battle: () => STORY_BATTLES[match.fight], alive: (tk) => tk === runToken, name: (u) => nm(u), juice: () => settings.juice && !fx.reduced,
+  sfx, cine: cineSfx, fx, tween, sleep, up: (v, y) => up(v, y), posOf: (u) => uPos(u), faceTo, camWait: (l, n) => camWait(l, n), focus: (l) => focusOn(l), animateMove: (e) => animateMove(e), setFrac, flash: flashUnit, dome: shieldDome,
+  smear: (v) => inkSmear(v, U(v.id).team), screenSide: (a, b) => screenSide(a, b), logLine, logNote, refresh: () => refreshUI(),
+  quiet: (on) => { quietNow = on; updateMusic(); },
+  finished: (n) => { mission.set('held:' + n); mission.set('won:' + match.fight); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true; backToMission(); }
+});
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 function syncGoal() {
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
@@ -2208,6 +2226,12 @@ function syncGoal() {
     const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.04, TS - 0.04), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, opacity: 0.9, depthWrite: false }));
     q.rotation.set(-Math.PI / 2, 0, (t.x * 3 + t.z) % 4 * Math.PI / 2); q.position.set(p.x, p.y + 0.065, p.z); q.renderOrder = 2; q.userData.crack = t.x + t.z; goalGroup.add(q);
   }
+  const gd = g && isHold(state) && !state.winner ? holdGuard(state) : null;
+  if (gd) for (let x = gd.x - HOLD.reach; x <= gd.x + HOLD.reach; x++) for (let z = gd.z - HOLD.reach; z <= gd.z + HOLD.reach; z++) {   // the formation: everybody on gold is behind his shield
+    if (!inBounds(x, z)) continue;
+    const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.1, TS - 0.1), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
+    q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.055, p.z); q.renderOrder = 2; goalGroup.add(q);
+  }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
@@ -2219,6 +2243,11 @@ function paintGoalChip() {
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
   const g = state.goal;
+  if (isHold(state)) {
+    const kids = holdKids(state), n = kids.filter((u) => inFormation(state, u)).length, at = holdGuard(state), key = at.x + ',' + at.z;
+    if (goalGroup.userData.key !== key || !goalGroup.children.length) { goalGroup.userData.key = key; syncGoal(); }
+    el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN'; return;
+  }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
 }
 async function playMelt(ev) {
@@ -2274,7 +2303,7 @@ async function beginTurn(events, tk) {
   if (prac() && state.turn === 'enemy' && !pracOpts().foe) { refreshUI(); await beginTurn(endTurn(state), tk); return; }   // practice: the enemy just stands there
   if (prac() && state.turn === 'player') { sfx.turn(); busy = false; ringId = null; refreshUI(); return; }
   if (state.turn === 'enemy') {
-    sfx.enemyTurn(); refreshUI(); await banner('ENEMY TURN', 'e', 'THEY ARE PLANNING');
+    sfx.enemyTurn(); refreshUI(); await banner(isHold(state) ? 'KAEL' : 'ENEMY TURN', 'e', isHold(state) ? 'BRACE' : 'THEY ARE PLANNING');
     await runEnemyTurn(tk);
   } else {
     sfx.turn(); busy = false; ringId = null; camKey = ''; camSquad(); refreshUI();
@@ -2296,6 +2325,10 @@ async function endPlayerTurn() {
 async function camWait(list, extra = 0) { const ms = focusOn(list, 0.148); if (ms) await sleep(ms + extra); }
 async function runEnemyTurn(tk) {
   busy = true; let guard = 0;
+  if (isHold(state)) {   // v2.88 Level 5: he doesn't plan, he walks up and hits (holdPlay.js)
+    if (await hold.turn(tk) === 'go' && tk === runToken) { ringId = null; await beginTurn(endTurn(state), tk); }
+    return;
+  }
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
@@ -2823,6 +2856,7 @@ function gpRoot() {
   let e;
   if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
+  if ((e = $('hpOv'))) return { el: e, back: hold.skip };
   if ((e = $('svOv'))) return { el: e, back: skipVideo };
   if ((e = $('wmOv'))) return { el: e, back: mapTap };
   if ((e = vis('cgOv'))) return { el: e, back: x(e) };
@@ -2848,7 +2882,8 @@ function gpFrame(raw) {
   else if (f.on) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
-    if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
+    if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
+    else if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
     else if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
     else if (ex && ex.active && !$('team').classList.contains('hidden')) gp.nav($('team'), f, () => $('btnTeamBack').click());
     else if (ex && ex.active) { gp.clearFocus(); ex.pad(f, dt); }
@@ -2902,17 +2937,7 @@ uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
 ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
-$('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
-setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
-// One theme per arena: menu, skirmish arena, or the ladder stage being fought.
-function updateMusic() {
-  if (ex && ex.active) { playTheme(hubTheme()); return; }
-  if (!started) { playTheme('menu'); return; }
-  if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? (match.fight === 'wheel' ? 'stage5' : 'stage3') : 'arena');
-}
-// Browsers only allow sound after a tap, so start music on the first touch anywhere.
-document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true }); saveSettings(); sfx.select(); refreshUI(); });
+$('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
 function setMusic(on) { unlock(); settings.music = !!on; setMusicEnabled(on); saveSettings(); sfx.select(); paintMusic(); refreshUI(); }
 $('btnMusic').addEventListener('click', () => setMusic(!musicEnabled()));
@@ -3245,11 +3270,16 @@ function paintOrigins(inGame, story) {
   b.classList.toggle('hidden', inGame || (!story && campaign.done(START_ORIGIN)));
   b.innerHTML = next ? (campaign.started(next) ? 'CONTINUE' : campaign.originId ? 'PLAY' : 'START WITH') + ' THE PROLOGUE<small>' + (ORIGINS[next].name + ' · ' + ORIGINS[next].place).toUpperCase() + (campaign.originId ? '' : ' · STORY + TUTORIAL') + '</small>' : 'CHARACTER PROLOGUES<small>PLAY AGAIN · MORE COMING SOON</small>';
 }
-// v2.85 later chapters (Return to Aethel): a button in Story mode for whoever may play them (testers for now).
-const btnChapter = (() => { const b = document.createElement('button'); b.id = 'btnChapter'; b.className = 'hidden'; b.style.cssText = 'width:100%;margin-top:8px'; $('storyOpts').appendChild(b); b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission('aethelReturn', campaign.done('aethelReturn')); }); return b; })();
+// v2.85 later chapters: one button each in Story mode, for whoever may play them (testers for now). `#btnChapter` = the first.
+const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
+  const b = document.createElement('button'); b.id = i ? 'btnChapter-' + id : 'btnChapter'; b.className = 'hidden'; b.style.cssText = 'width:100%;margin-top:8px'; $('storyOpts').appendChild(b);
+  b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission(id, campaign.done(id)); }); return [id, b];
+});
 function paintChapter(inGame, story) {
-  const id = 'aethelReturn', c = storyCard(id); btnChapter.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
-  btnChapter.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + c.name.toUpperCase() + '<small style="display:block;font-size:10.5px;opacity:.8;letter-spacing:.06em">TEST VERSION · ONLY YOU CAN SEE THIS</small>';
+  for (const [id, b] of chapterBtns) {
+    b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
+    b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small style="display:block;font-size:10.5px;opacity:.8;letter-spacing:.06em">TEST VERSION · ONLY YOU CAN SEE THIS</small>';
+  }
 }
 function paintMenu() {
   refreshIdle();
@@ -3437,7 +3467,7 @@ async function retryMission() { const f = match.fight; const s = await cg.squad(
 function closeMission() { mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
-  if (m.def.chapter) { sfx.win(); await cg.complete(m.id, { first }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
+  if (m.def.chapter) { const held = Math.max(0, ...[1, 2, 3, 4, 5, 6].filter((n) => m.has('held:' + n))); if (!held) sfx.win(); await cg.complete(m.id, { first, held }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
   profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
@@ -3456,11 +3486,11 @@ function missionFight(id, squad) {
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
-  logLine('<b>' + b.name + '</b>. ' + b.goalText + ' Protect <b>' + heroName() + '</b>.');
+  logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
-  if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
-  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if (boss && state.turn === 'player' && !sel && !camUser) camSquad(); checkAutoEnd(); });
+  if (isHold(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
+  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if ((boss || isHold(state)) && state.turn === 'player' && !sel && !camUser) camSquad(); checkAutoEnd(); });
   sfx.turn();
 }
 // The one hint for this moment, or null (hints off, enemy turn, something animating).
@@ -3953,14 +3983,23 @@ ex = initExplore({
   onBattle: (enc) => (mission ? missionFight(enc.id, missionSquad) : startWild(enc)),
   heroName: () => heroName(),
   walkTip: () => coach.walkTip(),
-  onMissionFight: async (m, e) => { missionSquad = await cg.squad(e.id); return !!missionSquad; },
+  onMissionFight: async (m, e) => {
+    if (STORY_BATTLES[e.id].fixed) { missionSquad = fixSquad(STORY_BATTLES[e.id], null, () => false); return true; }   // v2.88 the whole squad is already here
+    missionSquad = await cg.squad(e.id); return !!missionSquad;
+  },
   onMissionCode: (m, s, u) => cg.lock({ code: u.code, hint: u.hint, title: s.sub }),
   onMissionVideo: async (s) => { setMusicEnabled(false); await playStoryVideo({ src: s.src, poster: s.poster, muted: settings.muted }); setMusicEnabled(settings.music); updateMusic(); },
+  // v2.88 Kael walks up: Justin's video once levelFive.js FOOTSTEPS has one, until then the boots drawn in footsteps.js. The music dies on the first step.
+  onMissionSteps: async (s) => {
+    if (s.src) await playStoryVideo({ src: s.src, poster: s.poster, muted: settings.muted, tall: true, cut: s.cut, onCut: () => { quietNow = true; updateMusic(); } });   // the party music stops with the laughing
+    else await playFootsteps({ onFirst: () => { quietNow = true; updateMusic(); }, thud: (v) => sfx.boot(v), calm: !settings.juice || fx.reduced });
+    quietNow = false;
+  },
   onMissionDone: (m) => missionDone(m),
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || mapOpen() || travel.isOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || !!$('hpOv') || mapOpen() || travel.isOpen(),
   onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
@@ -4044,6 +4083,7 @@ function instantWin() {
   runToken++;   // whatever is still playing (an enemy turn, an attack) stops here
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   aim = aimPick = ultMode = pendMove = null; undoStack = []; if (cu) cu.close();
+  if (isHold(state)) { busy = true; sel = insp = target = ringId = null; refreshUI(); logLine('DEV: straight to the last blow.', 'p'); hold.last(runToken); return; }   // Level 5 always ends the same way
   state.winner = 'player'; state.winReason = state.goal ? 'goal' : 'wipeout';
   logLine('DEV: instant win.', 'p');
   finishGame();
@@ -4052,6 +4092,7 @@ function paintWinBtn() { const b = $('btnDevWin'); if (b) b.classList.toggle('hi
 if (DEV) {
   const css = document.createElement('style');
   css.textContent = `#btnDevWin{position:fixed;right:calc(10px + var(--sar,0px));top:calc(64px + var(--sat,0px));z-index:7;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #5df0a0;background:#0f3a24f0;color:#dfffe9;font:900 12px system-ui,-apple-system,sans-serif;letter-spacing:.08em;box-shadow:0 4px 14px #0008;touch-action:manipulation}
+@media (orientation:portrait) and (max-width:700px){body.goalOn #btnDevWin{top:calc(108px + var(--sat,0px))}}
 #btnDevWin.hidden,body.tmOn #btnDevWin,body.ufOn #btnDevWin,body.exploring #btnDevWin,body.titleOn #btnDevWin{display:none}
 body:has(#setPanel:not(.hidden)) #btnDevWin{visibility:hidden}
 @media (orientation:landscape) and (max-height:540px){#btnDevWin{top:calc(52px + var(--sat,0px))}}

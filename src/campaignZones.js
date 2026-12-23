@@ -8,6 +8,7 @@
 //   'F' iron railing  'A' market stall  'L' gaslamp  'x' crate  'b' barrel  'k' clerk's desk  'm' mooring post  'B' the wheel bell  'j' pump house (solid)
 // The Cellar: '.' flagstones  '#' stone wall  'd' locked door 'O' open door (solid)  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
 import { sunkCells } from './collapse.js';
+import { LEVEL5_ZONE } from './levelFive.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
 export const AETHEL_RUN = {
@@ -115,14 +116,15 @@ export const CAMPAIGN_ZONES = {
       { id: 'out-jude', art: 'jude', scale: 0.68, x: 5, z: 2, lines: ['Go, go, go!'], when: 'won:breakout' }
     ],
     scenes: {}
-  }
+  },
+  tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
 
 const there = (e, has) => (!e.when || has(e.when)) && !(e.until && has(e.until));
 export function zoneView(zone, has) {
   const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells), zone.sink && has(zone.sink.when) ? sunkCells(zone) : []);
   return {
-    ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)),
+    ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)), hushed: !!(zone.hush && has(zone.hush)),
     npcs: zone.npcs.filter((n) => there(n, has)), encounters: zone.encounters.filter((e) => there(e, has)),
     spots: (zone.spots || []).filter((s) => there(s, has)), labels: (zone.labels || []).filter((l) => there(l, has))
   };

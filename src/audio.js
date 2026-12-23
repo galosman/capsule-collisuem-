@@ -56,6 +56,7 @@ export const sfx = {
   shoot: () => tone(520, 0.3, { type: 'sine', vol: 0.09, slide: 380 }),
   death: () => { noise(0.5, { vol: 0.25, freq: 900 }); tone(200, 0.55, { type: 'sawtooth', vol: 0.12, slide: -150 }); },
   heal: () => { tone(520, 0.12, { vol: 0.08 }); tone(780, 0.18, { vol: 0.08, delay: 0.1 }); },
+  boot: (v = 1) => { noise(0.12, { vol: 0.24 * v, freq: 420 }); tone(74, 0.3, { vol: 0.32 * v, slide: -34 }); noise(0.3, { vol: 0.05 * v, freq: 2600, delay: 0.03 }); },   // v2.88 a heavy boot on wet stone
   rumble: () => { noise(0.9, { vol: 0.3, freq: 160 }); tone(58, 0.9, { type: 'triangle', vol: 0.22, slide: -22 }); noise(0.25, { vol: 0.1, freq: 900 }); },   // v2.85 the ground gives way
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },

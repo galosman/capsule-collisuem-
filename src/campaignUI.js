@@ -110,8 +110,12 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
     paint(); return p;
   }
 
-  function complete(id, { first, origin }) {
+  function complete(id, { first, origin, held }) {
     const o = storyCard(id);
+    if (o.chapter && STORY_BATTLES[id] && STORY_BATTLES[id].end) {   // v2.88 a mission you finish by losing: say plainly that it counts
+      const e = STORY_BATTLES[id].end, p = open('<div id="cgDone"><div class="logo-kicker">' + esc(e.kicker) + '</div><div class="logo">' + esc(e.title) + '</div><img alt="" src="' + o.img + '"><p class="nt">' + (held ? '<b>' + esc(e.held(held)) + '</b><br>' : '') + esc(e.note) + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+      $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
+    }
     if (o.chapter) {
       const p = open('<div id="cgDone"><div class="logo-kicker">CHAPTER COMPLETE</div><div class="logo">' + esc(o.name.toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
       $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;

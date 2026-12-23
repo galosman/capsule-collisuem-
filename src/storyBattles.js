@@ -7,6 +7,7 @@
 // you own them. places: spawn tiles, Symbol first, then the squad in order. coach: this fight can show the first-timer hints.
 import { CONFIG, squadCost } from './rules.js';
 import { SEARCH_PARTY } from './searchParty.js';
+import { LEVEL5_BATTLE } from './levelFive.js';
 
 export const STORY_BATTLES = {
   // Aethel 1: the Quota collectors corner Kael on the quay.
@@ -102,7 +103,8 @@ export const STORY_BATTLES = {
       '~~......~~'
     ],
     places: { player: [[4, 9], [4, 6], [3, 7], [6, 7], [5, 8], [2, 7]], enemy: [[4, 0]] }
-  }
+  },
+  level5: LEVEL5_BATTLE   // v2.88 Kael and Orphan Man (levelFive.js, holdGoal.js)
 };
 export const isStoryBattle = (id) => !!STORY_BATTLES[id];
 

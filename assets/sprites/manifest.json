@@ -151,6 +151,9 @@
    }
   }
  },
+ "kaelArbiter": {
+  "as": "kael"
+ },
  "mayor": {
   "as": "therma"
  },

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.87.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.88.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -198,6 +198,11 @@ Current version: **2.87.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - The run: `src/collapse.js` (pure: which cell falls when, always a way ahead) + `startFlee` / `runFlee` in explore.js; zone `sink` = start, safe end, holes. The edge speeds up behind a fast runner and slows for a slow one; falling in = start of the run again. `src/ruinsLook.js` draws the ruins (ground = one InstancedMesh, `city.ground.place`).
   - The fight: battle `serpent` (storyBattles.js), look `aethelRuins`, boss `aethelSerpent` (storyUnits.js, 2x2, walks on water; drawn by `src/serpentModel.js` until there is art). `noSymbol: ['enemy']` = that side has no Symbol. `goal.crumble` (`src/crumble.js`): every 2nd round 7 tiles crack (`state.doomed`, shown one turn), then become Water; at least 24 connected tiles stay, never next to the commander, washed units lose 12 HP but never die. `goal.rage` = +2 AP under half HP. Events cracks / crumble / enrage.
   - Sims (`node tools/story-sim.mjs 100 serpent`, AI stand-in): 63%, about 11 rounds. Tests `tests/aethelReturn.test.mjs`, `tools/e2e-return.mjs W H tag` (URL env without a query for live, ART=classic).
+- Level 5, Kael vs Orphan Man (v2.88, Justin's scene): story CHAPTER `level5`, TESTERS ONLY until Justin has played it (delete `preview: true` in CHAPTERS, campaign.js). Open it from Story mode (`#btnChapter-level5`) or the dev travel map (OLD TRAM STOP). Party in the northeast → footsteps video → "Who told you to go back there?" → a fight you can only hold → the last blow → Kira.
+  - `src/levelFive.js` = all words and data (dialogue is Claude's placeholder), `levelFiveLook.js` = the yard, walkable + battle, `holdGoal.js` = pure rules of goal kind `hold`, `holdPlay.js` = Kael's turn and the scripted ending on screen. The saved kid = `SAVED` ('jude', Claude's pick, not confirmed). Orphan Man's back is broken: out for good, NOT dead. Never say what the squad found.
+  - The fight: everybody within 2 tiles of Orphan Man is behind his shield; the shield drops more every round, faster with people outside; nobody can fall (`noKo`). Brutal on purpose (Justin); every difficulty number is in `HOLD` (holdGoal.js): doing nothing = 2 rounds, everybody in + hitting him = 3, using skills too = 5. Only Kira, Bram and Talia went to Aethel; Ezra and Jude stayed with the Quota radio Therma gave them (Justin). When the shield breaks or at round 6 the ending plays by itself; no win / loss screen. The dev WIN button jumps to that same ending (`instantWin` → `hold.last`).
+  - Footsteps video = `FOOTSTEPS` {src, poster, cut}: Justin's Gemini clip with the children in the street edited out (original + edit in /mnt/project-files/kael-vs-orphan-man/, edit script in its `tools/`). Its sound stays: `cut` 4.8 s = where the laughing stops, the party music (`exploreParty`) stops there too (storyVideo.js `cut` / `onCut`, `tall` = large crop on an upright phone). `src/footsteps.js` = drawn boots, only used when `src` is null.
+  - Tests `tests/levelFive.test.mjs`, `tools/e2e-levelfive.mjs W H tag` (PART=win = only the dev WIN route, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

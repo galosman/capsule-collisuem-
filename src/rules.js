@@ -258,6 +258,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'survive', turns: 5 }                          still standing after round 5 = you win
 //   { kind: 'reach', who: 'fieldOrphan', tiles: [[x, z]] } that piece reaches a tile = you win; it falls = you lose
 //   { kind: 'beat', who: 'keyWarden' }                      that enemy falls = you win (its Symbol still counts too)
+//   { kind: 'hold', ... }                                    holdGoal.js: nobody can win or fall, a scripted blow ends it
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
 // Extras for any goal: `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
@@ -636,7 +637,7 @@ function charge(s, byTeam, d, damage) {
   gain(s, d.team, damage * ULT_GAIN.taken);
 }
 // v2.69 practice mode (practice.js): with "No KOs" on, a hit stops at 1 HP.
-const noKo = (s) => !!(s.practice && s.practice.noKo);
+const noKo = (s) => !!((s.practice && s.practice.noKo) || (s.goal && s.goal.noKo));
 export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
 export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min((s.field && s.field[team] && FIELD[s.field[team].cmd].waveMax) || CMD.waveMax, Math.round(penalty(s, team))));
 // v2.71 London Beak's rage (numbers + the whole idea in rage.js). u.fury = { n: pips, left: turns until he snaps (only

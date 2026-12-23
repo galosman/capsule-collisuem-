@@ -19,7 +19,8 @@ export const SPOTS = {
   // dev only: the prologues (`origin` = campaign.js id). Everybody else reads these two as plain landmarks.
   aethel: { x: 0.724, y: 0.575, side: 'b', origin: 'kael' },
   docks: { x: 0.536, y: 0.64, side: 'b', origin: 'orphan' },
-  aethelRuins: { x: 0.785, y: 0.5, side: 'l', origin: 'aethelReturn' }   // v2.85 a later chapter, same harbor
+  aethelRuins: { x: 0.785, y: 0.5, side: 'l', origin: 'aethelReturn' },   // v2.85 a later chapter, same harbor
+  tramyard: { x: 0.665, y: 0.45, side: 't', origin: 'level5' }
 };
 export const LANDMARKS = {
   mainCity: { x: 0.505, y: 0.555 }, docks: { x: 0.56, y: 0.665 }, slums: { x: 0.285, y: 0.6 }, aethel: { x: 0.735, y: 0.56 }
