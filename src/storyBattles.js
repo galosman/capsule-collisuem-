@@ -8,6 +8,7 @@
 import { CONFIG, squadCost } from './rules.js';
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_BATTLE } from './levelFive.js';
+import { SERPENT } from './serpentTuning.js';
 
 export const STORY_BATTLES = {
   // Aethel 1: the Quota collectors corner Kael on the quay.
@@ -83,13 +84,13 @@ export const STORY_BATTLES = {
     places: { player: [[3, 6], [3, 5], [2, 5], [4, 5], [1, 5], [5, 5]], enemy: [[3, 0], [3, 1], [2, 1], [4, 1]] }
   },
   // Return to Aethel (v2.85): one serpent, no Symbol on its side, and a quay that keeps breaking off (crumble.js). Who
-  // fights = searchParty.js.
+  // fights = searchParty.js, how hard it is = serpentTuning.js.
   serpent: {
-    id: 'serpent', name: 'Him or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 5, ap: { player: 7, enemy: 6 }, lead: SEARCH_PARTY.lead,
+    id: 'serpent', name: 'Him or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 4, ap: { player: SERPENT.playerAp, enemy: SERPENT.ap }, lead: SEARCH_PARTY.lead,
     lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'stage5',
     enemy: ['aethelSerpent'], noSymbol: ['enemy'],
-    goalText: 'Beat it. Stay off the cracks.', chip: 'BEAT THE SERPENT', win: 'The water closes over it.',
-    goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: { first: 2, every: 2, n: 7, keep: 24, dmg: 12 }, rage: { below: 0.5, ap: 2 } },
+    goalText: 'Beat it. Watch the ground.', chip: 'BEAT THE SERPENT', win: 'The water closes over it.',
+    goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: SERPENT.crumble, rage: SERPENT.rage, tell: SERPENT.tell },
     rows: [
       '~~~~~~~~~~',
       '~~~~~~~~~~',
@@ -113,6 +114,8 @@ export function squadPool(b, owns = () => false) {
   return [...b.lend, ...(b.fit || []).filter((t) => !b.lend.includes(t) && owns(t))];
 }
 export const freeSlots = (b) => b.slots - squadCost(b.lead);
+// Everybody who can come has a place: nothing to choose, the squad picker is skipped.
+export const fixedSquad = (b, owns) => squadPool(b, owns).reduce((n, t) => n + squadCost(t), 0) <= freeSlots(b);
 // A legal pick list: from the pool, no repeats, no more than the free slots; short lists are topped up.
 export function fixSquad(b, picks, owns) {
   const pool = squadPool(b, owns), out = [], room = freeSlots(b), used = () => out.reduce((n, t) => n + squadCost(t), 0);

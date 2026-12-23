@@ -7,7 +7,7 @@ import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
 import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
-import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots } from '../src/storyBattles.js';
+import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots, fixedSquad } from '../src/storyBattles.js';
 import { createState, endTurn, performAttack, squadCost, CONFIG, ROSTER, randomTeam, mulberry32 } from '../src/rules.js';
 import { createCoach } from '../src/coach.js';
 import { createProfile } from '../src/profile.js';
@@ -67,7 +67,7 @@ test('junk in the save falls back to a fresh one', () => {
 test('story fights: the lead always stands on the board and takes their slots', () => {
   for (const b of Object.values(STORY_BATTLES)) {
     assert.equal(squadCost(b.lead), b.lead === 'kaelYoung' ? 1 : 2);
-    const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3);
+    const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3 || fixedSquad(b, none));
     const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
     assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);
     const spots = new Set(s.units.map((u) => u.x + ',' + u.z)); assert.equal(spots.size, s.units.length);

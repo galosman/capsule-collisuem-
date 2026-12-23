@@ -19,6 +19,7 @@ export const CAMPAIGN_SPEAKERS = {
   ezra: { name: 'Ezra', color: '#a0b8ff', img: 'assets/portraits/ezra.jpg' },
   jude: { name: 'Jude', color: '#ffb878', img: 'assets/portraits/jude.jpg' },
   orphanMan: { name: 'Orphan Man', color: '#d8f0ff', img: 'assets/avatars/orphan.webp' },
+  radio: { name: 'Radio', color: '#b8ffb0', img: 'assets/portraits/jude.jpg' },   // the orphans who stayed back (v2.89)
   pip: { name: 'Pip', color: '#ffe0b0', img: 'assets/sprites/errandBoy.png' },
   patrol: { name: 'Arbiter Enforcer', color: '#ff8a7a', img: 'assets/portraits/enforcerRecruit.jpg' }
 };
@@ -160,6 +161,8 @@ export const CAMPAIGN_SCENES = {
     { who: 'narrator', text: 'Aethel, years later. Nobody ever rebuilt it.', focus: { x: 7.5, z: 19 } },
     { who: 'second', text: 'So this is it. Where is everybody?', focus: null },
     { who: 'lead', text: 'There is no everybody. Not any more.' },
+    { who: 'third', text: 'Radio check. The others are staying back to scout the area with that signal device Therma gave them.' },
+    { who: 'lead', text: 'Good. It picks up Quota signals, so if anything moves out there, they hear it first. In here it\'s just us.' },
     { who: 'hero', text: 'Spread out. If something here doesn\'t belong, I want to see it.' },
     { who: 'third', text: 'And if we find something?' },
     { who: 'hero', text: 'We take it, and we leave.' }
@@ -189,6 +192,9 @@ export const CAMPAIGN_SCENES = {
   'ret-serpent': [
     { who: 'narrator', text: 'The pier holds. Behind you there is no harbor left.', focus: { x: 7.5, z: 17 } },
     { who: 'third', text: 'Where\'s the boat?', focus: null },
+    { who: 'third', text: 'Wait. The radio.' },
+    { who: 'radio', text: '...ksshh... Kira? KIRA! The signal is going crazy!' },
+    { who: 'radio', text: 'It\'s right under you! Get out of th... kssshhh', quake: 0.5 },
     { who: 'narrator', text: 'The water in front of you stands up.', focus: { x: 7.5, z: 24.6 }, rise: 'serpent', quake: 1 },
     { who: 'lead', text: 'It\'s between us and the way out.' },
     { who: 'hero', text: 'Then it\'s him or us.', focus: null }

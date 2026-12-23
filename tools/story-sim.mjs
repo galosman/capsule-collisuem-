@@ -1,6 +1,7 @@
 // Story mission balance: the AI plays the player's side.  node tools/story-sim.mjs 60 [battle]
-import { createState, endTurn, mulberry32, reachable, performMove } from '../src/rules.js';
+import { createState, endTurn, mulberry32, reachable, performMove, symbolOf, unitAt } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { wayOut } from '../src/bossTells.js';
 import { STORY_BATTLES, storyBattle } from '../src/storyBattles.js';
 import { applyAction, assertInvariants } from '../tests/helpers.mjs';
 const N = Number(process.argv[2] || 60), ids = process.argv[3] ? [process.argv[3]] : Object.keys(STORY_BATTLES);
@@ -10,7 +11,7 @@ function flood(s, goal) {
   return d;
 }
 for (const id of ids) {
-  const why = {}; let w = 0, turns = 0, leadUp = 0;
+  const why = {}; let w = 0, turns = 0, leadUp = 0, caught = 0;
   for (let i = 0; i < N; i++) {
     const b = STORY_BATTLES[id], rng = mulberry32(5000 + i), pool = b.lend.slice().sort(() => rng() - 0.5);
     const s = createState({ seed: i, ...storyBattle(id, pool) });
@@ -23,10 +24,19 @@ for (const id of ids) {
         for (const k of r.dist.keys()) { const [x, z] = k.split(',').map(Number); if (d[z][x] < best) { best = d[z][x]; at = [x, z]; } }
         if (at) performMove(s, u, at[0], at[1]);
       }
+      // a boss attack is on its way: a person walks their commander out of it first (DODGE=0 = stands still)
+      if (t === 'player' && s.tell && process.env.DODGE !== '0') {
+        const h = symbolOf(s, 'player'), w = wayOut(s.board, s.tell.tiles, h, (x, z) => !!unitAt(s, x, z));
+        if (w.steps && w.at) for (let k = 0; k < 2 && (h.x !== w.at.x || h.z !== w.at.z); k++) {
+          const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [h.x + a, h.z + b]).filter(([x, z]) => reachable(s, h).dist.has(x + ',' + z)).sort((a, b) => Math.hypot(a[0] - w.at.x, a[1] - w.at.z) - Math.hypot(b[0] - w.at.x, b[1] - w.at.z))[0];
+          if (near) performMove(s, h, near[0], near[1]);
+        }
+        if (h.hp && s.tell.tiles.some((q) => q.x === h.x && q.z === h.z)) caught++;
+      }
       while (!s.winner && s.turn === t && g++ < 80) { const a = planAction(s, t, 'normal', rng); if (!applyAction(s, a, rng)) break; assertInvariants(s); }
       if (!s.winner) endTurn(s);
     }
     if (s.winner === 'player') w++; const k = s.winner + ':' + s.winReason; why[k] = (why[k] || 0) + 1; turns += s.turnNumber; if (s.units.find((u) => u.type === b.lead).alive) leadUp++;
   }
-  console.log(id.padEnd(9), 'win', Math.round(100 * w / N) + '%', 'rounds', (turns / N).toFixed(1), 'lead alive', Math.round(100 * leadUp / N) + '%', JSON.stringify(why));
+  console.log(id.padEnd(9), 'win', Math.round(100 * w / N) + '%', 'rounds', (turns / N).toFixed(1), 'lead alive', Math.round(100 * leadUp / N) + '%', JSON.stringify(why), caught ? 'commander caught by a shown attack ' + (caught / N).toFixed(2) + 'x per fight' : '');
 }

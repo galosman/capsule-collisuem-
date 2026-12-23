@@ -10,6 +10,7 @@ import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
+import { nextTell } from './bossTells.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
@@ -300,12 +301,24 @@ function crumbleTurn(s, rule) {
   }
   return out;
 }
+// v2.89 the attack a boss showed at the start of your turn (bossTells.js) lands as you end it.
+function strikeTell(s) {
+  const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
+  const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
+  for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, t.dmg)); if (s.winner) break; }
+  return [{ type: 'strike', kind: t.kind, unitId: by.id, tiles: t.tiles, hits }];
+}
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
   const g = s.goal, out = [];
   if (!g || s.winner) return out;
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
+  const teller = g.tell && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
+  if (teller) {
+    const t = nextTell(s.board, tilesOf(teller).map((q) => (q.join ? { x: q[0], z: q[1] } : q)), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'), g.tell, s.turnNumber, (x, z) => !!unitAt(s, x, z));
+    if (t && t.tiles.length) { s.tell = { ...t, by: teller.id }; out.push({ type: 'tell', kind: t.kind, unitId: teller.id, tiles: t.tiles.slice() }); }
+  }
   const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
   if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); }
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
@@ -1579,6 +1592,7 @@ export function endTurn(state) {
     }
   }
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
+  if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
   syncDeaths(state);
   return events;

@@ -53,6 +53,7 @@ import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
 import { isHold, blowCost, holdShield, holdGuard, holdKids, holdFoe, inFormation, HOLD } from './holdGoal.js';
 import { createHoldPlay } from './holdPlay.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
+import { TELL_NAMES } from './bossTells.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
@@ -68,7 +69,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.88.0';
+const VERSION = '2.89.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2161,6 +2162,22 @@ async function playCrumble(ev) {
   }));
   await sleep(300);
 }
+// v2.89 a boss shows its next big attack, then it lands as you end your turn (bossTells.js).
+async function playTell(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  await camWait([u], 150); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
+  fx.text(TELL_NAMES[ev.kind].toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
+  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + TELL_NAMES[ev.kind] + '</b>. ' + (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall') + ' before you end your turn.', 'e'); await sleep(800);
+}
+async function playStrike(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip(); sfx.rumble(); fx.kick(0.6);
+  const o = uPos(u), far = (t) => Math.hypot(world(t.x, t.z).x - o.x, world(t.x, t.z).z - o.z), rows = ev.tiles.slice().sort((a, b) => far(a) - far(b)), step = Math.max(3, Math.ceil(rows.length / 6));
+  for (let i = 0; i < rows.length; i += step) { for (const t of rows.slice(i, i + step)) fx.burst(up(world(t.x, t.z), 0.2), 0xbfe8f4, { count: 7, speed: 2.4, size: 0.3 }); await sleep(70); }
+  if (!ev.hits.length) { logLine(TELL_NAMES[ev.kind] + ' hits nobody.', 'p'); fx.text('DODGED', up(o, 2.6), { color: '#9dffb0', size: 1.1, life: 1.4 }); await sleep(420); return; }
+  sfx.crit(); logLine('<b>' + TELL_NAMES[ev.kind] + '</b>: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', 'e');
+  await Promise.all(ev.hits.map(async (h) => { const q = views.get(h.unitId), w = U(h.unitId); if (!q || !w) return; fx.text('-' + h.damage, up(uPos(w), 0.8), { color: '#ff9adf', size: 1.1 }); flashUnit(q); setFrac(q, h.hpAfter / w.maxHp); await sleep(420); if (h.killed) await deathAnim(q, 0x5fd0e8); }));
+}
 async function playEnrage(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   await camWait([u], 150); sfx.rumble(); fx.kick(0.4); const p = up(uPos(u), 1.2);
@@ -2232,6 +2249,10 @@ function syncGoal() {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.1, TS - 0.1), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.055, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
+  for (const t of (g && state.tell && state.units.some((u) => u.id === state.tell.by && u.alive) && state.tell.tiles) || []) {   // v2.89 a boss attack that lands when you end your turn
+    const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.06, TS - 0.06), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xd04cff, transparent: true, opacity: 0.95, depthWrite: false }));
+    q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.075, p.z); q.renderOrder = 2; goalGroup.add(q);
+  }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
@@ -2248,7 +2269,7 @@ function paintGoalChip() {
     if (goalGroup.userData.key !== key || !goalGroup.children.length) { goalGroup.userData.key = key; syncGoal(); }
     el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN'; return;
   }
-  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
+  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
 }
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
@@ -2295,6 +2316,8 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
+    else if (ev.type === 'tell') await playTell(ev);
+    else if (ev.type === 'strike') await playStrike(ev);
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;

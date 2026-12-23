@@ -5,8 +5,10 @@ import { createCollapse, sunkCells, RAGGED } from '../src/collapse.js';
 import { CAMPAIGN_ZONES } from '../src/campaignZones.js';
 import { buildGrid } from '../src/hubZones.js';
 import { pickCracks, landLeft } from '../src/crumble.js';
-import { createState, endTurn, symbolOf, tilesOf } from '../src/rules.js';
-import { STORY_BATTLES, storyBattle } from '../src/storyBattles.js';
+import { createState, endTurn, symbolOf, tilesOf, unitAt } from '../src/rules.js';
+import { STORY_BATTLES, storyBattle, fixedSquad } from '../src/storyBattles.js';
+import { waveTiles, wayOut } from '../src/bossTells.js';
+import { SERPENT } from '../src/serpentTuning.js';
 import { originOpen, MISSIONS } from '../src/campaign.js';
 import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
 import { SEARCH_PARTY } from '../src/searchParty.js';
@@ -26,6 +28,7 @@ test('the run: a way to the pier stays open all the time, and the ground behind 
 test('the serpent fight: no enemy Symbol, tiles crack a round before they fall, nobody dies from it', () => {
   for (let seed = 0; seed < 12; seed++) {
     const s = createState({ seed, ...storyBattle('serpent', SEARCH_PARTY.pick) }), rule = s.goal.crumble; assert.ok(!symbolOf(s, 'enemy')); assert.ok(symbolOf(s, 'player'));
+    for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999;   // only the ground counts here
     const before = s.units.filter((u) => u.alive).length; let falls = 0;
     for (let i = 0; i < 60 && !s.winner; i++) {
       const due = (s.doomed || []).slice(); endTurn(s);
@@ -39,9 +42,33 @@ test('the serpent fight: no enemy Symbol, tiles crack a round before they fall, 
     assert.ok(falls >= 14); assert.equal(s.units.filter((u) => u.alive).length, before);
   }
 });
+test('the squad is fixed: Kira, Bram and Talia, whatever the player owns', () => {
+  const b = STORY_BATTLES.serpent, all = () => true; assert.ok(fixedSquad(b, all)); assert.ok(!fixedSquad(STORY_BATTLES.quay, all));
+  const s = createState({ seed: 1, ...storyBattle('serpent', ['ezra', 'jude'], all) });
+  assert.deepEqual(s.units.filter((u) => u.team === 'player' && u.type !== 'symbol').map((u) => u.type).sort(), ['bram', 'kira', 'talia']);
+});
+test('big attacks: shown a whole turn, same order every time, the commander can always get out', () => {
+  assert.deepEqual(waveTiles(['Plains', 'Plains', 'Plains', 'Plains', 'Plains'].map((t, z) => Array.from({ length: 5 }, (_, x) => (x === 1 && z === 3 ? 'Pillar' : t))), [{ x: 1, z: 0 }, { x: 2, z: 0 }, { x: 1, z: 1 }, { x: 2, z: 1 }], [0, 1]).filter((t) => t.x === 1), [{ x: 1, z: 2 }], 'a pillar stops the wave');
+  for (let seed = 0; seed < 20; seed++) {
+    const s = createState({ seed, ...storyBattle('serpent') }), kinds = []; for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999;
+    for (let i = 0; i < 24; i++) {
+      const boss = s.units.find((u) => u.type === 'aethelSerpent'); if (s.turn === 'enemy') { boss.x = (seed * 3 + i) % 9; boss.z = i % 5; if (s.units.some((u) => u.team === 'player' && u.x >= boss.x && u.x <= boss.x + 1 && u.z >= boss.z && u.z <= boss.z + 1)) { boss.x = 4; boss.z = 0; } }
+      const evs = endTurn(s);
+      if (s.turn === 'player' && s.tell) { kinds.push(s.tell.kind); const w = wayOut(s.board, s.tell.tiles, symbolOf(s, 'player'), (x, z) => !!unitAt(s, x, z)); assert.ok(w.steps <= 2 || !w.at, 'no way out'); }
+      if (evs.some((e) => e.type === 'strike')) { assert.equal(s.turn, 'enemy'); assert.equal(s.tell, undefined); }
+    }
+    assert.deepEqual(kinds.slice(0, 4), ['wave', 'coil', 'wave', 'coil']);
+  }
+});
+test('a shown attack hits who stayed, misses who left, and never comes from a dead boss', () => {
+  const run = (fn) => { const s = createState({ seed: 2, ...storyBattle('serpent') }); while (!s.tell) endTurn(s); const u = s.units.find((q) => q.type === 'bram'); u.x = s.tell.tiles[0].x; u.z = s.tell.tiles[0].z; fn(s, u); const hp = u.hp, ev = endTurn(s).find((e) => e.type === 'strike'); return [ev, hp - u.hp]; };
+  const [a, dmg] = run(() => {}); assert.ok(a && a.hits.length && dmg === SERPENT.tell.wave);
+  const [, safe] = run((s, u) => { u.x = 0; u.z = 5; s.tell.tiles = s.tell.tiles.filter((t) => t.x !== 0); }); assert.equal(safe, 0);
+  const [none] = run((s) => { s.units.find((q) => q.type === 'aethelSerpent').alive = false; }); assert.equal(none, undefined);
+});
 test('hurt below half, the serpent gets more AP, once', () => {
   const s = createState({ seed: 3, ...storyBattle('serpent', SEARCH_PARTY.pick) }), b = s.units.find((u) => u.type === 'aethelSerpent'), ap = s.apBy.enemy;
-  endTurn(s); endTurn(s); assert.equal(s.apBy.enemy, ap); b.hp = Math.floor(b.maxHp * 0.4);
+  endTurn(s); endTurn(s); assert.equal(s.apBy.enemy, ap); for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999; b.hp = Math.floor(b.maxHp * 0.4);
   for (let i = 0; i < 6; i++) endTurn(s); assert.equal(s.apBy.enemy, ap + 2);
 });
 test('testers only, clues stay unexplained, every scene exists', () => {

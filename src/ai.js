@@ -165,6 +165,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
     v += c.element === 'Wood' ? 2.5 + (st.forest || 0) : -0.8;
     if (st.healForest && unit.hp < unit.maxHp * 0.9) v += st.healForest * (1 - unit.hp / unit.maxHp);   // wounded units fall back to heal
   }
+  if (state.tell && unit.team === 'player' && state.tell.tiles.some((q) => q.x === x && q.z === z)) v -= state.tell.dmg / 4;   // a shown boss attack lands here
   if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
