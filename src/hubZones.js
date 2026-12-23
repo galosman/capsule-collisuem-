@@ -16,7 +16,7 @@
 // Therma City (v2.39) adds: 'r' wet asphalt road, 'S' civic hall steps, 'H' command HQ floor (walkable);
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
-import { MARKET, ASHFORD_LIFT } from './blackMarket.js';
+import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
 
 export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
@@ -77,7 +77,7 @@ const ASHFORD = {
   signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
   labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
   scenes: { enter: null, cleared: 'ashford-gate', clearedBy: ['ash-ember', 'ash-tide', 'ash-enforcer'] },
-  preview: { rects: ASHFORD_LIFT.rects, exits: [...ASHFORD_LIFT.exits, ASHFORD_SOUTH_TRAIN] }   // testers only, until the Black Market and the South open to everyone
+  preview: { rects: [], exits: [ASHFORD_SOUTH_TRAIN] }   // testers only, until the South opens to everyone
 };
 
 // Khemet – the Border Necropolis (v2.22): desert ruins past the Ashford gate, a cursed rift with two stone bridges,
@@ -132,7 +132,8 @@ const KHEMET = {
   ],
   signs: [{ text: 'TEMPLE OF THE SEAL', x: 15.5, z: 5.6, y: 3.3 }],
   labels: [{ text: '⚠ TOMB COURT', kind: 'wild', x: 23.5, z: 6, y: 2.2 }, { text: 'SUN BAZAAR · CARDS', kind: 'trader', x: 5.5, z: 18.6, y: 3.0 }],
-  scenes: { enter: 'khemet-arrive', cleared: 'khemet-ward', bossBefore: 'khemet-boss', bossWon: 'khemet-won' }
+  scenes: { enter: 'khemet-arrive', cleared: 'khemet-ward', bossBefore: 'khemet-boss', bossWon: 'khemet-won' },
+  preview: KHEMET_VIADUCT   // testers only, until the Black Market opens to everyone
 };
 
 // Therma City – the Northeast Territory (v2.39, Justin's roadmap + level map): Mayor Therma's city. Civic Hall + plaza (NW),
@@ -200,7 +201,8 @@ const THERMA = {
   ],
   signs: [{ text: 'WORLD FREEDOM AT ALL COSTS', x: 8.5, z: 5.4, y: 3.9 }, { text: 'COMMAND HQ', x: 25, z: 8.4, y: 2.5 }],
   labels: [{ text: '⚠ RAIL YARD', kind: 'wild', x: 18.5, z: 18.6, y: 2.0 }, { text: 'NIGHT MARKET · CARDS', kind: 'trader', x: 9.5, z: 16.6, y: 3.0 }],
-  scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' }
+  scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' },
+  preview: THERMA_SUBWAY
 };
 
 export const ZONES = { ashford: ASHFORD, khemet: KHEMET, therma: THERMA, market: MARKET, south: SOUTH };

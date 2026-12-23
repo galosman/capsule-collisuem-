@@ -10,23 +10,26 @@ const M = ZONES.market, done = (...ids) => ({ cleared: (id) => ids.includes(id),
 test('only testers can reach the Black Market until it opens', () => {
   assert.equal(M.tester, true);
   assert.equal(zoneOf('market').id, 'ashford'); assert.equal(zoneOf('market', true).id, 'market');
-  assert.equal(zoneOf('ashford'), ZONES.ashford);
-  assert.ok(!zoneOf('ashford').exits.some((x) => x.to === 'market'));
-  assert.ok(zoneOf('ashford', true).exits.some((x) => x.to === 'market'));
-});
-test('the lift opens after the Black Market Crew, and both ends are walkable', () => {
-  const A = withPreview(ZONES.ashford, true), up = A.exits.find((x) => x.to === 'market'), down = M.exits.find((x) => x.to === 'ashford');
-  assert.equal(exitOpen(up, done()), false); assert.equal(exitOpen(up, done('ash-blackmarket')), true); assert.equal(exitOpen(down, done()), true);
-  for (const [zone, at] of [[M, up.arrive], [A, down.arrive]]) {
-    const seen = floodFrom(buildGrid(zone), Math.floor(zone.spawn.x), Math.floor(zone.spawn.z));
-    assert.ok(seen.has(Math.floor(at.x) + ',' + Math.floor(at.z)), zone.id);
+  for (const id of ['khemet', 'therma']) {
+    assert.equal(zoneOf(id), ZONES[id]); assert.ok(!zoneOf(id).exits.some((x) => x.to === 'market'));
+    assert.ok(zoneOf(id, true).exits.some((x) => x.to === 'market'));
   }
-  const seen = floodFrom(buildGrid(A), Math.floor(A.spawn.x), Math.floor(A.spawn.z));
-  for (const e of [...A.encounters, ...A.exits]) assert.ok([...seen].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - e.x, z + 0.5 - e.z) <= RANGE.aggro; }), e.id);
 });
-test('no fight waits where the lift drops you', () => {
-  const a = withPreview(ZONES.ashford, true).exits.find((x) => x.to === 'market').arrive;
-  for (const e of M.encounters) assert.ok(Math.hypot(a.x - e.x, a.z - e.z) > RANGE.aggro + 0.5, e.id);
+test('Khemet and Therma City both lead to the market and back, and every end is walkable', () => {
+  const reach = (z) => floodFrom(buildGrid(z), Math.floor(z.spawn.x), Math.floor(z.spawn.z));
+  for (const id of ['khemet', 'therma']) {
+    const Z = withPreview(ZONES[id], true), into = Z.exits.find((x) => x.to === 'market'), out = M.exits.find((x) => x.to === id);
+    for (const [zone, at] of [[M, into.arrive], [Z, out.arrive]]) assert.ok(reach(zone).has(Math.floor(at.x) + ',' + Math.floor(at.z)), zone.id);
+    for (const [zone, e] of [[Z, into], [M, out]]) assert.ok([...reach(zone)].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - e.x, z + 0.5 - e.z) <= 1.6; }), zone.id + ' ' + e.id);
+    for (const e of M.encounters) assert.ok(Math.hypot(into.arrive.x - e.x, into.arrive.z - e.z) > RANGE.aggro + 0.5, e.id);
+    for (const e of [...Z.encounters, ...Z.exits, ...Z.caches]) assert.ok([...reach(Z)].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - e.x, z + 0.5 - e.z) <= 2.2; }), Z.id + ' ' + e.id);
+  }
+});
+test('the Seal of Khemet opens the way in, and the old road to Therma City stays open without the market', () => {
+  const into = withPreview(ZONES.khemet, true).exits.find((x) => x.to === 'market');
+  assert.equal(exitOpen(into, done()), false); assert.equal(exitOpen(into, done('khe-boss')), true);
+  const up = M.exits.find((x) => x.to === 'therma'); assert.equal(exitOpen(up, done()), false); assert.equal(exitOpen(up, done('khe-boss')), true);
+  for (const tester of [false, true]) assert.equal(exitOpen(zoneOf('ashford', tester).exits.find((x) => x.to === 'therma'), done('khe-boss')), true);
 });
 test('every scene exists and its speakers are known; the bond scene gives nothing away', () => {
   for (const id of Object.values(M.scenes)) for (const l of SCENES[id]) { assert.ok(SPEAKERS[l.who], l.who); assert.ok(!/cleo|brother|jail/i.test(l.text), l.text); }

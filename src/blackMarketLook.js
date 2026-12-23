@@ -76,7 +76,7 @@ export function marketLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRI
       const c = at(x, z), h = hash(x, z), px = X(x + 0.5), pz = Z(z + 0.5);
       if (c === '~') continue;
       if (c === '#') continue;
-      const boards = c === 'H' || c === 'S' || ((c === 'k' || c === 'j' || c === 'e' || c === 'M' || 'npLbxcK'.includes(c)) && ((x >= 21 && z <= 7) || (x >= 26 && z >= 19) || (x >= 18 && x <= 22 && z >= 11 && z <= 15)));
+      const boards = c === 'H' || c === 'S' || ((c === 'k' || c === 'j' || c === 'e' || c === 'M' || 'npLbxcKU'.includes(c)) && ((x >= 21 && z <= 7) || (x >= 26 && z >= 19) || (x >= 18 && x <= 22 && z >= 11 && z <= 15)));
       const grate = c === '=' || (!boards && x >= 14 && x <= 26 && z >= 8 && z <= 18);
       if (boards) { put(S, BOX, px, -0.16, pz, 1, 0.26, 1, C.wood); for (let i = 0; i < 3; i++) put(S, QUAD, px, 0.004, pz + (i - 1) * 0.333, 1, 1, 0.31, C.plank[Math.floor(hash(x >> 1, z * 3 + i) * 3)]); }
       else if (grate) { put(S, BOX, px, -0.12, pz, 1, 0.16, 1, C.grate); put(S, BOX, px, 0, pz - 0.47, 1, 0.05, 0.06, C.bar); put(S, BOX, px - 0.47, 0, pz, 0.06, 0.05, 1, C.bar); for (let i = 1; i < 4; i++) { put(S, BOX, px, -0.012, pz - 0.47 + i * 0.235, 1, 0.03, 0.035, C.bar); put(S, BOX, px - 0.47 + i * 0.235, -0.012, pz, 0.035, 0.03, 1, C.bar); } }
@@ -145,6 +145,11 @@ export function marketLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRI
       else if (c === 'b') { put(S, CYL, px, 0.38, pz, 0.3, 0.76, 0.3, 0x6a4a30); for (const y of [0.18, 0.58]) put(S, CYL, px, y, pz, 0.32, 0.05, 0.32, C.iron); }
       else if (c === 's') for (const [a, b, s] of [[-0.18, 0.1, 0.26], [0.2, -0.05, 0.3], [0, 0.24, 0.22]]) put(S, ROCK, px + a, s * 0.8, pz + b, s, s, s, 0x9a865e, a * 9);
       else if (c === 'K') { put(S, BOX, px, 0.9, pz, 0.62, 5.8, 0.62, C.rust[1]); put(S, BOX, px, 0.9, pz, 0.8, 5.7, 0.16, C.rust[2]); put(S, BOX, px, 0.12, pz, 0.92, 0.24, 0.92, C.steel); for (let y = 0.5; y < 3.6; y += 0.5) put(S, BOX, px + 0.26, y, pz + 0.1, 0.06, 0.06, 0.06, 0xa08a74); put(R, BOX, px, 5.4, pz, 0.62, 3.4, 0.62, C.rust[1]); }
+      else if (c === 'U') {   // iron stairs up through the wall, toward Therma City
+        for (let i = 0; i < 5; i++) put(S, BOX, px, 0.12 + i * 0.24, pz + 0.4 - i * 0.2, 0.86, 0.1, 0.24, C.rust[i % 4]);
+        for (const sx of [-0.46, 0.46]) put(S, BOX, px + sx, 1.0, pz - 0.1, 0.07, 2.0, 0.07, C.rust[2]);
+        const lit = open.has('therma') ? 0x7fd8ff : C.red; put(G, BOX, px, 2.1, pz - 0.44, 0.9, 1.5, 0.05, lit); lamps.push({ x: px, y: 2.1, z: pz - 0.2, color: lit });
+      }
       else if (c === 'q') {   // the quota cart: a red screen, a blue screen, a tin roof
         put(S, BOX, px, 0.5, pz, 0.85, 0.56, 0.95, 0x7a2e2a); put(S, BOX, px, 0.8, pz, 0.95, 0.06, 1.05, C.wood); for (const o of [-1, 1]) put(S, CYL, px + 0.1, 0.24, pz + o * 0.5, 0.24, 0.07, 0.24, C.iron, 0, Math.PI / 2);
         put(G, BOX, px - 0.1, 1.04, pz - 0.22, 0.1, 0.38, 0.4, C.red); put(G, BOX, px + 0.12, 0.86, pz + 0.22, 0.42, 0.04, 0.4, C.blue); for (const a of [-1, 1]) for (const b of [-1, 1]) put(S, BOX, px + a * 0.4, 1.2, pz + b * 0.46, 0.05, 0.9, 0.05, C.iron); put(S, PRISM, px, 1.64, pz, 1.2, 0.26, 1.2, 0x6a3a34);
@@ -154,7 +159,7 @@ export function marketLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRI
       }
     }
     // Lift cages (one per 2x2), cables up to the city, more of them hanging out in the open air.
-    liftCage(kit, S, G, X(4), Z(22), open.has('ashford') ? 0x3aff7a : C.red, lamps); liftCage(kit, S, G, X(11), Z(22), C.red, lamps); liftCage(kit, S, G, X(9.6), Z(14.2), C.warm, lamps, 1.6, 1.4); liftCage(kit, S, G, X(16.6), Z(24.6), C.warm, lamps, -1.4, 1.4); liftCage(kit, S, G, X(29.6), Z(8.4), C.warm, lamps, -0.6, 1.3);
+    liftCage(kit, S, G, X(4), Z(22), open.has('khemet') ? 0x3aff7a : C.red, lamps); liftCage(kit, S, G, X(11), Z(22), C.red, lamps); liftCage(kit, S, G, X(9.6), Z(14.2), C.warm, lamps, 1.6, 1.4); liftCage(kit, S, G, X(16.6), Z(24.6), C.warm, lamps, -1.4, 1.4); liftCage(kit, S, G, X(29.6), Z(8.4), C.warm, lamps, -0.6, 1.3);
     for (const [x, z] of [[14.6, 6.8], [22.6, 8.6], [12.6, 16.6], [27.7, 17.2]]) for (let i = 0; i < 22; i++) put(S, BOX, X(x), 1.2 + i * 0.26, Z(z), 0.05, 0.2, 0.12, C.iron, i % 2 ? 0 : Math.PI / 2);   // chains
 
     // The auction stage: planks on a braced octagon, four posts, a ring of lanterns, the quota engine and its hoses.

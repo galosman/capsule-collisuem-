@@ -11,7 +11,7 @@ import { townsperson } from './townsperson.js';
 import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { campaignLooks } from './campaignLooks.js';
-import { marketLooks, liftCage } from './blackMarketLook.js';
+import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
@@ -197,8 +197,6 @@ function buildCity(zone, grid, open = new Set()) {
     } else if (ch === 'b') {
       put(S, CYL, cx, 0.4, cz, 0.3, 0.8, 0.3, 0x5a3a22); put(S, CYL, cx, 0.6, cz, 0.31, 0.06, 0.31, 0x222428); put(S, CYL, cx, 0.2, cz, 0.31, 0.06, 0.31, 0x222428);
       put(S, CYL, cx, 0.81, cz, 0.28, 0.03, 0.28, ASH.snow);
-    } else if (ch === 'C') {   // v2.77 the cage lift up to the Black Market (one cage over its 2x2 cells)
-      if (at(x - 1, z) !== 'C' && at(x, z - 1) !== 'C') liftCage({ put, BOX, CYL }, S, G, X(x + 1), Z(z + 1), open.has('market') ? 0x3aff7a : ASH.danger, lamps);
     } else if (ch === 'R') {
       put(S, BOX, cx, 0.6, cz, 0.12, 1.2, 0.12, 0x3a3f48); put(S, BOX, cx, 0.95, cz, 0.08, 0.1, 0.95, 0xd8d8d8); put(G, BOX, cx, 0.95, cz, 0.085, 0.1, 0.3, open.has('therma') ? 0x3aff7a : ASH.danger);
     }
@@ -356,6 +354,17 @@ function buildKhemet(zone, grid, open = new Set()) {
       put(S, BOX, X(15.5), 1.5, cz, 1.5, 0.25, 0.4, 0xb8905e); put(G, BOX, X(15.5), 1.5, cz - 0.21, 0.5, 0.1, 0.02, 0x9fd0ff);
       lamps.push({ x: X(15.5), y: 1.5, z: cz - 0.3, color: 0x9fd0ff });
     }
+  }
+  // The viaduct to the main city (Justin's world map): a gate in the east wall, a raised stone road with a glowing pipeline.
+  if (at(31, 15) === 'V') {
+    const on = open.has('market'), gx = X(31.5), rz = Z(16), lit = on ? 0x4fe8ff : 0xff5a3a;
+    for (const dz of [-1.35, 1.35]) { put(S, BOX, gx, 1.5, rz + dz, 0.8, 3.0, 0.7, 0xc8a070); put(S, CONE, gx, 3.25, rz + dz, 0.5, 0.5, 0.5, KHE.gold, Math.PI / 4); put(G, BOX, gx - 0.41, 1.5, rz + dz, 0.03, 1.8, 0.12, lit); }
+    put(S, BOX, gx, 2.7, rz, 0.5, 0.35, 2.4, 0xb8905e); lamps.push({ x: gx - 0.3, y: 2.7, z: rz, color: lit });
+    if (!on) for (let i = 0; i < 5; i++) put(S, BOX, gx, 1.2, rz - 0.8 + i * 0.4, 0.08, 2.4, 0.08, 0x3a2a20);
+    put(S, BOX, X(42), 0.08, rz, 20, 0.2, 2.2, 0xd8bc8c);
+    for (const dz of [-1.2, 1.2]) put(S, BOX, X(42), 0.3, rz + dz, 20, 0.6, 0.24, 0xc8a070);
+    put(S, CYL, X(42), 0.72, rz - 1.2, 0.2, 20, 0.2, 0xb88a4a, 0, 0, null, Math.PI / 2); put(G, BOX, X(42), 0.93, rz - 1.2, 20, 0.05, 0.1, 0x4fe8ff);
+    for (let i = 0; i < 4; i++) { put(S, BOX, X(34.5 + i * 4), 1.1, rz + 1.2, 0.14, 2.2, 0.14, 0x5a3a20); put(G, BOX, X(34.5 + i * 4), 2.25, rz + 1.2, 0.22, 0.26, 0.22, 0xffc860); lamps.push({ x: X(34.5 + i * 4), y: 2.25, z: rz + 1.2, color: 0xffc860, s: 0.7 }); }
   }
   // Bazaar stall: counter, posts, striped teal/sand awning, glowing relics.
   put(S, BOX, X(5.5), 0.45, Z(18.7), 3.0, 0.9, 0.5, 0x8a5a34); put(S, BOX, X(5.5), 0.92, Z(18.7), 3.1, 0.06, 0.6, 0x5a3a20);

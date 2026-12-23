@@ -1,8 +1,8 @@
 // The Quota Black Market (v2.77, Justin's brief + five pictures, saved in /mnt/project-files/black-market/): where Quotas are
-// bought and sold, in the main city's southwest, near its western entrance (Therma City is northeast; Justin is drawing a map), on iron decks hung under the Middle City, above the fog and chimneys of the slums. Pure data, no DOM.
+// bought and sold, in the main city's southwest, near its western entrance (Therma City is northeast; Justin's map: /mnt/project-files/world-map/), on iron decks hung under the Middle City, above the fog and chimneys of the slums. Pure data, no DOM.
 // The walkable look and the battle look are in blackMarketLook.js; hubZones.js adds the zone to ZONES.
 //
-// `tester: true` = only browsers that have used ?dev see it (and Ashford's cage lift, `ASHFORD_LIFT`) until Justin opens it:
+// `tester: true` = only browsers that have used ?dev see it (and the ways in, `KHEMET_VIADUCT` and `THERMA_SUBWAY`) until Justin opens it:
 // then delete that flag and `preview` handling falls away by itself (withPreview in hubZones.js).
 //
 // The BOND TABLE (south-east booth) is the place kept for Cleo's split-bond scene with her brother. It waits for Justin's
@@ -10,7 +10,7 @@
 //
 // Cells: '.' iron deck  '=' grating  'H' planks  'S' auction stage  'P' lift platform                      (walkable)
 //        '~' open air over the slums  '#' iron wall  'K' riveted column  'T' trader  'w' watch counter  'q' quota cart
-//        'C' lift cage  'k' bar  'j' table  'M' quota engine  'e' bond table  'p' buyer  'L' lamp  'x' crate  'b' barrel  's' sacks
+//        'C' lift cage  'k' bar  'j' table  'M' quota engine  'e' bond table  'U' stairs up  'p' buyer  'L' lamp  'x' crate  'b' barrel  's' sacks
 export const MARKET = {
   id: 'market', name: 'Quota Black Market', short: 'BLACK MARKET', theme: 'market', tester: true,
   arena: 'azurea', arenaTheme: 'market',   // fights: the gap map (a shove off the deck is a long way down) in the market's own look
@@ -38,7 +38,7 @@ export const MARKET = {
     [18, 2, 'K'], [7, 12, 'K'], [2, 18, 'K'], [12, 18, 'K'], [32, 2, 'K'], [32, 19, 'K'], [26, 24, 'K'],
     [21, 12, 'M'], [21, 13, 'M'], [3, 13, 'q'], [2, 13, 'b'], [22, 5, 'j'], [27, 5, 'j'], [31, 4, 'j'],
     [16, 2, 'x'], [17, 2, 'x'], [2, 4, 'b'], [2, 2, 'x'], [3, 2, 'b'], [2, 24, 'x'], [3, 24, 'x'], [2, 23, 's'], [12, 24, 'x'], [12, 23, 's'], [6, 24, 's'],
-    [32, 10, 'x'], [32, 13, 'x'], [31, 10, 'b'], [21, 2, 'b'], [32, 6, 'b'], [32, 24, 'x'],
+    [31, 2, 'U'], [32, 10, 'x'], [32, 13, 'x'], [31, 10, 'b'], [21, 2, 'b'], [32, 6, 'b'], [32, 24, 'x'],
     [17, 8, 'p'], [23, 8, 'p'], [14, 14, 'p'], [14, 16, 'p'], [26, 10, 'p'], [26, 15, 'p'], [16, 18, 'p'], [24, 18, 'p'],
     [9, 3, 'p'], [13, 3, 'p'], [30, 5, 'p'], [27, 13, 'p'], [16, 22, 'p'],
     [7, 6, 'L'], [15, 6, 'L'], [6, 7, 'L'], [6, 14, 'L'], [10, 9, 'L'], [13, 11, 'L'], [20, 9, 'L'], [15, 12, 'L'], [25, 13, 'L'], [9, 18, 'L'], [12, 20, 'L'], [17, 20, 'L'], [23, 20, 'L'], [28, 10, 'L'], [27, 24, 'L'], [31, 19, 'L'], [28, 6, 'L']
@@ -77,7 +77,8 @@ export const MARKET = {
     { id: 'barkeep', x: 25, z: 3, coat: 0xb8ab94, hat: 0x3a2a20, lines: ['Rates go up on the board at dawn.', 'Drinks are cheap. It’s the hours that ruin you.'] }
   ],
   exits: [
-    { id: 'ashford', x: 4.5, z: 20.6, label: 'CAGE LIFT TO ASHFORD', to: 'ashford', arrive: { x: 28, z: 14.7, face: 0 }, msg: 'Down to Ashford.' },
+    { id: 'khemet', x: 4.5, z: 20.6, label: 'LIFT TO THE WEST ROAD', to: 'khemet', arrive: { x: 29.5, z: 16.5, face: -Math.PI / 2 }, msg: 'Back to Khemet.' },
+    { id: 'therma', x: 31.4, z: 2.8, label: 'STAIRS TO THERMA CITY', to: 'therma', arrive: { x: 5.5, z: 20.3, face: 0 }, requires: ['khe-boss'], msg: 'Up through the main city to Therma City. The way is shut until the Seal of Khemet is broken.' },
     { id: 'slums', x: 11, z: 20.6, label: 'LIFT TO THE STREETS BELOW', msg: 'Down to the main city’s back streets. This lift isn’t running yet. Coming soon.' },   // the slums under the market belong to the main city, not to the South (Justin)
     { id: 'bond', x: 30, z: 23.4, label: 'THE BOND TABLE', msg: 'The Bond Table is reserved tonight. One Quota, two names. Coming soon.' }
   ],
@@ -86,11 +87,15 @@ export const MARKET = {
   scenes: { enter: 'market-arrive', cleared: 'market-open', bossBefore: 'market-boss', bossWon: 'market-won' }
 };
 
-// Ashford's side of the lift: a cage in the street east of the Black Market Crew's corner. Beat the crew and it runs.
-export const ASHFORD_LIFT = {
-  rects: [[27, 12, 28, 13, 'C']],
-  exits: [{ id: 'market', x: 28, z: 14.1, label: 'CAGE LIFT TO THE BLACK MARKET', to: 'market', arrive: { x: 5.5, z: 20.2, face: Math.PI / 2 },
-    requires: ['ash-blackmarket'], msg: 'Cage lift — the Black Market Crew runs it. Beat them and it’s yours.' }]
+// How the other places reach the market (Justin's world map: it is the first way into the main city from the West, and
+// Therma City is the northeast of that same city). Added to those zones for testers only (`preview` in hubZones.js).
+export const KHEMET_VIADUCT = {   // the road from Khemet's east wall; opens with the Seal, like the train to Therma City
+  rects: [[31, 15, 31, 16, 'V']],
+  exits: [{ id: 'market', x: 30.9, z: 16, label: 'VIADUCT TO THE MAIN CITY', to: 'market', arrive: { x: 5.5, z: 20.2, face: Math.PI / 2 },
+    requires: ['khe-boss'], msg: 'The viaduct to the main city is shut. Break the Seal of Khemet first.' }]
+};
+export const THERMA_SUBWAY = {   // the subway stairs that were already there
+  rects: [], exits: [{ id: 'market', x: 5, z: 19, label: 'SUBWAY TO THE BLACK MARKET', to: 'market', arrive: { x: 30.5, z: 3.6, face: 0 }, msg: 'Down to the Black Market.' }]
 };
 
 // The market's boss, after the man on the stage in Justin's auction picture (same shape as ladderRivals.js HUB_BOSSES).

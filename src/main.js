@@ -62,7 +62,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.79.0';
+const VERSION = '2.80.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3119,12 +3119,12 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
 // tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['ashford', 'khemet', 'therma', 'market', 'south'].filter((id) => TESTER || !ZONES[id].tester);
+const STORY_ZONES = ['ashford', 'khemet', 'market', 'therma', 'south'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
   therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
-  market: 'Where Quotas are bought and sold, hung under the Middle City on the main city\'s southwest side. Beat Ashford\'s Black Market Crew to ride the cage lift up.',
+  market: 'The first way into the main city from the West, and where Quotas are bought and sold. Break the Seal of Khemet to take the viaduct.',
   south: 'Smoke, coal and long shifts. Help the families of the South, and keep an eye on the arches.'
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }

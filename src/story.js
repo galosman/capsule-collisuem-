@@ -83,7 +83,7 @@ export const SCENES = {
   // The Quota Black Market (v2.77). Placeholder lines for Justin to rewrite. The Bond Table is kept for Cleo's split-bond
   // scene (waiting for the art): these scenes only say that it is reserved.
   'market-arrive': [
-    { who: 'narrator', text: 'The main city, southwest side. Under the iron, over the slums. No map shows this place.', focus: null },
+    { who: 'narrator', text: 'Where the road from Khemet meets the main city. Under the iron, over the slums. No map shows this place.', focus: null },
     { who: 'host', text: 'Welcome to the Quota Black Market. Everyone comes down here in the end.', focus: { x: 7.5, z: 18.6 } },
     { who: 'host', text: 'Rich politicians, buying years they never earned. Poor souls, selling the last one they have.', focus: { x: 20, z: 17.6 } },
     { who: 'host', text: 'And now and then an ambitious queen, who wants more than any one life can hold.', focus: { x: 29.5, z: 21 } },
