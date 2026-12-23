@@ -12,6 +12,7 @@ import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
 import { nextTell } from './bossTells.js';
 import { STORY_UNITS } from './storyUnits.js';
+import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -402,7 +403,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -468,6 +469,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ms) st.ult[t] = { meter: 0, used: false, mode: 'monsters', spent: {} };
     st.zones = [];
   }
+  if (win && !story) setupWin(st, win);   // another way to win (objectives.js)
   return st;
 }
 
@@ -1593,6 +1595,7 @@ export function endTurn(state) {
       if (state.winner) break;
     }
   }
+  if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
@@ -1611,6 +1614,7 @@ export function checkWipeout(state) {
 
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.
 export function decideByHealth(state) {
+  const wm = winModeOf(state); if (wm && wm.limit) { state.winner = wm.limit(state); state.winReason = 'limit'; return; }
   const frac = (t) => { const s = symbolOf(state, t); return s && s.alive ? s.hp / s.maxHp : 0; };
   const total = (t) => livingUnits(state, t).filter((u) => !isProp(u)).reduce((n, u) => n + u.hp, 0);
   const a = frac('player'), b = frac('enemy');
