@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.95.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.96.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -225,6 +225,10 @@ Current version: **2.95.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Crows circle outside the board and `scareCrows()` (main.js, right after the ULT cut-in of playUlt / playMonsterUlt) sends them off; they return a few seconds later. Justin may draw a SITTING crow: then they should sit around the map and fly off on an ULT.
   - Cats stroll beside the board; in the cities they walk the streets (findPath) and run from the player. Lanterns hang on house walls ('#' above a street) in Therma City + the Black Market.
   - Art: `python3 -I tools/ink-art/life.py SHEET` (needs scipy) cuts the sheet (original in /mnt/project-files/ink-wash/life/) into `assets/ink/life.webp`. Hooks `__capsule.life()`, `explore().life`. Tests `tests/inkLife.test.mjs`, `tools/e2e-scenery.mjs`.
+- Quota aura power-ups (v2.96, Justin: "the Quota literally breaking the barriers of physics"; visuals only, he said no rule change): ink style only, off with Impact effects, Classic 3D keeps the old glow. `src/aura.js` `QuotaAura`: the flame is Justin's 8-frame loop (`assets/fx/aura.webp`), stones / lightning / shock ring / cracked air are his second sheet (`assets/fx/power.webp`); originals in /mnt/project-files/ink-wash/aura/, cut by `tools/cut-power-sheet.py`. A code-drawn flame stands in until they have loaded.
+  - Who is how strong = `POWER` {p, ms} (Kael on top on purpose, commanders 1, monsters 0.85), light = `AURA_COLOR` else the ink colour. From `CRACKS_AIR` 1.3 on the air cracks like glass and stones hang around him at rest.
+  - main.js section "the Quota aura": `auraRest(u)` = quiet aura while nothing happens (ULT ready, monster ULT running, London Beak berserk, Kael in Level 5 growing every round); `powerUp(v)` (charge, awaits `ms`; weaker enemies nearby lean and tremble) then `powerRelease(v, {stay})`. Used by playUlt (before the cut-in), playMonsterUlt, playRage, holdPlay (Level 5 ending, burns until the baton breaks).
+  - `after()` runs right after the render: it copies the screen around the piece and bends it (only during a power-up), and darkens the rest (`#qaDark`). About 6 extra draw calls, none while nobody is powered up. Hooks `__capsule.aura()`, `powerUp(id)`, `powerRelease(id)`, `useUlt(target)`. Tests `tests/aura.test.mjs`, `tools/e2e-aura.mjs W H tag` (URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

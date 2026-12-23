@@ -86,7 +86,7 @@ export function createHoldPlay(d) {
     const ov = el('hpOv'), line = document.createElement('p'); ov.className = 'dim'; ov.replaceChildren(line); ov.onclick = skip;
     const fv = d.view(r.foeId), gv = d.view(r.guardId), kv = d.view(r.kidId), foe = d.unit(r.foeId), guard = d.unit(r.guardId), kid = d.unit(r.kidId);
     const F0 = () => fv.root.position.clone(), g0 = gv.root.position.clone(), F = d.posOf(foe), G = d.posOf(guard), K = d.posOf(kid), ok = () => d.alive(tk);
-    const stop = () => { ending = false; d.quiet(false); document.body.classList.remove('holdEnd'); ov.remove(); };
+    const stop = () => { d.powerOff(fv); ending = false; d.quiet(false); document.body.classList.remove('holdEnd'); ov.remove(); };
     d.logLine(T.swing, 'e');
     // 1. the shield goes. No music from here on.
     await d.camWait([holdFoe(s), guard], 60); if (!ok()) return stop();
@@ -94,6 +94,7 @@ export function createHoldPlay(d) {
     await beat(900); if (!ok()) return stop();
     // 1b. his Quota comes out. The ground shakes, and the two who came with him run.
     const fa = d.up(F0(), 0.5); let shaking = true; const quake = () => { if (!shaking || !ok()) return; d.fx.kick(calm() ? 0.05 : 0.22); d.fx.ring(d.up(fv.root.position, 0.1), 0xff3a3a, { max: 3.4, life: 0.8 }); d.fx.burst(d.up(fv.root.position, 0.4), 0xff4a3a, { count: 12, speed: 2.4, size: 0.2, life: 0.9 }); setTimeout(quake, 420); };
+    if (d.aura()) { await d.power(fv); if (!ok()) { shaking = false; return stop(); } d.burst(fv); }   // v2.96 the strongest power-up in the game; it burns until his baton breaks
     d.sfx.rumble(); d.fx.flash(fa, 0xff3030, { size: 4 }); quake();
     const men = d.men(), M = d.battle().men; d.focus([foe, { x: 0, z: 0 }, { x: 7, z: 0 }]); await beat(700); if (!ok()) { shaking = false; return stop(); }
     if (men.length) { d.sfx.rumble(); await say('Enforcer', M.run[0], tk); if (ok()) { const away = d.menRun(); await say('Enforcer', M.run[1], tk); await away; } }
@@ -124,7 +125,7 @@ export function createHoldPlay(d) {
     const at = F.clone().lerp(G, 0.6); at.y += 1;
     d.cine.impact(); d.cine.braam(0.05); d.sfx.block(); d.sfx.shatter();
     if (!calm()) { ov.className = 'white'; await d.sleep(70); ov.className = 'dim'; }
-    d.dome(G, 60, 1.1); d.fx.ring(G, 0x8fdcff, { max: 5, life: 0.9 }); d.fx.burst(at, 0xd8e0ea, { count: 34, speed: 4.5, size: 0.14, life: 1 }); d.fx.kick(calm() ? 0.12 : 0.6);
+    d.powerOff(fv); d.dome(G, 60, 1.1); d.fx.ring(G, 0x8fdcff, { max: 5, life: 0.9 }); d.fx.burst(at, 0xd8e0ea, { count: 34, speed: 4.5, size: 0.14, life: 1 }); d.fx.kick(calm() ? 0.12 : 0.6);
     if (fv.ink && fv.ink.has('broken')) fv.ink.setFrame('broken'); const f1 = fv.root.position.clone(), f2 = F.clone().addScaledVector(dir, -0.35), bits = d.shards(at, dir);
     d.logLine(T.broke, 'e');
     await d.tween(calm() ? 700 : 1300, (k) => { bits.at(k); const e = 1 - (1 - Math.min(1, k * 1.8)) ** 3; fv.root.position.lerpVectors(f1, f2, e); if (fv.ink) fv.ink.lean = side * (0.3 * Math.sin(e * Math.PI) - 0.46 * (1 - e)); });

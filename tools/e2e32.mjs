@@ -56,7 +56,7 @@ await page.tap('#pfOv .pfX'); await page.waitForTimeout(200);
 await ev(() => window.__capsule.select(null)).catch(() => {});
 await fill('player'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('ultBtn').classList.contains('ready')), 'button lights up when full');
-ok(await ev(() => window.__capsule.views.get('player-symbol').aura.visible), 'aura shows when ready');
+ok(await ev(() => { const c = window.__capsule, a = c.aura && c.aura(); return c.views.get('player-symbol').aura.visible || !!(a && a.list.has('player-symbol')); }), 'aura shows when ready');
 await shot('ready');
 await page.tap('#ultBtn'); await page.waitForTimeout(300);
 // v2.39 Glasses Off: pick HYPE, tap one of ours, USE.

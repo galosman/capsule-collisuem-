@@ -59,7 +59,7 @@ const tgt = await ev(() => {
 await page.touchscreen.tap(tgt.x, tgt.y); await page.waitForTimeout(400);
 ok((await page.textContent('#ultPanel')).includes('Target:') && !(await ev(() => document.getElementById('ultUse').disabled)), 'tapping an enemy picks it (' + tgt.id + ')');
 ok((await page.textContent('#hint')).includes('freeze'), 'hint explains the pick');
-await page.tap('#ultUse'); await page.waitForTimeout(2600);
+await page.tap('#ultUse'); await page.waitForTimeout(600); await page.waitForFunction(() => !window.__capsule.busy, null, { timeout: 30000 });
 const fz = await ev((id) => { const u = window.__capsule.state.units.find((x) => x.id === id); return { frozen: !!u.frozen, x: u.x, z: u.z }; }, tgt.id);
 ok(fz.frozen, 'target frozen');
 ok((await page.textContent('#ultBtn')).includes('CD 4'), 'button shows cooldown CD 4');
