@@ -437,5 +437,45 @@
     "fps": 5
    }
   }
+ },
+ "mkNoble": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkRedCloak": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkDealer": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkBrute": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkVial": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkPleader": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkCase": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
+ },
+ "mkLookout": {
+  "h": 2.35,
+  "smooth": true,
+  "lazy": true
  }
 }

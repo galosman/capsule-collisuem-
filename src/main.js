@@ -51,7 +51,7 @@ import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
-import { ZONES, exitOpen } from './hubZones.js';
+import { ZONES, zoneOf, exitOpen } from './hubZones.js';
 import { readDevMode, setDevMode } from './devMode.js';
 import * as PR from './practice.js';
 import { initPracticeUI } from './practiceUI.js';
@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.76.0';
+const VERSION = '2.77.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -71,7 +71,7 @@ injectRivalStyles(); preloadRivals();
 let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mode */ }
 const { tester: TESTER, dev: DEV } = readDevMode(location.search, rawStore);
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson' };
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', market: 'exploreMarket' };
 const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
@@ -2919,9 +2919,9 @@ function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSki
     const model = paintModel(createModel3D(type, team, cmd), skin); model.rotation.y = -0.45; sc.add(model);
     if (model.userData.cmdAnim) model.userData.cmdAnim(0.6, 0);
     const prevClear = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
-    renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+    renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt); const prevCol = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
     const px = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px);
-    renderer.setRenderTarget(null); renderer.shadowMap.enabled = prevShadow; renderer.setClearColor(0x000000, prevClear);
+    renderer.setRenderTarget(null); renderer.shadowMap.enabled = prevShadow; renderer.setClearColor(prevCol, prevClear);
     rt.dispose();
     const c = document.createElement('canvas'); c.width = c.height = N;
     const g = c.getContext('2d'), img = g.createImageData(N, N);
@@ -3117,17 +3117,18 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
 // tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['ashford', 'khemet', 'therma'];
+const STORY_ZONES = ['ashford', 'khemet', 'therma', 'market'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
-  therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.'
+  therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
+  market: 'Where Quotas are bought and sold, hung under the Middle City. Beat Ashford\'s Black Market Crew to ride the cage lift up.'
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
 function storyReached(id) {
   if (id === 'ashford' || DEV) return true;
   const done = storyDone();
-  return STORY_ZONES.some((z) => ZONES[z].exits.some((x) => x.to === id && exitOpen(x, done)));
+  return STORY_ZONES.some((z) => zoneOf(z, TESTER).exits.some((x) => x.to === id && exitOpen(x, done)));
 }
 function storyStats(id) {
   const z = ZONES[id], fights = z.encounters.filter((e) => !e.boss), boss = z.encounters.find((e) => e.boss);
@@ -3235,13 +3236,14 @@ function newGame() {
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
-  if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Take down her or every monster she brings. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
+  if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Beat the boss or everyone on their side. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
@@ -3851,7 +3853,7 @@ function inkSmear(v, team) {
 cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name, tester: TESTER });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
-  renderer, store, profile, sfx, dev: DEV,
+  renderer, store, profile, sfx, dev: DEV, tester: TESTER,
   thumb: monsterThumb, portrait: portraitOf,
   onBattle: (enc) => (mission ? missionFight(enc.id, missionSquad) : startWild(enc)),
   heroName: () => heroName(),

@@ -90,6 +90,14 @@ export const THEMES = {
     drums: { k: 'x...x...........', h: '', vol: 0.45 },
     lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
   },
+  exploreMarket: { // the Quota Black Market — a slow, smoky street-organ tune over chains and a ticking watch
+    name: 'Second-Hand Hours', bpm: 84, root: 50, mode: 'harmonic', prog: [0, 3, 4, 0],
+    pad: { type: 'triangle', vol: 0.045, cutoff: 900 },
+    bass: { p: '0.....2.0...1...', vol: 0.11, type: 'triangle' },
+    arp: { p: '0...2.3.0...3.2.', vol: 0.026, type: 'square', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x.......x.......', n: '....n.......n...', h: 'h...h...h...h...', vol: 0.36 },
+    lead: { vol: 0.026, type: 'triangle', density: 0.3, oct: 1 }
+  },
   exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats and rain noise
     name: 'Northeast Rain', bpm: 92, root: 53, mode: 'dorian', prog: [0, 5, 3, 4],
     pad: { type: 'sine', vol: 0.055, cutoff: 1300 },

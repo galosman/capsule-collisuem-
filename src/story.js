@@ -11,6 +11,9 @@ export const SPEAKERS = {
   warden: { name: 'Ankhara', color: '#e2b444' },
   enforcer: { name: 'Gate Enforcer', color: '#ff8a7a' },
   therma: { name: 'Mayor Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' },
+  auctioneer: { name: 'The Auctioneer', color: '#ffb050' },
+  host: { name: 'The Host', color: '#8fdcff' },   // the lady who explains the market in Justin's episode video (no picture of her yet)
+  clerk: { name: 'Bond Clerk', color: '#9fb4c8' },
   narrator: { name: '', color: '#e9c37a' }
 };
 
@@ -74,5 +77,31 @@ export const SCENES = {
     { who: 'therma', text: '…Fine. You fight like this city: messy, loud, and still standing.', focus: { x: 8.5, z: 8.6 } },
     { who: 'therma', text: 'The Azurea line stays shut until the storm passes. When it opens, you ride first.' },
     { who: 'narrator', text: 'Mayor Therma backs you. The train to Azurea is next… (coming soon)', focus: null }
+  ],
+  // The Quota Black Market (v2.77). Placeholder lines for Justin to rewrite. The Bond Table is kept for Cleo's split-bond
+  // scene (waiting for the art): these scenes only say that it is reserved.
+  'market-arrive': [
+    { who: 'narrator', text: 'Under the Middle City, over the slums. No map shows this place.', focus: null },
+    { who: 'host', text: 'Welcome to the Quota Black Market. Everyone comes down here in the end.', focus: { x: 7.5, z: 18.6 } },
+    { who: 'host', text: 'Rich politicians, buying years they never earned. Poor souls, selling the last one they have.', focus: { x: 20, z: 17.6 } },
+    { who: 'host', text: 'And now and then an ambitious queen, who wants more than any one life can hold.', focus: { x: 29.5, z: 21 } },
+    { who: 'auctioneer', text: 'Forty days, barely touched! Who will start me at two hundred?', focus: { x: 20, z: 13 } },
+    { who: 'orphan', text: 'I’m only looking.', focus: null },
+    { who: 'auctioneer', text: 'Looking costs extra. My guards, my collectors and a crate of loose capsules will take your payment.', focus: { x: 20, z: 13 } }
+  ],
+  'market-open': [
+    { who: 'narrator', text: 'The lifts run. The collectors have gone home. The shipment is quiet.', focus: { x: 20, z: 17 } },
+    { who: 'auctioneer', text: 'You have cost me a fortune tonight. Come up on the stage, and we will settle the bill.', focus: { x: 20, z: 13 } }
+  ],
+  'market-boss': [
+    { who: 'auctioneer', text: 'Ladies and gentlemen, lot nineteen: one scrap-runner, slightly used.', focus: { x: 20, z: 12.6 } },
+    { who: 'orphan', text: 'Not for sale.', focus: null },
+    { who: 'auctioneer', text: 'Everything is for sale. Do I hear a bid?', focus: { x: 20, z: 12.6 } }
+  ],
+  'market-won': [
+    { who: 'auctioneer', text: 'Going... going... all right. You win the lot.', focus: { x: 20, z: 12.6 } },
+    { who: 'auctioneer', text: 'Walk where you like. Only leave the Bond Table alone. It is reserved.' },
+    { who: 'clerk', text: 'One Quota. Two names. They sign tonight.', focus: { x: 29.5, z: 21 } },
+    { who: 'narrator', text: 'The Bond Table waits… (coming soon)' }
   ]
 };

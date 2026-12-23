@@ -6,6 +6,8 @@
 // (`kit`: passive + ULT mechanics from commanders.js / rules.js) so the ladder keeps its tuned difficulty,
 // but everything the player sees (name, passive, ULT, colours, effects) is the rival's own.
 
+import { AUCTIONEER, AUCTIONEER_SPRITE } from './blackMarket.js';
+
 export const RIVALS = [
   {
     id: 'gatekeeper', name: 'Brakka', title: 'Gatekeeper of the Coliseum', kit: 'mist',
@@ -84,7 +86,8 @@ export const HUB_BOSSES = [
     introDialogue: ['You want the Azurea line? Then show me you can hold a city together.', 'Crowd! Hype them up for me. Freedom at all costs!'],
     victoryLine: 'Calm down, scrap-runner. My city, my rules.',
     defeatLine: 'Fine. You fight like this city: messy, loud, and still standing.'
-  }
+  },
+  AUCTIONEER   // v2.77 the Quota Black Market (blackMarket.js)
 ];
 export const rivalById = (id) => RIVALS.find((r) => r.id === id) || HUB_BOSSES.find((r) => r.id === id) || null;
 // createState options for a hub boss fight (like rivalSetup for the ladder).
@@ -96,6 +99,7 @@ export function bossSetup(id) {
 // Pixel sprites: 20 x 28, layers drawn in order ('.' = transparent), `pal` maps a letter to a colour.
 export const SPRITE_W = 20, SPRITE_H = 28;
 export const SPRITES = {
+  auctioneer: AUCTIONEER_SPRITE,
   gatekeeper: {
     pal: {k: '#1b1420', b: '#c08a3a', B: '#7a5420', h: '#f4cf78', r: '#d0302c', R: '#7a1418', s: '#e2a878', S: '#a86c48', e: '#1b1420', m: '#8a4a34', t: '#b02a2e', l: '#6a4424', g: '#c8d0d8', w: '#8a6034'},
     layers: [

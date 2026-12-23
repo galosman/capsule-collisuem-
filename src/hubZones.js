@@ -12,9 +12,12 @@
 // Story (v2.22): an exit can have `to` (zone id) + `arrive` {x, z, face} + `requires` (encounter ids to clear first).
 // An encounter can be a `boss` (never starts by walking into it, only via ENGAGE) and `requires` other encounters.
 
+// The Quota Black Market (v2.77) is in blackMarket.js with its own list of cells.
 // Therma City (v2.39) adds: 'r' wet asphalt road, 'S' civic hall steps, 'H' command HQ floor (walkable);
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
+import { MARKET, ASHFORD_LIFT } from './blackMarket.js';
+
 export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
 
 const ASHFORD = {
@@ -72,7 +75,8 @@ const ASHFORD = {
   ],
   signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
   labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
-  scenes: { enter: null, cleared: 'ashford-gate', clearedBy: ['ash-ember', 'ash-tide', 'ash-enforcer'] }
+  scenes: { enter: null, cleared: 'ashford-gate', clearedBy: ['ash-ember', 'ash-tide', 'ash-enforcer'] },
+  preview: ASHFORD_LIFT   // testers only, until the Black Market opens to everyone
 };
 
 // Khemet – the Border Necropolis (v2.22): desert ruins past the Ashford gate, a cursed rift with two stone bridges,
@@ -198,8 +202,15 @@ const THERMA = {
   scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' }
 };
 
-export const ZONES = { ashford: ASHFORD, khemet: KHEMET, therma: THERMA };
-export const zoneOf = (id) => ZONES[id] || ASHFORD;
+export const ZONES = { ashford: ASHFORD, khemet: KHEMET, therma: THERMA, market: MARKET };
+// Unreleased places: a zone marked `tester` and the `preview` parts of another zone only exist for testers.
+const previewed = new Map();
+export function withPreview(zone, tester) {
+  if (!tester || !zone.preview) return zone;
+  if (!previewed.has(zone.id)) previewed.set(zone.id, { ...zone, rects: [...zone.rects, ...zone.preview.rects], exits: [...zone.exits, ...zone.preview.exits] });
+  return previewed.get(zone.id);
+}
+export const zoneOf = (id, tester = false) => { const z = ZONES[id]; return withPreview(z && (tester || !z.tester) ? z : ASHFORD, tester); };
 
 // Grid of single-character strings, rows indexed by z. Entities that block (caches, NPCs) are stamped in.
 export function buildGrid(zone) {

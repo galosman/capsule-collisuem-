@@ -11,7 +11,8 @@ import { townsperson } from './townsperson.js';
 import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { campaignLooks } from './campaignLooks.js';
-import { hasSpriteArt } from './inkSprites.js';
+import { marketLooks, liftCage } from './blackMarketLook.js';
+import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices } from './cards.js';
@@ -195,6 +196,8 @@ function buildCity(zone, grid, open = new Set()) {
     } else if (ch === 'b') {
       put(S, CYL, cx, 0.4, cz, 0.3, 0.8, 0.3, 0x5a3a22); put(S, CYL, cx, 0.6, cz, 0.31, 0.06, 0.31, 0x222428); put(S, CYL, cx, 0.2, cz, 0.31, 0.06, 0.31, 0x222428);
       put(S, CYL, cx, 0.81, cz, 0.28, 0.03, 0.28, ASH.snow);
+    } else if (ch === 'C') {   // v2.77 the cage lift up to the Black Market (one cage over its 2x2 cells)
+      if (at(x - 1, z) !== 'C' && at(x, z - 1) !== 'C') liftCage({ put, BOX, CYL }, S, G, X(x + 1), Z(z + 1), open.has('market') ? 0x3aff7a : ASH.danger, lamps);
     } else if (ch === 'R') {
       put(S, BOX, cx, 0.6, cz, 0.12, 1.2, 0.12, 0x3a3f48); put(S, BOX, cx, 0.95, cz, 0.08, 0.1, 0.95, 0xd8d8d8); put(G, BOX, cx, 0.95, cz, 0.085, 0.1, 0.3, open.has('therma') ? 0x3aff7a : ASH.danger);
     }
@@ -658,7 +661,8 @@ const LOOKS = {
       H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
-Object.assign(LOOKS, campaignLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture }));   // v2.64 story missions
+const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture };
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -797,7 +801,7 @@ export function initExplore(deps) {
   let zone, grid, W, H, look;
   const X = (x) => x - W / 2, Z = (z) => z - H / 2;
   function useZone(id) {
-    zone = mission ? mission.zone() : zoneOf(id); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford;
+    zone = mission ? mission.zone() : zoneOf(id, deps.tester); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford;
     const mood = zone.crimson ? look.alt : zone.dark ? look.dusk : null; if (mood) look = { ...look, ...mood };
   }
   useZone(save.where);
@@ -900,6 +904,8 @@ export function initExplore(deps) {
   function applyView() {
     if (!built) return;
     built.scene.fog.near = pov ? 9 : 52; built.scene.fog.far = pov ? 40 : 80;
+    for (const o of built.npcs) clearSprite(o);
+    if (built.city.roof) built.city.roof.visible = pov;   // a ceiling only makes sense from under it
     const g = built.city.glow.material; g.sizeAttenuation = pov; g.needsUpdate = true;
     $('xCam').innerHTML = 'CAM · ' + (pov ? 'BEHIND' : 'ISO');
     for (const l of built.labels) { l.scale.copy(l.userData.base).multiplyScalar(pov ? 0.45 : 1); l.material.depthTest = pov; l.material.needsUpdate = true; }
@@ -1203,6 +1209,21 @@ export function initExplore(deps) {
     if (!n.art || (!cmd && !CONFIG.monsters[art1] && !(art.ink && hasSpriteArt(art1)))) return townsperson(n.coat || 0x4a4036, n.hat || 0x2a2420);
     return hubModel(art1, 'player', cmd, n.scale || 0.95);
   }
+  // From above, the drawn people keep their full colours: the far haze is for the city, not for them.
+  function clearSprite(o) { const m = o.p.ud && o.p.ud.ink && o.p.ud.ink.mat; if (m && m.fog !== pov) { m.fog = pov; m.needsUpdate = true; } }
+  // Drawn people whose art arrives after the place was built: swap the plain townsperson for the drawing.
+  function dressPeople() {
+    const z = zone, want = z.npcs.filter((n) => n.art && !CONFIG.monsters[n.art] && !n.art.startsWith('cmd:')).map((n) => n.art);
+    if (!art.ink || !want.length) return;
+    loadLazyArt(want).then(() => {
+      const b = builtBy[z.id]; if (!b) return;
+      for (const o of b.npcs) {
+        if (o.p.ud || !want.includes(o.n.art) || !hasSpriteArt(o.n.art)) continue;
+        const p = person(o.n), old = o.p.root; p.root.add(blob(0.26)); p.root.position.copy(old.position); p.root.rotation.y = old.rotation.y;
+        b.scene.remove(old); b.scene.add(p.root); o.p = p; clearSprite(o);
+      }
+    });
+  }
   // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
   function enterMission(m) {
     endChase();
@@ -1485,7 +1506,7 @@ export function initExplore(deps) {
   let prevClear = 0;
   // Sets up the current zone: scene, your spot, HUD.
   function prepare() {
-    ensureBuilt();
+    ensureBuilt(); dressPeople();
     // v2.33: encounters that gained a recruit later (Cleo's devotees in Khemet) pay it out if already beaten.
     const late = [];
     for (const z of Object.values(ZONES)) for (const e of z.encounters) if (e.recruit && worldSave.cleared(e.id) && profile.recruit(e.recruit)) late.push(CONFIG.monsters[e.recruit].name);
