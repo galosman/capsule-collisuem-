@@ -40,19 +40,15 @@ test('Wraith Phase Step works through performMove for 2 AP', () => {
   assert.equal(specialMoves(s, unitById(s, 'player-valkyrie')).length, 0, 'Valkyrie has no dash any more');
 });
 
-test('Solarion is locked until the ladder is cleared (dev mode unlocks it)', () => {
+test('Solarion is not in Story mode until the ladder is cleared (dev mode unlocks it)', () => {
   const store = memStore();
   const p = createProfile(store);
   const withSol = ['solarion', ...ORIGINAL_TEAM.slice(0, 4)];
-  assert.ok(!p.isUnlocked('solarion'));
-  assert.ok(!p.setTeam(withSol));
+  assert.ok(!p.earned('solarion'));
   for (let i = 0; i < 5; i++) p.clearStage(i);
-  assert.ok(p.isUnlocked('solarion'));
+  assert.ok(p.earned('solarion'));
   assert.ok(p.setTeam(withSol));
   assert.deepEqual(createProfile(store).team, withSol);
-  // a locked Solarion in a hand-edited save is dropped
-  store.setItem('capsule.profile.v1', JSON.stringify({ team: withSol }));
-  assert.ok(!createProfile(store).team.includes('solarion'));
   assert.ok(createProfile(memStore(), { unlockAll: true }).setTeam(withSol));
 });
 

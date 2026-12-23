@@ -3,7 +3,9 @@ import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
 import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam, squadOk } from './rules.js';
 import { HUMAN_UNLOCK } from './humansData.js';
-import { XP, LEVEL_XP, FIELD_LEVEL, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
+import { RIVAL_IDS } from './ladderRivals.js';
+import { DEMO_LOCK } from './demo.js';
+import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
 import { isOutfit } from './skins.js';
 
 const KEY = 'capsule.profile.v1';
@@ -15,39 +17,57 @@ export const titleFor = (cleared) => TITLES[Math.max(0, Math.min(TITLES.length -
 // Keeps printable characters only, trims, and caps the length.
 export const cleanName = (n) => String(n == null ? '' : n).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
-// opts.unlockAll: dev mode, every monster available.
+// v2.86 (Justin): two ways to have a character.
+//  - free modes (Skirmish, Ladder, Practice): everybody is available from the start.
+//  - Story mode: only who you have EARNED (recruited, ladder stages, prologues), with its own team and commander.
+// isUnlocked / isCommanderUnlocked / team / commander answer for whichever of the two you are in (opts.story()).
+// opts.unlockAll: dev mode, everything earned. opts.demo: demo.js's list; nobody outside it is available anywhere.
 export function createProfile(storage, opts = {}) {
   let data = null;
-  // Rare monsters (Solarion) unlock when all 5 ladder stages are cleared.
-  // Quota humans (v2.19): recruited in Explore Ashford (or bought), or unlocked by ladder stages cleared.
-  const isUnlocked = (id, d = data) => {
+  const demo = opts.demo || null, story = () => !!(opts.story && opts.story());
+  const allowed = (id) => !demo || demo.units.includes(id) || demo.commanders.includes(id);
+  // Earned (Story mode). Rare monsters (Solarion): all 5 ladder stages cleared. Quota humans (v2.19): recruited in
+  // Explore Ashford (or bought), or ladder stages cleared.
+  const earned = (id, d = data) => {
+    if (!allowed(id)) return false;
     if (opts.unlockAll) return true;
     const h = HUMAN_UNLOCK[id];
     if (h) return h.stage ? !!(d && d.ladder && d.ladder.cleared >= h.stage) : !!(d && Array.isArray(d.recruits) && d.recruits.includes(id));
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
+  const isUnlocked = (id) => (story() ? earned(id) : allowed(id));
   const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [] });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
-  const cmdUnlocked = (id, d = data) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && (!!opts.unlockAll || !!(d && Array.isArray(d.cmds) && d.cmds.includes(id)) || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
-  // size: team slots (v2.47 squad sizes 1-8; 5 = the main team). Short teams top up from the originals, then any
-  // other unlocked one-slot monster.
-  const fixTeam = (t, d, size = TEAM_SIZE) => {
+  const cmdAllowed = (id) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && allowed(id);
+  const cmdEarned = (id, d = data) => cmdAllowed(id) && (!!opts.unlockAll || !!(d && Array.isArray(d.cmds) && d.cmds.includes(id)) || ((d && d.ladder && d.ladder.cleared) || 0) >= COMMANDERS[id].unlockAt);
+  const cmdUnlocked = (id) => (story() ? cmdEarned(id) : cmdAllowed(id));
+  const firstCmd = (d) => (cmdEarned('cleo', d) ? 'cleo' : Object.keys(COMMANDERS).find((id) => cmdEarned(id, d)) || 'cleo');
+  // can: who may be in it (allowed = the free modes, earned = Story). size: team slots
+  // (v2.47 squad sizes 1-8; 5 = the main team). Short teams top up from the originals, then any other available one-slot monster.
+  const fixTeam = (t, can, size = TEAM_SIZE) => {
     const team = [];
     for (const id of (Array.isArray(t) ? t : [])) {
-      if (!ROSTER.includes(id) || !isUnlocked(id, d) || team.includes(id) || teamSlots(team) + squadCost(id) > size) continue;
+      if (!ROSTER.includes(id) || !can(id) || team.includes(id) || teamSlots(team) + squadCost(id) > size) continue;
       if (squadCost(id) > 1 && team.some((x) => squadCost(x) > 1)) continue;
       team.push(id);
     }
-    for (const id of [...ORIGINAL_TEAM, ...ROSTER]) if (teamSlots(team) < size && !team.includes(id) && squadCost(id) === 1 && isUnlocked(id, d)) team.push(id);
+    for (const id of [...ORIGINAL_TEAM, ...ROSTER]) if (teamSlots(team) < size && !team.includes(id) && squadCost(id) === 1 && can(id)) team.push(id);
+    // Too few one-slot people for the last slot (a short demo list, a big squad): a two-slot one takes the last one's place.
+    const big = teamSlots(team) === size - 1 && !team.some((x) => squadCost(x) > 1) && ROSTER.find((id) => squadCost(id) === 2 && can(id));
+    if (big) team.splice(-1, 1, big);
     return team;
   };
+  // Story mode's own team and commander. Until they are picked there, Story follows the free ones as far as they are earned.
+  const storyTeam = () => fixTeam(data.storyTeam || data.team, (id) => earned(id));
+  const storyCmd = () => [data.storyCmd, data.commander].find((id) => id && cmdEarned(id)) || firstCmd(data);
   // Commander levels (v2.62): xp per commander; what a level opens is looked up in progress.js, never stored.
   const lvl = (id, d = data) => levelFor((d && d.xp && d.xp[id]) || 0);
-  const skinOpen = (id, d = data) => { if (isOutfit(id)) return isUnlocked(id, d); const s = skinSource(id); return !!s && (!!opts.unlockAll || lvl(s.cmd, d) >= s.level); };
+  const skinOpen = (id, d = data) => { if (isOutfit(id)) return earned(id, d); const s = skinSource(id); return !!s && (!!opts.unlockAll || lvl(s.cmd, d) >= s.level); };
   const AVATAR_LEVEL = (REWARDS.find((r) => r.kind === 'avatar') || {}).level;
-  // A picture is a roster monster, 'cmd:<id>' = a commander's portrait, or 'npc:<id>' = someone from the story.
-  const avatarOpen = (a, d = data) => { const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && isUnlocked(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && isUnlocked(a, d); };
+  // A picture is a roster monster, 'cmd:<id>' = a commander's portrait, 'npc:<id>' = someone from the story, or
+  // 'rival:<id>' = a ladder rival you have beaten (v2.86, the ladder's prizes).
+  const avatarOpen = (a, d = data) => { const rv = /^rival:(\w+)$/.exec(a || ''); if (rv) { const i = RIVAL_IDS.indexOf(rv[1]); return i >= 0 && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) > i); } const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && earned(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && allowed(a); };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: stays in memory */ } };
   const sanitize = (d) => {
@@ -64,16 +84,19 @@ export function createProfile(storage, opts = {}) {
     const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
     const skins = (Array.isArray(d.skins) ? d.skins : []).filter((id, i, a) => a.indexOf(id) === i && skinOpen(id, { xp, ladder, recruits }));
     const fieldKept = (Array.isArray(d.fieldKept) ? d.fieldKept : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);
-    const player = { name: cleanName(p.name), avatar: ROSTER.includes(p.avatar) || (/^(cmd|npc):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
+    const player = { name: cleanName(p.name), avatar: (ROSTER.includes(p.avatar) && allowed(p.avatar)) || (/^(cmd|npc|rival):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
     const cmds = (Array.isArray(d.cmds) ? d.cmds : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);   // v2.64 opened by finishing their prologue
-    const commander = cmdUnlocked(d.commander, { ladder, cmds }) ? d.commander : 'cleo';
+    const mine = { ladder, cmds, recruits }, commander = cmdAllowed(d.commander) ? d.commander : firstCmd(mine);
+    const storyCmd = cmdEarned(d.storyCmd, mine) ? d.storyCmd : null, storyTeam = Array.isArray(d.storyTeam) ? fixTeam(d.storyTeam, (id) => earned(id, mine)) : null;
     const squads = {};
-    for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, { ladder, recruits }, +k);
-    return { wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, recruits, squads, team: fixTeam(d.team, { ladder, recruits }), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, allowed, +k);
+    return { wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
+  if (!cmdAllowed(data.commander)) data.commander = firstCmd(data);   // a brand-new save in the demo
+  data.team = fixTeam(data.team, allowed);
 
   const api = {
     get wins() { return data.wins; },
@@ -92,13 +115,19 @@ export function createProfile(storage, opts = {}) {
     // Avatar is any unlocked roster monster's portrait, or '' for the default.
     setAvatar(id) { if (id !== '' && !avatarOpen(id)) return false; data.player.avatar = id; write(); return true; },
     // The 5 monsters taken into battle, in spawn order.
-    get team() { return data.team.slice(); },
+    get team() { return story() ? storyTeam() : data.team.slice(); },
     // The commander that leads the player's team (replaces the Symbol on the board).
-    get commander() { return data.commander; },
+    get commander() { return story() ? storyCmd() : data.commander; },
+    // Story mode only: who you have earned so far, whatever mode you are in.
+    earned: (id) => earned(id), isCommanderEarned: (id) => cmdEarned(id),
+    // Not part of the demo (always false in the full game).
+    demoLocked: (id) => !allowed(id), get demo() { return !!demo; },
+    // Every capsule in any of your teams (which art to load at the start).
+    get fielded() { return [...new Set([...data.team, ...storyTeam(), ...Object.values(data.squads || {}).flat()])]; },
     isCommanderUnlocked: (id) => cmdUnlocked(id),
     // A finished prologue opens that commander everywhere (the ladder unlocks stay as they are).
     unlockCommander(id) { if (RELATED[id] === undefined || data.cmds.includes(id)) return false; data.cmds.push(id); write(); return true; },
-    setCommander(id) { if (!cmdUnlocked(id)) return false; data.commander = id; write(); return true; },
+    setCommander(id) { if (!cmdUnlocked(id)) return false; data[story() ? 'storyCmd' : 'commander'] = id; write(); return true; },
     // --- Commander levels (v2.62) ---
     xpOf: (id) => data.xp[id] || 0,
     levelOf: (id) => lvl(id),
@@ -111,8 +140,8 @@ export function createProfile(storage, opts = {}) {
       return { id, gain: to - from, from, to, before: levelFor(from), after: levelFor(to) };
     },
     rewardOpen: (id, r) => !!opts.unlockAll || lvl(id) >= r.level,
-    // Field versions open at level 5. keepField: someone already fielding a commander before levels existed keeps them.
-    fieldOpen: (id) => !!opts.unlockAll || data.fieldKept.includes(id) || lvl(id) >= FIELD_LEVEL,
+    // Field versions: from the start (FIELD_FROM_START), or at level 5. keepField: someone already fielding a commander before levels existed keeps them.
+    fieldOpen: (id) => FIELD_FROM_START || !!opts.unlockAll || data.fieldKept.includes(id) || lvl(id) >= FIELD_LEVEL,
     keepField(id) { if (RELATED[id] !== undefined && !data.fieldKept.includes(id)) { data.fieldKept.push(id); write(); } },
     avatarOpen: (a) => avatarOpen(a),
     // Recolours: unit types / commander ids. Worn only while switched on.
@@ -124,29 +153,29 @@ export function createProfile(storage, opts = {}) {
       data.skins = data.skins.filter((x) => x !== id); if (on) data.skins.push(id);
       write(); return true;
     },
-    inTeam: (id) => data.team.includes(id),
+    inTeam: (id) => api.team.includes(id),
     isUnlocked: (id) => isUnlocked(id),
     // Humans recruited in Explore Ashford / bought from the trader. Returns true if newly recruited.
     get recruits() { return data.recruits.slice(); },
     recruit(id) {
-      if (!HUMAN_UNLOCK[id] || !HUMAN_UNLOCK[id].recruit || data.recruits.includes(id)) return false;
+      if (!HUMAN_UNLOCK[id] || !HUMAN_UNLOCK[id].recruit || !allowed(id) || data.recruits.includes(id)) return false;
       data.recruits.push(id); write(); return true;
     },
-    unlockHint: (id) => (HUMAN_UNLOCK[id] ? HUMAN_UNLOCK[id].how : RARE.includes(id) ? 'Rare monster — beat all 5 Coliseum Ladder stages to unlock it.' : ''),
+    unlockHint: (id) => (!allowed(id) ? DEMO_LOCK + '.' : HUMAN_UNLOCK[id] ? HUMAN_UNLOCK[id].how : RARE.includes(id) ? 'Rare monster — beat all 5 Coliseum Ladder stages to unlock it.' : ''),
     // Replaces the whole team; must fill exactly 5 slots with different roster monsters. Returns true if saved.
     setTeam(list) {
       if (!isValidTeam(list) || !list.every((id) => isUnlocked(id))) return false;
-      data.team = list.slice(); write(); return true;
+      data[story() ? 'storyTeam' : 'team'] = list.slice(); write(); return true;
     },
     // v2.47 Skirmish squad sizes: the team for n slots (5 = the main team). A size never saved starts from the
     // main team (trimmed, or topped up with other unlocked monsters).
     teamFor(n) {
-      if (!squadOk(n) || n === TEAM_SIZE) return data.team.slice();
-      return (data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, data, n)).slice();
+      if (!squadOk(n) || n === TEAM_SIZE) return api.team;
+      return (data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, allowed, n)).slice();
     },
     setTeamFor(n, list) {
       if (!squadOk(n) || n === TEAM_SIZE) return api.setTeam(list);
-      if (!isValidTeam(list, n) || !list.every((id) => isUnlocked(id))) return false;
+      if (!isValidTeam(list, n) || !list.every(allowed)) return false;   // other sizes are Skirmish only
       (data.squads = data.squads || {})[n] = list.slice(); write(); return true;
     },
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.

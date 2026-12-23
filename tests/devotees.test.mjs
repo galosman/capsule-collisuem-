@@ -36,9 +36,9 @@ test('devotees are Neutral humans in the roster, recruited in Khemet', () => {
   }
   assert.equal(CONFIG.monsters.veiledSpy.unitClass, 'ranger');
   const p = createProfile(memStore());
-  assert.ok(!p.isUnlocked('veiledSpy'));
+  assert.ok(!p.earned('veiledSpy'));
   p.recruit('veiledSpy');
-  assert.ok(p.isUnlocked('veiledSpy'));
+  assert.ok(p.earned('veiledSpy'));
 });
 
 test('element edge is small: +12% / -10%', () => {

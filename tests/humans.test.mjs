@@ -139,18 +139,18 @@ test('enemy stuns the player: the player loses their next turn with that unit', 
 
 test('unlocks: Scrapper / Thug recruited, Hunter at stage 2, Recruit at stage 3, dev unlocks all', () => {
   const p = createProfile(memStore());
-  for (const h of HUMANS) assert.equal(p.isUnlocked(h), false, h);
+  for (const h of HUMANS) assert.equal(p.earned(h), false, h);
   assert.equal(p.recruit('scrapper'), true); assert.equal(p.recruit('scrapper'), false);
-  assert.ok(p.isUnlocked('scrapper')); assert.ok(!p.isUnlocked('thug'));
+  assert.ok(p.earned('scrapper')); assert.ok(!p.earned('thug'));
   assert.equal(p.recruit('bountyHunter'), false, 'ladder units cannot be recruited');
   p.clearStage(0); p.clearStage(1);
-  assert.ok(p.isUnlocked('bountyHunter')); assert.ok(!p.isUnlocked('enforcerRecruit'));
-  p.clearStage(2); assert.ok(p.isUnlocked('enforcerRecruit'));
+  assert.ok(p.earned('bountyHunter')); assert.ok(!p.earned('enforcerRecruit'));
+  p.clearStage(2); assert.ok(p.earned('enforcerRecruit'));
   assert.ok(p.setTeam(['scrapper', 'bountyHunter', 'enforcerRecruit', 'flameDragon', 'ironKnight']));
   const store = memStore(); const q = createProfile(store); q.recruit('thug');
   assert.deepEqual(createProfile(store).recruits, ['thug']);
   const dev = createProfile(memStore(), { unlockAll: true });
-  for (const h of HUMANS) assert.ok(dev.isUnlocked(h));
+  for (const h of HUMANS) assert.ok(dev.earned(h));
   assert.ok(p.unlockHint('thug').includes('Trader'));
 });
 

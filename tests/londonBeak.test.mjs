@@ -28,7 +28,7 @@ const phases = (evs) => evs.filter((e) => e.type === 'rage').map((e) => e.phase 
 
 test('one slot, a normal capsule from ladder stage 4, his art is all there', () => {
   assert.equal(squadCost('londonBeak'), 1);
-  const p = createProfile({ getItem: () => null, setItem() {} }); assert.equal(p.isUnlocked('londonBeak'), false);
+  const p = createProfile({ getItem: () => null, setItem() {} }); assert.equal(p.earned('londonBeak'), false);
   const man = JSON.parse(readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url))).londonBeak;
   const at = (f) => existsSync(new URL('../' + f, import.meta.url));
   assert.ok(at('assets/sprites/londonBeak.png') && at('assets/portraits/londonBeak.jpg') && at(SNAP_SCENE.art));

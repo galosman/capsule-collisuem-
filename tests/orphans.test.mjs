@@ -34,7 +34,7 @@ test('five Neutral orphans; Kira takes 2 slots on 1 tile; unlocked with Orphan M
   assert.equal(CONFIG.monsters.ezra.unitClass, 'ranger');
   assert.equal(CONFIG.monsters.ezra.shot, 'ring');
   const p = createProfile(memStore());
-  assert.ok(!p.isUnlocked('kira'));
+  assert.ok(!p.earned('kira'));
   const s = createState({ teams: { player: SQUAD } });
   assert.equal(s.units.filter((u) => u.team === 'player').length, 5, 'Symbol + 4 orphans');
 });

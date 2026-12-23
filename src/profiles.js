@@ -11,6 +11,7 @@ import { COMMANDERS } from './commanders.js';
 import { monsterUltOf } from './monsterUlts.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { advisorOf, isFieldType } from './fieldCommanders.js';
+import { RIVALS } from './ladderRivals.js';
 import { NAME_MAX, TITLES } from './profile.js';
 import { RELATED, STORY_AVATARS } from './progress.js';
 
@@ -99,11 +100,13 @@ export function initProfiles(ctx) {
     lastUp = { t, x: e.clientX, y: e.clientY };
   });
 
-  // A picture is a monster, 'cmd:<id>' = a commander's portrait (their level 2 reward), or 'npc:<id>' = a story character.
+  // A picture is a monster, 'cmd:<id>' = a commander's portrait (their level 2 reward), 'npc:<id>' = a story character,
+  // or 'rival:<id>' = a ladder rival you have beaten.
   const avatarSrc = () => {
     const a = profile.avatar;
     if (!a) return DEFAULT_AVATAR;
     if (a.startsWith('npc:')) return STORY_AVATARS[a.slice(4)].src;
+    if (a.startsWith('rival:')) return portraitURL(a.slice(6));
     if (!a.startsWith('cmd:')) return thumb(a, 'player', 128);
     const e = portraitEntry(a.slice(4)); return e ? e.src : thumb('symbol', 'player', 128, a.slice(4));
   };
@@ -169,6 +172,10 @@ export function initProfiles(ctx) {
     for (const id of Object.keys(RELATED)) {
       const a = 'cmd:' + id, e = portraitEntry(id); if (!e || !profile.avatarOpen(a)) continue;
       html += '<button data-a="' + a + '" class="' + (profile.avatar === a ? 'on' : '') + '" aria-label="' + esc(COMMANDERS[id].name) + '"><img alt="" src="' + esc(e.src) + '" style="object-fit:cover;border-radius:10px"></button>';
+    }
+    for (const r of RIVALS) {
+      const a = 'rival:' + r.id; if (!profile.avatarOpen(a)) continue;
+      html += '<button data-a="' + a + '" class="' + (profile.avatar === a ? 'on' : '') + '" aria-label="' + esc(r.name) + '"><img alt="" src="' + esc(portraitURL(r.id)) + '" style="object-fit:cover;border-radius:10px;image-rendering:pixelated"></button>';
     }
     for (const [id, s] of Object.entries(STORY_AVATARS)) {
       const a = 'npc:' + id; if (!profile.avatarOpen(a)) continue;

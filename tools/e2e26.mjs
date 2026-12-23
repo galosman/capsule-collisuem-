@@ -14,7 +14,8 @@ const waitIdle = async (ms = 15000) => { const t0 = Date.now(); while (Date.now(
 
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 console.log('version:', await page.textContent('#ver'));
-// team screen: Solarion locked, ability text shown
+// team screen in Story mode: Solarion locked (open in the free modes since v2.86), ability text shown
+await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300);
 await page.tap('#btnTeam'); await page.waitForTimeout(400);
 ok(await ev(() => document.querySelectorAll('#teamRoster .mtile').length) === 12, '12 monsters listed');
 ok(await ev(() => document.querySelector('#teamRoster .mtile:nth-child(11)').classList.contains('locked')), 'Solarion is locked');
@@ -23,7 +24,7 @@ ok((await page.textContent('#teamInfo')).includes('beat all 5'), 'locked message
 const rosterText = await page.textContent('#teamRoster');
 ok(rosterText.includes('Fortify') && rosterText.includes('Eruption') && rosterText.includes('No ability'), 'ability and no-ability text');
 // pick team: ironKnight, forestGolem, valkyrie, pyroclast, briarbow
-await page.tap('#btnTeamDone'); await page.waitForTimeout(200);
+await page.tap('#btnTeamDone'); await page.waitForTimeout(200); await page.tap('#segMode button[data-v=skirmish]'); await page.waitForTimeout(300);
 ok(await ev(() => window.__capsule.profile.setTeam(['ironKnight', 'forestGolem', 'valkyrie', 'pyroclast', 'briarbow'])), 'team set');
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 // Fortify via the gold button (self ability: tap, then confirm)

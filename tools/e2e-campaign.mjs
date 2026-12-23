@@ -53,10 +53,11 @@ const real = () => ev(() => { const p = window.__capsule.profile; return [p.ladd
 const before = await real();
 if (PLAYER) {
   ok(!(await ev(() => window.__capsule.dev || window.__capsule.tester)), 'a regular player, no dev mode');
-  ok(!(await ev(() => window.__capsule.profile.isUnlocked('kaelYoung') || window.__capsule.profile.isCommanderUnlocked('kael'))), 'Kael still locked');
+  ok(!(await ev(() => window.__capsule.profile.earned('kaelYoung') || window.__capsule.profile.isCommanderEarned('kael'))), 'Kael still locked');
   const r = await page.locator('#btnOrigins').boundingBox(); ok(r && r.y + r.height < h, 'prologue button on screen without scrolling');
+  await click('#segMode button[data-v=story]'); await wait(300);   // v2.86: only Story mode still has to earn him
   await click('#btnTeam'); await wait(400); await ev(() => { const t = [...document.querySelectorAll('#teamRoster .mtile')].find((e) => /Young Kael|Kael/.test(e.textContent)); t.scrollIntoView({ block: 'center' }); t.click(); }); await wait(500);
-  ok(/prologue/.test(await page.textContent('#teamInfo')), 'Edit Team: ' + await page.textContent('#teamInfo')); await shot('team-locked'); await click('#btnTeamBack'); await wait(300);
+  ok(/prologue/.test(await page.textContent('#teamInfo')), 'Edit Team: ' + await page.textContent('#teamInfo')); await shot('team-locked'); await click('#btnTeamBack'); await wait(300); await click('#segMode button[data-v=skirmish]'); await wait(300);
 }
 console.log('version', await ev(() => window.__capsule.version));
 
@@ -107,7 +108,7 @@ if (PART !== 'orphan') {
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
   ok(await ev(() => window.__capsule.campaign.originId === 'kael' && window.__capsule.campaign.done('kael')), 'origin saved as Kael');
-  if (PLAYER) { ok(!(await page.isVisible('#btnOrigins')), 'finished: the button leaves the front page'); ok(await ev(() => window.__capsule.profile.isUnlocked('kaelYoung') && window.__capsule.profile.isCommanderUnlocked('kael')), 'both Kaels unlocked');
+  if (PLAYER) { ok(!(await page.isVisible('#btnOrigins')), 'finished: the button leaves the front page'); ok(await ev(() => window.__capsule.profile.earned('kaelYoung') && window.__capsule.profile.isCommanderEarned('kael')), 'both Kaels unlocked');
     await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnOrigins'), 'Story mode keeps it: ' + await page.textContent('#btnOrigins')); await click('#segMode button[data-v=skirmish]'); ok((await real()) === before, 'the rest of the save is untouched: ' + before);
     await click('#btnTeam'); await wait(400); await ev(() => [...document.querySelectorAll('#teamRoster .mtile')].find((e) => /Kael/.test(e.textContent)).scrollIntoView({ block: 'center' })); await wait(300); await shot('team-open'); await click('#btnTeamBack'); await wait(300); }
   // the torn outfit + Orin's picture

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createProfile } from '../src/profile.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { CONFIG } from '../src/rules.js';
-import { XP, LEVEL_XP, MAX_LEVEL, FIELD_LEVEL, REWARDS, RELATED, levelFor, levelInfo, rewardReady, rewardLabel, skinSource } from '../src/progress.js';
+import { XP, LEVEL_XP, MAX_LEVEL, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelFor, levelInfo, rewardReady, rewardLabel, skinSource } from '../src/progress.js';
 import { SKINS, skinUniforms, recolor } from '../src/skins.js';
 
 const mem = (d) => { const m = new Map(); if (d) m.set('capsule.profile.v1', JSON.stringify(d)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -31,13 +31,12 @@ test('XP belongs to the commander who led, is saved, and stops at level 10', () 
   assert.equal(p.addXp('mist', 'win'), null); assert.equal(p.addXp('nobody', 'win'), null); assert.equal(p.addXp('cleo', 'quit'), null);
 });
 
-test('field version opens at level 5; a commander already fielded before levels is kept', () => {
-  const st = mem(), p = createProfile(st);
-  assert.equal(p.fieldOpen('orphan'), false);
-  while (p.levelOf('orphan') < FIELD_LEVEL) { assert.equal(p.fieldOpen('orphan'), false); p.addXp('orphan', 'win'); }
-  assert.equal(p.fieldOpen('orphan'), true); assert.equal(p.fieldOpen('cleo'), false);
-  p.keepField('cleo'); assert.equal(createProfile(st).fieldOpen('cleo'), true);
-  assert.equal(createProfile(mem(), { unlockAll: true }).fieldOpen('phattra'), true);
+test('field versions are open from the start (v2.86), levels give only looks', () => {
+  const p = createProfile(mem());
+  assert.equal(FIELD_FROM_START, true);
+  for (const id of COMMANDER_IDS) assert.equal(p.fieldOpen(id), true);
+  assert.ok(!REWARDS.some((r) => r.kind === 'field'));
+  p.keepField('cleo');   // the old saved flag still loads
 });
 
 test('recolours: earned by level, worn only when switched on, saved', () => {
@@ -72,7 +71,7 @@ test('reward data fits the roster; missing content is announced, not given', () 
   assert.deepEqual(Object.keys(RELATED).sort(), [...COMMANDER_IDS].sort());
   for (const u of Object.values(RELATED)) if (u) assert.ok(CONFIG.monsters[u] && SKINS[u], u);
   for (const id of COMMANDER_IDS) assert.ok(SKINS[id], id);
-  const field = REWARDS.find((r) => r.kind === 'field'), acc = REWARDS.find((r) => r.kind === 'accessory'), cap = REWARDS.find((r) => r.kind === 'capsule');
+  const field = { level: FIELD_LEVEL, kind: 'field' }, acc = REWARDS.find((r) => r.kind === 'accessory'), cap = REWARDS.find((r) => r.kind === 'capsule');
   assert.equal(rewardReady('orphan', field), true); assert.equal(rewardReady('kael', field), true); assert.equal(rewardReady('therma', field), false);
   assert.equal(rewardReady('orphan', acc), false); assert.equal(rewardReady('therma', cap), false);
   assert.deepEqual(skinSource('kira'), { cmd: 'orphan', level: 7 }); assert.equal(skinSource('flameDragon'), null);

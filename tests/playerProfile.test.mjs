@@ -22,11 +22,11 @@ test('titles follow ladder progress', () => {
   assert.equal(p.title, 'Contender');
 });
 
-test('avatar must be an unlocked monster', () => {
+test('avatar must be an open monster or an earned picture', () => {
   const st = mem(), p = createProfile(st);
   assert.equal(p.setAvatar('valkyrie'), true);
   assert.equal(p.avatar, 'valkyrie');
-  assert.equal(p.setAvatar('solarion'), false); // rare, locked
+  assert.equal(p.setAvatar('npc:orin'), false); // a story picture, not earned
   assert.equal(p.setAvatar('nope'), false);
   assert.equal(createProfile(st).avatar, 'valkyrie');
   assert.equal(createProfile(mem(), { unlockAll: true }).setAvatar('solarion'), true);

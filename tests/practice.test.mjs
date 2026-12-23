@@ -12,17 +12,22 @@ const O = PR.PRACTICE_DEFAULTS;
 
 test('dev switch: regular players never see it, ?dev works as before, the choice sticks', () => {
   const s = mem();
-  assert.deepEqual(readDevMode('', s), { tester: false, dev: false });
+  assert.deepEqual(readDevMode('', s), { tester: false, dev: false, demo: false });
   setDevMode(s, true);
-  assert.deepEqual(readDevMode('', s), { tester: false, dev: false }, 'a stored choice alone opens nothing');
+  assert.deepEqual(readDevMode('', s), { tester: false, dev: false, demo: false }, 'a stored choice alone opens nothing');
   const t = mem();
-  assert.deepEqual(readDevMode('?dev', t), { tester: true, dev: true });
-  assert.deepEqual(readDevMode('', t), { tester: true, dev: false }, 'the plain address stays the real game until the switch is used');
+  assert.deepEqual(readDevMode('?dev', t), { tester: true, dev: true, demo: false });
+  assert.deepEqual(readDevMode('', t), { tester: true, dev: false, demo: false }, 'the plain address stays the real game until the switch is used');
   setDevMode(t, false);
-  assert.deepEqual(readDevMode('?dev', t), { tester: true, dev: false }, 'off beats an old ?dev bookmark');
+  assert.deepEqual(readDevMode('?dev', t), { tester: true, dev: false, demo: false }, 'off beats an old ?dev bookmark');
   setDevMode(t, true);
-  assert.deepEqual(readDevMode('', t), { tester: true, dev: true });
-  assert.deepEqual(readDevMode('?dev', null), { tester: true, dev: true });
+  assert.deepEqual(readDevMode('', t), { tester: true, dev: true, demo: false });
+  setDevMode(t, 'demo');
+  assert.deepEqual(readDevMode('?dev', t), { tester: true, dev: false, demo: true }, 'demo preview');
+  setDevMode(t, 'off'); assert.equal(readDevMode('', t).demo, false);
+  assert.equal(readDevMode('', mem(), true).demo, true, 'the demo switched on for everybody');
+  setDevMode(t, 'on'); assert.deepEqual(readDevMode('', t, true), { tester: true, dev: true, demo: false });
+  assert.deepEqual(readDevMode('?dev', null), { tester: true, dev: true, demo: false });
 });
 
 test('every map and commander builds a legal board', () => {

@@ -11,6 +11,9 @@ export const XP = { win: 100, loss: 60, draw: 60 };
 export const LEVEL_XP = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
 export const MAX_LEVEL = LEVEL_XP.length;
 export const FIELD_LEVEL = 5;
+// v2.86 (Justin: everything available from the start in the free modes): field versions are open from the first fight, so
+// levels give only looks. false = the old level 5 reward again.
+export const FIELD_FROM_START = true;
 
 // The capsule tied to each commander (gets its own recolour). null = Justin hasn't picked one yet.
 // Orphan Man → Kira is Justin's; Cleo / Phattra (West Side devotees) and Kael (a fellow Enforcer) are Claude's picks.
@@ -24,9 +27,9 @@ export const REWARDS = [
   { level: FIELD_LEVEL, kind: 'field' },
   { level: 7, kind: 'capsule' },
   { level: 10, kind: 'accessory' }
-];
+].filter((r) => r.kind !== 'field' || !FIELD_FROM_START);
 
-// v2.70 profile pictures from the story ('npc:<id>'): open once you own the capsule that prologue gives you.
+// v2.70 profile pictures from the story ('npc:<id>'): open once you earned the capsule that prologue gives you.
 export const STORY_AVATARS = { orin: { name: 'Orin', src: 'assets/avatars/orin.webp', needs: 'kaelYoung' } };
 
 export const levelFor = (xp) => { let l = 1; while (l < MAX_LEVEL && xp >= LEVEL_XP[l]) l++; return l; };

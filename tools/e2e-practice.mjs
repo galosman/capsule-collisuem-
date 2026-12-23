@@ -32,7 +32,7 @@ ok(await S((c) => c.dev && c.tester) && await page.isVisible('#btnDevShot'), '?d
 await Promise.all([page.waitForNavigation(), tap('#segDev button[data-v=off]')]); await ready();
 ok(await S((c) => !c.dev && c.tester) && !(await page.locator('#btnDevShot').count()), 'cheats off with the same ?dev address');
 ok(!(await page.textContent('#ver')).includes('DEV'), 'version line is the normal one');
-ok(await S((c) => !c.profile.isUnlocked('solarion')), 'real progress: Solarion locked');
+ok(await S((c) => !c.profile.earned('solarion')), 'real progress: Solarion not earned yet');
 await tap('#segMode button[data-v=story]'); ok(await page.isVisible('#btnOrigins'), 'prologues still there');
 await shot('devoff'); await tap('#segMode button[data-v=skirmish]');
 

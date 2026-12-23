@@ -117,7 +117,7 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
       $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
     }
     const p = open('<div id="cgDone"><div class="logo-kicker">PROLOGUE COMPLETE</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
-      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your capsules (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> can now lead you in Story mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your Story team (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });
     return p;
   }

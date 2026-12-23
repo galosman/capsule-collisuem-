@@ -92,7 +92,7 @@ await tp(17.5, 6.6); await page.waitForTimeout(300);
 ok((await page.textContent('#xAct')).includes('TRADE'), 'TRADE near the stall');
 await page.tap('#xAct'); await page.waitForTimeout(400);
 ok(await page.isVisible('#xShop') && await ev(() => document.querySelectorAll('#xShop .row:not([id^="xHire"])').length) === 0, 'no cards for sale (cards off)');
-ok(await ev(() => !!document.getElementById('xHire-thug') === !window.__capsule.profile.isUnlocked('thug')), 'Thug for hire until he is on the roster');
+ok(await ev(() => !!document.getElementById('xHire-thug') === !window.__capsule.profile.earned('thug')), 'Thug for hire until he is on the roster');
 await shot('shop');
 ok(await ev(() => window.__capsule.explore().save.gold) === 150 && await page.isEnabled('#xHire-thug .buy'), '150 gold, the Thug is affordable');
 await page.tap('#xShopDone'); await page.waitForTimeout(200);

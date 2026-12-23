@@ -38,6 +38,7 @@ import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
+import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
@@ -64,7 +65,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.85.0';
+const VERSION = '2.86.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -72,7 +73,10 @@ injectRivalStyles(); preloadRivals();
 // v2.69 (Justin: "take off the dev mode" without losing the prologues): the switch in ⚙ and the menu turns the cheats
 // off or on (devMode.js). TESTER = this browser has used ?dev; testers keep the switch and the unreleased prologues.
 let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mode */ }
-const { tester: TESTER, dev: DEV } = readDevMode(location.search, rawStore);
+// DEMO_ON (v2.86, demo.js) = the demo, or a tester's preview of it: only the demo's characters, its own save, and none of
+// the testers' unreleased things. DEV_TOOLS = may use the switch between the three.
+const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
+const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
 const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
@@ -82,7 +86,7 @@ let pf = null; // profiles UI (rival/player/monster cards), set up after the men
 const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked(cleared, i);
 
 /* ----------------------------- settings ----------------------------- */
-const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
+const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
 const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
@@ -106,9 +110,12 @@ function updateMusic() {
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
-if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
-const profile = createProfile(store, { unlockAll: DEV });
-const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen
+if ((DEV || DEMO_ON) && store) { const ls = store, pre = DEV ? 'dev.' : 'demo.'; store = { getItem: (k) => ls.getItem(pre + k), setItem: (k, v) => ls.setItem(pre + k, v) }; }
+// v2.86: in Story mode (picked in the menu, walking a city, a wild fight, a prologue) you play with who you have earned;
+// everywhere else everybody is open. profile.js answers for the mode you are in.
+const inStory = () => !(started && match.mode === 'practice') && (settings.mode === 'story' || !!(ex && ex.active) || !!wildEnc || !!mission);
+const profile = createProfile(store, { unlockAll: DEV, demo: DEMO_ON ? DEMO : null, story: inStory });
+const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen when they can join your Story team
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
 for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
 const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
@@ -118,8 +125,8 @@ initSkins((id) => {
   if (!mission || !isOutfit(id)) return profile.skinOn(id);
   return Object.values(STORY_BATTLES).some((b) => b.outfits && b.outfits.includes(id) && (mission.has('won:' + b.id) || (match && match.mode === 'mission' && match.fight === b.id)));
 });
-// Art that only loads when it's needed: capsules from the prologues you own, outfits you wear.
-const myLazyArt = () => (art.ink ? loadLazyArt([...ROSTER.filter((t) => CONFIG.monsters[t].roster && profile.isUnlocked(t)), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
+// Art that only loads when it's needed: big capsules in one of your teams (`more` = someone just picked), outfits you wear.
+const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...profile.fielded, ...more, ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
 await myLazyArt();
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
 if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
@@ -2398,13 +2405,13 @@ function finishGame() {
     const res = $('result'); res.classList.remove('hidden', 'win', 'lose');
     const mine = livingUnits(state, 'player').length;
     const stage = match.mode === 'ladder' ? STAGES[match.stage] : null;
-    const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id));
-    const humansBefore = NEW_UNITS().filter((id) => profile.isUnlocked(id));
+    const cmdBefore = COMMANDER_IDS.filter((id) => profile.isCommanderEarned(id));
+    const humansBefore = NEW_UNITS().filter((id) => profile.earned(id));
     // v2.62: the commander who led earns XP, once per fight
     const xpGain = !xpGiven && state.cmd && state.cmd.player ? profile.addXp(match.mode === 'mission' && mission ? mission.base : state.cmd.player, w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null;
     xpGiven = true; cu.paintResult($('resultXp'), xpGain);
     const firstClear = showReward(w);
-    const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderUnlocked(id) && !cmdBefore.includes(id));
+    const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderEarned(id) && !cmdBefore.includes(id));
     let rvBox = $('resultRival');
     if (!rvBox) { rvBox = document.createElement('div'); rvBox.id = 'resultRival'; $('resultTitle').after(rvBox); }
     const rv = stage ? rivalOf(match.stage) : null;
@@ -2419,14 +2426,14 @@ function finishGame() {
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player');
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
-      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them in Edit Team!' : ''); }
+      if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them to your Story team in Edit Team!' : ''); }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? (wild.cmd ? ' still runs this city.' : ' still holds the seal.') : ' is still out there.') + ' Regroup and try again.'; }
     } else if (w === 'player') {
       res.classList.add('win'); sfx.win();
       if (stage) {
         const last = nxt === null;
         $('resultTitle').textContent = last ? 'LADDER CHAMPION' : 'STAGE CLEARED';
-        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage you like.' + (firstClear ? ' ☀ RARE MONSTER UNLOCKED: Solarion — add it in Edit Team!' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
+        $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage you like.' + (firstClear ? profile.demoLocked('solarion') ? '' : ' ☀ Solarion can now join your Story team.' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
         $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
@@ -2438,10 +2445,11 @@ function finishGame() {
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
-    const newHumans = wild || story ? [] : NEW_UNITS().filter((id) => profile.isUnlocked(id) && !humansBefore.includes(id));
-    if (newHumans.length) myLazyArt();
-    if (newHumans.length) $('resultText').textContent += ' ⚙ NEW UNIT: ' + newHumans.map((id) => CONFIG.monsters[id].name).join(', ') + ' — add them in Edit Team.';
-    if (newCmds.length) $('resultText').textContent += ' ★ NEW COMMANDER: ' + newCmds.map((id) => COMMANDERS[id].name).join(', ') + ' — choose them under COMMANDER.';
+    const newHumans = wild || story ? [] : NEW_UNITS().filter((id) => profile.earned(id) && !humansBefore.includes(id));
+    // v2.86: a ladder stage's prize is its rival's picture; it also brings people into Story mode (everyone is open elsewhere).
+    if (firstClear && rv) $('resultText').textContent += ' 🖼 NEW PICTURE: ' + rv.name + ' — wear it in PROFILE.';
+    const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
+    if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
     $('btnNext').classList.toggle('hidden', nxt === null);
     $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
@@ -2872,7 +2880,7 @@ function gpHint(h) {
   return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
 }
 
-function switchDev() { sfx.select(); if (setDevMode(rawStore, !DEV)) location.reload(); }
+function switchDev(mode = !DEV) { sfx.select(); if (setDevMode(rawStore, mode)) location.reload(); }
 
 /* ------------------------------ buttons & menu ------------------------------ */
 $('btnEnd').addEventListener('click', () => {
@@ -2892,7 +2900,7 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, dev: TESTER ? { on: DEV, set: switchDev, ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
@@ -2959,6 +2967,7 @@ const thumbs = {};
 function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSkin(cmd || type, team)) {
   const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '') + (art.ink && (hasSpriteArt(cmd || type) || (!cmd && foeLook(type, team))) ? '' : '|3d');   // lazy art can arrive later
   if (thumbs[tk]) return thumbs[tk];
+  if (art.ink && !cmd && !skin && CONFIG.monsters[type].roster && !hasSpriteArt(type)) return 'assets/sprites/' + type + '.png';   // big art that isn't loaded yet: its still picture
   if (art.ink && (hasSpriteArt(cmd || type) || (!cmd && foeLook(type, team)))) { try { thumbs[tk] = inkThumb(type, team, N, cmd, skin); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
     const rt = new THREE.WebGLRenderTarget(N, N);
@@ -2991,22 +3000,23 @@ const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks �
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null, teamSize = TEAM_SIZE;
 // v2.47 any-size squads: Skirmish fights use settings.squad slots per side (1-8); ladder, story and wild fights stay 5.
-const squadN = () => (settings.mode === 'skirmish' && squadOk(+settings.squad) ? +settings.squad : TEAM_SIZE);
+const squadN = () => (settings.mode === 'skirmish' && !inStory() && squadOk(+settings.squad) ? +settings.squad : TEAM_SIZE);
 const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
   const all = ROSTER, n = all.filter((t) => profile.isUnlocked(t)).length, locked = all.length - n, sq = squadN();
-  $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
+  $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + (DEMO_ON ? ' in the full game' : ' still to meet in the story') : '') + ' · tap Edit Team to see stats</span>';
 }
-// A capsule from a prologue that you don't own yet: its art isn't loaded, so its tile shows the one still picture.
-const tilePic = (type) => portraitOf(type) || (art.ink && CONFIG.monsters[type].roster && !profile.isUnlocked(type) ? 'assets/sprites/' + type + '.png' : null);
+// A capsule with big art that isn't loaded yet (nobody on your teams): its tile shows the one still picture.
+const tilePic = (type) => portraitOf(type) || (art.ink && CONFIG.monsters[type].roster && !hasSpriteArt(type) ? 'assets/sprites/' + type + '.png' : null);
 function monsterTile(type, on) {
-  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
-  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
+  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
+  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.human && 'human · no element', c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
-  t.innerHTML = '<img class="pic' + (tilePic(type) ? ' art' : '') + '" alt="" src="' + (tilePic(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
-    '<div class="clsrow">' + classBadge(c) + '</div>' +
+  const pic = later ? monsterThumb(type) : tilePic(type);   // a silhouette needs the cut-out figure, not the framed portrait
+  t.innerHTML = (later ? '<span class="pic sil"><img alt="" src="' + pic + '"></span>' : '<img class="pic' + (pic ? ' art' : '') + '" alt="" src="' + (pic || monsterThumb(type)) + '">') + '<div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
+    (later ? '<div class="fullG">' + DEMO_LOCK.toUpperCase() + '</div>' : '') + '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="cl">' + (c.ability ? '✦ ' + c.ability.name : c.special ? '◆ ' + c.special.name : 'Raw stats') + (monsterUltOf(type) ? ' · ★ ULT' : '') + ' · ' + c.hp + ' HP · ' + c.atk + ' ATK</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
@@ -3024,26 +3034,26 @@ function paintTeam() {
   teamDraft.forEach((type, i) => {
     const b = document.createElement('button'); b.className = 'tslot full' + (squadCost(type) > 1 ? ' wide' : '');
     b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
-    b.innerHTML = '<img' + (portraitOf(type) ? ' class="art"' : '') + ' alt="' + CONFIG.monsters[type].name + '" src="' + (portraitOf(type) || monsterThumb(type)) + '">';
+    b.innerHTML = '<img' + (tilePic(type) ? ' class="art"' : '') + ' alt="' + CONFIG.monsters[type].name + '" src="' + (tilePic(type) || monsterThumb(type)) + '">';
     b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
     slots.appendChild(b);
   });
   slots.className = 'tslots n' + teamSize;
-  $('teamKicker').textContent = teamSize === TEAM_SIZE ? 'CHOOSE 5 FIGHTERS' : teamSize + 'V' + teamSize + ' SQUAD · CHOOSE ' + teamSize + (teamSize > 1 ? ' FIGHTERS' : ' FIGHTER');
+  $('teamKicker').textContent = teamSize === TEAM_SIZE ? (inStory() ? 'STORY TEAM · ' : '') + 'CHOOSE 5 FIGHTERS' : teamSize + 'V' + teamSize + ' SQUAD · CHOOSE ' + teamSize + (teamSize > 1 ? ' FIGHTERS' : ' FIGHTER');
   for (let i = teamSlots(teamDraft); i < teamSize; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
   list.classList.toggle('compact', settings.teamView !== 'details');
   $('btnTeamView').textContent = settings.teamView === 'details' ? 'COMPACT' : 'DETAILS';
   paintTeamChips();
   const q = $('teamSearch').value.trim().toLowerCase(), chip = TEAM_CHIPS.find((c) => c.id === teamChip) || TEAM_CHIPS[0];
   let shown = 0;
-  for (const type of ROSTER) {
+  for (const type of DEMO_ON ? demoOrder(ROSTER) : ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     const hit = chip.test(CONFIG.monsters[type], on) && (!q || q.split(/\s+/).every((w) => (t.textContent + ' ' + type).toLowerCase().includes(w)));
     if (!hit) t.classList.add('hidden'); else shown++;
     t.addEventListener('click', () => {
-      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + ' is locked. ' + profile.unlockHint(type); return; }
+      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + (profile.demoLocked(type) ? ': ' : inStory() ? ' hasn\'t joined your story yet. ' : ' is locked. ') + profile.unlockHint(type); return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
-      else if (teamSlots(teamDraft) + squadCost(type) <= teamSize) { teamDraft.push(type); sfx.select(); }
+      else if (teamSlots(teamDraft) + squadCost(type) <= teamSize) { teamDraft.push(type); sfx.select(); if (CONFIG.monsters[type].roster) myLazyArt([type]).then(() => { idleKey = null; if ($('team').classList.contains('hidden')) { if (menuOpen) refreshIdle(); } else paintTeam(); }); }
       else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
       paintTeam();
     });
@@ -3139,7 +3149,7 @@ cu = initCommanderUI({
   useMonster: (id, t) => playerMUlt(id, t),
   ultSource: () => settings.ultSource,
   field: () => fieldAdv(),
-  onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
+  story: inStory, onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
   setField: (adv) => { settings.field = { ...(settings.field || {}) }; if (adv) settings.field[profile.commander] = adv; else delete settings.field[profile.commander]; saveSettings(); idleKey = null; refreshIdle(); },
   setUltSource: (v) => { settings.ultSource = v === 'monsters' ? 'monsters' : 'commander'; saveSettings(); },
   monsterName: (t) => CONFIG.monsters[t].name,
@@ -3166,7 +3176,7 @@ function paintLadder() {
   });
   $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
   const st = STAGES[settings.stage], r = st.reward;
-  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
+  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + (settings.stage < cl ? '' : '<br><b>Prize:</b> ' + rivalOf(settings.stage).name + '\'s picture for your profile') + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
 }
 // v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
 // when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
@@ -3224,7 +3234,7 @@ function paintStory() {
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
   travel.preview($('storyBar'));
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<div class="meta"><b>Your team:</b> story fights use your 5-slot team. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM).</div>';
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<div class="meta"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
@@ -3373,7 +3383,7 @@ function idleSpec() {
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
 function idleMap() { if (settings.mode !== 'story' || !ex) return settings.map; const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
-// v2.62: the field version is a level reward (profile.fieldOpen), so a saved choice only counts once it is open.
+// The field version may be a level reward (profile.fieldOpen; open to all since v2.86), so a saved choice only counts once it is open.
 function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
 function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
 function idleState() {
@@ -3559,7 +3569,7 @@ function pracAct(name, arg) {
   else if (name === 'reset') pracRebuild({ reset: true });
   else if (name === 'map') { pracOpts().map = arg; settings.practice.map = arg; saveSettings(); pracRebuild({ map: arg }); }
   else if (name === 'cmdP' || name === 'cmdE') pracRebuild({ cmds: { [name === 'cmdP' ? 'player' : 'enemy']: arg } });
-  else if (name === 'add') { sel = insp = null; ringId = null; pracTool = arg; refreshUI(); }
+  else if (name === 'add') { sel = insp = null; ringId = null; if (CONFIG.monsters[arg.type].roster) myLazyArt([arg.type]); pracTool = arg; refreshUI(); }
   else if (name === 'ultP' || name === 'ultE') { if (name === 'ultP' && pracOpts().ult) pracSet('ult', false); PR.setUltFill(state, name === 'ultP' ? 'player' : 'enemy', arg / 100); refreshUI(); }
   else if (name === 'apP' || name === 'apE') { if (name === 'apP' && pracOpts().free) pracSet('free', false); PR.setAp(state, name === 'apP' ? 'player' : 'enemy', arg); undoStack = []; refreshUI(); }
   else if (!p) return;
@@ -4006,13 +4016,13 @@ window.__capsule = {
     });
   }
 }
-if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style.color = '#ffb347'; } }
-if (TESTER) {   // v2.69 the same switch as in ⚙, at the end of the menu's settings
+if (DEV || (DEMO_ON && DEV_TOOLS)) { const v = $('ver'); if (v) { v.textContent += DEV ? ' · DEV MODE' : ' · DEMO PREVIEW'; v.style.color = '#ffb347'; } }
+if (DEV_TOOLS) {   // v2.69 the same switch as in ⚙, at the end of the menu's settings
   const g = document.createElement('div'); g.className = 'group'; g.id = 'devGroup';
-  g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button></div>' +
-    '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the unfinished prologues either way. Only you see this. Switching reloads the game.</p>';
+  g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button><button data-v="demo">DEMO</button></div>' +
+    '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the unfinished prologues either way. Demo: what a new demo player would see, with its own save. Only you see this. Switching reloads the game.</p>';
   $('ver').before(g);
-  for (const b of g.querySelectorAll('button')) { b.classList.toggle('on', (b.dataset.v === 'on') === DEV); b.addEventListener('click', () => { if ((b.dataset.v === 'on') !== DEV) switchDev(); }); }
+  for (const b of g.querySelectorAll('button')) { const now = DEV ? 'on' : DEMO_ON ? 'demo' : 'off'; b.classList.toggle('on', b.dataset.v === now); b.addEventListener('click', () => { if (b.dataset.v !== now) switchDev(b.dataset.v); }); }
 }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
 if (DEV) {

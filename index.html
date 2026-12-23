@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.85.0">
+<meta name="game-version" content="2.86.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -194,6 +194,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 .mtile .mv{font-size:11px;color:#9fd4ff;margin-top:3px}
 .mtile .na{font-size:11px;color:#8fa7c5;margin-top:3px;font-style:italic}
 .mtile.locked{opacity:.62;filter:grayscale(.5)}
+.mtile.later{opacity:1;filter:none}.sil{display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,#7fa6d6,#1d3556 78%)!important}.sil img{width:100%;height:100%;object-fit:contain;filter:brightness(0)}.mtile.later .fullG{font-size:11px;font-weight:900;letter-spacing:.1em;color:#ffd36b;margin-top:2px}
 .mtile.rare{box-shadow:0 0 0 1px #ffc23a inset,0 0 18px #ffc23a44}
 .mtile .badge{flex:none;align-self:center;font-size:10px;font-weight:900;letter-spacing:.1em;padding:4px 7px;border-radius:8px;border:1px solid var(--rc);color:var(--rc)}
 .mtile.on .badge{background:var(--rc);color:#07101e}
@@ -363,7 +364,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
         <li><b>Abilities</b> (gold button): Knight <b>Fortify</b> (+60% DEF, rooted), Golem <b>Regrowth</b> (heal neighbours), Valkyrie <b>Aegis</b> (halve an ally's next hit), Pyroclast <b>Eruption</b> and Briarbow <b>Piercing Volley</b> (4 AP heavy attacks, no counter). One ability per monster per turn. Some monsters have no ability and just have better stats.</li>
         <li><b>Movement styles:</b> <b>Walk</b> 1 tile per AP · <b>Stride</b> (Fiend, Wraith, Serpent, Valkyrie) 2 straight tiles for 1 AP · <b>Hop</b> (Knight, Golem, Briarbow) jumps over 1 tile, even units or water, 2 AP per hop. Move is the max distance of one move.</li>
         <li><b>Dashes:</b> only the assassins keep a <b style="color:#d9b8ff">purple</b> 2 AP move: Shadow Fiend skips diagonally, Wraith phases through a neighbour.</li>
-        <li><b>Rare: Solarion</b> (unlocked by beating the ladder). Its Nova Cannon uses all 6 AP, charges for 2 turns with the lane shown in <b style="color:#ff5a4a">red</b>. It can still move at double AP cost and the lane moves with it, then it blasts everything in the lane — even your own units.</li>
+        <li><b>Rare: Solarion</b> (joins you in Story mode once you beat the ladder). Its Nova Cannon uses all 6 AP, charges for 2 turns with the lane shown in <b style="color:#ff5a4a">red</b>. It can still move at double AP cost and the lane moves with it, then it blasts everything in the lane — even your own units.</li>
         <li><b>Quota humans</b> fight with gear, not magic: <b>⚙ Neutral</b>, no element advantage or weakness, and they can't cross water.
           <b>Slum Scrapper</b> <b>Scrap Barricade</b> (2 AP: a wall on a neighbouring tile that blocks movement and ranged shots, 32 HP, 1 at a time) ·
           <b>Black Market Thug</b> <b>Contraband Stim</b> (1 AP: +40% ATK this turn for 10% of his HP) ·
@@ -388,7 +389,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.85.0</div>
+    <div id="ver">VERSION 2.86.0</div>
   </div>
 </div>
 

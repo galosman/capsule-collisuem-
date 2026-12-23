@@ -112,19 +112,20 @@ async function open(dev) {
 /* ---------------- normal save: locks and unlocks ---------------- */
 {
   const { page, logs, ev } = await open(false);
-  ok(await ev((H) => H.every((t) => !window.__capsule.profile.isUnlocked(t)), HUM), 'fresh save: all 4 humans locked');
+  ok(await ev((H) => H.every((t) => !window.__capsule.profile.earned(t)), HUM), 'fresh save: all 4 humans still to earn in Story mode');
+  await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300);
   await page.tap('#btnTeam'); await page.waitForTimeout(1000);
   await page.evaluate(() => { const el = [...document.querySelectorAll('#teamRoster .mtile')].find((t) => t.innerText.includes('Black Market Thug')); el.scrollIntoView(); el.click(); });
   await page.waitForTimeout(300);
   const info = await page.textContent('#teamInfo'); console.log('  ' + info);
-  ok(/locked/.test(info) && /Trader/.test(info), 'locked tile says how to get him');
+  ok(/joined your story/.test(info) && /Trader/.test(info), 'locked tile says how to get him');
   await page.tap('#btnTeamDone').catch(() => {}); await ev(() => document.getElementById('team').classList.add('hidden'));
   // Wild recruit
-  await page.tap('#btnExplore'); await page.waitForTimeout(1500);
+  await page.tap('#btnStart'); await page.waitForTimeout(1500);
   const encs = await ev(() => window.__capsule.explore().zone.encounters.map((e) => e.id));
   ok(encs.includes('ash-scrappers') && encs.includes('ash-blackmarket'), 'Scrapper Gang + Black Market Crew in Ashford');
   const res = await ev(() => { const x = window.__capsule.explore(); return x.battleResult(x.zone.encounters.find((e) => e.id === 'ash-scrappers'), true); });
-  ok(res.recruit === 'scrapper' && await ev(() => window.__capsule.profile.isUnlocked('scrapper')), 'beating the Scrapper Gang recruits the Scrapper');
+  ok(res.recruit === 'scrapper' && await ev(() => window.__capsule.profile.earned('scrapper')), 'beating the Scrapper Gang recruits the Scrapper');
   // Trader hire
   await ev(() => window.__capsule.explore().save.addGold(200));
   await ev(() => { const x = window.__capsule.explore(); x.stop(); x.me.x = 17.5; x.me.z = 6.6; });
@@ -133,11 +134,11 @@ async function open(dev) {
   ok(await page.isVisible('#xHire-thug'), 'Capsule Trader offers the Thug');
   await page.screenshot({ path: `${SCRATCH}/hum-${tag}-trader.png` });
   await page.tap('#xHire-thug .buy'); await page.waitForTimeout(400);
-  ok(await ev(() => window.__capsule.profile.isUnlocked('thug')), 'hired the Thug');
+  ok(await ev(() => window.__capsule.profile.earned('thug')), 'hired the Thug');
   ok(!(await page.isVisible('#xHire-thug')), 'hire row gone once hired');
   // Ladder stages
-  ok(await ev(() => { const p = window.__capsule.profile; p.clearStage(0); p.clearStage(1); return p.isUnlocked('bountyHunter') && !p.isUnlocked('enforcerRecruit'); }), 'stage 2 unlocks the Bounty Hunter');
-  ok(await ev(() => { const p = window.__capsule.profile; p.clearStage(2); return p.isUnlocked('enforcerRecruit'); }), 'stage 3 unlocks the Enforcer Recruit');
+  ok(await ev(() => { const p = window.__capsule.profile; p.clearStage(0); p.clearStage(1); return p.earned('bountyHunter') && !p.earned('enforcerRecruit'); }), 'stage 2 unlocks the Bounty Hunter');
+  ok(await ev(() => { const p = window.__capsule.profile; p.clearStage(2); return p.earned('enforcerRecruit'); }), 'stage 3 unlocks the Enforcer Recruit');
   const errs = logs.filter((l) => /error/i.test(l)); ok(!errs.length, 'normal: no console errors ' + errs.join(' | '));
 }
 await browser.close();

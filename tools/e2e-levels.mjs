@@ -1,4 +1,4 @@
-// v2.62 commander levels: level lines + reward track in Choose Commander, field version locked until level 5, a real win
+// v2.62 commander levels: level lines + reward track in Choose Commander, field version open from the start (v2.86), a real win
 // and a real loss pay XP on the result screen (level-up + WEAR button), recolours on the board / in the hub, commander
 // profile picture, an old save that already fields a commander keeps it, saves persist.
 // Usage: SCRATCH=/tmp/capsule-scratch [URL=https://galosman.github.io/capsule-collisuem-/] node tools/e2e-levels.mjs 390 844 portrait
@@ -44,8 +44,8 @@ console.log(await A.page.textContent('#ver'));
 ok(/Orphan Man · LV 2/.test(await A.page.textContent('#cmSumName')), 'menu line: ' + await A.page.textContent('#cmSumName'));
 await A.page.tap('#btnCommander'); await A.page.waitForTimeout(500);
 ok(await A.ev(() => document.querySelectorAll('.cmCard .cmLv').length) === 6, 'level line on every commander');
-ok(await A.ev(() => document.querySelector('#cmField button[data-f=field]').disabled) && /Reach level 5 with Orphan Man/.test(await A.page.textContent('#cmField')), 'field version locked below level 5');
-ok(await A.ev(() => [...document.querySelectorAll('#cmRewards .rwLine')].map((r) => r.dataset.kind + (r.classList.contains('lk') ? '-' : '+')).join()) === 'avatar+,skin-,field-,capsule-,accessory-', 'reward track at level 2');
+ok(!(await A.ev(() => document.querySelector('#cmField button[data-f=field]').disabled)), 'field version open at level 2 (v2.86)');
+ok(await A.ev(() => [...document.querySelectorAll('#cmRewards .rwLine')].map((r) => r.dataset.kind + (r.classList.contains('lk') ? '-' : '+')).join()) === 'avatar+,skin-,capsule-,accessory-', 'reward track at level 2');
 ok(/Coming soon/.test(await A.page.textContent('#cmRewards .rwLine[data-kind=accessory]')), 'main character accessory is only announced');
 await A.ev(() => document.getElementById('cmRewards').scrollIntoView({ block: 'center' })); await A.page.waitForTimeout(200); await A.shot('track');
 const y0 = await A.ev(() => document.querySelector('#cmOv .sheet').scrollTop);
@@ -57,7 +57,7 @@ await A.page.tap('#btnStart'); await A.page.waitForTimeout(2800);
 ok(await A.ev(skinOnBoard, 'player-symbol') === '', 'original colours in the fight');
 await finish(A, 'player');
 let t = await A.page.textContent('#resultXp');
-ok(/\+100 XP/.test(t) && /LEVEL 3!/.test(t) && /Crimson Coat/.test(t) && /Next at level 5: Orphan Man on the field/.test(t), 'win: ' + t);
+ok(/\+100 XP/.test(t) && /LEVEL 3!/.test(t) && /Crimson Coat/.test(t) && /Next at level 7: Kira recolor/.test(t), 'win: ' + t);
 await A.shot('win');
 await A.page.tap('#resultXp button[data-skin=orphan]'); await A.page.waitForTimeout(300);
 ok(/ON/.test(await A.page.textContent('#resultXp button[data-skin=orphan]')), 'recolour switched on from the result screen');
@@ -88,12 +88,12 @@ ok(await B.ev(() => !!window.__capsule.state.field.player) && await B.ev(skinOnB
 await B.shot('field'); await B.ctx.close();
 }
 
-// 3) Before levels existed this player already fielded Cleo: they keep it, Phattra stays locked.
+// 3) Before levels existed this player already fielded Cleo: they keep it; Phattra is open too since v2.86.
 if (part('C')) {
 const C = await open({ wins: 12, losses: 6, ladder: { cleared: 2 }, commander: 'cleo' }, { field: { cleo: 'horusBlade' } });
 ok(/ON THE FIELD/.test(await C.page.textContent('#cmSumSub')), 'old save keeps its fielded Cleo at level 1');
 await C.page.tap('#btnCommander'); await C.page.waitForTimeout(300); await C.page.tap('.cmCard[data-id=phattra]'); await C.page.waitForTimeout(300);
-ok(await C.ev(() => document.querySelector('#cmField button[data-f=field]').disabled), 'Phattra still needs level 5');
+ok(!(await C.ev(() => document.querySelector('#cmField button[data-f=field]').disabled)), 'Phattra can take the field as well');
 await C.ctx.close();
 }
 
@@ -109,7 +109,7 @@ await D.shot('hub'); await D.ctx.close();
 if (part('E')) {
 const E = await open({ wins: 30, ladder: { cleared: 5 }, commander: 'kael', xp: { kael: 1400 }, skins: ['kael', 'enforcerRecruit'], team: ['enforcerRecruit', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] }, { art: 'classic' });
 await E.page.tap('#btnCommander'); await E.page.waitForTimeout(400); await E.ev(() => document.getElementById('cmRewards').scrollIntoView({ block: 'center' })); await E.page.waitForTimeout(200); await E.shot('classic');
-ok(!/Coming soon/.test(await E.page.textContent('#cmRewards .rwLine[data-kind=field]')), 'Kael: field version is available');
+ok(!(await E.ev(() => document.querySelector('#cmField button[data-f=field]').disabled)), 'Kael: field version is available');
 await E.ctx.close();
 }
 const errs = logs.filter((l) => /\[(error|pageerror)\]/.test(l) && !/GPU stall|ReadPixels/.test(l)); ok(!errs.length, 'no errors ' + errs.join(' | '));

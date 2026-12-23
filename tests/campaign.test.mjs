@@ -94,19 +94,19 @@ test('the harbor holds only people of Aethel, on both sides and in the picker', 
   for (const id of ['quay', 'wheel']) { const b = STORY_BATTLES[id]; for (const t of [b.lead, ...squadPool(b, () => true), ...b.enemy, ...((b.goal && b.goal.waves) || []).flatMap((w) => w.types)]) assert.ok(town.includes(t), id + ': ' + t); }
 });
 
-test('young Kael is a 1-slot capsule: locked until the harbor is finished, never a random foe', () => {
+test('young Kael is a 1-slot capsule: in Story mode only once the harbor is finished, never a random foe', () => {
   assert.ok(ROSTER.includes('kaelYoung')); assert.equal(squadCost('kaelYoung'), 1);
   const st = store(), p = createProfile(st), team = ['kaelYoung', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'];
-  assert.equal(p.isUnlocked('kaelYoung'), false); assert.equal(p.setTeam(team), false);
-  assert.equal(p.recruit(MISSIONS.kael.recruit), true); assert.equal(p.setTeam(team), true); assert.deepEqual(createProfile(st).team, team);
+  assert.equal(p.earned('kaelYoung'), false);
+  assert.equal(p.recruit(MISSIONS.kael.recruit), true); assert.equal(p.setTeam(team), true); assert.equal(p.earned('kaelYoung'), true); assert.deepEqual(createProfile(st).team, team);
   for (let i = 0; i < 200; i++) assert.ok(!randomTeam(8, mulberry32(i)).includes('kaelYoung'));
 });
 
 test('finishing a prologue opens that commander, old saves load unchanged', () => {
   const st = store({ 'capsule.profile.v1': JSON.stringify({ wins: 3, commander: 'therma', ladder: { cleared: 1 } }) }), p = createProfile(st);
-  assert.equal(p.commander, 'therma'); assert.equal(p.isCommanderUnlocked('kael'), false);
+  assert.equal(p.commander, 'therma'); assert.equal(p.isCommanderEarned('kael'), false);
   assert.equal(p.unlockCommander('kael'), true); assert.equal(p.unlockCommander('hero'), false);
-  assert.equal(createProfile(st).isCommanderUnlocked('kael'), true); assert.equal(createProfile(st).isCommanderUnlocked('orphan'), false);
+  assert.equal(createProfile(st).isCommanderEarned('kael'), true); assert.equal(createProfile(st).isCommanderEarned('orphan'), false);
 });
 
 test('hints: off means silent, each one retires after you do it', () => {

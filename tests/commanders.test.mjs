@@ -197,8 +197,8 @@ test('commander ULTs need the meter and the team turn', () => {
 
 import { createProfile } from '../src/profile.js';
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
-test('profile: Cleo by default, unlocks by beating them on the ladder (Kael 3, Seraphina 4, Orphan Man 5), saved', () => {
-  const st = mem(), p = createProfile(st);
+test('profile: Cleo by default; Story mode earns them by beating them on the ladder (Kael 3, Seraphina 4, Orphan Man 5), saved', () => {
+  const st = mem(), p = createProfile(st, { story: () => true });
   assert.equal(p.commander, 'cleo');
   assert.ok(p.isCommanderUnlocked('therma'));
   assert.equal(p.setCommander('kael'), false);
@@ -211,7 +211,7 @@ test('profile: Cleo by default, unlocks by beating them on the ladder (Kael 3, S
   assert.ok(p.isCommanderUnlocked('seraphina')); assert.equal(p.isCommanderUnlocked('orphan'), false);
   p.clearStage(4);
   assert.ok(p.isCommanderUnlocked('orphan'));
-  assert.equal(createProfile(st).commander, 'kael');
+  assert.equal(createProfile(st, { story: () => true }).commander, 'kael');
   assert.ok(createProfile(mem(), { unlockAll: true }).setCommander('orphan'));
   st.setItem('capsule.profile.v1', JSON.stringify({ commander: 'orin' }));
   assert.equal(createProfile(st).commander, 'cleo');

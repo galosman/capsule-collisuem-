@@ -3,6 +3,7 @@
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
+import { DEMO_LOCK } from './demo.js';
 import { REWARDS, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
 import { MISSIONS, originOpen } from './campaign.js';
@@ -236,6 +237,8 @@ export function initCommanderUI(ctx) {
     const i = profile.levelInfo(id);
     return '<span class="cmLv">LV ' + i.level + '<span class="xpBar"><i style="width:' + Math.round(100 * i.frac) + '%"></i></span><small>' + (i.need ? i.into + '/' + i.need + ' XP' : 'MAX') + '</small></span>';
   }
+  // The demo leaves out recolours of capsules it doesn't have.
+  const inGame = (id, r) => !rewardUnit(id, r) || !profile.demoLocked(rewardUnit(id, r));
   const label = (id, r) => rewardLabel(id, COMMANDERS[id].name, r, ctx.monsterName);
   const rewardPic = (id, r) => {
     const u = rewardUnit(id, r), sk = u && skinOf(u);
@@ -258,7 +261,7 @@ export function initCommanderUI(ctx) {
     return '<div class="rwLine" data-kind="outfit"><span class="lv">STORY</span><img alt="" src="assets/sprites/' + sk.art + '.png"><span class="tx">' + esc(ctx.monsterName(u) + ' outfit: ' + sk.name) + '<small>' + (on ? 'Wearing it' : 'Unlocked') + '</small></span><button data-skin="' + u + '" class="' + (on ? 'on' : '') + '">' + (on ? 'ON' : 'WEAR') + '</button></div>';
   }
   function rewardsBox(id) {
-    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.map((r) => rewardRow(id, r)).join('') + outfitRow(id) + '</div>';
+    return '<div class="cmSrc cmRw" id="cmRewards"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(COMMANDERS[id].name.toUpperCase()) + ' REWARDS</b><br>Fight with ' + esc(COMMANDERS[id].name) + ' to level up: ' + XP.win + ' XP for a win, ' + XP.loss + ' for a loss.' + REWARDS.filter((r) => inGame(id, r)).map((r) => rewardRow(id, r)).join('') + outfitRow(id) + '</div>';
   }
   function bindRewards(root, again) {
     root.querySelectorAll('button[data-skin]').forEach((b) => b.addEventListener('click', () => { const u = b.dataset.skin; if (profile.setSkin(u, !profile.skinOn(u))) { click(); ctx.onSkin(); again(); } }));
@@ -268,8 +271,8 @@ export function initCommanderUI(ctx) {
   function paintResult(box, g, animate = true) {
     box.classList.toggle('hidden', !g); if (!g) { box.innerHTML = ''; return; }
     const c = COMMANDERS[g.id], i = profile.levelInfo(g.id), up = g.after > g.before, p = portrait(g.id, 128);
-    const got = REWARDS.filter((r) => r.level > g.before && r.level <= g.after && rewardReady(g.id, r));
-    const next = REWARDS.find((r) => r.level > g.after && rewardReady(g.id, r) && !(r.kind === 'field' && profile.fieldOpen(g.id)));
+    const got = REWARDS.filter((r) => r.level > g.before && r.level <= g.after && rewardReady(g.id, r) && inGame(g.id, r));
+    const next = REWARDS.find((r) => r.level > g.after && rewardReady(g.id, r) && inGame(g.id, r) && !(r.kind === 'field' && profile.fieldOpen(g.id)));
     box.innerHTML = '<div class="hd"><img alt="" src="' + esc(p.src) + '"><div><b>' + esc(c.name.toUpperCase()) + '</b><br>Level ' + i.level + (i.need ? ' · ' + i.into + '/' + i.need + ' XP' : ' · MAX') + '</div><span class="g">' + (g.gain ? '+' + g.gain + ' XP' : 'MAX LEVEL') + '</span></div>' +
       '<span class="xpBar"><i></i></span>' + (up ? '<div class="up">★ LEVEL ' + g.after + '!' + (got.length ? ' UNLOCKED:' : '') + '</div>' + got.map((r) => rewardRow(g.id, r)).join('') : '') +
       (next ? '<div class="nx">Next at level ' + next.level + ': ' + esc(label(g.id, next)) + '</div>' : '');
@@ -280,16 +283,16 @@ export function initCommanderUI(ctx) {
   }
   function openChooser() {
     const again = !ov.classList.contains('hidden'), top = ov.querySelector('.sheet').scrollTop;   // a repaint keeps its place
-    let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.</div><div class="cmList">';
+    let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.' + (ctx.story() && !profile.demo ? ' <b>Story mode:</b> commanders join as you earn them. In Skirmish, Ladder and Practice everyone is open.' : '') + '</div><div class="cmList">';
     for (const id of COMMANDER_IDS) {
-      const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, p = portrait(id, 128);
+      const c = COMMANDERS[id], un = profile.isCommanderUnlocked(id), on = profile.commander === id, later = profile.demoLocked(id), p = later ? { src: thumb('symbol', 'player', 128, id) } : portrait(id, 128);
       const stage = c.unlockAt;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
-        '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>' +
+        (later ? '<span class="cmPic sil"><img alt="' + esc(c.name) + '" src="' + esc(p.src) + '"></span>' : '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>') +
         '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + (un ? levelLine(id) : '') +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
-        (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to unlock</span>') + '</div></div>';
+        (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';
       if (on) html += rewardsBox(id);
     }
     const src = ctx.ultSource();

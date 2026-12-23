@@ -1094,13 +1094,13 @@ export function initExplore(deps) {
     $('xShopInfo').innerHTML = 'You have <span class="gold">◆ ' + save.gold + ' gold</span>. Win wild fights and open caches to earn more.';
     // v2.19: the Black Market Thug is for hire here too (until he is on your roster).
     for (const [id, h] of Object.entries(HUMAN_UNLOCK)) {
-      if (!h.price || profile.isUnlocked(id)) continue;
+      if (!h.price || profile.earned(id) || profile.demoLocked(id)) continue;
       const m = CONFIG.monsters[id], row = document.createElement('div');
       row.className = 'row'; row.style.setProperty('--rc', '#cfd8e2'); row.id = 'xHire-' + id;
       row.innerHTML = '<span class="ico">⚙</span><span class="tx"><span class="nm">' + m.name + '<i>HIRE</i></span><span class="ds" style="display:block">Joins your roster for good. ' + m.role + ' · ' + m.ability.name + '.</span></span>';
       const b = document.createElement('button'); b.className = 'buy primary'; b.textContent = '◆ ' + h.price; b.disabled = save.gold < h.price;
       b.addEventListener('click', () => {
-        if (profile.isUnlocked(id) || !save.spend(h.price)) { sfx.error(); return; }
+        if (profile.earned(id) || !save.spend(h.price)) { sfx.error(); return; }
         profile.recruit(id); sfx.bright();
         toast('Hired <b>' + m.name + '</b> · add him in Edit Team');
         paintShop(); paintCounts();

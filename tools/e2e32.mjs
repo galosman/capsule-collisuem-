@@ -19,9 +19,11 @@ async function start(url, mode = 'skirmish') {
   await page.tap('#btnStart'); await page.waitForTimeout(300); await fightIfAsked(); await page.waitForTimeout(2600);
 }
 
-// Choose Commander (normal save): Cleo default, Therma open, Kael / Seraphina / Orphan Man locked.
+// Choose Commander (normal save) in Story mode: Cleo default, Therma open, Kael / Seraphina / Orphan Man to earn (v2.86:
+// every commander is open in the free modes).
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 ok((await page.textContent('#cmSumName')).startsWith('Cleo · LV '), 'menu shows Cleo as the default commander');
+await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 ok(await ev(() => document.querySelectorAll('.cmCard').length) === 6, '6 commanders listed');
 ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 3, '3 locked at the start');
@@ -32,6 +34,8 @@ ok(await ev(() => [...document.querySelectorAll('.cmCard img')].slice(0, 5).ever
 await shot('chooser');
 await page.tap('.cmCard[data-id=kael]'); await page.waitForTimeout(200);
 ok(await ev(() => window.__capsule.profile.commander) === 'cleo', 'locked Kael cannot be picked');
+await page.tap('#cmDone'); await page.waitForTimeout(200); await page.tap('#segMode button[data-v=skirmish]'); await page.waitForTimeout(300); await page.tap('#btnCommander'); await page.waitForTimeout(300);
+ok(await ev(() => document.querySelectorAll('.cmCard.lk').length) === 0, 'Skirmish: nobody locked');
 await page.tap('.cmCard[data-id=therma]'); await page.waitForTimeout(300);
 await page.tap('#cmDone'); await page.waitForTimeout(300);
 ok((await page.textContent('#cmSumName')).startsWith('Therma · LV '), 'Therma picked');
