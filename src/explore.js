@@ -856,7 +856,7 @@ export function initExplore(deps) {
     const encs = zone.encounters.map((e) => {
       const big = CONFIG.monsters[e.type].footprint;
       // A boss is its pixel sprite (like the ladder rivals) inside a glowing ward until its packs are beaten.
-      const v = e.boss ? hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd ? 0.95 : 1.15, e.rival) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
+      const v = e.boss ? hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd ? 0.95 : 1.15, e.rival) : wildModel(e, big);
       v.root.add(ringMesh(e.boss ? 0xffc860 : 0xff3a4a, big || e.boss ? 0.95 : 0.5, 0.06)); v.root.add(blob(big || e.boss ? 0.7 : 0.36));
       v.root.position.set(X(e.x), 0, Z(e.z)); v.root.rotation.y = Math.PI * 0.75; scene.add(v.root);
       let ward = null;
@@ -915,7 +915,9 @@ export function initExplore(deps) {
   function applyView() {
     if (!built) return;
     const isoFog = LOOKS[zone.theme].isoFog || [52, 80]; built.scene.fog.near = pov ? 9 : isoFog[0]; built.scene.fog.far = pov ? 40 : isoFog[1];
+    clearSprite({ p: built.pl });
     for (const o of built.npcs) clearSprite(o);
+    for (const o of built.encs) if (o.e.looks) clearSprite({ p: o.v });
     if (built.city.roof) built.city.roof.visible = pov;   // a ceiling only makes sense from under it
     const g = built.city.glow.material; g.sizeAttenuation = pov; g.needsUpdate = true;
     $('xCam').innerHTML = 'CAM · ' + (pov ? 'BEHIND' : 'ISO');
@@ -1220,16 +1222,32 @@ export function initExplore(deps) {
     if (!n.art || (!cmd && !CONFIG.monsters[art1] && !(art.ink && hasSpriteArt(art1)))) return townsperson(n.coat || 0x4a4036, n.hat || 0x2a2420);
     return hubModel(art1, 'player', cmd, n.scale || 0.95);
   }
+  // A pack on the map: its leader's drawing when the encounter dresses it as a local (`looks`), else the battle piece.
+  function wildModel(e, big) {
+    const l = e.looks && e.looks[e.type];
+    return l && art.ink && hasSpriteArt(l.art) ? hubModel(l.art, 'enemy', null, 0.92) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
+  }
   // From above, the drawn people keep their full colours: the far haze is for the city, not for them.
-  function clearSprite(o) { const m = o.p.ud && o.p.ud.ink && o.p.ud.ink.mat; if (m && m.fog !== pov) { m.fog = pov; m.needsUpdate = true; } }
+  // v2.81 they are also drawn after the smoke and lamp glow (still hidden behind walls), so the ink lines stay black.
+  function clearSprite(o) {
+    const k = o.p.ud && o.p.ud.ink, m = k && k.mat; if (!m || m.fog === pov) return;
+    m.fog = pov; m.transparent = !pov; m.needsUpdate = true;
+    k.flip.traverse((c) => { if (c.isMesh && c.material === m) c.renderOrder = pov ? 0 : 6; });
+  }
   // Drawn people whose art arrives after the place was built: swap the plain townsperson for the drawing.
   function dressPeople() {
     const z = zone, want = z.npcs.filter((n) => n.art && !CONFIG.monsters[n.art] && !n.art.startsWith('cmd:')).map((n) => n.art);
     if (z.watcher) want.push(z.watcher.art);
+    for (const e of z.encounters) if (e.looks) want.push(...Object.values(e.looks).map((l) => l.art));   // drawn, or about to be on the battle board
     if (!art.ink || !want.length) return;
     loadLazyArt(want).then(() => {
       const b = builtBy[z.id]; if (!b) return;
       if (zone === z && !b.watcher) b.watcher = makeWatcher(b.scene);
+      for (const o of b.encs) {
+        if (!o.e.looks || !o.e.looks[o.e.type] || o.drawn || !hasSpriteArt(o.e.looks[o.e.type].art)) continue;
+        const v = wildModel(o.e), old = o.v.root; o.drawn = true; for (const c of [...old.children]) if (c !== o.v.model) v.root.add(c);
+        v.root.position.copy(old.position); v.root.rotation.y = old.rotation.y; v.root.visible = old.visible; b.scene.remove(old); b.scene.add(v.root); o.v = v; clearSprite({ p: v });
+      }
       for (const o of b.npcs) {
         if (o.p.ud || !want.includes(o.n.art) || !hasSpriteArt(o.n.art)) continue;
         const p = person(o.n), old = o.p.root; p.root.add(blob(0.26)); p.root.position.copy(old.position); p.root.rotation.y = old.rotation.y;

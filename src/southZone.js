@@ -4,7 +4,10 @@
 //
 // Extra glyphs (all solid): 'g' wall of the family's room (cutaway)  'k' its furniture  'e' bed  'M' market stall
 //                           'q' coal heap  'i' nothing drawn (under something wide, e.g. the coal cart)
-// The people are cut out of Justin's pictures (/mnt/project-files/the-south/); their art loads when you walk in.
+//                           'f' fire basket
+// The people are Justin's drawings (`ldn*`, sheet + cutter in /mnt/project-files/the-south/); the coal cart and the man in the
+// top hat are cut out of his pictures. Their art loads when you walk in. The two children only talk: never opponents.
+// `looks`: which drawing and name an enemy type wears in that fight.
 // `watcher`: the man in the top hat. He stands at the edge of things and is gone when you come close.
 
 export const SOUTH = {
@@ -27,16 +30,18 @@ export const SOUTH = {
   cells: [
     [10, 4, 'k'], [10, 6, 'k'], [11, 6, 'k'], [14, 4, 'e'],
     [31, 7, 'q'], [32, 7, 'q'], [32, 8, 'q'], [27, 14, 'q'], [28, 14, 'q'], [32, 12, 'q'], [26, 7, 'x'],
-    [11, 14, 'i'], [13, 14, 'i'],
+    [24, 18, 'f'], [11, 14, 'i'], [13, 14, 'i'],
     [2, 8, 'b'], [2, 9, 'x'], [7, 6, 'b'], [16, 5, 'b'], [17, 8, 'x'], [23, 8, 'x'], [22, 16, 'b'], [23, 17, 'x'], [22, 24, 'b'],
     [2, 19, 'b'], [6, 24, 'x'], [7, 24, 'b'], [3, 23, 'x'], [10, 22, 'x'], [16, 18, 'b'], [17, 17, 'x'], [26, 23, 'b'], [32, 17, 'x'],
     [7, 9, 'L'], [13, 9, 'L'], [17, 14, 'L'], [2, 14, 'L'], [10, 19, 'L'], [5, 21, 'L'], [16, 21, 'L'], [23, 10, 'L'], [23, 14, 'L'], [27, 17, 'L'], [23, 20, 'L'], [28, 24, 'L'], [32, 18, 'L']
   ],
   encounters: [
     { id: 'sou-goons', type: 'bountyHunter', x: 13.5, z: 20.5, name: 'Quota Goons', gold: 120, human: true,
-      team: ['bountyHunter', 'thug', 'shadowFiend', 'enforcerRecruit', 'wraith'], cards: [], blurb: 'They squeeze the families who are behind. Tonight it is this street.' },
+      team: ['bountyHunter', 'thug', 'shadowFiend', 'enforcerRecruit', 'wraith'], cards: [], blurb: 'They squeeze the families who are behind. Tonight it is this street.',
+      looks: { bountyHunter: { art: 'ldnThief', name: 'Masked Thief' }, thug: { art: 'ldnDocker', name: 'Hired Docker' }, enforcerRecruit: { art: 'ldnConstable', name: 'Bought Constable' } } },
     { id: 'sou-yard', type: 'thug', x: 28.5, z: 10.5, name: 'Coal Yard Crew', gold: 130, human: true,
-      team: ['thug', 'scrapper', 'ironKnight', 'pyroclast', 'forestGolem'], cards: [], blurb: 'They run the yard and keep the wages.' },
+      team: ['thug', 'scrapper', 'ironKnight', 'pyroclast', 'forestGolem'], cards: [], blurb: 'They run the yard and keep the wages.',
+      looks: { thug: { art: 'ldnDocker', name: 'Yard Docker' }, scrapper: { art: 'ldnThief', name: 'Coal Thief' } } },
     { id: 'sou-canal', type: 'seaSerpent', x: 15.8, z: 23.6, name: 'Something in the Canal', gold: 110,
       team: ['seaSerpent', 'tidewarden', 'rimeback', 'briarbow', 'wraith'], cards: [], blurb: 'The bargemen stopped working nights because of it.' }
   ],
@@ -47,16 +52,13 @@ export const SOUTH = {
   ],
   trader: { x: 8.5, z: 17, face: 0, name: 'Barrow Market', line: 'Bread’s dear. Coal’s dearer.' },
   npcs: [
-    { id: 's-father', x: 13, z: 6, art: 'southFather', scale: 0.92, lines: ['Fourteen hours at the mill.', 'It keeps the roof on. Just.', 'Bolt the door after dark. Everyone does now.'] },
-    { id: 's-mother', x: 8, z: 13, art: 'southMother', scale: 0.92, lines: ['Hold my hand. Don’t let go.', 'One loaf between four of us.', 'We’ll not lose the room. I won’t let it happen.'] },
-    { id: 's-barrow', x: 15, z: 14, art: 'southBarrow', scale: 0.95, lines: ['Mind the barrow.', 'Two more loads and I can go home.'] },
+    { id: 's-coalman', x: 13, z: 6, art: 'ldnCoalman', scale: 0.92, lines: ['Fourteen hours at the mill.', 'It keeps the roof on. Just.', 'Bolt the door after dark. Everyone does now.'] },
+    { id: 's-washer', x: 6, z: 9, art: 'ldnWasher', scale: 0.92, lines: ['Did you see him? Under the arch?', 'Tall hat. Never says a word.', 'I keep mine indoors once the lamps are lit.'] },
+    { id: 's-matchgirl', x: 8, z: 13, art: 'ldnMatchgirl', scale: 0.92, lines: ['Matches, a penny a box!', 'Mum says be home before the lamps.', 'Two boxes left. Then supper.'] },
     { id: 's-cart', x: 12, z: 14, art: 'southCart', lines: ['Coal for the mill, sacks for the market.', 'The horse won’t go down that alley. Not since autumn.'] },
-    { id: 's-shawl', x: 6, z: 9, art: 'southShawl', scale: 0.88, lines: ['Did you see him? Under the arch?', 'Tall hat. Never says a word.'] },
-    { id: 's-hunched', x: 3, z: 13, art: 'southHunched', scale: 0.88, lines: ['I sold ten days off my watch.', 'It bought coal. It bought a week.'] },
-    { id: 's-worker', x: 14, z: 12, art: 'southWorker', scale: 0.88, lines: ['Is that yesterday’s bread?', 'I’ll take it.'] },
-    { id: 's-workman', x: 22, z: 6, art: 'southWorkman', scale: 0.9, lines: ['Day shift’s done. Night shift’s coming.', 'The chimneys never stop.'] },
-    { id: 's-woman', x: 26, z: 21, art: 'southWoman', scale: 0.88, lines: ['Last train’s the only way out.', 'Nobody here has the fare.'] },
-    { id: 's-fire', x: 24, z: 18, art: 'southFire', scale: 0.92, lines: ['Room at the fire, if you’re cold.', 'We stay in the light until morning.'] }
+    { id: 's-sweep', x: 25, z: 18, art: 'ldnSweep', scale: 0.92, lines: ['I can see the whole town from up there.', 'Forty chimneys. I’ve done every one.', 'It’s warm here. I’m only stopping a minute.'] },
+    { id: 's-boss', x: 22, z: 6, art: 'ldnBoss', scale: 0.92, lines: ['The mill never stops, and neither do my people.', 'Time is money. Theirs, mostly.', 'Late for a shift? That comes off your watch.'] },
+    { id: 's-constable', x: 26, z: 21, art: 'ldnConstable', scale: 0.92, lines: ['Move along, please. Keep to the lamplight.', 'Last train’s the only way out.', 'Some of my lot take the goons’ money. I don’t.'] }
   ],
   exits: [
     { id: 'ashford', x: 32, z: 21.5, label: 'TRAIN TO ASHFORD', to: 'ashford', arrive: { x: 30.5, z: 24, face: -Math.PI / 2 }, msg: 'Back to Ashford.' }

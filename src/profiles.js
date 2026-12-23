@@ -70,7 +70,7 @@ const CSS = `
 
 export function initProfiles(ctx) {
   const { profile, sfx, thumb, CONFIG, cfgOf, STAGES, isReached } = ctx;
-  const portraitOf = ctx.portraitOf || (() => null);
+  const portraitOf = ctx.portraitOf || (() => null), foeLook = ctx.foeLook || (() => null);
   const $ = (id) => document.getElementById(id);
   const click = () => { try { sfx.select(); } catch (e) { /* audio locked */ } };
 
@@ -201,7 +201,8 @@ export function initProfiles(ctx) {
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
     const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && '⚡ Stunned'].filter(Boolean);
-    const html = (portraitOf(u.type) ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + portraitOf(u.type) + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
+    const art = foeLook(u.type, u.team) ? null : portraitOf(u.type);   // an enemy dressed as a local shows that drawing
+    const html = (art ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + art + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
       '<div style="margin-top:6px"><span class="pfChip2" style="background:' + col + '33;color:' + col + '">' + esc(((el.gear ? '⚙ ' : '') + String(c.element)).toUpperCase()) + '</span>' +
       '<span class="pfChip2" style="background:' + (u.team === 'player' ? '#12385d;color:#8fd0ff' : '#501b2b;color:#ff9aa9') + '">' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</span>' +

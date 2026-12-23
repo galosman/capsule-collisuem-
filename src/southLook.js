@@ -141,6 +141,12 @@ export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRIS
       const c = at(x, z), h = hash(x, z), px = X(x + 0.5), pz = Z(z + 0.5);
       if (c === 'L') { put(S, BOX, px, 0.1, pz, 0.28, 0.2, 0.28, C.iron); put(S, CYL, px, 1.05, pz, 0.05, 2.0, 0.05, C.iron); put(S, BOX, px, 1.78, pz, 0.5, 0.04, 0.04, C.iron); put(G, BOX, px, 2.12, pz, 0.2, 0.3, 0.2, 0xffdf9a); put(S, CONE, px, 2.38, pz, 0.2, 0.2, 0.2, C.iron); light(px, 2.12, pz, 1.9); }
       else if (c === 'x') { const s = 0.62 + h * 0.18; put(S, BOX, px, s / 2, pz, s, s, s, C.plank[(x + z) % 3], h); put(S, BOX, px, s / 2, pz, s + 0.03, 0.07, s + 0.03, 0x33261a, h); if (h > 0.5) put(S, ROCK, px + 0.1, s + 0.14, pz, 0.28, 0.2, 0.24, 0x8a7a5c); }
+      else if (c === 'f') {   // fire basket: iron bars round a small fire
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; put(S, BOX, px + Math.cos(a) * 0.27, 0.42, pz + Math.sin(a) * 0.27, 0.035, 0.6, 0.035, C.iron); }
+        for (const y of [0.2, 0.7]) put(S, CYL, px, y, pz, 0.3, 0.05, 0.3, C.iron);
+        for (let i = 0; i < 5; i++) put(G, CONE, px + (hash(i, 2) - 0.5) * 0.26, 0.62 + hash(i, 5) * 0.2, pz + (hash(i, 7) - 0.5) * 0.26, 0.1, 0.5 + hash(i, 9) * 0.25, 0.1, [0xff7a22, 0xffa63a, 0xffd070][i % 3]);
+        light(px, 0.85, pz, 2.4, 0xff9a40);
+      }
       else if (c === 'b') { put(S, CYL, px, 0.38, pz, 0.29, 0.76, 0.29, C.wood); for (const y of [0.18, 0.58]) put(S, CYL, px, y, pz, 0.31, 0.05, 0.31, C.iron); }
       else if (c === 'q') for (let i = 0; i < 6; i++) put(S, ROCK, px + (hash(x, i) - 0.5) * 0.6, 0.12 + (i > 3 ? 0.32 : 0), pz + (hash(z, i) - 0.5) * 0.6, 0.4 - i * 0.03, 0.34, 0.36, C.coal[i % 3], i);
       else if (c === 'W') { put(S, BOX, px, 0.25, pz, 1, 0.5, 1, C.brick[(x + z) % 5]); put(S, BOX, px, 0.53, pz, 1.04, 0.08, 1.04, C.stone[0]); }

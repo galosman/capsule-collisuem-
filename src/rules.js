@@ -470,9 +470,10 @@ export function cfgOf(u) {
 }
 const aliasCache = new Map();
 function leadCfg(u) {
-  if (!u.lead && u.alias) {   // v2.64 story: the enemy Symbol under its own name
-    if (!aliasCache.has(u.alias)) aliasCache.set(u.alias, { ...modCfg(u), name: u.alias });
-    return aliasCache.get(u.alias);
+  if (!u.lead && u.alias) {   // v2.64 story: the enemy Symbol under its own name; v2.81 enemies dressed as locals
+    const b = jammed(u) ? jamCfg(modCfg(u)) : modCfg(u); let a = aliasCache.get(u.alias);
+    if (!a || a.from !== b) { a = { from: b, cfg: { ...b, name: u.alias } }; aliasCache.set(u.alias, a); }
+    return a.cfg;
   }
   if (!u.lead) return jammed(u) ? jamCfg(modCfg(u)) : modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,

@@ -1,6 +1,6 @@
 // Capsule Coliseum — game controller: scene, input, UI, animation sequencing.
 import { ADVISORS } from './fieldCommanders.js';
-import { THREE, initSkins, wornSkin, paintModel, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
+import { THREE, initSkins, wornSkin, setFoeLooks, foeLook, paintModel, createModel, createModel3D, makeHpBar, buildBoard, buildArena, world, TS, softTexture } from './models.js';
 import { ARENAS, ARENA_ORDER, arenaOf } from './arenas.js';
 import { lookOf, buildSurroundings } from './arenaLook.js';
 import { contactShadowTexture } from './arenaTex.js';
@@ -62,7 +62,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.80.0';
+const VERSION = '2.81.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1175,7 +1175,7 @@ async function playMonsterUlt(ev) {
   if (v) v.body.scale.set(1, 1, 1);
   if (settings.juice && ui2 && !fx.reduced) {   // v2.33: same cut-in as commander ULTs, with the monster's portrait
     sfx.ultDrop();
-    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: portraitOf(u.type) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' });
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: (!foeLook(u.type, u.team) && portraitOf(u.type)) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' });
   } else {
     banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + ' · MONSTER ULT · ' + m.turns + ' TURNS');
     await sleep(600);
@@ -2906,9 +2906,9 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 const thumbs = {};
 // skin: a recolour to show even if it isn't worn (reward previews); left out = whatever that unit wears now.
 function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSkin(cmd || type, team)) {
-  const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '') + (art.ink && hasSpriteArt(cmd || type) ? '' : '|3d');   // lazy art can arrive later
+  const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '') + (art.ink && (hasSpriteArt(cmd || type) || (!cmd && foeLook(type, team))) ? '' : '|3d');   // lazy art can arrive later
   if (thumbs[tk]) return thumbs[tk];
-  if (art.ink && hasSpriteArt(cmd || type)) { try { thumbs[tk] = inkThumb(type, team, N, cmd, skin); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
+  if (art.ink && (hasSpriteArt(cmd || type) || (!cmd && foeLook(type, team)))) { try { thumbs[tk] = inkThumb(type, team, N, cmd, skin); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
     const rt = new THREE.WebGLRenderTarget(N, N);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -3062,7 +3062,7 @@ $('btnTeamDone').addEventListener('click', () => {
 });
 
 pf = initProfiles({
-  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf,
+  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf, foeLook,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
@@ -3212,7 +3212,7 @@ function newGame() {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   if (match.mode === 'practice') { startPractice(); return; }
-  const wild = wildEnc;
+  const wild = wildEnc; setFoeLooks(wild && wild.looks);
   const ladder = !wild && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
@@ -3239,6 +3239,7 @@ function newGame() {
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -3316,7 +3317,7 @@ function refreshIdle() {
 }
 function resetToIdle() {
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  state = idleState();
+  setFoeLooks(null); state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   userMoved = false; syncTitle(); fitCamera(true);

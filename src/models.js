@@ -74,7 +74,11 @@ function inkBase(root, type, team, cmd) {
 // v2.62 recolours (skins.js): main.js says which of YOUR units wear theirs; the enemy never does.
 let skinWorn = () => false;
 export const initSkins = (worn) => { skinWorn = worn; };
-export const wornSkin = (id, team) => (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : skinOf('npc:' + id) || (team === 'player' && skinWorn(id) ? skinOf(id) : null));
+// v2.81 a fight can dress its enemies as local people (zone encounter `looks`): { unit type: { art: manifest id, name } }.
+let foeLooks = null;
+export const setFoeLooks = (looks) => { foeLooks = looks || null; };
+export const foeLook = (type, team) => { const l = team === 'enemy' && foeLooks && foeLooks[type]; return l && art.ink && hasSpriteArt(l.art) ? { name: l.name, art: l.art, rules: [] } : null; };
+export const wornSkin = (id, team) => foeLook(id, team) || (CONFIG.monsters[id] && CONFIG.monsters[id].skin ? skinOf(CONFIG.monsters[id].skin) : skinOf('npc:' + id) || (team === 'player' && skinWorn(id) ? skinOf(id) : null));
 // A 3D piece (no sprite): its body materials are swapped for repainted private copies.
 export function paintModel(root, skin) {
   if (!skin) return root;
@@ -94,7 +98,7 @@ export function createModel(type, team, cmd = null, rival = null, adv = null) {
   if (type === 'symbol' && adv && CONFIG.monsters[adv]) type = adv;
   else if (type === 'symbol' && adv && advisorOf(adv)) return createCommanderModel(null, team, null, adv);
   // v2.45: a unit is a 2D billboard only when it has hand-drawn art (assets/sprites/manifest.json); else its 3D piece
-  if (art.ink && hasSpriteArt(rival || cmd || type) && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
+  if (art.ink && (hasSpriteArt(rival || cmd || type) || (!cmd && !rival && foeLook(type, team))) && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) return createInkModel(type, team, cmd, rival);
   const root = createModel3D(type, team, cmd, rival);
   paintModel(root, rival ? null : wornSkin(cmd || type, team));
   if (art.ink && !(CONFIG.monsters[type] && CONFIG.monsters[type].isProp)) inkBase(root, type, team, cmd);

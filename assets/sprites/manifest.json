@@ -478,15 +478,14 @@
   "smooth": true,
   "lazy": true
  },
-  "southFather": {"h": 2.3, "smooth": true, "lazy": true},
-  "southMother": {"h": 2.2, "smooth": true, "lazy": true},
-  "southBarrow": {"h": 2.35, "smooth": true, "lazy": true},
+  "ldnConstable": {"h": 2.38, "smooth": true, "lazy": true},
+  "ldnBoss": {"h": 2.27, "smooth": true, "lazy": true},
+  "ldnCoalman": {"h": 2.30, "smooth": true, "lazy": true},
+  "ldnSweep": {"h": 1.87, "smooth": true, "lazy": true},
+  "ldnDocker": {"h": 2.26, "smooth": true, "lazy": true},
+  "ldnMatchgirl": {"h": 1.96, "smooth": true, "lazy": true},
+  "ldnWasher": {"h": 2.17, "smooth": true, "lazy": true},
+  "ldnThief": {"h": 2.17, "smooth": true, "lazy": true},
   "southCart": {"h": 3.0, "smooth": true, "lazy": true},
-  "southShawl": {"h": 2.15, "smooth": true, "lazy": true},
-  "southHunched": {"h": 2.2, "smooth": true, "lazy": true},
-  "southWorker": {"h": 2.25, "smooth": true, "lazy": true},
-  "southWorkman": {"h": 2.3, "smooth": true, "lazy": true},
-  "southWoman": {"h": 2.2, "smooth": true, "lazy": true},
-  "southFire": {"h": 2.1, "smooth": true, "lazy": true},
   "southHat": {"h": 2.6, "smooth": true, "lazy": true}
 }
