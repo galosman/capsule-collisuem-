@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.77.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.78.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -171,6 +171,11 @@ Current version: **2.77.1** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Exits: `ashford` (4.5/20.6), `slums` (11/20.6, locked; the slums below are the main city's own, NOT the South), `bond`.
   - Boss The Auctioneer = Claude's invention from the auction picture (kit `mist`, own pixel sprite). Sims without cards (Cleo, 40 games): guards 80, debt 53, cargo 60, boss 35% (Symbol x0.85); Phattra 43% on the boss before the trim.
   - Tests `tests/blackMarket.test.mjs`, `tools/e2e-market.mjs W H tag` (URL env for live; also checks that a regular player sees none of it).
+- The South (v2.78, Justin's 5 pictures, saved in /mnt/project-files/the-south/): a smoky 1800s London style industrial town, London Beak's home. Hub zone `south`, TESTERS ONLY until Justin has seen it: to open it, delete `tester: true` in `src/southZone.js` and move `ASHFORD_SOUTH_TRAIN` from ASHFORD.preview into its `exits` (hubZones.js). Justin's world map: it lies just north of Ashford across the river; NOT linked to the Black Market. All place names are placeholders (`name` / `short` / `label` in southZone.js, STORY_BLURB in main.js, `ARENAS.south.name`).
+  - `src/southZone.js` = map, fights (Quota Goons, Coal Yard Crew, Something in the Canal), NPCs, scenes (lines are Claude's placeholders); `src/southLook.js` = the drawing (terraces, arch, viaduct with a moving train, mill + stacks, cutaway family room, stalls, barges, platform, smoke as 3 Points clouds). ~75-90 draw calls. LOOKS can set `isoFog: [near, far]`.
+  - People = cut out of his pictures (`assets/sprites/south*.png`, `lazy`, 212 KB together). `watcher` {art, spots}: the man in the top hat stands at a spot, fades when you come within 4.6 cells, then turns up elsewhere (`stepWatcher`, hook `explore().watcher`). Near PG: nobody names him, no killings shown.
+  - Battle map `ARENAS.south` (10x10 coal wharf, canal with two 2-wide bridges; not in ARENA_ORDER, testers get it in Practice). Changing its rows: `node tools/arena-check.mjs south` must say OK (corner slots, the Enforcer's 2-wide body and Hop units are easy to wall in). Sims (AI mirror, 100): 41/59, avg 8 turns.
+  - Tests `tests/south.test.mjs`, `tools/e2e-south.mjs W H tag` (URL env for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

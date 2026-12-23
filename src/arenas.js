@@ -63,6 +63,24 @@ export const ARENAS = {
       '...........C',
       '..._...._...'
     ]
+  },
+  // v2.78 the South: not in ARENA_ORDER (testers and its own story fights only, until Justin has seen it).
+  south: {
+    name: 'The South', short: 'THE SOUTH', size: 10, theme: 'south',
+    note: 'A coal wharf, 10×10. The canal cuts the board in two: cross at the two bridges, or swim or fly over it.',
+    twist: 'Canal: only Water units can stand in it and flyers can cross it. Everyone else needs a bridge.',
+    rows: [
+      '..C.P.....',
+      '.CP.......',
+      '......P..C',
+      '.....C....',
+      '~..~~~~..~',
+      '~..~~~~..~',
+      '....C.....',
+      'C..P......',
+      '.......PC.',
+      '.....P.C..'
+    ]
   }
 };
 

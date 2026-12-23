@@ -12,6 +12,7 @@ import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteract
 import { SCENES, SPEAKERS } from './story.js';
 import { campaignLooks } from './campaignLooks.js';
 import { marketLooks, liftCage } from './blackMarketLook.js';
+import { southLooks } from './southLook.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
@@ -662,7 +663,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -862,6 +863,7 @@ export function initExplore(deps) {
     const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
     if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
     // Labels over the exits and the wild yard.
+    const watcher = makeWatcher(scene);
     const labels = [];
     const addLabel = (l) => { l.userData.base = l.scale.clone(); labels.push(l); scene.add(l); };
     for (const ex of zone.exits) {
@@ -888,7 +890,7 @@ export function initExplore(deps) {
     const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: pt.color, size: 3, sizeAttenuation: false, transparent: true, opacity: pt.opacity, depthWrite: false }));
     snow.frustumCulled = false; scene.add(snow);
     const persp = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 90);
-    built = { mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
+    built = { watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
   }
   function syncEntities() {
     for (const { e, v, ward } of built.encs) { v.root.visible = !save.cleared(e.id); if (ward) ward.visible = !isOpen(e, done); }
@@ -903,7 +905,7 @@ export function initExplore(deps) {
   const cam = () => (pov ? built.persp : built.ortho);
   function applyView() {
     if (!built) return;
-    built.scene.fog.near = pov ? 9 : 52; built.scene.fog.far = pov ? 40 : 80;
+    const isoFog = LOOKS[zone.theme].isoFog || [52, 80]; built.scene.fog.near = pov ? 9 : isoFog[0]; built.scene.fog.far = pov ? 40 : isoFog[1];
     for (const o of built.npcs) clearSprite(o);
     if (built.city.roof) built.city.roof.visible = pov;   // a ceiling only makes sense from under it
     const g = built.city.glow.material; g.sizeAttenuation = pov; g.needsUpdate = true;
@@ -1214,15 +1216,24 @@ export function initExplore(deps) {
   // Drawn people whose art arrives after the place was built: swap the plain townsperson for the drawing.
   function dressPeople() {
     const z = zone, want = z.npcs.filter((n) => n.art && !CONFIG.monsters[n.art] && !n.art.startsWith('cmd:')).map((n) => n.art);
+    if (z.watcher) want.push(z.watcher.art);
     if (!art.ink || !want.length) return;
     loadLazyArt(want).then(() => {
       const b = builtBy[z.id]; if (!b) return;
+      if (zone === z && !b.watcher) b.watcher = makeWatcher(b.scene);
       for (const o of b.npcs) {
         if (o.p.ud || !want.includes(o.n.art) || !hasSpriteArt(o.n.art)) continue;
         const p = person(o.n), old = o.p.root; p.root.add(blob(0.26)); p.root.position.copy(old.position); p.root.rotation.y = old.rotation.y;
         b.scene.remove(old); b.scene.add(p.root); o.p = p; clearSprite(o);
       }
     });
+  }
+  // v2.78 a watcher (zone.watcher): someone who only ever stands at the edge of things and is gone when you come close.
+  function makeWatcher(scene) {
+    if (!zone.watcher || !art.ink || !hasSpriteArt(zone.watcher.art)) return null;
+    const v = hubModel(zone.watcher.art, 'player', null, zone.watcher.scale || 0.95), mats = [];
+    if (v.ud.ink) v.ud.ink.flip.traverse((o) => { if (o.isMesh) { o.material.transparent = true; o.material.alphaTest = 0.02; o.material.depthWrite = false; mats.push(o.material); } });
+    v.root.visible = false; scene.add(v.root); return { v, mats, i: 0, a: 0, wait: 0 };
   }
   // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
   function enterMission(m) {
@@ -1464,6 +1475,7 @@ export function initExplore(deps) {
       if (o.v.ud.cmdAnim) o.v.ud.cmdAnim(T, dt);
       if (o.ward && o.ward.visible) { o.ward.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.4); o.ward.rotation.y += dt * 0.6; }
     }
+    if (built.watcher) stepWatcher(dt);
     for (const o of built.npcs) {
       const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
       o.p.body.position.y = drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
@@ -1492,8 +1504,17 @@ export function initExplore(deps) {
     placeCamera(false, dt);
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
-    if (art.ink) { const c = cam(); if (chase) faceBillboard(chase.v, c); faceBillboard(built.pl, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
+    if (art.ink) { const c = cam(); if (chase) faceBillboard(chase.v, c); faceBillboard(built.pl, c); if (built.watcher) faceBillboard(built.watcher.v, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
     renderer.render(built.scene, cam());
+  }
+  // He fades in only while you are far away, and fades out as you come near or after a while; then the next spot.
+  function stepWatcher(dt) {
+    const w = built.watcher, s = zone.watcher.spots[w.i], d = Math.hypot(me.x - s[0], me.z - s[1]);
+    if (w.wait > 0) { w.wait -= dt; return; }
+    if (w.a === 0 && !w.on) { if (d < 5.5 || d > 13) { w.i = (w.i + 1) % zone.watcher.spots.length; w.wait = 0.4; return; } w.on = true; w.t = 0; w.v.root.position.set(X(s[0]), 0, Z(s[1])); w.v.root.visible = true; }
+    w.t += dt; if (d < 4.6 || w.t > 26) w.on = false;
+    w.a = Math.max(0, Math.min(1, w.a + (w.on ? dt * 0.5 : -dt * 1.1))); for (const m of w.mats) m.opacity = w.a * 0.92;
+    if (!w.on && w.a === 0) { w.v.root.visible = false; w.i = (w.i + 1) % zone.watcher.spots.length; w.wait = 7; }
   }
   function arrive() {
     if (!pending) return;
@@ -1557,6 +1578,7 @@ export function initExplore(deps) {
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
+    get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },
     pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), bb = o && o.p.ud && o.p.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
     get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },

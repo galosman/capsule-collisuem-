@@ -82,6 +82,14 @@ export const THEMES = {
     drums: { k: 'x...........x...', n: 'n...............', h: '', vol: 0.35 },
     lead: { vol: 0.028, type: 'triangle', density: 0.3, oct: 1 }
   },
+  exploreSouth: { // The South — a tired, low waltz of mill hammers and a far church organ in the smoke
+    name: 'Smoke Over the South', bpm: 70, root: 48, mode: 'harmonic', prog: [0, 5, 3, 4],
+    pad: { type: 'sawtooth', vol: 0.02, cutoff: 650 },
+    bass: { p: '0.......0...2...', vol: 0.11, type: 'triangle' },
+    arp: { p: '0...2...3...2.1.', vol: 0.03, type: 'triangle', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x.......x.......', w: '....w.......w...', n: 'n.......n.......', h: '', vol: 0.4 },
+    lead: { vol: 0.02, type: 'sine', density: 0.18, oct: 1 }
+  },
   exploreCrimson: { // after the bell doesn't ring, and the Cellar — low, close, a pulse under the floor
     name: 'Blank Page', bpm: 66, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
     pad: { type: 'triangle', vol: 0.05, cutoff: 700 },

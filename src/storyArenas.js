@@ -17,6 +17,11 @@ export const STORY_LOOKS = {
     hemi: [0xd8b0ac, 0x2a1416, 1.4], key: [0xffd8c8, 2.3], fill: [0xff2a3a, 16], fillY: 0.9, rim: [0xff4a4a, 1.1], fog: [0x5a141a, 20, 56], fogExp: [0x5a141a, 0.012],
     tiles: { ...AETHEL_TILES, Plains: 0x85756c, Water: 0x4a2a34 }, lavaEmissive: 0xff2030, laneGlow: 0xff2a3a, frame: true, frameColor: 0x3a2826, baseColor: 0x241616, edge: 0x1a0808, stone: 0x6a5850, floor: 0x3a1c26
   },
+  south: {   // the South: soot, brown rain light, gas lamps (Justin's industrial town pictures)
+    bg: 'radial-gradient(60% 34% at 24% 6%,#0c0b0bcc,#0000 74%),radial-gradient(52% 30% at 80% 12%,#0c0b0baa,#0000 72%),linear-gradient(180deg,#2a2826 0%,#5e564c 46%,#3a3632 100%)', keepBg: true,
+    hemi: [0xb4babc, 0x2e251e, 1.5], key: [0xe6dcc8, 2.2], fill: [0xffa448, 38], fillY: 2.4, rim: [0x9aa8b4, 0.6], fog: [0x4a443e, 20, 56], fogExp: [0x3a352f, 0.0065],
+    tiles: { Plains: 0x6a635a, Water: 0x2c4440, Forest: 0x4c5040, Lava: 0x7a3a2a, Ice: 0x9cc8e6 }, frame: true, frameColor: 0x2a2522, baseColor: 0x181513, edge: 0x0c0a08, stone: 0x6c665d, floor: 0x2b2724
+  },
   cellar: {   // vaulted stone, candle light, no sky
     bg: 'radial-gradient(90% 70% at 50% 40%,#2c241d 0%,#15110e 60%,#080706 100%)', keepBg: true,
     hemi: [0xb0a090, 0x1c1612, 1.35], key: [0xffdcae, 2.0], fill: [0xff9a3a, 46], fillY: 2.0, rim: [0x7f9ac0, 0.7], fog: [0x15110e, 16, 46], fogExp: [0x15110e, 0.016],
@@ -46,8 +51,8 @@ export const storyPaint = (T) => {
   };
   return {
     'market.Plains': marketTile(T),
-    'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags,
-    'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base),
+    'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
+    'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
     'aethel.Lava': crimson, 'aethelRed.Lava': crimson, 'cellar.Lava': crimson
   };
 };
@@ -75,6 +80,9 @@ export function storyObstacle(kit, kind, theme, x, z) {
       const h = glowSprite(c, 1.5, 1.5, red ? 0.9 : 0.55); h.position.y = 2.1; g.add(h);
       if (red) { const ph = x + z; anim = (t) => { h.material.opacity = 0.55 + 0.35 * Math.sin(t * 5 + ph); }; }
     }
+  } else if (theme === 'south' && !alt) {   // a barrow load of coal
+    const coal = shared('st.coal', () => M(0x1c1d20, 0.45, 0.2)), lump = shared('g.st.coal', () => new THREE.DodecahedronGeometry(0.2, 0));
+    for (let i = 0; i < 9; i++) { const r = i < 6 ? 0.27 : 0.12, m = mesh(lump, coal, Math.cos(i * 1.05 + x) * r, i < 6 ? 0.14 : 0.36, Math.sin(i * 1.05 + x) * r); m.rotation.set(i, i * 2 + z, 0); }
   } else if (alt) { cask(-0.2, 0.08); cask(0.24, -0.14); if (theme !== 'cellar') cask(0.1, 0.26, 0.31); }
   else {
     const b = mesh(shared('g.st.crate', () => new THREE.BoxGeometry(0.78, 0.6, 0.78)), wood, 0, 0.3, 0); b.rotation.y = 0.2;
@@ -105,12 +113,13 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
     blds.push({ x, y: h / 2 - 0.5, z, w, h, d: 2.4, r }); roofs.push({ x, y: h - 0.3, z, w: w * 1.06, h: 0.4, d: 2.6, r });
     for (let k = 0; k < 4; k++) if (rnd() < 0.6) { const off = (rnd() - 0.5) * w * 0.7; wins.push({ x: x - Math.cos(a) * 1.23 + Math.sin(a) * off, y: 0.7 + rnd() * (h - 1.6), z: z - Math.sin(a) * 1.23 - Math.cos(a) * off, s: 0.34 }); }
   } };
-  ring(half + 7.5, 18, 3, 6); ring(half + 13, 22, 5, 9);
-  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : 0xa8614a, 0.92))), boxes(roofs, M(red ? 0x2a1c20 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890));
+  ring(half + 7.5, 18, 3, 6); ring(half + 13, 22, 5, 9); const sooty = theme === 'south';
+  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : sooty ? 0x6e4234 : 0xa8614a, 0.92))), boxes(roofs, M(red ? 0x2a1c20 : sooty ? 0x2c2f35 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890));
   for (let i = 0; i < 5; i++) {
     const a = i * 1.27 + 0.5, R = half + 12, st = new THREE.Mesh(shared('g.st.mill', () => new THREE.CylinderGeometry(0.42, 0.6, 11, 8)), shared('st.mill', () => MT('brick', 0x8a4a38, 0.9))); st.position.set(Math.cos(a) * R, 5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
-    const puff = glowSprite(red ? 0x2a1014 : 0x6a6a6a, 6, 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(puff); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = 0.4 * (1 - k / 3); });
+    const puff = glowSprite(red ? 0x2a1014 : sooty ? 0x151413 : 0x6a6a6a, sooty ? 8 : 6, sooty ? 5 : 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(puff); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = (sooty ? 0.85 : 0.4) * (1 - k / 3); });
   }
+  if (theme === 'south') { southWharf(kit, group, anim, half); return { group, anim }; }
   // the great water wheel stands over the far side of the board
   const W = new THREE.Group(), wood = shared('st.wheel', () => MT('wood', 0x7a4a2c, 0.85)), iron = shared('st.wiron', () => MT('iron', 0x2c2e32, 0.5, 0.6)), r0 = 3.7;
   for (const s of [-0.65, 0.65]) { const rim = new THREE.Mesh(shared('g.st.rim', () => new THREE.TorusGeometry(3.7, 0.2, 6, 28)), wood); rim.position.z = s; W.add(rim); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(shared('g.st.spoke', () => new THREE.BoxGeometry(7.3, 0.2, 0.14)), wood); sp.position.z = s; sp.rotation.z = i / 6 * Math.PI; W.add(sp); } }
@@ -126,4 +135,26 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
     const mist = particles(46, 0xf0f4f2, 1.9, half + 7, 1.6, (a, i, t, s) => { a[i * 3] += 0.006; if (a[i * 3] > half + 7) a[i * 3] = -(half + 7); a[i * 3 + 1] = -0.2 + Math.sin(t * 0.3 + s) * 0.3; }, 0.13, false); group.add(mist.pts); anim.push(mist.anim);
   }
   return { group, anim };
+}
+
+// The South's wharf: a brick viaduct behind the board with a steam train crossing it, drizzle and drifting smoke.
+function southWharf(kit, group, anim, half) {
+  const { M, MT, shared, glowSprite, boxes, particles, occInst } = kit, brick = MT('brick', 0x74483a, 0.92), iron = M(0x1c1f22, 0.5, 0.6), z = -(half + 4.4), top = 4.4, bay = 4.2, parts = [];
+  for (let i = -6; i <= 6; i++) {
+    const x = i * bay; parts.push({ x, y: top / 2 - 0.5, z, w: 1.1, h: top + 0.4, d: 2.2 });
+    for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7 * 2 - 1, y = 2 + Math.sqrt(1 - u * u) * 1.5; parts.push({ x: x + bay / 2 + u * 1.55, y: (y + top) / 2, z, w: 0.46, h: top - y, d: 2 }); }
+  }
+  parts.push({ x: 0, y: top + 0.1, z, w: bay * 13, h: 0.25, d: 2.4 });
+  group.add(occInst(boxes(parts, brick)), boxes([-1.1, 1.1].map((s) => ({ x: 0, y: top + 0.6, z: z + s, w: bay * 13, h: 0.06, d: 0.06 })), iron));
+  const train = new THREE.Group(), body = [{ x: 0, y: 0.7, z: 0, w: 2.2, h: 0.7, d: 0.7 }, { x: -1.4, y: 0.9, z: 0, w: 0.8, h: 1.2, d: 0.9 }, { x: 0.8, y: 1.3, z: 0, w: 0.24, h: 0.6, d: 0.24 }, { x: -2.6, y: 0.6, z: 0, w: 1.2, h: 0.7, d: 0.8 }], glass = [];
+  for (let c = 0; c < 4; c++) { const x = -4.8 - c * 3; body.push({ x, y: 0.8, z: 0, w: 2.8, h: 1.1, d: 0.9 }); for (let i = 0; i < 5; i++) glass.push({ x: x - 1.05 + i * 0.52, y: 0.95, z: 0, w: 0.32, h: 0.38, d: 0.94 }); }
+  train.add(boxes(body, M(0x33211e, 0.6, 0.2)), boxes(glass, new THREE.MeshBasicMaterial({ color: 0xffca78 })));
+  const steam = [0, 1, 2].map(() => { const p = glowSprite(0xb8b4ac, 2, 1.4, 0.5); p.material.blending = THREE.NormalBlending; group.add(p); return p; });
+  train.position.set(-99, top + 0.1, z); group.add(train);
+  anim.push((t) => {
+    const u = (t % 30) / 11, on = u < 1; train.visible = on; train.position.x = -26 + u * 70;
+    steam.forEach((p, i) => { const k = (t * 1.1 + i / 3) % 1; p.visible = on; p.position.set(train.position.x + 0.8 - k * 2.6, top + 2 + k * 1.5, z); p.scale.set(1 + k * 2.4, 0.8 + k * 1.6, 1); p.material.opacity = 0.6 * (1 - k); });
+  });
+  const smoke = particles(34, 0x1a1816, 3.4, half + 9, 3, (a, i, t, s) => { a[i * 3] -= 0.008; if (a[i * 3] < -(half + 9)) a[i * 3] = half + 9; a[i * 3 + 1] = 4.6 + (s % 1) * 2.4 + Math.sin(t * 0.3 + s) * 0.3; }, 0.16, false); group.add(smoke.pts); anim.push(smoke.anim);
+  const rain = particles(170, 0xa8b4bc, 0.07, half + 6, 8, (a, i, t, s, h) => { let y = a[i * 3 + 1] - 0.14; if (y < -0.3) y = h; a[i * 3 + 1] = y; }, 0.55, false); group.add(rain.pts); anim.push(rain.anim);
 }

@@ -1,7 +1,7 @@
 // v2.11: lists every (arena, team, monster, slot) that cannot reach the enemy Symbol. node tools/arena-check.mjs [arena]
 import { CONFIG, ROSTER, createState, unitById, reachable, attackTargets, isGiantType } from '../src/rules.js';
 import { ARENAS } from '../src/arenas.js';
-const ids = process.argv[2] ? [process.argv[2]] : ['classic', 'khemet', 'ashford', 'azurea'];
+const ids = process.argv[2] ? [process.argv[2]] : ['classic', 'khemet', 'ashford', 'azurea', 'south'];
 for (const id of ids) {
   const bad = [];
   for (const team of ['player', 'enemy']) for (const type of ROSTER) {
@@ -9,7 +9,8 @@ for (const id of ids) {
     for (let slot = 0; slot < (isGiantType(type) ? 1 : 5); slot++) {
       const order = others.slice(); order.splice(slot, 0, type);
       const s = createState({ map: id, teams: { [team]: order } });
-      const me = unitById(s, team + '-' + type), foeSym = unitById(s, (team === 'player' ? 'enemy' : 'player') + '-symbol');
+      const me = unitById(s, team + '-' + type) || s.units.find((u) => u.team === team && u.type === type), foeSym = unitById(s, (team === 'player' ? 'enemy' : 'player') + '-symbol');
+      if (!me) continue;   // this team is over the slot limit (another two-slot piece): nothing to place
       for (const u of s.units) if (u !== me && u !== foeSym && !CONFIG.monsters[u.type].isSymbol) u.alive = false;
       const seen = new Set([me.x + ',' + me.z]), q = [[me.x, me.z]]; let ok = false;
       const hop = CONFIG.monsters[type].movement === 'hop';

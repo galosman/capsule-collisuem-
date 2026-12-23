@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.77.1';
+const VERSION = '2.78.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -71,7 +71,7 @@ injectRivalStyles(); preloadRivals();
 let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mode */ }
 const { tester: TESTER, dev: DEV } = readDevMode(location.search, rawStore);
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', market: 'exploreMarket' };
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
 const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
@@ -3117,12 +3117,13 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker: one node per hub zone (reached when an open exit leads there),
 // tap a reached zone to set where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['ashford', 'khemet', 'therma', 'market'].filter((id) => TESTER || !ZONES[id].tester);
+const STORY_ZONES = ['ashford', 'khemet', 'therma', 'market', 'south'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
   therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
-  market: 'Where Quotas are bought and sold, hung under the Middle City on the main city\'s southwest side. Beat Ashford\'s Black Market Crew to ride the cage lift up.'
+  market: 'Where Quotas are bought and sold, hung under the Middle City on the main city\'s southwest side. Beat Ashford\'s Black Market Crew to ride the cage lift up.',
+  south: 'Smoke, coal and long shifts. Help the families of the South, and keep an eye on the arches.'
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
 function storyReached(id) {
@@ -3389,7 +3390,7 @@ function coachTip() {
 // Only the switches are remembered (settings.practice).
 const prac = () => started && match.mode === 'practice';
 const pracOpts = () => (settings.practice = { ...PR.PRACTICE_DEFAULTS, ...settings.practice });
-const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? PR.storyMaps() : [])];   // the prologue battlefields aren't public yet
+const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? ['south', ...PR.storyMaps()] : [])];   // the prologue battlefields aren't public yet
 const pracCmds = () => COMMANDER_IDS.filter((id) => TESTER || profile.isCommanderUnlocked(id));
 const pracSeed = () => (Math.random() * 1e9) | 0;
 function startPractice() {
