@@ -69,7 +69,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.90.0';
+const VERSION = '2.90.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1690,11 +1690,16 @@ function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor(
 async function deathAnim(v, color) {
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
-  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> is knocked out.', sideOf(fallen), 'ko');
+  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
   if (v) await maybeFinish(v);
   sayDeath(v, by);
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
+  if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
+    fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 40, speed: 3, size: 0.24, life: 1 }); fx.kick(0.3); sfx.rumble();
+    await tween(1300, (k) => { v.root.position.y = p.y - 4.2 * k * k; v.root.rotation.z = 0.22 * k; });
+    v.root.visible = false; v.root.position.copy(p); v.root.rotation.z = 0; return;
+  }
   if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
     if (v.cmd) { fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit(); if (v.aura) v.aura.visible = false; }
     const cc = v.cmd ? (v.glow || commanderGlow(v.cmd)) : color;

@@ -19,7 +19,7 @@ export const CAMPAIGN_SPEAKERS = {
   ezra: { name: 'Ezra', color: '#a0b8ff', img: 'assets/portraits/ezra.jpg' },
   jude: { name: 'Jude', color: '#ffb878', img: 'assets/portraits/jude.jpg' },
   orphanMan: { name: 'Orphan Man', color: '#d8f0ff', img: 'assets/avatars/orphan.webp' },
-  radio: { name: 'Radio', color: '#b8ffb0', img: 'assets/portraits/jude.jpg' },   // the orphans who stayed back (v2.89)
+  radio: { name: 'Jude, on the radio', color: '#b8ffb0', img: 'assets/portraits/jude.jpg' },   // the orphans who stayed back (v2.89)
   pip: { name: 'Pip', color: '#ffe0b0', img: 'assets/sprites/errandBoy.png' },
   patrol: { name: 'Arbiter Enforcer', color: '#ff8a7a', img: 'assets/portraits/enforcerRecruit.jpg' }
 };
@@ -162,36 +162,44 @@ export const CAMPAIGN_SCENES = {
     { who: 'second', text: 'So this is it. Where is everybody?', focus: null },
     { who: 'lead', text: 'There is no everybody. Not any more.' },
     { who: 'third', text: 'Radio check. The others are staying back to scout the area with that signal device Therma gave them.' },
-    { who: 'lead', text: 'Good. It picks up Quota signals, so if anything moves out there, they hear it first. In here it\'s just us.' },
+    { who: 'radio', text: 'Jude here. I hear one signal in that whole town. Tiny. Search around for me, every spot you stand on makes it sharper.' },
+    { who: 'lead', text: 'You heard him. He listens, we look.' },
     { who: 'hero', text: 'Spread out. If something here doesn\'t belong, I want to see it.' },
     { who: 'third', text: 'And if we find something?' },
     { who: 'hero', text: 'We take it, and we leave.' }
   ],
   // Three traces of someone who searched here before, then the find itself (Justin, 2026-12-23): Orin's watch, built to
-  // withstand all that Quota energy. The squad doesn't know whose it is, and nothing here says who was digging or what the
-  // serpent really is: the phone call after this mission tells that.
+  // withstand all that Quota energy. Jude is the smart one who finds it (Justin): he stayed outside with Therma's signal
+  // device and guides them by radio. The three clue scenes can be found in any order.
+  // The squad doesn't know whose it is, and nothing here says who was digging or what the serpent really is: the phone
+  // call after this mission tells that. The serpent gets away alive (Justin).
   'ret-clue1': [
     { who: 'narrator', text: 'A shovel, half buried in the ash. The handle isn\'t burnt.', focus: { x: 4.5, z: 6.5 } },
     { who: 'lead', text: 'So it got here after the fire. Somebody was digging.' },
-    { who: 'hero', text: 'That\'s our first clue. Digging for what?', focus: null }
+    { who: 'hero', text: 'Digging for what?', focus: null },
+    { who: 'radio', text: 'Maybe for the thing I\'m hearing. Keep going, it\'s getting clearer.' }
   ],
   'ret-clue2': [
     { who: 'narrator', text: 'Under the fallen beams, holes in the ground. Row after row, all the same size.', focus: { x: 17.5, z: 5.5 } },
     { who: 'third', text: 'Some of these are years old. Some aren\'t.' },
-    { who: 'lead', text: 'Then they never found it. You don\'t keep digging for something you already have.', focus: null }
+    { who: 'lead', text: 'Then they never found it. You don\'t keep digging for something you already have.', focus: null },
+    { who: 'radio', text: 'It\'s not under those beams either. The signal\'s higher up, past the bridge.' }
   ],
   'ret-clue3': [
     { who: 'narrator', text: 'The holes run all the way down to the water, and stop.', focus: { x: 16.5, z: 16.5 } },
     { who: 'second', text: 'Does the water look wrong to anyone else?' },
-    { who: 'lead', text: 'They dug where it was easy. Nobody moved the wheel. Bram, how strong are you feeling?', focus: null }
+    { who: 'radio', text: 'The water\'s nothing but noise. Stay back from it. The small signal is over by that big wheel.', focus: null },
+    { who: 'lead', text: 'They dug where it was easy. Nobody ever moved the wheel.' }
   ],
   'ret-last': [
+    { who: 'radio', text: 'Stop. You\'re standing right on top of it.', focus: { x: 29.5, z: 7.5 } },
     { who: 'narrator', text: 'Bram gets his shoulder under the broken wheel. Kira reaches into the dark.', focus: { x: 29.5, z: 7.5 } },
     { who: 'narrator', text: 'A watch. The strap would only fit a child.', show: 'watch' },
     { who: 'third', text: 'Everything here burned. There isn\'t a scratch on it.', show: 'watch' },
     { who: 'lead', text: 'It\'s warm. All that Quota energy went off right here, and this thing just... held it.', show: 'watch' },
     { who: 'second', text: 'Whose was it?', focus: null },
     { who: 'lead', text: 'I don\'t know. But this is what they were digging for.' },
+    { who: 'radio', text: 'All those holes, and nobody thought to just listen.' },
     { who: 'narrator', text: 'Dust jumps off the stones. Then the stones jump.', quake: 0.5 },
     { who: 'second', text: 'Tell me that was you.', quake: 0.7 },
     { who: 'hero', text: 'Back to the boat. RUN!', focus: null, quake: 1 }
@@ -207,12 +215,13 @@ export const CAMPAIGN_SCENES = {
     { who: 'hero', text: 'Then it\'s him or us.', focus: null }
   ],
   'ret-end': [
-    { who: 'narrator', text: 'The serpent goes under. This time it stays there.', focus: { x: 7.5, z: 24.6 }, quake: 0.4 },
-    { who: 'second', text: 'Everybody still here? Good. I\'m sitting down.', focus: null },
+    { who: 'narrator', text: 'The serpent lets go of the quay and sinks out of sight. Slowly, the water goes still.', focus: { x: 7.5, z: 24.6 }, quake: 0.4 },
+    { who: 'second', text: 'Is it dead?', focus: null },
+    { who: 'third', text: 'It\'s gone. I\'m not waiting around to ask.' },
     { who: 'lead', text: 'Still warm. Still not a scratch.', show: 'watch' },
-    { who: 'third', text: 'Years of digging, and you found it in one afternoon.' },
-    { who: 'hero', text: 'That was all you, Kira.', focus: null },
-    { who: 'lead', text: 'Tell me that when we\'re home. The others have to see this.' }
+    { who: 'third', text: 'Years of digging, and you got it in one afternoon.' },
+    { who: 'lead', text: 'Jude heard it. We just had to get it out.', focus: null },
+    { who: 'radio', text: 'You\'re alive! You\'re all alive! ...I mean. Good. Come home.' }
   ],
   ...LEVEL5_SCENES   // v2.88 Kael and Orphan Man
 };

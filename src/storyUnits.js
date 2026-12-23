@@ -96,7 +96,7 @@ export const STORY_UNITS = {
   // The harbor serpent (v2.85, Return to Aethel): one boss, 2x2 tiles, at home on the quay and in the water. The text never
   // says why it is there (Justin is holding that back).
   aethelSerpent: {
-    name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
+    name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', escapes: true, waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
     role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Its big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around itself. Below half HP it gets faster.',
     ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', ...SERPENT.burst, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
   },

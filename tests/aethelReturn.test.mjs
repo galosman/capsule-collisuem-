@@ -5,7 +5,7 @@ import { createCollapse, sunkCells, RAGGED } from '../src/collapse.js';
 import { CAMPAIGN_ZONES } from '../src/campaignZones.js';
 import { buildGrid } from '../src/hubZones.js';
 import { pickCracks, landLeft } from '../src/crumble.js';
-import { createState, endTurn, symbolOf, tilesOf, unitAt } from '../src/rules.js';
+import { CONFIG, createState, endTurn, symbolOf, tilesOf, unitAt } from '../src/rules.js';
 import { STORY_BATTLES, storyBattle, fixedSquad } from '../src/storyBattles.js';
 import { waveTiles, wayOut } from '../src/bossTells.js';
 import { SERPENT } from '../src/serpentTuning.js';
@@ -77,5 +77,6 @@ test('testers only, they find the watch, nothing gives the phone call away, ever
   const ids = MISSIONS.aethelReturn.steps.flatMap((s) => (s.spots ? Object.values(s.spots) : [s.scene || s.id])).filter((q) => q && q !== 'ret-run');
   for (const id of ids) assert.ok(CAMPAIGN_SCENES[id], id);
   assert.doesNotMatch(JSON.stringify(ids.map((i) => CAMPAIGN_SCENES[i])), /placed|on purpose|corporation|enforcer|seaperia|orin|storm/i);
+  assert.ok(CONFIG.monsters.aethelSerpent.escapes);
   assert.ok(CAMPAIGN_SCENES['ret-last'].some((l) => l.show === 'watch')); for (const l of Object.values(CAMPAIGN_SCENES).flat()) if (l.show) assert.ok(PROPS[l.show], l.show);
 });
