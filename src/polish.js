@@ -36,12 +36,18 @@ body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #cutIn.e .band{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 #cutIn.p .who{left:6%;animation:ciWhoL 1s cubic-bezier(.2,.8,.2,1) both}
 #cutIn.e .who{right:6%;flex-direction:row-reverse;text-align:right;animation:ciWhoR 1s cubic-bezier(.2,.8,.2,1) both}
+#cutIn .brush{display:none}
+html.ink #cutIn{overflow:visible}
+html.ink #cutIn .brush{display:block;position:absolute;left:-22%;right:-22%;top:-125%;bottom:-125%;background:url(assets/fx/stroke.webp) center/100% 100% no-repeat}
+html.ink #cutIn .band{border-color:#120f0c;inset:9% 0;background:linear-gradient(90deg,#120f0ce6,var(--cc) 58%,#120f0ce6)}
+html.ink #cutIn.p .brush{animation:ciInL 1s cubic-bezier(.2,.8,.2,1) both}
+html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ciInL{0%{transform:skewY(-6deg) translateX(-105%);opacity:1}18%,82%{transform:skewY(-6deg) translateX(0);opacity:1}100%{transform:skewY(-6deg) translateX(105%);opacity:.2}}
 @keyframes ciInR{0%{transform:skewY(-6deg) translateX(105%);opacity:1}18%,82%{transform:skewY(-6deg) translateX(0);opacity:1}100%{transform:skewY(-6deg) translateX(-105%);opacity:.2}}
 @keyframes ciWhoL{0%{transform:translate(-140%,-50%)}22%{transform:translate(0,-50%)}80%{transform:translate(9%,-50%);opacity:1}100%{transform:translate(160%,-50%);opacity:0}}
 @keyframes ciWhoR{0%{transform:translate(140%,-50%)}22%{transform:translate(0,-50%)}80%{transform:translate(-9%,-50%);opacity:1}100%{transform:translate(-160%,-50%);opacity:0}}
 @keyframes ciLines{from{background-position:0 0}to{background-position:260px 0}}
-@media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .who{animation-duration:1ms!important}}
+@media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .brush,#cutIn .who{animation-duration:1ms!important}}
 #preview .kob{display:inline-block;background:#e8213f;color:#fff;font-weight:950;padding:1px 7px;border-radius:6px;letter-spacing:.1em;box-shadow:0 0 10px #ff2a4a99;margin-right:2px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
 #glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}
@@ -65,7 +71,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     '<div class="srow"><div class="tx">Battle log<small>Everything that happened this fight</small></div><button id="setLog">OPEN</button></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
-    row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish') +
+    row('setJuice', 'Impact effects', 'Ink splashes, hit-stop, ULT cut-ins and finishes') +
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
@@ -120,7 +126,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
       const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       ci.className = ''; void ci.offsetWidth;
       ci.style.setProperty('--cc', color);
-      ci.innerHTML = '<div class="band"></div><div class="who">' + (src ? '<img class="pic' + (pixel ? ' px' : '') + '" alt="" src="' + esc(src) + '">' : '') +
+      ci.innerHTML = '<i class="brush"></i><div class="band"></div><div class="who">' + (src ? '<img class="pic' + (pixel ? ' px' : '') + '" alt="" src="' + esc(src) + '">' : '') +
         '<div class="tx"><small>' + esc(name.toUpperCase()) + ' · ' + esc(kind) + '</small><b>' + esc(ult.toUpperCase()) + '</b></div></div>';
       ci.className = 'show ' + (side === 'player' ? 'p' : 'e');
       clearTimeout(ciTimer);

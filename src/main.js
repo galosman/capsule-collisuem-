@@ -28,6 +28,7 @@ import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { Fx, tween, sleep, ease } from './fx.js';
+import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
@@ -70,7 +71,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.92.1';
+const VERSION = '2.93.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -250,6 +251,11 @@ const overlayGroup = new THREE.Group(); scene.add(overlayGroup);
 const zoneGroup = new THREE.Group(); scene.add(zoneGroup);   // monster-ULT zones (Sanctuary Grove, Maelstrom)
 const unitGroup = new THREE.Group(); scene.add(unitGroup);
 const fx = new Fx(scene); fx.ink = false;   // v2.45: glowing effects on the dark twilight scene
+// v2.93 sumi-e splashes on top (Justin): ink style only, off with Impact effects. The drawings load after the menu is up.
+if (art.ink) { fx.brush = new InkFx(scene); fx.brush.on = settings.juice !== false; setTimeout(() => fx.brush.load(), 600); }
+// a piece's own ink (its commander, its type, else its element)
+const inkFor = (u) => inkOf(u.cmd || u.type, elemColor(u.type));
+const wets = (u) => CONFIG.monsters[u.type].element === 'Water';
 
 const mkRing = (inner, outer, color) => {
   const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -512,7 +518,7 @@ function disposeTree(root) {
     for (const m of ms) if (!m.userData.shared) m.dispose();
   });
 }
-function buildWorld() {
+function buildWorld() { if (fx.brush) fx.brush.clear();
   seeThru.clear(boardHolder); if (chat) chat.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
@@ -1189,7 +1195,8 @@ async function playMonsterUlt(ev) {
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
   const ultPose = v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
-  sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
+  fx.splashCast(p, inkFor(u));
+  sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); if (!fx.inked) fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
   await tween(240, (k) => { if (v) v.body.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI)); });
   if (v) v.body.scale.set(1, 1, 1);
   if (settings.juice && ui2 && !fx.reduced) {   // v2.33: same cut-in as commander ULTs, with the monster's portrait
@@ -1200,7 +1207,7 @@ async function playMonsterUlt(ev) {
     await sleep(600);
   }
   if (ev.zone) {
-    syncZones();
+    syncZones(); if (wets(u)) fx.wave(at, inkFor(u), { size: 4.2 });
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
     fx.burst(up(at, 0.3), col, { count: 40, speed: 2.4, size: 0.3, life: 1 });
   }
@@ -1295,7 +1302,8 @@ async function playUlt(ev) {
     const pic = leaderPortrait(L, ev.team);
     await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName });
   }
-  sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
+  fx.splashCast(sp, col);
+  sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
   if (!cut) banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
   await sleep(cut ? 380 : 700);
   { const tg = [...(ev.area || []), ...(ev.units || []).map(U), ...(ev.hits || []).filter((h) => !h.fogged).map((h) => U(h.unitId)), ev.unitId && U(ev.unitId)].filter(Boolean); if (tg.length) await camWait(tg); }   // close view: from the caster to whoever it lands on
@@ -1309,7 +1317,7 @@ async function playUlt(ev) {
   } else if (ev.id === 'rewrite') {
     // v2.33 Cleo's staff: a gold square, then every caught piece flashes into its new element (or sprouts wings).
     const elCol = ev.el ? CONFIG.elements[ev.el].color : 0xf4f8ff;
-    for (const t of ev.area) { const p = world(t.x, t.z); fx.ring(p, 0xffd24a, { max: 1.1, life: 0.55 }); fx.burst(up(p, 0.15), 0xffd24a, { count: 8, speed: 1.2, size: 0.18, life: 0.6 }); }
+    for (const t of ev.area) { const p = world(t.x, t.z); if (fx.inked) fx.dab(p, 0xffd24a); else fx.ring(p, 0xffd24a, { max: 1.15, life: 0.58 }); fx.burst(up(p, 0.15), 0xffd24a, { count: 8, speed: 1.2, size: 0.18, life: 0.6 }); }
     sfx.bright(); await sleep(260);
     for (const id of ev.units) {
       const u = U(id), p = uPos(u), v = views.get(id);
@@ -1345,15 +1353,15 @@ async function playUlt(ev) {
     fx.text('FROZEN', up(p, 1.2), { color: '#9ff5d0', size: 0.9, life: 1.3 });
     logLine('<b>Life-Break</b> freezes ' + (mine ? 'enemy ' : 'your ') + '<b>' + nm(u) + '</b> until ' + (mine ? 'your' : 'their') + ' next turn.', mine ? 'p' : 'e');
   } else if (ev.id === 'maelstrom') {   // v2.64 the story commander's borrowed Maelstrom
-    syncZones(); sfx.lava();
-    for (const t of ev.area) { const p = world(t.x, t.z); fx.ring(p, 0x3fb8ff, { max: 1.2, life: 0.6 }); fx.burst(up(p, 0.15), 0x3fb8ff, { count: 9, speed: 1.6, size: 0.2, life: 0.6 }); }
+    syncZones(); sfx.lava(); if (ev.area.length) fx.wave(world(ev.area[Math.floor(ev.area.length / 2)].x, ev.area[Math.floor(ev.area.length / 2)].z), 0x3fb8ff, { size: 4.2 });
+    for (const t of ev.area) { const p = world(t.x, t.z); if (fx.inked) fx.dab(p, 0x3fb8ff); else fx.ring(p, 0x3fb8ff, { max: 1.15, life: 0.58 }); fx.burst(up(p, 0.15), 0x3fb8ff, { count: 9, speed: 1.6, size: 0.2, life: 0.6 }); }
     await sleep(200);
     logLine(ultName + ': ' + ev.hits.length + ' caught in the current.', mine ? 'p' : 'e');
     await playMultHits(ev, 0x3fb8ff);
   } else if (ev.id === 'glassesOff' || ev.id === 'crimsonWave') {
     // v2.39 Therma takes her glasses off (CALM lilac / HYPE pink) or Kael's crimson cross.
     const c1 = ev.id === 'crimsonWave' ? 0xe0304a : ev.effect === 'hype' ? 0xff6aa8 : 0xb8a8ff;
-    for (const t of ev.area) { const p = world(t.x, t.z); fx.ring(p, c1, { max: 1.1, life: 0.55 }); fx.burst(up(p, 0.15), c1, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.id === 'crimsonWave') await sleep(30); }
+    for (const t of ev.area) { const p = world(t.x, t.z); if (fx.inked) fx.dab(p, c1); else fx.ring(p, c1, { max: 1.15, life: 0.58 }); fx.burst(up(p, 0.15), c1, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.id === 'crimsonWave') await sleep(30); }
     if (ev.id === 'crimsonWave') {
       sfx.lava();
       for (const h of ev.hits) { await abilityHitFx(h, c1, true); await sleep(80); }
@@ -1548,9 +1556,10 @@ function updateCine(rdt) {
       c.hits = c.light ? 3 : 2;
       cineSfx.impact(); if (!c.light) cineSfx.braam(0.02);
       fx.flash(up(tp, 0.7), col, { size: c.light ? 2.2 : 3 });
+      fx.splashKo(tp, col, { big: !c.light });
       fx.burst(up(tp, 0.4), col, { count: c.light ? 50 : 80, speed: 4.2, size: 0.3, life: 1.1 });
       for (let i = 0; i < (c.light ? 2 : 5); i++) fx.burst(up(tp, 0.3 + i * 0.8), i % 2 ? 0xfff4d0 : col, { count: 14, speed: 1.3, size: 0.28, life: 1.0 });
-      fx.ring(tp, col, { max: 3.0, life: 0.8 }); fx.ring(tp, 0xfff4d0, { max: 1.8, life: 0.5 });
+      if (!fx.inked) { fx.ring(tp, col, { max: 3.0, life: 0.8 }); fx.ring(tp, 0xfff4d0, { max: 1.8, life: 0.5 }); }
       fx.kick(c.light ? 0.45 : 0.75); if (c.tv) flashUnit(c.tv);
     }
     if (c.hits === 2 && t > 1.7) { c.hits = 3; fx.ring(tp, col, { max: 4.6, life: 0.9 }); fx.burst(up(tp, 0.2), col, { count: 44, speed: 3.0, size: 0.28, life: 1.0 }); fx.kick(0.5); }
@@ -1573,7 +1582,7 @@ async function animateMove(ev) {
   if (ev.style === 'leap' || ev.style === 'fly') {
     const from = prev.clone(), high = ev.style === 'fly' ? 1.5 : 1.15;
     await faceTo(v, from, dest, 90);
-    sfx.windup(); fx.ring(from, color, { max: 1.4, life: 0.4 });
+    sfx.windup(); if (SHADOWY.has(U(v.id).type)) fx.smoke(from, inkFor(U(v.id)), { size: 1.8 }); fx.ring(from, color, { max: 1.4, life: 0.4 });
     await tween(110, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.22 * k, 1 + 0.12 * k));
     fx.burst(up(from, 0.1), color, { count: 14, speed: 1.6, size: 0.18, life: 0.5 });
     const dur = 300 + from.distanceTo(dest) * 70;
@@ -1713,7 +1722,8 @@ async function deathAnim(v, color) {
       if (!koSeq) v.ink.setFrame('ko');
       await sleep(koSeq ? koSeq + 350 : 420);
     }
-    fx.burst(up(p, 0.7), cc, { count: v.cmd ? 60 : 36, speed: 3.4, size: 0.26, life: 0.95 }); fx.ring(p, cc, { max: 2.6, life: 0.6 }); if (!v.cmd) fx.kick(0.22);
+    fx.splashKo(p, cc, { big: !!v.cmd });
+    fx.burst(up(p, 0.7), cc, { count: v.cmd ? 60 : 36, speed: 3.4, size: 0.26, life: 0.95 }); if (!fx.inked) fx.ring(p, cc, { max: 2.6, life: 0.6 }); if (!v.cmd) fx.kick(0.22);
     const m = v.ink.mat; m.transparent = true; m.alphaTest = 0.02; m.depthWrite = false; m.needsUpdate = true;
     await tween(v.cmd ? 900 : 620, (k) => { m.userData.flash.value = Math.max(0, 1 - k * 3); m.opacity = 1 - ease.out(k); if (!koSeq) v.body.scale.set(1 + 0.22 * k, 1 - 0.3 * k, 1); v.root.position.y = p.y - k * 0.12; });
     v.root.visible = false; v.root.position.copy(p); v.body.scale.set(1, 1, 1);
@@ -1726,11 +1736,13 @@ async function deathAnim(v, color) {
     v.flashT = 0.6; fx.flash(up(p, 1.0), 0xffffff, { size: 4.5 }); fx.kick(0.45); sfx.crit();
     if (v.aura) v.aura.visible = false;
     await tween(700, (k) => { v.body.rotation.x = -ease.out(k) * 1.35; v.root.position.y = p.y - k * 0.35; });
-    fx.burst(up(p, 0.6), cc, { count: 70, speed: 4.2, size: 0.3, life: 1.2 }); fx.ring(p, cc, { max: 3.4, life: 0.8 });
+    fx.splashKo(p, cc, { big: true });
+    fx.burst(up(p, 0.6), cc, { count: 70, speed: 4.2, size: 0.3, life: 1.2 }); if (!fx.inked) fx.ring(p, cc, { max: 3.4, life: 0.8 });
     await tween(420, (k) => { v.root.scale.setScalar(Math.max(0.001, 1 - ease.out(k))); });
     v.root.visible = false; v.root.position.copy(p); v.body.rotation.x = 0; return;
   }
-  fx.burst(up(p, 0.7), color, { count: 44, speed: 3.6, size: 0.26, life: 0.95 }); fx.ring(p, color, { max: 2.6, life: 0.6 }); fx.kick(0.22);
+  fx.splashKo(p, color);
+  fx.burst(up(p, 0.7), color, { count: 44, speed: 3.6, size: 0.26, life: 0.95 }); if (!fx.inked) fx.ring(p, color, { max: 2.6, life: 0.6 }); fx.kick(0.22);
   const s0 = v.root.rotation.y;
   await tween(560, (k) => { v.root.scale.setScalar(Math.max(0.001, 1 - ease.out(k))); v.root.rotation.y = s0 + k * 6; v.root.position.y = p.y + k * 0.9; });
   v.root.visible = false; v.root.position.copy(p);
@@ -1783,9 +1795,10 @@ async function playAttack(ev) {
     const mid = up(pd, 0.8);
     fx.burst(mid, color, { count: ev.crit ? 42 : 24, speed: ev.crit ? 3.8 : 2.7, size: ev.crit ? 0.3 : 0.22 });
     fx.burst(mid, 0xffffff, { count: 8, speed: 1.8, size: 0.14, life: 0.4 });
-    fx.ring(pd, color, { max: ev.crit ? 2.7 : 1.9 }); fx.flash(mid, 0xffffff, { size: ev.crit ? 3.2 : 2.1 });
+    if (!fx.inked) fx.ring(pd, color, { max: ev.crit ? 2.7 : 1.9 }); fx.flash(mid, 0xffffff, { size: ev.crit ? 3.2 : 2.1 });
     fx.kick(ev.crit ? 0.3 : 0.12); flashUnit(D);
-    if (!ev.ranged) fx.slash(mid, color, { size: ev.crit ? 2.2 : 1.7 });
+    fx.splash(pd, inkFor(a), { dir: lungeDir, tier: Math.min(ev.killed ? 2 : 3, splashTier(ev.damage, ev)), heavy: !ev.ranged && HEAVY.has(a.type), wave: wets(a), smoke: SHADOWY.has(a.type) && !ev.ranged ? pa : null, side: sx });
+    if (!ev.ranged && !(fx.inked && wets(a))) fx.slash(mid, fx.inked ? inkFor(a) : color, { size: ev.crit ? 2.2 : 1.7, side: sx });
     fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
     if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
     else if (ev.mult < 1) fx.text('RESISTED', up(pd, -0.55), { color: '#9db8d8', size: 0.62, life: 1.1 });
@@ -1802,7 +1815,7 @@ async function playAttack(ev) {
       if (A.ink) { A.root.position.lerpVectors(pa, kick, Math.sin(k * Math.PI)); A.ink.lean = sx * 0.2 * (1 - k) - sx * 0.12 * Math.sin(k * Math.PI); }
     });
     if (A.ink) leanTo(A, 0, 220);
-    await fx.projectile(up(pa, 0.9), up(pd, 0.85), color, 330);
+    await fx.projectile(up(pa, 0.9), up(pd, 0.85), fx.inked ? inkFor(a) : color, 330);
     impact();
     if (ev.crit || ev.killed || ev.aim === 'gold') await hitStop(ev.killed ? 60 : 50);
     else if (D.ink) await hitStop(30);
@@ -1877,7 +1890,12 @@ async function abilityHitFx(h, color, big = false) {
   const v = views.get(h.unitId); if (!v) return;
   const p = posAt(U(h.unitId).type, h.at.x, h.at.z), mid = up(p, 0.8);
   sfx[big ? 'crit' : 'hit']();
-  fx.burst(mid, color, { count: big ? 40 : 24, speed: big ? 3.6 : 2.6, size: big ? 0.3 : 0.22 }); fx.ring(p, color, { max: big ? 2.6 : 1.9 });
+  fx.burst(mid, color, { count: big ? 40 : 24, speed: big ? 3.6 : 2.6, size: big ? 0.3 : 0.22 }); if (!fx.inked) fx.ring(p, color, { max: big ? 2.6 : 1.9 });
+  if (fx.inked) {
+    const by = views.get(ringId), au = by && by !== v ? U(by.id) : null, d = au ? p.clone().sub(by.root.position).setY(0) : null, far = d && d.lengthSq() > 0.01;
+    if (far) d.normalize();
+    fx.splash(p, au ? inkOf(au.cmd || au.type, color) : color, { dir: far ? d : null, tier: h.killed ? 2 : Math.max(big ? 2 : 0, splashTier(h.damage, h)), heavy: !!au && HEAVY.has(au.type), wave: !!au && wets(au), side: far ? screenSide(d, 1) : 1 });
+  }
   fx.flash(mid, 0xffffff, { size: big ? 3 : 2 }); fx.kick(big ? 0.3 : 0.14); flashUnit(v);
   fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big || h.killed ? 1.3 : 1.0 });
   if (h.shielded) fx.text('SHIELDED', up(p, -0.55), { color: '#ffd36b', size: 0.62, life: 1.1 });
@@ -2091,7 +2109,7 @@ async function playAbility(ev) {
     await tween(220, (k) => { v.body.scale.set(1 + 0.08 * k, 1 - 0.14 * k, 1 + 0.08 * k); v.body.position.y = 0.35 * k; });
     await tween(110, (k) => { v.body.position.y = 0.35 * (1 - k); v.body.scale.set(1 + 0.08 * (1 - k), 1 - 0.14 * (1 - k) + 0.1 * k, 1); });
     v.body.scale.set(1, 1, 1); v.body.position.y = 0;
-    sfx.crit(); fx.kick(0.4);
+    sfx.crit(); fx.kick(0.4); { const c = ev.lane.reduce((s0, t) => s0.add(world(t.x, t.z)), new THREE.Vector3()).multiplyScalar(1 / ev.lane.length); fx.crack(c, inkFor(u), { size: 4.4, hold: 2.2 }); }
     for (const t of ev.lane) { const q = world(t.x, t.z); fx.ring(q, 0xffdf8a, { max: 1.6, life: 0.5 }); fx.burst(up(q, 0.15), 0xffe7a8, { count: 18, speed: 2.4, life: 0.5, gravity: 0.6 }); }
     for (const h of ev.hits) { await abilityHitFx(h, 0xffdf8a, true); if (h.crashed) fx.text('CRASH +' + h.crash, up(posAt(U(h.unitId).type, h.at.x, h.at.z), -0.5), { color: '#ff9b6b', size: 0.62, life: 1.1 }); }
     // knockback
@@ -2985,7 +3003,7 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
@@ -3730,7 +3748,7 @@ async function playStealth(ev) {
   const mine = ev.team === 'player';
   for (const id of ev.hid) {
     const u = U(id); if (!u) continue;
-    if (mine) { const p = uPos(u); fx.burst(up(p, 0.6), 0x3a2060, { count: 16, speed: 1.1, size: 0.35, life: 0.9 }); fx.text('HIDDEN', up(p, 1.1), { color: '#c9a8ff', size: 0.55, life: 1.1 }); }
+    if (mine) { const p = uPos(u); fx.smoke(p, 0x9a6cff, { layer: 'top' }); fx.burst(up(p, 0.6), 0x3a2060, { count: 16, speed: 1.1, size: 0.35, life: 0.9 }); fx.text('HIDDEN', up(p, 1.1), { color: '#c9a8ff', size: 0.55, life: 1.1 }); }
     logLine(mine ? '<b>' + nm(u) + '</b> slips into the shadows: hidden and healing ' + STEALTH.heal + ' HP a turn.' : 'An enemy ' + nm(u) + ' slipped into the shadows.', mine ? 'p' : 'e');
   }
   for (const h of ev.heals) {
@@ -4094,7 +4112,7 @@ window.__capsule = {
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
   polish: () => ({ pend: pendMove, dots: pathGroup.userData.n || 0, ko: koMark.visible, koTarget, freezeUntil, glLost, flashing: [...views.values()].filter((v) => v.flashing).length, audio: audioState() }),
-  renderer: () => renderer,
+  renderer: () => renderer, fx, ink: () => fx.brush,
   // v2.35 gamepad hook
   gp: () => ({ on: gp.on, connected: gp.connected, focus: gp.focus ? (gp.focus.id || gp.focus.textContent.trim().slice(0, 24)) : null, cur: { x: gpCur.x, z: gpCur.z, vis: !!(gpCur.mesh && gpCur.mesh.visible) }, pend: pendMove, aim, ultMode, danger: !!settings.danger })
 };

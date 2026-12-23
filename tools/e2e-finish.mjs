@@ -31,7 +31,7 @@ async function newFight() {
 // n = how many enemy monsters to line up in that row (1 = LIGHT tier, 3 = FULL tier); symbol = the winning blow.
 async function ultKO(symbol = false, n = 3) {
   return ev(([symbol, n]) => {
-    const c = window.__capsule, s = c.state; s.ult.player.meter = 999; s.ult.player.used = false;
+    const c = window.__capsule, s = c.state; s.cmd.enemy = 'phattra'; s.ult.player.meter = 999; s.ult.player.used = false;
     const mons = s.units.filter((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol' && !(c.state.board && false));
     const e = symbol ? s.units.find((u) => u.team === 'enemy' && u.alive && (u.cmd || u.type === 'symbol')) : mons[0];
     e.hp = 1;
@@ -82,7 +82,7 @@ ok(await waitFor(idle, 4000) && !(await alive(id)), 'light finish ends, KO stand
 
 // 2. No re-trigger on a second KO in the same turn (one finish per ULT)
 const played = (await info()).played;
-await ev(() => { const c = window.__capsule, s = c.state; const e = s.units.find((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol'); if (e) { e.hp = 1; s.ult.player.meter = 999; s.ult.player.used = false; s.cmd.player = 'solar'; void c.ult({ z: e.z }); s.cmd.player = 'cleo'; } });
+await ev(() => { const c = window.__capsule, s = c.state; const e = s.units.find((u) => u.team === 'enemy' && u.alive && !u.cmd && u.type !== 'symbol'); if (e) { e.hp = 1; s.cmd.enemy = 'phattra'; s.ult.player.meter = 999; s.ult.player.used = false; s.cmd.player = 'solar'; void c.ult({ z: e.z }); s.cmd.player = 'cleo'; } });
 await waitFor(idle, 6000); await page.waitForTimeout(300);
 ok((await info()).played === played + 1, 'a new ULT re-arms the finish (one per ULT)');
 

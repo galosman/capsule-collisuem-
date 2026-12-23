@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.92.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.93.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -209,6 +209,10 @@ Current version: **2.92.1** (marker: `<meta name="game-version">`, "VERSION x.y.
   - The fight: everybody within 2 tiles of Orphan Man is behind his shield; the shield drops more every round, faster with people outside; nobody can fall (`noKo`). Brutal on purpose (Justin); every difficulty number is in `HOLD` (holdGoal.js): doing nothing = 2 rounds, everybody in + hitting him = 3, using skills too = 5. Only Kira, Bram and Talia went to Aethel; Ezra and Jude stayed with the Quota radio Therma gave them (Justin). When the shield breaks or at round 6 the ending plays by itself; no win / loss screen. The dev WIN button jumps to that same ending (`instantWin` → `hold.last`).
   - Footsteps video = `FOOTSTEPS` {src, poster, cut}: Justin's Gemini clip with the children in the street edited out (original + edit in /mnt/project-files/kael-vs-orphan-man/, edit script in its `tools/`). Its sound stays: `cut` 4.8 s = where the laughing stops, the party music (`exploreParty`) stops there too (storyVideo.js `cut` / `onCut`, `tall` = large crop on an upright phone). `src/footsteps.js` = drawn boots, only used when `src` is null.
   - Tests `tests/levelFive.test.mjs`, `tools/e2e-levelfive.mjs W H tag` (PART=win = only the dev WIN route, ART=classic, URL env without a query for live).
+- Ink battle effects (v2.93, Justin: sumi-e ink splashes when fighting; the drawings are his Gemini ink sheet): ink style only, off with Impact effects, Classic 3D keeps the old glows. `src/inkFx.js` `InkFx` = `fx.brush`: CELLS (atlas cells + how each is painted), `INK_OF` (a character's own ink colour; anything not listed = element colour), `HEAVY` (their blows crack the ground), `SHADOWY` (strike out of smoke), `splashTier(dmg, {crit, killed})` 0-3. Add a new character to those lists, nothing else is needed.
+  - Atlas `assets/fx/ink.webp` (2048x1536, one grey channel, white = ink) + `stroke.webp` (behind the ULT cut-in) are cut by `tools/cut-ink-sheet.py` from /mnt/project-files/ink-wash/ink-effects-sheet.jpg. A new sheet: check the BOX list by eye, the drawings aren't centred. The shader paints a mark along its stroke, dries it in patches, and lays a colour bleed (a blurred mip) under the black ink. Reds turn orange (`washColor`), so nothing reads as blood.
+  - All marks are instanced: 2 draw calls at most, 0 when dry. `low` = on the ground / behind pieces, `top` = in front. Water attacks show the wave INSTEAD of slash + splash (all three hid the pieces).
+  - main.js calls `fx.splash / splashKo / splashCast / smoke / crack / wave / dab`; `fx.ring`, `fx.slash`, `fx.projectile` and big `fx.burst`s turn into ink by themselves (`fx.inked`). Hooks `__capsule.ink()`, `__capsule.fx`. Test `tools/e2e-ink.mjs W H tag` (URL env without a query for live). Filming tip: Playwright `page.clock.pauseAt` + `runFor(60)` + screenshot steps through an attack frame by frame.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

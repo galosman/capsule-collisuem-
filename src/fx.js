@@ -27,13 +27,20 @@ export class Fx {
     scene.add(this.group);
     this.items = [];
     this.shake = 0;
+    this.brush = null;  // v2.93 InkFx (inkFx.js) in the ink style: strokes, splashes and drops on top of a little glow
     this.ink = false;   // v2.39 ink art style: effects drawn as ink washes (normal blending) instead of additive light
     this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
+  get inked() { return !!(this.brush && this.brush.live); }
+
   add(item) { this.items.push(item); return item; }
 
   burst(pos, color, { count = 22, speed = 2.6, size = 0.2, life = 0.75, gravity = 3.2 } = {}) {
+    if (this.inked && count >= 12) {   // ink drops take over most of the glowing dots
+      this.brush.spatter(pos, color, { count: Math.min(12, Math.round(count * 0.22)), speed: speed * 0.95, up: gravity < 1.5 ? 0.6 : 1, floor: pos.y - 0.8 });
+      count *= 0.45; size *= 0.8;
+    }
     const n = Math.round(count);
     const geo = new THREE.BufferGeometry();
     const p = new Float32Array(n * 3), v = new Float32Array(n * 3);
@@ -60,6 +67,7 @@ export class Fx {
   }
 
   ring(pos, color, { max = 1.9, life = 0.5, y = 0.06 } = {}) {
+    if (this.inked) { this.brush.ring(pos, color, { max, life, y }); return; }
     const ink = this.ink;
     const m = new THREE.MeshBasicMaterial({ color: ink ? new THREE.Color(color).lerp(INK_C, 0.35) : color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: ink ? THREE.NormalBlending : THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(new THREE.RingGeometry(ink ? 0.88 : 0.82, 1, 40), m);
@@ -72,6 +80,7 @@ export class Fx {
   }
 
   flash(pos, color, { size = 2.0, life = 0.28 } = {}) {
+    if (this.inked) { size *= 0.62; life *= 0.7; }   // a short glint, so the ink stays readable
     const m = new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
     const sp = new THREE.Sprite(m); sp.position.copy(pos); sp.renderOrder = 9; this.group.add(sp);
     let age = 0;
@@ -116,10 +125,14 @@ export class Fx {
     const mk = (s) => { const m = new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }); const sp = new THREE.Sprite(m); sp.scale.setScalar(s); sp.renderOrder = 8; this.group.add(sp); return sp; };
     const head = mk(0.7), trail = [];
     let last = 0;
+    // ink: a loaded brush follows the bolt and its stroke dries behind it
+    const ink = this.inked ? this.brush.stroke(from, to, color, { width: 0.95, paint: 0.01, hold: ms / 1000, dry: 0.32 }) : null, tail = new THREE.Vector3();
+    if (ink) head.renderOrder = 11;
     return tween(ms, (k) => {
       const e = ease.inOut(k);
       head.position.lerpVectors(from, to, e); head.position.y += Math.sin(k * Math.PI) * 0.45; head.scale.setScalar(0.6 + Math.sin(k * Math.PI) * 0.35);
-      if (k - last > 0.07) { last = k; const t = mk(0.45); t.position.copy(head.position); trail.push({ t, age: 0 }); }
+      if (ink) { const b = ease.inOut(Math.max(0, k - 0.42)); tail.lerpVectors(from, to, b); tail.y += Math.sin(Math.max(0, k - 0.42) * Math.PI) * 0.45; this.brush.span(ink, head.position, tail); }
+      if (!ink && k - last > 0.07) { last = k; const t = mk(0.45); t.position.copy(head.position); trail.push({ t, age: 0 }); }
       for (const q of trail) { q.age += 0.03; q.t.material.opacity = Math.max(0, 1 - q.age * 3); q.t.scale.multiplyScalar(0.96); }
     }).then(() => {
       this.group.remove(head); head.material.dispose();
@@ -128,7 +141,8 @@ export class Fx {
   }
 
   // Melee slash: a bright crescent swipe (camera-facing, so it reads in every camera mode).
-  slash(pos, color, { size = 1.7, life = 0.24, angle = null } = {}) {
+  slash(pos, color, { size = 1.7, life = 0.24, angle = null, side = Math.random() < 0.5 ? -1 : 1 } = {}) {
+    if (this.inked) { this.brush.slash(pos, color, { size, side, big: size >= 2.1 }); return; }
     const m = this.ink ? new THREE.SpriteMaterial({ map: inkSlashTexture(), color, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })
       : new THREE.SpriteMaterial({ map: slashTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
     m.rotation = angle === null ? (Math.random() < 0.5 ? -0.7 : 2.4) + (Math.random() - 0.5) * 0.5 : angle;
@@ -153,7 +167,17 @@ export class Fx {
 
   kick(amount) { if (!this.reduced) this.shake = Math.max(this.shake, amount); }
 
+  // v2.93 the splash of a landed blow, a fall, an ULT and a painted tile; nothing in the classic style
+  splash(at, color, o) { if (this.inked) this.brush.hit(at, color, o); }
+  splashKo(at, color, o) { if (this.inked) this.brush.ko(at, color, o); }
+  splashCast(at, color) { if (this.inked) this.brush.cast(at, color); }
+  smoke(at, color, o) { if (this.inked) this.brush.smoke(at, color, o); }
+  crack(at, color, o) { if (this.inked) this.brush.crack(at, color, o); }
+  wave(at, color, o) { if (this.inked) this.brush.wave(at, color, o); }
+  dab(at, color, o) { if (this.inked) this.brush.dab(at, color, o); }
+
   update(dt) {
+    if (this.brush) this.brush.update(dt);
     for (let i = this.items.length - 1; i >= 0; i--) {
       if (!this.items[i].update(dt)) { this.items[i].dispose(); this.items.splice(i, 1); }
     }
