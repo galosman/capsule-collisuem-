@@ -36,7 +36,7 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
   function build(group) {   // called by syncGoal, which clears the group first
     const R = (QUOTA.radius + 0.2) * d.TS, w = d.state().win, sp = w.spots[0], h = (d.state().board.length - 1) / 2; mid.set((sp.cx - h) * d.TS, 0, (sp.cz - h) * d.TS);
     glow = disc(sp, 0, R, 0.055, 0.2, 1); rim = disc(sp, R - 0.13, R + 0.05, 0.075, 0.95, 2); group.add(glow, rim);
-    soon = w.next ? disc(w.next, R - 0.16, R, 0.07, 0.4, 2) : null; if (soon) { soon.material.color.setHex(0xf0e4c8); group.add(soon); }   // where it goes next
+    soon = w.next ? disc(w.next, R - 0.26, R, 0.07, 0.4, 2) : null; if (soon) { soon.material.color.setHex(0xf0e4c8); group.add(soon); }   // where it goes next
     col.setHex(COLOR[leads(d.state())]);
   }
   const v = new THREE.Vector3(), mid = new THREE.Vector3(); let shown = null;
@@ -45,7 +45,7 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
     if (!on || !glow) return;
     want.setHex(COLOR[leads(d.state())]); col.lerp(want, Math.min(1, dt * 6));
     glow.material.color.copy(col); rim.material.color.copy(col);
-    const k = 0.5 + 0.5 * Math.sin(T * 2.4); glow.material.opacity = 0.2 + 0.12 * k; rim.material.opacity = 0.75 + 0.25 * k; if (soon) soon.material.opacity = 0.45 + 0.3 * k;
+    const k = 0.5 + 0.5 * Math.sin(T * 2.4); glow.material.opacity = 0.2 + 0.12 * k; rim.material.opacity = 0.75 + 0.25 * k; if (soon) soon.material.opacity = 0.6 + 0.3 * k;
     // the arrow: only while the middle of the circle is outside the part of the screen the HUD leaves free
     const f = d.free(), W = innerWidth, H = innerHeight; v.copy(mid).applyMatrix4(d.camera.matrixWorldInverse); const behind = v.z > 0;
     v.copy(mid).project(d.camera); let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; if (behind) { x = W - x; y = H * 2; }

@@ -20,7 +20,8 @@ await page.tap('#btnStart'); await until(() => window.__capsule.state.win && !do
 ok(/6 ROUNDS.*QUOTA 0\/45.*CIRCLE EMPTY/.test(await page.textContent('#goalChip')), 'chip: ' + await page.textContent('#goalChip'));
 ok(await ev((m) => { const s = window.__capsule.state; return s.board.length === (m === 'court24' ? 24 : 16) && s.units.filter((u) => u.team === 'player').length >= 6; }, MAP), 'board size and a full squad');
 await page.waitForTimeout(3200); await shot('start');
-ok(await page.isVisible('#circleArrow'), 'arrow while the circle is off screen'); await page.tap('#circleArrow'); await page.waitForTimeout(2200); await shot('circle');
+if (!phone && !(await page.isVisible('#circleArrow'))) console.log('NOTE a wide screen shows the circle from the start');
+else { ok(await page.isVisible('#circleArrow'), 'arrow while the circle is off screen'); await page.tap('#circleArrow'); await page.waitForTimeout(2200); } await shot('circle');
 ok(!(await page.isVisible('#circleArrow')), 'tap on it shows the circle, the arrow goes');
 // three of ours inside, everybody else frozen: +25 at the end of our turn
 const put = (n) => ev((n) => { const c = window.__capsule, s = c.state, t = s.win.spots[0].tiles; let i = 0; for (const u of s.units) if (u.type !== 'symbol') { if (u.team === 'enemy') u.frozen = { by: 'x' }; else if (i < n && u.alive) { const q = t[[0, 9, 21][i]]; u.x = q.x; u.z = q.z; i++; } } c.syncViews(); c.refresh && c.refresh(); }, n);
