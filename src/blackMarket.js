@@ -1,5 +1,5 @@
 // The Quota Black Market (v2.77, Justin's brief + five pictures, saved in /mnt/project-files/black-market/): where Quotas are
-// bought and sold, on iron decks hung under the Middle City, above the fog and chimneys of the slums. Pure data, no DOM.
+// bought and sold, in the main city's southwest, near its western entrance (Therma City is northeast; Justin is drawing a map), on iron decks hung under the Middle City, above the fog and chimneys of the slums. Pure data, no DOM.
 // The walkable look and the battle look are in blackMarketLook.js; hubZones.js adds the zone to ZONES.
 //
 // `tester: true` = only browsers that have used ?dev see it (and Ashford's cage lift, `ASHFORD_LIFT`) until Justin opens it:
@@ -78,7 +78,7 @@ export const MARKET = {
   ],
   exits: [
     { id: 'ashford', x: 4.5, z: 20.6, label: 'CAGE LIFT TO ASHFORD', to: 'ashford', arrive: { x: 28, z: 14.7, face: 0 }, msg: 'Down to Ashford.' },
-    { id: 'south', x: 11, z: 20.6, label: 'CAGE LIFT TO THE SOUTH', msg: 'The deep lift goes all the way down into the smoke. It isn’t running yet. Coming soon.' },   // the South thread opens it
+    { id: 'slums', x: 11, z: 20.6, label: 'LIFT TO THE STREETS BELOW', msg: 'Down to the main city’s back streets. This lift isn’t running yet. Coming soon.' },   // the slums under the market belong to the main city, not to the South (Justin)
     { id: 'bond', x: 30, z: 23.4, label: 'THE BOND TABLE', msg: 'The Bond Table is reserved tonight. One Quota, two names. Coming soon.' }
   ],
   signs: [{ text: 'QUOTA AUCTION', x: 20.5, z: 9.6, y: 4.1 }],
