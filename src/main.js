@@ -65,7 +65,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.86.0';
+const VERSION = '2.87.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4130,14 +4130,6 @@ if (DEV) {
   b.id = 'btnDevFinish'; b.style.cssText = prev ? prev.style.cssText : ''; b.textContent = 'DEV: WATCH ULTIMATE FINISHES';
   b.onclick = (e) => { e.stopPropagation(); unlock(); sfx.select(); const g = $('ufGal') || buildGallery(); g.classList.remove('hidden'); };
   if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
-}
-// v2.71 London Beak: Justin hasn't picked 1x3 or 2x2 for the berserk swing, so dev mode switches between them.
-if (DEV) {
-  const b = document.createElement('button'), prev = $('btnDevUlt');
-  b.id = 'btnDevArc'; b.style.cssText = prev ? prev.style.cssText : '';
-  const paint = () => { setArcShape(settings.devArc); b.textContent = 'BERSERK SWING: ' + ARC_SHAPES[ARC.shape]; };
-  b.onclick = (e) => { e.stopPropagation(); settings.devArc = ARC.shape === 'row' ? 'square' : 'row'; saveSettings(); paint(); if (state) refreshUI(); };
-  paint(); if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
   if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');

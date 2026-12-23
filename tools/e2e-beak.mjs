@@ -20,7 +20,9 @@ const beak = () => ev(() => { const c = window.__capsule, u = c.state.units.find
 await page.goto(base + '?dev', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 90000 });
 await ev(() => { const c = window.__capsule; c.settings.devUlt = false; c.profile.setTeam(['londonBeak', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); });
-await page.locator('#btnDevArc').scrollIntoViewIfNeeded(); ok((await page.textContent('#btnDevArc')).includes('1x3'), 'dev button starts at 1x3');
+await page.reload({ waitUntil: 'load' });   // his art loads for the team you have at startup (or on picking him in Edit Team)
+await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 90000 });
+ok(!await page.locator('#btnDevArc').count(), 'no shape switch any more');
 await page.waitForFunction(() => window.__capsule.spriteLoadsLeft() === 0, null, { timeout: 60000 });
 await page.locator('#btnStart').scrollIntoViewIfNeeded(); await page.tap('#btnStart'); await idle(); await page.waitForTimeout(1200);
 await ev(() => { window.__capsule.state.cmd.enemy = 'phattra'; });   // no enemy passive that saves a piece (Orphan Man's interception)

@@ -20,7 +20,7 @@ export const RAGE = {
   chain: 9        // Last Call that knocks somebody out may be used again for free this turn, this many times (Justin)
 };
 
-// Justin hasn't decided between the two shapes. Change `arc` to switch the game; ?dev has a button to try both.
+// The berserk swing is 1x3 (Justin left the pick to Claude): one wide sweep, like his drawn slash. 2x2 still works: change `shape`.
 export const ARC_SHAPES = { row: '1x3', square: '2x2' };
 export const ARC = { shape: 'row' };
 export const setArcShape = (s) => { if (ARC_SHAPES[s]) ARC.shape = s; };
