@@ -1,0 +1,33 @@
+// v2.74 test: London Beak's health cut (dev switch). Usage: node tools/e2e-beakcut.mjs W H tag   (URL env = live)
+import path from 'path'; import fs from 'fs';
+import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
+const ROOT = path.resolve(import.meta.dirname, '..'); fs.mkdirSync(SCRATCH, { recursive: true });
+const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'];
+const browser = await launch(), ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 900 });
+const page = await ctx.newPage(), logs = []; watch(page, logs, { closeCam: true });
+if (!process.env.URL) await installRoutes(page, ROOT);
+const ev = (f, a) => page.evaluate(f, a), ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = (n) => page.screenshot({ path: `${SCRATCH}/cut-${tag}-${n}.png` });
+const idle = () => page.waitForFunction(() => !window.__capsule.busy && window.__capsule.state.turn === 'player', null, { timeout: 60000 });
+await page.goto((process.env.URL || 'http://game.test/index.html') + '?dev', { waitUntil: 'load' });
+await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 60000 });
+await ev(() => { const c = window.__capsule; c.settings.devUlt = false; c.profile.setTeam(['londonBeak', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); });
+const sw = page.locator('#btnDevCut'); await sw.scrollIntoViewIfNeeded(); ok((await sw.textContent()).endsWith('OFF'), 'the health cut starts off');
+await sw.tap(); ok((await sw.textContent()).endsWith('ON'), 'the dev switch turns it on'); await shot('0-menu');
+await page.locator('#btnStart').scrollIntoViewIfNeeded(); await page.tap('#btnStart'); await idle();
+const ids = await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'phattra'; for (const r of s.board) r.fill('Plains');
+  const by = (t, team) => s.units.find((u) => u.type === t && u.team === team), b = by('londonBeak', 'player'), k = by('ironKnight', 'player'), e = by('forestGolem', 'enemy') || s.units.find((u) => u.team === 'enemy' && !u.cmd);
+  Object.assign(b, { x: 3, z: 4 }); Object.assign(k, { x: 4, z: 3 }); Object.assign(e, { x: 3, z: 3 }); let i = 0; for (const u of s.units) if (u.team === 'enemy' && u !== e && !u.cmd) { u.x = 7 - i++; u.z = 0; }
+  c.syncViews(); c.select(b.id); return { b: b.id, k: k.id, e: e.id }; });
+await page.waitForTimeout(700);
+const tapE = async () => { await ev(() => window.__capsule.tapTile(3, 3)); await page.waitForTimeout(350); };
+await tapE(); console.log('preview:', await page.textContent('#preview')); ok(/CUTS HEALTH/.test(await page.textContent('#preview')), 'preview announces the cut'); await shot('1-preview');
+await page.tap('#btnAttack'); await page.waitForTimeout(500); await idle(); await page.waitForTimeout(500);
+let e = await ev((id) => { const c = window.__capsule, u = c.state.units.find((x) => x.id === id); return { hp: u.hp, max: u.maxHp, cut: u.cut, bar: c.views.get(id).cut }; }, ids.e);
+ok(e.cut && e.cut.hp === Math.floor(e.max * 0.3) && e.bar > 0.25, 'the bar lost its bottom part: ' + JSON.stringify(e)); await shot('2-cut');
+await ev((i) => { const c = window.__capsule, u = c.state.units.find((x) => x.id === i.e); u.hp = u.cut.hp + 5; c.syncViews(); c.select(i.k); }, ids); await page.waitForTimeout(600);
+await tapE(); const t = await page.textContent('#preview'); console.log('preview:', t); ok(/^KO /.test(t) && /HEALTH CUT/.test(t), 'a teammate sees the KO'); await shot('3-mate');
+await page.tap('#btnAttack'); await page.waitForTimeout(700); await shot('4-prey'); await idle();
+ok(await ev((id) => !window.__capsule.state.units.find((x) => x.id === id).alive, ids.e), 'dead at the line, not at zero');
+const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404|Failed to load resource/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | '));
+await browser.close();

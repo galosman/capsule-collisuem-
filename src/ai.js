@@ -10,7 +10,7 @@ import {
   abilityOf, attackedOut, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, canSnap, arcOptions
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 
@@ -123,9 +123,11 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
   const tc = cfgOf(target);
   if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0);   // a barricade: only worth it with nothing better to do
-  const certainKill = p.normal >= target.hp;
-  const critKill = !certainKill && p.crit >= target.hp;
+  const life = lifeLeft(attacker, target, true);   // a health cut brings the end closer (London Beak)
+  const certainKill = p.normal >= life;
+  const critKill = !certainKill && p.crit >= life;
   let s = exp * 0.3;
+  if (!certainKill && life < target.hp && !target.cut) s += (target.hp - life) * 0.12;   // he opens, the others finish
   if (certainKill) s += 10 + tc.hp / 25;
   else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
@@ -201,7 +203,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
 
 // Value of dealing `dmg` to `target` with an ability (no crit, no counter).
 function hitValue(state, target, dmg) {
-  const tc = cfgOf(target), kill = dmg >= target.hp;
+  const tc = cfgOf(target), kill = dmg >= lifeLeft(null, target);
   let s = Math.min(dmg, target.hp) * 0.3;
   if (kill) s += 10 + tc.hp / 25;
   if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);

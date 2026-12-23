@@ -10,7 +10,7 @@ import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
-import { LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
+import { CUT, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -616,6 +616,19 @@ export const hasRage = (u) => !!u && !!CONFIG.monsters[u.type].rage;
 export const furyOf = (u) => u.fury || (u.fury = { n: 0, left: 0, saw: false });
 export const rageFull = (u) => hasRage(u) && !u.zerk && !!u.fury && u.fury.n >= RAGE.full;
 export const canSnap = (s, u) => rageFull(u) && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
+// The health cut (CUT in rage.js): u.cut = { by: team, hp: the line } until the turn ends.
+const cutLine = (u) => Math.floor(u.maxHp * CUT.line);
+const canCut = (a, d) => CUT.on && hasRage(a) && a.team !== d.team && !isProp(d) && !cfgOf(d).isSymbol && !(d.status && d.status.aegis);
+// How much damage from a's team it takes to knock d out right now (a = null: only a cut that is already there).
+export function lifeLeft(a, d, basic = false) {
+  const line = d.cut ? d.cut.hp : basic && a && canCut(a, d) ? cutLine(d) : 0;
+  return Math.max(1, d.hp - line);
+}
+// After a hit: at or under the line = dead on the spot. Marks the event for the animation.
+function cutDeath(s, team, d, ev) {
+  if (!d.cut || d.cut.by !== team || d.hp <= 0 || d.hp > d.cut.hp || noKo(s)) return;
+  d.hp = 0; ev.cutKill = true;
+}
 function snap(s, u) {
   u.zerk = RAGE.turns; u.fury = { n: 0, left: 0, saw: false };
   u.stealth = false; u.quiet = 0; u.abilityUsed = null; delete u.encore;
@@ -1295,14 +1308,16 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   const shielded = consumeAegis(d);
   const rd = {}, taken = redirect(state, d, damage, a.team, rd);
   if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke) delete a.status.masterstroke; }
-  const before = d.hp;
+  const before = d.hp, cuts = !counter && taken > 0 && canCut(a, d) && !shielded && !d.cut;
   breakStealth(a); breakStealth(d);
   d.hp = Math.max(0, d.hp - taken);
   charge(state, a.team, d, before - d.hp);
+  if (cuts && d.hp > 0) { d.cut = { by: a.team, hp: cutLine(d) }; rd.cut = d.cut.hp; }
   if (p.spot) delete d.status.spot;
   if (p.dagger) a.daggerUsed = true;
   let leech = 0;   // Blood Frenzy: the Fiend heals part of what its own attacks deal
   if (!counter && a.alive && a.status && a.status.bloodFrenzy) { leech = Math.min(a.maxHp - a.hp, Math.round((before - d.hp) * MONSTER_ULTS.shadowFiend.steal)); a.hp += leech; }
+  cutDeath(state, a.team, d, rd);
   const killed = d.hp <= 0;
   if (killed) {
     d.alive = false;
@@ -1449,7 +1464,7 @@ export function endTurn(state) {
   if (next === 'player') state.turnNumber++;
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
-  for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; }
+  for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; delete u.cut; }
   // Glacier Walls melt when their builder's turn comes round for the last time.
   const melted = [];
   for (const w of state.units) if (w.alive && w.life && w.team === next && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
@@ -1712,6 +1727,7 @@ function hit(state, source, d, damage) {
   const before = d.hp;
   d.hp = Math.max(0, d.hp - dealt);
   charge(state, source.team, d, before - d.hp);
+  cutDeath(state, source.team, d, rd);
   const spot = damage > 0 && spotted(d, source.team);
   if (spot) delete d.status.spot;
   const killed = d.hp <= 0;

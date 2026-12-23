@@ -25,6 +25,11 @@ export const ARC_SHAPES = { row: '1x3', square: '2x2' };
 export const ARC = { shape: 'row' };
 export const setArcShape = (s) => { if (ARC_SHAPES[s]) ARC.shape = s; };
 
+// Being tried out (Justin: "he preys on the weak"): his normal attack cuts the bottom `line` off the victim's health bar
+// for the rest of the turn; anybody on his team who brings them down to that line kills on the spot. ?dev switch only.
+export const CUT = { on: false, line: 0.3 };
+export const setCut = (v) => { CUT.on = !!v; };
+
 const pct = (v) => Math.round(v * 100) + '%';
 export const LAST_CALL = {
   id: 'lastCall', name: 'Last Call', kind: 'enemy', cost: 3, range: 1, mult: 1.0,

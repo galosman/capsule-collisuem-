@@ -11,13 +11,13 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, caughtAlone, arcOptions,
+  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader,
 } from './rules.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
-import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
+import { RAGE, CUT, setCut, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.73.0';
+const VERSION = '2.74.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -819,6 +819,7 @@ function updateCard() {
   cc.innerHTML = classBadge(c);
   const tm = $('cTeam'); tm.textContent = u.team === 'player' ? 'Yours' : 'Enemy'; tm.className = 'chip ' + (u.team === 'player' ? 'p' : 'e');
   $('cBar').style.width = (u.hp / u.maxHp * 100) + '%'; $('cHp').textContent = u.hp + ' / ' + u.maxHp;
+  $('cBar').parentNode.style.setProperty('--cut', u.cut ? (u.cut.hp / u.maxHp * 100) + '%' : '0%');
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
   const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)'].filter(Boolean);
@@ -924,8 +925,10 @@ function refreshUI() {
   if (act && s && t && t.alive && canAttack(state, s, t)) {
     const p = previewDamage(state, s, t), tc = cfgOf(t);
     let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
-    koTarget = p.normal >= t.hp ? t.id : null;
-    if (p.normal >= t.hp) txt = '<span class="kob">KO</span> ' + txt; else if (p.crit >= t.hp) txt = '<span class="kob maybe">KO ON CRIT</span> ' + txt;
+    const life = lifeLeft(s, t, true);
+    koTarget = p.normal >= life ? t.id : null;
+    if (p.normal >= life) txt = '<span class="kob">KO</span> ' + txt; else if (p.crit >= life) txt = '<span class="kob maybe">KO ON CRIT</span> ' + txt;
+    if (life < t.hp) txt += ' · <span class="adv">' + (t.cut ? 'HEALTH CUT' : 'CUTS HEALTH') + ': dies at ' + (t.hp - life) + ' HP</span>';
     if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
@@ -946,7 +949,7 @@ function refreshUI() {
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
-    if (p.normal < t.hp && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
+    if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
@@ -1063,7 +1066,7 @@ function abilityPreview(s) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
-  const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= w.hp ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
+  const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(null, w) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'decree') return '<b>Royal Decree</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
@@ -1075,20 +1078,20 @@ function abilityPreview(s) {
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
-  if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
+  if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
   if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
   if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
   if (ab.id === 'lastCall') {
     const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), R0 = '<span style="color:#ff6b81">';
-    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= t.hp ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + (d >= t.hp && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
+    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + (d >= lifeLeft(s, t) && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
   }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
     return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
   }
-  if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
-  if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= t.hp ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
+  if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
+  if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
     for (const f of livingUnits(state, opposing(s.team))) if (f !== t && chebyshev(f, t) === 1) list.push({ ...f, d: Math.max(1, Math.round(abilityDamage(state, s, f, ab.mult) * ab.splash)) });
@@ -1660,6 +1663,11 @@ function flashUnit(v, ms = 90) {
 let freezeUntil = 0;
 async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms; await sleep(ms); }
 const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
+// London Beak's health cut: the bottom of the bar goes black, and whoever reaches the line dies on the spot.
+function cutFx(v, ev, p) {
+  if (ev.cut) { v.cut = ev.cut / U(v.id).maxHp; v.dirty = true; sfx.swoosh(); fx.text('HEALTH CUT', up(p, -0.55), { color: '#ff4a55', size: 0.7, life: 1.2 }); }
+  if (ev.cutKill) { sfx.crit(); fx.slash(up(p, 0.8), 0xff2a34, { size: 2.6 }); fx.text('PREY', up(p, 0.9), { color: '#ff2a34', size: 1.1, life: 1.3 }); }
+}
 function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor('hurt', v.id); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 async function deathAnim(v, color) {
@@ -1756,7 +1764,7 @@ async function playAttack(ev) {
     fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
     if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
     else if (ev.mult < 1) fx.text('RESISTED', up(pd, -0.55), { color: '#9db8d8', size: 0.62, life: 1.1 });
-    setFrac(D, ev.hpAfter / U(ev.defenderId).maxHp); D.dirty = true;
+    setFrac(D, ev.hpAfter / U(ev.defenderId).maxHp); D.dirty = true; cutFx(D, ev, pd);
     redirectFx(ev, pd);
     if (ev.leech > 0) { fx.text('+' + ev.leech, up(pa, 0.2), { color: '#ff8fa0', size: 0.85 }); setFrac(A, ev.attackerHp / a.maxHp); A.dirty = true; }
   };
@@ -1849,7 +1857,7 @@ async function abilityHitFx(h, color, big = false) {
   fx.text('-' + h.damage, p, { color: big ? '#ffd75a' : '#ffffff', size: big || h.killed ? 1.3 : 1.0 });
   if (h.shielded) fx.text('SHIELDED', up(p, -0.55), { color: '#ffd36b', size: 0.62, life: 1.1 });
   if (h.spot) { fx.text('SPOTTED ×2', up(p, -0.55), { color: '#ffd24a', size: 0.66, life: 1.1 }); syncStatus(); }
-  setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true;
+  setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true; cutFx(v, h, p);
   redirectFx(h, p);
   if (h.killed) await hitStop(60);
 }
@@ -3643,7 +3651,7 @@ async function snapNow() {
 }
 {
   const b = document.createElement('button'); b.id = 'btnSnap'; b.className = 'hidden'; b.textContent = 'SNAP';
-  b.style.cssText = 'flex:.8;min-width:0;padding-left:0;padding-right:0;white-space:nowrap;font-size:12px;letter-spacing:.04em;background:linear-gradient(#c4121c,#6e0810);border:1.5px solid #ff6a5a;color:#fff';
+  b.style.cssText = 'flex:.8;min-width:56px;padding-left:0;padding-right:0;white-space:nowrap;font-size:12px;letter-spacing:.04em;background:linear-gradient(#c4121c,#6e0810);border:1.5px solid #ff6a5a;color:#fff';
   $('btnAbility').after(b); b.addEventListener('click', () => { unlock(); snapNow(); });
 }
 
@@ -3697,11 +3705,12 @@ function frame() {
       else if (s.kind === 'spark') { s.o.rotation.z += dt * 9; s.o.scale.setScalar(0.05 + 0.035 * Math.abs(Math.sin(T * 13 + v.phase))); }
       else s.o.rotation.x = -0.3 + Math.sin(T * 5 + v.phase) * 0.12 * s.s;
     }
+    if (v.cut && !(U(v.id) || {}).cut) { v.cut = 0; v.dirty = true; }   // the health cut ends with the turn
     if (Math.abs(v.shown - v.frac) > 0.002 || Math.abs(v.ghost - v.frac) > 0.002 || v.dirty) {
       v.shown += (v.frac - v.shown) * Math.min(1, dt * 14);
       v.ghost = v.ghost > v.frac ? Math.max(v.frac, v.ghost - dt * 0.45) : v.frac;
       if (v.ghost < v.shown) v.ghost = v.shown;
-      v.hp.draw(v.shown, v.ghost); v.dirty = false;
+      v.hp.draw(v.shown, v.ghost, v.cut); v.dirty = false;
     }
   }
   const pulse = 0.5 + 0.5 * Math.sin(T * 5);
@@ -4006,6 +4015,14 @@ if (DEV) {
   const paint = () => { setArcShape(settings.devArc); b.textContent = 'BERSERK SWING: ' + ARC_SHAPES[ARC.shape]; };
   b.onclick = (e) => { e.stopPropagation(); settings.devArc = ARC.shape === 'row' ? 'square' : 'row'; saveSettings(); paint(); if (state) refreshUI(); };
   paint(); if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
+}
+// London Beak's health cut is a test (Justin): off for players, switched here.
+if (DEV) {
+  const b = document.createElement('button'), prev = $('btnDevArc');
+  b.id = 'btnDevCut'; b.style.cssText = prev.style.cssText;
+  const paint = () => { setCut(settings.devCut); b.textContent = 'BEAK HEALTH CUT: ' + (CUT.on ? 'ON' : 'OFF'); };
+  b.onclick = (e) => { e.stopPropagation(); settings.devCut = !settings.devCut; saveSettings(); paint(); if (state) refreshUI(); };
+  paint(); prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
   if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');

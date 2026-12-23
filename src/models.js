@@ -217,7 +217,13 @@ export function makeHpBar(team, elementColor, gear = false) {
   sprite.scale.set(1.0, 0.2, 1); sprite.position.y = 1.7; sprite.renderOrder = 10;
   const hex = '#' + elementColor.toString(16).padStart(6, '0');
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  const draw = (frac, ghost) => {
+  // cut (0-1): the bottom of the bar that no longer counts this turn (London Beak): blacked out, with a red line
+  const drawCut = (x, w, cut) => {
+    const e = x + w * cut; g.fillStyle = '#140a0c'; g.fillRect(x, 10, w * cut, 12);
+    g.strokeStyle = '#8a1a24'; g.lineWidth = 2; g.save(); g.beginPath(); g.rect(x, 10, w * cut, 12); g.clip(); g.beginPath(); for (let i = x - 10; i < e; i += 8) { g.moveTo(i, 24); g.lineTo(i + 12, 8); } g.stroke(); g.restore();
+    g.fillStyle = '#ff2030'; g.fillRect(e - 2, 4, 4.5, 24);
+  };
+  const draw = (frac, ghost, cut) => {
     g.clearRect(0, 0, 160, 32);
     if (art.ink) {   // v2.39 parchment bar, black ink frame, indigo / vermilion fill
       g.fillStyle = '#f3ead8'; rr(17, 7, 138, 18, 4); g.fill();
@@ -227,6 +233,7 @@ export function makeHpBar(team, elementColor, gear = false) {
       g.lineWidth = 1.2; g.beginPath(); g.moveTo(20, 27.5); g.lineTo(150, 28.5); g.stroke();   // a brush underline
       if (gear) { g.fillStyle = '#1b1814'; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.fillStyle = '#f3ead8'; g.font = '900 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚙', 14, 17); }
       else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 10, 0, 7); g.fill(); g.strokeStyle = '#1b1814'; g.lineWidth = 3; g.stroke(); }
+      if (cut) drawCut(21, 130, cut);
       tex.needsUpdate = true; return;
     }
     g.fillStyle = '#0b1220e6'; rr(16, 6, 140, 20, 8); g.fill();
@@ -241,6 +248,7 @@ export function makeHpBar(team, elementColor, gear = false) {
       g.restore(); g.beginPath(); g.arc(14, 16, 8.5, 0, 7); g.fill();
       g.fillStyle = '#0b1220'; g.beginPath(); g.arc(14, 16, 3.5, 0, 7); g.fill();
     } else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#0b1220'; g.lineWidth = 3; g.stroke(); }
+    if (cut) drawCut(20, 132, cut);
     tex.needsUpdate = true;
   };
   return { sprite, draw, tex };
