@@ -81,7 +81,7 @@ export function restore(s, u) {
   const back = !u.alive;
   if (back) { u.alive = true; if (unitAt(s, u.x, u.z, u) || !canStand(s, u, u.x, u.z)) { const t = freeSpot(s, u, u.x, u.z); if (!t) { u.alive = false; return false; } u.x = t.x; u.z = t.z; } }
   u.hp = u.maxHp;
-  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt', 'fury', 'zerk']) delete u[k];
+  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt', 'fury', 'zerk', 'encore', 'chain']) delete u[k];
   if (s.practice && s.practice.hold) delete s.practice.hold[u.id];
   return back;
 }

@@ -63,13 +63,16 @@ await page.waitForTimeout(600); b = await beak(); ok(b.form === '', 'berserk end
 // the enemy's Beak snaps by himself after his two warning turns, and the board says so; then Last Call and the 2x2 swing
 await idle();
 await ev(() => { const c = window.__capsule, s = c.state; s.apBy = s.apBy || {}; const u = s.units.find((x) => x.type === 'londonBeak'); u.hp = u.maxHp; u.fury = { n: 0, left: 0, saw: false };
-  const e = s.units.filter((x) => x.team === 'enemy' && !x.cmd && x.alive); u.x = 3; u.z = 4; e.forEach((k, i) => { k.x = 7 - i; k.z = 0; }); e[0].x = 3; e[0].z = 3; e[0].hp = 6; s.ap = 6; u.abilityUsed = false; c.syncViews(); c.select(u.id); });
+  const e = s.units.filter((x) => x.team === 'enemy' && !x.cmd && x.alive); u.x = 3; u.z = 4; e.forEach((k, i) => { k.x = 7 - i; k.z = 0; }); e[0].x = 3; e[0].z = 3; e[0].hp = 6; e[1].x = 4; e[1].z = 3; e[1].hp = 6; s.ap = 4; u.abilityUsed = false; c.syncViews(); c.select(u.id); });
 await page.waitForTimeout(500); ok((await page.textContent('#btnAbility')).includes('LAST CALL'), 'Last Call is back');
 await page.tap('#btnAbility'); await page.waitForTimeout(500); await ev(() => window.__capsule.aimTap(3, 3)); await page.waitForTimeout(300);
 const pv = await page.textContent('#preview'); console.log('preview:', pv); ok(/LAST CALL/i.test(pv), 'preview names the finish'); await shot('11-lastcall');
 const alive = () => ev(() => window.__capsule.state.units.filter((x) => x.team === 'enemy' && !x.cmd && x.alive).length);
 const a0 = await alive(); if (await page.evaluate(() => /CONFIRM/i.test(document.querySelector('#btnAbility').textContent))) await page.tap('#btnAbility');
 await page.waitForTimeout(400); await idle(); ok(await alive() === a0 - 1, 'Last Call finishes a weak foe');
+await page.waitForTimeout(300); ok(/AGAIN . FREE/.test(await page.textContent('#btnAbility')) && /FREE/.test(await page.textContent('#hint')), 'KO: ' + await page.textContent('#btnAbility')); await shot('13-again');
+const ap0 = await ev(() => window.__capsule.state.ap); await page.tap('#btnAbility'); await page.waitForTimeout(400); await ev(() => window.__capsule.aimTap(4, 3)); await page.waitForTimeout(300); await page.tap('#btnAbility');
+await page.waitForTimeout(400); await idle(); ok(await alive() === a0 - 2 && await ev(() => window.__capsule.state.ap) === ap0, 'the free one costs no AP');
 await ev(() => { const c = window.__capsule, s = c.state, u = s.units.find((x) => x.type === 'londonBeak'); u.zerk = 3; u.abilityUsed = false; s.ap = 6; const e = s.units.filter((x) => x.team === 'enemy' && !x.cmd && x.alive); e[0].x = 3; e[0].z = 3; e[1].x = 4; e[1].z = 2; e[0].hp = e[0].maxHp; e[1].hp = e[1].maxHp; c.setArc('square'); c.syncViews(); c.select(u.id); });
 await page.waitForTimeout(500); await page.tap('#btnAbility'); await page.waitForTimeout(500); await ev(() => window.__capsule.aimTap(3, 3)); await page.waitForTimeout(400); await shot('12-square');
 ok(/2.2/.test(await page.textContent('#preview')), 'the 2x2 swing: ' + await page.textContent('#preview')); await ev(() => window.__capsule.setArc('row'));

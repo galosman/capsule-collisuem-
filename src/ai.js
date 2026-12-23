@@ -310,7 +310,7 @@ function abilityOptions(state, ctx, prof, u) {
   } else if (ab.id === 'lastCall') {
     for (const t of targets) {
       const f = unitById(state, t.unitId);
-      out.push({ score: hitValue(state, f, lastCallKills(state, f) ? f.hp : abilityDamage(state, u, f, ab.mult)) - 1.6, action: act(t) });
+      out.push({ score: hitValue(state, f, lastCallKills(state, f) ? f.hp : abilityDamage(state, u, f, ab.mult)) - (ab.again ? 0.1 : 1.6), action: act(t) });
     }
   } else if (ab.kind === 'arc') {
     for (const o of arcOptions(state, u)) {

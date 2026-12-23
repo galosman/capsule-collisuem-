@@ -16,7 +16,8 @@ export const RAGE = {
   hurt: 0.15,     // berserk: +15% damage taken
   weak: 0.3,      // Last Call finishes anyone at or under 30% HP...
   alone: 0.5,     // ...or at or under 50% HP when none of their team stands within `aloneReach` tiles
-  aloneReach: 2
+  aloneReach: 2,
+  chain: 9        // Last Call that knocks somebody out may be used again for free this turn, this many times (Justin)
 };
 
 // Justin hasn't decided between the two shapes. Change `arc` to switch the game; ?dev has a button to try both.
@@ -27,8 +28,9 @@ export const setArcShape = (s) => { if (ARC_SHAPES[s]) ARC.shape = s; };
 const pct = (v) => Math.round(v * 100) + '%';
 export const LAST_CALL = {
   id: 'lastCall', name: 'Last Call', kind: 'enemy', cost: 3, range: 1, mult: 1.0,
-  desc: `Finishes an adjacent enemy outright at ${pct(RAGE.weak)} HP or less, or at ${pct(RAGE.alone)} or less if it was caught alone (no teammate within ${RAGE.aloneReach} tiles). Anyone else takes a normal hit, no counter. Shields stop the finish; it never works on a back-line Commander.`
+  desc: `Finishes an adjacent enemy outright at ${pct(RAGE.weak)} HP or less, or at ${pct(RAGE.alone)} or less if it was caught alone (no teammate within ${RAGE.aloneReach} tiles). Anyone else takes a normal hit, no counter. Each KO lets him use it again for free this turn. Shields stop the finish; it never works on a back-line Commander.`
 };
+export const LAST_CALL_AGAIN = { ...LAST_CALL, cost: 0, again: true };   // the free one after a KO
 export const RED_ARC = {
   id: 'redArc', name: 'Red Arc', kind: 'arc', cost: 3, range: 2, mult: 1.0,
   get desc() { return `Berserk only. One wild swing hits every enemy on ${ARC.shape === 'row' ? 'the 3 tiles in front of him (1x3)' : 'a 2x2 square beside him'}. No counter, no Pile-On.`; }

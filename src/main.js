@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.72.0';
+const VERSION = '2.73.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -956,8 +956,8 @@ function refreshUI() {
   const btnX = $('btnAbility'), ab = act && s && s.alive && s.team === 'player' ? abilityOf(s) : null;
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
-    btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim);
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -997,6 +997,7 @@ function refreshUI() {
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
+  else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
@@ -1061,7 +1062,7 @@ function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.desel
 function abilityPreview(s) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
-  if (!pick) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — pick a gold tile';
+  if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= w.hp ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
@@ -1080,7 +1081,7 @@ function abilityPreview(s) {
   if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
   if (ab.id === 'lastCall') {
     const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), R0 = '<span style="color:#ff6b81">';
-    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= t.hp ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + ' · no counter';
+    return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= t.hp ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP')) + (d >= t.hp && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
   }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
@@ -1964,7 +1965,8 @@ async function playAbility(ev) {
     for (const h of ev.hits) await abilityHitFx(h, red, true);
     await tween(150, (k) => v.body.position.set(dx * (1 - k), 0, dz * (1 - k)));
     await finishHits(ev.hits, red);
-    logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone.' : '.') : 'cuts ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
+    if (ev.again) { fx.text('AGAIN', up(uPos(u), 1.6), { color: '#ffc247', size: 0.8, life: 1.1 }); sfx.bright(); }
+    logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'cuts ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
   } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
     await faceTo(v, p, c, 110); sfx.windup();

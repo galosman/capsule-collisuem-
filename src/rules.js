@@ -10,7 +10,7 @@ import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
-import { RAGE, ARC, arcLanes } from './rage.js';
+import { LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
@@ -450,8 +450,14 @@ export const terrainAt = (s, x, z) => s.board[z][x];
 const cfgCache = new Map(), wingCache = new WeakMap();
 // Rewrite the Quota can give anyone wings for a while (u.wings): same stats, flying movement.
 const zerkCache = new WeakMap();
+const encoreCache = new WeakMap();
 export function cfgOf(u) {
   let c = leadCfg(u);
+  if (u.encore && !u.zerk && c.ability && c.ability.id === 'lastCall') {   // his last Last Call was a KO: the next one is free
+    let ec = encoreCache.get(c);
+    if (!ec) { ec = { ...c, ability: LAST_CALL_AGAIN }; encoreCache.set(c, ec); }
+    c = ec;
+  }
   if (u.zerk && c.zerkAbility) {   // v2.71 London Beak without the hat: his other ability
     let zc = zerkCache.get(c);
     if (!zc) { zc = { ...c, ability: c.zerkAbility }; zerkCache.set(c, zc); }
@@ -612,7 +618,7 @@ export const rageFull = (u) => hasRage(u) && !u.zerk && !!u.fury && u.fury.n >= 
 export const canSnap = (s, u) => rageFull(u) && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
 function snap(s, u) {
   u.zerk = RAGE.turns; u.fury = { n: 0, left: 0, saw: false };
-  u.stealth = false; u.quiet = 0; u.abilityUsed = null;
+  u.stealth = false; u.quiet = 0; u.abilityUsed = null; delete u.encore;
   return { type: 'rage', phase: 'snap', unitId: u.id, team: u.team, turns: u.zerk };
 }
 // Test tools (?dev, practice): the meter is full right now, for a whole side.
@@ -1443,7 +1449,7 @@ export function endTurn(state) {
   if (next === 'player') state.turnNumber++;
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
-  for (const u of state.units) delete u.free;
+  for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; }
   // Glacier Walls melt when their builder's turn comes round for the last time.
   const melted = [];
   for (const w of state.units) if (w.alive && w.life && w.team === next && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
@@ -1745,7 +1751,7 @@ export function performAbility(state, u, x, z) {
   const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z);
   if (!t) return null;
   const ab = abilityOf(u);
-  state.ap -= ab.cost;
+  state.ap -= ab.cost; delete u.encore;
   u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
   if (ab.id === 'fortify') setStatus(u, 'fortify', true);
@@ -1849,6 +1855,8 @@ export function performAbility(state, u, x, z) {
   } else if (ab.id === 'lastCall') {
     const f = unitById(state, t.unitId), fin = lastCallKills(state, f), alone = fin && f.hp > f.maxHp * RAGE.weak;
     ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
+    // A knockout: he may do it again for free this turn (still one enemy each, same rules).
+    if (!f.alive && !isProp(f) && u.alive && !state.winner && (u.chain || 0) < RAGE.chain) { u.chain = (u.chain || 0) + 1; u.encore = true; u.abilityUsed = null; ev.again = true; }
   } else if (ab.id === 'redArc') {
     ev.dir = t.dir; ev.lane = t.lane;
     const seen = new Set();

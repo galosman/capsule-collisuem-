@@ -66,6 +66,18 @@ test('he can be let loose early once full, on his own turn only', () => {
   assert.equal(performSnap(s, b).phase, 'snap'); assert.equal(b.zerk, 3); assert.equal(canSnap(s, b), false);
 });
 
+test('Last Call: a KO makes the next one free this turn, one enemy each, and it can chain', () => {
+  const { s, b, foes } = lab([[4, 3, 0.2], [4, 4, 0.2], [3, 4], [7, 7]]), full = foes[2].hp;
+  const e1 = performAbility(s, b, 4, 3)[0]; assert.equal(e1.hits.length, 1); assert.ok(e1.again); assert.ok(foes[1].alive);
+  assert.equal(s.ap, CONFIG.startingAP - 3); s.ap = 0; assert.equal(abilityOf(b).cost, 0);
+  const e2 = performAbility(s, b, 4, 4)[0]; assert.ok(e2.again); assert.equal(s.ap, 0); assert.equal(foes[2].hp, full);
+  const e3 = performAbility(s, b, 3, 4)[0]; assert.ok(!e3.again && foes[2].alive);   // no KO: the chain ends
+  s.ap = 6; assert.equal(performAbility(s, b, 3, 4), null); assert.equal(abilityOf(b).cost, 3);
+});
+test('Last Call: the free one does not survive the turn', () => {
+  const { s, b } = lab([[4, 3, 0.2], [7, 7]]); performAbility(s, b, 4, 3); assert.ok(b.encore); endTurn(s); assert.ok(!b.encore);
+});
+
 test('Last Call: finishes the weak and the lonely, nobody else', () => {
   let { s, b, foes: [f] } = lab([[4, 3, 0.5]]);
   assert.ok(caughtAlone(s, f)); assert.ok(lastCallKills(s, f));
