@@ -1,9 +1,9 @@
 // Capsule Coliseum: "Make Your Quota" (Justin 2026-12-23), a Skirmish mode on big maps. Pure, no DOM / Three.js.
 // One glowing circle in the middle, big enough for a whole squad. Whoever has MORE people in it at the end of their own
 // turn fills their Quota: 1 to 3 people is a big step each, everybody after that adds very little, so 3 inside and
-// the rest fighting is the sweet spot, but nobody has to. Same number = nobody fills. The circle stays in the middle
-// (Justin's pick; `stay: false` = it moves after every Quota to a spot equally far from both teams, shown 2 rounds early). When the watch hits zero, a team
-// short of its Quota pays with everybody's health, the watch starts again and the next Quota is bigger.
+// the rest fighting is the sweet spot, but nobody has to. Same number = nobody fills. When the watch hits zero, a team short
+// of its Quota pays with everybody's health, the watch starts again, the next Quota is bigger and the circle moves to a spot
+// equally far from both teams, shown 2 rounds early (Justin tries this first; `stay: true` = it stays in the middle).
 // Knocking out the commander or everybody still wins. ALL the numbers to tune are in QUOTA.
 import { WIN_MODES, holdersOf } from './objectives.js';
 import { livingUnits, isProp, cfgOf, opposing, monstersLeft } from './rules.js';
@@ -52,11 +52,11 @@ function settle(s) {
 }
 
 WIN_MODES.quota = {
-  name: 'Make Your Quota', short: 'MAKE YOUR QUOTA', ready: true, maps: ['court', 'lane', 'court12', 'court13', 'court14', 'court15', 'court24'], squad: 6,
-  note: 'Stand in the glowing circle to fill your Quota before the watch runs out. A team that comes up short pays with everybody’s health. Beating the commander still wins. 6v6 on a big map.',
+  name: 'Make Your Quota', short: 'MAKE YOUR QUOTA', ready: true, maps: ['court14', 'lane', 'court12', 'court13', 'court15', 'court', 'court24'], squad: 6,
+  note: 'Stand in the glowing circle to fill your Quota before the watch runs out. A team that comes up short pays with everybody’s health, then the circle moves. Beating the commander still wins. 6v6 on a big map.',
   banner: 'MAKE YOUR QUOTA',
   wonText: 'They missed their Quota, and everybody around them paid for it.', lostText: 'You missed your Quota, and everybody around you paid for it.',
-  setup(s, { stay = true, flip = 1 } = {}) { const w = { stay: stay || s.board[0].includes('Void'), flip: flip < 0 ? -1 : 1, next: null }; startWatch(w, 0); w.need = w.goal;
+  setup(s, { stay = false, flip = 1 } = {}) { const w = { stay: stay || s.board[0].includes('Void'), flip: flip < 0 ? -1 : 1, next: null }; startWatch(w, 0); w.need = w.goal;
     for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * QUOTA.base);
     w.spots = [circleAt(s.board.length, w, 0)]; return w; },
   turn(s, ended) {

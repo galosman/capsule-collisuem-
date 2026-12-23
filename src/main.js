@@ -80,7 +80,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.105.0';
+const VERSION = '2.106.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3474,11 +3474,11 @@ function paintChapter(inGame, story) {
 // Other ways to win (objectives.js), Skirmish only. The picker stays away while the classic duel is the only one.
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
-function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id) => TESTER || id === 'court') : null; }
-const winOpts = () => ({ stay: !(TESTER && settings.circleMoves) });
-function pickMap() { const m = winMaps(); return m ? (m.includes(settings.bigMap) ? settings.bigMap : m[0]) : settings.map; }
-$('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
-$('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleMoves = v.dataset.v === 'move'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
+function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
+const winOpts = () => ({ stay: !!(TESTER && settings.circleStays) });
+function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
+$('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
@@ -3506,7 +3506,7 @@ function paintMenu() {
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
-  $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'move') === !!settings.circleMoves);
+  $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);

@@ -92,7 +92,11 @@ const BELT = { P: [[2, 10], [1, 4], [3, 16]], C: [[3, 8], [6, 21], [0, 15]], L: 
 export function courtRows(size = 16) {
   const g = Array.from({ length: size }, () => Array(size).fill('.')), e = size - 1;
   const stamp = (set, off) => { for (const [c, list] of Object.entries(set)) for (const [a, b] of list) { const x = a + off, z = b + off; for (const [p, q] of [[x, z], [z, x], [e - x, e - z], [e - z, e - x]]) if (g[q] && g[q][p]) g[q][p] = c; } };
-  stamp(size < 16 ? { ...COURT, C: COURT.C.slice(0, 1) } : COURT, Math.floor((size - 16) / 2));   // no crates in the small courts' home corners if (size > 16) stamp(BELT, 0);
+  // Small courts: no crates in the home corners; on the even ones the other crate stands one tile further back, or units that
+  // only hop (2 tiles at a time) are walled in at some start tiles.
+  const crates = size >= 16 ? COURT.C : size % 2 ? [[4, 9]] : [[size < 14 ? 3 : 4, 10]];
+  stamp({ ...COURT, C: crates }, Math.floor((size - 16) / 2));
+  if (size > 16) stamp(BELT, 0);
   return g.map((r) => r.join(''));
 }
 const court = (size, inset) => ({

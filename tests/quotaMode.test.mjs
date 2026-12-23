@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, endTurn, cfgOf, cloneState, livingUnits } from '../src/rules.js';
 import { QUOTA, fillFor, fillNow, inCircle } from '../src/quotaMode.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { ARENAS } from '../src/arenas.js';
 
 const six = ['ironKnight', 'flameDragon', 'forestGolem', 'shadowFiend', 'seaSerpent', 'briarbow'];
@@ -32,10 +34,10 @@ test('watch at zero: only the short team pays, commander too, then a bigger Quot
   assert.deepEqual(livingUnits(s, 'player').map((u) => u.hp), mine);
   assert.equal(s.win.need, QUOTA.need[1]); assert.deepEqual(s.win.score, { player: 0, enemy: 0 }); assert.equal(s.win.left, QUOTA.rounds[1]); assert.equal(s.win.spots[0].cx, at + QUOTA.side);
 });
-test('the next spot shows two rounds early and is the one the circle moves to; normally it stays', () => {
+test('the next spot shows two rounds early and is the one the circle moves to; with `stay` it stays', () => {
   const s = make({ winOpts: { stay: false } }); s.win.left = 4; round(s); assert.equal(s.win.next, null); round(s); assert.equal(s.win.left, 2);
   const n = s.win.next.cx; round(s); round(s); assert.equal(s.win.no, 1); assert.equal(s.win.spots[0].cx, n);
-  const q = make(); q.win.left = 1; round(q); assert.equal(q.win.next, null); assert.equal(q.win.spots[0].cx, 7.5);
+  const q = make({ winOpts: { stay: true } }); q.win.left = 1; round(q); assert.equal(q.win.next, null); assert.equal(q.win.spots[0].cx, 7.5);
 });
 test('a commander can fall to a missed Quota; both at once = whoever filled more', () => {
   const low = (s, t) => { s.units.find((u) => u.team === t && cfgOf(u).isSymbol).hp = 1; };
@@ -47,7 +49,7 @@ test('undo (a JSON copy) keeps everything', () => { const s = make(); put(s, 'pl
 test('commanders are tougher here and nowhere else', () => {
   const hp = (s) => s.units.find((u) => cfgOf(u).isSymbol).maxHp; assert.equal(hp(make()), Math.round(hp(make({ win: null })) * QUOTA.base));
 });
-for (const id of ['court', 'court24']) test(id + ' is the same for both teams, and every place of the circle is free ground', () => {
+for (const id of ['court14', 'court', 'court24']) test(id + ' is the same for both teams, and every place of the circle is free ground', () => {
   const r = ARENAS[id].rows, n = r.length;
   for (let z = 0; z < n; z++) { assert.equal(r[z].length, n); for (let x = 0; x < n; x++) { assert.equal(r[z][x], r[x][z]); assert.equal(r[z][x], r[n - 1 - z][n - 1 - x]); } }
   const s = make({ map: id, winOpts: { stay: false } });
@@ -64,3 +66,7 @@ test('every size: fair for both, a free circle in the middle, a full squad at ho
 test('the 10x16 map is 10 wide, and the circle never moves off it', () => {
   assert.ok(ARENAS.lane.rows.every((r) => r.replace(/_/g, '').length === 10)); assert.equal(make({ map: 'lane', winOpts: { stay: false } }).win.stay, true);
 });
+test('every capsule can walk or hop to the enemy base from every start tile of the public map', () => {
+  assert.equal(execFileSync(process.execPath, [fileURLToPath(new URL('../tools/arena-check.mjs', import.meta.url)), 'court14'], { encoding: 'utf8' }).trim(), 'court14 OK');
+});
+test('the circle moves after every Quota unless told to stay', () => { const s = make(); assert.equal(s.win.stay, false); s.win.left = 1; round(s); assert.notEqual(s.win.spots[0].cx, 7.5); });
