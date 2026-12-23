@@ -13,6 +13,7 @@ import {
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
+import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
   easy: { noise: 4.0, danger: 0.0, counterCare: 0.35, aggression: 0.8, patience: 0.0 },
@@ -23,10 +24,11 @@ export const DIFFICULTY = {
 // Hop units only ever jump 2 tiles, so they reach a quarter of the board. Their guide (v2.11) is a hop-graph
 // distance to the nearest tile they could attack the target from (within range), so they never chase a tile
 // they cannot land on. Returned distances are already "to an attack position".
-function hopField(state, type, target) {
+function hopField(state, type, target, tiles = null) {
   const c = CONFIG.monsters[type], probe = { type }, dist = new Map(), open = [];
   const ok = (x, z) => inBounds(x, z) && Number.isFinite(enterCost(probe, terrainAt(state, x, z)));
-  for (let x = target.x - c.range; x <= target.x + c.range; x++) for (let z = target.z - c.range; z <= target.z + c.range; z++) {
+  if (tiles) { for (const t of tiles) if (ok(t.x, t.z)) { dist.set(key(t.x, t.z), 0); open.push({ x: t.x, z: t.z, c: 0 }); } }   // an objective: stand ON it
+  else for (let x = target.x - c.range; x <= target.x + c.range; x++) for (let z = target.z - c.range; z <= target.z + c.range; z++) {
     if (ok(x, z) && !(x === target.x && z === target.z)) { dist.set(key(x, z), 0); open.push({ x, z, c: 0 }); }
   }
   while (open.length) {
@@ -45,10 +47,11 @@ function hopField(state, type, target) {
 }
 
 // Cost for a unit type to walk from every tile to `target`, ignoring other units.
-function distanceField(state, type, target) {
-  if (CONFIG.monsters[type].movement === 'hop') return hopField(state, type, target);
-  const dist = new Map([[key(target.x, target.z), 0]]);
-  const open = [{ x: target.x, z: target.z, c: 0 }];
+function distanceField(state, type, target, tiles = null) {
+  if (CONFIG.monsters[type].movement === 'hop') return hopField(state, type, target, tiles);
+  const from = tiles || [target];
+  const dist = new Map(from.map((t) => [key(t.x, t.z), 0]));
+  const open = from.map((t) => ({ x: t.x, z: t.z, c: 0 }));
   const probe = { type }, fly = !!CONFIG.monsters[type].flying, march = CONFIG.monsters[type].movement === 'march';
   while (open.length) {
     open.sort((a, b) => a.c - b.c);
@@ -78,6 +81,17 @@ function buildContext(state, team, prof) {
     urgency: Math.min(2.5, 1 + state.turnNumber * prof.patience),
     guardThreats: ownSymbol ? foes.filter((f) => !cfgOf(f).isSymbol && !isProp(f) && chebyshev(f, ownSymbol) <= 3) : []
   };
+  // An objective to play for (objectives.js): walking distance to its tiles, per unit type.
+  const wm = winModeOf(state);
+  if (wm) {
+    ctx.goals = wm.goals(state, team);
+    ctx.goalDist = (unit, x, z) => (tiles) => {
+      const id = unit.type + '>' + tiles.map((t) => key(t.x, t.z)).join(' ');
+      let f = ctx.fields.get(id); if (!f) { f = distanceField(state, unit.type, null, tiles); ctx.fields.set(id, f); }
+      const d = f.get(key(x, z));
+      return d !== undefined ? d : 12 + Math.min(...tiles.map((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z))));   // no way there: at least stay near
+    };
+  }
   // Where can each enemy hit next turn? (move + range)
   for (const f of foes) {
     const c = cfgOf(f);
@@ -150,6 +164,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
     s -= pd * 0.3 * prof.counterCare;
     if (pd >= attacker.hp) s -= 15 * prof.counterCare;
   }
+  if (ctx.goals) s += goalHit(state, ctx.goals, target);   // drive them off the objective
   const st = styleOf(prof, attacker);
   if (st.atk && s > 0) s *= st.atk;           // themed opponents favour certain units' attacks
   return s;
@@ -189,7 +204,8 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   }
   // press toward the enemy Symbol (ranged units are happy a tile short)
   const d = ctx.distTo(unit, x, z);
-  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * ctx.urgency;
+  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * (ctx.goals && ctx.goals.length ? 0.25 : ctx.urgency);   // with an objective to play for, the Symbol can wait
+  if (ctx.goals) v += goalPull(state, ctx.goals, unit, x, z, ctx.goalDist(unit, x, z));
   // value of the best attack available from here, if AP remains
   if (apAfter >= CONFIG.attackCost) {
     let best = 0;

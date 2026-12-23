@@ -15,6 +15,7 @@ import {
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds,
 } from './rules.js';
+import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
@@ -100,7 +101,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: '', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -2303,10 +2304,20 @@ function syncMen() {
   if (on) M.at.forEach(([x, z], i) => { const o = createModel(M.type, 'enemy'), p = world(x, z); o.position.set(p.x, -0.5, p.z); o.rotation.y = i ? -0.3 : 0.3; holdMen.add(o); });
 }
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
+const SPOT_COLOR = { none: 0xffc83a, both: 0xffffff, player: 0x3aa0ff, enemy: 0xff4a3a };
+const spotKey = () => (state.win ? state.win.spots.map((sp) => heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
 function syncGoal() {
+  goalGroup.userData.spots = spotKey();
   syncMen();
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
   const g = started && state.story ? state.goal : null;
+  if (state.win) for (const sp of state.win.spots) {   // the objective: its colour says who holds it
+    const col = SPOT_COLOR[heldBy(state, sp) || 'none'];
+    for (const t of sp.tiles) {
+      const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: col, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
+    }
+  }
   if (g && g.kind === 'beat' && g.key !== false) {   // a gold key over whoever carries it
     const u = state.units.find((q) => q.type === g.who && q.team === 'enemy' && q.alive), v = u && views.get(u.id);
     if (v && !v.root.getObjectByName('goalKey')) { const k = new THREE.Sprite(new THREE.SpriteMaterial({ map: keyTex(), transparent: true, depthWrite: false })); k.name = 'goalKey'; k.scale.set(0.62, 0.62, 1); k.position.y = 2.95; v.root.add(k); }
@@ -2332,9 +2343,12 @@ function syncGoal() {
 }
 function paintGoalChip() {
   let el = $('goalChip');
-  const b = started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null;
+  if (state.win && goalGroup.userData.spots !== spotKey()) syncGoal();
+  const wm = started && !state.winner ? winModeOf(state) : null;
+  const b = wm || (started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null);
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
+  if (wm) { el.textContent = wm.chip(state); return; }
   const g = state.goal;
   if (isHold(state)) {
     const kids = holdKids(state), n = kids.filter((u) => inFormation(state, u)).length, at = holdGuard(state), key = at.x + ',' + at.z;
@@ -2351,6 +2365,14 @@ async function playMelt(ev) {
   await tween(420, (k) => { for (const w of ws) w.root.scale.set(1, Math.max(0.02, 1 - k), 1); });
   for (const w of ws) { w.root.visible = false; w.root.scale.setScalar(1); }
   logLine('A Glacier Wall melts away.', ev.team === 'player' ? 'p' : 'e');
+}
+
+// Something happened with the objective (points, a spot changed hands): one line in the log and a short flash on the spot.
+async function playObjective(ev) {
+  paintGoalChip(); logLine(ev.text, ev.team === 'player' ? 'p' : ev.team === 'enemy' ? 'e' : '');
+  if (!ev.tiles || !ev.tiles.length) return;
+  await camWait(ev.tiles, 120); for (const t of ev.tiles) fx.ring(world(t.x, t.z), SPOT_COLOR[ev.team] || SPOT_COLOR.none);
+  (ev.team === 'enemy' ? sfx.error : sfx.select)();
 }
 
 /* ------------------------------ turn flow ------------------------------ */
@@ -2386,6 +2408,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'rage') await playRage(ev, tk);
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
+    else if (ev.type === 'objective') await playObjective(ev);
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
@@ -2565,12 +2588,12 @@ function finishGame() {
         $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage you like.' + (firstClear ? profile.demoLocked('solarion') ? '' : ' ☀ Solarion can now join your Story team.' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
-        $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
+        $('resultText').textContent = state.winReason === 'objective' ? winModeOf(state).wonText : state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
       }
     } else if (w === 'enemy') {
       res.classList.add('lose'); sfx.lose();
       $('resultTitle').textContent = 'DEFEAT';
-      $('resultText').textContent = state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
+      $('resultText').textContent = state.winReason === 'objective' ? winModeOf(state).lostText : state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
@@ -3378,6 +3401,16 @@ function paintChapter(inGame, story) {
     b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small style="display:block;font-size:10.5px;opacity:.8;letter-spacing:.06em">TEST VERSION · ONLY YOU CAN SEE THIS</small>';
   }
 }
+// Other ways to win (objectives.js), Skirmish only. The picker stays away while the classic duel is the only one.
+function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
+function paintWin() {
+  const ids = readyModes(), seg = $('segWin'), on = winPick();
+  $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
+  if (seg.children.length !== ids.length + 1) seg.innerHTML = [['', 'DUEL'], ...ids.map((id) => [id, WIN_MODES[id].short])].map(([v, t]) => '<button data-v="' + v + '">' + t + '</button>').join('');
+  for (const b of seg.children) b.classList.toggle('on', b.dataset.v === (on || ''));
+  $('winNote').textContent = (on ? WIN_MODES[on].note : 'Beat their commander, or every one of their fighters.') + (started && !state.winner ? ' (applies on restart)' : '');
+}
+$('segWin').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.win = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 function paintMenu() {
   refreshIdle();
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
@@ -3389,6 +3422,7 @@ function paintMenu() {
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
   for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
+  paintWin();
   { const n = squadN(), small = ['classic', 'random'].includes(settings.map);
     $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] + ' AP a turn. Edit Team keeps a separate team for this size.') +
       (n >= 6 && small ? ' Tip: big squads have more room on Khemet, Ashford or Azurea.' : '') + (started && !state.winner ? ' (applies on restart)' : ''); }
@@ -3440,7 +3474,7 @@ function newGame() {
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
     sq = squadN();
-    opts = { map: settings.map, squad: sq };
+    opts = { map: settings.map, squad: sq, win: winPick() };
   }
   if (!CARDS_ON) enemyCards = [];
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
@@ -3467,7 +3501,7 @@ function newGame() {
   blog.turn(1, state.turn);
   refreshUI();
   const tk = runToken;
-  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
+  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : state.win ? winModeOf(state).banner : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
@@ -3505,7 +3539,7 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN(), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.')].join('|') };
+  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN() + (winPick() || ''), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.')].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
@@ -3516,7 +3550,7 @@ function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor
 function idleState() {
   const { lad, si, key } = idleSpec(); idleKey = key;
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
-  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN() };
+  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick() };
   const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
