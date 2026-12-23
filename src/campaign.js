@@ -11,12 +11,14 @@ import { ORIGIN_IDS } from './campaignSave.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
-  orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true },
+  orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true, preview: true },
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'Azurea', form: 'seraphina', img: 'assets/avatars/seraphina.webp', line: 'She inherited her father\'s Quota. It wants Lucien.' },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
 };
+// `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
+export const originOpen = (id, tester = false) => !!(ORIGINS[id] && ORIGINS[id].ready && (tester || !ORIGINS[id].preview));
 export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
 
 export const MISSIONS = {

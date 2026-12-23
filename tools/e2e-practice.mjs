@@ -24,7 +24,7 @@ if (part('A')) {
 await go();
 ok(!(await page.locator('#devGroup').count()) && !(await page.locator('#setDev').count()), 'a regular player has no dev switch');
 await tap('#segMode button[data-v=story]');
-ok(!(await page.isVisible('#btnOrigins')), 'a regular player has no prologues');
+ok(await page.isVisible('#btnOrigins'), 'a regular player has the prologue');
 await tap('#segMode button[data-v=skirmish]');
 await ev(() => localStorage.setItem('marker', '1'));
 await go('?dev');

@@ -1,7 +1,7 @@
 // Story campaign screens (v2.65): Origin Select (your character, your ULT, "Have you played before?"), the squad picker
 // before a mission fight, the number lock, and the "prologue complete" card. All markup + CSS from here; data and rules
 // live in campaign.js / storyBattles.js. One overlay (#cgOv); every open() returns a promise with the answer.
-import { originList, MISSIONS, ORIGINS } from './campaign.js';
+import { originList, originOpen, MISSIONS, ORIGINS } from './campaign.js';
 import { HERO_ULTS } from './commanders.js';
 import { CONFIG, squadCost } from './rules.js';
 import { STORY_BATTLES, squadPool, fixSquad, freeSlots } from './storyBattles.js';
@@ -35,7 +35,8 @@ const CSS = `
 `;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
+export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, tester = false }) {
+  const can = (id) => originOpen(id, tester);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ov = document.createElement('div'); ov.id = 'cgOv'; ov.className = 'overlay hidden'; document.body.appendChild(ov);
   let settle = null;
@@ -51,13 +52,13 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
 
   // Resolves with { origin, restart } or null.
   function origins() {
-    let pick = save.current && ORIGINS[save.current].ready ? save.current : 'kael', played = save.played;
+    let pick = can(save.current) ? save.current : 'kael', played = save.played;
     const p = open(X + '<div class="logo-kicker">STORY · PROLOGUES</div><div class="logo">WHERE IT STARTS</div><p class="nt">You give the orders. Pick whose story you walk into.</p><div class="cgO">' +
-      originList().map((o) => '<button data-o="' + o.id + '" class="' + (o.ready ? '' : 'lock') + '"><span class="pic"><img alt="" src="' + o.img + '" class="' + (o.sprite ? 'spr' : '') + '"></span><span><b>' + esc(o.name) + '</b><small>' + esc(o.place) + '</small><i>' + esc(o.line) + '</i>' +
-        '<span class="tag">' + (!o.ready ? 'SOON' : save.done(o.id) ? '✓ DONE' : save.started(o.id) ? 'CONTINUE' : 'PLAY') + '</span></span></button>').join('') + '</div>' +
+      originList().map((o) => '<button data-o="' + o.id + '" class="' + (can(o.id) ? '' : 'lock') + '"><span class="pic"><img alt="" src="' + o.img + '" class="' + (o.sprite ? 'spr' : '') + '"></span><span><b>' + esc(o.name) + '</b><small>' + esc(o.place) + '</small><i>' + esc(o.line) + '</i>' +
+        '<span class="tag">' + (!can(o.id) ? 'COMING SOON' : save.done(o.id) ? '✓ DONE' : save.started(o.id) ? 'CONTINUE' : 'PLAY') + '</span></span></button>').join('') + '</div>' +
       '<h5>YOUR CHARACTER</h5><div id="cgHero"><span class="pic"><img alt="" src="assets/sprites/hero.png"></span><input id="cgName" maxlength="16" placeholder="Your name" autocomplete="off" aria-label="Your name" value="' + esc(save.hero.name) + '"></div>' +
       '<h5>YOUR ULT</h5><div class="cgU">' + save.hero.ults.map((u) => '<button data-u="' + u + '">' + esc(HERO_ULTS[u].ult.name) + '</button>').join('') + '</div><p class="nt" id="cgUd"></p>' +
-      '<h5>HAVE YOU PLAYED BEFORE?</h5><div class="cgP"><button data-p="0">NO<small>Show me the basics as I go</small></button><button data-p="1">YES<small>Just the story</small></button></div>' +
+      '<h5 id="cgQ">HAVE YOU PLAYED BEFORE?</h5><div class="cgP"><button data-p="0">NO<small>Show me the basics as I go</small></button><button data-p="1">YES<small>Just the story</small></button></div>' +
       '<button class="primary go" id="cgGo"></button><button class="go hidden" id="cgRe" style="margin-top:8px">START OVER</button>');
     const paint = () => {
       all('.cgO button').forEach((b) => b.classList.toggle('on', b.dataset.o === pick));
@@ -65,14 +66,14 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName }) {
       all('.cgP button').forEach((b) => b.classList.toggle('on', played !== null && (b.dataset.p === '1') === played));
       const cont = save.started(pick) && !save.done(pick);
       $('#cgGo').textContent = played === null ? 'ANSWER YES OR NO TO START' : (save.done(pick) ? 'PLAY AGAIN: ' : cont ? 'CONTINUE: ' : 'START: ') + ORIGINS[pick].name.toUpperCase();
-      $('#cgGo').disabled = played === null; $('#cgRe').classList.toggle('hidden', !cont);
+      $('#cgRe').classList.toggle('hidden', !cont);
     };
-    all('.cgO button').forEach((b) => b.addEventListener('click', () => { if (!ORIGINS[b.dataset.o].ready) { sfx.error(); return; } sfx.select(); pick = b.dataset.o; paint(); }));
+    all('.cgO button').forEach((b) => b.addEventListener('click', () => { if (!can(b.dataset.o)) { sfx.error(); return; } sfx.select(); pick = b.dataset.o; paint(); }));
     all('.cgU button').forEach((b) => b.addEventListener('click', () => { sfx.select(); save.setHero({ ult: b.dataset.u }); paint(); }));
     all('.cgP button').forEach((b) => b.addEventListener('click', () => { sfx.select(); played = b.dataset.p === '1'; save.setPlayed(played); paint(); }));
     $('#cgName').addEventListener('change', (e) => { e.target.value = save.setHero({ name: e.target.value }).name; });
     const go = (restart) => { save.setHero({ name: $('#cgName').value }); sfx.turn(); close({ origin: pick, restart }); };
-    $('#cgGo').addEventListener('click', () => go(save.done(pick))); $('#cgRe').addEventListener('click', () => go(true));
+    $('#cgGo').addEventListener('click', () => { if (played === null) { sfx.error(); $('#cgQ').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } go(save.done(pick)); });   // unanswered: show them the question $('#cgRe').addEventListener('click', () => go(true));
     paint(); return p;
   }
 

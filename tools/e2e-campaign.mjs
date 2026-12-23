@@ -1,10 +1,11 @@
 // v2.65 Story prologues: Origin Select, Kael's Aethel Harbor and the Cellar, start to finish.
 // Usage: node tools/e2e-campaign.mjs 390 844 portrait   (URL env var for the live site, PART=kael|orphan)
+//        PLAYER=new|old = a regular player without ?dev (kael only): a first visit, or a save from before v2.72
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
-const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'], PART = process.env.PART || '';
-const URL = (process.env.URL || 'http://game.test/index.html') + '?dev';
+const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'], PLAYER = process.env.PLAYER || '', PART = PLAYER ? 'kael' : process.env.PART || '';
+const URL = (process.env.URL || 'http://game.test/index.html') + (process.env.PLAYER ? '' : '?dev');
 fs.mkdirSync(SCRATCH, { recursive: true });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: true });
@@ -21,10 +22,11 @@ const scene = (id) => until((q) => window.__capsule.explore().scene === q, id);
 const useGoal = async () => { await ev(() => { const e = window.__capsule.explore(), g = e.goal.at[0]; const cands = []; for (let a = 0; a < 16; a++) cands.push([g.x + Math.cos(a / 16 * 6.28) * 1.05, g.z + Math.sin(a / 16 * 6.28) * 1.05]); const c = cands.find(([x, z]) => e.free(x, z)) || cands[0]; e.me.x = c[0]; e.me.z = c[1]; }); await wait(500); await click('#xAct'); };
 
 const begin = async (o, played) => {
-  await click('#segMode button[data-v=story]'); await wait(200);
-  ok(await page.isVisible('#btnOrigins'), 'prologue button in story mode (dev)'); await click('#btnOrigins'); await wait(400);
+  if (!PLAYER) { await click('#segMode button[data-v=story]'); await wait(200); }
+  ok(await page.isVisible('#btnOrigins'), 'prologue button: ' + await page.textContent('#btnOrigins')); await shot(o + '-menu'); await click('#btnOrigins'); await wait(400);
   ok(await page.isVisible('#cgOv .cgO'), 'Origin Select opens');
-  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === 4, 'four origins locked');
+  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === (PLAYER ? 5 : 4), 'the other origins are locked');
+  if (PLAYER) { await click('#cgGo'); await wait(900); const q = await page.locator('#cgOv [data-p="0"]').boundingBox(), g = await page.locator('#cgGo').boundingBox(); ok(await page.isVisible('#cgOv .cgO') && q.y > 0 && q.y + q.height <= g.y + 1, 'START before answering scrolls to the question'); await shot(o + '-question'); }
   await ev(({ o, played }) => { document.querySelector(`#cgOv [data-o=${o}]`).click(); document.getElementById('cgName').value = 'Ro'; document.querySelector(`#cgOv [data-p="${played ? 1 : 0}"]`).click(); }, { o, played });
   await shot(o + '-origins'); await click('#cgGo');
   ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'mission starts');
@@ -38,6 +40,17 @@ const win = async () => { await ev(() => window.__capsule.forceEnd('player')); o
 
 await page.goto(URL, { waitUntil: 'load' }); await wait(1500);
 await until(() => !!window.__capsule, null, 40000); await wait(500);
+const OLD = { wins: 7, losses: 3, ladder: { cleared: 2 }, team: ['ironKnight', 'flameDragon', 'seaSerpent', 'forestGolem', 'shadowFiend'], player: { name: 'Vet', avatar: '' }, commander: 'therma', recruits: ['scrapper'] };
+if (PLAYER === 'old') { await ev((o) => localStorage.setItem('capsule.profile.v1', JSON.stringify(o)), OLD); await page.reload({ waitUntil: 'load' }); await until(() => !!window.__capsule, null, 40000); await wait(800); }
+const real = () => ev(() => { const p = window.__capsule.profile; return [p.ladderCleared, p.commander, p.team.join(), p.recruits.includes('scrapper')].join('|'); });
+const before = await real();
+if (PLAYER) {
+  ok(!(await ev(() => window.__capsule.dev || window.__capsule.tester)), 'a regular player, no dev mode');
+  ok(!(await ev(() => window.__capsule.profile.isUnlocked('kaelYoung') || window.__capsule.profile.isCommanderUnlocked('kael'))), 'Kael still locked');
+  const r = await page.locator('#btnOrigins').boundingBox(); ok(r && r.y + r.height < h, 'prologue button on screen without scrolling');
+  await click('#btnTeam'); await wait(400); await ev(() => { const t = [...document.querySelectorAll('#teamRoster .mtile')].find((e) => /Young Kael|Kael/.test(e.textContent)); t.scrollIntoView({ block: 'center' }); t.click(); }); await wait(500);
+  ok(/prologue/.test(await page.textContent('#teamInfo')), 'Edit Team: ' + await page.textContent('#teamInfo')); await shot('team-locked'); await click('#btnTeamBack'); await wait(300);
+}
 console.log('version', await ev(() => window.__capsule.version));
 
 if (PART !== 'orphan') {
@@ -86,6 +99,9 @@ if (PART !== 'orphan') {
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
   ok(await ev(() => window.__capsule.campaign.originId === 'kael' && window.__capsule.campaign.done('kael')), 'origin saved as Kael');
+  if (PLAYER) { ok(!(await page.isVisible('#btnOrigins')), 'finished: the button leaves the front page'); ok(await ev(() => window.__capsule.profile.isUnlocked('kaelYoung') && window.__capsule.profile.isCommanderUnlocked('kael')), 'both Kaels unlocked');
+    await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnOrigins'), 'Story mode keeps it: ' + await page.textContent('#btnOrigins')); await click('#segMode button[data-v=skirmish]'); ok((await real()) === before, 'the rest of the save is untouched: ' + before);
+    await click('#btnTeam'); await wait(400); await ev(() => [...document.querySelectorAll('#teamRoster .mtile')].find((e) => /Kael/.test(e.textContent)).scrollIntoView({ block: 'center' })); await wait(300); await shot('team-open'); await click('#btnTeamBack'); await wait(300); }
   // the torn outfit + Orin's picture
   await ev(() => { window.__capsule.profile.setCommander('kael'); }); await click('#btnCommander'); await wait(500);
   ok(await page.isVisible('[data-kind=outfit]'), 'outfit row under Kael'); await ev(() => document.querySelector('[data-kind=outfit]').scrollIntoView({ block: 'center' })); await click('[data-kind=outfit] button'); await wait(500); await shot('outfit');

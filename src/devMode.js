@@ -1,6 +1,6 @@
 // Who may see the dev tools, and whether the cheats are on (pure, tested in tests/practice.test.mjs).
 //  - tester: this browser has opened the game with ?dev at least once. Testers see the dev switch and the story
-//    prologues that aren't public yet. Regular players never do.
+//    prologues that aren't public yet (campaign.js `preview`). Regular players never do.
 //  - dev: the cheats (everything unlocked, DEV buttons, the separate "dev." saves).
 // The switch's choice is remembered and beats the address, so an old ?dev bookmark doesn't turn the cheats back on.
 // Until the switch has been used, ?dev alone decides, as it always did.

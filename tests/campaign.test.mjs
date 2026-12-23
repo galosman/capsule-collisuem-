@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MISSIONS, createMission, originList } from '../src/campaign.js';
+import { MISSIONS, createMission, originList, originOpen } from '../src/campaign.js';
 import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
 import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
@@ -18,6 +18,8 @@ const none = () => false;
 test('six origins, two of them playable', () => {
   const l = originList(); assert.equal(l.length, 6);
   assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['kael', 'orphan']);
+  assert.deepEqual(l.filter((o) => originOpen(o.id)).map((o) => o.id), ['kael'], 'players get the harbor');
+  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['kael', 'orphan'], 'testers get the Cellar too');
 });
 
 test('every mission step points at something that exists', () => {

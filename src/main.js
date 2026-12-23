@@ -45,7 +45,7 @@ import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
-import { createMission, MISSIONS } from './campaign.js';
+import { createMission, MISSIONS, ORIGINS, originOpen } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { skinOf, isOutfit } from './skins.js';
@@ -61,7 +61,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.71.0';
+const VERSION = '2.72.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -105,8 +105,6 @@ document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { c
 let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if (DEV && store) { const ls = store; store = { getItem: (k) => ls.getItem('dev.' + k), setItem: (k, v) => ls.setItem('dev.' + k, v) }; }
 const profile = createProfile(store, { unlockAll: DEV });
-// v2.68 a capsule that only a prologue unlocks stays out of the lists while the prologues are hidden (dev only for now).
-const LISTED = () => ROSTER.filter((t) => DEV || !CONFIG.monsters[t].roster || (HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage) || profile.isUnlocked(t));
 const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
 for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
@@ -2896,7 +2894,7 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 const thumbs = {};
 // skin: a recolour to show even if it isn't worn (reward previews); left out = whatever that unit wears now.
 function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSkin(cmd || type, team)) {
-  const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '');
+  const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '') + (art.ink && hasSpriteArt(cmd || type) ? '' : '|3d');   // lazy art can arrive later
   if (thumbs[tk]) return thumbs[tk];
   if (art.ink && hasSpriteArt(cmd || type)) { try { thumbs[tk] = inkThumb(type, team, N, cmd, skin); return thumbs[tk]; } catch (e) { /* fall back to the 3D snapshot */ } }
   try {
@@ -2934,15 +2932,17 @@ const squadN = () => (settings.mode === 'skirmish' && squadOk(+settings.squad) ?
 const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
-  const all = LISTED(), n = all.filter((t) => profile.isUnlocked(t)).length, locked = all.length - n, sq = squadN();
+  const all = ROSTER, n = all.filter((t) => profile.isUnlocked(t)).length, locked = all.length - n, sq = squadN();
   $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + ' locked' : '') + ' · tap Edit Team to see stats</span>';
 }
+// A capsule from a prologue that you don't own yet: its art isn't loaded, so its tile shows the one still picture.
+const tilePic = (type) => portraitOf(type) || (art.ink && CONFIG.monsters[type].roster && !profile.isUnlocked(type) ? 'assets/sprites/' + type + '.png' : null);
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.human && 'human · no element', c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
-  t.innerHTML = '<img class="pic' + (portraitOf(type) ? ' art' : '') + '" alt="" src="' + (portraitOf(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
+  t.innerHTML = '<img class="pic' + (tilePic(type) ? ' art' : '') + '" alt="" src="' + (tilePic(type) || monsterThumb(type)) + '"><div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
     '<div class="clsrow">' + classBadge(c) + '</div>' +
     '<div class="cl">' + (c.ability ? '✦ ' + c.ability.name : c.special ? '◆ ' + c.special.name : 'Raw stats') + (monsterUltOf(type) ? ' · ★ ULT' : '') + ' · ' + c.hp + ' HP · ' + c.atk + ' ATK</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
@@ -2973,7 +2973,7 @@ function paintTeam() {
   paintTeamChips();
   const q = $('teamSearch').value.trim().toLowerCase(), chip = TEAM_CHIPS.find((c) => c.id === teamChip) || TEAM_CHIPS[0];
   let shown = 0;
-  for (const type of LISTED()) {
+  for (const type of ROSTER) {
     const on = teamDraft.includes(type), t = monsterTile(type, on);
     const hit = chip.test(CONFIG.monsters[type], on) && (!q || q.split(/\s+/).every((w) => (t.textContent + ' ' + type).toLowerCase().includes(w)));
     if (!hit) t.classList.add('hidden'); else shown++;
@@ -3050,7 +3050,7 @@ $('btnTeamDone').addEventListener('click', () => {
 });
 
 pf = initProfiles({
-  profile, sfx, CONFIG, cfgOf, STAGES, get ROSTER() { return LISTED(); }, thumb: monsterThumb, portraitOf,
+  profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
@@ -3126,7 +3126,6 @@ function storyStats(id) {
 }
 function paintStory() {
   if (!ex) return;
-  $('btnOrigins').classList.toggle('hidden', !TESTER);   // v2.64 testers only until Justin says to show players (v2.69: with the cheats off too)
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
   const bar = $('storyBar'); bar.innerHTML = '';
   let doneN = 0;
@@ -3146,6 +3145,15 @@ function paintStory() {
     (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold' +
     '<br><b>Your team:</b> story fights use your 5-slot team. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM).</div>';
 }
+// v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
+// until you have finished the ones you can play, then it stays in Story mode for replays.
+const START_ORIGIN = 'kael';
+function paintOrigins(inGame, story) {
+  const b = $('btnOrigins'), open = Object.keys(ORIGINS).filter((id) => originOpen(id, TESTER)), left = open.filter((id) => !campaign.done(id));
+  const next = left.includes(campaign.current) ? campaign.current : left.includes(START_ORIGIN) ? START_ORIGIN : left[0];
+  b.classList.toggle('hidden', inGame || (!story && campaign.done(START_ORIGIN)));
+  b.innerHTML = next ? (campaign.started(next) ? 'CONTINUE' : campaign.originId ? 'PLAY' : 'START WITH') + ' THE PROLOGUE<small>' + (ORIGINS[next].name + ' · ' + ORIGINS[next].place).toUpperCase() + (campaign.originId ? '' : ' · STORY + TUTORIAL') + '</small>' : 'CHARACTER PROLOGUES<small>PLAY AGAIN · MORE COMING SOON</small>';
+}
 function paintMenu() {
   refreshIdle();
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
@@ -3163,6 +3171,7 @@ function paintMenu() {
   $('diffNote').textContent = NOTES[settings.difficulty];
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
+  paintOrigins(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
@@ -3828,7 +3837,7 @@ function inkSmear(v, team) {
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
-cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name });
+cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name, tester: TESTER });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
   renderer, store, profile, sfx, dev: DEV,
@@ -3901,7 +3910,7 @@ if (DEV) { const v = $('ver'); if (v) { v.textContent += ' · DEV MODE'; v.style
 if (TESTER) {   // v2.69 the same switch as in ⚙, at the end of the menu's settings
   const g = document.createElement('div'); g.className = 'group'; g.id = 'devGroup';
   g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button></div>' +
-    '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the character prologues either way. Only you see this. Switching reloads the game.</p>';
+    '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the unfinished prologues either way. Only you see this. Switching reloads the game.</p>';
   $('ver').before(g);
   for (const b of g.querySelectorAll('button')) { b.classList.toggle('on', (b.dataset.v === 'on') === DEV); b.addEventListener('click', () => { if ((b.dataset.v === 'on') !== DEV) switchDev(); }); }
 }
