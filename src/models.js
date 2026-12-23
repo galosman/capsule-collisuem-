@@ -13,6 +13,7 @@ import { fullCanvas } from './rivalSprites.js';
 import { HUMANS_CONFIG, DEVOTEES, ORPHANS, buildHumanMesh } from './humansData.js';
 import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 import { townsperson } from './townsperson.js';
+import { kindOf, turnOf } from './inkTiles.js';
 import { art } from './artStyle.js';
 import { skinOf, skinUniforms, recolor } from './skins.js';
 import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
@@ -317,6 +318,7 @@ export function buildBoard(board, theme = 'coliseum') {
       } else m = tileMat(groundType, (x + z) % 2);
       const mesh = new THREE.Mesh(tileGeo, m);
       mesh.position.set((x - HALF) * TS, h + 0.03 - depth / 2, (z - HALF) * TS);
+      if (art.ink) mesh.rotation.y = turnOf(kindOf(theme, groundType), x, z);
       mesh.receiveShadow = true; mesh.userData = { x, z, type };   // flat tiles don't cast: saves a shadow draw per tile
       group.add(mesh); tileMeshes.push(mesh);
       const cx = (x - HALF) * TS, cz = (z - HALF) * TS, y = h + 0.035, e = (TS - 0.045) / 2;

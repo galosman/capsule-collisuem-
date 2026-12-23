@@ -25,6 +25,7 @@ import { art } from './artStyle.js';
 import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, loadLazyArt, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
 import { arenaScenery, ARENA_INK } from './inkScenery.js';
+import { inkTilesReady } from './inkTiles.js';
 import { arenaLife } from './inkLife.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
@@ -74,7 +75,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.96.0';
+const VERSION = '2.97.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -346,7 +347,7 @@ function inkTileTexture(c) {
   const g = c.getContext('2d'); let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const jit = (pts, j) => pts.map(([x, y]) => [x + (rnd() - 0.5) * j, y + (rnd() - 0.5) * j]);
   const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-  g.fillStyle = 'rgba(255,255,255,.36)'; poly(jit([[12, 12], [64, 9], [116, 12], [119, 64], [116, 116], [64, 119], [12, 116], [9, 64]], 6)); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.5)'; poly(jit([[12, 12], [64, 9], [116, 12], [119, 64], [116, 116], [64, 119], [12, 116], [9, 64]], 6)); g.fill();
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (let pass = 0; pass < 3; pass++) {   // three loose brush passes = uneven ink density along the frame
     g.strokeStyle = 'rgba(255,255,255,' + [1, 0.65, 0.5][pass] + ')'; g.lineWidth = [8, 4.5, 2.5][pass];
@@ -371,7 +372,8 @@ function setOverlays(map) {
   for (const [k, m] of overlays) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
-    if (mode) { m.material.color.setHex((art.ink ? OV_INK : OV_COLOR)[mode]); m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+    if (mode) { m.material.color.setHex(art.ink && mode === 'move' && arenaKey.startsWith('azurea') ? 0x9fe8ff : (art.ink ? OV_INK : OV_COLOR)[mode]);   // blue on blue roofs doesn't read, so pale there
+    m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
   }
   if (art.ink) inkArrows(map);
 }
@@ -3979,7 +3981,7 @@ function frame() {
   const pulse = 0.5 + 0.5 * Math.sin(T * 5);
   for (const m of overlays.values()) if (m.visible) {
     const md = m.userData.mode;
-    m.material.opacity = md === 'charge' ? 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(T * 8)) : md === 'abilityPick' || md === 'movePick' ? 0.8 + pulse * 0.2 : md === 'danger' ? 0.48 + pulse * 0.06 : 0.42 + pulse * 0.28;
+    m.material.opacity = md === 'charge' ? 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(T * 8)) : md === 'abilityPick' || md === 'movePick' ? 0.8 + pulse * 0.2 : md === 'danger' ? 0.48 + pulse * 0.06 : art.ink ? 0.72 + pulse * 0.26 : 0.42 + pulse * 0.28;   // v2.97: stronger on the brush-painted tiles
   }
   pathMat.opacity = 0.75 + 0.25 * pulse;
   const follow = (ring, id, y) => {
@@ -4162,7 +4164,7 @@ window.__capsule = {
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, moveTiles: () => [...overlays.values()].filter((m) => m.visible && m.userData.mode === 'move').length, tileInk: () => { let turned = 0; scene.traverse((o) => { if (o.userData.type && o.userData.x !== undefined && o.rotation.y) turned++; }); return { ready: inkTilesReady(), turned }; }, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },

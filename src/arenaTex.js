@@ -6,6 +6,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { art } from './artStyle.js';
 import { inkTileEdges } from './inkWorld.js';
+import { whenInkTiles, paintInkTile, paintInkGlow } from './inkTiles.js';
 import { storyPaint } from './storyArenas.js';
 
 const S = 256;
@@ -165,7 +166,9 @@ export function tileTexture(theme, type, base, variant = 0) {
   (PAINT[theme + '.' + type] || generic)(g, rnd, base, seed);
   grout(g, type === 'Lava' ? 6 : 7, type === 'Ice' ? 0.4 : 0.6);
   if (art.ink) inkTileEdges(c, seed);   // v2.46 hand-brushed ink tile edges (colours kept)
-  const t = toTex(c); cache.set(k, t); return t;
+  const t = toTex(c); cache.set(k, t);
+  if (art.ink) whenInkTiles(() => { paintInkTile(c, theme, type, base, variant ? 1 : 0); t.needsUpdate = true; });   // v2.97 brush-painted tiles
+  return t;
 }
 // Emissive mask for lava tiles: only the veins glow.
 export function lavaEmissiveTexture(theme, variant = 0) {
@@ -174,7 +177,9 @@ export function lavaEmissiveTexture(theme, variant = 0) {
   const [c, g] = canvas(), seed = 11 + variant * 977 + 4 * 31;
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
   veins(g, seed, '#ffffff', '#ffffff', 4);
-  const t = toTex(c); cache.set(k, t); return t;
+  const t = toTex(c); cache.set(k, t);
+  if (art.ink) whenInkTiles(() => { paintInkGlow(c, variant ? 1 : 0); t.needsUpdate = true; });
+  return t;
 }
 
 /* ------------------------------ obstacles ------------------------------ */
