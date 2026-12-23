@@ -6,6 +6,7 @@ import { boardTexture, neonTexture, clockTexture, tickClock, signMesh } from './
 
 import { STORY_LOOKS, isStoryTheme, storyObstacle, storySurroundings } from './storyArenas.js';
 import { art } from './artStyle.js';
+import { inkFinish } from './inkObjects.js';
 export const LOOKS = {
   coliseum: {
     bg: 'radial-gradient(120% 90% at 50% 18%,#16294a 0%,#0a1224 55%,#050810 100%)',
@@ -41,7 +42,7 @@ export const lookOf = (theme) => LOOKS[theme] || LOOKS.coliseum;
 const M = (color, roughness = 0.7, metalness = 0.05, emissive = 0x000000, ei = 0.5) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: ei });
 // Same, with a procedural detail map (arenaTex.js) that multiplies the colour.
-const MT = (tex, color, roughness = 0.8, metalness = 0.05, emissive = 0x000000, ei = 0.5) => { const m = M(color, roughness, metalness, emissive, ei); m.map = obstacleTexture(tex); return m; };
+const MT = (tex, color, roughness = 0.8, metalness = 0.05, emissive = 0x000000, ei = 0.5) => { const m = M(color, roughness, metalness, emissive, ei); m.map = obstacleTexture(tex); m.userData.skin = tex; return m; };
 const cache = new Map();
 // Cached across boards; marked so the board teardown never disposes them.
 const shared = (k, make) => { if (!cache.has(k)) { const v = make(); if (v && v.userData) v.userData.shared = true; cache.set(k, v); } return cache.get(k); };
@@ -82,7 +83,7 @@ export function buildObstacle(kind, theme, x, z) {
       g.add(base, col, band, cap, eye);
       const ph = x + z; anim = (t) => { eye.material.opacity = 0.45 + 0.35 * Math.sin(t * 2.2 + ph); };
     } else {
-      const stone = shared('kh.relic', () => MT('sandstone', 0xa87442, 0.8)), gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
+      const stone = shared('kh.relic', () => MT(art.ink ? 'relic' : 'sandstone', art.ink ? 0xc98f52 : 0xa87442, 0.8)), gold = shared('kh.gold', () => M(0xffcf6a, 0.3, 0.7, 0x6a3a06, 0.5));
       const b = new THREE.Mesh(shared('g.kh.relic', () => new THREE.BoxGeometry(0.82, 0.55, 0.82)), stone); b.position.y = 0.28; b.rotation.y = alt ? 0.2 : -0.15;
       const trim = new THREE.Mesh(shared('g.kh.trim', () => new THREE.BoxGeometry(0.86, 0.08, 0.86)), gold); trim.position.y = 0.5; trim.rotation.y = b.rotation.y;
       const glyph = glowSprite(0xffb347, 0.4, 0.4, 0.6); glyph.position.set(0, 0.3, 0.45);
@@ -109,7 +110,7 @@ export function buildObstacle(kind, theme, x, z) {
       const snow = new THREE.Mesh(shared('g.as.snowcap', () => new THREE.BoxGeometry(0.7, 0.06, 0.7)), shared('as.snow', () => M(0xeef6ff, 0.9))); snow.position.y = 0.65; snow.rotation.y = 0.25;
       g.add(b, s1, snow);
     } else {
-      const brick = shared('as.brick', () => MT('brick', 0x7a5248, 0.9));
+      const brick = shared('as.brick', () => (art.ink ? M(0xa87a6a, 0.9) : MT('brick', 0x7a5248, 0.9)));
       for (let i = 0; i < 5; i++) {
         const r = new THREE.Mesh(shared('g.as.rub', () => new THREE.DodecahedronGeometry(0.24, 0)), brick);
         r.position.set(Math.cos(i * 1.3) * 0.22, 0.16 + (i === 4 ? 0.22 : 0), Math.sin(i * 1.3) * 0.22); r.rotation.set(i, i * 2, 0); g.add(r);
@@ -141,7 +142,7 @@ export function buildObstacle(kind, theme, x, z) {
       const metal = shared('az.ac', () => MT('metal', 0x99a2b6, 0.38, 0.75)), dark = shared('az.acd', () => M(0x1e222c, 0.6, 0.4));
       const b = new THREE.Mesh(shared('g.az.acb', () => new THREE.BoxGeometry(0.85, 0.5, 0.7)), metal); b.position.y = 0.25;
       const fan = new THREE.Mesh(shared('g.az.fan', () => new THREE.CylinderGeometry(0.24, 0.24, 0.04, 12)), dark); fan.position.y = 0.52;
-      const blade = new THREE.Mesh(shared('g.az.blade', () => new THREE.BoxGeometry(0.42, 0.02, 0.06)), metal); blade.position.y = 0.55;
+      const blade = new THREE.Mesh(shared('g.az.blade', () => new THREE.BoxGeometry(0.42, 0.02, 0.06)), metal); blade.position.y = 0.55; blade.userData.spins = true;
       g.add(b, fan, blade);
       anim = (t) => { blade.rotation.y = t * 6; };
     }
@@ -151,6 +152,7 @@ export function buildObstacle(kind, theme, x, z) {
     m.position.y = kind === 'Pillar' ? 1 : 0.25; g.add(m);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (art.ink) inkFinish(g);   // v2.98 brush outline + painted skins
   return { obj: g, anim };
 }
 
@@ -376,7 +378,7 @@ function khemetCity(group, anim, half, size, ts) {
   }));
   water.rotation.x = -Math.PI / 2; water.scale.set(1.9, pl, 1); water.position.set(px, -0.28, 0); group.add(water);
   anim.push((t) => { water.material.map.offset.set(Math.sin(t * 0.3) * 0.05, t * 0.03); });
-  for (const sz of [-1, 1]) { part(group, box, sand, px, -0.2, sz * (pl / 2 + 0.05), 2.3, 0.2, 0.35); const p = new THREE.Group(); group.add(p);
+  for (const sz of [-1, 1]) { part(group, box, sand, px, -0.2, sz * (pl / 2 + 0.05), 2.3, 0.2, 0.35); const p = plain(new THREE.Group()); group.add(p);   // ink: the painted palms stand in for them
     for (let i = 0; i < 5; i++) part(p, shared('g.kc.trunk', () => new THREE.CylinderGeometry(0.1, 0.12, 0.6, 6)), shared('kh.palm', () => M(0x7a5a34, 0.9)), px + 1.4 + i * 0.05, 0 + i * 0.55, sz * (pl / 2 + 0.6), 1, 1, 1, 0, 0, -0.08);
     for (let i = 0; i < 6; i++) { const a2 = i / 6 * 6.28; part(p, box, shared('kh.leaf', () => M(0x4a7a2a, 0.8)), px + 1.6 + Math.sin(a2) * 0.6, 2.75, sz * (pl / 2 + 0.6) + Math.cos(a2) * 0.6, 0.25, 0.05, 1.3, 0.35, a2, 0); } }
 }

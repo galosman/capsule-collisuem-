@@ -75,7 +75,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.97.0';
+const VERSION = '2.98.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4164,6 +4164,7 @@ window.__capsule = {
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
+  boardInk: () => { const r = { blocked: state.board.flat().filter((t) => t === 'Pillar' || t === 'Crate').length, woods: state.board.flat().filter((t) => t === 'Forest').length, lines: 0, feet: 0, trees: 0, shown: false }; board.group.traverse((o) => { if (o.userData.brushLine) r.lines++; r.feet += o.userData.feet || 0; if (o.userData.trees) { r.trees += o.userData.trees; r.shown = o.visible; } }); return r; },
   seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, moveTiles: () => [...overlays.values()].filter((m) => m.visible && m.userData.mode === 'move').length, tileInk: () => { let turned = 0; scene.traverse((o) => { if (o.userData.type && o.userData.x !== undefined && o.rotation.y) turned++; }); return { ready: inkTilesReady(), turned }; }, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },

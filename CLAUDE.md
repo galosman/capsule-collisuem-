@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.97.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.98.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -231,6 +231,12 @@ Current version: **2.97.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - `after()` runs right after the render: it copies the screen around the piece and bends it (only during a power-up), and darkens the rest (`#qaDark`). About 6 extra draw calls, none while nobody is powered up. Hooks `__capsule.aura()`, `powerUp(id)`, `powerRelease(id)`, `useUlt(target)`. Tests `tests/aura.test.mjs`, `tools/e2e-aura.mjs W H tag` (URL env without a query for live).
 - Sumi-e board tiles (v2.97, Justin: "sumi-e tiles would be nice"; ink style only): `src/inkTiles.js`. `assets/ink/tiles.webp` = 10 kinds (KINDS), 2 paintings each, as 3 grey layers (ink, darker wash, light) that `paintInkTile` mixes with the tile colour of the map (LOOKS tiles). `GROUND` = which ground a map gets (not listed = paving stones). The old canvas tile shows until the sheet has loaded, then the same texture is repainted. Tiles are turned by quarters (`turnOf`), no extra draw calls.
   - Painted by code: `tools/ink-art/tiles.js` → `node tools/ink-art/paint-tiles.mjs`. Keep the middle of a tile calm, pieces stand there. Hook `__capsule.tileInk()`. Tests `tests/inkTiles.test.mjs`, `tools/e2e-scenery.mjs`.
+- Sumi-e board objects (v2.98, the pillars, crates, lamps, chimneys, tanks and trees standing ON the boards; ink style only): `src/inkObjects.js`.
+  - Skins: `assets/ink/surfaces.webp` (SURFACES, painted by `node tools/ink-art/paint-surfaces.mjs`) replace the `obstacleTexture` maps and multiply the material's own colour. New obstacles keep using `MT('wood' | 'brick' | ...)`: a wooden BOX gets the boarded crate face by itself, a bare `M()` material a plain wash.
+  - `inkFinish(group)` runs on every `buildObstacle`: one merged brush outline per object (instead of thin lines per part, so FEWER draw calls), cylinders lose the painted side edge. `userData.spins` = a moving part, no outline.
+  - What blocks the way is outlined AND stands on a brushed dark square (`blockerFeet`); it stays visible when the object fades. Forest trees have neither: you can walk in.
+  - `inkTrees`: 4 painted cards per Forest tile around the edge, one draw call for the board (`TREES` = which pieces per theme). They fade one by one through `userData.occCards` in seeThrough.js (body or legs of a piece covered); alpha-to-coverage, no sorting.
+  - Hook `__capsule.boardInk()`. Tests `tests/inkObjects.test.mjs`, `tools/e2e-scenery.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -33,6 +33,7 @@ for (const art of ['ink', 'classic']) {
     await ev((m) => window.__capsule.practice().act('map', m), m); await wait(900);
     const s = await ev(() => window.__capsule.scenery()); ok(art === 'ink' ? s.on >= 2 : s.on === 0, `${art} ${m}: ${s.on} scenery layers, ${s.back} painting; ${JSON.stringify(await ev(() => window.__capsule.renderInfo().calls))} draw calls`);
     const T = await ev(() => { const g = window.__capsule.tileInk(); return g; }); ok(art === 'ink' ? T.ready && T.turned > 0 : !T.ready, `${art} ${m}: brush tiles ${JSON.stringify(T)}`);
+    const O = await ev(() => window.__capsule.boardInk()); ok(art === 'ink' ? O.lines === O.blocked && O.feet === O.blocked && O.trees === O.woods * 4 && (!O.woods || O.shown) : !O.lines && !O.feet && !O.trees, `${art} ${m}: painted objects ${JSON.stringify(O)}`);
     const L = await ev(() => window.__capsule.life().map((l) => l.kind)); ok(art === 'ink' ? L.filter((k) => k === 'crow').length >= 4 : !L.length, `${art} ${m}: ${L.length} living things`);
     if (art === 'ink' && m === 'khemet') { await ev(() => window.__capsule.scareCrows()); ok(await until(() => window.__capsule.life().some((l) => l.flee > 0)), 'crows take off'); await wait(500); await shot('crows'); ok(await until(() => window.__capsule.life().every((l) => l.kind !== 'crow' || (!l.flee || l.flee <= 0) && !l.hide), null, 120000), 'and come back'); }
   }

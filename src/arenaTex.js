@@ -7,6 +7,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { art } from './artStyle.js';
 import { inkTileEdges } from './inkWorld.js';
 import { whenInkTiles, paintInkTile, paintInkGlow } from './inkTiles.js';
+import { paintSurface } from './inkObjects.js';
 import { storyPaint } from './storyArenas.js';
 
 const S = 256;
@@ -229,8 +230,10 @@ const OBS = {
 export function obstacleTexture(kind) {
   const k = 'o|' + kind;
   if (cache.has(k)) return cache.get(k);
-  const [c, g] = canvas(); OBS[kind](g, seeded(kind.length * 101 + 7));
-  const t = toTex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set(k, t); return t;
+  const [c, g] = canvas(); (OBS[kind] || OBS.sandstone)(g, seeded(kind.length * 101 + 7));
+  const t = toTex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set(k, t);
+  if (art.ink) paintSurface(c, kind, () => { t.needsUpdate = true; });   // v2.98 brush-painted skins
+  return t;
 }
 
 /* ------------------------------ soft sprites ------------------------------ */

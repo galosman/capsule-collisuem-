@@ -42,5 +42,5 @@ test('a city block in the way moves into a see-through copy; clear() forgets the
   assert.ok(ghost && ghost.count === 1 && ghost.material.transparent);
   const m = new THREE.Matrix4(); inst.getMatrixAt(0, m); assert.equal(m.elements[0], 0, 'original instance shrunk away');
   st.clear(root);
-  assert.deepEqual(st.stats(), { items: 0, faded: 0, inst: 0 });
+  assert.deepEqual(st.stats(), { items: 0, cards: 0, cardsFaded: 0, faded: 0, inst: 0 });
 });

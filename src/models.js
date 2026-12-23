@@ -15,6 +15,7 @@ import { WALL_CONFIG, buildWallMesh } from './wallMonsterData.js';
 import { townsperson } from './townsperson.js';
 import { kindOf, turnOf } from './inkTiles.js';
 import { art } from './artStyle.js';
+import { blockerFeet, inkTrees } from './inkObjects.js';
 import { skinOf, skinUniforms, recolor } from './skins.js';
 import { buildBillboard, buildTeamBase, hasSpriteArt } from './inkSprites.js';
 
@@ -286,7 +287,7 @@ export function buildBoard(board, theme = 'coliseum') {
     }
   }
   const rnd = seeded(7 + n);
-  const stones = [];
+  const stones = [], feet = [], woods = [];
   const tileGeo = new THREE.BoxGeometry(TS - 0.045, depth, TS - 0.045);
   const mats = new Map();
   const baseOf = (type) => (look.tiles[type] !== undefined ? look.tiles[type] : CONFIG.terrain[type].color);
@@ -330,8 +331,9 @@ export function buildBoard(board, theme = 'coliseum') {
       const p = world(x, z);
       if (type === 'Pillar' || type === 'Crate') {
         const o = buildObstacle(type, theme, x, z);
-        o.obj.position.set(p.x, h + 0.03, p.z); o.obj.userData.occ = true; group.add(o.obj);
+        o.obj.position.set(p.x, h + 0.03, p.z); o.obj.userData.occ = true; group.add(o.obj); feet.push({ x: p.x, y: h + 0.036, z: p.z });
         if (o.anim) anim.push(o.anim);
+      } else if (type === 'Forest' && art.ink) { woods.push({ x: p.x, y: h + 0.03, z: p.z, tx: x, tz: z });   // v2.98 painted trees, one draw call
       } else if (type === 'Forest') {
         for (let i = 0; i < 3; i++) {
           const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.32, 5), mat(0x64452c));
@@ -374,6 +376,8 @@ export function buildBoard(board, theme = 'coliseum') {
     stones.forEach((s, i) => { d.position.set(s.x, s.y, s.z); d.rotation.set(s.r, s.r * 2, 0); d.scale.set(s.s, s.s * 0.6, s.s); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); });
     inst.receiveShadow = true; group.add(inst);
   }
+  if (art.ink && feet.length) group.add(blockerFeet(feet, TS * 1.02));
+  if (woods.length) group.add(inkTrees(theme, woods, TS));
   return { group, tileMeshes, anim };
 }
 

@@ -4,6 +4,7 @@
 //
 // Tag what may fade:
 //   obj.userData.occ = true       a Group/Mesh (board pillars + crates, obelisks, smokestacks, coliseum columns)
+//   mesh.userData.occCards = { boxes, set(i, alpha) }  painted cards in one mesh (board trees): each fades by itself
 //   inst.userData.occInst = true  an InstancedMesh of boxes (city blocks): blocking instances move into a ghost copy
 // Usage: const st = createSeeThrough(); st.track(root) after every build (st.clear() first when it is swapped out),
 //        st.update(camera, points, dt) each frame with the world points that must stay visible.
@@ -38,7 +39,7 @@ export function matsOff(it) {
 }
 
 export function createSeeThrough() {
-  let items = [], insts = [], frameN = 0;
+  let items = [], insts = [], cards = [], frameN = 0;
 
   function track(root) {
     root.updateMatrixWorld(true);
@@ -46,6 +47,8 @@ export function createSeeThrough() {
       if (o.userData.occ) {
         const box = new THREE.Box3().setFromObject(o);
         if (!box.isEmpty()) items.push({ o, box, a: 1, want: 1, mats: null });
+      } else if (o.userData.occCards) {
+        const { boxes, set } = o.userData.occCards; cards.push({ o, set, list: boxes.map((box) => ({ box, a: 1, want: 1 })) });
       } else if (o.isInstancedMesh && o.userData.occInst) {
         const boxes = [], g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
         for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, _m); _m.premultiply(o.matrixWorld); boxes.push(g.boundingBox.clone().applyMatrix4(_m)); }
@@ -57,12 +60,12 @@ export function createSeeThrough() {
   const ghostOn = (it) => matsOn(it), ghostOff = (it) => matsOff(it);
 
   // does box sit between the camera and any point (or wrap the camera)?
-  function blocks(box, cam, pts) {
+  function blocks(box, cam, pts, gap = 0.35) {
     if (box.containsPoint(cam)) return true;
     for (const p of pts) {
       const d = cam.distanceTo(p); if (d < 0.01) continue;
       _ray.origin.copy(cam); _ray.direction.subVectors(p, cam).multiplyScalar(1 / d);
-      if (_ray.intersectBox(box, _hit) && cam.distanceTo(_hit) < d - 0.35) return true;
+      if (_ray.intersectBox(box, _hit) && cam.distanceTo(_hit) < d - gap) return true;
     }
     return false;
   }
@@ -72,12 +75,20 @@ export function createSeeThrough() {
     // the box tests run every other frame; the fade itself is smooth every frame
     if ((frameN++ & 1) === 0) {
       for (const it of items) it.want = it.o.visible !== false && blocks(it.box, cam, pts) ? GHOST : 1;
+      if (cards.length) {   // trees are low: they count as in the way when they cover the body OR the legs of a piece
+        const all = pts.concat(pts.map((p) => p.clone().setY(p.y - 0.5)));
+        for (const s of cards) for (const it of s.list) it.want = blocks(it.box, cam, all, 0.15) ? GHOST : 1;
+      }
       for (const s of insts) {
         const now = new Set();
         s.boxes.forEach((b, i) => { if (blocks(b, cam, pts)) now.add(i); });
         if (now.size !== s.hidden.size || [...now].some((i) => !s.hidden.has(i))) setInst(s, now);
       }
     }
+    for (const s of cards) s.list.forEach((it, i) => {
+      if (it.a === it.want) return;
+      it.a += Math.sign(it.want - it.a) * Math.min(Math.abs(it.want - it.a), dt * FADE * (1 - GHOST) || 1); s.set(i, it.a);
+    });
     for (const it of items) {
       if (Math.abs(it.a - it.want) < 0.001) continue;
       it.a += Math.sign(it.want - it.a) * Math.min(Math.abs(it.want - it.a), dt * FADE * (1 - GHOST) || 1);
@@ -107,9 +118,10 @@ export function createSeeThrough() {
   // forget everything under root (its meshes are being disposed); restore shared materials first
   function clear(root) {
     items = items.filter((it) => { let inside = false; for (let p = it.o; p; p = p.parent) if (p === root) { inside = true; break; } if (inside && it.mats) ghostOff(it); return !inside; });
+    cards = cards.filter((s) => { for (let p = s.o; p; p = p.parent) if (p === root) return false; return true; });
     insts = insts.filter((s) => { let inside = false; for (let p = s.o; p; p = p.parent) if (p === root) { inside = true; break; } if (inside && s.ghost) { s.ghost.material.dispose(); s.ghost.removeFromParent(); } return !inside; });
   }
 
-  const stats = () => ({ items: items.length, faded: items.filter((i) => i.a < 1).length, inst: insts.reduce((n, s) => n + s.hidden.size, 0) });
+  const stats = () => ({ items: items.length, cards: cards.reduce((n, s) => n + s.list.length, 0), cardsFaded: cards.reduce((n, s) => n + s.list.filter((c) => c.a < 1).length, 0), faded: items.filter((i) => i.a < 1).length, inst: insts.reduce((n, s) => n + s.hidden.size, 0) });
   return { track, update, clear, stats };
 }
