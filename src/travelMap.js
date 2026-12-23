@@ -17,8 +17,9 @@ export const SPOTS = {
   therma: { x: 0.586, y: 0.43, side: 't' },
   south: { x: 0.385, y: 0.715, side: 'l' },
   // dev only: the prologues (`origin` = campaign.js id). Everybody else reads these two as plain landmarks.
-  aethel: { x: 0.724, y: 0.575, side: 't', origin: 'kael' },
-  docks: { x: 0.536, y: 0.64, side: 'r', origin: 'orphan' }
+  aethel: { x: 0.724, y: 0.575, side: 'b', origin: 'kael' },
+  docks: { x: 0.536, y: 0.64, side: 'b', origin: 'orphan' },
+  aethelRuins: { x: 0.785, y: 0.5, side: 'l', origin: 'aethelReturn' }   // v2.85 a later chapter, same harbor
 };
 export const LANDMARKS = {
   mainCity: { x: 0.505, y: 0.555 }, docks: { x: 0.56, y: 0.665 }, slums: { x: 0.285, y: 0.6 }, aethel: { x: 0.735, y: 0.56 }
@@ -36,7 +37,7 @@ export function clampView(v, vw, vh) {   // never past the picture's edge; centr
 export function startView(vw, vh, ids) {
   const f = fitW(vw, vh); if (f >= 1000) return clampView({ w: f, x: 0.5, y: 0.5 }, vw, vh);
   const X = ids.map((id) => SPOTS[id].x), Y = ids.map((id) => SPOTS[id].y), x0 = Math.min(...X), x1 = Math.max(...X);
-  return clampView({ w: Math.max(f, 640, Math.min(vh * MAP_RATIO, (vw - 110) / (x1 - x0))), x: (x0 + x1) / 2, y: (Math.min(...Y) + Math.max(...Y)) / 2 }, vw, vh);
+  return clampView({ w: Math.max(f, Math.min(640, (vw - 16) / (x1 - x0)), Math.min(vh * MAP_RATIO, (vw - 110) / (x1 - x0))), x: (x0 + x1) / 2, y: (Math.min(...Y) + Math.max(...Y)) / 2 }, vw, vh);
 }
 export function zoomAt(v, k, px, py, vw, vh) {   // the map point under (px, py) stays under the finger
   const w = Math.max(fitW(vw, vh), Math.min(maxW(vw, vh), v.w * k)), dx = px - vw / 2, dy = py - vh / 2;

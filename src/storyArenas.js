@@ -17,6 +17,11 @@ export const STORY_LOOKS = {
     hemi: [0xd8b0ac, 0x2a1416, 1.4], key: [0xffd8c8, 2.3], fill: [0xff2a3a, 16], fillY: 0.9, rim: [0xff4a4a, 1.1], fog: [0x5a141a, 20, 56], fogExp: [0x5a141a, 0.012],
     tiles: { ...AETHEL_TILES, Plains: 0x85756c, Water: 0x4a2a34 }, lavaEmissive: 0xff2030, laneGlow: 0xff2a3a, frame: true, frameColor: 0x3a2826, baseColor: 0x241616, edge: 0x1a0808, stone: 0x6a5850, floor: 0x3a1c26
   },
+  aethelRuins: {   // v2.85 years later: burnt out, cold and grey, what is left of the quay
+    bg: 'linear-gradient(180deg,#2a343c 0%,#6f7c82 46%,#4a555a 100%)', keepBg: true,
+    hemi: [0xcad8e0, 0x38342f, 1.6], key: [0xf2ead8, 2.4], fill: [0x6fb4c8, 12], fillY: 1.4, rim: [0xa8d0e0, 0.9], fog: [0x66737a, 20, 56], fogExp: [0x5c686e, 0.013],
+    tiles: { ...AETHEL_TILES, Plains: 0x7d776c, Water: 0x355a64 }, frame: false, baseColor: 0x2b2a28, edge: 0x14120f, stone: 0x6c665c, floor: 0x2f4a54
+  },
   south: {   // the South: soot, brown rain light, gas lamps (Justin's industrial town pictures)
     bg: 'radial-gradient(60% 34% at 24% 6%,#0c0b0bcc,#0000 74%),radial-gradient(52% 30% at 80% 12%,#0c0b0baa,#0000 72%),linear-gradient(180deg,#2a2826 0%,#5e564c 46%,#3a3632 100%)', keepBg: true,
     hemi: [0xb4babc, 0x2e251e, 1.5], key: [0xe6dcc8, 2.2], fill: [0xffa448, 38], fillY: 2.4, rim: [0x9aa8b4, 0.6], fog: [0x4a443e, 20, 56], fogExp: [0x3a352f, 0.0065],
@@ -51,7 +56,8 @@ export const storyPaint = (T) => {
   };
   return {
     'market.Plains': marketTile(T),
-    'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
+    'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
+    'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
     'aethel.Lava': crimson, 'aethelRed.Lava': crimson, 'cellar.Lava': crimson
   };
@@ -73,10 +79,11 @@ export function storyObstacle(kit, kind, theme, x, z) {
       mesh(shared('g.st.stack', () => new THREE.BoxGeometry(0.8, 2.1, 0.8)), br, 0, 1.05, 0); mesh(shared('g.st.scap', () => new THREE.BoxGeometry(0.94, 0.16, 0.94)), shared('st.lead', () => M(0x4a4c50, 0.7)), 0, 2.14, 0);
       for (const px of [-0.2, 0.2]) mesh(shared('g.st.pot', () => new THREE.CylinderGeometry(0.1, 0.13, 0.36, 8)), shared('st.pot', () => M(0xb56a48, 0.9)), px, 2.4, 0);
     } else {   // harbor lamp: brass lantern on an iron post (red once the crimson is in)
-      const red = theme === 'aethelRed', c = red ? 0xff3040 : 0xffc060;
+      const red = theme === 'aethelRed', out = theme === 'aethelRuins', c = red ? 0xff3040 : out ? 0x3a4448 : 0xffc060;
       mesh(shared('g.st.plinth', () => new THREE.BoxGeometry(0.62, 0.5, 0.62)), shared('st.plinth', () => MT('sandstone', 0x9a9080, 0.9)), 0, 0.25, 0);
       mesh(shared('g.st.post', () => new THREE.CylinderGeometry(0.07, 0.1, 1.5, 6)), iron, 0, 1.2, 0);
-      mesh(shared('g.st.lamp', () => new THREE.CylinderGeometry(0.2, 0.13, 0.38, 6)), shared('st.lamp' + red, () => M(c, 0.3, 0.1, c, 1.4)), 0, 2.1, 0); mesh(shared('g.st.hat', () => new THREE.ConeGeometry(0.26, 0.24, 6)), iron, 0, 2.4, 0);
+      mesh(shared('g.st.lamp', () => new THREE.CylinderGeometry(0.2, 0.13, 0.38, 6)), shared('st.lamp' + c, () => M(c, 0.3, 0.1, c, out ? 0 : 1.4)), 0, 2.1, 0); mesh(shared('g.st.hat', () => new THREE.ConeGeometry(0.26, 0.24, 6)), iron, 0, 2.4, 0);
+      if (out) { g.rotation.z = 0.13; return { obj: g, anim: null }; }   // dead and leaning
       const h = glowSprite(c, 1.5, 1.5, red ? 0.9 : 0.55); h.position.y = 2.1; g.add(h);
       if (red) { const ph = x + z; anim = (t) => { h.material.opacity = 0.55 + 0.35 * Math.sin(t * 5 + ph); }; }
     }
@@ -94,7 +101,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
 export function storySurroundings(kit, theme, size, ts, look, rnd) {
   if (theme === 'market') return marketSurroundings(kit, size, ts, look, rnd);
   const { M, MT, shared, glowSprite, boxes, windows, particles, occInst } = kit;
-  const group = new THREE.Group(), anim = [], half = size * ts / 2, red = theme === 'aethelRed';
+  const group = new THREE.Group(), anim = [], half = size * ts / 2, red = theme === 'aethelRed', ruin = theme === 'aethelRuins';
   const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, theme === 'cellar' ? 0.95 : 0.35, theme === 'cellar' ? 0 : 0.2)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.55; floor.receiveShadow = true; group.add(floor);
   if (theme === 'cellar') {
     // vaulted walls all round, shelves of candles, dust in the light
@@ -110,12 +117,13 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
   const blds = [], roofs = [], wins = [];
   const ring = (R, count, h0, h1) => { for (let i = 0; i < count; i++) {
     const a = i / count * 6.283 + rnd() * 0.08, h = h0 + rnd() * (h1 - h0), w = 2.6 + rnd() * 1.6, x = Math.cos(a) * R, z = Math.sin(a) * R, r = -a + Math.PI / 2;
+    if (ruin) { for (const s of [-1, 0, 1]) { const q = h * (0.3 + rnd() * 0.6), o = s * w / 3; blds.push({ x: x + Math.sin(a) * o, y: q / 2 - 0.5, z: z - Math.cos(a) * o, w: w / 3, h: q, d: 1.6, r }); } continue; }   // broken walls
     blds.push({ x, y: h / 2 - 0.5, z, w, h, d: 2.4, r }); roofs.push({ x, y: h - 0.3, z, w: w * 1.06, h: 0.4, d: 2.6, r });
-    for (let k = 0; k < 4; k++) if (rnd() < 0.6) { const off = (rnd() - 0.5) * w * 0.7; wins.push({ x: x - Math.cos(a) * 1.23 + Math.sin(a) * off, y: 0.7 + rnd() * (h - 1.6), z: z - Math.sin(a) * 1.23 - Math.cos(a) * off, s: 0.34 }); }
+    for (let k = 0; k < 4; k++) if (rnd() < (ruin ? 0 : 0.6)) { const off = (rnd() - 0.5) * w * 0.7; wins.push({ x: x - Math.cos(a) * 1.23 + Math.sin(a) * off, y: 0.7 + rnd() * (h - 1.6), z: z - Math.sin(a) * 1.23 - Math.cos(a) * off, s: 0.34 }); }
   } };
   ring(half + 7.5, 18, 3, 6); ring(half + 13, 22, 5, 9); const sooty = theme === 'south';
-  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : sooty ? 0x6e4234 : 0xa8614a, 0.92))), boxes(roofs, M(red ? 0x2a1c20 : sooty ? 0x2c2f35 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890));
-  for (let i = 0; i < 5; i++) {
+  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : ruin ? 0x4e403a : sooty ? 0x6e4234 : 0xa8614a, 0.92))), ...(ruin ? [] : [boxes(roofs, M(red ? 0x2a1c20 : sooty ? 0x2c2f35 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890)]));
+  for (let i = 0; i < (ruin ? 0 : 5); i++) {
     const a = i * 1.27 + 0.5, R = half + 12, st = new THREE.Mesh(shared('g.st.mill', () => new THREE.CylinderGeometry(0.42, 0.6, 11, 8)), shared('st.mill', () => MT('brick', 0x8a4a38, 0.9))); st.position.set(Math.cos(a) * R, 5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
     const puff = glowSprite(red ? 0x2a1014 : sooty ? 0x151413 : 0x6a6a6a, sooty ? 8 : 6, sooty ? 5 : 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(puff); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = (sooty ? 0.85 : 0.4) * (1 - k / 3); });
   }
@@ -126,7 +134,7 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
   const pads = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; pads.push([Math.cos(a) * r0, Math.sin(a) * r0, a]); }
   const inst = new THREE.InstancedMesh(shared('g.st.pad', () => new THREE.BoxGeometry(0.75, 0.1, 1.4)), wood, pads.length), d = new THREE.Object3D(); pads.forEach(([x, y, a], i) => { d.position.set(x, y, 0); d.rotation.set(0, 0, a); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }); W.add(inst);
   const hub = new THREE.Mesh(shared('g.st.hub', () => new THREE.CylinderGeometry(0.5, 0.5, 2.2, 12)), iron); hub.rotation.x = Math.PI / 2; W.add(hub);
-  W.position.set(0, 2.2, -(half + 3.2)); W.userData.occ = true; group.add(W); anim.push((t) => { W.rotation.z = -t * (red ? 0.08 : 0.35); });
+  W.position.set(0, 2.2, -(half + 3.2)); W.userData.occ = true; group.add(W); if (ruin) { W.position.y = 0.6; W.rotation.set(0.12, 0.1, 0.5); } else anim.push((t) => { W.rotation.z = -t * (red ? 0.08 : 0.35); });   // in the ruins it hangs, half sunk
   if (red) {   // crimson arcs around the wheel, embers and blank pages in the air
     const arcs = [0, 1, 2, 3].map((i) => { const q = glowSprite(0xff2030, 3.4, 3.4, 0.7); q.position.set(Math.cos(i * 1.6) * 3.4, 2.4 + Math.sin(i * 1.6) * 3.2, -(half + 2.2)); group.add(q); return q; }); anim.push((t) => arcs.forEach((q, i) => { q.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 3 + i * 2.1)); }));
     const em = particles(110, 0xff3040, 0.17, half + 6, 7, (a, i, t, s, h) => { let y = a[i * 3 + 1] + 0.014; if (y > h) y = 0; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.6 + s) * 0.004; }); group.add(em.pts); anim.push(em.anim);

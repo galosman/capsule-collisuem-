@@ -1,7 +1,7 @@
 // Story campaign screens (v2.65): Origin Select (your character, your ULT, "Have you played before?"), the squad picker
 // before a mission fight, the number lock, and the "prologue complete" card. All markup + CSS from here; data and rules
 // live in campaign.js / storyBattles.js. One overlay (#cgOv); every open() returns a promise with the answer.
-import { originList, originOpen, MISSIONS, ORIGINS } from './campaign.js';
+import { originList, originOpen, MISSIONS, ORIGINS, storyCard } from './campaign.js';
 import { HERO_ULTS } from './commanders.js';
 import { CONFIG, squadCost } from './rules.js';
 import { STORY_BATTLES, squadPool, fixSquad, freeSlots } from './storyBattles.js';
@@ -111,7 +111,11 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
   }
 
   function complete(id, { first, origin }) {
-    const o = ORIGINS[id];
+    const o = storyCard(id);
+    if (o.chapter) {
+      const p = open('<div id="cgDone"><div class="logo-kicker">CHAPTER COMPLETE</div><div class="logo">' + esc(o.name.toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+      $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
+    }
     const p = open('<div id="cgDone"><div class="logo-kicker">PROLOGUE COMPLETE</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
       (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> is now unlocked as a commander in every mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your capsules (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });

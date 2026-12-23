@@ -8,11 +8,13 @@ import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
-import { ZONES, zoneOf, buildGrid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
+import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { campaignLooks } from './campaignLooks.js';
 import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
+import { ruinsLook } from './ruinsLook.js';
+import { createCollapse } from './collapse.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
@@ -672,7 +674,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -869,7 +871,7 @@ export function initExplore(deps) {
       return { e, v, ward, phase: hash(e.x, e.z) * 6 };
     });
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
-    const mates = (mission ? mission.party : []).map((type) => { const v = hubModel(type, 'player', null, 0.95); v.root.add(blob(0.34)); scene.add(v.root); return { type, v, x: me.x, z: me.z + 0.9, face: 0, moving: false }; });
+    const mates = (mission ? mission.party : []).map((type) => { const cmd = type.startsWith('cmd:') ? type.slice(4) : null, v = hubModel(cmd ? 'symbol' : type, 'player', cmd, 0.95); v.root.add(blob(0.34)); scene.add(v.root); const dry = !grid || !isSolid(grid, Math.floor(me.x), Math.floor(me.z + 0.9)); return { type, v, x: me.x, z: me.z + (dry ? 0.9 : 0), face: 0, moving: false }; });
     const npcs = zone.npcs.map((n, i) => { const p = person(n); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
     if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
@@ -954,6 +956,7 @@ export function initExplore(deps) {
   }
   const camTarget = new THREE.Vector3(), povPos = new THREE.Vector3(), povDir = new THREE.Vector3(), tmp = new THREE.Vector3();
   const tall = (wx, wz) => { const c = cellAt(grid, Math.floor(wx + W / 2), Math.floor(wz + H / 2)); return c === '#' || c === 'G' || c === 'K'; };
+  let quake = 0;   // v2.85 how hard the ground shakes right now (0-1); it calms down by itself
   function placeCamera(snap, dt = 0) {
     const f = scene && scene.focus;
     const goal = f ? _p.set(X(f.x), 0.6, Z(f.z)) : _p.set(X(me.x), 0.6, Z(me.z));
@@ -1161,15 +1164,16 @@ export function initExplore(deps) {
   async function missionBeat(act) {
     if (!mission || busy) return;
     busy = true; path = null; pending = null; paintAct();
-    const m = mission;
+    const m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
     if (act) await act();
     refreshMission();
     for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video'); s = m.step()) {
-      if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (!(await playScene(s.id))) break;
+      if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
       refreshMission();
     }
     busy = false;
-    const st = mission === m && active && m.step(); if (st && st.k === 'chase') startChase(st);
+    const st = mission === m && active && m.step(); if (st && st.k === 'chase') startChase(st); else if (st && st.k === 'flee') startFlee(st);
+    else if (st && st.k === 'battle' && st.auto && fresh) { const e = zone.encounters.find((q) => q.id === st.fight); if (e) engage(e); }
     if (mission === m && active && m.finished) deps.onMissionDone(m);
   }
   function refreshMission() {
@@ -1221,10 +1225,67 @@ export function initExplore(deps) {
     if (n !== c.shown) { c.shown = n; paintGoal(); if (n <= 10 && sfx.tick) sfx.tick(); }
     if (home && d < 2.4) { const m = c.m, id = c.s.id; endChase(); missionBeat(() => { m.set('seen:' + id); me.moving = false; }); } else if (c.left <= 0) lostHim();
   }
+  /* ---------- the run (v2.85): the ground falls away behind you (collapse.js decides what goes when) ---------- */
+  let flee = null;
+  const FLEE_RUN = 1.18, setCell = (g, x, z, c) => { g[z] = g[z].slice(0, x) + c + g[z].slice(x + 1); };
+  const puffs = [];
+  function puff(x, z, color, size = 1) {   // a few reused clouds of dust or spray
+    const sc = built.scene; let p = puffs.find((q) => q.t >= 1) || (puffs.length < 16 ? null : puffs[0]);
+    if (!p) { p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), transparent: true, depthWrite: false })) }; puffs.push(p); }
+    p.t = 0; p.size = size; p.s.material.color.setHex(color); p.s.position.set(X(x), 0, Z(z)); p.s.visible = true; if (p.s.parent !== sc) sc.add(p.s);
+  }
+  function splash(x, z) { quake = 1; sfx.rumble(); sfx.crit(); for (let i = 0; i < 9; i++) puff(x + Math.cos(i * 0.7) * 0.9, z + Math.sin(i * 0.7) * 0.6, 0xc8dce4, 2.4); }
+  function stepPuffs(dt) { for (const p of puffs) if (p.t < 1) { p.t += dt * 1.1; const k = Math.min(1, p.t); p.s.position.y = -0.2 + k * 1.3 * p.size * 0.6; p.s.scale.setScalar(p.size * (0.5 + k * 1.2)); p.s.material.opacity = 0.75 * (1 - k); if (p.t >= 1) p.s.visible = false; } }
+  function startFlee(s) {
+    const G = built.city.ground, run = zone.sink, m = mission; if (!G || !run) { m.set('seen:' + s.id); return; }
+    grid = buildGrid(zone); const plan = createCollapse(grid, run);
+    if (Math.hypot(me.x - run.start[0] - 0.5, me.z - run.start[1] - 0.5) > 4) toFleeStart(run);   // came back to the game mid-run
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 3), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.9, depthTest: false })); arrow.renderOrder = 9; built.scene.add(arrow);
+    const live = plan.cells.filter((c) => G.has(c.k) && c.n > run.keep), opened = new Set();
+    flee = { s, m, G, run, plan, live, opened, arrow, scene: built.scene, walk: grid.slice(), wait: [], drops: [], front: plan.steps(...run.start) + 13, d: plan.steps(...run.start), said: 0, boom: 0, done: false, face: 0 };
+    sfx.windup(); toast('<b>RUN!</b><br>Follow the gold arrow. Don\'t stop.', 2000); paintGoal();
+  }
+  function toFleeStart(run) { me.x = run.start[0] + 0.5; me.z = run.start[1] + 0.5; me.face = Math.PI; path = null; pending = null; if (built) { built.marker.visible = false; for (const o of built.mates) { o.x = me.x; o.z = me.z + 0.3; } } placeCamera(true); }
+  function endFlee() { if (!flee) return; flee.scene.remove(flee.arrow); flee.arrow.geometry.dispose(); flee.arrow.material.dispose(); flee = null; }
+  async function fellIn() {
+    const { s, G, run, plan } = flee; busy = true; path = null; endFlee(); sfx.error(); quake = 0.8; puff(me.x, me.z, 0x9ab0b8, 2);
+    toast('<b>THE GROUND WAS FASTER</b><br>Again. Keep moving and follow the arrow.', 2200);
+    await fade(true); grid = buildGrid(zone); for (const c of plan.cells) G.place(c.k); toFleeStart(run); paintRadarBase(); await fade(false);
+    busy = false; if (mission && active) startFlee(s);
+  }
+  function dropCell(c) {
+    const f = flee; f.live.splice(f.live.indexOf(c), 1); setCell(grid, c.x, c.z, '~'); f.wait.push(c); f.drops.push({ c, t: 0, rx: hash(c.x, c.z, 1) - 0.5, rz: hash(c.x, c.z, 2) - 0.5 });
+    if (hash(c.x, c.z, 3) > 0.55) puff(c.x + 0.5, c.z + 0.5, 0xa8a29a, 1.3);
+    if (T > f.boom) { f.boom = T + 0.5; sfx.rumble(); }
+  }
+  function runFlee(dt) {
+    const f = flee, { plan, run, G } = f, at = plan.steps(me.x, me.z); if (at !== null) f.d = at;
+    const ahead = f.front - f.d;
+    if (!f.done && f.d <= 2) { f.done = true; busy = true; path = null; f.arrow.visible = false; }
+    f.front = Math.max(run.keep, f.front - dt * (f.done ? 34 : plan.speed(ahead)));
+    quake = Math.max(quake, f.done ? 0.5 : 0.25 + 0.5 * Math.max(0, 1 - ahead / 8));
+    for (const [i, h] of (run.holes || []).entries()) if (f.d <= h.at && !f.opened.has(i)) { f.opened.add(i); for (const [x, z] of h.cells) { const c = f.live.find((q) => q.x === x && q.z === z); if (c) c.at = T + 0.9 + hash(x, z, 4) * 0.5; } sfx.rumble(); }
+    for (const c of f.live.slice()) {
+      if (c.at ? T >= c.at : plan.falls(c, f.front)) dropCell(c);
+      else if (c.at || plan.shakes(c, f.front)) G.place(c.k, Math.sin(T * 40 + c.x * 3 + c.z) * 0.035 - 0.03, Math.sin(T * 33 + c.z) * 0.05, Math.sin(T * 37 + c.x) * 0.05, 0.3);
+    }
+    for (const d of f.drops) { d.t += dt; G.place(d.c.k, -5 * d.t * d.t - 0.1, d.rx * d.t * 3, d.rz * d.t * 3, Math.min(0.6, 0.3 + d.t * 0.4)); } f.drops = f.drops.filter((d) => d.t < 0.95);
+    // a hole only becomes a wall once you are clear of it; standing on it as it goes takes you along
+    for (const c of f.wait.slice()) { const nx = Math.max(c.x, Math.min(me.x, c.x + 1)), nz = Math.max(c.z, Math.min(me.z, c.z + 1)); if (Math.hypot(me.x - nx, me.z - nz) > 0.3) { setCell(f.walk, c.x, c.z, '~'); f.wait.splice(f.wait.indexOf(c), 1); } }
+    if (!f.done && f.wait.some((c) => Math.floor(me.x) === c.x && Math.floor(me.z) === c.z)) { fellIn(); return; }
+    if (path && path.some((p) => cellAt(grid, p.x, p.z) === '~')) path = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, path[path.length - 1]);
+    const sh = f.s.shouts[f.said]; if (sh && f.d <= sh[0]) { f.said++; toast('<b>' + (SPEAKERS[sh[1]] || SPEAKERS.hero).name.toUpperCase() + '</b><br>' + sh[2], 1900); }
+    // the arrow: look a few steps down the way out
+    let cx = Math.floor(me.x), cz = Math.floor(me.z);
+    for (let i = 0; i < 4; i++) { let best = null, bd = plan.steps(cx, cz); if (bd === null) bd = 999; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = plan.steps(cx + a, cz + b), c = cellAt(grid, cx + a, cz + b); if (n !== null && n < bd && c !== '~') { bd = n; best = [cx + a, cz + b]; } } if (!best) break; [cx, cz] = best; }
+    const want = Math.atan2(cx + 0.5 - me.x, cz + 0.5 - me.z); let da = want - f.face; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; f.face += da * Math.min(1, dt * 9);
+    f.arrow.position.set(X(me.x + Math.sin(f.face) * 1.15), 0.12, Z(me.z + Math.cos(f.face) * 1.15)); f.arrow.rotation.set(Math.PI / 2, 0, -f.face); f.arrow.scale.setScalar(1 + 0.15 * Math.sin(T * 9));
+    if (f.done && f.front <= run.keep && !f.drops.length) { const { m, s } = f; endFlee(); busy = false; me.moving = false; missionBeat(() => { m.set('seen:' + s.id); }); }
+  }
   function paintGoal() {
     const el = $('xGoal'), tip = mission && deps.walkTip && deps.walkTip();
     el.classList.toggle('hidden', !mission || !goal); if (!goal) return;
-    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
+    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (flee ? '<p style="color:#ff8a8a;font-weight:900">THE GROUND IS FALLING BEHIND YOU</p>' : chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
   }
   function useSpot(s) {
     const u = mission && mission.use(s.id); if (!u) { sfx.error(); toast('Not yet.'); return; }
@@ -1240,7 +1301,7 @@ export function initExplore(deps) {
   // A pack on the map: its leader's drawing when the encounter dresses it as a local (`looks`), else the battle piece.
   function wildModel(e, big) {
     const l = e.looks && e.looks[e.type];
-    return l && art.ink && hasSpriteArt(l.art) ? hubModel(l.art, 'enemy', null, 0.92) : hubModel(e.type, 'enemy', null, big ? 0.62 : 0.85);
+    return l && art.ink && hasSpriteArt(l.art) ? hubModel(l.art, 'enemy', null, 0.92) : hubModel(e.type, 'enemy', null, CONFIG.monsters[e.type].tall ? 1.35 : big ? 0.62 : 0.85);
   }
   // From above, the drawn people keep their full colours: the far haze is for the city, not for them.
   // v2.81 they are also drawn after the smoke and lamp glow (still hidden behind walls), so the ink lines stay black.
@@ -1279,14 +1340,14 @@ export function initExplore(deps) {
   }
   // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
   function enterMission(m) {
-    endChase();
+    endChase(); endFlee();
     mission = m; save = m.save; goal = null; built = null;
     useZone(); document.body.classList.add('mission');
     enter();
   }
   function endMission() {
     if (!mission) return;
-    endChase();
+    endChase(); endFlee();
     mission = null; save = worldSave; goal = null; document.body.classList.remove('mission'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
   }
 
@@ -1308,6 +1369,8 @@ export function initExplore(deps) {
     $('xName').textContent = named(sp.name).toUpperCase(); $('xName').style.color = sp.color;
     $('xLine').classList.toggle('narr', l.who === 'narrator');
     if (l.play) { const o = built && built.npcs.find((q) => q.n.id === l.play[0]), bb = o && o.p.ud && o.p.ud.ink, ms = bb ? bb.play(l.play[1]) : 0; if (ms) { o.act = T + ms / 1000 + 0.35; sfx.windup(); } }   // then back to standing
+    if (l.quake) { quake = l.quake; sfx.rumble(); }
+    if (l.rise) { const o = built && built.encs.find((q) => q.e.id === l.rise); if (o) { o.rise = T; splash(o.e.x, o.e.z); } }
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
   }
   function playScene(id) {
@@ -1487,8 +1550,8 @@ export function initExplore(deps) {
     } else mag = 0;
     me.moving = mag > 0.15 && (mx || mz);
     if (me.moving) {
-      const step = SPEED * (chase ? RUN : 1) * mag * dt, before = { x: me.x, z: me.z };
-      const p = moveCircle(grid, me, mx * step, mz * step, 0.28); me.x = p.x; me.z = p.z;
+      const step = SPEED * (chase ? RUN : flee ? FLEE_RUN : 1) * mag * dt, before = { x: me.x, z: me.z };
+      const p = moveCircle(flee ? flee.walk : grid, me, mx * step, mz * step, 0.28); me.x = p.x; me.z = p.z;
       if (path && Math.hypot(me.x - before.x, me.z - before.z) < step * 0.05) { path = null; built.marker.visible = false; }   // stuck on a corner
       let a = Math.atan2(mx, mz), d = a - me.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
       me.face += d * Math.min(1, dt * 12);
@@ -1506,21 +1569,31 @@ export function initExplore(deps) {
     for (const o of built.mates) {
       const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz);
       o.moving = d > (o.moving ? 1.0 : 1.35);
-      if (d > 6) { o.x = me.x; o.z = me.z; }
-      else if (o.moving) { const st = Math.min(d - 0.9, SPEED * (chase ? RUN : 1) * 1.08 * dt), p = moveCircle(grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
+      if (d > 6 || isSolid(grid, Math.floor(o.x), Math.floor(o.z))) { o.x = me.x; o.z = me.z; }
+      else if (o.moving) { const st = Math.min(d - 0.9, SPEED * (chase ? RUN : flee ? FLEE_RUN : 1) * 1.08 * dt), p = moveCircle(flee ? flee.walk : grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
+      if (built.mates.length > 1) for (const q of [me, ...built.mates]) {   // a group spreads out instead of standing in one spot
+        if (q === o) continue; const i = built.mates.indexOf(o), ax = o.x - q.x, az = o.z - q.z, a = Math.hypot(ax, az), gap = 0.95; if (a >= gap) continue;
+        const an = a > 0.05 ? Math.atan2(ax, az) : i * 2.1 + 0.6, st = Math.min(gap - a, 2.2 * dt), p = moveCircle(flee ? flee.walk : grid, o, Math.sin(an) * st, Math.cos(an) * st, 0.2); o.x = p.x; o.z = p.z;
+      }
       o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face;
       o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
       if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
     }
     if (chase && !busy && !scene) runChase(dt);
+    if (flee && !scene && (!busy || flee.done)) runFlee(dt);
+    stepPuffs(dt);
     for (const b of built.beacons) if (b.visible) { b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
     if (built.city.anim) built.city.anim(T, dt);
     // Wild monsters idle and watch you; NPCs bob and turn to you when close.
     for (const o of built.encs) {
+      if (o.e.riseIn) {   // it stays under until its scene, then comes up out of the water
+        const k = save.seen(o.e.riseIn) ? 1 : o.rise ? Math.min(1, (T - o.rise) / 1.1) : 0; o.v.root.visible = k > 0 && !save.cleared(o.e.id);
+        o.v.root.position.y = -0.7 - 6 * (1 - (1 - (1 - k) ** 3)); 
+      }
       if (!o.v.root.visible) continue;
       o.v.body.position.y = Math.sin(T * 2.2 + o.phase) * 0.04;
-      for (const s of o.v.ud.spin || []) { if (s.kind === 'spin') s.o.rotation.y += dt * s.speed; else s.o.rotation.x = -0.3 + Math.sin(T * 5 + o.phase) * 0.12 * s.s; }
-      if (!CONFIG.monsters[o.e.type].footprint) o.v.root.rotation.y = Math.atan2(me.x - o.e.x, me.z - o.e.z);
+      for (const s of o.v.ud.spin || []) { if (s.kind === 'sway') s.o.userData.sway(T); else if (s.kind === 'spin') s.o.rotation.y += dt * s.speed; else s.o.rotation.x = -0.3 + Math.sin(T * 5 + o.phase) * 0.12 * s.s; }
+      if (!CONFIG.monsters[o.e.type].footprint || o.e.riseIn) o.v.root.rotation.y = Math.atan2(me.x - o.e.x, me.z - o.e.z);
       if (o.v.ud.cmdAnim) o.v.ud.cmdAnim(T, dt);
       if (o.ward && o.ward.visible) { o.ward.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.4); o.ward.rotation.y += dt * 0.6; }
     }
@@ -1552,6 +1625,7 @@ export function initExplore(deps) {
     if (scene) near = null;
     paintAct();
     placeCamera(false, dt);
+    if (quake > 0.01) { const c = cam(), a = quake * (pov ? 0.05 : 0.11); c.position.x += Math.sin(T * 61) * a; c.position.y += Math.sin(T * 47 + 1) * a; c.position.z -= Math.sin(T * 61) * a; quake *= Math.exp(-dt * 1.6); }
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
     if (art.ink) { const c = cam(); if (chase) faceBillboard(chase.v, c); faceBillboard(built.pl, c); if (built.watcher) faceBillboard(built.watcher.v, c); for (const o of built.encs) faceBillboard(o.v, c); for (const o of built.mates) faceBillboard(o.v, c); for (const o of built.npcs) if (o.p.ud) faceBillboard(o.p, c); }
@@ -1603,6 +1677,7 @@ export function initExplore(deps) {
   }
   const gridSolidAt = (x, z) => !WALKABLE.has(cellAt(grid, Math.floor(x), Math.floor(z)));
   function leave(keep = false) {
+    endFlee(); quake = 0;
     if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
@@ -1630,6 +1705,7 @@ export function initExplore(deps) {
     // Test hooks.
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },
     pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), bb = o && o.p.ud && o.p.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
+    get flee() { return flee && { d: flee.d, front: flee.front, done: flee.done, left: flee.live.length }; }, get goalSteps() { return flee && ((x, z) => flee.plan.steps(x, z)); },
     get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },
     free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },

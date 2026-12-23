@@ -5,9 +5,11 @@
 // Step kinds: scene { id }                      plays by itself          talk { npc, scene }        walk up and talk
 //             gather { npcs: { id: scene } }    talk to all, any order   spot { spot, scene }       use a thing in the room
 //             code { spot, code, hint }         number lock puzzle       battle { fight }           a fight from storyBattles.js
+//             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
+import { SEARCH_PARTY } from './searchParty.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
@@ -17,8 +19,14 @@ export const ORIGINS = {
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'Azurea', form: 'seraphina', img: 'assets/avatars/seraphina.webp', line: 'She inherited her father\'s Quota. It wants Lucien.' },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
 };
+// Later missions of the main story (v2.85). Same shape as an origin, but they open no commander and are never your origin.
+// Return to Aethel: `preview` = testers only until Justin has played it and opens it.
+export const CHAPTERS = {
+  aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true }
+};
+export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
-export const originOpen = (id, tester = false) => !!(ORIGINS[id] && ORIGINS[id].ready && (tester || !ORIGINS[id].preview));
+export const originOpen = (id, tester = false) => { const o = storyCard(id); return !!(o && o.ready && (tester || !o.preview)); };
 export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
 
 export const MISSIONS = {
@@ -59,10 +67,26 @@ export const MISSIONS = {
       { k: 'battle', fight: 'breakout', goal: 'Take the key from the Enforcers at the door' },
       { k: 'scene', id: 'cell-end' }
     ]
+  },
+  // Justin (2026-12-23): back to Aethel for clues; the ground shakes and falls away under you; you run; then the serpent
+  // comes up "and it's either you or him". Who goes = searchParty.js. What the clues mean and why the serpent is there stay
+  // out of the text on purpose.
+  aethelReturn: {
+    id: 'aethelReturn', zone: 'aethelRuins', name: 'Return to Aethel', base: SEARCH_PARTY.xp, party: SEARCH_PARTY.walk, chapter: true,
+    coda: 'Four clues in a wet bag, and not one answer. Yet.',
+    steps: [
+      { k: 'scene', id: 'ret-arrive' },
+      { k: 'search', spots: { clue1: 'ret-clue1', clue2: 'ret-clue2', clue3: 'ret-clue3' }, goal: 'Search the ruins for clues' },
+      { k: 'spot', spot: 'clue4', scene: 'ret-last', goal: 'Look under the broken wheel' },
+      { k: 'flee', id: 'ret-run', goal: 'RUN! Back to the boat!', shouts: [[36, 'lead', 'Don\'t stop! Don\'t look back!'], [29, 'second', 'The bridge is going!'], [19, 'third', 'Around the crack! Left side!'], [9, 'lead', 'The pier! Get on the pier!']] },
+      { k: 'scene', id: 'ret-serpent' },
+      { k: 'battle', fight: 'serpent', auto: true, goal: 'Face the serpent' },
+      { k: 'scene', id: 'ret-end' }
+    ]
   }
 };
 
-const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' ? Object.values(s.npcs).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.
@@ -83,6 +107,8 @@ export function createMission(id, save) {
       let where = null, text = s.goal;
       if (s.k === 'talk') where = [at(z.npcs.find((n) => n.id === s.npc), true)];
       if (s.k === 'gather') { const left = Object.keys(s.npcs).filter((n) => !has('seen:' + s.npcs[n])), all = Object.keys(s.npcs).length; where = left.map((n) => at(z.npcs.find((q) => q.id === n), true)); text += ' ' + (all - left.length) + '/' + all; }
+      if (s.k === 'search') { const all = Object.keys(s.spots), left = all.filter((n) => !has('seen:' + s.spots[n])); where = left.map((n) => at(z.spots.find((q) => q.id === n))); text += ' ' + (all.length - left.length) + '/' + all.length; }
+      if (s.k === 'flee' && base.sink) where = [{ x: base.sink.to[0] + 0.5, z: base.sink.to[1] + 0.5 }];
       if (s.k === 'spot' || s.k === 'code') where = [at(z.spots.find((q) => q.id === s.spot))];
       if (s.k === 'battle') where = [at(z.encounters.find((e) => e.id === s.fight))];
       return { text, at: (where || []).filter(Boolean) };
@@ -96,7 +122,8 @@ export function createMission(id, save) {
     },
     // What using this spot does now: { scene } | { code, hint } | null.
     use(spot) {
-      const s = m.step(); if (!s || s.spot !== spot) return null;
+      const s = m.step(); if (s && s.k === 'search' && s.spots[spot] && !has('seen:' + s.spots[spot])) return { scene: s.spots[spot] };
+      if (!s || s.spot !== spot) return null;
       return s.k === 'spot' ? { scene: s.scene } : { code: s.code, hint: s.hint };
     },
     solve(spot) { return m.set('code:' + spot); }

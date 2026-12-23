@@ -6,6 +6,7 @@
 // lend: people who fight in this mission even if you haven't unlocked them. fit: roster pieces that may come along once
 // you own them. places: spawn tiles, Symbol first, then the squad in order. coach: this fight can show the first-timer hints.
 import { CONFIG, squadCost } from './rules.js';
+import { SEARCH_PARTY } from './searchParty.js';
 
 export const STORY_BATTLES = {
   // Aethel 1: the Quota collectors corner Kael on the quay.
@@ -29,7 +30,7 @@ export const STORY_BATTLES = {
   },
   // Aethel 2: the penalty comes in. Hold the wheel court while the crimson eats the floor.
   wheel: {
-    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 8 }, lead: 'kaelYoung', outfits: ['kaelYoung'],   // torn clothes from this fight on (skins.js)
+    id: 'wheel', name: 'Forty Days Gone', theme: 'aethel', crimson: true, arenaName: 'The Water Wheel', music: 'stage5', cmd: 'hero', slots: 4, ap: { player: 6, enemy: 8 }, lead: 'kaelYoung', outfits: ['kaelYoung'],   // torn clothes from this fight on (skins.js)
     lend: ['dockworker', 'stoker', 'watchman', 'fishSeller'], fit: [], pick: ['dockworker', 'stoker', 'fishSeller'],
     enemy: ['crimsonShade', 'crimsonShade', 'crimsonWraith'], symbol: 'Crimson Core', symbolHp: 1.8,
     goalText: 'Hold out for 5 rounds. The crimson spreads every round.',
@@ -79,6 +80,28 @@ export const STORY_BATTLES = {
       '.......'
     ],
     places: { player: [[3, 6], [3, 5], [2, 5], [4, 5], [1, 5], [5, 5]], enemy: [[3, 0], [3, 1], [2, 1], [4, 1]] }
+  },
+  // Return to Aethel (v2.85): one serpent, no Symbol on its side, and a quay that keeps breaking off (crumble.js). Who
+  // fights = searchParty.js.
+  serpent: {
+    id: 'serpent', name: 'Him or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 5, ap: { player: 7, enemy: 6 }, lead: SEARCH_PARTY.lead,
+    lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'stage5',
+    enemy: ['aethelSerpent'], noSymbol: ['enemy'],
+    goalText: 'Beat it. Stay off the cracks.', chip: 'BEAT THE SERPENT', win: 'The water closes over it.',
+    goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: { first: 2, every: 2, n: 7, keep: 24, dmg: 12 }, rage: { below: 0.5, ap: 2 } },
+    rows: [
+      '~~~~~~~~~~',
+      '~~~~~~~~~~',
+      '~~......~~',
+      '~...C....~',
+      '~.P....C..',
+      '..........',
+      '..C...P...',
+      '~........~',
+      '~..C..C..~',
+      '~~......~~'
+    ],
+    places: { player: [[4, 9], [4, 6], [3, 7], [6, 7], [5, 8], [2, 7]], enemy: [[4, 0]] }
   }
 };
 export const isStoryBattle = (id) => !!STORY_BATTLES[id];
@@ -99,7 +122,7 @@ export function storyBattle(id, picks, owns) {
   return {
     mapRows: b.rows, apBy: { ...b.ap }, commanders: { player: b.cmd }, field: b.field ? { player: { advisor: 'hero' } } : null,
     symbolHpMult: { enemy: b.symbolHp || 1 },
-    story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, goal: b.goal || null }
+    story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, noSymbol: b.noSymbol, goal: b.goal || null }
   };
 }
 export const unitName = (t) => (CONFIG.monsters[t] ? CONFIG.monsters[t].name : t);

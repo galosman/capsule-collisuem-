@@ -289,7 +289,7 @@ export function initCommanderUI(ctx) {
         '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + (un ? levelLine(id) : '') +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
-        (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to unlock</span>') + '</div></div>';
+        (un ? '' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to unlock</span>') + '</div></div>';
       if (on) html += rewardsBox(id);
     }
     const src = ctx.ultSource();

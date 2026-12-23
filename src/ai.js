@@ -93,7 +93,10 @@ function buildContext(state, team, prof) {
     ctx.threats.push({ unit: f, tiles });
   }
   ctx.distTo = (unit, x, z) => {
-    if (!foeSymbol) return 0;
+    if (!foeSymbol) {   // a lone boss without a Symbol: walk up to it (it may be standing in the water)
+      let d = 99; for (const q of foes) if (!isProp(q)) d = Math.min(d, chebyshev(q, { type: unit.type, x, z }));
+      return d === 99 ? 0 : d;
+    }
     let f = ctx.fields.get(unit.type);
     if (!f) { f = distanceField(state, unit.type, foeSymbol); ctx.fields.set(unit.type, f); }
     const d = f.get(key(x, z));
@@ -162,6 +165,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
     v += c.element === 'Wood' ? 2.5 + (st.forest || 0) : -0.8;
     if (st.healForest && unit.hp < unit.maxHp * 0.9) v += st.healForest * (1 - unit.hp / unit.maxHp);   // wounded units fall back to heal
   }
+  if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
   if (c.isSymbol) return v;

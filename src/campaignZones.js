@@ -7,6 +7,18 @@
 // Aethel's glyphs: '.' wet cobbles  'P' pier timber  'S' stone island  '=' bridge (walkable)   '#' brick warehouse  '~' harbor
 //   'F' iron railing  'A' market stall  'L' gaslamp  'x' crate  'b' barrel  'k' clerk's desk  'm' mooring post  'B' the wheel bell  'j' pump house (solid)
 // The Cellar: '.' flagstones  '#' stone wall  'd' locked door 'O' open door (solid)  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
+import { sunkCells } from './collapse.js';
+
+// The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
+export const AETHEL_RUN = {
+  start: [28, 9], to: [7, 22], keep: 5,
+  holes: [
+    { at: 40, cells: [[24, 12], [25, 12], [25, 13]] },   // the island cracks
+    { at: 31, cells: [[20, 9], [21, 9], [22, 9]] },               // the north half of the bridge
+    { at: 21, cells: [[9, 9], [10, 9], [11, 9], [9, 10], [10, 10]] },   // the old market
+    { at: 9, cells: [[3, 15], [4, 15]] }
+  ]
+};
 export const CAMPAIGN_ZONES = {
   aethel: {
     id: 'aethel', name: 'Aethel Harbor', short: 'AETHEL', theme: 'aethel', w: 34, h: 26, spawn: { x: 7.5, z: 22.6, face: Math.PI },
@@ -41,6 +53,37 @@ export const CAMPAIGN_ZONES = {
       { id: 'stoker', art: 'stoker', x: 25, z: 9, lines: ['Wheel feeds the pumps, pumps keep the harbor out. Simple.', 'Orin rings the evening bell. When he turns up.'] }
     ],
     dusk: 'seen:kael-bell', crimson: 'seen:kael-wheel', scenes: {}
+  },
+  // Years later (v2.85): burnt, broken, never rebuilt. Nobody lives here. 'q' = a burnt wall stump (solid).
+  // `sink` = the run: once its flag is set, everything beyond the pier has gone into the water.
+  aethelRuins: {
+    id: 'aethelRuins', name: 'Aethel, Years Later', short: 'AETHEL', theme: 'aethelRuins', w: 34, h: 26, spawn: { x: 7.5, z: 21.6, face: Math.PI },
+    rects: [
+      [0, 0, 33, 1, '#'], [0, 0, 1, 17, '#'],
+      [0, 18, 33, 25, '~'], [2, 18, 19, 18, 'F'],
+      [6, 18, 8, 23, 'P'], [15, 18, 17, 19, 'P'],
+      [20, 2, 22, 25, '~'], [20, 9, 22, 11, '='],
+      [23, 2, 33, 16, 'S'], [23, 17, 33, 17, 'F'], [33, 2, 33, 17, 'F'],
+      [27, 2, 32, 4, '~'], [24, 2, 26, 4, 'j'],
+      [7, 13, 19, 13, '~'], [9, 14, 15, 14, '~'],              // the split across the quay: you have to go around it
+      [26, 5, 26, 13, '~'], [27, 12, 27, 13, '~'],             // and the one across the wheel court
+      [5, 4, 7, 4, 'A'], [11, 4, 13, 4, 'A'], [13, 8, 15, 8, 'q'], [2, 8, 3, 8, 'q'], [17, 15, 18, 15, 'q'], [29, 14, 30, 14, 'q']
+    ],
+    cells: [
+      [3, 3, 'x'], [2, 3, 'q'], [16, 3, 'q'], [17, 3, 'x'], [18, 3, 'b'], [2, 14, 'b'], [2, 15, 'x'], [12, 16, 'x'], [13, 17, 'b'], [19, 16, 'b'],
+      [6, 20, 'm'], [8, 23, 'm'], [17, 19, 'm'], [4, 11, 'L'], [15, 11, 'L'], [18, 7, 'L'], [10, 17, 'L'], [24, 7, 'L'], [31, 7, 'L'], [31, 15, 'L'],
+      [28, 7, 'B'], [32, 12, 'x'], [8, 7, 'q']
+    ],
+    encounters: [{ id: 'serpent', type: 'aethelSerpent', x: 7.5, z: 25.4, name: 'The Harbor Serpent', human: true, team: [], gold: 0, blurb: 'It\'s him or you.', when: 'seen:ret-run', riseIn: 'ret-serpent' }],
+    // The clues are just "clues" for now (Justin): nobody says what they are, only that they don't belong here.
+    spots: [
+      { id: 'clue1', x: 4.5, z: 6.5, r: 1.5, act: 'SEARCH', sub: 'SOMETHING IN THE ASH', glint: true, until: 'seen:ret-clue1' },
+      { id: 'clue2', x: 17.5, z: 5.5, r: 1.5, act: 'SEARCH', sub: 'UNDER THE BEAMS', glint: true, until: 'seen:ret-clue2' },
+      { id: 'clue3', x: 16.5, z: 16.5, r: 1.5, act: 'SEARCH', sub: 'BY THE WATER', glint: true, until: 'seen:ret-clue3' },
+      { id: 'clue4', x: 29.5, z: 8.5, r: 1.5, act: 'SEARCH', sub: 'UNDER THE WHEEL', glint: true, until: 'seen:ret-last' }
+    ],
+    caches: [], trader: null, exits: [], signs: [], labels: [], npcs: [], scenes: {},
+    sink: { ...AETHEL_RUN, when: 'seen:ret-run' }
   },
   cellar: {   // half its first size (Justin): one locked room, one door, two Enforcers in front of it
     id: 'cellar', name: 'The Cellar', short: 'THE CELLAR', theme: 'cellar', w: 12, h: 12, spawn: { x: 6.5, z: 8, face: Math.PI },
@@ -77,7 +120,7 @@ export const CAMPAIGN_ZONES = {
 
 const there = (e, has) => (!e.when || has(e.when)) && !(e.until && has(e.until));
 export function zoneView(zone, has) {
-  const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells));
+  const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells), zone.sink && has(zone.sink.when) ? sunkCells(zone) : []);
   return {
     ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)),
     npcs: zone.npcs.filter((n) => there(n, has)), encounters: zone.encounters.filter((e) => there(e, has)),

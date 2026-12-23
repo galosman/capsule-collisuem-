@@ -2,6 +2,8 @@
 // Same format as story.js (which merges these in): { who, text, focus }. `play: [npc id, 'attack']` = that person plays
 // a drawn move while the line shows (manifest play-once sequence). `unit` on a speaker = their picture follows that
 // unit's outfit. {name} = the player's own character.
+import { SEARCH_PARTY } from './searchParty.js';
+
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
   kael: { name: 'Kael', color: '#8fe3ea', img: 'assets/sprites/kaelYoung.png', unit: 'kaelYoung' },
@@ -19,6 +21,9 @@ export const CAMPAIGN_SPEAKERS = {
   pip: { name: 'Pip', color: '#ffe0b0', img: 'assets/sprites/errandBoy.png' },
   patrol: { name: 'Arbiter Enforcer', color: '#ff8a7a', img: 'assets/portraits/enforcerRecruit.jpg' }
 };
+
+// Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
+for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
   /* ---------------- Kael: Aethel Harbor ---------------- */
@@ -145,5 +150,53 @@ export const CAMPAIGN_SCENES = {
     { who: 'orphanMan', text: 'Nobody. When this thing comes off my wrist I\'m gone, and I don\'t want anyone looking for me.' },
     { who: 'narrator', text: 'On his watch the numbers have always run. For one second, they stop.' },
     { who: 'narrator', text: 'He pulls his sleeve down before anyone can see. Then he gives Kira his coat.' }
+    ],
+  /* ---------------- Return to Aethel (v2.85) ---------------- */
+  // Keep it like this until Justin decides: the lines fit anybody (roles lead / second / third), a clue is only "a clue",
+  // and nobody says why the serpent is here. `quake` = the ground shakes during that line, `rise` = that fight comes up.
+  'ret-arrive': [
+    { who: 'narrator', text: 'Aethel, years later. Nobody ever rebuilt it.', focus: { x: 7.5, z: 19 } },
+    { who: 'second', text: 'So this is it. Where is everybody?', focus: null },
+    { who: 'lead', text: 'There is no everybody. Not any more.' },
+    { who: 'hero', text: 'Spread out. If something here doesn\'t belong, I want to see it.' },
+    { who: 'third', text: 'And if we find something?' },
+    { who: 'hero', text: 'We take it, and we leave.' }
+  ],
+  'ret-clue1': [
+    { who: 'narrator', text: 'Something small, half buried in the ash.', focus: { x: 4.5, z: 6.5 } },
+    { who: 'lead', text: 'That doesn\'t belong here.' },
+    { who: 'hero', text: 'That\'s a clue. Bag it.', focus: null }
+  ],
+  'ret-clue2': [
+    { who: 'narrator', text: 'Under the fallen beams, something the fire never touched.', focus: { x: 17.5, z: 5.5 } },
+    { who: 'third', text: 'How is this still here?' },
+    { who: 'hero', text: 'Good question. Take it along.', focus: null }
+  ],
+  'ret-clue3': [
+    { who: 'narrator', text: 'Close to the water, one more thing nobody left by accident.', focus: { x: 16.5, z: 16.5 } },
+    { who: 'second', text: 'Does the water look wrong to anyone else?' },
+    { who: 'lead', text: 'Just grab it and keep moving.', focus: null }
+  ],
+  'ret-last': [
+    { who: 'narrator', text: 'Under the broken wheel, the last clue. It takes two hands to pull it loose.', focus: { x: 29.5, z: 7.5 } },
+    { who: 'lead', text: 'Got it. That\'s all of them.' },
+    { who: 'narrator', text: 'Dust jumps off the stones. Then the stones jump.', quake: 0.5 },
+    { who: 'second', text: 'Tell me that was you.', quake: 0.7 },
+    { who: 'hero', text: 'Back to the boat. RUN!', focus: null, quake: 1 }
+  ],
+  'ret-serpent': [
+    { who: 'narrator', text: 'The pier holds. Behind you there is no harbor left.', focus: { x: 7.5, z: 17 } },
+    { who: 'third', text: 'Where\'s the boat?', focus: null },
+    { who: 'narrator', text: 'The water in front of you stands up.', focus: { x: 7.5, z: 24.6 }, rise: 'serpent', quake: 1 },
+    { who: 'lead', text: 'It\'s between us and the way out.' },
+    { who: 'hero', text: 'Then it\'s him or us.', focus: null }
+  ],
+  'ret-end': [
+    { who: 'narrator', text: 'The serpent goes under. This time it stays there.', focus: { x: 7.5, z: 24.6 }, quake: 0.4 },
+    { who: 'second', text: 'Everybody still here? Good. I\'m sitting down.', focus: null },
+    { who: 'lead', text: 'We still have the clues.' },
+    { who: 'third', text: 'Do we know what they mean?' },
+    { who: 'hero', text: 'Not yet. But they are ours now.' },
+    { who: 'lead', text: 'Then let\'s get them home. All of us, this time.' }
   ]
 };

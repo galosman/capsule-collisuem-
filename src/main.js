@@ -45,7 +45,7 @@ import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
-import { createMission, MISSIONS, ORIGINS, originOpen } from './campaign.js';
+import { createMission, MISSIONS, ORIGINS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle } from './storyBattles.js';
@@ -64,7 +64,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.84.0';
+const VERSION = '2.85.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -74,7 +74,7 @@ injectRivalStyles(); preloadRivals();
 let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mode */ }
 const { tester: TESTER, dev: DEV } = readDevMode(location.search, rawStore);
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
 const hubTheme = () => (ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
 let wildEnc = null; // the wild encounter being fought (exploration mode), else null
@@ -101,7 +101,7 @@ function updateMusic() {
   if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? (match.fight === 'wheel' ? 'stage5' : 'stage3') : 'arena');
+  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((STORY_BATTLES[match.fight] || {}).music || 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
@@ -471,7 +471,7 @@ function createView(u) {
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
   if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? 3.2 : 2.05; }   // a rival billboard looks taller from above
-  if (v.giant) { hp.sprite.position.y = 2.35; hp.sprite.scale.set(1.5, 0.26, 1); }
+  if (v.giant) { v.turns = fpC.cols === fpC.rows; hp.sprite.position.y = (CONFIG.monsters[u.type].tall || 2.03) + 0.32; hp.sprite.scale.set(1.5, 0.26, 1); }
   if (root.userData.ink) { v.ink = root.userData.ink; v.sign = 1; hp.sprite.position.y = v.ink.h + (v.ink.entry.y0 || 0) + 0.42; }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
@@ -510,7 +510,7 @@ function buildWorld() {
 function faceTo(v, from, to, ms = 130) {
   const a0 = v.root.rotation.y; let a1 = Math.atan2(to.x - from.x, to.z - from.z);
   // A Colossus never turns sideways (its body would no longer match its tiles): it faces only forward or back.
-  if (v.giant) { const dz = to.z - from.z; a1 = Math.abs(dz) < 0.05 ? v.facing : dz > 0 ? 0 : Math.PI; }
+  if (v.giant && !v.turns) { const dz = to.z - from.z; a1 = Math.abs(dz) < 0.05 ? v.facing : dz > 0 ? 0 : Math.PI; }
   while (a1 - a0 > Math.PI) a1 -= Math.PI * 2; while (a1 - a0 < -Math.PI) a1 += Math.PI * 2;
   v.facing = a1;
   return tween(ms, (k) => { v.root.rotation.y = a0 + (a1 - a0) * ease.out(k); });
@@ -1098,7 +1098,7 @@ function abilityPreview(s) {
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
     for (const f of livingUnits(state, opposing(s.team))) if (f !== t && chebyshev(f, t) === 1) list.push({ ...f, d: Math.max(1, Math.round(abilityDamage(state, s, f, ab.mult) * ab.splash)) });
-    return '<b>Eruption</b>: ' + dmgList(list.map((w) => ({ ...w, type: w.type }))) + ' · no counter';
+    return '<b>' + ab.name + '</b>: ' + dmgList(list.map((w) => ({ ...w, type: w.type }))) + ' · no counter';
   }
   const lane = pick.lane, hit = lane.map((p) => unitAt(state, p.x, p.z)).filter(Boolean);
   if (ab.id === 'slam') { const f = [...new Set(hit.filter((w) => w.team !== s.team))]; return '<b>Slam</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.power) }))) + ' · push 1 (+' + ab.crashBonus + ' crash)'; }
@@ -2046,15 +2046,15 @@ async function playAbility(ev) {
     await finishHits(ev.hits, 0x5fd0ff);
     logLine('<b>' + nm(u) + '</b> uses Shock Baton on ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : h.stunned ? ', stunned' : '')).join('') + '.', side);
   } else if (ev.id === 'eruption') {
-    const q = world(ev.at.x, ev.at.z);
+    const q = world(ev.at.x, ev.at.z), eC = (abilityOf(u) || {}).color || 0xff6a20, wet = eC !== 0xff6a20, h0 = v.turns ? 2 : 1;
     await faceTo(v, p, q, 140); sfx.windup();
     await tween(160, (k) => v.body.scale.set(1 + 0.15 * k, 1 - 0.2 * k, 1 + 0.15 * k));
-    sfx.shoot(); fx.flash(up(p, 1.0), 0xff7a1a, { size: 2.2 }); v.body.scale.set(1, 1, 1);
-    await fx.projectile(up(p, 1.1), up(q, 0.7), 0xff6a20, 420);
-    fx.ring(q, 0xff6a20, { max: 3.4, life: 0.7 }); fx.burst(up(q, 0.4), 0xffb347, { count: 50, speed: 4, size: 0.3 });
-    for (const [i, h] of ev.hits.entries()) await abilityHitFx(h, 0xff6a20, i === 0);
-    await finishHits(ev.hits, 0xff6a20);
-    logLine('<b>' + nm(u) + '</b> erupts: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', side);
+    sfx.shoot(); fx.flash(up(p, h0), wet ? eC : 0xff7a1a, { size: 2.2 }); v.body.scale.set(1, 1, 1);
+    await fx.projectile(up(p, h0 + 0.1), up(q, 0.7), eC, 420);
+    fx.ring(q, eC, { max: 3.4, life: 0.7 }); fx.burst(up(q, 0.4), wet ? 0xdff6ff : 0xffb347, { count: 50, speed: 4, size: 0.3 });
+    for (const [i, h] of ev.hits.entries()) await abilityHitFx(h, eC, i === 0);
+    await finishHits(ev.hits, eC);
+    logLine('<b>' + nm(u) + '</b> ' + (wet ? 'uses ' + ev.name : 'erupts') + ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', side);
   } else if (ev.id === 'volley') {
     const end = world(ev.lane[ev.lane.length - 1].x, ev.lane[ev.lane.length - 1].z);
     await faceTo(v, p, end, 140);
@@ -2122,14 +2122,43 @@ async function playLava(ev) {
 
 // Glacier Walls melting at the start of their builder's turn: sink + mist.
 // v2.64 story goals: crimson eats floor tiles, and reinforcements arrive.
-async function playSpread(ev) {
-  await camWait(ev.tiles, 150);
-  sfx.lava(); fx.kick(0.2);
-  for (const t of ev.tiles) { const p = world(t.x, t.z); fx.ring(p, 0xff2a3a, { max: 1.3, life: 0.6 }); fx.burst(up(p, 0.1), 0xff2a3a, { count: 14, speed: 1.8, size: 0.24 }); }
+function redrawBoard() {
   seeThru.clear(boardHolder); disposeTree(boardHolder); boardHolder.clear();
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
   if (art.ink) inkifyTree(board.group, { convert: false });
   seeThru.track(board.group); syncGoal();
+}
+// v2.85 the quay breaks up (crumble.js): cracks first, a round later those tiles go under.
+async function playCracks(ev) {
+  await camWait(ev.tiles, 150); sfx.rumble(); fx.kick(0.25); syncGoal();
+  for (const t of ev.tiles) fx.burst(up(world(t.x, t.z), 0.1), 0xb8a890, { count: 6, speed: 1, size: 0.18 });
+  logLine('The ground cracks! <b>' + ev.tiles.length + ' tiles</b> fall at the start of your next turn.', 'e');
+  fx.text('CRACKING', up(world(ev.tiles[0].x, ev.tiles[0].z), 0.6), { color: '#ff8a7a', size: 0.9, life: 1.4 }); await sleep(620);
+}
+async function playCrumble(ev) {
+  await camWait(ev.tiles, 150); sfx.rumble(); sfx.crit(); fx.kick(0.5);
+  for (const t of ev.tiles) { const p = world(t.x, t.z); fx.burst(up(p, 0.1), 0xcfe6ee, { count: 14, speed: 2.4, size: 0.26 }); fx.ring(p, 0x9fd4e4, { max: 1.4, life: 0.7 }); }
+  redrawBoard();
+  logLine(ev.tiles.length + ' tiles of the quay fall into the water.', 'e');
+  await Promise.all(ev.washed.map((w) => {
+    const v = views.get(w.unitId), u = U(w.unitId); if (!v || !u) return null;
+    const a = v.root.position.clone(), b = uPos(u); logNote('<b>' + nm(u) + '</b> is washed ashore and takes ' + w.damage + '.', sideOf(u));
+    fx.text('-' + w.damage, up(a, 0.6), { color: '#8fdcff' }); setFrac(v, w.hpAfter / u.maxHp);
+    return tween(520, (k) => { v.root.position.lerpVectors(a, b, ease.out(k)); v.root.position.y = b.y - Math.sin(k * Math.PI) * 0.5; }).then(() => { v.root.position.copy(b); });
+  }));
+  await sleep(300);
+}
+async function playEnrage(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  await camWait([u], 150); sfx.rumble(); fx.kick(0.4); const p = up(uPos(u), 1.2);
+  fx.flash(p, 0xff4a3a, { size: 4 }); fx.ring(uPos(u), 0xff4a3a, { max: 3.6, life: 0.9 }); fx.text('+' + ev.ap + ' AP', up(p, 1.6), { color: '#ff8a7a', size: 1.1, life: 1.5 });
+  logLine('<b>' + nm(u) + '</b> is hurt and furious: +' + ev.ap + ' AP every turn.', 'e'); await sleep(700);
+}
+async function playSpread(ev) {
+  await camWait(ev.tiles, 150);
+  sfx.lava(); fx.kick(0.2);
+  for (const t of ev.tiles) { const p = world(t.x, t.z); fx.ring(p, 0xff2a3a, { max: 1.3, life: 0.6 }); fx.burst(up(p, 0.1), 0xff2a3a, { count: 14, speed: 1.8, size: 0.24 }); }
+  redrawBoard();
   logLine('The crimson spreads: ' + ev.tiles.length + ' more tiles burn.', 'e');
   await sleep(420);
 }
@@ -2148,13 +2177,29 @@ function keyTex() {
   for (const [w, col] of [[13, '#1a1208'], [6, '#ffc83a']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); x.arc(-13, 0, 8, 0, 7); x.moveTo(-5, 0); x.lineTo(22, 0); x.moveTo(13, 0); x.lineTo(13, 8); x.moveTo(21, 0); x.lineTo(21, 9); x.stroke(); }
   _keyTex = new THREE.CanvasTexture(c); _keyTex.colorSpace = THREE.SRGBColorSpace; return _keyTex;
 }
+// v2.85 cracks across a tile, red light coming up through them.
+let _crackTex = null;
+function crackTex() {
+  if (_crackTex) return _crackTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  x.fillStyle = 'rgba(150,20,24,.34)'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#ff5a4a'; x.lineWidth = 5; x.strokeRect(4, 4, 120, 120); x.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * 6.283 + rnd() * 0.5, pts = [[60, 66]]; for (let k = 1; k < 5; k++) pts.push([60 + Math.cos(a) * k * 17 + (rnd() - 0.5) * 16, 66 + Math.sin(a) * k * 17 + (rnd() - 0.5) * 16]);
+    for (const [w, col] of [[9, '#120606'], [3, '#ff7a5a']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); pts.forEach((p, k) => (k ? x.lineTo(...p) : x.moveTo(...p))); x.stroke(); }
+  }
+  _crackTex = new THREE.CanvasTexture(c); _crackTex.colorSpace = THREE.SRGBColorSpace; return _crackTex;
+}
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 function syncGoal() {
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
   const g = started && state.story ? state.goal : null;
-  if (g && g.kind === 'beat') {   // a gold key over whoever carries it
+  if (g && g.kind === 'beat' && g.key !== false) {   // a gold key over whoever carries it
     const u = state.units.find((q) => q.type === g.who && q.team === 'enemy' && q.alive), v = u && views.get(u.id);
     if (v && !v.root.getObjectByName('goalKey')) { const k = new THREE.Sprite(new THREE.SpriteMaterial({ map: keyTex(), transparent: true, depthWrite: false })); k.name = 'goalKey'; k.scale.set(0.62, 0.62, 1); k.position.y = 2.95; v.root.add(k); }
+  }
+  for (const t of (g && state.doomed) || []) {   // cracked ground: it falls at the start of your next round
+    const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.04, TS - 0.04), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, opacity: 0.9, depthWrite: false }));
+    q.rotation.set(-Math.PI / 2, 0, (t.x * 3 + t.z) % 4 * Math.PI / 2); q.position.set(p.x, p.y + 0.065, p.z); q.renderOrder = 2; q.userData.crack = t.x + t.z; goalGroup.add(q);
   }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -2167,7 +2212,7 @@ function paintGoalChip() {
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
   const g = state.goal;
-  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : b.chip || 'WIN THE FIGHT';
+  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
 }
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
@@ -2211,6 +2256,9 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'rage') await playRage(ev, tk);
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
+    else if (ev.type === 'cracks') await playCracks(ev);
+    else if (ev.type === 'crumble') await playCrumble(ev);
+    else if (ev.type === 'enrage') await playEnrage(ev);
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
@@ -2366,7 +2414,7 @@ function finishGame() {
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
     if (story) {
-      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && state.winReason === 'goal' ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player');
@@ -3150,7 +3198,7 @@ const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3
   (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold</div>'; };
 // The card beside the map. A locked place only says how to get there.
 function placeCard(id) {
-  const o = SPOTS[id].origin; if (o) return { html: '<h3>' + ORIGINS[o].name + ' · ' + ORIGINS[o].place + '</h3><p>' + ORIGINS[o].line + '</p>', go: 'PLAY THE PROLOGUE' };
+  const o = SPOTS[id].origin; if (o) { const c = storyCard(o); return { html: '<h3>' + c.name + ' · ' + c.place + '</h3><p>' + c.line + '</p>', go: c.chapter ? 'PLAY THE MISSION' : 'PLAY THE PROLOGUE' }; }
   if (!storyReached(id)) { const x = STORY_ZONES.flatMap((z) => zoneOf(z, TESTER).exits).find((e) => e.to === id); return { html: '<h3>' + PLACE_NAMES[id] + '</h3><p>' + (x ? x.msg : '') + '</p>', go: 'LOCKED', off: true }; }
   if (!DEV && ex.active && ex.zone.id === id) return { html: zoneHTML(id), go: 'YOU ARE HERE', off: true };
   return { html: zoneHTML(id), go: started && !state.winner && !DEV ? 'GO HERE NEXT' : 'EXPLORE ' + ZONES[id].short };
@@ -3187,6 +3235,12 @@ function paintOrigins(inGame, story) {
   b.classList.toggle('hidden', inGame || (!story && campaign.done(START_ORIGIN)));
   b.innerHTML = next ? (campaign.started(next) ? 'CONTINUE' : campaign.originId ? 'PLAY' : 'START WITH') + ' THE PROLOGUE<small>' + (ORIGINS[next].name + ' · ' + ORIGINS[next].place).toUpperCase() + (campaign.originId ? '' : ' · STORY + TUTORIAL') + '</small>' : 'CHARACTER PROLOGUES<small>PLAY AGAIN · MORE COMING SOON</small>';
 }
+// v2.85 later chapters (Return to Aethel): a button in Story mode for whoever may play them (testers for now).
+const btnChapter = (() => { const b = document.createElement('button'); b.id = 'btnChapter'; b.className = 'hidden'; b.style.cssText = 'width:100%;margin-top:8px'; $('storyOpts').appendChild(b); b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission('aethelReturn', campaign.done('aethelReturn')); }); return b; })();
+function paintChapter(inGame, story) {
+  const id = 'aethelReturn', c = storyCard(id); btnChapter.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
+  btnChapter.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + c.name.toUpperCase() + '<small style="display:block;font-size:10.5px;opacity:.8;letter-spacing:.06em">TEST VERSION · ONLY YOU CAN SEE THIS</small>';
+}
 function paintMenu() {
   refreshIdle();
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
@@ -3204,7 +3258,7 @@ function paintMenu() {
   $('diffNote').textContent = NOTES[settings.difficulty];
   $('mapNote').textContent = NOTES[settings.map] + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
-  paintOrigins(inGame, story);
+  paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
@@ -3357,7 +3411,7 @@ async function openOrigins() {
 }
 async function startMission(id, restart) {
   if (restart) campaign.replay(id);
-  campaign.setCurrent(id);
+  if (ORIGINS[id]) campaign.setCurrent(id);
   await loadLazySprites();
   if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
@@ -3373,6 +3427,7 @@ async function retryMission() { const f = match.fight; const s = await cg.squad(
 function closeMission() { mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
+  if (m.def.chapter) { sfx.win(); await cg.complete(m.id, { first }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
   profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
@@ -3393,8 +3448,9 @@ function missionFight(id, squad) {
   userMoved = false; syncTitle(); fitCamera(true);
   logLine('<b>' + b.name + '</b>. ' + b.goalText + ' Protect <b>' + heroName() + '</b>.');
   blog.turn(1, state.turn); refreshUI(); updateMusic();
-  const tk = runToken;
-  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk === runToken) checkAutoEnd(); });
+  const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
+  if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
+  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if (boss && state.turn === 'player' && !sel && !camUser) camSquad(); checkAutoEnd(); });
   sfx.turn();
 }
 // The one hint for this moment, or null (hints off, enemy turn, something animating).
@@ -3730,7 +3786,8 @@ function frame() {
     if (state.ult) syncMultFx(v, T);
     syncRageFx(v, T);
     for (const s of v.spin) {
-      if (s.kind === 'spin') s.o.rotation.y += dt * s.speed;
+      if (s.kind === 'sway') s.o.userData.sway(T + v.phase);
+      else if (s.kind === 'spin') s.o.rotation.y += dt * s.speed;
       else if (s.kind === 'glow') s.o.material.emissiveIntensity = 0.8 + 0.5 * Math.sin(T * 4);
       else if (s.kind === 'spark') { s.o.rotation.z += dt * 9; s.o.scale.setScalar(0.05 + 0.035 * Math.abs(Math.sin(T * 13 + v.phase))); }
       else s.o.rotation.x = -0.3 + Math.sin(T * 5 + v.phase) * 0.12 * s.s;
@@ -3751,7 +3808,7 @@ function frame() {
   pathMat.opacity = 0.75 + 0.25 * pulse;
   const follow = (ring, id, y) => {
     const v = id && views.get(id), u = id && U(id);
-    if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * 1.1, rs); else ring.scale.setScalar(rs); } else ring.visible = false;
+    if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * (v.turns ? 2.2 : 1.1), rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
   if (art.ink) tgtRing.rotation.z += dt * 0.7;

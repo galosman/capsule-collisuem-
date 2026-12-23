@@ -6,12 +6,12 @@ import { SPOTS, LANDMARKS, ATLAS_IMG, ATLAS_SMALL, fitW, maxW, startView, clampV
 import { toScreen, MAP_RATIO } from '../src/worldMap.js';
 import { PLACE_NAMES } from '../src/placeNames.js';
 import { ZONES, zoneOf, buildGrid, floodFrom, nearestInteractable, RANGE } from '../src/hubZones.js';
-import { ORIGINS } from '../src/campaign.js';
+import { storyCard } from '../src/campaign.js';
 
 const WINDOWS = [[390, 560], [320, 330], [574, 390], [1500, 1080], [800, 1000]];
 test('every zone has a pin and a name, every prologue pin a prologue', () => {
   for (const id of Object.keys(ZONES)) { assert.ok(SPOTS[id], id); assert.equal(ZONES[id].short, PLACE_NAMES[id].toUpperCase()); }
-  for (const [id, p] of Object.entries(SPOTS)) assert.ok(ZONES[id] || ORIGINS[p.origin], id);
+  for (const [id, p] of Object.entries(SPOTS)) assert.ok(ZONES[id] || storyCard(p.origin), id);
   for (const id of [...Object.keys(SPOTS), ...Object.keys(LANDMARKS)]) assert.ok(PLACE_NAMES[id], id);
   for (const f of [ATLAS_IMG, ATLAS_SMALL]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
 });

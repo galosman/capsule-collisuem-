@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.84.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.85.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -185,6 +185,12 @@ Current version: **2.84.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Dev (cheats on, so the separate dev save): `instant` = one tap on a pin goes there at once, prologues included (SPOTS with `origin`), from the Story menu, `#xTravel` MAP in any city or prologue (key M, pad LT) and ⚙ "Travel map" during a fight.
   - Travel points (v2.84, regular players, Justin: "travel points in the main story"): zone field `travel: {x, z}` = a signpost with a violet gem, an interactable kind `travel` (TRAVEL MAP button) that opens the same map; only reached places can be picked, you arrive at the other city's travel point. Give new zones one, all 8 cells around it free (tested). Prologues have none.
   - Pad: stick / d-pad jumps between places, A goes, B closes, right stick slides, triggers zoom. Hook `__capsule.travel`. Tests `tests/travelMap.test.mjs`, `tools/e2e-travel.mjs W H tag` (URL env without a query for live).
+- Return to Aethel (v2.85, Justin: search the ruins for clues, the ground collapses, run, then a sea serpent, "it's either you or him"): a story CHAPTER, TESTERS ONLY until Justin has played it (delete `preview: true` in CHAPTERS, campaign.js). Open it from Story mode (`#btnChapter`) or the dev travel map (pin AETHEL RUINS).
+  - UNDECIDED by Justin, so keep it neutral: who searches (`src/searchParty.js` = the one place to swap: stand-in Kira + orphans), what the clues are ("clues" only), who put the serpent there. The later Kael / Orphan Man scene is NOT part of it.
+  - Chapters: `CHAPTERS` / `CHAPTER_IDS` (campaign.js, campaignSave.js), `storyCard(id)` = origin or chapter; a chapter sets no originId, unlocks nobody, shows no YOU ARE HERE map. New mission steps `search` (several spots, any order) and `flee`; battle encounters with `auto: true` open the squad picker by themselves.
+  - The run: `src/collapse.js` (pure: which cell falls when, always a way ahead) + `startFlee` / `runFlee` in explore.js; zone `sink` = start, safe end, holes. The edge speeds up behind a fast runner and slows for a slow one; falling in = start of the run again. `src/ruinsLook.js` draws the ruins (ground = one InstancedMesh, `city.ground.place`).
+  - The fight: battle `serpent` (storyBattles.js), look `aethelRuins`, boss `aethelSerpent` (storyUnits.js, 2x2, walks on water; drawn by `src/serpentModel.js` until there is art). `noSymbol: ['enemy']` = that side has no Symbol. `goal.crumble` (`src/crumble.js`): every 2nd round 7 tiles crack (`state.doomed`, shown one turn), then become Water; at least 24 connected tiles stay, never next to the commander, washed units lose 12 HP but never die. `goal.rage` = +2 AP under half HP. Events cracks / crumble / enrage.
+  - Sims (`node tools/story-sim.mjs 100 serpent`, AI stand-in): 63%, about 11 rounds. Tests `tests/aethelReturn.test.mjs`, `tools/e2e-return.mjs W H tag` (URL env without a query for live, ART=classic).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

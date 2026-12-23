@@ -9,6 +9,7 @@ import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
+import { pickCracks } from './crumble.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
@@ -251,13 +252,15 @@ export function generateBoard(seed) {
 function storySpawns(team, story, n, board) {
   const types = (story.teams[team] || []).filter((t) => CONFIG.monsters[t]), at = story.places && story.places[team];
   if (!at) return spawnsFor(team, types, n, board);
-  return ['symbol', ...types].slice(0, at.length).map((t, i) => [t, at[i][0], at[i][1]]);
+  return [...(story.noSymbol && story.noSymbol.includes(team) ? [] : ['symbol']), ...types].slice(0, at.length).map((t, i) => [t, at[i][0], at[i][1]]);
 }
 // v2.64 mission goals (state.goal, set by story fights only; every other fight has none and plays as before):
 //   { kind: 'survive', turns: 5 }                          still standing after round 5 = you win
 //   { kind: 'reach', who: 'fieldOrphan', tiles: [[x, z]] } that piece reaches a tile = you win; it falls = you lose
 //   { kind: 'beat', who: 'keyWarden' }                      that enemy falls = you win (its Symbol still counts too)
-// Extras for any goal: `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
+//   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
+// Extras for any goal: `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
+// 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
 // `spread` [{ turn, tiles: [[x, z], ...] }] turn into Lava then (they burn from the next turn on).
 export const wavesLeft = (s) => ((s.goal && s.goal.waves) || []).some((w) => w.turn > s.turnNumber);
 const goalWon = (s) => { s.winner = 'player'; s.winReason = 'goal'; };
@@ -274,11 +277,36 @@ function freeNear(s, x, z) {
   }
   return best;
 }
+// v2.85 the ground under the fight: what cracked last time falls, then the next tiles crack (s.doomed).
+function crumbleTurn(s, rule) {
+  const out = [], hero = symbolOf(s, 'player'); if (!hero) return out;
+  if (s.doomed && s.doomed.length) {
+    const tiles = s.doomed, washed = []; s.doomed = [];
+    for (const t of tiles) s.board[t.z][t.x] = 'Water';
+    for (const t of tiles) {
+      const u = unitAt(s, t.x, t.z); if (!u || Number.isFinite(enterCost(u, 'Water'))) continue;
+      if (isProp(u)) { u.hp = 0; u.alive = false; continue; }
+      const at = freeNear(s, t.x, t.z); if (!at) continue;
+      const damage = Math.max(0, Math.min(rule.dmg, u.hp - 1)); u.hp -= damage; u.x = at[0]; u.z = at[1];
+      washed.push({ unitId: u.id, from: t, to: { x: at[0], z: at[1] }, damage, hpAfter: u.hp });
+    }
+    out.push({ type: 'crumble', tiles, washed });
+  }
+  if (s.turnNumber >= rule.first && (s.turnNumber - rule.first) % rule.every === 0) {
+    const foe = s.units.find((u) => u.alive && u.team === 'enemy' && !isProp(u)) || hero;
+    s.doomed = pickCracks(s.board, rule, hero, foe, s.turnNumber);
+    if (s.doomed.length) out.push({ type: 'cracks', tiles: s.doomed.slice() });
+  }
+  return out;
+}
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
   const g = s.goal, out = [];
   if (!g || s.winner) return out;
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
+  if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
+  const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
+  if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); }
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
   if (sp) {
     const tiles = sp.tiles.filter(([x, z]) => SPAWN_OK.has(s.board[z][x]));

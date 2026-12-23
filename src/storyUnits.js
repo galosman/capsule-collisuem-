@@ -90,6 +90,13 @@ export const STORY_UNITS = {
     name: 'Duty Clerk', element: 'Neutral', human: true, hp: 78, atk: 19, def: 12, move: 3, range: 2, crit: 0.05, model: 'dutyClerk', skin: 'dutyClerk', coat: 0x5a2a2c, hat: 0x2a2020, unitClass: 'melee',
     role: 'Collector', trait: 'Human (Neutral). Reads out what everybody owes, starting with himself.'
   },
+  // The harbor serpent (v2.85, Return to Aethel): one boss, 2x2 tiles, at home on the quay and in the water. The text never
+  // says why it is there (Justin is holding that back).
+  aethelSerpent: {
+    name: 'Harbor Serpent', element: 'Water', hp: 440, atk: 28, def: 16, move: 3, range: 1, crit: 0.06, model: 'aethelSerpent', waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
+    role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Below half HP it gets faster.',
+    ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', cost: 4, range: 4, mult: 0.9, splash: 0.5, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
+  },
   // What a missed Quota sends: red shadows of the people it took.
   crimsonShade: {
     name: 'Crimson Shade', element: 'Neutral', hp: 58, atk: 21, def: 9, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'shadowFiend', modelAs: 'shadowFiend', skin: 'crimsonShade', unitClass: 'melee',

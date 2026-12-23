@@ -7,6 +7,8 @@ import { HERO_ULTS } from './commanders.js';
 
 export const CAMPAIGN_KEY = 'capsule.campaign.v1';
 export const ORIGIN_IDS = ['kael', 'orphan', 'cleo', 'therma', 'seraphina', 'phattra'];
+export const CHAPTER_IDS = ['aethelReturn'];   // story missions after the prologues (v2.85): same flags, never your origin
+const SAVED = [...ORIGIN_IDS, ...CHAPTER_IDS];
 export const cleanHeroName = (n) => String(n == null ? '' : n).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 export function createCampaignSave(storage) {
@@ -17,12 +19,12 @@ export function createCampaignSave(storage) {
   const sanitize = (d) => {
     const b = fresh(); if (!d || typeof d !== 'object') return b;
     const h = obj(d.hero), prologues = {}, rapport = {};
-    for (const id of ORIGIN_IDS) if (obj(d.prologues)[id]) prologues[id] = { flags: strs(d.prologues[id].flags), done: d.prologues[id].done === true, pos: null };
+    for (const id of SAVED) if (obj(d.prologues)[id]) prologues[id] = { flags: strs(d.prologues[id].flags), done: d.prologues[id].done === true, pos: null };
     for (const [k, n] of Object.entries(obj(d.rapport))) if (Number.isFinite(n)) rapport[k] = Math.floor(n);
     return {
       v: 1, originId: ORIGIN_IDS.includes(d.originId) ? d.originId : null, era: d.era === 'episode_replay' ? 'episode_replay' : 'prologue',
       hero: { id: 'hero', name: cleanHeroName(h.name), ult: HERO_ULTS[h.ult] ? h.ult : b.hero.ult, ults: Object.keys(HERO_ULTS) },
-      played: typeof d.played === 'boolean' ? d.played : null, hints: strs(d.hints), current: ORIGIN_IDS.includes(d.current) ? d.current : null,
+      played: typeof d.played === 'boolean' ? d.played : null, hints: strs(d.hints), current: SAVED.includes(d.current) ? d.current : null,
       prologues, episodes: obj(d.episodes), rapport
     };
   };
@@ -49,7 +51,7 @@ export function createCampaignSave(storage) {
     started: (id) => !!(data.prologues[id] && data.prologues[id].flags.length),
     done: (id) => !!(data.prologues[id] && data.prologues[id].done),
     // The first finished prologue is your origin; the others can still be played afterwards.
-    finish(id) { const p = pro(id), first = !p.done; p.done = true; if (!data.originId) data.originId = id; write(); return first; },
+    finish(id) { const p = pro(id), first = !p.done; p.done = true; if (!data.originId && ORIGIN_IDS.includes(id)) data.originId = id; write(); return first; },
     replay(id) { const d = pro(id).done; data.prologues[id] = { flags: [], done: d, pos: null }; write(); },
     // What explore.js needs from a save while a mission runs (same calls as exploreSave.js; no gold, caches or trader here).
     adapter(id, zoneId) {
