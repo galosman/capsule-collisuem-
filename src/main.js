@@ -51,6 +51,7 @@ import { STORY_BATTLES, storyBattle } from './storyBattles.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
+import { showYouAreHere, preloadMap, mapOpen, mapTap } from './worldMap.js';
 import { ZONES, zoneOf, exitOpen } from './hubZones.js';
 import { readDevMode, setDevMode } from './devMode.js';
 import * as PR from './practice.js';
@@ -61,7 +62,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.78.0';
+const VERSION = '2.79.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2765,6 +2766,7 @@ function gpRoot() {
   if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
   if ((e = $('svOv'))) return { el: e, back: skipVideo };
+  if ((e = $('wmOv'))) return { el: e, back: mapTap };
   if ((e = vis('cgOv'))) return { el: e, back: x(e) };
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
@@ -3348,11 +3350,13 @@ async function retryMission() { const f = match.fight; const s = await cg.squad(
 function closeMission() { mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
-  profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit); sfx.win();
+  profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
+  await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
   closeMission(); openMenu(); updateMusic();
 }
 function missionFight(id, squad) {
+  preloadMap();
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
@@ -3866,7 +3870,7 @@ ex = initExplore({
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || mapOpen(),
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
   getCam: () => camMode,

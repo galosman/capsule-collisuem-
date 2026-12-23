@@ -36,6 +36,13 @@ const fight = async (id) => {
   ok(await until(() => !document.querySelector('#cgOv').classList.contains('hidden')), id + ': squad picker'); await wait(300); await shot(id + '-squad'); await click('#cgGo');
   ok(await until((q) => window.__capsule.started && window.__capsule.match.fight === q, id), id + ': fight starts'); await wait(3000); await shot(id + '-fight');
 };
+// the world map after a prologue: first tap = straight to the place, second = continue
+const map = async (o, name) => {
+  ok(await until(() => { const e = document.getElementById('wmOv'); return e && !e.classList.contains('load'); }), 'world map opens'); await wait(500); await shot(o + '-map-wide'); await wait(1900); await shot(o + '-map-mid');
+  if (o === 'kael') ok(await until(() => document.getElementById('wmOv').classList.contains('there'), null, 15000), 'the zoom arrives by itself'); else { await click('#wmOv'); await wait(100); ok(await ev(() => document.getElementById('wmOv').classList.contains('there')), 'a tap skips the zoom'); }
+  await wait(600); await shot(o + '-map'); const t = (await page.textContent('#wmTag')).toUpperCase(), r = await page.locator('#wmTag').boundingBox();
+  ok(t.includes('YOU ARE HERE' + name) && r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + r.height <= h, 'sign on screen: ' + t); await click('#wmOv');
+};
 const win = async () => { await ev(() => window.__capsule.forceEnd('player')); ok(await until(() => !document.getElementById('result').classList.contains('hidden')), 'result screen: ' + await page.textContent('#resultTitle')); await wait(300); await shot('result'); await click('#btnAgain'); await wait(900); };
 
 await page.goto(URL, { waitUntil: 'load' }); await wait(1500);
@@ -96,6 +103,7 @@ if (PART !== 'orphan') {
   await click('#ultBtn'); await wait(600); await shot('wheel-ult'); ok((await page.textContent('#ultPanel')).toLowerCase().includes('maelstrom'), 'ULT panel: Maelstrom');
   await win(); ok(await scene('kael-end'), 'ending scene'); await skip();
   ok(await until(() => !!document.getElementById('svOv')), 'closing video opens'); await wait(1200); await shot('video'); await click('#svSkip');
+  await map('kael', 'AETHEL');
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
   ok(await ev(() => window.__capsule.campaign.originId === 'kael' && window.__capsule.campaign.done('kael')), 'origin saved as Kael');
@@ -118,6 +126,7 @@ if (PART !== 'kael') {
   await fight('breakout'); ok(!(await ev(() => document.getElementById('hint').classList.contains('coach'))), 'no tips after YES, played before'); ok((await page.textContent('#goalChip')) === 'GET THE KEY', 'goal chip');
   await ev(() => window.__capsule.endTurn()); ok(await until(() => window.__capsule.state.turn === 'player' && !window.__capsule.busy, null, 90000), 'enemy turn'); await wait(1200); await shot('breakout-r2');
   await win(); ok(await scene('cell-end'), 'ending scene'); await wait(900); await shot('cellar-end'); await skip();
+  await map('orphan', 'THE DOCKS');
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('orphan-done'); await click('#cgGo'); await wait(500);
 }
 const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404/.test(l)); ok(!bad.length, 'no page errors ' + bad.slice(0, 5).join(' | '));
