@@ -18,7 +18,7 @@ async function open(tester) {
     if (tester) localStorage.setItem('capsule.tester', '1');   // cheats off: the real save
     localStorage.setItem('capsule.explore.v1', JSON.stringify({ gold: 200, caches: [], cleared: [], pos: { ashford: { x: 31, z: 24, face: 0 } }, offers: {}, seen: [], where: tester ? 'ashford' : 'south' }));
   }, tester);
-  await page.goto(URL, { waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.goto(URL, { waitUntil: 'load' }); await page.waitForFunction(() => window.__capsule, null, { timeout: 45000 }); await page.waitForTimeout(1500);
   return page;
 }
 {
