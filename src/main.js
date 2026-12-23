@@ -80,7 +80,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.106.0';
+const VERSION = '2.107.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2420,14 +2420,7 @@ async function playObjective(ev) {
 const quotaUI = createQuotaUI({
   TS, camera, sfx, banner, log: logLine, state: () => state, started: () => started, kick: (n) => fx.kick(n), text: (s, p, o) => fx.text(s, p, o),
   heightAt: (x, z) => { const h = (SIZE - 1) / 2; return terrainHeight(Math.round(x / TS + h), Math.round(z / TS + h)); },
-  free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); },
-  hurt: async (hits) => {   // everybody pays at once
-    await Promise.all(hits.map(async (h) => {
-      const v = views.get(h.unitId), u = U(h.unitId); if (!v || !u) return;
-      logNote('<b>' + nm(u) + '</b> pays ' + h.damage + ' health.', sideOf(u)); fx.text('-' + h.damage, up(uPos(u), 0.6), { color: '#ff8a7a' }); flashUnit(v); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true;
-      await sleep(420); if (h.killed) await deathAnim(v, 0xff4a3a);
-    }));
-  }
+  free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); }
 });
 
 /* ------------------------------ turn flow ------------------------------ */
@@ -2464,7 +2457,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
     else if (ev.type === 'objective') await playObjective(ev);
-    else if (ev.type === 'fill' || ev.type === 'quota') { paintGoalChip(); await quotaUI.play(ev); }
+    else if (ev.type === 'fill') { paintGoalChip(); await quotaUI.play(ev); }
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);

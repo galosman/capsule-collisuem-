@@ -1,4 +1,4 @@
-// "Make Your Quota" (v2.103): menu, 6v6 on the big court, circle + meters, a fill, the watch at zero, the circle moving, the arrow.
+// "Make Your Quota" (v2.103): menu, 6v6 on the big court, circle + meters, a fill, a Quota made, the circle moving, the win at 100%, the arrow.
 // Usage: SCRATCH=/tmp/capsule-scratch node tools/e2e-quota.mjs 390 844 portrait   (MAP=court | lane | court24.. or DEV=1 = tester menu, STAY=1 = the circle stays, URL=live address without a query)
 // The enemy is always led by Kael here: Therma's Clear Head would thaw the enemies the test freezes.
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -19,25 +19,27 @@ if (dev) { await page.tap(`#segBig button[data-v=${MAP}]`); await page.tap('#seg
 const moves = !process.env.STAY && MAP !== 'lane';
 await page.locator('#winGroup').scrollIntoViewIfNeeded(); await shot('menu');
 await page.tap('#btnStart'); await until(() => window.__capsule.state.win && !document.querySelector('#goalChip.hidden') && document.getElementById('goalChip'));
-ok(/6 ROUNDS.*QUOTA 0\/45.*CIRCLE EMPTY/.test(await page.textContent('#goalChip')), 'chip: ' + await page.textContent('#goalChip'));
+ok(/YOU 0% · THEM 0% · CIRCLE EMPTY/.test(await page.textContent('#goalChip')), 'chip: ' + await page.textContent('#goalChip'));
 ok(await ev((m) => { const s = window.__capsule.state; return s.board.length === m && s.units.filter((u) => u.team === 'player').length >= 6; }, SIZE), 'board size and a full squad');
 await page.waitForTimeout(3200); await shot('start');
 if (!phone && !(await page.isVisible('#circleArrow'))) console.log('NOTE a wide screen shows the circle from the start');
 else { ok(await page.isVisible('#circleArrow'), 'arrow while the circle is off screen'); await page.tap('#circleArrow'); await page.waitForTimeout(2200); } await shot('circle');
 ok(!(await page.isVisible('#circleArrow')), 'tap on it shows the circle, the arrow goes');
-// three of ours inside, everybody else frozen: +25 at the end of our turn
+// three of ours inside, everybody else frozen: a fill once both have gone
 const put = (n) => ev((n) => { const c = window.__capsule, s = c.state, t = s.win.spots[0].tiles; let i = 0; s.cmd.enemy = 'kael'; for (const u of s.units) if (u.team === 'enemy') u.lead = 'kael'; for (const u of s.units) if (u.type !== 'symbol') { if (u.team === 'enemy') u.frozen = { by: 'x' }; else if (i < n && u.alive) { const q = t[[0, 9, 21][i]]; u.x = q.x; u.z = q.z; i++; } } c.syncViews(); c.refresh && c.refresh(); }, n);
 const end = () => ev(() => { const b = document.getElementById('btnEnd'); b.click(); if (window.__capsule.state.turn === 'player') b.click(); });
-await put(3); await page.waitForTimeout(400); await end(); ok(await until(() => window.__capsule.state.win.score.player >= 20), 'people in the circle fill the Quota'); await shot('fill');
+await put(3); await page.waitForTimeout(400); await end(); ok(await until(() => window.__capsule.state.win.score.player >= 10), 'people in the circle fill the Quota'); await shot('fill');
 ok(await until(() => window.__capsule.state.turn === 'player' && window.__capsule.state.turnNumber === 2 && !window.__capsule.busy), 'our turn again');
-// the watch runs out: they are short, we are not
-await ev(() => { const s = window.__capsule.state; s.win.left = 2; }); await put(3); await end();
+// close to a Quota: the next spot shows; then it is made and the circle moves; then the second one wins
+await ev(() => { window.__capsule.state.win.score.player = 24; }); await put(3); await end();
 await until(() => window.__capsule.state.turnNumber === 3 && window.__capsule.state.turn === 'player'); await page.waitForTimeout(1200);
-ok((await ev(() => !!window.__capsule.state.win.next)) === !!moves, moves ? 'the next spot shows before the watch hits zero' : 'the circle stays, so no next spot'); await page.tap('#btnView'); await page.waitForTimeout(1500); await shot('map');
+ok((await ev(() => !!window.__capsule.state.win.next)) === !!moves, moves ? 'the next spot shows before the Quota is made' : 'the circle stays, so no next spot'); await page.tap('#btnView'); await page.waitForTimeout(1500); await shot('map');
 console.log('NOTE draw calls', await ev(() => { const r = window.__capsule.renderInfo(); return r.calls + ' calls, ' + r.tris + ' triangles'; }));
-const hp = await ev(() => window.__capsule.state.units.filter((u) => u.team === 'enemy').reduce((a, u) => a + u.hp, 0)); await put(3); await end();
-ok(await until(() => window.__capsule.state.win.no === 1), 'the watch hits zero and a new one starts'); await page.waitForTimeout(900); await shot('missed');
-ok(await ev((b) => { const s = window.__capsule.state; return s.win.need === 55 && (s.win.spots[0].cx !== (s.board.length - 1) / 2) === b[1] && s.units.filter((u) => u.team === 'enemy').reduce((a, u) => a + u.hp, 0) < b[0]; }, [hp, !!moves]), 'they paid with health, bigger Quota, the circle ' + (moves ? 'moved' : 'stayed'));
+await put(3); await end(); ok(await until(() => window.__capsule.state.win.no === 1), 'a Quota made'); await page.waitForTimeout(900); await shot('made');
+ok(await ev((m) => { const s = window.__capsule.state; return s.win.score.player === 50 && (s.win.spots[0].cx !== (s.board.length - 1) / 2) === m; }, !!moves), 'we are at 50%, the circle ' + (moves ? 'moved' : 'stayed'));
 ok(await until(() => window.__capsule.state.turnNumber === 4 && window.__capsule.state.turn === 'player'), 'the fight goes on'); await page.waitForTimeout(1500); await shot('moved');
+await ev(() => { window.__capsule.state.win.score.player = 90; }); await put(3); await end();
+ok(await until(() => window.__capsule.state.winner === 'player' && !document.querySelector('#result.hidden')), '100% wins the fight'); await page.waitForTimeout(1200); await shot('won');
+ok(/100%/.test(await page.textContent('#resultText')), 'result: ' + await page.textContent('#resultText'));
 const errs = logs.filter((l) => /error/i.test(l) && !/404/.test(l)); ok(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 await browser.close();

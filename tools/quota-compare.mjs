@@ -6,7 +6,7 @@ import { planAction } from '../src/ai.js';
 import { applyAction } from '../tests/helpers.mjs';
 if (process.env.BASE) QUOTA.base = +process.env.BASE;
 const N = +(process.argv[2] || 40), from = +(process.argv[3] || 0), stay = !process.env.MOVE, C = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
-const r = { games: 0, first: 0, rounds: 0, objective: 0, wipeout: 0, symbol: 0, kos: 0, firstKo: 0, attacks: 0, settles: 0, none: 0, one: 0, both: 0, flips: 0, contested: 0, empty: 0, turns: 0, inside: 0, paidFirst: 0, paidFirstWon: 0, walked: 0, el: {}, move: {}, reach: {}, unit: {} };
+const r = { games: 0, first: 0, rounds: 0, objective: 0, wipeout: 0, symbol: 0, kos: 0, firstKo: 0, attacks: 0, made: 0, flips: 0, contested: 0, empty: 0, turns: 0, inside: 0, paidFirst: 0, paidFirstWon: 0, walked: 0, el: {}, move: {}, reach: {}, unit: {} };
 const add = (o, k, won) => { const a = o[k] || (o[k] = [0, 0]); a[0]++; if (won) a[1]++; };
 for (let i = from; i < from + N; i++) {
   const rng = mulberry32(9000 + i * 13), ap = SQUAD_AP[6], teams = { player: randomTeam(6, rng), enemy: randomTeam(6, rng) };
@@ -22,7 +22,7 @@ for (let i = from; i < from + N; i++) {
     }
     const p = inCircle(s, 'player'), e = inCircle(s, 'enemy'), h = p > e ? 'player' : e > p ? 'enemy' : null;
     r.turns++; r.inside += p + e; if (p && e) r.contested++; if (!p && !e) r.empty++; if (h && hold && h !== hold) r.flips++; if (h) hold = h;
-    if (!s.winner) for (const ev of endTurn(s)) if (ev.type === 'quota') { r.settles++; const n = 2 - ev.late.length; r[n === 2 ? 'both' : n ? 'one' : 'none']++; if (n === 1 && !paidFirst) paidFirst = ev.late[0] === 'player' ? 'enemy' : 'player'; }
+    if (!s.winner) for (const ev of endTurn(s)) if (ev.type === 'fill' && ev.made) { r.made++; paidFirst = paidFirst || ev.team; }
   }
   r.games++; r.rounds += s.turnNumber; if (s.winner === 'player') r.first++; r[s.winReason] = (r[s.winReason] || 0) + 1; r.firstKo += firstKo || s.turnNumber;
   r.kos += s.units.filter((u) => !u.alive && !cfgOf(u).isSymbol && !cfgOf(u).isProp).length; if (paidFirst) { r.paidFirst++; if (s.winner === paidFirst) r.paidFirstWon++; }

@@ -1,12 +1,12 @@
 // "Make Your Quota" on screen (rules: quotaMode.js): the glowing circle, the two meters under the turn counter, a small arrow
 // that points to the circle while it is off screen (tap = the camera goes there), and what happens as a turn ends.
 import * as THREE from '../vendor/three.module.min.js';
-import { QUOTA, inCircle, fillNow, paid } from './quotaMode.js';
+import { QUOTA, inCircle, fillNow } from './quotaMode.js';
 
 const COLOR = { player: 0x2f7dff, enemy: 0xe8281c, both: 0xffffff, none: 0xffc83a };
 const leads = (s) => { const a = inCircle(s, 'player'), b = inCircle(s, 'enemy'); return a > b ? 'player' : b > a ? 'enemy' : a ? 'both' : 'none'; };
 
-// d = { TS, world, heightAt, camera, state(), started(), free(), look(tiles), text(str, pos, opts), sfx, kick, hurt(hits), log, banner }
+// d = { TS, world, heightAt, camera, state(), started(), free(), look(tiles), text(str, pos, opts), sfx, kick, log, banner }
 export function createQuotaUI(d) {
   const css = document.createElement('style');
   css.textContent = `
@@ -14,6 +14,7 @@ export function createQuotaUI(d) {
 #goalChip.quota.late{border-color:#ff5a4a;color:#ffc4b4}
 #goalChip.quota i{display:block;position:relative;height:5px;margin-top:4px;border-radius:3px;background:#0008;overflow:hidden}
 #goalChip.quota i b{position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--c);transition:width .5s}
+#goalChip.quota i s{position:absolute;top:0;bottom:0;left:var(--m);width:2px;margin-left:-1px;background:#ffe6b0}
 #goalChip.quota i u{position:absolute;top:0;bottom:0;left:var(--v);width:var(--n);background:var(--c);opacity:.4}
 body.quotaOn #ticker{margin-top:44px!important}
 #circleArrow{position:fixed;z-index:6;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;min-height:0;border-radius:50%;border:2px solid #ffc83a;background:#1a0c10d9;color:#ffd76a;font-size:19px;line-height:1;display:none}
@@ -58,27 +59,21 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
 
   /* the chip */
   function paint(el) {
-    const s = d.state(), w = s.win, pct = (n) => Math.round(100 * n / w.need) + '%', mine = paid(s, 'player'), add = fillNow(s, 'player'), foe = fillNow(s, 'enemy'), a = inCircle(s, 'player'), b = inCircle(s, 'enemy');
-    el.classList.toggle('late', w.left <= 2 && !mine);
-    el.innerHTML = '⌚ ' + (w.left === 1 ? 'LAST ROUND' : w.left + ' ROUNDS') + ' · ' + (mine ? 'QUOTA MADE' : 'QUOTA ' + w.score.player + '/' + w.need) + ' · ' + (a || b ? (a && a === b ? a + ' v ' + b + ' TIED' : a + ' v ' + b + (add ? ' +' + add : '')) : 'CIRCLE EMPTY') +
-      [['player', '#4aa8ff', add], ['enemy', '#ff5a4a', foe]].map(([t, c, n]) => '<i style="--v:' + pct(w.score[t]) + ';--n:' + pct(n) + ';--c:' + c + '"><b></b><u></u></i>').join('');
+    const s = d.state(), w = s.win, add = fillNow(s, 'player'), foe = fillNow(s, 'enemy'), a = inCircle(s, 'player'), b = inCircle(s, 'enemy');
+    const marks = Array.from({ length: QUOTA.quotas - 1 }, (_, i) => '<s style="--m:' + 100 * (i + 1) / QUOTA.quotas + '%"></s>').join('');   // one line per Quota
+    el.classList.toggle('late', w.score.enemy + foe >= 100 || 100 - w.score.enemy <= QUOTA.warn);
+    el.innerHTML = 'YOU ' + w.score.player + '% · THEM ' + w.score.enemy + '% · ' + (a || b ? a + ' v ' + b + (a === b ? ' TIED' : ' +' + (add || foe) + '%') : 'CIRCLE EMPTY') +
+      [['player', '#4aa8ff', add], ['enemy', '#ff5a4a', foe]].map(([t, c, n]) => '<i style="--v:' + w.score[t] + '%;--n:' + n + '%;--c:' + c + '"><b></b><u></u>' + marks + '</i>').join('');
   }
 
   /* what the end of a turn brought */
   async function play(ev) {
-    const us = ev.team === 'player';
-    if (ev.type === 'fill') {
-      d.log((us ? 'Your' : 'Their') + ' <b>' + ev.n + '</b> in the circle fill <b>+' + ev.add + '</b>' + (ev.paid ? (us ? '. <b>Quota made!</b>' : '. They made their Quota.') : ' (' + ev.total + '/' + ev.need + ').'), us ? 'p' : 'e');
-      text3(ev.paid ? 'QUOTA MADE' : '+' + ev.add, { color: us ? '#8fd0ff' : '#ff9a8a', size: 1.2, life: 1.3 }); (us ? d.sfx.select : d.sfx.tick)();
-      return;
-    }
-    const moved = ev.moved ? ' The circle moves.' : '';
-    if (!ev.late.length) { d.log('The watch hits zero. Both sides made their Quota. Next one: <b>' + ev.next + '</b> in ' + ev.rounds + ' rounds.' + moved, ''); d.sfx.turn(); await d.banner('QUOTA PAID', 'p', 'THE NEXT ONE IS ' + ev.next); return; }
-    const me = ev.late.includes('player'), all = ev.late.length > 1, lost = Math.round(ev.share * 100) + '%';
-    d.log('The watch hits zero. <b>' + (all ? 'Both sides' : me ? 'You' : 'They') + '</b> missed the Quota: everybody ' + (all ? '' : me ? 'on your side ' : 'on their side ') + 'loses ' + lost + ' health. Next Quota: <b>' + ev.next + '</b>.' + moved, me ? 'e' : 'p');
-    d.sfx.rumble(); d.kick(0.6);
-    await d.banner(all ? 'NOBODY MADE IT' : me ? 'QUOTA MISSED' : 'THEY MISSED IT', me ? 'e' : 'p', (all ? 'EVERYBODY PAYS ' : me ? 'YOUR WHOLE TEAM PAYS ' : 'THEIR WHOLE TEAM PAYS ') + lost);
-    await d.hurt(ev.hits);
+    const us = ev.team === 'player', side = us ? 'p' : 'e';
+    d.log((us ? 'Your' : 'Their') + ' <b>' + ev.n + '</b> in the circle add <b>+' + ev.add + '%</b> (' + ev.total + '%).' + (ev.made ? (us ? ' <b>You made a Quota!</b>' : ' They made a Quota.') + (ev.moved ? ' The circle moves.' : '') : ''), side);
+    text3('+' + ev.add + '%', { color: us ? '#8fd0ff' : '#ff9a8a', size: 1.2, life: 1.3 }); (us ? d.sfx.select : d.sfx.tick)();
+    if (!ev.made) return;
+    d.sfx.turn(); d.kick(0.4);
+    await d.banner(ev.won ? '100%' : us ? 'QUOTA MADE' : 'THEY MADE A QUOTA', side, ev.won ? (us ? 'YOU MADE YOUR QUOTA' : 'THEY MADE THEIR QUOTA') : (us ? 'YOU ARE' : 'THEY ARE') + ' AT ' + ev.total + '%' + (ev.moved ? ' · THE CIRCLE MOVES' : ''));
   }
   return { build, frame, paint, play };
 }
