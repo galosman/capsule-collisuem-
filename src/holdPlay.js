@@ -16,7 +16,7 @@ body.holdEnd #hud,body.holdEnd #ultBtn,body.holdEnd #jumpBtn,body.holdEnd #btnDe
 
 export function createHoldPlay(d) {
   const el = (id, tag = 'div') => { let e = document.getElementById(id); if (!e) { if (!document.getElementById('hpCss')) { const s = document.createElement('style'); s.id = 'hpCss'; s.textContent = CSS; document.head.appendChild(s); } e = document.createElement(tag); e.id = id; document.body.appendChild(e); } return e; };
-  const COL = { Kael: '#ff9a9a', 'Orphan Man': '#bfe6ff' }, calm = () => !d.juice();
+  const COL = { Kael: '#ff9a9a', Jude: '#8dffb0', 'Orphan Man': '#bfe6ff' }, calm = () => !d.juice();
   let ending = false, hurry = null;
   // Waits that a tap can cut short (only while the ending plays).
   const beat = (ms) => new Promise((res) => { const t = setTimeout(go, ms); function go() { clearTimeout(t); if (hurry === go) hurry = null; res(); } hurry = go; });
@@ -73,6 +73,10 @@ export function createHoldPlay(d) {
     if (r.last) { await last(tk); return 'over'; }
     if (r.move) { await d.camWait([r.move.from, holdFoe(s)]); if (!d.alive(tk)) return 'over'; await d.animateMove(r.move); if (!d.alive(tk)) return 'over'; }
     if (r.blow) await playBlow(r.blow, tk);
+    if (r.signal && d.alive(tk)) {   // Jude, still bent over the radio
+      const v = d.view(r.signal.unitId); d.fx.text(r.signal.gain ? 'SIGNAL ' + r.signal.signal + '%' : 'SIGNAL INTERRUPTED', d.up(v.root.position, 2), { color: r.signal.gain ? '#8dffb0' : '#ff8a7a', size: 0.8, life: 1.5 }); if (r.signal.gain) d.fx.ring(v.root.position, 0x6dffa0, { max: 1.4, life: 0.7 });
+      d.logNote('<b>Jude</b>' + (r.signal.gain ? ' keeps working on the signal: ' + r.signal.signal + '%.' : ' drops the radio for a moment. No progress on the signal.'), 'p'); d.refresh(); await d.sleep(350);
+    }
     return d.alive(tk) ? 'go' : 'over';
   }
 
@@ -95,6 +99,10 @@ export function createHoldPlay(d) {
     if (men.length) { d.sfx.rumble(); await say('Enforcer', M.run[0], tk); if (ok()) { const away = d.menRun(); await say('Enforcer', M.run[1], tk); await away; } }
     hush(); if (!ok()) { shaking = false; return stop(); }
     d.logLine('The ground shakes. Kael\'s own men run from him.', 'e');
+    shaking = false;
+    // 1c. he sees what the kid is holding (Justin: Therma's tech, about to call for backup).
+    await d.camWait([kid, foe], 60); d.fx.ring(d.up(kv.root.position, 0.1), 0x6dffa0, { max: 2, life: 0.8 });
+    for (const [who, text] of T.notice) { if (!ok()) break; await say(who, text, tk); } hush(); if (!ok()) return stop();
     // 2. Kael walks past him, to the kid.
     const a = fv.root.position.clone(); d.focus([kid, foe]); await d.faceTo(fv, a, F, 200);
     const steps = Math.max(2, Math.round(a.distanceTo(F) / 0.9)); let n = -1;
@@ -113,13 +121,14 @@ export function createHoldPlay(d) {
     });
     if (gv.ink) gv.ink.setFrame('hit');
     // what is left of the shield, all of it in this one spot. The baton breaks on it.
-    shaking = false; const at = F.clone().lerp(G, 0.6); at.y += 1;
+    const at = F.clone().lerp(G, 0.6); at.y += 1;
     d.cine.impact(); d.cine.braam(0.05); d.sfx.block(); d.sfx.shatter();
     if (!calm()) { ov.className = 'white'; await d.sleep(70); ov.className = 'dim'; }
     d.dome(G, 60, 1.1); d.fx.ring(G, 0x8fdcff, { max: 5, life: 0.9 }); d.fx.burst(at, 0xd8e0ea, { count: 34, speed: 4.5, size: 0.14, life: 1 }); d.fx.kick(calm() ? 0.12 : 0.6);
     if (fv.ink && fv.ink.has('broken')) fv.ink.setFrame('broken'); const f1 = fv.root.position.clone(), f2 = F.clone().addScaledVector(dir, -0.35), bits = d.shards(at, dir);
     d.logLine(T.broke, 'e');
     await d.tween(calm() ? 700 : 1300, (k) => { bits.at(k); const e = 1 - (1 - Math.min(1, k * 1.8)) ** 3; fv.root.position.lerpVectors(f1, f2, e); if (fv.ink) fv.ink.lean = side * (0.3 * Math.sin(e * Math.PI) - 0.46 * (1 - e)); });
+    d.sfx.bright(); d.fx.ring(kv.root.position, 0x6dffa0, { max: 7, life: 1.4 }); d.fx.text('SIGNAL SENT', d.up(kv.root.position, 2.1), { color: '#8dffb0', size: 1, life: 1.8 }); d.logLine('<b>Jude</b>\'s signal goes out.', 'p');   // it was already on its way
     const fall = gv.ink && gv.ink.seq && gv.ink.seq('ko') ? gv.ink.play('ko') : 0; await beat(Math.max(700, Math.min(1500, fall))); bits.done(); if (!ok()) return stop();
     // 4. black. Two lines, no sound.
     ov.className = 'black'; await beat(1100);

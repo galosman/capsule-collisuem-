@@ -8,12 +8,12 @@
 // The squad found Orin's watch in Aethel, and the Vice President of the Enforcer Corporation sends Kael after it.
 // Not decided by Justin, so never said here: the VP's name and face, who comes with Kael, why Aethel is guarded.
 //
-// To swap the orphan Orphan Man saves: change SAVED (kira / talia / bram / ezra / jude), nothing else.
+// The boy Orphan Man saves is Jude (Justin): the tech kid, calling for backup on Therma's radio.
 export const SAVED = 'jude';
 // Why the boy mattered to the find (Justin: the smart one, a big reason they found anything in Aethel; "work on smoothing
 // that out"). For now: Jude caught the watch's signal on Therma's radio. These two lines are all that says so.
 const CREDIT = 'Jude caught its signal on the radio, all the way from here. We only dug where he pointed.';
-const SMART = 'The boy is still holding the radio. So he\'s the one who found the signal. The smart one.';
+const SMART = 'The boy is still holding Therma\'s radio. He found the watch with it. He called for help with it. The smart one.';
 // Justin's footsteps video (Gemini; the people in the street were edited out, the untouched original is in the project
 // files under kael-vs-orphan-man/). `cut` = the second the laughing stops: the party music stops there too. To swap it, save
 // an H.264 720p file under a NEW name plus a still .jpg. With src null the in-game version plays (footsteps.js).
@@ -70,7 +70,9 @@ export const LEVEL5_ZONE = {
     { id: 'down', art: 'cmd:orphan', pose: 'ko', x: 9, z: 7, lines: ['...'], when: 'won:level5' },
     { id: 'a-saved', art: SAVED, x: 10, z: 8, lines: ['He wasn\'t even next to me.'], when: 'won:level5' },
     ...SQUAD.filter((k) => k !== SAVED).map((k, i) => ({ id: 'a-' + k, art: k, x: [8, 11, 7, 12][i], z: [8, 6, 6, 9][i], lines: ['...'], when: 'won:level5' })),
-    { id: 'a-kael', art: 'cmd:kael', frame: 'broken', x: 9, z: 4, lines: ['...'], when: 'won:level5', until: 'seen:lv-break' }
+    { id: 'a-kael', art: 'cmd:kael', frame: 'broken', x: 9, z: 4, lines: ['...'], when: 'won:level5', until: 'seen:lv-break' },
+    { id: 'a-therma', art: 'cmd:therma', x: 8, z: 4, lines: ['...'], when: 'seen:lv-end' },
+    { id: 'a-sera', art: 'cmd:seraphina', x: 10, z: 3, lines: ['...'], when: 'seen:lv-end' }
   ],
   cheer: true,   // everybody bounces while the party lasts
   hush: 'seen:lv-steps',   // from the first footstep on: no music, no party lights
@@ -78,7 +80,9 @@ export const LEVEL5_ZONE = {
 };
 
 const AT = { party: { x: 10.5, z: 9 }, table: { x: 13, z: 8.6 }, lane: { x: 9, z: 3 }, om: { x: 11.5, z: 9.5 }, down: { x: 9.5, z: 7.6 } };
-export const LEVEL5_SPEAKERS = { arbiter: { name: 'Kael', color: '#ff9a9a', img: 'assets/avatars/kael.webp' } };
+export const LEVEL5_SPEAKERS = {
+  lvTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' }, lvSera: { name: 'Seraphina', color: '#ffe08a', img: 'assets/avatars/seraphina.webp' },
+  arbiter: { name: 'Kael', color: '#ff9a9a', img: 'assets/avatars/kael.webp' } };
 export const LEVEL5_SCENES = {
   'lv-arrive': [
     { who: 'narrator', text: 'The northeast. An old tram stop nobody uses any more. Kira, Talia and Bram are back. Ezra and Jude kept watch here, with the Quota radio Therma gave them.', focus: AT.party },
@@ -119,7 +123,9 @@ export const LEVEL5_SCENES = {
     { who: 'arbiter', text: 'Who told you to go back there?', focus: AT.lane },
     { who: 'narrator', text: 'The wrench stops. Nobody answers.', focus: AT.party },
     { who: 'narrator', text: 'Orphan Man looks up. Past the boots. Past the baton. He sees the face.', focus: AT.om },
-    { who: 'orphanMan', text: 'Level 5 threat. Formation. Now. On me.' }
+    { who: 'orphanMan', text: 'Level 5 threat. Formation. Now. On me.' },
+    { who: 'jude', text: 'Therma\'s radio… I can turn it into an emergency signal. I just need time.', focus: { x: 8.5, z: 11.5 } },
+    { who: 'kira', text: 'Then we keep him busy. Work, Jude.', focus: AT.party }
   ],
   // Kael sees what he did, and runs (Justin): his men are gone, the baton with Orin's stick in it is broken, and the boy he
   // swung at turns into Orin for a second. Nobody in the squad knows any of that.
@@ -150,6 +156,19 @@ export const LEVEL5_SCENES = {
     { who: 'kira', text: 'There\'s wood in here. Under the metal. It\'s old. Like somebody carried it around for years.', show: 'baton' },
     { who: 'kira', text: 'Why would anybody build a weapon around a stick?', show: 'baton' },
     { who: 'narrator', text: 'Nobody has an answer. She puts it in her pocket, next to the watch.' }
+  ],
+  // The signal got through, a minute too late (Justin). Therma comes with Seraphina.
+  'lv-therma': [
+    { who: 'narrator', text: 'Footsteps in the lane again. Fast ones, this time.', focus: { x: 9.5, z: 3.6 } },
+    { who: 'jude', text: 'The signal! It got through! It got THROUGH!', focus: { x: 10.5, z: 8.4 } },
+    { who: 'lvTherma', text: 'Where is he? Where\'s Kael?', focus: { x: 9.5, z: 4 } },
+    { who: 'kira', text: 'Gone.', focus: AT.down },
+    { who: 'narrator', text: 'Then Therma sees who is lying there. She stops walking.' },
+    { who: 'lvSera', text: 'A minute. We were one minute away.', focus: { x: 10.5, z: 4 } },
+    { who: 'lvTherma', text: 'Is he breathing?', focus: AT.down },
+    { who: 'kira', text: 'He\'s breathing.' },
+    { who: 'lvTherma', text: 'Good. Then tell me what you need.' },
+    { who: 'narrator', text: 'She isn\'t asking Orphan Man. She\'s asking Kira.' }
   ]
 };
 
@@ -164,7 +183,8 @@ export const LEVEL5_MISSION = {
     { k: 'scene', id: 'lv-kael' },
     { k: 'battle', fight: 'level5', auto: true, goal: 'Get behind Orphan Man' },
     { k: 'scene', id: 'lv-break' },
-    { k: 'scene', id: 'lv-end' }
+    { k: 'scene', id: 'lv-end' },
+    { k: 'scene', id: 'lv-therma' }
   ]
 };
 
@@ -172,7 +192,7 @@ export const LEVEL5_BATTLE = {
   id: 'level5', name: 'Level 5', theme: 'tramyard', arenaName: 'The Old Tram Stop', cmd: 'orphan', slots: 8, ap: { player: 9, enemy: 9 }, lead: 'fieldOrphan', field: true,
   fixed: true,   // the whole squad is here: no picker
   lend: SQUAD, fit: [], pick: SQUAD, enemy: ['kaelArbiter'], noSymbol: ['enemy'],   // he comes alone
-  goalText: 'Get everybody within 2 tiles of Orphan Man. Hold as long as you can.', chip: 'HOLD', music: 'exploreCrimson', quiet: true,   // quiet: no small talk over the pieces' heads
+  goalText: 'Get everybody within 2 tiles of Orphan Man. Keep Kael busy while Jude calls for help.', chip: 'HOLD', music: 'exploreCrimson', quiet: true,   // quiet: no small talk over the pieces' heads
  
   goal: { kind: 'hold', who: 'kaelArbiter', guard: 'fieldOrphan', save: SAVED, turns: 6, noKo: true },
   rows: [
@@ -198,7 +218,8 @@ export const LEVEL5_BATTLE = {
   // The last blow: shown one at a time over the board, then black.
   // First his Quota shakes the yard and the two at the exits run (`men` = where they stand, in tiles; `run` = what they say).
   men: { type: 'enforcerRecruit', at: [[1.2, -0.95], [6.4, -0.95]], run: ['Sir? …Sir!', 'It\'s his Quota! Run! RUN!'] },
-  last: { swing: 'Kael swings at ' + NAME[SAVED] + '.', order: 'You didn\'t give that order.', moved: 'He just moved.', broke: 'The baton breaks on what is left of the shield.' },
+  // `notice` = why he goes for Jude (Justin): the kid is about to call Therma with her own tech.
+  last: { notice: [['Jude', 'Almost… come on, come on…'], ['Kael', 'That\'s Therma\'s tech.']], swing: 'Kael swings at ' + NAME[SAVED] + '.', order: 'You didn\'t give that order.', moved: 'He just moved.', broke: 'The baton breaks on what is left of the shield.' },
   end: { kicker: 'MISSION COMPLETE', title: 'LEVEL 5', held: (n) => 'You held Kael for ' + n + (n === 1 ? ' round.' : ' rounds.'), note: 'Nobody beats a Level 5. This was always how it ended.' }
 };
 export const LEVEL5_UNIT = {

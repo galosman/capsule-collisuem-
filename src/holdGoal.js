@@ -13,6 +13,18 @@ export const HOLD = {
   reach: 2, base: 28, step: 9, out: 9, openCost: 0.75, openPct: 0.6,   // first blow, more per round, per person outside; caught alone: share of the blow the shield still loses, share of their health
   jam: 6, line: 6, ward: 10, aegis: 6, hitPer: 12, hitMax: 10, min: 8   // what makes a blow lighter (hitPer damage on him = 1 less, up to hitMax)
 };
+// Jude's emergency signal (v2.92, Justin): he tweaks Therma's radio while the others keep Kael busy. Percent per round held:
+// always `work`, more while he is behind the shield, more for damage on Kael that round; nothing in a round he is hit
+// alone. It never finishes by itself (`cap`): it goes out in the scripted ending, a minute too late.
+export const SIGNAL = { work: 10, safe: 6, hitPer: 6, hitMax: 9, cap: 95 };
+export const holdSignal = (s) => s.goal.signal || 0;
+function workSignal(s, hitId) {
+  const kid = holdKids(s).find((u) => u.type === s.goal.save), foe = holdFoe(s); if (!kid) return null;
+  const hits = Math.max(0, (s.goal.hp0 === undefined ? foe.maxHp : s.goal.hp0) - foe.hp), before = holdSignal(s);
+  const gain = hitId === kid.id ? 0 : SIGNAL.work + (inFormation(s, kid) ? SIGNAL.safe : 0) + Math.min(SIGNAL.hitMax, Math.floor(hits / SIGNAL.hitPer));
+  s.goal.signal = Math.min(SIGNAL.cap, before + gain);
+  return { unitId: kid.id, gain: s.goal.signal - before, signal: s.goal.signal };
+}
 export const isHold = (s) => !!(s && s.goal && s.goal.kind === 'hold');
 export const holdFoe = (s) => s.units.find((u) => u.type === s.goal.who && u.team === 'enemy');
 export const holdGuard = (s) => s.units.find((u) => u.type === s.goal.guard && u.team === 'player');
@@ -38,7 +50,7 @@ export function blowCost(s) {
 // True when the coming blow is the one nobody can hold.
 export const holdBreaks = (s) => s.turnNumber >= s.goal.turns || blowCost(s).cost >= holdShield(s);
 
-// His whole turn. Returns { move, blow } (either can be null), or { last: true } when the scripted blow is due.
+// His whole turn. Returns { move, blow, signal } (each can be null), or { last: true } when the scripted blow is due.
 export function holdTurn(s) {
   if (!isHold(s) || s.winner || s.turn !== 'enemy') return null;
   if (holdBreaks(s)) return { last: true };
@@ -68,8 +80,9 @@ export function holdTurn(s) {
     s.goal.shield = Math.max(1, holdShield(s) - blow.cost); blow.shield = s.goal.shield;
     guard.hp = Math.max(1, Math.round(guard.maxHp * s.goal.shield / 100)); blow.guardId = guard.id; blow.guardHp = guard.hp;
   }
+  const signal = workSignal(s, blow && !blow.shielded ? blow.unitId : null);
   s.goal.hp0 = foe.hp;
-  return { move, blow };
+  return { move, blow, signal };
 }
 
 // The scripted blow. Puts the three of them on their marks and ends the fight as played: { from tiles, to tiles, ids }.

@@ -56,6 +56,12 @@ test('caught alone: hurt and stunned for a turn, never out', () => {
   endTurn(s); endTurn(s); assert.ok(!stunned(s, u), 'and up again');
 });
 test('Kael never falls, whatever you hit him with', () => { const s = fight(), k = holdFoe(s); k.hp = 3; const u = holdKids(s)[0]; u.x = k.x + 1; u.z = k.z; performAttack(s, u, k, rng); assert.ok(k.alive && k.hp >= 1); assert.equal(s.winner, null); });
+test('Jude\'s signal: faster when he is safe and the others keep Kael busy, never done before the ending', () => {
+  const run = (turn) => { const s = fight(3), got = []; for (let i = 0; i < 9; i++) { turn(s); endTurn(s); const r = holdTurn(s); if (r.last) break; got.push(r.signal.signal); endTurn(s); } return got; };
+  const a = run(good), b = run(() => {}); assert.ok(a.length >= 2 && a[0] > b[0], a + ' vs ' + b); assert.ok(a.every((v, i) => v < 100 && (!i || v >= a[i - 1])));
+  const s = fight(), jude = s.units.find((u) => u.type === 'jude'); for (const u of holdKids(s)) if (u !== jude) closer(s, u); jude.x = holdFoe(s).x + 1; jude.z = 0; endTurn(s); const r = holdTurn(s);
+  if (r.blow && r.blow.unitId === jude.id) assert.equal(r.signal.gain, 0);
+});
 test('what makes a blow lighter, and what makes it heavier', () => {
   const s = fight(); good(s); const base = blowCost(s).cost; holdFoe(s).status = { jam: { by: 'player', turns: 2 } }; assert.equal(blowCost(s).cost, base - HOLD.jam);
   holdFoe(s).status = {}; const kid = holdKids(s)[0], at = [kid.x, kid.z]; kid.x = 0; kid.z = 0; if (!inFormation(s, kid)) assert.ok(blowCost(s).cost > base - 1); [kid.x, kid.z] = at; assert.equal(blowCost(s).cost, base);
