@@ -277,12 +277,13 @@ export function buildBoard(board, theme = 'coliseum') {
   const anim = [];            // per-frame animators: (t) => void
   const tileMeshes = [];
   const depth = look.tileDepth || 0.18;
+  let gone = 0; while (gone < n / 2 && board.every((row) => row[gone] === 'Void' && row[n - 1 - gone] === 'Void')) gone++;   // a narrow map: nothing at its sides
   if (look.frame) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(n * TS + 0.55, 0.42, n * TS + 0.55), mat(look.baseColor || 0x17243a, 0.65, 0.3));
+    const base = new THREE.Mesh(new THREE.BoxGeometry((n - 2 * gone) * TS + 0.55, 0.42, n * TS + 0.55), mat(look.baseColor || 0x17243a, 0.65, 0.3));
     base.position.y = -0.28; base.receiveShadow = true; group.add(base);
     // Gold frame around the edge (four bars, so it never pokes through the tiles).
-    const S = n * TS + 0.55, fm = look.frameColor ? mat(look.frameColor, 0.6, 0.5) : mat(0xb8934d, 0.35, 0.7, 0x3a280a, 0.5);
-    for (const [w, d, px, pz] of [[S + 0.2, 0.2, 0, S / 2], [S + 0.2, 0.2, 0, -S / 2], [0.2, S + 0.2, S / 2, 0], [0.2, S + 0.2, -S / 2, 0]]) {
+    const S = n * TS + 0.55, W = S - 2 * gone * TS, fm = look.frameColor ? mat(look.frameColor, 0.6, 0.5) : mat(0xb8934d, 0.35, 0.7, 0x3a280a, 0.5);
+    for (const [w, d, px, pz] of [[W + 0.2, 0.2, 0, S / 2], [W + 0.2, 0.2, 0, -S / 2], [0.2, S + 0.2, W / 2, 0], [0.2, S + 0.2, -W / 2, 0]]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), fm); bar.position.set(px, -0.12, pz); bar.castShadow = true; group.add(bar);
     }
   }

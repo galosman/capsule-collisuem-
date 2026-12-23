@@ -191,9 +191,12 @@ const GLYPH = { '.': 'Plains', F: 'Forest', L: 'Lava', '~': 'Water', P: 'Pillar'
 export const parseMap = (rows) => rows.map((r) => [...r].map((c) => GLYPH[c]));
 
 // Spawn tiles for an N x N board: player in the bottom-left corner, enemy mirrored in the top-right.
-// inset = how many tiles the home corner is moved in from the edge (arena.inset: big maps, so nobody walks for ages).
+// inset = how many tiles the home corner is moved in from the edge (arena.inset: big maps, so nobody walks for ages);
+// [across, up] when they differ (a board that is longer than wide leaves gaps at its sides).
+const insets = (d) => (Array.isArray(d) ? d : [d, d]);
 export function spawnTable(n = 8, inset = 0) {
-  const p = [['symbol', 0, n - 1], ['flameDragon', 1, n - 1], ['ironKnight', 0, n - 2], ['seaSerpent', 2, n - 1], ['shadowFiend', 1, n - 2], ['forestGolem', 2, n - 2]].map(([t, x, z]) => [t, x + inset, z - inset]);
+  const [ix, iz] = insets(inset);
+  const p = [['symbol', 0, n - 1], ['flameDragon', 1, n - 1], ['ironKnight', 0, n - 2], ['seaSerpent', 2, n - 1], ['shadowFiend', 1, n - 2], ['forestGolem', 2, n - 2]].map(([t, x, z]) => [t, x + ix, z - iz]);
   return { player: p, enemy: p.map(([t, x, z]) => [t, n - 1 - x, n - 1 - z]) };
 }
 export const SPAWNS = spawnTable(8);
@@ -345,18 +348,19 @@ function goalTurn(s) {
 
 // Spawn tiles for the Symbol + 5 monsters, filled in team order (slot i gets team[i]).
 // A Colossus takes the two front-row spawn tiles side by side; everyone else fills the rest in order.
-const giantAnchor = (team, n, d = 0) => (team === 'player' ? [1 + d, n - 2 - d] : [n - 3 - d, 1 + d]);
+const giantAnchor = (team, n, d = 0) => { const [ix, iz] = insets(d); return team === 'player' ? [1 + ix, n - 2 - iz] : [n - 3 - ix, 1 + iz]; };
 // Spawn tiles for a squad of any size (player side, bottom-left): the 5 classic slots first, then the nearest
 // standable tiles of the corner (ring by ring), so 6-8 pieces fit. The enemy side is the 180-degree mirror.
 const SPAWN_OK = new Set(['Plains', 'Forest', 'Ice']);
 export function squadSlots(n, board, count, inset = 0) {
+  const [ix, iz] = insets(inset);
   const base = spawnTable(n, inset).player.slice(1).map(([, x, z]) => [x, z]);
   if (count <= base.length) return base.slice(0, count);
-  const out = base.slice(), seen = new Set(out.map(([x, z]) => x + ',' + z).concat([inset + ',' + (n - 1 - inset)]));
+  const out = base.slice(), seen = new Set(out.map(([x, z]) => x + ',' + z).concat([ix + ',' + (n - 1 - iz)]));
   const cand = [];
-  const m = n - inset;
-  for (let x = inset; x < Math.min(n, inset + 6); x++) for (let z = m - 1; z >= Math.max(0, m - 6); z--) cand.push([x, z]);
-  cand.sort((a, b) => Math.max(a[0] - inset, m - 1 - a[1]) - Math.max(b[0] - inset, m - 1 - b[1]) || (a[0] + m - 1 - a[1]) - (b[0] + m - 1 - b[1]) || a[0] - b[0]);
+  const m = n - iz;
+  for (let x = ix; x < Math.min(n, ix + 6); x++) for (let z = m - 1; z >= Math.max(0, m - 6); z--) cand.push([x, z]);
+  cand.sort((a, b) => Math.max(a[0] - ix, m - 1 - a[1]) - Math.max(b[0] - ix, m - 1 - b[1]) || (a[0] + m - 1 - a[1]) - (b[0] + m - 1 - b[1]) || a[0] - b[0]);
   for (const [x, z] of cand) {
     if (out.length >= count) break;
     if (seen.has(x + ',' + z) || (board && !SPAWN_OK.has(board[z][x]))) continue;

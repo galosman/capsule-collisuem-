@@ -91,8 +91,8 @@ const COURT = { P: [[2, 8], [0, 5]], C: [[4, 9], [3, 12]], L: [[0, 9], [1, 7], [
 const BELT = { P: [[2, 10], [1, 4], [3, 16]], C: [[3, 8], [6, 21], [0, 15]], L: [[0, 12], [1, 12], [0, 1], [8, 22]], F: [[1, 7], [2, 17], [9, 20], [3, 3], [0, 19]] };
 export function courtRows(size = 16) {
   const g = Array.from({ length: size }, () => Array(size).fill('.')), e = size - 1;
-  const stamp = (set, off) => { for (const [c, list] of Object.entries(set)) for (const [a, b] of list) { const x = a + off, z = b + off; for (const [p, q] of [[x, z], [z, x], [e - x, e - z], [e - z, e - x]]) g[q][p] = c; } };
-  stamp(COURT, (size - 16) / 2); if (size > 16) stamp(BELT, 0);
+  const stamp = (set, off) => { for (const [c, list] of Object.entries(set)) for (const [a, b] of list) { const x = a + off, z = b + off; for (const [p, q] of [[x, z], [z, x], [e - x, e - z], [e - z, e - x]]) if (g[q] && g[q][p]) g[q][p] = c; } };
+  stamp(size < 16 ? { ...COURT, C: COURT.C.slice(0, 1) } : COURT, Math.floor((size - 16) / 2));   // no crates in the small courts' home corners if (size > 16) stamp(BELT, 0);
   return g.map((r) => r.join(''));
 }
 const court = (size, inset) => ({
@@ -100,7 +100,12 @@ const court = (size, inset) => ({
   note: 'A wide desert court, ' + size + '×' + size + '. The glowing circle holds a whole squad. Cursed rifts burn non-Fire units each turn.',
   twist: 'Cursed rifts: 5 damage to non-Fire units standing in one at the start of their turn.'
 });
+// 10 wide, 16 long: the same court with 3 columns cut off on each side (the board stays square, the cut part is gaps).
+const LANE = 3;
+export const laneRows = () => courtRows(16).map((r) => '_'.repeat(LANE) + r.slice(LANE, 16 - LANE) + '_'.repeat(LANE));
 ARENAS.court = court(16, 1);
+for (const n of [12, 13, 14, 15]) ARENAS['court' + n] = court(n, 1);
+ARENAS.lane = { ...court(16, [LANE, 0]), short: '10×16', rows: laneRows(), note: 'A long, narrow desert court, 10×16. The glowing circle fills most of its width.' };
 ARENAS.court24 = court(24, 5);
 
 export const arenaOf = (id) => ARENAS[id] || ARENAS.classic;

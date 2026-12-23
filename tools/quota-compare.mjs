@@ -1,15 +1,16 @@
 // "Make Your Quota": what a circle that stays and one that moves do to a fight, computer against computer.
-// node tools/quota-compare.mjs [games] [first seed]   env STAY=1 = it stays. Prints one JSON line of sums, so runs can be added up.
+// node tools/quota-compare.mjs [games] [first seed]   env MOVE=1 = it moves, MAP=court12, BASE=1.3 (commander health). Prints one JSON line of sums, so runs can be added up.
 import { createState, endTurn, mulberry32, randomTeam, cfgOf, livingUnits, SQUAD_AP } from '../src/rules.js';
-import { inCircle } from '../src/quotaMode.js';
+import { inCircle, QUOTA } from '../src/quotaMode.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from '../tests/helpers.mjs';
-const N = +(process.argv[2] || 40), from = +(process.argv[3] || 0), stay = !!process.env.STAY, C = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
+if (process.env.BASE) QUOTA.base = +process.env.BASE;
+const N = +(process.argv[2] || 40), from = +(process.argv[3] || 0), stay = !process.env.MOVE, C = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
 const r = { games: 0, first: 0, rounds: 0, objective: 0, wipeout: 0, symbol: 0, kos: 0, firstKo: 0, attacks: 0, settles: 0, none: 0, one: 0, both: 0, flips: 0, contested: 0, empty: 0, turns: 0, inside: 0, paidFirst: 0, paidFirstWon: 0, walked: 0, el: {}, move: {}, reach: {}, unit: {} };
 const add = (o, k, won) => { const a = o[k] || (o[k] = [0, 0]); a[0]++; if (won) a[1]++; };
 for (let i = from; i < from + N; i++) {
   const rng = mulberry32(9000 + i * 13), ap = SQUAD_AP[6], teams = { player: randomTeam(6, rng), enemy: randomTeam(6, rng) };
-  const s = createState({ map: 'court', seed: i, squad: 6, win: 'quota', winOpts: { stay }, apBy: { player: ap, enemy: ap }, teams, commanders: { player: C[i % 6], enemy: C[(i * 5 + 2) % 6] } });
+  const s = createState({ map: process.env.MAP || 'court', seed: i, squad: 6, win: 'quota', winOpts: { stay }, apBy: { player: ap, enemy: ap }, teams, commanders: { player: C[i % 6], enemy: C[(i * 5 + 2) % 6] } });
   let k = 0, hold = null, firstKo = 0, paidFirst = null;
   while (!s.winner && k++ < 200) {
     const t = s.turn; let g = 0;

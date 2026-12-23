@@ -1,5 +1,5 @@
 // "Make Your Quota" (quotaMode.js), computer against computer: how fights end, how long they take, who gets hurt.
-// node tools/quota-sim.mjs [games] [map=court] [squad=6]   env: QUOTA='{"need":[80]}' tries other numbers, INSET=0 start corner, HUNT=1 = one side ignores the circle, AP=extra AP per turn, STAY=1 = the circle never moves
+// node tools/quota-sim.mjs [games] [map=court] [squad=6]   env: QUOTA='{"need":[80]}' tries other numbers, INSET=0 start corner, HUNT=1 = one side ignores the circle, AP=extra AP per turn, MOVE=1 = the circle moves
 import { createState, endTurn, mulberry32, randomTeam, SQUAD_AP } from '../src/rules.js';
 import { inCircle, QUOTA } from '../src/quotaMode.js';
 import { ARENAS } from '../src/arenas.js';
@@ -10,7 +10,7 @@ Object.assign(QUOTA, JSON.parse(process.env.QUOTA || '{}')); if (process.env.INS
 const r = { player: 0, enemy: 0, draw: 0 }, why = {}, miss = [0, 0]; let rounds = 0, first = 0, inside = 0, turns = 0, ms = 0, worst = 0, hunt = 0, both = 0, settles = 0, contact = 0;
 for (let i = 0; i < N; i++) {
   const rng = mulberry32(400 + i * 17), ap = SQUAD_AP[n] + +(process.env.AP || 0), hunter = process.env.HUNT ? (i % 2 ? 'player' : 'enemy') : null;
-  const s = createState({ map, seed: i, squad: n, win: "quota", winOpts: { stay: !!process.env.STAY }, apBy: { player: ap, enemy: ap }, teams: { player: randomTeam(n, rng), enemy: randomTeam(n, rng) }, commanders: { player: CMDS[i % 6], enemy: CMDS[(i * 5 + 2) % 6] } });
+  const s = createState({ map, seed: i, squad: n, win: "quota", winOpts: { stay: !process.env.MOVE }, apBy: { player: ap, enemy: ap }, teams: { player: randomTeam(n, rng), enemy: randomTeam(n, rng) }, commanders: { player: CMDS[i % 6], enemy: CMDS[(i * 5 + 2) % 6] } });
   let k = 0, f = 0, c = 0;
   while (!s.winner && k++ < 200) {
     const t = s.turn, w = s.win, t0 = Date.now(); let g = 0;

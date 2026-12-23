@@ -26,16 +26,16 @@ test('the commander does not count, a full Quota stops at its goal', () => {
   assert.equal(inCircle(s, 'player'), 0); put(s, 'player', 3, 5); s.win.score.player = 40; endTurn(s); assert.equal(s.win.score.player, QUOTA.need[0]);
 });
 test('watch at zero: only the short team pays, commander too, then a bigger Quota starts somewhere else', () => {
-  const s = make({ seed: 1 }); s.win.left = 1; s.win.score.player = s.win.need;
+  const s = make({ seed: 1, winOpts: { stay: false } }); s.win.left = 1; s.win.score.player = s.win.need;
   const foes = livingUnits(s, 'enemy').map((u) => [u, u.hp]), mine = livingUnits(s, 'player').map((u) => u.hp), at = s.win.spots[0].cx, e = round(s).find((v) => v.type === 'quota');
   assert.deepEqual(e.late, ['enemy']); for (const [u, hp] of foes) assert.equal(u.hp, hp - Math.ceil(u.maxHp * QUOTA.pay[0]));
   assert.deepEqual(livingUnits(s, 'player').map((u) => u.hp), mine);
   assert.equal(s.win.need, QUOTA.need[1]); assert.deepEqual(s.win.score, { player: 0, enemy: 0 }); assert.equal(s.win.left, QUOTA.rounds[1]); assert.equal(s.win.spots[0].cx, at + QUOTA.side);
 });
-test('the next spot shows two rounds early and is the one the circle moves to; `stay` keeps it still', () => {
-  const s = make(); s.win.left = 4; round(s); assert.equal(s.win.next, null); round(s); assert.equal(s.win.left, 2);
+test('the next spot shows two rounds early and is the one the circle moves to; normally it stays', () => {
+  const s = make({ winOpts: { stay: false } }); s.win.left = 4; round(s); assert.equal(s.win.next, null); round(s); assert.equal(s.win.left, 2);
   const n = s.win.next.cx; round(s); round(s); assert.equal(s.win.no, 1); assert.equal(s.win.spots[0].cx, n);
-  const q = make({ winOpts: { stay: true } }); q.win.left = 1; round(q); assert.equal(q.win.next, null); assert.equal(q.win.spots[0].cx, 7.5);
+  const q = make(); q.win.left = 1; round(q); assert.equal(q.win.next, null); assert.equal(q.win.spots[0].cx, 7.5);
 });
 test('a commander can fall to a missed Quota; both at once = whoever filled more', () => {
   const low = (s, t) => { s.units.find((u) => u.team === t && cfgOf(u).isSymbol).hp = 1; };
@@ -50,6 +50,17 @@ test('commanders are tougher here and nowhere else', () => {
 for (const id of ['court', 'court24']) test(id + ' is the same for both teams, and every place of the circle is free ground', () => {
   const r = ARENAS[id].rows, n = r.length;
   for (let z = 0; z < n; z++) { assert.equal(r[z].length, n); for (let x = 0; x < n; x++) { assert.equal(r[z][x], r[x][z]); assert.equal(r[z][x], r[n - 1 - z][n - 1 - x]); } }
-  const s = make({ map: id });
+  const s = make({ map: id, winOpts: { stay: false } });
   for (let k = 0; k < 3; k++) { assert.equal(s.win.spots[0].tiles.length, 32); for (const t of s.win.spots[0].tiles) assert.equal(r[t.z][t.x], '.'); s.win.left = 1; for (const u of s.units) u.hp = u.maxHp; round(s); }
+});
+test('every size: fair for both, a free circle in the middle, a full squad at home', () => {
+  for (const id of ['court12', 'court13', 'court14', 'court15', 'lane']) {
+    const s = make({ map: id }), r = ARENAS[id].rows, n = r.length;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) assert.equal(r[z][x], r[n - 1 - z][n - 1 - x], id);
+    for (const t of s.win.spots[0].tiles) assert.equal(r[t.z][t.x], '.', id);
+    assert.equal(men(s, 'player').length, 6); for (const u of s.units) assert.ok('.FI'.includes(r[u.z][u.x]), id + ' ' + u.id);
+  }
+});
+test('the 10x16 map is 10 wide, and the circle never moves off it', () => {
+  assert.ok(ARENAS.lane.rows.every((r) => r.replace(/_/g, '').length === 10)); assert.equal(make({ map: 'lane', winOpts: { stay: false } }).win.stay, true);
 });

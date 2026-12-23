@@ -84,7 +84,7 @@ function buildContext(state, team, prof) {
   // An objective to play for (objectives.js): walking distance to its tiles, per unit type.
   const wm = winModeOf(state);
   if (wm) {
-    ctx.goals = wm.goals(state, team);
+    ctx.goals = wm.goals(state, team); ctx.hunt = wm.hunt ? wm.hunt(state, team) : 0.25;   // how much their commander pulls meanwhile
     ctx.goalDist = (unit, x, z) => (tiles) => {
       const id = unit.type + '>' + tiles.map((t) => key(t.x, t.z)).join(' ');
       let f = ctx.fields.get(id); if (!f) { f = distanceField(state, unit.type, null, tiles); ctx.fields.set(id, f); }
@@ -204,7 +204,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   }
   // press toward the enemy Symbol (ranged units are happy a tile short)
   const d = ctx.distTo(unit, x, z);
-  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * (ctx.goals && ctx.goals.length ? 0.25 : ctx.urgency);   // with an objective to play for, the Symbol can wait
+  v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * (ctx.goals && ctx.goals.length ? ctx.hunt : ctx.urgency);   // with an objective to play for, the Symbol can wait (ctx.hunt)
   if (ctx.goals) v += goalPull(state, ctx.goals, unit, x, z, ctx.goalDist(unit, x, z));
   // value of the best attack available from here, if AP remains
   if (apAfter >= CONFIG.attackCost) {
@@ -216,7 +216,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (ctx.guardThreats.length) {
     let nearest = 99;
     for (const g of ctx.guardThreats) nearest = Math.min(nearest, chebyshev(g, { x, z }));
-    v -= nearest * 0.7;
+    v -= nearest * (state.win ? 1.2 : 0.7);
   }
   return v;
 }
