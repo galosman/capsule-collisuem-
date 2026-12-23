@@ -15,5 +15,13 @@ export const PROPS = {
     + '<rect x="216" y="156" width="12" height="28" rx="5" fill="#4a5058" stroke="#0c0a09" stroke-width="5"/>'
     + '<rect x="99" y="128" width="102" height="84" rx="13" fill="#170406" stroke="#0c0a09" stroke-width="5"/>'
     + '<text class="xpPulse" x="150" y="181" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="800" font-size="30" fill="#ff5a4a">00:00</text>'
-    + '<path d="M108 137h44l-22 22h-22z" fill="#fff" opacity=".1"/></svg>'
+    + '<path d="M108 137h44l-22 22h-22z" fill="#fff" opacity=".1"/></svg>',
+  // The top half of Kael's baton (Justin, 2026-12-23: it was forged with pieces of Orin's stick): metal outside, an old
+  // stick inside, with the little side branch Orin's stick has.
+  baton: '<svg viewBox="0 0 340 260" role="img" aria-label="A broken piece of a baton, with old wood inside the metal">'
+    + '<defs><linearGradient id="xbSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1f23"/><stop offset=".3" stop-color="#6a7178"/><stop offset=".6" stop-color="#33383e"/><stop offset="1" stop-color="#121416"/></linearGradient>'
+    + '<linearGradient id="xbWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a7650"/><stop offset=".6" stop-color="#6e4e34"/><stop offset="1" stop-color="#432c1a"/></linearGradient></defs>'
+    + '<g transform="rotate(-24 170 130)" stroke="#0c0a09" stroke-linejoin="round" stroke-linecap="round"><path d="M190 114L132 112 118 80 104 72 98 80 110 113 58 109 40 113 50 121 32 126 47 133 36 143 60 148 128 146 190 148z" fill="url(#xbWood)" stroke-width="6"/>'
+    + '<path d="M176 124l-46-2M112 124l-46-2M172 137l-70 1M84 137l-28-1" stroke="#4a2f1a" stroke-width="3" fill="none"/><ellipse cx="121" cy="128" rx="8" ry="5" fill="#4a2f1a" stroke="none"/>'
+    + '<path d="M168 100l14 9-20 7 16 9-12 8 18 6-22 8 14 11h136q12 0 12-29t-12-29z" fill="url(#xbSteel)" stroke-width="7"/><path d="M196 101v56M206 101v56" stroke-width="4" fill="none"/><path d="M216 113h82" stroke="#fff" stroke-width="4" opacity=".3"/><path d="M232 128l14 8M262 122l18 12" stroke="#16191c" stroke-width="3" fill="none"/></g></svg>'
 };

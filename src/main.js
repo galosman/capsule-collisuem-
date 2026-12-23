@@ -52,6 +52,7 @@ import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
 import { isHold, blowCost, holdShield, holdGuard, holdKids, holdFoe, inFormation, HOLD } from './holdGoal.js';
 import { createHoldPlay } from './holdPlay.js';
+import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
 import { skinOf, isOutfit } from './skins.js';
@@ -69,7 +70,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.90.1';
+const VERSION = '2.91.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -83,6 +84,7 @@ const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.sear
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', market: 'exploreMarket', south: 'exploreSouth' };
+let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
 const hubTheme = () => (ex.zone.hushed ? null : ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
@@ -108,6 +110,7 @@ setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
   if (quietNow) { playTheme(null); return; }
+  if (callNow) { playTheme('exploreCrimson'); return; }
   if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
@@ -2234,10 +2237,27 @@ const hold = createHoldPlay({
   sfx, cine: cineSfx, fx, tween, sleep, up: (v, y) => up(v, y), posOf: (u) => uPos(u), faceTo, camWait: (l, n) => camWait(l, n), focus: (l) => focusOn(l), animateMove: (e) => animateMove(e), setFrac, flash: flashUnit, dome: shieldDome,
   smear: (v) => inkSmear(v, U(v.id).team), screenSide: (a, b) => screenSide(a, b), logLine, logNote, refresh: () => refreshUI(),
   quiet: (on) => { quietNow = on; updateMusic(); },
+  men: () => holdMen.children, menRun: () => {   // off through the dark, away from him
+    const from = holdMen.children.map((o) => o.position.clone());
+    return tween(1500, (k) => holdMen.children.forEach((o, i) => { const s = i ? 1 : -1; o.rotation.y = s * 1.57; o.position.set(from[i].x + s * 7 * k * k, from[i].y + Math.abs(Math.sin(k * 20)) * 0.12, from[i].z); })).then(() => { holdMen.visible = false; });
+  },
+  shards: (p, dir) => {   // two halves of the baton: metal tube, wood core
+    const g = new THREE.Group(), geo = new THREE.CylinderGeometry(0.05, 0.05, 0.42, 8), core = new THREE.CylinderGeometry(0.028, 0.02, 0.56, 6), steel = new THREE.MeshStandardMaterial({ color: 0x8a929a, roughness: 0.35, metalness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0x9a6c42, roughness: 0.9 });
+    const bits = [[-1, 1.5], [0.7, 1.05]].map(([s, h]) => { const o = new THREE.Group(); o.add(new THREE.Mesh(geo, steel), new THREE.Mesh(core, wood)); o.userData = { s, h }; g.add(o); return o; }); scene.add(g);
+    return { at: (k) => bits.forEach((o) => { const { s, h } = o.userData; o.position.set(p.x - dir.x * k * 0.7 + dir.z * s * k * 1.5, Math.max(0.14, p.y + h * 3 * k - 5.4 * k * k), p.z - dir.z * k * 0.7 - dir.x * s * k * 1.5); if (o.position.y > 0.15) o.rotation.set(k * 11 * s, k * 3, k * 9); }), done: () => { scene.remove(g); geo.dispose(); core.dispose(); steel.dispose(); wood.dispose(); } };
+  },
   finished: (n) => { mission.set('held:' + n); mission.set('won:' + match.fight); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true; backToMission(); }
 });
+// v2.91 the two Enforcers who came with Kael: they stand at the exits, off the board, and never take part.
+const holdMen = new THREE.Group(); scene.add(holdMen);
+function syncMen() {
+  const M = started && isHold(state) && match.mode === 'mission' && STORY_BATTLES[match.fight] && STORY_BATTLES[match.fight].men, on = M ? match.fight + ':' + state.seed : '';
+  if (holdMen.userData.on === on) return; holdMen.userData.on = on; disposeTree(holdMen); holdMen.clear(); holdMen.visible = !!on;
+  if (on) M.at.forEach(([x, z], i) => { const o = createModel(M.type, 'enemy'), p = world(x, z); o.position.set(p.x, -0.5, p.z); o.rotation.y = i ? -0.3 : 0.3; holdMen.add(o); });
+}
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 function syncGoal() {
+  syncMen();
   for (const q of goalGroup.children) { q.geometry.dispose(); q.material.dispose(); } goalGroup.clear();
   const g = started && state.story ? state.goal : null;
   if (g && g.kind === 'beat' && g.key !== false) {   // a gold key over whoever carries it
@@ -2910,7 +2930,8 @@ function gpFrame(raw) {
   else if (f.on) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
-    if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
+    if (callOpen()) { gp.clearFocus(); if (f.pressed.has('A')) callNext(); else if (f.pressed.has('B') || f.pressed.has('MENU')) skipCall(); }
+    else if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
     else if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
     else if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
     else if (ex && ex.active && !$('team').classList.contains('hidden')) gp.nav($('team'), f, () => $('btnTeamBack').click());
@@ -4023,11 +4044,16 @@ ex = initExplore({
     else await playFootsteps({ onFirst: () => { quietNow = true; updateMusic(); }, thud: (v) => sfx.boot(v), calm: !settings.juice || fx.reduced });
     quietNow = false;
   },
+  onMissionCall: async (s) => {
+    callNow = true; updateMusic();
+    await playPhoneCall({ lines: s.lines, callers: s.callers, sfx, calm: !settings.juice || fx.reduced, onCut: () => { quietNow = true; updateMusic(); } });   // the line goes dead, the music with it
+    callNow = quietNow = false;
+  },
   onMissionDone: (m) => missionDone(m),
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || !!$('hpOv') || mapOpen() || travel.isOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen(),
   onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
@@ -4043,7 +4069,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  travel,
+  travel, call: callState,
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),

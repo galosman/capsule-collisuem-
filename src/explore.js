@@ -777,6 +777,9 @@ body.xScene #xHud{display:none}
 #xScene .bar.t{top:0}#xScene .bar.b{bottom:0}
 #xProp{position:absolute;left:0;right:0;top:calc(11vh + 50px);bottom:calc(11vh + 150px + var(--sab));display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(closest-side,rgba(4,4,8,.82) 45%,rgba(4,4,8,0));animation:xProp .45s ease-out}
 #xProp.hidden{display:none}#xProp svg,#xProp img{max-width:78%;height:100%;max-height:360px;filter:drop-shadow(0 10px 22px #000c)}#xProp .xpPulse{animation:xPulse 2.2s ease-in-out infinite}
+#xMem{position:absolute;inset:0;background:#060508c0;pointer-events:none}#xMem.hidden{display:none}#xMem i{position:absolute;left:50%;top:42%;width:min(84vw,58vh);aspect-ratio:1;transform:translate(-50%,-50%);background-size:cover;background-position:top;-webkit-mask-image:radial-gradient(circle,#000 45%,transparent 70%);mask-image:radial-gradient(circle,#000 45%,transparent 70%)}
+#xMem i+i{background-size:150%;background-position:46% 1%;background-repeat:no-repeat;filter:sepia(.5) brightness(1.15) drop-shadow(0 0 26px #ffb96a);opacity:0;animation:xMem 3.4s linear both}#xMem i:first-child{animation:xMemA 3.4s linear both}
+@keyframes xMem{0%,17%,24%,41%,53%,100%{opacity:0}18%,23%,42%,52%,68%,94%{opacity:1}}@keyframes xMemA{0%,17%,24%,41%,53%,60%,100%{opacity:1}18%,23%,42%,52%,68%,94%{opacity:0}}
 @keyframes xProp{from{opacity:0;transform:scale(.86)}}@keyframes xPulse{50%{opacity:.55}}
 @keyframes xBar{from{transform:scaleY(0)}}
 #xSkip{position:absolute;right:calc(10px + var(--sar));top:calc(11vh + 8px);min-height:34px;font-size:11px;padding:0 12px;z-index:2}
@@ -1172,8 +1175,9 @@ export function initExplore(deps) {
     const m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
     if (act) await act();
     refreshMission();
-    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps'); s = m.step()) {
+    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps' || s.k === 'call'); s = m.step()) {
       if (s.k === 'steps') { built.beacons.forEach((b) => { b.visible = false; }); await deps.onMissionSteps(s); m.set('seen:' + s.id); fresh = true; }
+      else if (s.k === 'call') { await deps.onMissionCall(s); if (mission !== m) break; m.set('seen:' + s.id); if (deps.onZone) deps.onZone(zone); fresh = true; }
       else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
       refreshMission();
     }
@@ -1362,6 +1366,8 @@ export function initExplore(deps) {
   const sceneEl = document.createElement('div'); sceneEl.id = 'xScene'; sceneEl.className = 'hidden';
   sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><div id="xProp" class="hidden"></div><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
   document.body.appendChild(sceneEl);
+  // v2.91 a memory: whoever he looks at flickers into somebody else for a moment (scene line `mem: [picture, picture]`).
+  const memEl = document.createElement('div'); memEl.id = 'xMem'; memEl.className = 'hidden'; sceneEl.prepend(memEl);
   let scene = null, propUp;   // propUp = the close-up on screen
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
@@ -1376,6 +1382,8 @@ export function initExplore(deps) {
     $('xLine').classList.toggle('narr', l.who === 'narrator');
     if (l.play) { const o = built && built.npcs.find((q) => q.n.id === l.play[0]), bb = o && o.p.ud && o.p.ud.ink, ms = bb ? bb.play(l.play[1]) : 0; if (ms) { o.act = T + ms / 1000 + 0.35; sfx.windup(); } }   // then back to standing
     if (l.show !== propUp) { propUp = l.show; $('xProp').innerHTML = PROPS[l.show] || ''; $('xProp').classList.toggle('hidden', !PROPS[l.show]); if (PROPS[l.show]) sfx.select(); }   // a close-up (storyProps.js)
+    memEl.classList.toggle('hidden', !l.mem); memEl.innerHTML = l.mem ? l.mem.map((s) => '<i style="background-image:url(' + s + ')"></i>').join('') : ''; if (l.mem) sfx.ultDrop();
+    if (l.run) { const o = built && built.npcs.find((q) => q.n.id === l.run[0]); if (o) { o.run = { t: T, x: o.p.root.position.x, z: o.p.root.position.z, tx: X(l.run[1]), tz: Z(l.run[2]) }; for (let i = 0; i < 6; i++) setTimeout(() => sfx.boot(0.5 - i * 0.07), i * 190); } }   // [who, x, z] = they run there
     if (l.quake) { quake = l.quake; sfx.rumble(); }
     if (l.rise) { const o = built && built.encs.find((q) => q.e.id === l.rise); if (o) { o.rise = T; splash(o.e.x, o.e.z); } }
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
@@ -1606,12 +1614,14 @@ export function initExplore(deps) {
     }
     if (built.watcher) stepWatcher(dt);
     for (const o of built.npcs) {
+      if (o.run) { const k = Math.min(1, (T - o.run.t) / 1.5), r = o.p.root; r.position.set(o.run.x + (o.run.tx - o.run.x) * k, 0, o.run.z + (o.run.tz - o.run.z) * k); r.rotation.y = Math.atan2(o.run.tx - o.run.x, o.run.tz - o.run.z); o.p.body.position.y = Math.abs(Math.sin(k * 22)) * 0.1; r.visible = k < 1; continue; }
       const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
       if (o.n.pose) {   // lying where they fell: the last drawing of that pose, no turning, no bob
         if (bb && bb.seq && bb.seq(o.n.pose)) { if (bb.state !== o.n.pose) { bb.play(o.n.pose); bb.t0 = -99; } bb.tick(T); } else if (!bb) o.p.body.rotation.x = -1.45;
         continue;
       }
       o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
+      if (o.n.frame && bb && bb.has && bb.has(o.n.frame) && bb.state !== o.n.frame) bb.setFrame(o.n.frame);   // he stands there in this drawing
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);

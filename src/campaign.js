@@ -6,6 +6,7 @@
 //             gather { npcs: { id: scene } }    talk to all, any order   spot { spot, scene }       use a thing in the room
 //             code { spot, code, hint }         number lock puzzle       battle { fight }           a fight from storyBattles.js
 //             steps { id, src, poster }         Kael's boots walk up: the video once it exists, else footsteps.js
+//             call { id, lines, callers }       a phone call on its own screen (phoneCall.js)
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
@@ -90,7 +91,7 @@ export const MISSIONS = {
   level5: LEVEL5_MISSION
 };
 
-const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.

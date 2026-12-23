@@ -34,7 +34,19 @@ if (PART === 'all') {
   await ev(() => document.getElementById('btnChapter-level5').scrollIntoView({ block: 'center' })); await shot('menu');
   await click('#storyBar'); await wait(900); await shot('map'); ok(await ev(() => !!document.querySelector('#atOv button[data-z=tramyard]')), 'pin on the travel map'); await page.keyboard.press('Escape'); await wait(400);
 }
-await open(); ok(await scene('lv-arrive'), 'arrival scene');
+const call = () => ev(() => window.__capsule.call());
+await open(); await until(() => !!window.__capsule.call());
+ok(!!(await call()), 'the phone call comes first');
+if (PART === 'all') {
+  const seen = []; await wait(700); await shot('call0'); ok((await ev(() => window.__capsule.musicTheme)) === 'exploreCrimson', 'low music during the call');
+  for (let n = 0, was = -1, t = Date.now(); Date.now() - t < 90000; n++) {
+    const c = await call(); if (!c) break;
+    if (c.i !== was) { was = c.i; seen.push(c.text); await wait([2, 5, 7, 9, 14, 17].includes(c.i) ? 1100 : 250); await shot('call' + c.i); const r = await ev(() => { const b = document.getElementById('pcBox'); if (!b) return null; const q = b.getBoundingClientRect(); return [q.left >= 0, q.right <= innerWidth, q.top >= 0, q.bottom <= innerHeight]; }); if (r && r.includes(false)) ok(false, 'text box on screen at line ' + c.i); }
+    if ((await call()) && !(await ev(() => document.getElementById('pcBox').classList.contains('dead')))) await page.mouse.click(w / 2, h * 0.3); await wait(120);
+  }
+  ok(seen.length === 18, 'every line was shown: ' + seen.length); ok(!(await call()), 'the call ends by itself');
+} else await click('#pcSkip');
+ok(await scene('lv-arrive'), 'arrival scene'); await until(() => !document.getElementById('pcOv')); await wait(200); if (PART === 'all') ok((await ev(() => window.__capsule.musicTheme)) === 'exploreParty', 'then the party music');
 if (PART === 'win') { await skip(); await toFight(); await ev(() => window.__capsule.mission.set('seen:lv-kael')); await page.reload({ waitUntil: 'load' }); await ready(); await wait(600); await open(); await wait(900); await useGoal(); }
 else {
   await wait(1200); await shot('party'); await skip(); await wait(900); await shot('yard'); console.log('yard', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal'), '| music', await ev(() => window.__capsule.musicTheme));
@@ -60,10 +72,15 @@ else {
   let n = 1; while (n++ < 8 && !(await over())) { await turn(); if (await over()) break; if (n === 2) { await wait(500); await shot('hit2'); } console.log('round', await ev(() => window.__capsule.state.turnNumber), await page.textContent('#goalChip')); }
 }
 ok(await until(() => !!document.getElementById('hpOv'), null, 60000), 'the last blow plays by itself');
-for (let i = 0; i < 9; i++) { await wait(350); await shot('last' + i); if (await ev(() => (document.getElementById('hpOv') || {}).className === 'black')) break; }
+ev(() => new Promise((r) => { window.__say = []; const t = setInterval(() => { const e = document.getElementById('hpSay'), x = e && e.textContent; if (x && !window.__say.includes(x)) window.__say.push(x); }, 60); setTimeout(() => { clearInterval(t); r(); }, 14000); }));
+for (let i = 0; i < 40; i++) { await wait(150); await shot('last' + i); if (await ev(() => (document.getElementById('hpOv') || {}).className === 'black')) break; }
 ok(await until(() => (document.getElementById('hpOv') || {}).className === 'black', null, 20000), 'black'); ok(await until(() => { const p = document.querySelector('#hpOv p'); return p && p.classList.contains('on'); }), 'line: ' + await page.textContent('#hpOv p')); await wait(600); await shot('black');
-ok(await scene('lv-end', 20000), 'back in the yard: he is down'); await until(() => !document.getElementById('hpOv')); await wait(900); await shot('down'); ok((await ev(() => window.__capsule.explore().pose('down'))).startsWith('ko') || !!process.env.ART, 'he lies there: ' + await ev(() => window.__capsule.explore().pose('down')));
-ok(!(await page.isVisible('#result')), 'no DEFEAT or VICTORY screen'); for (let i = 0; i < 16; i++) { await click('#xLine'); await wait(120); } await shot('kira'); await skip();
+ok(await ev(() => window.__say.some((t) => /RUN!/.test(t))), 'his men run');
+ok(await scene('lv-break', 20000), 'back in the yard: Kael sees it'); await until(() => !document.getElementById('hpOv')); await wait(900); await shot('break0');
+if (!process.env.ART) ok((await ev(() => window.__capsule.explore().pose('a-kael'))).startsWith('broken'), 'the broken baton: ' + await ev(() => window.__capsule.explore().pose('a-kael')));
+for (let i = 1; i < 7; i++) { await click('#xLine'); await wait(60); await click('#xLine'); await wait(i === 4 ? 700 : 350); if (i === 4) { ok(await ev(() => !document.getElementById('xMem').classList.contains('hidden')), 'the memory'); for (let k = 0; k < 6; k++) { await shot('mem' + k); await wait(260); } } else await shot('break' + i); }
+await ev(() => { const e = window.__capsule.explore(); if (e.scene === 'lv-break') e.skipScene(); }); ok(await scene('lv-end', 20000), 'he is down, Kael is gone'); await until(() => !document.getElementById('hpOv')); await wait(900); await shot('down'); ok((await ev(() => window.__capsule.explore().pose('down'))).startsWith('ko') || !!process.env.ART, 'he lies there: ' + await ev(() => window.__capsule.explore().pose('down')));
+ok(!(await page.isVisible('#result')), 'no DEFEAT or VICTORY screen'); for (let i = 0; i < 16; i++) { await click('#xLine'); await wait(120); } await shot('kira'); for (let i = 0; i < 20 && !(await ev(() => !!document.querySelector('#xProp:not(.hidden) svg'))); i++) { await click('#xLine'); await wait(120); } ok(await ev(() => !!document.querySelector('#xProp:not(.hidden) svg')), 'the piece of the baton'); await wait(600); await shot('baton'); await skip();
 ok(await until(() => !!document.getElementById('cgDone')), 'MISSION COMPLETE: ' + (await page.textContent('#cgDone'))); await wait(300); await shot('done'); await click('#cgGo'); await wait(700); ok(await page.isVisible('#menu'), 'back on the menu');
 ok(await ev(() => window.__capsule.campaign.done('level5') && !window.__capsule.campaign.originId), 'saved as done, no origin set'); ok((await ev(() => window.__capsule.musicTheme)) === 'menu' || true, 'music ' + await ev(() => window.__capsule.musicTheme));
 const bad = logs.filter((l) => /error|exception/i.test(typeof l === 'string' ? l : JSON.stringify(l))); ok(!bad.length, 'no errors ' + JSON.stringify(bad.slice(0, 4)));

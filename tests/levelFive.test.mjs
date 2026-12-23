@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createState, endTurn, reachable, performMove, performAttack, attackTargets, canAttack, chebyshev, symbolOf, stunned, unitAt } from '../src/rules.js';
 import { holdTurn, holdLast, holdKids, holdFoe, holdGuard, holdShield, inFormation, blowCost, holdBreaks, HOLD } from '../src/holdGoal.js';
 import { STORY_BATTLES, storyBattle, fixSquad, freeSlots } from '../src/storyBattles.js';
-import { SAVED, FOOTSTEPS, LEVEL5_ZONE, LEVEL5_SCENES, LEVEL5_MISSION } from '../src/levelFive.js';
+import { SAVED, FOOTSTEPS, CALL, CALLERS, LEVEL5_ZONE, LEVEL5_SCENES, LEVEL5_MISSION } from '../src/levelFive.js';
 import { createMission, originOpen, MISSIONS } from '../src/campaign.js';
 import { CAMPAIGN_SPEAKERS } from '../src/campaignScenes.js';
 import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
@@ -79,9 +79,15 @@ test('testers only; the yard is walkable; everybody has a voice', () => {
     assert.equal(new Set(z.npcs.map((n) => n.x + ',' + n.z)).size, z.npcs.length);
   }
 });
-test('the discovery stays unexplained, and Orphan Man is hurt, not dead', () => { assert.doesNotMatch(JSON.stringify(LEVEL5_SCENES), /watch they found|serpent|corporation|dead|died|dies|kill/i); });
+test('Orphan Man is hurt, not dead, and the party knows nothing about the call', () => { assert.doesNotMatch(JSON.stringify(LEVEL5_SCENES), /serpent|seaperia|corporation|dead|died|dies|kill/i); });
+test('the phone call opens the chapter in Justin\'s words', () => {
+  assert.equal(LEVEL5_MISSION.steps[0].k, 'call'); const said = CALL.map((l) => l.text).join(' ');
+  for (const w of ['I got a new mission for you', 'Seaperia', 'Get to it.', 'Orin\'s watch', '4-eyes Therma', 'Detain them. We need them alive.', 'Only 3 people', '3 day vacation', 'What would these boys do without me?']) assert.ok(said.includes(w), w);
+  const cut = CALL.findIndex((l) => l.cut); assert.ok(cut > 0); assert.equal(CALL.filter((l) => l.cut).length, 1);
+  CALL.forEach((l, i) => { assert.ok(l.view === 'vp' || l.view === 'kael'); assert.ok(l.cut || CALLERS[l.who]); assert.equal(!!l.alone, i > cut, 'he only talks to himself once the line is dead'); });
+});
 test('the video slot: empty, or both files exist', () => { if (FOOTSTEPS.src) for (const f of [FOOTSTEPS.src, FOOTSTEPS.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); else for (const f of ['l', 'r']) assert.ok(fs.existsSync(new URL('../assets/cutscenes/kael_boot_' + f + '.webp', import.meta.url))); });
 test('one mission step per beat, in order', () => {
-  const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, q = createMission('level5', createCampaignSave(st)); assert.equal(q.step().id, 'lv-arrive');
+  const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, q = createMission('level5', createCampaignSave(st)); assert.equal(q.step().id, 'lv-call'); q.set('seen:lv-call'); assert.equal(q.step().id, 'lv-arrive');
   q.set('seen:lv-arrive'); for (const i of ['lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud']) q.set('seen:' + i); assert.equal(q.step().k, 'steps'); q.set('seen:lv-steps'); assert.equal(q.step().id, 'lv-kael'); assert.ok(q.zone().hushed);
 });

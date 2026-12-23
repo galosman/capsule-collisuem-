@@ -2,7 +2,8 @@
 // words are levelFive.js. main.js hands over what it needs as `d` (views, effects, tween, camera, log).
 //
 // The last blow plays by itself, on purpose: the board stops taking taps, the music is gone, Kael swings, and Orphan Man
-// moves without an order. Then black, two lines, and the story goes on. A tap only skips the waiting.
+// moves without an order. v2.91 (Justin): his aura shakes the yard and his own men run, what is left of the shield is like
+// hitting the core of the earth, and the baton breaks. Then black, two lines, and the story goes on. A tap only skips the waiting.
 import { holdTurn, holdLast, holdBreaks, inFormation, holdFoe, HOLD } from './holdGoal.js';
 
 const CSS = `#hpSay{position:fixed;left:50%;bottom:calc(var(--dockH,72px) + 26px + var(--sab,0px));transform:translate(-50%,8px);z-index:9;width:min(430px,calc(100vw - 28px));padding:10px 14px;border-radius:14px;background:#0b0d15f2;border:1.5px solid var(--c,#fff8);color:#fff;font:700 15px/1.3 system-ui,-apple-system,sans-serif;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center}
@@ -80,13 +81,20 @@ export function createHoldPlay(d) {
     ending = true; hush(); d.quiet(true); document.body.classList.add('holdEnd');
     const ov = el('hpOv'), line = document.createElement('p'); ov.className = 'dim'; ov.replaceChildren(line); ov.onclick = skip;
     const fv = d.view(r.foeId), gv = d.view(r.guardId), kv = d.view(r.kidId), foe = d.unit(r.foeId), guard = d.unit(r.guardId), kid = d.unit(r.kidId);
-    const g0 = gv.root.position.clone(), F = d.posOf(foe), G = d.posOf(guard), K = d.posOf(kid), ok = () => d.alive(tk);
+    const F0 = () => fv.root.position.clone(), g0 = gv.root.position.clone(), F = d.posOf(foe), G = d.posOf(guard), K = d.posOf(kid), ok = () => d.alive(tk);
     const stop = () => { ending = false; d.quiet(false); document.body.classList.remove('holdEnd'); ov.remove(); };
     d.logLine(T.swing, 'e');
     // 1. the shield goes. No music from here on.
     await d.camWait([holdFoe(s), guard], 60); if (!ok()) return stop();
     d.cine.glass(); d.sfx.shatter(); d.dome(g0, 0, 0.9); d.fx.burst(d.up(g0, 1), 0x9fe4ff, { count: 60, speed: 4, size: 0.22, life: 1.1 }); d.setFrac(gv, 1 / guard.maxHp); d.fx.kick(calm() ? 0.1 : 0.3);
     await beat(900); if (!ok()) return stop();
+    // 1b. his Quota comes out. The ground shakes, and the two who came with him run.
+    const fa = d.up(F0(), 0.5); let shaking = true; const quake = () => { if (!shaking || !ok()) return; d.fx.kick(calm() ? 0.05 : 0.22); d.fx.ring(d.up(fv.root.position, 0.1), 0xff3a3a, { max: 3.4, life: 0.8 }); d.fx.burst(d.up(fv.root.position, 0.4), 0xff4a3a, { count: 12, speed: 2.4, size: 0.2, life: 0.9 }); setTimeout(quake, 420); };
+    d.sfx.rumble(); d.fx.flash(fa, 0xff3030, { size: 4 }); quake();
+    const men = d.men(), M = d.battle().men; d.focus([foe, { x: 0, z: 0 }, { x: 7, z: 0 }]); await beat(700); if (!ok()) { shaking = false; return stop(); }
+    if (men.length) { d.sfx.rumble(); await say('Enforcer', M.run[0], tk); if (ok()) { const away = d.menRun(); await say('Enforcer', M.run[1], tk); await away; } }
+    hush(); if (!ok()) { shaking = false; return stop(); }
+    d.logLine('The ground shakes. Kael\'s own men run from him.', 'e');
     // 2. Kael walks past him, to the kid.
     const a = fv.root.position.clone(); d.focus([kid, foe]); await d.faceTo(fv, a, F, 200);
     const steps = Math.max(2, Math.round(a.distanceTo(F) / 0.9)); let n = -1;
@@ -104,8 +112,15 @@ export function createHoldPlay(d) {
       if (k > 0.45) { const e = (k - 0.45) / 0.55; kv.root.position.lerpVectors(K, kb, e); fv.root.position.copy(F).addScaledVector(dir, -0.26 + 0.7 * e * e); if (fv.ink) fv.ink.lean = side * (0.34 - 0.8 * e); }
     });
     if (gv.ink) gv.ink.setFrame('hit');
-    d.cine.impact(); d.cine.braam(0.05);
-    if (!calm()) { ov.className = 'white'; await d.sleep(70); }
+    // what is left of the shield, all of it in this one spot. The baton breaks on it.
+    shaking = false; const at = F.clone().lerp(G, 0.6); at.y += 1;
+    d.cine.impact(); d.cine.braam(0.05); d.sfx.block(); d.sfx.shatter();
+    if (!calm()) { ov.className = 'white'; await d.sleep(70); ov.className = 'dim'; }
+    d.dome(G, 60, 1.1); d.fx.ring(G, 0x8fdcff, { max: 5, life: 0.9 }); d.fx.burst(at, 0xd8e0ea, { count: 34, speed: 4.5, size: 0.14, life: 1 }); d.fx.kick(calm() ? 0.12 : 0.6);
+    if (fv.ink && fv.ink.has('broken')) fv.ink.setFrame('broken'); const f1 = fv.root.position.clone(), f2 = F.clone().addScaledVector(dir, -0.35), bits = d.shards(at, dir);
+    d.logLine(T.broke, 'e');
+    await d.tween(calm() ? 700 : 1300, (k) => { bits.at(k); const e = 1 - (1 - Math.min(1, k * 1.8)) ** 3; fv.root.position.lerpVectors(f1, f2, e); if (fv.ink) fv.ink.lean = side * (0.3 * Math.sin(e * Math.PI) - 0.46 * (1 - e)); });
+    const fall = gv.ink && gv.ink.seq && gv.ink.seq('ko') ? gv.ink.play('ko') : 0; await beat(Math.max(700, Math.min(1500, fall))); bits.done(); if (!ok()) return stop();
     // 4. black. Two lines, no sound.
     ov.className = 'black'; await beat(1100);
     for (const t of [T.order, T.moved]) { line.textContent = t; line.classList.add('on'); await beat(2300); line.classList.remove('on'); await beat(500); }
