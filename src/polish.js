@@ -17,6 +17,9 @@ body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
 #setPanel .srow button{flex:none;width:62px;min-height:34px;padding:0;font-size:12px;font-weight:900;letter-spacing:.06em}
 #setPanel .srow button.on{background:linear-gradient(#1f7a4a,#125a34);border-color:#5df0a0;color:#dfffe9}
 #setPanel .srow button#btnSound{font-size:17px}
+#setPanel .srow.sub{border-top:0;padding-top:0;cursor:pointer;letter-spacing:normal;text-transform:none;margin:0}
+#setPanel .srow.sub .tx,#setPanel .srow.sub .tx small{letter-spacing:normal}
+#setPanel .srow.sub input{flex:none;width:22px;height:22px;margin:0 2px 0 4px;accent-color:#7fe3ff}
 #setPanel .srow input#setFocus{flex:none;width:96px;accent-color:#7fe3ff}
 #setPanel .srow .fv{flex:none;width:52px;text-align:right;font-size:11px;font-weight:900;letter-spacing:.06em;color:#bfe3ff}
 #cutIn{position:fixed;left:0;right:0;top:30%;height:min(150px,24vh);z-index:16;pointer-events:none;display:none;overflow:hidden}
@@ -65,6 +68,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setJuice', 'Impact effects', 'Hit-stop, ULT cut-ins and Ultimate Finish') +
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
+    '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
     (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
@@ -75,12 +79,17 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     gear.classList.toggle('dz', !!settings.danger);
     const f = +settings.focusFade || 0, fi = document.getElementById('setFocus');
     if (document.activeElement !== fi) fi.value = String(f);
+    document.getElementById('setFadeFoes').checked = settings.fadeFoes !== false;
+    document.getElementById('setFoesRow').style.opacity = f <= 0.001 ? '.45' : '';
     document.getElementById('setFocusV').textContent = f <= 0.001 ? 'OFF' : f < 0.25 ? 'SOFT' : f < 0.5 ? 'LIGHT' : f < 0.8 ? 'MEDIUM' : 'STRONG';
   };
   // v2.47 (Justin): how much the other pieces fade while you pick one, Off to Strong
   const fi = document.getElementById('setFocus');
-  fi.addEventListener('input', (e) => { e.stopPropagation(); settings.focusFade = +fi.value; paint(); onChange('focusFade'); });
+  fi.addEventListener('input', (e) => { e.stopPropagation(); settings.focusFade = +fi.value; settings.focusSet = true; paint(); onChange('focusFade'); });
   fi.addEventListener('change', () => { saveSettings(); sfx.tick(); });
+  const ff = document.getElementById('setFadeFoes');
+  document.getElementById('setFoesRow').addEventListener('click', (e) => e.stopPropagation());
+  ff.addEventListener('change', () => { settings.fadeFoes = ff.checked; saveSettings(); sfx.select(); paint(); onChange('fadeFoes'); });
   for (const [id, k] of Object.entries(toggles)) document.getElementById(id).addEventListener('click', (e) => {
     e.stopPropagation(); settings[k] = !settings[k]; saveSettings(); sfx.select(); paint(); onChange(k);
   });

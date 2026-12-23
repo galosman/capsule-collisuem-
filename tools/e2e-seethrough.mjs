@@ -11,6 +11,8 @@ if (process.env.URL) await page.goto(process.env.URL, { waitUntil: 'load' }); el
 const ev = (f, a) => page.evaluate(f, a);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const closeRival = async () => { if (await ev(() => { const o = document.getElementById('pfOv'); return !!o && !o.classList.contains('hidden'); })) await ev(() => document.querySelector('#pfOv .pfX').click()); };
+await page.waitForFunction(() => window.__capsule, null, { timeout: 60000 });
+ok(await ev(() => window.__capsule.settings.focusFade) === 0.6, 'Focus fade starts on Medium');
 await page.waitForTimeout(1200);
 for (const map of ['khemet', 'ashford', 'azurea']) {
   await ev((m) => { const c = window.__capsule; if (c.started && !c.state.winner) c.quit(); document.querySelector(`#segMap [data-v="${m}"]`).click(); }, map);
@@ -38,7 +40,13 @@ ok(Object.entries(a).filter(([id]) => id !== me).every(([, x]) => x < 0.3), 'str
 await ev(() => { const s = window.__capsule.settings; s.focusFade = 0; });
 await page.waitForTimeout(500); a = await alphaOf();
 ok(Object.values(a).every((x) => x === 1), 'Off: nothing fades');
-await ev(() => { window.__capsule.settings.focusFade = 0.35; });
+await ev(() => { window.__capsule.settings.focusFade = 0.6; window.__capsule.settings.fadeFoes = false; });
+await page.waitForTimeout(900); a = await alphaOf();
+const teams = await ev(() => Object.fromEntries(window.__capsule.state.units.map((u) => [u.id, u.team])));
+const ownOthers = Object.entries(a).filter(([id]) => id !== me && teams[id] === 'player'), foes = Object.entries(a).filter(([id]) => teams[id] && teams[id] !== 'player');
+ok(foes.every(([, x]) => x === 1) && ownOthers.every(([, x]) => x < 0.9), `Fade enemies too unchecked: enemies solid (${foes.length}), own pieces fade (${ownOthers.length})`);
+await ev(() => { window.__capsule.settings.fadeFoes = true; });
+ok(await ev(() => { const c = document.getElementById('setFadeFoes'); return !!c && c.type === 'checkbox'; }), 'checkbox sits under the slider');
 ok(await ev(() => !!document.getElementById('setFocus')), 'slider sits in the ⚙ panel');
 // restart asks first
 await ev(() => document.getElementById('btnMenu').click()); await page.waitForTimeout(400);

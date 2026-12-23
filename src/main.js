@@ -59,7 +59,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.70.1';
+const VERSION = '2.70.2';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -78,8 +78,11 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.35, chatter: true };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
+// v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
+// anyone who moved it keeps their pick (the slider stamps focusSet).
+if (!settings.focusSet && settings.focusFade === 0.35) settings.focusFade = 0.6;
 // v2.39 art style: 'ink' (Sumi-e HD-2D billboards) or 'classic' (3D models). Fixed for the page load; ?art=classic|ink overrides.
 { const q = new URLSearchParams(location.search).get('art'); if (q === 'ink' || q === 'classic') settings.art = q; }
 art.ink = settings.art !== 'classic';
@@ -3599,7 +3602,7 @@ function focusFade(dt) {
   const f = +settings.focusFade || 0, on = f > 0.001 && started && state && !state.winner && !busy && !cine && !menuOpen && !(ex && ex.active);
   const focus = on ? sel || insp : null;
   for (const v of views.values()) {
-    const keep = !focus || v.id === focus || v.id === target || v.id === ringId || v.id === lockId;
+    const keep = !focus || v.id === focus || v.id === target || v.id === ringId || v.id === lockId || (!settings.fadeFoes && (U(v.id) || {}).team !== 'player');
     const want = keep ? 1 : 1 - 0.75 * f;
     const fd = v.fade || (v.fade = { o: v.root, a: 1, mats: null });
     if (v.flashing || Math.abs(fd.a - want) < 0.001) continue;
