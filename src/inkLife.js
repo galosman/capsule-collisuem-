@@ -103,7 +103,7 @@ export function crow(rnd, c, R, y, size) {
 }
 // Up and down one side of the board, with stops.
 export function edgeCat(rnd, half, side, ground) {
-  const p = { kind: 'cat', seed: rnd(), size: 1.2, x: 0, y: ground, z: 0, s: (rnd() - 0.5) * half, dir: rnd() < 0.5 ? 1 : -1, stop: 0 }, off = (half + 1) * (side === 'n' || side === 'w' ? -1 : 1), v = 0.85, ns = side === 'n' || side === 's';
+  const p = { kind: 'cat', free: true, seed: rnd(), size: 1.2, x: 0, y: ground, z: 0, s: (rnd() - 0.5) * half, dir: rnd() < 0.5 ? 1 : -1, stop: 0 }, off = (half + 1.25) * (side === 'n' || side === 'w' ? -1 : 1), v = 0.85, ns = side === 'n' || side === 's';
   p.step = (dt) => {
     if (p.stop > 0) { p.stop -= dt; p.frame = 0; }
     else { p.frame = null; p.s += p.dir * v * dt; if (Math.abs(p.s) > half + 0.8) { p.s = Math.sign(p.s) * (half + 0.8); p.dir *= -1; p.stop = 1.5 + rnd() * 3; } else if (rnd() < dt * 0.09) p.stop = 1 + rnd() * 3; }
