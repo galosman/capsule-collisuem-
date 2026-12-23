@@ -16,7 +16,7 @@ export const MARKET = {
   id: 'market', name: 'Quota Black Market', short: PLACE_NAMES.market.toUpperCase(), theme: 'market', tester: true,
   arena: 'azurea', arenaTheme: 'market',   // fights: the gap map (a shove off the deck is a long way down) in the market's own look
   w: 34, h: 26, scatter: 'the crowd', menuSub: 'STORY MODE · UNDER THE MIDDLE CITY',
-  spawn: { x: 7, z: 20.5, face: Math.PI },
+  spawn: { x: 7, z: 20.5, face: Math.PI }, travel: { x: 5.5, z: 17.5 },
   rects: [
     [0, 0, 33, 25, '~'], [0, 0, 33, 1, '#'], [0, 0, 1, 25, '#'],
     [2, 2, 18, 6, '.'], [7, 5, 16, 5, '='],                       // the watch dealers' row

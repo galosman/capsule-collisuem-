@@ -14,7 +14,7 @@ import { PLACE_NAMES } from './placeNames.js';
 export const SOUTH = {
   id: 'south', tester: true, name: 'The South', short: PLACE_NAMES.south.toUpperCase(), theme: 'south', arena: 'south', w: 34, h: 26,
   scatter: 'the smoke', menuSub: 'STORY MODE · THE SOUTH',
-  spawn: { x: 30.5, z: 21.4, face: -Math.PI / 2 },
+  spawn: { x: 30.5, z: 21.4, face: -Math.PI / 2 }, travel: { x: 28.5, z: 19.5 },
   watcher: { art: 'southHat', scale: 0.95, spots: [[5, 6.1], [23, 3.9], [2.8, 22.6], [16.6, 9.4]] },
   rects: [
     [0, 25, 33, 25, 'W'], [33, 0, 33, 25, 'W'],

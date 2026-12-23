@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { SPOTS, LANDMARKS, ATLAS_IMG, ATLAS_SMALL, fitW, maxW, startView, clampView, zoomAt, spotAt } from '../src/travelMap.js';
 import { toScreen, MAP_RATIO } from '../src/worldMap.js';
 import { PLACE_NAMES } from '../src/placeNames.js';
-import { ZONES } from '../src/hubZones.js';
+import { ZONES, zoneOf, buildGrid, floodFrom, nearestInteractable, RANGE } from '../src/hubZones.js';
 import { ORIGINS } from '../src/campaign.js';
 
 const WINDOWS = [[390, 560], [320, 330], [574, 390], [1500, 1080], [800, 1000]];
@@ -14,6 +14,14 @@ test('every zone has a pin and a name, every prologue pin a prologue', () => {
   for (const [id, p] of Object.entries(SPOTS)) assert.ok(ZONES[id] || ORIGINS[p.origin], id);
   for (const id of [...Object.keys(SPOTS), ...Object.keys(LANDMARKS)]) assert.ok(PLACE_NAMES[id], id);
   for (const f of [ATLAS_IMG, ATLAS_SMALL]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
+});
+test('every city has a travel point you can walk to, in open ground', () => {
+  for (const id of Object.keys(ZONES)) {
+    const z = zoneOf(id, true), g = buildGrid(z), t = z.travel, seen = floodFrom(g, Math.floor(z.spawn.x), Math.floor(z.spawn.z)); assert.ok(t, id);
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) assert.ok(seen.has((Math.floor(t.x) + a) + ',' + (Math.floor(t.z) + b)), id + ' blocked at ' + a + ',' + b);
+    for (const e of z.encounters) assert.ok(Math.hypot(e.x - t.x, e.z - t.z) > RANGE.aggro + 1.5, id + ' too close to a fight');
+    assert.equal(nearestInteractable(z, { x: t.x, z: t.z + 0.9 }, { cleared: () => false, cache: () => false }).kind, 'travel', id);
+  }
 });
 test('the storm city and the undecided places carry no name', () => {
   for (const p of [...Object.values(SPOTS), ...Object.values(LANDMARKS)]) {

@@ -873,6 +873,15 @@ export function initExplore(deps) {
     const npcs = zone.npcs.map((n, i) => { const p = person(n); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
     if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
+    let post = null;   // v2.84 travel point: a signpost you can walk through, on a violet ring
+    if (zone.travel) {
+      post = new THREE.Group(); const wood = new THREE.MeshLambertMaterial({ color: 0x5a4028 }), board = new THREE.MeshLambertMaterial({ color: 0xe8d6a8 });
+      const part = (w, h, d, m, x, y, z, r = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = r; post.add(o); };
+      part(0.12, 1.9, 0.12, wood, 0, 0.95, 0); part(0.95, 0.24, 0.06, board, 0.22, 1.62, 0, 0.75); part(0.85, 0.22, 0.06, board, -0.12, 1.3, 0, -0.5);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: 0xc79bff })); gem.position.y = 2.12; post.add(gem);
+      if (art.ink) inkifyTree(post, { convert: false });
+      post.add(ringMesh(0xc79bff, 0.6, 0.07)); post.add(blob(0.3)); post.userData.gem = gem; post.position.set(X(zone.travel.x), 0, Z(zone.travel.z)); scene.add(post);
+    }
     // Labels over the exits and the wild yard.
     const watcher = makeWatcher(scene);
     const labels = [];
@@ -881,6 +890,7 @@ export function initExplore(deps) {
       const on = exitOpen(ex, done), l = labelSprite(ex.label + (on ? ' ➜' : ' 🔒'), on ? { color: '#eafff0', border: '#5dff8f' } : undefined);
       l.position.set(X(ex.x), ex.z > H - 3 ? 2.2 : 3.2, Z(ex.z) - 0.6); addLabel(l);
     }
+    if (post) { const l = labelSprite('TRAVEL POINT', { color: '#f3e8ff', border: '#c79bff', h: 0.42 }); l.position.set(X(zone.travel.x), 2.75, Z(zone.travel.z)); addLabel(l); }
     for (const t of zone.labels || []) {
       const l = labelSprite(t.text, t.kind === 'wild' ? { color: '#fff', bg: 'rgba(120,14,28,.88)', border: '#ff5a6e', h: 0.55 } : { h: 0.42 });
       l.position.set(X(t.x), t.y, Z(t.z)); addLabel(l);
@@ -901,7 +911,7 @@ export function initExplore(deps) {
     const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: pt.color, size: 3, sizeAttenuation: false, transparent: true, opacity: pt.opacity, depthWrite: false }));
     snow.frustumCulled = false; scene.add(snow);
     const persp = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 90);
-    built = { watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
+    built = { post, watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
   }
   function syncEntities() {
     for (const { e, v, ward } of built.encs) { v.root.visible = !save.cleared(e.id); if (ward) ward.visible = !isOpen(e, done); }
@@ -996,6 +1006,7 @@ export function initExplore(deps) {
     for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
     if (zone.trader) dot(zone.trader.x, zone.trader.z, '#ffd36b');
+    if (zone.travel) dot(zone.travel.x, zone.travel.z, '#c79bff', 2.6);
     if (mission && goal) for (const p of goal.at) dot(p.x, p.z, '#ffc860', 3);
     for (const ex of zone.exits) dot(ex.x, ex.z, exitOpen(ex, done) ? '#5dff8f' : '#c8d4e8', 1.8);
     dot(me.x, me.z, '#5fe0ff', 3);
@@ -1008,12 +1019,13 @@ export function initExplore(deps) {
     const t = $('xToast'); t.innerHTML = html; t.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
   }
-  const ACT = { encounter: ['⚔ ENGAGE', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], spot: ['✦ USE', ''], exit: ['🔒 LOCKED', 'lock'] };
+  const ACT = { encounter: ['⚔ ENGAGE', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], spot: ['✦ USE', ''], travel: ['✈ TRAVEL MAP', ''], exit: ['🔒 LOCKED', 'lock'] };
   function paintAct() {
     const b = $('xAct');
     if (!near || busy) { b.classList.add('hidden'); return; }
     let [label, cls] = ACT[near.kind];
     let sub = near.kind === 'encounter' ? near.e.name.toUpperCase() : near.kind === 'exit' ? 'COMING SOON' : 'INTERACT';
+    if (near.kind === 'travel') sub = 'TRAVEL POINT';
     if (near.kind === 'spot') { label = near.e.act; sub = near.e.sub; }
     if (near.kind === 'encounter' && near.e.boss) { if (isOpen(near.e, done)) label = '⚔ CHALLENGE'; else { label = '🔒 SEALED'; cls = 'lock'; } sub = 'BOSS · ' + near.e.name.split(',')[0].toUpperCase(); }
     if (near.kind === 'exit' && exitOpen(near.e, done)) { label = '➜ TRAVEL'; cls = ''; sub = near.e.label; }
@@ -1054,6 +1066,7 @@ export function initExplore(deps) {
     if (n.kind === 'trader') return openShop();
     if (n.kind === 'npc' && mission && mission.talk(n.e.id)) { if (deps.onTalk) deps.onTalk(); return missionBeat(() => playScene(mission.talk(n.e.id))); }
     if (n.kind === 'spot') return useSpot(n.e);
+    if (n.kind === 'travel') return openTravel();
     if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; sfx.select(); return; }
     if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); sfx.error(); toast('🔒 ' + n.e.msg); }
   }
@@ -1346,6 +1359,7 @@ export function initExplore(deps) {
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
     for (const n of zone.npcs) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
+    if (zone.travel) cands.push({ kind: 'travel', e: zone.travel, c: entityCentre(zone.travel), y: 1.1 });
     if (zone.trader) cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
     for (const x of zone.exits) cands.push({ kind: 'exit', e: x, c: entityCentre(x), y: 1.2 });
     let best = null, bd = 34;
@@ -1519,6 +1533,7 @@ export function initExplore(deps) {
       const c = entityCentre(o.n, true);
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
     }
+    if (built.post) built.post.userData.gem.rotation.y = T * 1.2;
     if (built.trader) built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;
     for (const { k } of built.caches) if (k.glow.visible) k.glow.material.opacity = 0.45 + 0.3 * Math.sin(T * 3);
     if (built.marker.visible) built.marker.scale.setScalar(1 + 0.15 * Math.sin(T * 8));

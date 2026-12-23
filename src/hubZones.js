@@ -24,7 +24,7 @@ export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
 
 const ASHFORD = {
   id: 'ashford', name: 'Ashford – Slum Sector 3', short: PLACE_NAMES.ashford.toUpperCase(), theme: 'ashford', w: 34, h: 26,
-  spawn: { x: 13.5, z: 8.5, face: 0 },
+  spawn: { x: 13.5, z: 8.5, face: 0 }, travel: { x: 11.5, z: 8.5 },
   // Each rect: [x0, z0, x1, z1, glyph] (inclusive). Later rects overwrite earlier ones.
   rects: [
     [0, 25, 33, 25, 'W'], [33, 0, 33, 25, 'W'],        // south + east edges: low wall, so nothing blocks the view
@@ -85,7 +85,7 @@ const ASHFORD = {
 // a tomb court, and the Temple of the Seal with its boss (Ankhara) waiting on the plaza.
 const KHEMET = {
   id: 'khemet', name: 'Khemet – Border Necropolis', short: PLACE_NAMES.khemet.toUpperCase(), theme: 'khemet', w: 32, h: 24,
-  spawn: { x: 15.5, z: 21.2, face: Math.PI },
+  spawn: { x: 15.5, z: 21.2, face: Math.PI }, travel: { x: 18.5, z: 21.5 },
   rects: [
     [0, 23, 31, 23, 'W'], [31, 0, 31, 23, 'W'],          // south + east: low sandstone walls
     [0, 0, 31, 1, '#'], [0, 0, 1, 22, '#'],                // north + west: tall ruins
@@ -143,7 +143,7 @@ const KHEMET = {
 const THERMA = {
   id: 'therma', name: 'Therma City – Northeast Territory', short: PLACE_NAMES.therma.toUpperCase(), theme: 'therma', arena: 'azurea', w: 34, h: 26,
   scatter: 'the rain', menuSub: 'STORY MODE · THE NORTHEAST TERRITORY',
-  spawn: { x: 6.5, z: 20.5, face: Math.PI },
+  spawn: { x: 6.5, z: 20.5, face: Math.PI }, travel: { x: 4.5, z: 14.5 },
   rects: [
     [0, 25, 33, 25, 'W'], [33, 0, 33, 25, 'W'],
     [0, 0, 33, 1, '#'], [0, 0, 1, 24, 'm'],
@@ -309,7 +309,7 @@ export function floodFrom(grid, x, z) {
 }
 
 // Interaction ranges (cells, from the entity centre to the player).
-export const RANGE = { encounter: 2.3, aggro: 1.15, cache: 1.7, trader: 2.0, npc: 1.9, exit: 2.2, bubble: 3.4 };
+export const RANGE = { encounter: 2.3, aggro: 1.15, cache: 1.7, trader: 2.0, npc: 1.9, travel: 1.7, exit: 2.2, bubble: 3.4 };
 const centre = (e, solidCell) => (solidCell ? { x: e.x + 0.5, z: e.z + 0.5 } : { x: e.x, z: e.z });
 // Story gates: an exit or a boss opens once every encounter it `requires` is cleared.
 // done.dev (?dev mode): every story gate and boss is open, for testing.
@@ -326,6 +326,7 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   for (const c of zone.caches) if (!done.cache(c.id)) consider('cache', c, centre(c, true), RANGE.cache);
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);
   for (const n of zone.npcs) consider('npc', n, centre(n, true), RANGE.npc);
+  if (zone.travel) consider('travel', zone.travel, centre(zone.travel), RANGE.travel);   // v2.84: the signpost that opens the travel map
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions
   return best;

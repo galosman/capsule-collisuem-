@@ -64,7 +64,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.83.0';
+const VERSION = '2.84.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3152,12 +3152,13 @@ const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3
 function placeCard(id) {
   const o = SPOTS[id].origin; if (o) return { html: '<h3>' + ORIGINS[o].name + ' · ' + ORIGINS[o].place + '</h3><p>' + ORIGINS[o].line + '</p>', go: 'PLAY THE PROLOGUE' };
   if (!storyReached(id)) { const x = STORY_ZONES.flatMap((z) => zoneOf(z, TESTER).exits).find((e) => e.to === id); return { html: '<h3>' + PLACE_NAMES[id] + '</h3><p>' + (x ? x.msg : '') + '</p>', go: 'LOCKED', off: true }; }
+  if (!DEV && ex.active && ex.zone.id === id) return { html: zoneHTML(id), go: 'YOU ARE HERE', off: true };
   return { html: zoneHTML(id), go: started && !state.winner && !DEV ? 'GO HERE NEXT' : 'EXPLORE ' + ZONES[id].short };
 }
 const travel = createTravelMap({
   ids: DEV ? Object.keys(SPOTS).filter((id) => SPOTS[id].origin || STORY_ZONES.includes(id)) : STORY_ZONES, instant: DEV, sfx, look: placeLook, card: placeCard,
   current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || ex.save.where,
-  pick: (id) => { if (!DEV && !SPOTS[id].origin) { ex.save.setWhere(id); paintMenu(); } },
+  pick: (id) => { if (!DEV && !ex.active) { ex.save.setWhere(id); paintMenu(); } },
   go: travelTo
 });
 // Go to a place from wherever you are: the menu, another city, a prologue or (dev) the middle of a fight.
@@ -3165,9 +3166,10 @@ function travelTo(id) {
   unlock();
   if (!DEV && started && !state.winner) { paintMenu(); return; }   // a paused fight goes on; the pick counts afterwards
   if (started) resetToIdle();
-  ex.stepOut(); if (mission) closeMission();
+  const inCity = ex.active; ex.stepOut(); if (mission) closeMission();
   if (SPOTS[id].origin) { startMission(SPOTS[id].origin, campaign.done(SPOTS[id].origin)); return; }
-  ex.save.setWhere(id); backToHub(); ex.toast('<b>' + ZONES[id].name.toUpperCase() + '</b>', 1800);
+  ex.save.setWhere(id); { const p = ZONES[id].travel; if (inCity && p) ex.save.setPos(id, p.x, p.z + 0.9, 0); }   // from a city you arrive at the other travel point
+  backToHub(); ex.toast('<b>' + ZONES[id].name.toUpperCase() + '</b>', 1800);
 }
 function paintStory() {
   if (!ex) return;

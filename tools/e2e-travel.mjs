@@ -47,6 +47,12 @@ const clean = (t, name) => { const errs = t.logs.filter((l) => /error/i.test(l))
   await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300); await page.tap('#storyBar'); await page.waitForTimeout(500);
   await t.pin('khemet'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   ok(!(await t.openMap()) && (await page.textContent('#btnStart')).includes('EXPLORE KHEMET'), 'picking an open place sets the start button');
+  await page.tap('#btnStart'); await page.waitForTimeout(900); await t.quiet(); const stand = () => t.ev(() => { const e = window.__capsule.explore(), z = e.zone.travel; e.me.x = z.x; e.me.z = z.z + 0.9; });
+  await stand(); await page.waitForTimeout(500); ok((await page.textContent('#xAct')).includes('TRAVEL MAP'), 'travel point: ' + await page.textContent('#xAct')); await t.shot('point');
+  await page.tap('#xAct'); await page.waitForTimeout(500); ok(await t.openMap() && await t.ev(() => document.getElementById('atGo').disabled), 'it opens the map: ' + await page.textContent('#atGo'));
+  await t.pin('therma'); ok(await t.ev(() => document.getElementById('atGo').disabled), 'Therma City still locked');
+  await t.pin('ashford'); ok((await t.where()).zone === 'khemet', 'a pick alone does not move you'); await page.tap('#atGo'); await page.waitForTimeout(900); await t.quiet();
+  ok((await t.where()).zone === 'ashford' && (await page.textContent('#xAct')).includes('TRAVEL MAP'), 'arrived at the travel point in Ashford'); await t.shot('point2'); clean(t, 'travel points');
   await t.ctx.close();
 }
 { // dev: anywhere, at once
