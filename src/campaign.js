@@ -37,6 +37,8 @@ export const MISSIONS = {
   kael: {
     id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'], recruit: 'kaelYoung',   // joins your capsules once this is finished
     coda: 'Years later, an Enforcer carries a baton shaped like a boy\'s stick. “It warned him every day,” he says. “Nobody ever asks why.”',
+    // Justin's painting of the burning harbor, full screen. The blast itself is in the closing video, so it comes right after that.
+    after: { src: 'assets/ink/aethel-falls.webp', text: 'The night Aethel fell' },
     steps: [
       { k: 'scene', id: 'kael-arrive' },
       { k: 'talk', npc: 'orin', scene: 'kael-orin', goal: 'Find Orin near the bridge' },

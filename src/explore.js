@@ -6,6 +6,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { createModel, wornSkin, softTexture } from './models.js';
 import { art } from './artStyle.js';
 import { inkifyTree } from './inkWorld.js';
+import { zoneScenery } from './inkScenery.js';
+import { createArrival } from './arrivalCard.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
 import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
@@ -860,6 +862,7 @@ export function initExplore(deps) {
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
+    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); }   // v2.94 painted sumi-e scenery
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);
@@ -1152,6 +1155,7 @@ export function initExplore(deps) {
   }
   // Walk through an open gate into another zone (fade out, swap the scene, fade in, then any story beats).
   const fadeEl = document.createElement('div'); fadeEl.id = 'xFade'; document.body.appendChild(fadeEl);
+  const arrival = createArrival();   // v2.94 the painted card when you reach a city
   const fade = (on) => new Promise((res) => { fadeEl.classList.toggle('on', on); setTimeout(res, 420); });
   async function travel(x) {
     if (busy) return;
@@ -1161,8 +1165,8 @@ export function initExplore(deps) {
     useZone(x.to); save.setPos(zone.id, x.arrive.x, x.arrive.z, x.arrive.face); save.setWhere(zone.id);
     prepare(); busy = false;
     if (deps.onZone) deps.onZone(zone);
-    toast('<b>' + zone.name.toUpperCase() + '</b>', 1800);
-    await fade(false);
+    const card = arrival.show(zone); if (!card) toast('<b>' + zone.name.toUpperCase() + '</b>', 1800);
+    if (card) { busy = true; fade(false); await card; busy = false; if (!active) return; } else await fade(false);
     storyBeats();
   }
 
@@ -1522,6 +1526,7 @@ export function initExplore(deps) {
   function pad(f, dt) {
     padMove = { x: 0, y: 0 }; padLook = false;
     if (!active) return;
+    if (arrival.on) { if (f.pressed.size) arrival.skip(); return; }
     if (scene) { if (f.pressed.has('A')) advance(); else if (f.pressed.has('B') || f.pressed.has('MENU')) { sfx.deselect(); endScene(); } return; }
     const P = f.pressed, h = f.held;
     padMove.x = Math.max(-1, Math.min(1, f.ls.x + (h.has('LEFT') ? -1 : h.has('RIGHT') ? 1 : 0)));
@@ -1694,10 +1699,12 @@ export function initExplore(deps) {
     pov = deps.getCam ? deps.getCam() === 'pov' : pov;
     prepare(); paintSquad();
     if (deps.onActive) deps.onActive(true);
-    if (mission) { refreshMission(); missionBeat(); } else storyBeats();
+    const beats = () => { if (mission) { refreshMission(); missionBeat(); } else storyBeats(); }, card = arrival.show(zone, true), m = mission;
+    if (card) { busy = true; card.then(() => { if (active && mission === m) { busy = false; beats(); } }); } else beats();
   }
   const gridSolidAt = (x, z) => !WALKABLE.has(cellAt(grid, Math.floor(x), Math.floor(z)));
   function leave(keep = false) {
+    arrival.skip(true);
     endFlee(); quake = 0;
     if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
@@ -1705,10 +1712,10 @@ export function initExplore(deps) {
     renderer.setClearColor(0x000000, prevClear);
     if (deps.onActive) deps.onActive(false);
   }
-  function exitHub() { save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); deps.onExit(); }
+  function exitHub() { arrival.reset(); save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); deps.onExit(); }
 
   return {
-    get active() { return active; },
+    get active() { return active; }, arrival,
     enter, enterMission, get mission() { return mission; }, get goal() { return goal; }, endMission() { if (active) leave(); endMission(); }, stepOut() { if (!active) return; save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); }, frame, exit: exitHub, pad, paintSquad, toast,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {

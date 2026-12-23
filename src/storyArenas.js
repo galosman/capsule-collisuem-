@@ -126,19 +126,21 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
     for (let k = 0; k < 4; k++) if (rnd() < (ruin ? 0 : 0.6)) { const off = (rnd() - 0.5) * w * 0.7; wins.push({ x: x - Math.cos(a) * 1.23 + Math.sin(a) * off, y: 0.7 + rnd() * (h - 1.6), z: z - Math.sin(a) * 1.23 - Math.cos(a) * off, s: 0.34 }); }
   } };
   ring(half + 7.5, 18, 3, 6); ring(half + 13, 22, 5, 9); const sooty = theme === 'south';
-  group.add(occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : ruin ? 0x4e403a : sooty ? 0x6e4234 : 0xa8614a, 0.92))), ...(ruin ? [] : [boxes(roofs, M(red ? 0x2a1c20 : sooty ? 0x2c2f35 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890)]));
+  // `far` = plain far-off shapes: the ink style hangs a painting there instead (inkScenery.js)
+  const painted = ruin || sooty, far = (o) => { if (painted) o.userData.plain = true; return o; };
+  group.add(...[occInst(boxes(blds, MT('brick', red ? 0x7a3a34 : ruin ? 0x4e403a : sooty ? 0x6e4234 : 0xa8614a, 0.92))), ...(ruin ? [] : [boxes(roofs, M(red ? 0x2a1c20 : sooty ? 0x2c2f35 : 0x4d545c, 0.85)), windows(wins, red ? 0xff5a4a : 0xffd890)])].map(far));
   for (let i = 0; i < (ruin ? 0 : 5); i++) {
-    const a = i * 1.27 + 0.5, R = half + 12, st = new THREE.Mesh(shared('g.st.mill', () => new THREE.CylinderGeometry(0.42, 0.6, 11, 8)), shared('st.mill', () => MT('brick', 0x8a4a38, 0.9))); st.position.set(Math.cos(a) * R, 5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
-    const puff = glowSprite(red ? 0x2a1014 : sooty ? 0x151413 : 0x6a6a6a, sooty ? 8 : 6, sooty ? 5 : 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(puff); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = (sooty ? 0.85 : 0.4) * (1 - k / 3); });
+    const a = i * 1.27 + 0.5, R = half + 12, st = new THREE.Mesh(shared('g.st.mill', () => new THREE.CylinderGeometry(0.42, 0.6, 11, 8)), shared('st.mill', () => MT('brick', 0x8a4a38, 0.9))); st.position.set(Math.cos(a) * R, 5, Math.sin(a) * R); st.userData.occ = true; group.add(far(st));
+    const puff = glowSprite(red ? 0x2a1014 : sooty ? 0x151413 : 0x6a6a6a, sooty ? 8 : 6, sooty ? 5 : 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12, st.position.z); group.add(far(puff)); anim.push((t) => { const k = (t * 0.4 + i) % 3; puff.position.y = 11.5 + k; puff.material.opacity = (sooty ? 0.85 : 0.4) * (1 - k / 3); });
   }
-  if (theme === 'south') { southWharf(kit, group, anim, half); return { group, anim }; }
+  if (theme === 'south') { southWharf(kit, group, anim, half, far); return { group, anim }; }
   // the great water wheel stands over the far side of the board
   const W = new THREE.Group(), wood = shared('st.wheel', () => MT('wood', 0x7a4a2c, 0.85)), iron = shared('st.wiron', () => MT('iron', 0x2c2e32, 0.5, 0.6)), r0 = 3.7;
   for (const s of [-0.65, 0.65]) { const rim = new THREE.Mesh(shared('g.st.rim', () => new THREE.TorusGeometry(3.7, 0.2, 6, 28)), wood); rim.position.z = s; W.add(rim); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(shared('g.st.spoke', () => new THREE.BoxGeometry(7.3, 0.2, 0.14)), wood); sp.position.z = s; sp.rotation.z = i / 6 * Math.PI; W.add(sp); } }
   const pads = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; pads.push([Math.cos(a) * r0, Math.sin(a) * r0, a]); }
   const inst = new THREE.InstancedMesh(shared('g.st.pad', () => new THREE.BoxGeometry(0.75, 0.1, 1.4)), wood, pads.length), d = new THREE.Object3D(); pads.forEach(([x, y, a], i) => { d.position.set(x, y, 0); d.rotation.set(0, 0, a); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }); W.add(inst);
   const hub = new THREE.Mesh(shared('g.st.hub', () => new THREE.CylinderGeometry(0.5, 0.5, 2.2, 12)), iron); hub.rotation.x = Math.PI / 2; W.add(hub);
-  W.position.set(0, 2.2, -(half + 3.2)); W.userData.occ = true; group.add(W); if (ruin) { W.position.y = 0.6; W.rotation.set(0.12, 0.1, 0.5); } else anim.push((t) => { W.rotation.z = -t * (red ? 0.08 : 0.35); });   // in the ruins it hangs, half sunk
+  W.position.set(0, 2.2, -(half + 3.2)); W.userData.occ = true; group.add(far(W)); if (ruin) { W.position.y = 0.6; W.rotation.set(0.12, 0.1, 0.5); } else anim.push((t) => { W.rotation.z = -t * (red ? 0.08 : 0.35); });   // in the ruins it hangs, half sunk
   if (red) {   // crimson arcs around the wheel, embers and blank pages in the air
     const arcs = [0, 1, 2, 3].map((i) => { const q = glowSprite(0xff2030, 3.4, 3.4, 0.7); q.position.set(Math.cos(i * 1.6) * 3.4, 2.4 + Math.sin(i * 1.6) * 3.2, -(half + 2.2)); group.add(q); return q; }); anim.push((t) => arcs.forEach((q, i) => { q.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 3 + i * 2.1)); }));
     const em = particles(110, 0xff3040, 0.17, half + 6, 7, (a, i, t, s, h) => { let y = a[i * 3 + 1] + 0.014; if (y > h) y = 0; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.6 + s) * 0.004; }); group.add(em.pts); anim.push(em.anim);
@@ -150,19 +152,19 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
 }
 
 // The South's wharf: a brick viaduct behind the board with a steam train crossing it, drizzle and drifting smoke.
-function southWharf(kit, group, anim, half) {
+function southWharf(kit, group, anim, half, far) {
   const { M, MT, shared, glowSprite, boxes, particles, occInst } = kit, brick = MT('brick', 0x74483a, 0.92), iron = M(0x1c1f22, 0.5, 0.6), z = -(half + 4.4), top = 4.4, bay = 4.2, parts = [];
   for (let i = -6; i <= 6; i++) {
     const x = i * bay; parts.push({ x, y: top / 2 - 0.5, z, w: 1.1, h: top + 0.4, d: 2.2 });
     for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7 * 2 - 1, y = 2 + Math.sqrt(1 - u * u) * 1.5; parts.push({ x: x + bay / 2 + u * 1.55, y: (y + top) / 2, z, w: 0.46, h: top - y, d: 2 }); }
   }
   parts.push({ x: 0, y: top + 0.1, z, w: bay * 13, h: 0.25, d: 2.4 });
-  group.add(occInst(boxes(parts, brick)), boxes([-1.1, 1.1].map((s) => ({ x: 0, y: top + 0.6, z: z + s, w: bay * 13, h: 0.06, d: 0.06 })), iron));
+  group.add(far(occInst(boxes(parts, brick))), far(boxes([-1.1, 1.1].map((s) => ({ x: 0, y: top + 0.6, z: z + s, w: bay * 13, h: 0.06, d: 0.06 })), iron)));
   const train = new THREE.Group(), body = [{ x: 0, y: 0.7, z: 0, w: 2.2, h: 0.7, d: 0.7 }, { x: -1.4, y: 0.9, z: 0, w: 0.8, h: 1.2, d: 0.9 }, { x: 0.8, y: 1.3, z: 0, w: 0.24, h: 0.6, d: 0.24 }, { x: -2.6, y: 0.6, z: 0, w: 1.2, h: 0.7, d: 0.8 }], glass = [];
   for (let c = 0; c < 4; c++) { const x = -4.8 - c * 3; body.push({ x, y: 0.8, z: 0, w: 2.8, h: 1.1, d: 0.9 }); for (let i = 0; i < 5; i++) glass.push({ x: x - 1.05 + i * 0.52, y: 0.95, z: 0, w: 0.32, h: 0.38, d: 0.94 }); }
   train.add(boxes(body, M(0x33211e, 0.6, 0.2)), boxes(glass, new THREE.MeshBasicMaterial({ color: 0xffca78 })));
-  const steam = [0, 1, 2].map(() => { const p = glowSprite(0xb8b4ac, 2, 1.4, 0.5); p.material.blending = THREE.NormalBlending; group.add(p); return p; });
-  train.position.set(-99, top + 0.1, z); group.add(train);
+  const steam = [0, 1, 2].map(() => { const p = glowSprite(0xb8b4ac, 2, 1.4, 0.5); p.material.blending = THREE.NormalBlending; group.add(far(p)); return p; });
+  train.position.set(-99, top + 0.1, z); group.add(far(train));
   anim.push((t) => {
     const u = (t % 30) / 11, on = u < 1; train.visible = on; train.position.x = -26 + u * 70;
     steam.forEach((p, i) => { const k = (t * 1.1 + i / 3) % 1; p.visible = on; p.position.set(train.position.x + 0.8 - k * 2.6, top + 2 + k * 1.5, z); p.scale.set(1 + k * 2.4, 0.8 + k * 1.6, 1); p.material.opacity = 0.6 * (1 - k); });

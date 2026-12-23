@@ -5,6 +5,7 @@ import { obstacleTexture } from './arenaTex.js';
 import { boardTexture, neonTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 
 import { STORY_LOOKS, isStoryTheme, storyObstacle, storySurroundings } from './storyArenas.js';
+import { art } from './artStyle.js';
 export const LOOKS = {
   coliseum: {
     bg: 'radial-gradient(120% 90% at 50% 18%,#16294a 0%,#0a1224 55%,#050810 100%)',
@@ -177,6 +178,9 @@ function boxes(list, material) {
 // v2.47: city blocks may turn see-through (seeThrough.js) when they hide a piece
 const occInst = (inst) => { inst.userData.occInst = true; return inst; };
 
+// v2.94: simple distant shapes that the painted scenery replaces in the ink style (main.js applyArena takes them out)
+const plain = (o) => { o.userData.plain = true; return o; };
+
 // Lit windows as one instanced plane mesh facing the board.
 function windows(list, color) {
   const inst = new THREE.InstancedMesh(shared('g.win', () => new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }), list.length);
@@ -196,7 +200,7 @@ export function buildSurroundings(theme, size, ts) {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, 0.95)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.55; floor.receiveShadow = true; group.add(floor);
     // dunes
     const dune = M(0x5e2c16, 1);
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rnd() * 0.3, R = half + 15 + rnd() * 12; const d = new THREE.Mesh(shared('g.dune', () => new THREE.SphereGeometry(1, 14, 6, 0, 6.28, 0, 1.2)), dune); d.position.set(Math.cos(a) * R, -0.7, Math.sin(a) * R); d.scale.set(5 + rnd() * 4, 0.8 + rnd() * 1.0, 3 + rnd() * 3); d.rotation.y = a; group.add(d); }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rnd() * 0.3, R = half + 15 + rnd() * 12; const d = new THREE.Mesh(shared('g.dune', () => new THREE.SphereGeometry(1, 14, 6, 0, 6.28, 0, 1.2)), dune); d.position.set(Math.cos(a) * R, -0.7, Math.sin(a) * R); d.scale.set(5 + rnd() * 4, 0.8 + rnd() * 1.0, 3 + rnd() * 3); d.rotation.y = a; group.add(plain(d)); }
     // citadel obelisks around the arena with molten braziers
     const sand = MT('sandstone', 0xd49c60, 0.85), obsid = M(0x1a1220, 0.3, 0.4, 0x3a0a2a, 0.4), R = half + 3.4;
     for (let i = 0; i < 12; i++) {
@@ -209,7 +213,7 @@ export function buildSurroundings(theme, size, ts) {
       const ph = i * 1.7; anim.push((t) => { const k = 1 + Math.sin(t * 7 + ph) * 0.08 + Math.sin(t * 13 + ph) * 0.05; flame.scale.set(1.4 * k, 1.9 * k, 1); core.material.opacity = 0.75 + 0.25 * Math.sin(t * 11 + ph); });
     }
     // distant pyramids
-    for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(shared('g.pyr', () => new THREE.ConeGeometry(1, 1, 4)), M(0x5a2a18, 1)); const a = 3.6 + i * 0.7; p.position.set(Math.cos(a) * 38, 4, Math.sin(a) * 38); p.scale.set(9 + i * 3, 10 + i * 3, 9 + i * 3); p.rotation.y = Math.PI / 4; group.add(p); }
+    for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(shared('g.pyr', () => new THREE.ConeGeometry(1, 1, 4)), M(0x5a2a18, 1)); const a = 3.6 + i * 0.7; p.position.set(Math.cos(a) * 38, 4, Math.sin(a) * 38); p.scale.set(9 + i * 3, 10 + i * 3, 9 + i * 3); p.rotation.y = Math.PI / 4; group.add(plain(p)); }
     // embers rising + sand-ash drifting sideways
     const em = particles(90, 0xff8a3a, 0.18, half + 6, 7, (a, i, t, s, h) => { let y = a[i * 3 + 1] + 0.012 + Math.sin(t + s) * 0.002; if (y > h) y = 0; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.6 + s) * 0.003; });
     const ash = particles(110, 0xd9b48a, 0.12, half + 8, 6, (a, i, t, s, h) => { a[i * 3] += 0.018 + Math.sin(t * 0.7 + s) * 0.004; a[i * 3 + 1] -= 0.004; if (a[i * 3] > half + 8) a[i * 3] = -(half + 8); if (a[i * 3 + 1] < 0) a[i * 3 + 1] = h; }, 0.5, false);
@@ -229,13 +233,13 @@ export function buildSurroundings(theme, size, ts) {
       }
     };
     ring(half + 5.5, 18, 3, 7); ring(half + 11, 22, 6, 12);
-    group.add(occInst(boxes(blds, M(0x3a2a2a, 0.95))), windows(wins, 0xffc070));
+    group.add(plain(occInst(boxes(blds, M(0x3a2a2a, 0.95)))), plain(windows(wins, 0xffc070)));
     // smokestacks with smog puffs
     const brick = M(0x4a3030, 0.9);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.3 + 0.4, R = half + 12, st = new THREE.Mesh(shared('g.stack', () => new THREE.CylinderGeometry(0.5, 0.7, 12, 8)), brick);
-      st.position.set(Math.cos(a) * R, 5.5, Math.sin(a) * R); st.userData.occ = true; group.add(st);
-      const puff = glowSprite(0x4a5060, 6, 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12.5, st.position.z); group.add(puff);
+      st.position.set(Math.cos(a) * R, 5.5, Math.sin(a) * R); st.userData.occ = true; group.add(plain(st));
+      const puff = glowSprite(0x4a5060, 6, 4, 0.35); puff.material.blending = THREE.NormalBlending; puff.position.set(st.position.x, 12.5, st.position.z); group.add(plain(puff));
       const ph = i; anim.push((t) => { puff.position.y = 12.5 + ((t * 0.4 + ph) % 3); puff.material.opacity = 0.35 * (1 - ((t * 0.4 + ph) % 3) / 3); });
     }
     // perimeter gaslamps (glow only, no extra real lights)
@@ -249,7 +253,7 @@ export function buildSurroundings(theme, size, ts) {
     const cloudMat = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xa8a8ee, transparent: true, opacity: 0.6, depthWrite: false });
     // a soft glow layer right under the rooftops, so every gap reads as a drop into bright cloud
     const under = new THREE.Mesh(new THREE.PlaneGeometry(size * ts + 8, size * ts + 8), new THREE.MeshBasicMaterial({ color: 0x5a5aa8, transparent: true, opacity: 0.85, depthWrite: false }));
-    under.rotation.x = -Math.PI / 2; under.position.y = -2.6; group.add(under);
+    under.rotation.x = -Math.PI / 2; under.position.y = -2.6; group.add(plain(under));
     const clouds = [];
     for (let i = 0; i < 26; i++) {
       const c = new THREE.Mesh(shared('g.cloud', () => new THREE.PlaneGeometry(1, 1)), cloudMat);
@@ -267,7 +271,7 @@ export function buildSurroundings(theme, size, ts) {
       for (let k = 0; k < 6; k++) if (rnd() < 0.6) wins.push({ x: x - Math.cos(a) * (w / 2 + 0.02) + Math.sin(a) * (rnd() - 0.5) * w * 0.7, y: y0 + 1 + rnd() * (h - 2), z: z - Math.sin(a) * (w / 2 + 0.02) - Math.cos(a) * (rnd() - 0.5) * w * 0.7, s: 0.3 });
     }
     const neon = wins.filter((w, i) => i % 3 === 0), cool = wins.filter((w, i) => i % 3 !== 0);
-    group.add(occInst(boxes(blds, M(0x161a2c, 0.7, 0.3))), occInst(boxes(spires, M(0x22263a, 0.6, 0.3))), windows(cool, 0x7fe8ff), windows(neon, 0xff5ad8));
+    group.add(...[occInst(boxes(blds, M(0x161a2c, 0.7, 0.3))), occInst(boxes(spires, M(0x22263a, 0.6, 0.3))), windows(cool, 0x7fe8ff), windows(neon, 0xff5ad8)].map(plain));
     // city bokeh: big soft neon dots drifting slowly around the rooftops (one draw call per colour)
     for (const [col, n0] of [[0x4fe8ff, 22], [0xff5ad8, 18]]) {
       const b = particles(n0, col, 0.9, half + 9, 6, (a, i, t, s) => { a[i * 3 + 1] = 0.5 + ((s * 7 + t * 0.12) % 1) * 6; a[i * 3] += Math.sin(t * 0.2 + s) * 0.004; }, 0.22);
@@ -337,25 +341,26 @@ function khemetCity(group, anim, half, size, ts) {
   }
   anim.push((t) => tickClock(t));
   // Elevated road on pylons + two brass pipelines behind the arena (instanced pylons: 1 draw call).
+  const road = plain(new THREE.Group()); group.add(road);
   const ra = 0.95, D = half + 13, dx = -Math.sin(ra), dz = Math.cos(ra), cx = Math.cos(ra) * D, cz = Math.sin(ra) * D, L = 70, ry = Math.atan2(dx, dz);
-  part(group, box, shared('kh.road', () => M(0x6a5a4a, 0.8, 0.2)), cx, 4.2, cz, 2.4, 0.35, L, 0, ry);
-  part(group, box, gold, cx, 4.42, cz, 2.5, 0.06, L, 0, ry);   // gold kerb line
+  part(road, box, shared('kh.road', () => M(0x6a5a4a, 0.8, 0.2)), cx, 4.2, cz, 2.4, 0.35, L, 0, ry);
+  part(road, box, gold, cx, 4.42, cz, 2.5, 0.06, L, 0, ry);   // gold kerb line
   const pyl = [];
   for (let k = -L / 2 + 3; k < L / 2; k += 6) pyl.push({ x: cx + dx * k, y: 1.8, z: cz + dz * k, w: 0.8, h: 4.8, d: 0.8, r: ry });
   for (let k = -L / 2 + 6; k < L / 2; k += 6) pyl.push({ x: cx + dx * k + Math.cos(ra) * 3, y: 0.9, z: cz + dz * k + Math.sin(ra) * 3, w: 0.5, h: 2.8, d: 0.5, r: ry });
-  group.add(boxes(pyl, sand));
+  road.add(boxes(pyl, sand));
   for (const [off, y, r] of [[3, 2.3, 0.35], [3.9, 1.6, 0.25]]) {
-    const pipe = part(group, shared('g.kc.pipe', () => new THREE.CylinderGeometry(1, 1, 1, 10)), brass, cx + Math.cos(ra) * off, y, cz + Math.sin(ra) * off, r, L, r);
+    const pipe = part(road, shared('g.kc.pipe', () => new THREE.CylinderGeometry(1, 1, 1, 10)), brass, cx + Math.cos(ra) * off, y, cz + Math.sin(ra) * off, r, L, r);
     pipe.rotation.set(Math.PI / 2, 0, 0); pipe.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), ry);
   }
   // road lamps + puffs of steam from pipe valves
   const lamps = [];
   for (let k = -L / 2 + 1.5; k < L / 2; k += 4) lamps.push(cx + dx * k, 4.9, cz + dz * k);
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
-  group.add(new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTex(), color: 0xffc860, size: 1.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  road.add(new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTex(), color: 0xffc860, size: 1.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   for (let i = 0; i < 3; i++) {
     const k = -12 + i * 12, st = glowSprite(0xf2e6d0, 1.6, 1.6, 0.4); st.material.blending = THREE.NormalBlending;
-    const bx = cx + dx * k + Math.cos(ra) * 3, bz = cz + dz * k + Math.sin(ra) * 3; group.add(st);
+    const bx = cx + dx * k + Math.cos(ra) * 3, bz = cz + dz * k + Math.sin(ra) * 3; road.add(st);
     anim.push((t) => { const f = (t * 0.35 + i * 0.33) % 1; st.position.set(bx, 2.7 + f * 2.5, bz); st.material.opacity = 0.4 * (1 - f); st.scale.setScalar(1.2 + f * 1.6); });
   }
   // Temple pool beside the board: sandstone rim, two steps, turquoise water with moving caustics, palms.
@@ -400,7 +405,9 @@ function azureaNight(group, anim, half, size, ts) {
     const glow = glowSprite(S.col, Math.max(S.w, S.h) * 1.3, Math.max(S.w, S.h) * 1.1, 0.18);
     glow.position.set(x * 0.97, S.y, z * 0.97); group.add(glow); signs.push([m, glow, S.a * 7.3]);
   }
-  group.add(occInst(boxes(towers, M(0x14182a, 0.6, 0.5))));
+  // ink style: the signs between you and the board would only show their black backs, so each one hides there (userData.farSide)
+  if (art.ink) { const dark = M(0x14182a, 0.6, 0.5); for (const t of towers) { const b = boxes([t], dark); b.userData.farSide = [t.x, t.z]; group.add(b); } for (const [m, g] of signs) m.userData.farSide = g.userData.farSide = [m.position.x, m.position.z]; }
+  else group.add(occInst(boxes(towers, M(0x14182a, 0.6, 0.5))));
   // neon flicker: mostly steady, a quick stutter now and then (per sign)
   anim.push((t) => { for (const [m, g, ph] of signs) { const s = Math.sin(t * 0.7 + ph), f = s > 0.985 ? (Math.sin(t * 60) > 0 ? 0.35 : 1) : 1; m.material.opacity = f; g.material.opacity = 0.14 + 0.06 * Math.sin(t * 2 + ph); } });
   // rain: one LineSegments of short slanted streaks around the board, positions updated on the CPU

@@ -27,7 +27,7 @@ export function applyInkLooks() {
     const N = NIGHT[theme] || NIGHT.coliseum;
     const dens = (L.fogExp && L.fogExp[1]) || 0.009;
     Object.assign(L, {
-      bg: N.bg, fogExp: [N.fog, Math.max(0.008, dens)],
+      bg: N.bg, fogExp: [N.fog, Math.max(0.005, dens * 0.6)],   // v2.94: thinner mist, so the map view keeps its colours
       key: [L.key[0], L.key[1] * 1.15],   // crisper, more dramatic directional shadows
       edge: 0x050507, edgeOpacity: 0.8      // dark charcoal-ink crevices between tiles
     });

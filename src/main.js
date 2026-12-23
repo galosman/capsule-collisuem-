@@ -24,6 +24,7 @@ import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from '
 import { art } from './artStyle.js';
 import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, loadLazyArt, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
+import { arenaScenery, ARENA_INK } from './inkScenery.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
@@ -71,7 +72,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.93.0';
+const VERSION = '2.94.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -223,6 +224,14 @@ makeUnitEnv(lookOf('coliseum'));
 // v2.11: sky, lights, fog and surroundings follow the arena theme and board size. Rebuilt only when they change.
 let arenaKey = art.ink ? '' : 'coliseum|8';   // ink: the first applyArena rebuilds with the paper look
 const themeOf = (s) => (s && s.theme) || arenaOf(s && s.arena).theme || 'coliseum';
+// v2.93 painted sumi-e scenery around the board (inkScenery.js) in place of the plain distant blocks.
+function dressArena(theme, size) {
+  const s = arenaScenery(theme, size * TS / 2); if (!s) return;
+  for (const o of arena.group.children.filter((o) => o.userData.plain)) { arena.group.remove(o); disposeTree(o); }
+  const floor = arena.group.children.find((o) => o.isMesh && o.geometry.type === 'CircleGeometry'), D = ARENA_INK[theme];
+  if (floor) { floor.renderOrder = -4; if (D.floor !== undefined) floor.material.color.setHex(D.floor); }   // ground first, then the painting, then everything else
+  arena.group.add(s);
+}
 function applyArena(theme, size) {
   const k = theme + '|' + size;
   const look = lookOf(theme);
@@ -234,11 +243,12 @@ function applyArena(theme, size) {
   disposeTree(arena.group);
   arena = theme === 'coliseum' ? buildArena(size) : buildSurroundings(theme, size, TS);
   if (art.ink) inkifyTree(arena.group, { convert: false });   // v2.45: outlines only, the arena keeps its colours
-  scene.add(arena.group); seeThru.track(arena.group);
+  scene.add(arena.group); if (art.ink) dressArena(theme, size);
+  seeThru.track(arena.group);
   hemi.color.setHex(look.hemi[0]); hemi.groundColor.setHex(look.hemi[1]); hemi.intensity = look.hemi[2];
   key1.color.setHex(look.key[0]); key1.intensity = look.key[1];
   fill.color.setHex(look.fill[0]); fill.intensity = look.fill[1];
-  scene.fog = look.fogExp ? new THREE.FogExp2(look.fogExp[0], look.fogExp[1]) : look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
+  scene.fog = look.fogExp ? new THREE.FogExp2(look.fogExp[0], look.fogExp[1] * ((art.ink && ARENA_INK[theme] && ARENA_INK[theme].thin) || 1)) : look.fog ? new THREE.Fog(look.fog[0], look.fog[1] + size, look.fog[2] + size * 2) : null;
   rim.color.setHex(look.rim ? look.rim[0] : 0x8fb0ff); rim.intensity = look.rim ? look.rim[1] : 0.6;
   fill.position.set(look.fillY !== undefined ? 0 : 4, look.fillY !== undefined ? look.fillY : 5, look.fillY !== undefined ? 0 : -5); fill.distance = size * TS * 1.3 + 8;
   makeUnitEnv(look);
@@ -3537,6 +3547,7 @@ async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
   if (m.def.chapter) { const held = Math.max(0, ...[1, 2, 3, 4, 5, 6].filter((n) => m.has('held:' + n))); if (!held) sfx.win(); await cg.complete(m.id, { first, held }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
   profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
+  if (m.def.after) await ex.arrival.picture(m.def.after.src, m.def.after.text);   // v2.93 the harbor burning, after the video
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
   closeMission(); openMenu(); updateMusic();
@@ -3880,6 +3891,7 @@ function frame() {
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
+  for (const o of arena.group.children) if (o.userData.farSide) { const [fx, fz] = o.userData.farSide; o.visible = fx * camera.position.x + fz * camera.position.z < 0; }   // signs that would only show their backs
   for (const v of views.values()) {
     if (!v.root.visible) continue;
     // the active unit floats a little higher with a quicker bob so it reads at a glance
@@ -4092,7 +4104,7 @@ window.__capsule = {
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
-  seeThru: () => seeThru.stats(), version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
+  seeThru: () => seeThru.stats(), scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },

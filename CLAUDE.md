@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.93.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.94.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -213,6 +213,13 @@ Current version: **2.93.0** (marker: `<meta name="game-version">`, "VERSION x.y.
   - Atlas `assets/fx/ink.webp` (2048x1536, one grey channel, white = ink) + `stroke.webp` (behind the ULT cut-in) are cut by `tools/cut-ink-sheet.py` from /mnt/project-files/ink-wash/ink-effects-sheet.jpg. A new sheet: check the BOX list by eye, the drawings aren't centred. The shader paints a mark along its stroke, dries it in patches, and lays a colour bleed (a blurred mip) under the black ink. Reds turn orange (`washColor`), so nothing reads as blood.
   - All marks are instanced: 2 draw calls at most, 0 when dry. `low` = on the ground / behind pieces, `top` = in front. Water attacks show the wave INSTEAD of slash + splash (all three hid the pieces).
   - main.js calls `fx.splash / splashKo / splashCast / smoke / crack / wave / dab`; `fx.ring`, `fx.slash`, `fx.projectile` and big `fx.burst`s turn into ink by themselves (`fx.inked`). Hooks `__capsule.ink()`, `__capsule.fx`. Test `tools/e2e-ink.mjs W H tag` (URL env without a query for live). Filming tip: Playwright `page.clock.pauseAt` + `runFor(60)` + screenshot steps through an attack frame by frame.
+- Painted ink scenery (v2.94, Justin: sumi-e style "to fill up some city's and maps"; ink style only, Classic 3D untouched): everything OFF the board / off the walkable streets.
+  - `src/inkScenery.js`: `ARENA_INK` (battle maps by theme) + `ZONE_INK` (cities) = rows [sheet, piece, count, {h height, d distance from the edge, flat, side, sway, ...}]; `layout` is pure. One draw call per sheet (instanced cards that turn to the camera). A card hides itself whenever it would cover the board or a street (`guard` in the shader). `thin` = less fog, `floor` / `sea` = ground colour, `mist` = colour the painting fades into.
+  - The pieces are painted by code: `tools/ink-art/art.js` (brush strokes) → `node tools/ink-art/paint.mjs [wild|desert|town]` writes `assets/ink/*.webp` + `src/inkArt.js`.
+  - `BACKDROPS` = Justin's wide Gemini paintings hung behind Khemet, Azurea + Therma City (therma), the South, Aethel ruins. New one: a wide picture that fades to white at the bottom, `python3 -I tools/ink-art/backdrop.py PICTURE id START KEEP`, a line in BACKDROPS, `backdrop:` in the place. Flat panoramas are best, the game bends them round the map itself. Originals: /mnt/project-files/ink-wash/panoramas/.
+  - With scenery on, main.js `dressArena` removes the old plain far-off boxes (tag them `userData.plain`); `userData.farSide` = Azurea's signs hide when they stand between you and the board.
+  - `src/arrivalCard.js`: `CARDS` {zone id: picture} = full-screen card when you arrive in a city (2.6 s, any tap / key / pad button skips, not after a fight). `picture(src, text)` = one wide story picture: MISSIONS.kael `after` shows the burning harbor right after the closing video (the blast is IN that video), before YOU ARE HERE.
+  - Tests `tests/inkScenery.test.mjs`, `tools/e2e-scenery.mjs W H tag` (URL env without a query for live); screenshot tour `HUBS=.. MAPS=.. node tools/shots-places.mjs W H tag outDir` (story maps: `story:quay`). Other e2e tests have the cards off (`watch(.., {cards: true})` turns them on).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

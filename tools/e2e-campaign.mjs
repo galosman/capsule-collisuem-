@@ -103,7 +103,8 @@ if (PART !== 'orphan') {
   await ev(() => { const s = window.__capsule.state; s.ult.player.meter = 999; window.__capsule.select(s.units.find((u) => u.team === 'player' && u.alive).id); }); await wait(300);
   await click('#ultBtn'); await wait(600); await shot('wheel-ult'); ok((await page.textContent('#ultPanel')).toLowerCase().includes('maelstrom'), 'ULT panel: Maelstrom');
   await win(); ok(await scene('kael-end'), 'ending scene'); await skip();
-  ok(await until(() => !!document.getElementById('svOv')), 'closing video opens'); await wait(1200); await shot('video'); await click('#svSkip');
+  ok(await until(() => !!document.getElementById('svOv')), 'closing video opens'); await wait(1200); await shot('video'); await ev(() => { window.__e2eNoCards = false; }); await click('#svSkip');
+  ok(await until(() => !!document.querySelector('#xArrive.wide img')), 'the burning harbor right after the video'); await wait(1500); await shot('burning'); await page.touchscreen.tap(w / 2, h / 2); ok(await until(() => !window.__capsule.explore().arrival.on), 'a tap moves on'); await ev(() => { window.__e2eNoCards = true; });
   await map('kael', 'AETHEL');
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
