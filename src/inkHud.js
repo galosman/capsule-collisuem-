@@ -51,6 +51,7 @@ html.ink #setPanel .srow{border-top-color:#1b181426}
 html.ink #setPanel .srow .tx{color:var(--ink)}html.ink #setPanel .srow .tx small{color:#5d554a}html.ink #setPanel .srow .fv{color:#2b47c8}
 html.ink #setPanel .srow button.on{background:linear-gradient(#3654d8,#22389e);color:#f7f0e2}
 html.ink #ultPanel,html.ink #ultPanel *{color:var(--ink)}
+html.ink #ultPanel .ultRow.on{background:linear-gradient(#ffe7a0,#efc04c)!important}html.ink #ultPanel .ultRow.on u s{background:#a8660a}
 html.ink #ultPanel .rwEl.Fire{color:#c2361a!important}html.ink #ultPanel .rwEl.Water{color:#1f5fa8!important}html.ink #ultPanel .rwEl.Wood{color:#2a7a3a!important}
 html.ink #ultPanel .rwEl.Light{color:#a8780a!important}html.ink #ultPanel .rwEl.Dark{color:#5a2a9a!important}html.ink #ultPanel button.on{color:var(--ink)!important}
 html.ink #rivalChip{background:#f3ead8;color:var(--ink);border:2px solid var(--ink)}

@@ -9,7 +9,7 @@ import {
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
+  mUltReady, mUltCharged, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -668,7 +668,7 @@ function waveBest(state, team) {
     for (const f of v) sc += Math.min(f.hp, dmg) + (f.hp <= dmg ? 25 : 0);
     if (!best || sc > best.sc) best = { sc, n: v.length, x, z };
   }
-  if (best && (best.n >= 2 || best.sc >= 40) && (dmg >= 24 || best.sc >= 40)) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } };
+  if (best && (best.n >= 2 || best.sc >= 40) && (dmg >= 18 || best.sc >= 40)) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } };
   return null;
 }
 /* ---------------- monster ULTs (v2.30) ---------------- */
@@ -680,7 +680,7 @@ function mUltOption(state, team) {
   let best = null;
   const take = (v, action) => { if (!best || v > best.v) best = { v, action }; };
   for (const u of mUltUnits(state, team)) {
-    if (mUltBlocked(state, u)) continue;
+    if (!mUltCharged(state, u) || mUltBlocked(state, u)) continue;
     const m = monsterUltOf(u.type), act = (x, z) => ({ type: 'mult', unitId: u.id, x, z });
     if (m.id === 'infernoAura') {
       // Worth it when foes are already next to the Dragon or it can dive into a crowd this turn.

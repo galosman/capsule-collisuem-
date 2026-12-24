@@ -2,61 +2,70 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, endTurn, unitById, performAttack, reachable, key, previewDamage, ultReady,
-  ultFull, ultMeter, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, inMaelstrom, hasUsefulAction, cloneState, mulberry32
+  ultPct, ultUsed, mUltPct, mUltCharged, mUltLeft, MONSTER_ULTS, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, inMaelstrom, hasUsefulAction, cloneState, mulberry32
 } from '../src/rules.js';
+import { COMMANDER_IDS, ultCharge, ultUses, ultCooldown } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
 import { applyAction, assertInvariants } from './helpers.mjs';
 
 const fresh = (opts = {}) => createState({ map: 'classic', seed: 3, commanders: { player: 'cleo', enemy: 'cleo' }, ...opts });
-const ready = (s, team = 'player') => { s.ult[team].meter = ultFull(s, team); };
+const ready = (s, team = 'player') => { s.ult[team].meter = 999; };
 const place = (s, id, x, z) => { const u = unitById(s, id); u.x = x; u.z = z; return u; };
 const clearAround = (s) => { for (const u of s.units) if (!u.type.includes('symbol') && !['player-flameDragon', 'player-forestGolem', 'player-shadowFiend', 'player-seaSerpent'].includes(u.id)) { u.x = -9; u.z = -9; } };
 
-test('one meter: a full one offers the commander\'s ULT and every monster\'s, and pays for one of them', () => {
-  const s = fresh();
-  assert.ok(!ultReady(s, 'player') && !mUltReady(s, 'player')); assert.equal(performMonsterUlt(s, unitById(s, 'player-shadowFiend')), null);
-  ready(s);
-  assert.ok(ultReady(s, 'player') && mUltReady(s, 'player')); assert.ok(!mUltReady(s, 'enemy'));
-  assert.deepEqual(mUltUnits(s, 'player').map((u) => u.type).sort(), ['flameDragon', 'forestGolem', 'seaSerpent', 'shadowFiend']);
-  assert.ok(performMonsterUlt(s, unitById(s, 'player-shadowFiend')));
-  assert.ok(!ultReady(s, 'player') && !mUltReady(s, 'player'), 'spent for everybody');
-  ready(s);
-  assert.ok(performUlt(s, 'player', { x: 3, z: 3, size: 3, effect: 'element', el: 'Water' }));
-  assert.equal(ultMeter(s, 'player'), 0); ready(s);
-  assert.ok(!ultReady(s, 'player'), 'the commander has one per match'); assert.equal(mUltUnits(s, 'player').length, 3);
+// Everything on that side is charged right now (each ULT counts from the points it was last used at).
+const next = (s) => { delete s.ult.player.at; };
+
+test('every ULT charges by itself: fast ones are ready first, and using one leaves the others alone', () => {
+  const s = fresh(), fiend = unitById(s, 'player-shadowFiend'), kinds = ['shadowFiend', 'flameDragon', 'forestGolem', 'seaSerpent'];
+  assert.ok(!ultReady(s, 'player') && !mUltReady(s, 'player')); assert.equal(performMonsterUlt(s, fiend), null);
+  assert.deepEqual(mUltUnits(s, 'player').map((u) => u.type).sort(), kinds.slice().sort());
+  const slow = kinds.slice().sort((a, b) => MONSTER_ULTS[b].charge - MONSTER_ULTS[a].charge)[0], fast = kinds.slice().sort((a, b) => MONSTER_ULTS[a].charge - MONSTER_ULTS[b].charge)[0];
+  s.ult.player.meter = MONSTER_ULTS[fast].charge;
+  assert.ok(mUltCharged(s, unitById(s, 'player-' + fast))); assert.ok(!mUltCharged(s, unitById(s, 'player-' + slow)), 'the slow one is still building up'); assert.ok(mUltPct(s, unitById(s, 'player-' + slow)) < 100);
+  ready(s); assert.ok(ultReady(s, 'player') && mUltReady(s, 'player')); assert.ok(!mUltReady(s, 'enemy'));
+  assert.ok(performMonsterUlt(s, fiend));
+  assert.ok(!mUltCharged(s, fiend), 'only its own charge is gone'); assert.ok(mUltCharged(s, unitById(s, 'player-flameDragon')));
+  assert.ok(!ultReady(s, 'player') && !mUltReady(s, 'player'), 'one ULT per turn');
+  next(s); assert.ok(performUlt(s, 'player', { x: 3, z: 3, size: 3, effect: 'element', el: 'Water' })); assert.equal(ultPct(s, 'player'), 0);
 });
 
-test('Life-Break keeps its own clock; the meter is for her monsters', () => {
+test('uses: a ULT goes off as often as its number says, and never while it is still running', () => {
+  for (const type of Object.keys(MONSTER_ULTS)) {
+    const s = fresh(), u = unitById(s, 'player-' + type), m = MONSTER_ULTS[type];
+    for (let k = 0; k < m.uses; k++) {
+      assert.equal(mUltLeft(s, u), m.uses - k); s.ult.player.meter += m.charge; next(s); assert.ok(performMonsterUlt(s, u), type + ' use ' + (k + 1));
+      s.ult.player.meter += m.charge; next(s); assert.equal(performMonsterUlt(s, u), null, 'still running');
+      delete u.status; s.zones = [];
+    }
+    ready(s); next(s); assert.equal(performMonsterUlt(s, u), null, 'used up'); assert.ok(!mUltUnits(s, 'player').includes(u));
+  }
+  for (const id of COMMANDER_IDS) {
+    if (ultCooldown(id)) continue;
+    const s = fresh({ commanders: { player: id, enemy: 'cleo' } });
+    for (let k = 0; k < ultUses(id); k++) { assert.ok(!ultReady(s, 'player')); s.ult.player.meter += ultCharge(id); next(s); assert.ok(ultReady(s, 'player')); assert.ok(performUlt(s, 'player', { x: 5, z: 2, size: 2, unitId: 'player-ironKnight', el: 'Water', effect: { therma: 'calm', cleo: 'element' }[id] }), id); }
+    s.ult.player.meter += 999; next(s); assert.ok(!ultReady(s, 'player') && ultUsed(s, 'player'));
+  }
+});
+
+test('Life-Break keeps its own clock and leaves her monsters\' charge alone', () => {
   const s = fresh({ commanders: { player: 'phattra', enemy: 'cleo' } });
   assert.ok(ultReady(s, 'player') && !mUltReady(s, 'player'));
-  s.ult.player.meter = 40;
+  s.ult.player.meter = 20;
   assert.ok(performUlt(s, 'player', { unitId: 'enemy-ironKnight' }));
-  assert.equal(s.ult.player.meter, 40); assert.ok(!ultReady(s, 'player'));
-  ready(s); assert.ok(performMonsterUlt(s, unitById(s, 'player-shadowFiend')));
+  assert.equal(mUltPct(s, unitById(s, 'player-shadowFiend')), Math.floor(2000 / MONSTER_ULTS.shadowFiend.charge)); assert.ok(!ultReady(s, 'player'));
+  ready(s); next(s); assert.ok(performMonsterUlt(s, unitById(s, 'player-shadowFiend')));
   assert.equal(s.ult.player.cd, 4);
 });
 
-test('the meter stops once nobody is left to use it, and a fallen monster takes its ULT along', () => {
-  const s = fresh(); s.ult.player.used = true;
+test('damage charges the ULTs, and a fallen monster takes its ULT along', () => {
+  const s = fresh();
   for (const u of livingUnits(s, 'player')) if (['flameDragon', 'forestGolem', 'seaSerpent'].includes(u.type)) u.alive = false;
   const a = place(s, 'player-shadowFiend', 3, 3), d = place(s, 'enemy-ironKnight', 4, 3);
   assert.deepEqual(mUltUnits(s, 'player'), [a]);
-  ready(s); performMonsterUlt(s, a); performAttack(s, a, d, () => 0.99);
-  assert.equal(ultMeter(s, 'player'), 0);
-});
-
-test('meter fills from damage, caps, and a ULT spends it once per monster', () => {
-  const s = fresh(); s.ult.player.meter = 0;
-  const a = place(s, 'player-shadowFiend', 3, 3), d = place(s, 'enemy-ironKnight', 4, 3);
   performAttack(s, a, d, () => 0.99);
-  assert.ok(s.ult.player.meter > 0);
-  ready(s);
-  assert.ok(mUltReady(s, 'player')); assert.ok(hasUsefulAction(s, 'player'));
-  const ev = performMonsterUlt(s, a);
-  assert.equal(ev.id, 'bloodFrenzy'); assert.equal(s.ult.player.meter, 0);
-  ready(s);
-  assert.equal(performMonsterUlt(s, a), null, 'same monster cannot ULT twice');
-  assert.ok(!mUltUnits(s, 'player').includes(a));
+  assert.ok(mUltPct(s, a) > 0 && ultPct(s, 'player') > 0);
+  ready(s); assert.ok(mUltReady(s, 'player')); assert.ok(hasUsefulAction(s, 'player'));
 });
 
 test('Inferno Aura burns adjacent foes on cast and for 2 more owner turns, then fades', () => {

@@ -7,7 +7,7 @@ import { rivalOf } from './rivals.js';
 import { rivalById } from './ladderRivals.js';
 import { fullURL, portraitURL, isDrawn } from './rivalSprites.js';
 import { bioOf } from './bios.js';
-import { COMMANDERS } from './commanders.js';
+import { COMMANDERS, ultSpeed, usesText } from './commanders.js';
 import { monsterUltOf } from './monsterUlts.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { advisorOf, isFieldType } from './fieldCommanders.js';
@@ -221,7 +221,7 @@ export function initProfiles(ctx) {
       '<div class="pfTbl" style="--rc:' + col + '">' + rows + '</div>' +
       '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are ' + (CARDS_ON ? 'bonuses from cards.' : 'active bonuses.') + '</div>' +
       (c.ability ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability.name) + '</b> · ' + c.ability.cost + ' AP<br>' + esc(c.ability.desc) + '</div>' : '') +
-      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns, once per fight<br>' + esc(monsterUltOf(u.type).desc) + '</div>' : '') +
+      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns, ' + usesText(monsterUltOf(u.type).uses) + ', ' + ultSpeed(monsterUltOf(u.type).charge) + '<br>' + esc(monsterUltOf(u.type).desc) + '</div>' : '') +
       (c.special ? '<div class="pfBox sp"><b style="color:#d9b8ff">◆ ' + esc(c.special.name) + '</b> · ' + c.special.cost + ' AP dash<br>' + esc(c.special.desc) + '</div>' : '') +
       (!c.ability && !c.special && !c.isSymbol && !/^No ability/.test(c.trait || '') ? '<div class="pfBox">No ability — this one wins with raw stats.</div>' : '') +
       (perks.length ? '<div class="pfBox"><b>Perks:</b> ' + esc(perks.join(' · ')) + '</div>' : '') +
@@ -250,10 +250,10 @@ export function initProfiles(ctx) {
     show((ph ? '<img class="pfBig" alt="' + esc(cm.name) + '" src="' + esc(ph.src) + '" style="margin-top:12px;border-color:' + cm.colors.primary + (ph.pixel ? ';image-rendering:pixelated' : '') + '">'
       : '<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
-      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT METER') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT CHARGE') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
       (isFieldType(u.type) ? '<div class="pfBox sp"><b style="color:#9fd8ff">ON THE FIELD</b> · Move ' + cfgOf(u).move + ' · DEF ' + cfgOf(u).def + ' · ATK ' + cfgOf(u).atk + ' · Range ' + cfgOf(u).range + '<br>' + esc(cfgOf(u).trait) + '<br><b style="color:#f4c66a">✦ ' + esc(cfgOf(u).ability.name) + '</b> · ' + cfgOf(u).ability.cost + ' AP: ' + esc(cfgOf(u).ability.desc) + ' The ULT is weaker on the field.</div>' : '') +
-      '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : 'once per match') + '<br>' + esc(cm.ult.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : usesText(cm.ult.uses) + ', ' + ultSpeed(cm.ult.charge)) + '<br>' + esc(cm.ult.desc) + '</div>' +
       (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
       (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +
       (u.frozen ? '<div class="pfBox">❄ Frozen by Life-Break: no ULT this turn.</div>' : '') +
@@ -265,9 +265,9 @@ export function initProfiles(ctx) {
     const st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
     show('<img class="pfSprite" alt="' + esc(r.name) + '" src="' + esc(fullURL(r.id)) + '" style="' + ring(r) + ';background:radial-gradient(circle at 50% 40%,' + r.bg[0] + ',' + r.bg[1] + ')' + (r.photo ? ';image-rendering:auto;object-fit:cover;padding:0;height:120px' : r.full ? ';image-rendering:auto;object-fit:contain;height:190px' : '') + '">' +
       '<div class="pfName">' + esc(r.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + r.colors.primary + '">' + esc(r.title.toUpperCase()) + (isDrawn(r) ? ' · BOSS' : ' · RIVAL') + '</div>' +
-      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
+      '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT CHARGE</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
-      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + '</b> · once per match<br>' + esc(r.ult.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + '</b> · once per fight<br>' + esc(r.ult.desc) + '</div>' +
       '<div class="pfQuote">The rival can walk but never attacks. Bring them down and the stage is yours.</div>');
   }
 

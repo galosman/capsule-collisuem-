@@ -4,10 +4,11 @@
 // state.practice = { noKo, hold } marks a practice board. rules.js reads it to skip the turn limit and wipeouts and,
 // with noKo, to stop any hit at 1 HP. Nothing here is ever saved to the profile.
 import {
-  CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, ultFull, ultPct, livingUnits, useBoard,
+  CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, mUltUnits, livingUnits, useBoard,
   apMaxOf, ORIGINAL_TEAM, fillRage
 } from './rules.js';
-import { COMMANDERS, ultCooldown } from './commanders.js';
+import { MONSTER_ULTS } from './monsterUlts.js';
+import { COMMANDERS, ultCooldown, ultCharge } from './commanders.js';
 import { STORY_BATTLES } from './storyBattles.js';
 import { arenaOf } from './arenas.js';
 
@@ -89,17 +90,20 @@ export function restoreAll(s) {
   for (const u of s.units) if (!isProp(u)) restore(s, u);
 }
 
-// The ULT meter as 0..1, whatever kind of ULT the team uses.
+// Points the team's slowest ULT needs (every ULT charges by itself, rules.js).
+const ultTop = (s, team) => Math.max(0, ultCooldown(s.cmd[team]) ? 0 : ultCharge(s.cmd[team]), ...mUltUnits(s, team).map((u) => MONSTER_ULTS[u.type].charge));
+// How far the team's ULTs are charged, 0..1 (1 = all of them ready).
 export function ultFill(s, team) {
-  return ultPct(s, team) / 100;
+  const g = s.ult && s.ult[team], id = s.cmd && s.cmd[team], top = ultTop(s, team); if (!g || !id) return 0;
+  return top ? Math.min(1, g.meter / top) : 1 - (g.cd || 0) / ultCooldown(id);
 }
 export function setUltFill(s, team, f) {
   const g = s.ult && s.ult[team]; if (!g) return;
-  f = Math.max(0, Math.min(1, f)); g.used = false; g.spent = {};
+  f = Math.max(0, Math.min(1, f)); g.used = 0; g.spent = {}; g.from = {}; delete g.at;
   const id = s.cmd && s.cmd[team]; if (!id) return;
   const cd = ultCooldown(id);
   if (cd) g.cd = Math.round(cd * (1 - f));
-  g.meter = Math.round(ultFull(s, team) * f);
+  g.meter = Math.round(ultTop(s, team) * f);
 }
 export function setAp(s, team, n) {
   n = Math.max(1, Math.min(20, Math.round(n)));

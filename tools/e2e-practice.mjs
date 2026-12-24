@@ -83,7 +83,7 @@ await tap('#prPanel [data-a=remove]'); ok(await S((c) => c.state.units.length) =
 // ULT again and again
 ok(await S((c) => c.practice().opts.ult) && (await page.textContent('#ultBtn')).includes('READY'), 'ULT ready');
 await ev(() => { const i = document.getElementById('prUltP'); i.value = 40; i.dispatchEvent(new Event('input')); }); await page.waitForTimeout(150);
-ok(!(await S((c) => c.practice().opts.ult)) && /4\d%|40%|39%/.test(await page.textContent('#ultBtn')), 'ULT slider switches "always ready" off');
+ok(!(await S((c) => c.practice().opts.ult)) && await S((c) => { const m = c.state.ult.player.meter; return m >= 20 && m <= 42; }), 'ULT slider switches "always ready" off');
 await ev(() => { const i = document.getElementById('prApP'); i.value = 9; i.dispatchEvent(new Event('input')); }); await page.waitForTimeout(150);
 ok(await S((c) => c.state.ap) === 9 && !(await S((c) => c.practice().opts.free)), 'AP slider gives 9 AP and leaves free roam');
 // map + commander

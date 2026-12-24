@@ -45,7 +45,7 @@ export const FIELD = {
   orphan: { type: 'fieldOrphan', advisors: ['kira', 'bram'], bonusAp: 2, wardHp: 25 },
   cleo: { type: 'fieldCleo', advisors: ['phattra', 'horusBlade', 'compassScout', 'veiledSpy', 'trayServant'], bonusAp: 2, ultMaxSize: 2, she: true },
   phattra: { type: 'fieldPhattra', advisors: ['cleo'], bonusAp: 2, ultCdPlus: 1, she: true },   // a second advisor comes with Justin's next character
-  kael: { type: 'fieldKael', advisors: ['enforcerRecruit', 'bountyHunter'], bonusAp: 2, waveMax: 28 }
+  kael: { type: 'fieldKael', advisors: ['enforcerRecruit', 'bountyHunter'], bonusAp: 2, waveMax: 20 }
 };
 
 // Team-up boosts apply to your monsters within `reach` tiles of the living field commander. Kinds: dmg (+pct damage),

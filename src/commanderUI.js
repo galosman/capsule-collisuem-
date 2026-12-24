@@ -1,6 +1,6 @@
 // Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
-import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, ultUses, ultSpeed, usesText, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { DEMO_LOCK } from './demo.js';
@@ -42,6 +42,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #ultPanel .ultList{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:46vh;overflow-y:auto}
 #ultPanel .ultRow{flex:none;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:2px 10px 2px 4px;text-align:left}#ultPanel .ultRow[disabled]{opacity:.5}
 #ultPanel .ultRow img{width:36px;height:36px;flex:none;border-radius:8px;object-fit:cover}#ultPanel .ultTop{display:flex;align-items:center;justify-content:space-between}#ultPanel .ultTop button{width:44px;min-height:40px;padding:0}#ultPanel .ultRow i{font-style:normal;font-weight:700;font-size:10px;letter-spacing:0;opacity:.75;margin-left:6px;white-space:nowrap}#ultPanel .ultRow span{flex:1;min-width:0}#ultPanel .ultRow b{display:block;font-size:12.5px;letter-spacing:.05em}
+#ultBtn small{letter-spacing:-.02em}#ultPanel .ultRow.on{background:linear-gradient(#5a4310,#3a2a08);box-shadow:0 0 0 2px #ffc23a,0 0 14px #ffc23a88}#ultPanel .ultRow u{display:block;height:5px;margin-top:3px;border-radius:5px;background:#8884;overflow:hidden;text-decoration:none}#ultPanel .ultRow u s{display:block;height:100%;border-radius:5px;background:#e0a21a}
 #ultPanel .ultRow small{display:block;font-size:10.5px;line-height:1.25;font-weight:600;letter-spacing:0;opacity:.85}#ultPanel .ultRow em{flex:none;font-style:normal;font-weight:900;font-size:10.5px}
 .cmSrc .seg{display:flex;gap:6px;margin:6px 0}.cmSrc .seg button{flex:1;font-size:11px}.cmSrc .seg button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
 .cmAdv{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:6px}.cmAdv>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
@@ -93,7 +94,7 @@ export function initCommanderUI(ctx) {
     if (open) { click(); close(); return; }
     if (!s.left || (s.options.length === 1 && !s.ready)) {
       try { sfx.error(); } catch (e) { /* */ }
-      ctx.log(s.down ? 'Your field commander has fallen — no ULT left for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : !s.left ? 'Every ULT of your team has been used.' : s.cd ? s.options[0].name + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
+      ctx.log(s.down ? 'Your field commander has fallen — no ULT left for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : !s.left ? 'Every ULT of your team has been used.' : s.cd ? s.options[0].name + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.turnUsed ? 'One ULT per turn. The next one can go off on your next turn.' : 'ULT ' + s.pct + '% — it builds up as your monsters deal and take damage.');
       return;
     }
     click(); open = true; drop();
@@ -109,12 +110,12 @@ export function initCommanderUI(ctx) {
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
     ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : null); paint();
   }
-  const look = (s) => JSON.stringify([s.pct, s.options.map((o) => [o.key, o.ready, o.why])]);
+  const look = (s) => JSON.stringify(s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left]));
   function paintList(s) {
     seen = look(s);
     const pic = (o) => (o.key === 'cmd' ? portrait(o.cmd, 128).src : ctx.unitPic(o.type));
-    panel.innerHTML = '<div class="ultTop"><div><h4>' + (s.full ? 'PICK ONE ULT' : 'ULT METER ' + s.pct + '%') + '</h4><div class="who">' + (s.full ? '0 AP · ONCE PER FIGHT EACH' : 'FILLS AS YOU FIGHT') + '</div></div><button id="ultCancel" aria-label="Close">✕</button></div>' +
-      '<div class="ultList">' + s.options.map((o) => '<button data-key="' + esc(o.key) + '" class="ultRow"' + (o.ready ? '' : ' disabled') + '><img alt="" src="' + esc(pic(o)) + '"><span><b>' + esc(o.name.toUpperCase()) + '<i>' + esc(o.who) + '</i></b><small>' + esc(o.short) + '</small></span><em>' + esc(o.why || '▶') + '</em></button>').join('') + '</div>';
+    panel.innerHTML = '<div class="ultTop"><div><h4>' + (s.ready ? 'PICK ONE ULT' : 'YOUR ULTS') + '</h4><div class="who">' + (s.ready ? '0 AP · ONE PER TURN' : s.turnUsed ? 'ONE PER TURN · BACK NEXT TURN' : 'THEY BUILD UP AS YOU FIGHT') + '</div></div><button id="ultCancel" aria-label="Close">✕</button></div>' +
+      '<div class="ultList">' + s.options.map((o) => '<button data-key="' + esc(o.key) + '" class="ultRow' + (o.ready ? ' on' : '') + '"' + (o.ready ? '' : ' disabled') + '><img alt="" src="' + esc(pic(o)) + '"><span><b>' + esc(o.name.toUpperCase()) + '<i>' + esc(o.who) + '</i></b><small>' + esc(o.short) + '</small>' + (o.gone ? '' : '<u><s style="width:' + o.pct + '%"></s></u>') + '</span><em>' + (o.uses > 1 && !o.gone ? o.left + '× LEFT<br>' : '') + esc(o.why || 'READY ▶') + '</em></button>').join('') + '</div>';
     panel.classList.remove('hidden'); bindBack();
     panel.querySelectorAll('.ultRow').forEach((b) => b.addEventListener('click', () => { const o = ctx.status().options.find((q) => q.key === b.dataset.key); if (o && o.ready) { click(); choose(o); } }));
   }
@@ -218,8 +219,9 @@ export function initCommanderUI(ctx) {
     btn.classList.remove('hidden');
     btn.style.setProperty('--m', s.left ? s.pct : 0);
     btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', !s.left);
-    // Phattra: the ring is the meter, the text her clock.
-    btn.querySelector('small').textContent = s.ready ? (s.pen && s.full ? 'READY ' + s.pen : 'READY') : !s.left ? (s.down ? 'DOWN' : 'USED') : s.cd ? 'CD ' + s.cd : s.frozen && s.options.length === 1 ? 'FROZEN' : s.pct + '%';
+    // The ring shows the ULT that is closest to ready.
+    const hot = s.options.filter((o) => o.ready);
+    btn.querySelector('small').textContent = s.ready ? (hot.length > 1 ? hot.length + ' READY' : s.pen && hot[0].key === 'cmd' ? 'READY ' + s.pen : 'READY') : !s.left ? (s.down ? 'DOWN' : 'USED') : s.cd ? 'CD ' + s.cd : s.frozen && s.options.length === 1 ? 'FROZEN' : s.pct + '%';
     if (!open) return;
     if (!s.canAct) close(); else if (pickKey ? !s.options.some((o) => o.key === pickKey && o.ready) : look(s) !== seen) paint();
   }
@@ -231,7 +233,7 @@ export function initCommanderUI(ctx) {
   const closeChooser = () => { ov.classList.add('hidden'); ctx.onChange(); };
   ov.querySelector('.pfX').addEventListener('click', () => { click(); closeChooser(); });
   ov.addEventListener('click', (e) => { if (e.target === ov) { click(); closeChooser(); } });
-  const speed = (id) => { if (ultCooldown(id)) return 'every ' + ultCooldown(id) + ' turns'; const c = ultCharge(id); return c <= 60 ? 'fast' : c <= 110 ? 'medium' : c <= 150 ? 'slow' : 'very slow'; };
+  const speed = (id) => { if (ultCooldown(id)) return 'every ' + ultCooldown(id) + ' turns'; return ultSpeed(ultCharge(id)) + ', ' + usesText(ultUses(id)); };
   // v2.62 commander levels: the level line on every card, and the reward track under the chosen one.
   function levelLine(id) {
     const i = profile.levelInfo(id);
@@ -294,12 +296,12 @@ export function initCommanderUI(ctx) {
         (later ? '<span class="cmPic sil"><img alt="' + esc(c.name) + '" src="' + esc(p.src) + '"></span>' : '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>') +
         '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + healthLine(c) + (un ? levelLine(id) : '') +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
-        '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
+        '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : '') + speed(id) + ')</i></span>' +
         (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';
       if (on) html += rewardsBox(id);
     }
-    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">EVERYBODY\'S ULTS</b><br>Your team shares one ULT meter. When it is full, the ULT button shows your commander\'s ULT and the ones of these characters if they are on your team. You pick the best one for the moment, each works once per fight.' +
-      Object.entries(MONSTER_ULTS).filter(([t]) => !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + '</span>').join('') + '</div>';
+    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">EVERYBODY\'S ULTS</b><br>Every ULT builds up by itself while your team deals and takes damage, some fast, some slowly. The ULT button shows your commander\'s and the ones of these characters if they are on your team, and the ready ones light up. One ULT per turn.' +
+      Object.entries(MONSTER_ULTS).filter(([t]) => !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + ' <i style="color:#8ea3c0">(' + ultSpeed(m.charge) + ', ' + usesText(m.uses) + ')</i></span>').join('') + '</div>';
     // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
     const cid = profile.commander;
     if (canField(cid)) {

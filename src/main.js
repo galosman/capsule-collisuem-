@@ -12,7 +12,7 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, meterFull, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
+  MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds,
 } from './rules.js';
@@ -20,7 +20,7 @@ import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
 import { QUOTA } from './quotaMode.js';
-import { COMMANDERS, COMMANDER_IDS, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCooldown, ultUses, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
@@ -90,7 +90,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.132.0';
+const VERSION = '2.133.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1048,13 +1048,17 @@ function refreshUI() {
   setOverlays(map); camFollow(map, act);
   updateCard();
   if (cu) cu.sync();
-  // Once every time a side's meter fills up (Phattra's Life-Break has its own clock: only at the start).
+  // Once every time somebody's ULT is charged up (Phattra's Life-Break has its own clock: only at the start).
   if (state.cmd && started) for (const t of ['player', 'enemy']) {
-    const n = state.cmd[t] ? mUltUnits(state, t).length : 0, me = !!state.cmd[t] && ultReady(state, t), now = n && meterFull(state, t) ? 'team' : me && !ultAnnounced[t] ? 'lead' : null;
-    if (!now) { if (ultAnnounced[t] === 'team') ultAnnounced[t] = 'spent'; continue; }
-    if (ultAnnounced[t] === 'team' || ultAnnounced[t] === true) continue;
-    ultAnnounced[t] = now;
-    logLine(t === 'player' ? (now === 'team' ? '★ ULT meter full: tap the gold ULT button and pick whose ULT to use.' : '★ ' + leaderOf('player').ult + ' is ready — tap the gold ULT button.') : now === 'team' ? '⚠ The enemy team has a ULT ready!' : '⚠ Enemy ' + leaderOf('enemy').name + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
+    if (!state.cmd[t] || ultAnnounced[t] === true) continue;
+    const said = ultAnnounced[t] = ultAnnounced[t] || {}, cool = ultCooldown(state.cmd[t]);
+    const tell = (key, ready, who, what) => {
+      if (!ready) { if (!(key === 'cmd' && cool)) said[key] = false; return; }
+      if (said[key]) return; said[key] = true;
+      logLine(t === 'player' ? '★ ' + who + ': ' + what + ' is ready!' : '⚠ Enemy ' + who + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
+    };
+    if (!ultThisTurn(state, t)) tell('cmd', ultReady(state, t), leaderOf(t).name, leaderOf(t).ult);
+    for (const u of mUltUnits(state, t)) if (t === 'player' || !unseen(u)) tell(u.id, mUltCharged(state, u), nm(u), monsterUltOf(u.type).name);
   }
   if (pf) pf.syncChip(started && !menuOpen && match && match.mode === 'ladder' && !state.winner ? match.stage : -1);
 
@@ -3591,16 +3595,17 @@ cu = initCommanderUI({
   status: () => {
     if (!started || menuOpen) return null;
     if (!state.cmd || !state.cmd.player) return null;
-    const id = state.cmd.player, c = COMMANDERS[id], pct = ultPct(state, 'player'), full = meterFull(state, 'player');
+    const id = state.cmd.player, c = COMMANDERS[id], cool = ultCooldown(id), turnUsed = ultThisTurn(state, 'player');
     const me = symbolOf(state, 'player'), cd = ultCd(state, 'player'), used = ultUsed(state, 'player'), frozen = !!(me && isFrozen(me)), down = !!(state.field && state.field.player && !fieldLeader(state, 'player'));   // v2.63 fallen field commander = his ULT is gone
     // Everybody on the team who has a ULT, commander first; why = what keeps it from being used right now.
-    const options = [{ key: 'cmd', cmd: id, name: c.ult.name, who: c.name, short: c.ult.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : ultReady(state, 'player') ? null : pct + '%' }];
+    const options = [{ key: 'cmd', cmd: id, name: c.ult.name, who: c.name, short: c.ult.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : ultUses(id), left: ultLeft(state, 'player') }];
     for (const u of state.units) {
       const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
-      const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u);
-      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? no.toUpperCase() : full ? null : pct + '%' });
+      const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
+      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? no.toUpperCase() : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
     }
-    return { cmd: id, options, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), full, pct, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
+    const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
+    return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
@@ -4215,6 +4220,7 @@ function auraRest(u) {
   if (u.zerk) return views.get(u.id).ink && views.get(u.id).ink.form !== 'zerk' ? 0 : 0.9;
   if (u.status && AURA_ULTS.some((k) => u.status[k])) return 0.8;
   if (u.cmd && state.cmd && ultReady(state, u.team)) { const f = fieldLeader(state, u.team); return !f || f.id === u.id ? 0.75 : 0; }
+  if (state.cmd && state.cmd[u.team] && monsterUltOf(u.type) && !mUltSpent(state, u) && !mUltBlocked(state, u) && mUltCharged(state, u)) return 0.6;   // charged up: it lights up on the board too
   return 0;
 }
 let pressed = [];   // pieces the power pushes back while it builds: they lean away and tremble
@@ -4688,7 +4694,7 @@ body:has(#setPanel:not(.hidden)) #btnAuto,body:has(#jumpBar:not(.hidden)) #btnAu
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'p' && !e.repeat && !e.ctrlKey && !e.metaKey && !menuOpen && !(ex && ex.active) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) setAuto(!autoOn); });
 }
 // Dev mode (v2.32.1, Justin: "a dev version where the ult is always available"): DEV ULT: ALWAYS READY keeps your
-// ULT meter full (commander or monster ULTs; used monster ULTs come back) so ULTs can be practised. Dev saves only.
+// Every ULT charged (commander and monster ULTs; used monster ULTs come back) so ULTs can be practised. Dev saves only.
 if (DEV) {
   const b = document.createElement('button'), shotB = $('btnDevShot');
   b.id = 'btnDevUlt'; b.style.cssText = shotB ? shotB.style.cssText : '';

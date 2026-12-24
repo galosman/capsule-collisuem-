@@ -4,17 +4,17 @@ import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } f
 import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiantGrid } from './giantMonstersData.js';
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
-import { COMMANDERS, CMD, ULT_GAIN, ULT_MIN, ultCharge, ultCooldown } from './commanders.js';
+import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultUses, ultCooldown } from './commanders.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
-import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
+import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
 import { nextTell } from './bossTells.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
-export { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf };
+export { MONSTER_ULTS, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -492,7 +492,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (Object.keys(cm).length) {
     // One meter per team for everybody's ULT: the commander's and the monsters' (spent = who has used theirs).
     // A cooldown active (Phattra's Life-Break) has its own clock `cd`, starts ready and never touches the meter.
-    st.cmd = cm; st.ult = { player: { meter: 0, used: false, spent: {} }, enemy: { meter: 0, used: false, spent: {} } }; st.fog = {}; st.zones = [];
+    st.cmd = cm; st.ult = { player: { meter: 0, used: 0, spent: {}, from: {} }, enemy: { meter: 0, used: 0, spent: {}, from: {} } }; st.fog = {}; st.zones = [];
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) st.ult[t].cd = 0;
   }
   if (size !== TEAM_SIZE) st.squad = size;
@@ -651,15 +651,21 @@ export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgO
 /* ------------------------------ commanders (v2.12) ------------------------------ */
 // The ULT meter fills when a team's monsters deal or take damage (ULT_GAIN per HP) and when one of
 // them is KO'd. One meter for the whole team (v2.130, Justin: no switch, everybody's ULT is there and you pick the
-// best one): full (ultFull) = one ULT of your choice, the commander's or a monster's, each once per match, 0 AP.
+// best one). v2.133 (Justin: "some ults build up slower some faster so when it's ready only theirs lights up", and some can go
+// off more than once): every ULT charges by itself. The points above feed all of a team's ULTs at the same time, each one
+// needs its own amount (`charge`) and can go off `uses` times per fight, 0 AP, one ULT per team and turn (`g.at`).
+// g.meter = all points of this fight, g.from[key] = its value when that ULT last went off (key 'cmd' or the unit id),
+// g.used / g.spent[unit id] = how often the commander's / that monster's has gone off.
 export const commanderOfTeam = (s, team) => (s.cmd && s.cmd[team]) || null;
 export const ultMeter = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? s.ult[team].meter : 0);
-// What a full meter costs: set by who leads. A cooldown commander's team fills it for its monsters only.
-export const ultFull = (s, team) => { const id = commanderOfTeam(s, team); return !id || ultCooldown(id) ? MONSTER_ULT_CHARGE : Math.max(ULT_MIN, ultCharge(id)); };
-export const ultPct = (s, team) => Math.min(100, Math.floor(100 * ultMeter(s, team) / ultFull(s, team)));
-export const meterFull = (s, team) => !!commanderOfTeam(s, team) && ultMeter(s, team) >= ultFull(s, team);
-export const ultUsed = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].used);
-export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && (ultCooldown(s.cmd[team]) ? !ultCd(s, team) : meterFull(s, team)) && !cmdFrozen(s, team);
+export const ultPoints = (s, team, key = 'cmd') => ultMeter(s, team) - ((s.ult && s.ult[team] && s.ult[team].from && s.ult[team].from[key]) || 0);
+const pctOf = (have, need) => Math.max(0, Math.min(100, Math.floor(100 * have / need)));
+export const ultPct = (s, team) => (commanderOfTeam(s, team) ? pctOf(ultPoints(s, team), ultCharge(s.cmd[team])) : 0);
+export const ultThisTurn = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].at === turnStamp(s));
+function spendUlt(s, team, key) { const g = s.ult[team]; g.at = turnStamp(s); g.from = { ...g.from, [key]: g.meter }; }
+export const ultLeft = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? Math.max(0, ultUses(s.cmd[team]) - Number(s.ult[team].used || 0)) : 0);
+export const ultUsed = (s, team) => !!commanderOfTeam(s, team) && !ultLeft(s, team);
+export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && !ultThisTurn(s, team) && (ultCooldown(s.cmd[team]) ? !ultCd(s, team) : ultPoints(s, team) >= ultCharge(s.cmd[team])) && !cmdFrozen(s, team);
 // Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
 // next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
 export const isFrozen = (u) => !!(u && u.frozen);
@@ -684,8 +690,7 @@ function gain(s, team, amount) {
   if (!team || !amount || !s.ult || !s.ult[team]) return;
   if (s.grown && team === 'player') amount *= s.grown.ult;
   if (!commanderOfTeam(s, team)) return;
-  if ((ultUsed(s, team) || ultCooldown(s.cmd[team])) && !mUltUnits(s, team).length) return;   // nobody left to spend it
-  const g = s.ult[team]; g.meter = Math.min(ultFull(s, team), g.meter + amount);
+  s.ult[team].meter += amount;
 }
 // Damage of `damage` HP dealt by `byTeam` (null = terrain/burn) to unit d.
 function charge(s, byTeam, d, damage) {
@@ -970,22 +975,28 @@ export function performUlt(s, team, target = {}) {
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
   if (ultCooldown(id)) s.ult[team].cd = Math.max(2, Math.round(ultCooldown(id) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0);   // v2.56 field: slower Life-Break
-  else { s.ult[team].used = true; s.ult[team].meter = 0; }
+  else s.ult[team].used = Number(s.ult[team].used || 0) + 1;
+  spendUlt(s, team, 'cmd');
   syncDeaths(s);
   return ev;
 }
 
 /* ------------------------------ monster ULTs (v2.30) ------------------------------ */
-// The team's full meter can go to one monster's ULT instead of the commander's (0 AP).
-// Each monster can ULT once per match. Effects last a few of the owner's turns: auras/frenzy live in u.status,
+// Charged like the commander's: own speed, own number of uses (0 AP). A monster whose ULT is
+// still running has to wait until it is over. Effects last a few of the owner's turns: auras/frenzy live in u.status,
 // zones (Sanctuary Grove, Maelstrom) in s.zones {id, team, by, x, z, r, turns}.
-export const mUltSpent = (s, u) => !!(s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[u.id]);
-export const mUltReady = (s, team) => meterFull(s, team);
+export const mUltLeft = (s, u) => Math.max(0, monsterUltOf(u.type).uses - Number((s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[u.id]) || 0));
+export const mUltSpent = (s, u) => !mUltLeft(s, u);
+export const mUltPct = (s, u) => pctOf(ultPoints(s, u.team, u.id), monsterUltOf(u.type).charge);
+export const mUltCharged = (s, u) => ultPoints(s, u.team, u.id) >= monsterUltOf(u.type).charge;
+export const mUltRunning = (s, u) => { const id = monsterUltOf(u.type).id; return !!(u.status && u.status[id]) || zonesOf(s).some((zn) => zn.id === id && zn.by === u.id); };
+export const mUltReady = (s, team) => !ultThisTurn(s, team) && mUltUnits(s, team).some((u) => mUltCharged(s, u) && !mUltBlocked(s, u));
 // Living monsters of the team that still have an unused ULT (frozen/stunned ones included; see mUltBlocked).
 export const mUltUnits = (s, team) => (commanderOfTeam(s, team) ? livingUnits(s, team).filter((u) => monsterUltOf(u.type) && !isProp(u) && !cfgOf(u).isSymbol && !mUltSpent(s, u)) : []);
 export function mUltBlocked(s, u) {
   if (u.frozen) return 'frozen';
   if (stunned(s, u)) return 'stunned';
+  if (mUltRunning(s, u)) return 'active';
   return null;
 }
 export const inZone = (zn, u) => tilesOf(u).some((t) => Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
@@ -1027,10 +1038,10 @@ function mUltPulse(s, id, team, src, ev) {
 export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   useBoard(s);
   const m = u && monsterUltOf(u.type);
-  if (!m || s.winner || s.turn !== u.team || !u.alive || !mUltReady(s, u.team) || mUltSpent(s, u) || mUltBlocked(s, u)) return null;
+  if (!m || s.winner || s.turn !== u.team || !u.alive || !commanderOfTeam(s, u.team) || ultThisTurn(s, u.team) || !mUltCharged(s, u) || mUltSpent(s, u) || mUltBlocked(s, u)) return null;
   const at = m.kind === 'tile' ? { x, z } : { x: u.x, z: u.z };
   if (m.kind === 'tile' && !mUltTargets(s, u).some((p) => p.x === x && p.z === z)) return null;
-  const g = s.ult[u.team]; g.meter = 0; g.spent[u.id] = true;
+  const g = s.ult[u.team]; spendUlt(s, u.team, u.id); g.spent[u.id] = Number(g.spent[u.id] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
   if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
   else { const zn = { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }

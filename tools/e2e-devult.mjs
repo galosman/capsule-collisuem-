@@ -27,13 +27,13 @@ await ev(() => window.__capsule.quit()); await page.waitForTimeout(800);
 // monster ULTs repeat
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 ok((await page.textContent('#ultBtn')).includes('READY'), 'monster ULT ready on turn 1');
-for (let i = 0; i < 2; i++) {
+for (const who of ['shadowFiend', 'flameDragon']) { // two different ones in one turn, the running one waits
   await page.tap('#ultBtn'); await page.waitForTimeout(300);
-  await page.tap('#ultPanel .ultRow[data-key="player-shadowFiend"]'); await page.waitForTimeout(250);
+  if (who === 'flameDragon') ok(await ev(() => { const r = document.querySelector('#ultPanel .ultRow[data-key="player-shadowFiend"]'); return r.disabled && /ACTIVE/.test(r.textContent); }), 'the running Blood Frenzy reads ACTIVE');
+  await page.tap(`#ultPanel .ultRow[data-key="player-${who}"]`); await page.waitForTimeout(250);
   await page.tap('#ultUse'); await page.waitForTimeout(2400);
 }
-const ub = await page.textContent('#ultBtn'), nu = await ev(() => window.__capsule.logText().split('Blood Frenzy!').length - 1);
-ok(ub.includes('READY') && nu === 2, 'same monster ULT used twice, still ready (' + ub + ', ' + nu + ')');
+ok((await page.textContent('#ultBtn')).includes('READY'), 'still ready after two ULTs in one turn');
 ok(await ev(() => !!window.__capsule.state.units.find((u) => u.id === 'player-shadowFiend').status.bloodFrenzy), 'Blood Frenzy on');
 console.log('errors:', logs.filter((l) => /error/i.test(l)).join(' | ') || 'none');
 await browser.close();

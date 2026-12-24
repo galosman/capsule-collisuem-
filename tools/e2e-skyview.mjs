@@ -11,7 +11,7 @@ const until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now()
 const cam = () => ev(() => window.__capsule.cam), at = (x, z) => ev(([x, z]) => window.__capsule.screenOf(x, z, 0), [x, z]), shot = (n) => page.screenshot({ path: `${SCRATCH}/sky-${tag}-${n}.png` });
 await until(() => !!window.__capsule); await page.waitForTimeout(1200); await ev(() => document.getElementById('btnStart').click()); await page.waitForTimeout(3500);
 await ev(() => { const o = document.getElementById('pfOv'); if (o && !o.classList.contains('hidden')) document.querySelector('#pfOv .pfX').click(); });
-const ready = () => ev(() => { const s = window.__capsule.state; s.ult.player.meter = 100; s.ult.player.used = false; s.ult.player.cd = 0; window.__capsule.refresh(); });
+const ready = () => ev(() => { const s = window.__capsule.state; s.ult.player.meter = 100; s.ult.player.used = 0; s.ult.player.from = {}; delete s.ult.player.at; s.ult.player.cd = 0; window.__capsule.refresh(); });
 const cdp = await ctx.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 for (const mode of ['close', 'tac', 'pov']) {
   for (let i = 0; i < 4 && (await cam()).mode !== mode; i++) { await ev(() => document.getElementById('btnView').click()); await page.waitForTimeout(1500); }

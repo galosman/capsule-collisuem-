@@ -14,7 +14,7 @@ await ev(() => { const c = window.__capsule; c.settings.map = 'classic'; c.setti
 await until(() => !window.__capsule.busy && window.__capsule.state.turn === 'player' && window.__capsule.started, null, 60000);
 await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 40000); await page.waitForTimeout(1200); await shoot('board');
 // slow this one down so every shot can be photographed on a slow test machine
-const ult = (effect) => ev((e) => { const c = window.__capsule, s = c.state, me = s.units.find((u) => u.team === 'player' && u.cmd), foe = s.units.find((u) => u.team === 'enemy' && !u.cmd && u.alive); s.ult.player.used = false; s.ult.player.meter = 9999; c.refresh(); const at = e === 'hype' ? me : foe; c.useUlt({ x: at.x, z: at.z, effect: e }); }, effect);
+const ult = (effect) => ev((e) => { const c = window.__capsule, s = c.state, me = s.units.find((u) => u.team === 'player' && u.cmd), foe = s.units.find((u) => u.team === 'enemy' && !u.cmd && u.alive); s.ult.player.used = 0; s.ult.player.from = {}; delete s.ult.player.at; s.ult.player.meter = 9999; c.refresh(); const at = e === 'hype' ? me : foe; c.useUlt({ x: at.x, z: at.z, effect: e }); }, effect);
 const idle = () => until(() => !window.__capsule.busy && !window.__capsule.glasses.info.active, null, 60000);
 await ev(() => { window.__capsule.glasses.info.slow = 4; }); await ult('calm');
 ok(await until(() => window.__capsule.glasses.info.active), 'the ULT opens the close-up'); await until(() => window.__capsule.glasses.info.shot === 0); await page.waitForTimeout(250); await shoot('1');
@@ -22,7 +22,7 @@ await until(() => window.__capsule.glasses.info.shot === 1); await page.waitForT
 await until(() => !window.__capsule.glasses.info.active); ok(await ev(() => window.__capsule.glasses.info.seen.join() === '0,1,2' && !window.__capsule.glasses.info.skipped), 'glasses on, off, eyes lit');
 ok(await ev(() => getComputedStyle(document.getElementById('glOv')).display === 'none' && !document.getElementById('cutIn').classList.contains('show')), 'it closes and the usual cut-in does not play on top');
 await page.waitForTimeout(300); await shoot('after'); await idle();
-ok(await ev(() => window.__capsule.state.units.some((u) => u.team === 'enemy' && u.calm)) || await ev(() => window.__capsule.state.ult.player.used || window.__capsule.state.ult.player.meter < 9999), 'the ULT itself still lands');
+ok(await ev(() => window.__capsule.state.units.some((u) => u.team === 'enemy' && u.calm)) || await ev(() => window.__capsule.state.ult.player.used), 'the ULT itself still lands');
 // recolour + skip
 await ev(async () => { window.__capsule.profile.setSkin('therma', true); const { SKINS } = await import('./src/skins.js'); await window.__capsule.glasses.prefetch(SKINS.therma); }); await ult('hype');
 ok(await until(() => window.__capsule.glasses.info.active && document.querySelector('#glOv canvas')), 'the Plum Suit shows in the close-up too'); await page.waitForTimeout(150); await shoot('plum');

@@ -12,7 +12,7 @@ const ev = (f, a) => page.evaluate(f, a);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const shot = (n) => page.screenshot({ path: `${SCRATCH}/v32-${tag}-${n}.png` });
 const fightIfAsked = () => ev(() => { const b = document.getElementById('pfFight'); if (b && !document.getElementById('pfOv').classList.contains('hidden')) b.click(); });
-const fill = (team) => ev((t) => { const c = window.__capsule; c.state.ult[t].meter = 999; c.refresh(); }, team);
+const fill = (team) => ev((t) => { const c = window.__capsule; Object.assign(c.state.ult[t], { meter: 999, from: {}, at: null }); c.refresh(); }, team);
 const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ultRow[data-key=cmd]'); if (b) b.click(); });   // v2.130 the panel lists the whole team first
 async function start(url, mode = 'skirmish') {
   await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(1200);
@@ -101,7 +101,7 @@ await page.tap('#ultUse'); await page.waitForTimeout(2500);
 ok(await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return !!(u.free && u.free.attack && u.status && u.status.masterstroke); }), 'Knight gets a free move + attack and Masterstroke');
 
 // Enemy AI: the old Grace kit (rival Old Thorne) with a fallen monster revives it at the start of its turn.
-await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'grace'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = false; });
+await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'grace'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = 0; s.ult.enemy.from = {}; delete s.ult.enemy.at; });
 await page.tap('#btnEnd'); await page.waitForTimeout(400); if (await page.isVisible('#btnEnd')) { await page.tap('#btnEnd').catch(() => {}); }
 for (let i = 0; i < 40 && await ev(() => window.__capsule.state.turn === 'enemy'); i++) await page.waitForTimeout(500);
 ok(await ev(() => window.__capsule.state.ult.enemy.used && window.__capsule.state.units.find((v) => v.id === 'enemy-flameDragon').alive), 'enemy AI used Resurrection');
