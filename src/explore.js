@@ -23,6 +23,7 @@ import { ruinsLook } from './ruinsLook.js';
 import { levelFiveLooks } from './levelFiveLook.js';
 import { createCollapse } from './collapse.js';
 import { squareLooks } from './squareLook.js';
+import { homeLooks } from './homeLook.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
@@ -706,7 +707,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -893,7 +894,7 @@ export function initExplore(deps) {
     if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
-    const pl = hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);
+    const pl = zone.walker ? hubModel(zone.walker, 'player', null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
     pl.root.add(ringMesh(0x5fe0ff, 0.46, 0.05)); pl.root.add(blob(0.34)); scene.add(pl.root);
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
@@ -1208,17 +1209,25 @@ export function initExplore(deps) {
     busy = true; path = null; pending = null; paintAct();
     const m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
     if (act) await act();
-    refreshMission();
-    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps' || s.k === 'call'); s = m.step()) {
+    await moveOn();
+    for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps' || s.k === 'call' || s.k === 'stills'); s = m.step()) {
       if (s.k === 'steps') { built.beacons.forEach((b) => { b.visible = false; }); await deps.onMissionSteps(s); m.set('seen:' + s.id); fresh = true; }
       else if (s.k === 'call') { await deps.onMissionCall(s); if (mission !== m) break; m.set('seen:' + s.id); if (deps.onZone) deps.onZone(zone); fresh = true; }
+      else if (s.k === 'stills') { await deps.onMissionStills(s); if (mission !== m) break; m.set('seen:' + s.id); if (deps.onZone) deps.onZone(zone); fresh = true; }
       else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
-      refreshMission();
+      await moveOn();
     }
     busy = false;
     const st = mission === m && active && m.step(); if (st && st.k === 'chase') startChase(st); else if (st && st.k === 'flee') startFlee(st);
     else if (st && st.k === 'battle' && st.auto && fresh) { const e = zone.encounters.find((q) => q.id === st.fight); if (e) engage(e); }
     if (mission === m && active && m.finished) deps.onMissionDone(m);
+  }
+  // The next step may be somewhere else (v2.139 Sera goes home): a short black fade, and you stand in the new place.
+  async function moveOn() {
+    if (!mission || !active) return;
+    const m = mission, to = m.zone(); if (to.id === zone.id) { refreshMission(); return; }
+    await fade(true); if (mission !== m || !active) { fade(false); return; }
+    useZone(); goal = null; prepare(); refreshMission(); if (deps.onZone) deps.onZone(zone); await fade(false);
   }
   function refreshMission() {
     if (!mission) return;

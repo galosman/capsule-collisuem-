@@ -161,6 +161,7 @@ export function squareLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE: PR
   }
   return {
     square: { build, clear: 0xecc99a, fog: 0xeac8a0, hemi: [0xfff0dc, 0xb08a68, 1.55], amb: [0xe8c8a8, 0.55], sun: [0xffcf90, 2.1], sunPos: [9, 10, 5], isoFog: [58, 92],
+      dusk: { clear: 0x4a3a52, fog: 0x584458, hemi: [0xb8a4c8, 0x54404a, 1.15], amb: [0x6a5a84, 0.7], sun: [0xff9a70, 0.9] },   // the prologue after the fight
       particles: { color: 0xffe6b0, fall: 0.18, opacity: 0.4, size: 0.07 },
       radar: { '#': '#a8805c', h: '#d06a48', t: '#efe4cc', f: '#5ab4c4', A: '#d8903a', T: '#e8b84a', K: '#fff6e0', O: '#5c7a3c', W: '#c8b08a', G: '#5a4c48', P: '#d8c6a4', S: '#e8dcc0', L: '#ffd890', e: '#b07848', b: '#c8644a', x: '#8a6040', '.': '#b89c78' } }
   };

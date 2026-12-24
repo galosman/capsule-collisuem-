@@ -6,9 +6,10 @@
 import { reachable, performMove, cloneState, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt } from './rules.js';
 import { planAction } from './ai.js';
 import { wayOut } from './bossTells.js';
+import { isDodge, dodger, dodgeAuto } from './dodgeGoal.js';
 import { isHold, holdGuard, holdKids, inFormation, HOLD } from './holdGoal.js';
 
-const tilesFor = (s, u) => [...reachable(s, u).dist].map(([k, c]) => { const [x, z] = k.split(',').map(Number); return { x, z, c }; }).filter((t) => t.c > 0 && t.c <= s.ap && !unitAt(s, t.x, t.z));
+export const tilesFor = (s, u) => [...reachable(s, u).dist].map(([k, c]) => { const [x, z] = k.split(',').map(Number); return { x, z, c }; }).filter((t) => t.c > 0 && t.c <= s.ap && !unitAt(s, t.x, t.z));
 const legal = (s, u, t) => { const c = cloneState(s); return !!performMove(c, unitById(c, u.id), t.x, t.z); };
 const nearest = (s, u, dist) => tilesFor(s, u).filter((t) => dist(t) < dist(u)).sort((a, b) => dist(a) - dist(b) || a.c - b.c).find((t) => legal(s, u, t));
 const move = (u, t) => ({ type: 'move', unitId: u.id, x: t.x, z: t.z });
@@ -41,6 +42,7 @@ function breaksRanks(s, a) {
 
 export function autoAction(state, team = 'player', level = 'normal', rng = Math.random) {
   if (state.winner || state.turn !== team) return { type: 'end' };
+  if (isDodge(state)) return dodgeAuto(state, tilesFor(state, dodger(state)));
   const first = dodge(state, team) || heroUlt(state, team); if (first) return first;
   if (!isHold(state) || team !== 'player') return planAction(state, team, level, rng);
   const close = closeRanks(state); if (close) return close;

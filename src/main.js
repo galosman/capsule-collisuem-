@@ -36,7 +36,7 @@ import { arenaLife } from './inkLife.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
-import { autoAction } from './autoPlay.js';
+import { autoAction, tilesFor } from './autoPlay.js';
 import { createForesight, thinksAhead } from './foresight.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
@@ -69,6 +69,10 @@ import { isHold, blowCost, holdShield, holdSignal, holdGuard, holdKids, holdFoe,
 import { createHoldPlay } from './holdPlay.js';
 import { isEscape } from './escapeGoal.js';
 import { createEscapePlay } from './escapePlay.js';
+import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
+import { createKnockPlay } from './knockPlay.js';
+import { CAMPAIGN_SPEAKERS } from './campaignScenes.js';
+import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState } from './storyStills.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
@@ -92,7 +96,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.138.0';
+const VERSION = '2.139.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -105,8 +109,9 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', market: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
+let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
 const hubTheme = () => (ex.zone.hushed ? null : ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
@@ -131,6 +136,7 @@ setMuted(settings.muted);
 setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
+  if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
   if (quietNow) { playTheme(null); return; }
   if (callNow) { playTheme('exploreCrimson'); return; }
   if (ex && ex.active) { playTheme(hubTheme()); return; }
@@ -677,7 +683,7 @@ function camLook(list, { zoom = true, cap = 1, bias = 0 } = {}) {
   if (seen && d <= g.d * 1.3) { camGo = null; return 0; }
   camGo = g; return seen ? 0 : 420;
 }
-const camSquad = () => isHold(state) ? camLook([...livingUnits(state, 'player'), holdFoe(state)], { cap: 1 }) : camLook(livingUnits(state, 'player').filter((u) => !isProp(u)), { cap: 0.75, bias: 0.9 });
+const camSquad = () => isDodge(state) ? camLook(state.units, { cap: 1 }) : isHold(state) ? camLook([...livingUnits(state, 'player'), holdFoe(state)], { cap: 1 }) : camLook(livingUnits(state, 'player').filter((u) => !isProp(u)), { cap: 0.75, bias: 0.9 });
 // Turn on the close view (fight start, CAM button, back from the shoulder or bird's-eye view, phone rotated).
 function fitClose(animated, az) {
   const free = camFree(), base = closeBase(free), phi = (innerWidth < innerHeight ? 40 : 45) * Math.PI / 180;
@@ -721,7 +727,7 @@ function camFollow(map, act) {
   const s = sel && U(sel), k = s ? [sel, s.x, s.z, aim, state.turnNumber].join() : '';
   if (k === camKey) return;
   camKey = k; if (!s) return;
-  const list = [s];
+  const list = isDodge(state) ? [...state.units] : [s];
   for (const [q, m] of map) if (m !== 'danger' && m !== 'charge') { const [x, z] = q.split(',').map(Number); list.push(unitAt(state, x, z) || { x, z }); }
   camLook(list, { bias: 0.6 });
 }
@@ -765,7 +771,7 @@ function applyQuality(force = false) {
 }
 // Every picture: AUTO listens to how long the last one took. Not while the computer is thinking or something covers the game.
 function stepQuality(raw) {
-  if (qualityMode() !== 'auto' || document.hidden || raw > 1 || (started && state.turn === 'enemy' && !(ex && ex.active)) || videoOpen() || callOpen() || travel.isOpen()) return;
+  if (qualityMode() !== 'auto' || document.hidden || raw > 1 || stillsOpen() || (started && state.turn === 'enemy' && !(ex && ex.active)) || videoOpen() || callOpen() || travel.isOpen()) return;
   tuner.push(raw * 1000, performance.now()); applyQuality();
 }
 function setQuality(v) { settings.quality = v; saveSettings(); sfx.select(); if (v === 'auto') tuner = createTuner(); applyQuality(); paintQuality(); }
@@ -1099,14 +1105,14 @@ function refreshUI() {
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
-    prev.innerHTML = abilityPreview(s); prev.classList.remove('hidden'); btnA.classList.add('hidden'); target = null;
+    prev.innerHTML = abilityPreview(s); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
   if (!target) koTarget = null;
   const btnX = $('btnAbility'), ab = act && s && s.alive && s.team === 'player' ? abilityOf(s) : null;
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -1281,6 +1287,7 @@ async function playerAbility(unitId, x, z) {
   const u = U(unitId), tk = runToken;
   const evs = performAbility(state, u, x, z); coach.note('ability');
   if (!evs) { sfx.error(); return; }
+  if (isDodge(state)) { const d = dodgeFoe(state); if (d.status) delete d.status.mark; if (storyEnding(tk)) return; }   // v2.139 the one move that ends it
   undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
   for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
   focusGoal.set(0, 0, 0);
@@ -2417,7 +2424,7 @@ const hold = createHoldPlay({
   finished: (n) => { mission.set('held:' + n); mission.set('won:' + match.fight); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true; backToMission(); }
 });
 // v2.138 a fight you run from (The Square's first fight): the same helpers, its own ending.
-const escape = createEscapePlay({
+const storyPlay = {
   state: () => state, view: (id) => views.get(id), battle: () => STORY_BATTLES[match.fight], alive: (tk) => tk === runToken, juice: () => settings.juice && !fx.reduced, scene, tile: TS,
   sfx, fx, tween, sleep, up: (v, y) => up(v, y), posOf: (u) => uPos(u), world: (x, z) => { const c = Math.max(0, Math.min(SIZE - 1, x)), r = Math.max(0, Math.min(SIZE - 1, z)), p = world(c, r); p.x += (x - c) * TS; p.z += (z - r) * TS; return p; },
   faceTo, camWait: (l, n) => camWait(l, n), focus: (l) => focusOn(l), flash: flashUnit, logLine, logNote,
@@ -2425,8 +2432,18 @@ const escape = createEscapePlay({
     const b = STORY_BATTLES[match.fight]; mission.set('won:' + b.id); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true;
     if (b.last.at) mission.save.setPos(mission.zone().id, ...b.last.at);   // where they stop running
     backToMission();
-  }
-});
+  },
+  side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
+};
+const escape = createEscapePlay(storyPlay);
+// v2.139 the fight with Sera's dad: her one move ends it, then the still pictures come up (squareStory.js).
+const knock = createKnockPlay({ ...storyPlay, finished: () => { mission.set('won:' + match.fight); xpGiven = true; quietNow = false; backToMission(); } });
+// Story fights with their own way out: no result screen, whoever asks for the end (the rules, a test, the dev button).
+function storyEnding(tk) {
+  if (match.mode !== 'mission' || !mission) return false;
+  const p = isEscape(state) ? escape : isDodge(state) ? knock : null; if (!p) return false;
+  busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.winner = 'player'; refreshUI(); p.play(tk); return true;
+}
 // v2.91 the two Enforcers who came with Kael: they stand at the exits, off the board, and never take part.
 const holdMen = new THREE.Group(); scene.add(holdMen);
 function syncMen() {
@@ -2491,6 +2508,7 @@ function paintGoalChip() {
     el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN';
     if (state.goal.save && b.last && b.last.notice) { const q = document.createElement('div'), v = holdSignal(state); q.className = 'sig'; q.textContent = 'JUDE\'S SIGNAL ' + v + '%'; q.style.setProperty('--v', v + '%'); el.appendChild(q); } return;
   }
+  if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
 }
 async function playMelt(ev) {
@@ -2561,13 +2579,12 @@ async function beginTurn(events, tk) {
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
-  if (state.winner && isEscape(state)) { refreshUI(); await escape.play(tk); return; }
   if (state.winner) { finishGame(); return; }
   focusGoal.set(0, 0, 0);
   if (prac() && state.turn === 'enemy' && !pracOpts().foe) { refreshUI(); await beginTurn(endTurn(state), tk); return; }   // practice: the enemy just stands there
   if (prac() && state.turn === 'player') { sfx.turn(); busy = false; ringId = null; refreshUI(); return; }
   if (state.turn === 'enemy') {
-    sfx.enemyTurn(); refreshUI(); await banner(isHold(state) ? 'KAEL' : 'ENEMY TURN', 'e', isHold(state) ? 'BRACE' : 'THEY ARE PLANNING');
+    sfx.enemyTurn(); refreshUI(); await banner(isHold(state) ? 'KAEL' : isDodge(state) ? 'DAD' : 'ENEMY TURN', 'e', isHold(state) ? 'BRACE' : isDodge(state) ? 'HE STUMBLES' : 'THEY ARE PLANNING');
     await runEnemyTurn(tk);
   } else {
     sfx.turn(); busy = false; ringId = null; camKey = ''; camSquad(); refreshUI();
@@ -2594,6 +2611,11 @@ async function runEnemyTurn(tk) {
   if (isHold(state)) {   // v2.88 Level 5: he doesn't plan, he walks up and hits (holdPlay.js)
     if (await hold.turn(tk) === 'go' && tk === runToken) { ringId = null; await beginTurn(endTurn(state), tk); }
     return;
+  }
+  if (isDodge(state)) {   // he only stumbles closer
+    await sleep(320); if (tk !== runToken) return;
+    const a = stumble(state, tilesFor(state, dodgeFoe(state))); if (a) await playAiAction(a, 'enemy', tk); if (tk !== runToken) return;
+    ringId = null; await beginTurn(endTurn(state), tk); return;
   }
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
@@ -2758,6 +2780,7 @@ function paintPassive(w, id, first) {
 
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
+  if (storyEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken;
   setTimeout(() => {
@@ -3224,6 +3247,7 @@ function gpFrame(raw) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
     if (callOpen()) { gp.clearFocus(); if (f.pressed.has('A')) callNext(); else if (f.pressed.has('B') || f.pressed.has('MENU')) skipCall(); }
+    else if (stillsOpen()) { gp.clearFocus(); if (f.pressed.has('A')) stillsTap(); else if (f.pressed.has('B')) stillsSkip(); }
     else if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
     else if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
     else if (sh && !sh.classList.contains('hidden')) gp.nav(sh, f, () => $('xShopDone').click());
@@ -3259,7 +3283,7 @@ function gpHint(h) {
 
 /* ------------------------------ keyboard + mouse on a PC (v2.125) ------------------------------ */
 // pcControls.js holds the key table, the list of controls and the small key badges; this section says what each action does.
-const pcCovered = () => videoOpen() || stepsOpen() || callOpen() || mapOpen() || travel.isOpen() || (uf && uf.info.active) || glassesShot.info.active || snapScene.info.active;
+const pcCovered = () => videoOpen() || stillsOpen() || stepsOpen() || callOpen() || mapOpen() || travel.isOpen() || (uf && uf.info.active) || glassesShot.info.active || snapScene.info.active;
 const pcCanBack = () => !!(pracTool || (cu && cu.isOpen()) || aim || pendMove || target || sel || insp);
 // Right click: one step back; with nothing to take back, the full card of the piece under the mouse.
 function rightClick(x, y) {
@@ -3288,6 +3312,7 @@ function pcAct(id, e) {
   }
   if (id === 'confirmUp') return false;
   if (id === 'back' && videoOpen()) { skipVideo(); return true; }
+  if (stillsOpen()) { if (id === 'back') stillsSkip(); else stillsTap(); return true; }
   if (pcCovered()) return false;
   if (id === 'help') { unlock(); sfx.select(); pc.open(); return true; }
   if (ex && ex.active) return false;   // the cities have their own keys (explore.js)
@@ -4035,14 +4060,23 @@ function missionFight(id, squad) {
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
-  if (isHold(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
+  if (isHold(state) || isDodge(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
   banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if ((boss || isHold(state)) && state.turn === 'player' && !sel && !camUser) camSquad(); checkAutoEnd(); });
   sfx.turn();
+}
+// v2.139 the fight with Dad is taught step by step, hints on or off: walk off the purple, then her ability.
+function dodgeTip(T) {
+  const u = state.units.find((q) => q.team === 'player'), hot = state.tell && state.tell.tiles.some((t) => t.x === u.x && t.z === u.z), glow = (id) => { const e = $(id); if (e) e.classList.add('coachGlow'); };
+  if (dodgeReady(state)) { if (sel === u.id) glow('btnAbility'); return T.ready.replace('{ability}', cfgOf(u).ability.name); }
+  if (hot) return sel === u.id ? T.dodge : T.pick;
+  glow('btnEnd'); return T.safe;
 }
 // The one hint for this moment, or null (hints off, enemy turn, something animating).
 function coachTip() {
   document.querySelectorAll('.coachGlow').forEach((e) => e.classList.remove('coachGlow'));
-  if (match.mode !== 'mission' || !started || state.winner || busy || ultMode || aim || state.turn !== 'player' || menuOpen) return null;
+  if (match.mode !== 'mission' || !started || state.winner || busy || ultMode || state.turn !== 'player' || menuOpen) return null;
+  if (aim) return isDodge(state) ? STORY_BATTLES[match.fight].tips.aim : null;
+  if (isDodge(state)) return dodgeTip(STORY_BATTLES[match.fight].tips);
   const b = STORY_BATTLES[match.fight], s = sel && U(sel), ab = s && !$('btnAbility').classList.contains('hidden') && !$('btnAbility').disabled ? abilityOf(s) : null;
   const h = coach.current({
     lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), safe: !!(state.goal && state.goal.noKo), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
@@ -4493,7 +4527,7 @@ function focusFade(dt) {
   const f = +settings.focusFade || 0, on = f > 0.001 && started && state && !state.winner && !busy && !cine && !menuOpen && !(ex && ex.active);
   const focus = on ? sel || insp : null;
   for (const v of views.values()) {
-    const keep = !focus || v.id === focus || v.id === target || v.id === ringId || v.id === lockId || (!settings.fadeFoes && (U(v.id) || {}).team !== 'player');
+    const keep = !focus || isDodge(state) || v.id === focus || v.id === target || v.id === ringId || v.id === lockId || (!settings.fadeFoes && (U(v.id) || {}).team !== 'player');
     const want = keep ? 1 : 1 - 0.75 * f;
     const fd = v.fade || (v.fade = { o: v.root, a: 1, mats: null });
     if (v.flashing || Math.abs(fd.a - want) < 0.001) continue;
@@ -4522,7 +4556,7 @@ function inkBillboards() {
     v.ink.setView(Math.cos(r.rotation.y - yaw));
     // steep cameras (bird's-eye aiming view): lean the sprite back toward the lens so it never turns edge-on
     const el = Math.atan2(camera.position.y - r.position.y, Math.hypot(cx - r.position.x, cz - r.position.z));
-    v.ink.flip.rotation.x = -Math.max(0, el - 0.95) * 0.9;
+    v.ink.flip.rotation.x = v.ink.flat ? -1.45 * v.ink.flat : -Math.max(0, el - 0.95) * 0.9;   // flat = lies on the floor (knockPlay.js)
     v.ink.flip.rotation.z = v.ink.lean || 0;
     if (v.ink.setForm) {   // v2.71 berserk look (playRage switches it on itself, after the hat has come off)
       const zu = U(v.id), z = !!(zu && zu.alive && zu.zerk);
@@ -4600,11 +4634,15 @@ ex = initExplore({
     await playPhoneCall({ lines: s.lines, callers: s.callers, sfx, calm: !settings.juice || fx.reduced, onCut: () => { quietNow = true; updateMusic(); } });   // the line goes dead, the music with it
     callNow = quietNow = false;
   },
+  onMissionStills: async (s) => {
+    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
+    stillsTheme = undefined;
+  },
   onMissionDone: (m) => missionDone(m),
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stillsOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
   passiveChip: (box) => passiveUI.chip(box),
   onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
@@ -4621,7 +4659,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  travel, call: callState, passive: passiveUI,
+  travel, stills: stillsState, call: callState, passive: passiveUI,
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
@@ -4695,7 +4733,7 @@ function instantWin() {
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   aim = aimPick = ultMode = pendMove = null; undoStack = []; if (cu) cu.close();
   if (isHold(state)) { busy = true; sel = insp = target = ringId = null; refreshUI(); logLine('DEV: straight to the last blow.', 'p'); hold.last(runToken); return; }   // Level 5 always ends the same way
-  if (isEscape(state)) { busy = true; sel = insp = target = ringId = null; state.winner = 'player'; refreshUI(); logLine('DEV: straight to the way out.', 'p'); escape.play(runToken); return; }
+  if (storyEnding(runToken)) { logLine('DEV: straight to the way out.', 'p'); return; }
   state.winner = 'player'; state.winReason = state.goal ? 'goal' : 'wipeout';
   logLine('DEV: instant win.', 'p');
   finishGame();

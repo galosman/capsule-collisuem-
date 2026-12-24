@@ -11,6 +11,7 @@ import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
 import { nextTell } from './bossTells.js';
+import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
@@ -286,6 +287,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'beat', who: 'keyWarden' }                      that enemy falls = you win (its Symbol still counts too)
 //   { kind: 'hold', ... }                                    holdGoal.js: nobody can win or fall, a scripted blow ends it
 //   { kind: 'escape', turns: 5 }                            escapeGoal.js: nobody can fall, at round 5 the story takes over
+//   { kind: 'dodge', who, swings: 2 }                       dodgeGoal.js: get out of the way, then one ability ends it
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
 // Extras for any goal: `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
@@ -335,12 +337,13 @@ function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
   for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, grow(s, 'enemy', u, t.dmg))); if (s.winner) break; }
+  if (isDodge(s) && !hits.length) s.goal.dodged = (s.goal.dodged || 0) + 1;
   return [{ type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits }];
 }
 // A boss winds up at the start of your turn: s.tell = what lands when you end it.
 function tellTurn(s, rule, teller) {
   if (!teller || s.winner) return [];
-  const t = nextTell(s.board, tilesOf(teller).map((q) => (q.join ? { x: q[0], z: q[1] } : q)), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'), rule, s.turnNumber, (x, z) => !!unitAt(s, x, z));
+  const t = nextTell(s.board, tilesOf(teller).map((q) => (q.join ? { x: q[0], z: q[1] } : q)), livingUnits(s, 'player').filter((u) => !isProp(u)), isDodge(s) ? dodger(s) : symbolOf(s, 'player'), rule, s.turnNumber, (x, z) => !!unitAt(s, x, z));
   if (!t || !t.tiles.length) return [];
   s.tell = { ...t, by: teller.id }; return [{ type: 'tell', kind: t.kind, name: t.name, hint: t.hint, unitId: teller.id, tiles: t.tiles.slice() }];
 }
@@ -351,7 +354,7 @@ function goalTurn(s) {
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
   if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
-  if (g.tell) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
+  if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
   if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); }
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
@@ -503,6 +506,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
+  if (isDodge(st)) tellTurn(st, st.goal.tell, units.find((u) => u.type === st.goal.who));   // he swings from the very first round
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
@@ -1281,6 +1285,7 @@ export function movableTiles(state, unit) {
 // `from` lets the AI ask "what could I hit if I stood over there?"
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
+  if (isDodge(state) && unit.team === 'player') return [];   // she won't hit him
   if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
@@ -1737,6 +1742,7 @@ export function abilityBlocked(state, u) {
   if (stunned(state, u)) return 'stunned';
   if (calmed(state, u)) return 'calm';
   if (jammed(u)) return 'jammed';
+  if (isDodge(state) && u.team === 'player' && !dodgeReady(state)) return 'notyet';
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';

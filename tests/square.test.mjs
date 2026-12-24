@@ -4,13 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ZONES, WALKABLE, buildGrid, cellAt, floodFrom, exitOpen, RANGE } from '../src/hubZones.js';
 import { SQUARE, SQUARE_STORY } from '../src/squareZone.js';
-import { SQUARE_SCENES, SQUARE_SPEAKERS, SQUARE_BATTLE, SQUARE_MISSION } from '../src/squareStory.js';
+import { SERA_HOME } from '../src/homeZone.js';
+import { SQUARE_SCENES, SQUARE_SPEAKERS, SQUARE_BATTLE, SQUARE_MISSION, DAD_BATTLE } from '../src/squareStory.js';
 import { createMission, originOpen, originList } from '../src/campaign.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { createExploreSave } from '../src/exploreSave.js';
-import { CONFIG, createState, endTurn, mulberry32 } from '../src/rules.js';
+import { CONFIG, createState, endTurn, mulberry32, abilityBlocked, attackTargets, performAbility, performMove, unitById } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { runPath, escapeRunners } from '../src/escapeGoal.js';
+import { dodgeReady, stumble } from '../src/dodgeGoal.js';
+import { autoAction, tilesFor } from '../src/autoPlay.js';
 import { applyAction } from './helpers.mjs';
 import { storyBattle, STORY_BATTLES, fixedSquad } from '../src/storyBattles.js';
 
@@ -39,14 +42,25 @@ test('the prologue: arrive, Lucien, the newspaper, the fight, the end', () => {
   const save = createCampaignSave(mem()), m = createMission('seraphina', save), order = [];
   assert.ok(originOpen('seraphina')); assert.equal(originList()[0].id, 'seraphina');
   assert.equal(m.party.length, 0, 'you start alone, the two of them stand at their doors');
-  for (let i = 0; i < 9 && m.step(); i++) {
-    const s = m.step(); order.push(s.k);
-    if (s.k === 'talk') { assert.ok(m.zone().npcs.some((n) => n.id === s.npc), s.npc + ' is there'); assert.equal(m.goal().at.length, 1); assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
-    else if (s.k === 'battle') { assert.ok(m.zone().encounters.some((e) => e.id === s.fight)); assert.equal(m.party.length, 2); m.set('won:' + s.fight); }
+  for (let i = 0; i < 20 && m.step(); i++) {
+    const s = m.step(), z = m.zone(); order.push(s.k); assert.equal(m.save.where, z.id); assert.equal(z.id, i < 5 ? 'square' : 'seraHome', s.k + ' ' + (s.id || ''));
+    if (s.k === 'talk') { assert.ok(z.npcs.some((n) => n.id === s.npc), s.npc + ' is there'); assert.equal(m.goal().at.length, 1); assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+    else if (s.k === 'battle') { assert.ok(z.encounters.some((e) => e.id === s.fight)); assert.equal(m.party.length, z.id === 'square' ? 2 : 0, 'the friends in the Square, nobody at home'); m.set('won:' + s.fight); }
+    else if (s.k === 'search') { assert.equal(m.goal().at.length, 2); for (const [p, q] of Object.entries(s.spots)) { assert.equal(m.use(p).scene, q); m.set('seen:' + q); } }
+    else if (s.k === 'spot') { assert.equal(m.goal().at.length, 1); assert.equal(m.use(s.spot).scene, s.scene); m.set('seen:' + s.scene); }
     else m.set('seen:' + s.id);
+    if (order.length === 4) assert.ok(!m.zone().npcs.some((n) => n.id === 'lucien'), 'they walk with you now');
   }
-  assert.deepEqual(order, ['scene', 'talk', 'talk', 'battle', 'scene']); assert.ok(m.finished);
-  assert.ok(!m.zone().npcs.some((n) => n.id === 'lucien'), 'they walk with you now');
+  assert.deepEqual(order, ['scene', 'talk', 'talk', 'battle', 'scene', 'scene', 'search', 'scene', 'spot', 'stills', 'battle', 'stills']); assert.ok(m.finished);
+});
+test('a save from the version before goes on at home; a place remembers only its own position', () => {
+  const save = createCampaignSave(mem()); for (const f of ['seen:sera-arrive', 'seen:sera-lucien', 'seen:sera-news', 'won:square', 'seen:sera-end']) save.set('seraphina', f);
+  const m = createMission('seraphina', save); assert.equal(m.step().id, 'sera-bye'); m.save.setPos('square', 6, 7); assert.equal(m.save.pos('square').x, 6); assert.equal(m.save.pos('seraHome'), null);
+});
+test('Sera\'s home: everything can be reached, the bathroom can\'t', () => {
+  const g = buildGrid(SERA_HOME), f = floodFrom(g, Math.floor(SERA_HOME.spawn.x), Math.floor(SERA_HOME.spawn.z)), on = (x, z) => (f.has ? f.has(x + ',' + z) : f[z][x]);
+  for (const s of [...SERA_HOME.spots, ...SERA_HOME.encounters]) assert.ok(on(Math.floor(s.x), Math.floor(s.z)), s.id);
+  assert.ok(!WALKABLE.has(cellAt(g, 8, 4))); assert.equal(SERA_HOME.walker, 'seraphinaYoung');
 });
 test('Lucien says her line, and every speaker has a name and a picture', () => {
   const all = Object.values(SQUARE_SCENES).flat();
@@ -92,4 +106,25 @@ test('Justin\'s lines end the fight', () => {
   const T = SQUARE_BATTLE.last;
   assert.deepEqual([...T.talk, T.run], [['Seraphina', 'Lucy babes, I think we\'re out of our tax bracket here.'], ['Lucien', 'Yeaaa.'], ['Seraphina', 'Lucy, RUNN!']]);
   const [x, z] = T.at; assert.ok(WALKABLE.has(cellAt(buildGrid(SQUARE_STORY), Math.floor(x), Math.floor(z))), 'they stop on free ground');
+});
+
+// v2.139 the bathroom
+const dadFight = () => createState({ seed: 3, ...storyBattle('dad', [], () => false) });
+const herTurn = (s) => { const a = stumble(s, tilesFor(s, s.units.find((u) => u.team === 'enemy'))); if (a) performMove(s, unitById(s, a.unitId), a.x, a.z); endTurn(s); };
+test('the fight with Dad: dodge twice, then her ability opens and he stops swinging', () => {
+  const s = dadFight(), her = s.units.find((u) => u.team === 'player'), him = s.units.find((u) => u.team === 'enemy');
+  assert.equal(s.units.length, 2); assert.ok(s.tell && s.tell.tiles.some((t) => t.x === her.x && t.z === her.z), 'his first swing shows in round 1');
+  assert.equal(abilityBlocked(s, her), 'notyet'); assert.deepEqual(attackTargets(s, her), [], 'she never hits him');
+  for (let i = 0; i < 9 && !dodgeReady(s); i++) { const a = autoAction(s); if (a.type === 'move') performMove(s, her, a.x, a.z); else { endTurn(s); herTurn(s); } }
+  assert.equal(s.turnNumber, 3); assert.equal(her.hp, her.maxHp); assert.ok(!s.tell); assert.equal(abilityBlocked(s, her), null);
+  const a = autoAction(s); assert.equal(a.type, 'ability'); assert.ok(performAbility(s, her, a.x, a.z)); assert.ok(him.alive, 'knocked out, not dead');
+});
+test('standing still never loses that fight, it only takes until round 5', () => {
+  const s = dadFight(), her = s.units[0]; while (!dodgeReady(s)) { endTurn(s); assert.ok(!s.winner); herTurn(s); } assert.equal(s.turnNumber, DAD_BATTLE.goal.cap); assert.ok(her.alive && her.hp > 0 && her.hp < her.maxHp);
+});
+test('Justin\'s lines at home and under the tree; nobody says that Dad is dead or names the curse', () => {
+  const pics = SQUARE_MISSION.steps.filter((s) => s.k === 'stills').flatMap((s) => s.shots), said = [...Object.values(SQUARE_SCENES).flat().map((l) => l.text), ...pics.flatMap((p) => p.lines.map((l) => l[1])), ...DAD_BATTLE.last.after.map((l) => l[1]), DAD_BATTLE.last.log, SQUARE_MISSION.coda];
+  for (const t of ['Dad! Dad, you here?', 'Dad….', 'Ahhh, leave me alone!', 'I\'m sorry, Dad.', 'Sera, come on, north east isn\'t gonna wait.', 'Right.']) assert.ok(said.includes(t), t);
+  assert.ok(!said.some((t) => /\b(dead|died|dies|killed|curse)/i.test(t)));
+  assert.deepEqual(SQUARE_MISSION.steps.at(-1).shots.map((p) => p.src.replace(/.*sera_|\..*/g, '')), ['floor', 'tree'], 'one step, so it cuts straight from one to the other');
 });

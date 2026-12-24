@@ -6,7 +6,7 @@ import { MISSIONS, createMission, originList, originOpen } from '../src/campaign
 import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
 import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
 import { createCampaignSave } from '../src/campaignSave.js';
-import { CAMPAIGN_SCENES } from '../src/campaignScenes.js';
+import { CAMPAIGN_SCENES, CAMPAIGN_SPEAKERS } from '../src/campaignScenes.js';
 import { STORY_BATTLES, storyBattle, squadPool, fixSquad, freeSlots, fixedSquad } from '../src/storyBattles.js';
 import { createState, endTurn, performAttack, squadCost, CONFIG, ROSTER, randomTeam, mulberry32 } from '../src/rules.js';
 import { createCoach } from '../src/coach.js';
@@ -24,11 +24,14 @@ test('six origins, three of them playable', () => {
 
 test('every mission step points at something that exists', () => {
   for (const m of Object.values(MISSIONS)) {
-    const mission = createMission(m.id, createCampaignSave(store())), z = mission.zone();
+    let z = CAMPAIGN_ZONES[m.zone];
     for (const s of m.steps) {
+      if (s.zone) z = CAMPAIGN_ZONES[s.zone];
+      if (s.k === 'stills') for (const q of s.shots) { assert.ok(fs.existsSync(new URL('../' + q.src, import.meta.url)), q.src); for (const [who] of q.lines) assert.ok(CAMPAIGN_SPEAKERS[who], who); }
+      if (s.spot) assert.ok(z.spots.some((q) => q.id === s.spot), s.spot);
       for (const id of s.k === 'scene' ? [s.id] : s.scene ? [s.scene] : s.npcs ? Object.values(s.npcs) : []) assert.ok(CAMPAIGN_SCENES[id], id);
       for (const n of s.npc ? [s.npc] : s.npcs ? Object.keys(s.npcs) : []) assert.ok(z.npcs.some((q) => q.id === n), n);
-      if (s.fight) assert.ok(STORY_BATTLES[s.fight] && CAMPAIGN_ZONES[m.zone].encounters.some((e) => e.id === s.fight), s.fight);
+      if (s.fight) assert.ok(STORY_BATTLES[s.fight] && z.encounters.some((e) => e.id === s.fight), s.fight);
       if (s.k === 'video') for (const f of [s.src, s.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
     }
   }
@@ -47,7 +50,7 @@ test('a mission walks from the first step to finished, and survives a reload', (
     const st = store(); let save = createCampaignSave(st), m = createMission(id, save), n = 0;
     while (!m.finished && n++ < 30) {
       const s = m.step();
-      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'stills') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
       else if (s.k === 'search') Object.entries(s.spots).forEach(([p, q]) => { assert.equal(m.use(p).scene, q); m.set('seen:' + q); assert.equal(m.use(p), null, 'searched once'); })
       else if (s.k === 'gather') Object.values(s.npcs).forEach((q) => m.set('seen:' + q)); else if (s.k === 'code') m.solve(s.spot); else if (s.k === 'spot') m.set('seen:' + s.scene); else m.set('won:' + s.fight);
       save = createCampaignSave(st); m = createMission(id, save);

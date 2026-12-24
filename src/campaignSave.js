@@ -54,13 +54,13 @@ export function createCampaignSave(storage) {
     finish(id) { const p = pro(id), first = !p.done; p.done = true; if (!data.originId && ORIGIN_IDS.includes(id)) data.originId = id; write(); return first; },
     replay(id) { const d = pro(id).done; data.prologues[id] = { flags: [], done: d, pos: null }; write(); },
     // What explore.js needs from a save while a mission runs (same calls as exploreSave.js; no gold, caches or trader here).
-    adapter(id, zoneId) {
+    adapter(id, zoneNow) {
       const p = () => pro(id);
       return {
         gold: 0, addGold: () => 0, spend: () => false, cache: () => false, openCache: () => false,
         cleared: (e) => p().flags.includes('won:' + e), clear(e) { return api.set(id, 'won:' + e); },
         seen: (s) => p().flags.includes('seen:' + s), see(s) { return api.set(id, 'seen:' + s); },
-        get where() { return zoneId; }, setWhere() {}, pos: () => p().pos, setPos(_, x, z, face = 0) { p().pos = { x, z, face }; },
+        get where() { return zoneNow(); }, setWhere() {}, pos: (zone) => { const q = p().pos; return q && (!q.zone || q.zone === zone) ? q : null; }, setPos(zone, x, z, face = 0) { p().pos = { zone, x, z, face }; },
         offers: () => [], buy: () => null, reset() {}
       };
     },

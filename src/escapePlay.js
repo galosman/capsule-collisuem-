@@ -6,8 +6,9 @@ import { escapeRunners, escapeFoes, runPath } from './escapeGoal.js';
 import { stageEl } from './holdPlay.js';
 
 const PAINT = [0x2fb8c6, 0xffc93a, 0xf0568c], COL = { Seraphina: '#ffb0a0', Lucien: '#cfe0ff' };
+export const NAME_COL = COL;
 let splat = null;
-function splatTexture() {
+export function splatTexture() {
   if (splat) return splat;
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128; g.fillStyle = '#fff';
   const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };

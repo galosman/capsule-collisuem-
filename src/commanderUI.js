@@ -212,10 +212,10 @@ export function initCommanderUI(ctx) {
   // Meter / visibility, called from refreshUI.
   function sync() {
     const s = ctx.status();
-    if (!s) { btn.classList.add('hidden'); if (open) close(); return; }
     const dock = $('dock'), card = $('card');
     const b = (dock ? dock.offsetHeight : 70) + 14 + (card && !card.classList.contains('hidden') ? card.offsetHeight + 8 : 0);
     document.documentElement.style.setProperty('--ultB', 'calc(' + b + 'px + env(safe-area-inset-bottom, 0px))');
+    if (!s) { btn.classList.add('hidden'); if (open) close(); return; }
     btn.classList.remove('hidden');
     btn.style.setProperty('--m', s.left ? s.pct : 0);
     btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', !s.left);

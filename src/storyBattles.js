@@ -8,7 +8,7 @@
 import { CONFIG, squadCost } from './rules.js';
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_BATTLE } from './levelFive.js';
-import { SQUARE_BATTLE } from './squareStory.js';
+import { SQUARE_BATTLE, DAD_BATTLE } from './squareStory.js';
 import { SERPENT } from './serpentTuning.js';
 
 export const STORY_BATTLES = {
@@ -106,6 +106,7 @@ export const STORY_BATTLES = {
     ],
     places: { player: [[4, 9], [4, 6], [3, 7], [6, 7], [5, 8], [2, 7]], enemy: [[4, 0]] }
   },
+  dad: DAD_BATTLE,   // v2.139 the bathroom, end of the same prologue
   square: SQUARE_BATTLE,   // v2.136 the first fight of a new game (squareStory.js)
   level5: LEVEL5_BATTLE   // v2.88 Kael and Orphan Man (levelFive.js, holdGoal.js)
 };
@@ -129,7 +130,7 @@ const HEALTH = 180 / CONFIG.monsters.symbol.hp;
 export function storyBattle(id, picks, owns) {
   const b = STORY_BATTLES[id]; if (!b) return null;
   return {
-    mapRows: b.rows, apBy: { ...b.ap }, commanders: { player: b.cmd }, field: b.field ? { player: { advisor: 'hero' } } : null,
+    mapRows: b.rows, apBy: { ...b.ap }, commanders: b.cmd ? { player: b.cmd } : null, field: b.field ? { player: { advisor: 'hero' } } : null,
     symbolHpMult: { player: HEALTH, enemy: (b.symbolHp || 1) * HEALTH },
     story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, noSymbol: b.noSymbol, goal: b.goal || null }
   };

@@ -10,6 +10,7 @@
 import { sunkCells } from './collapse.js';
 import { LEVEL5_ZONE } from './levelFive.js';
 import { SQUARE_STORY } from './squareZone.js';
+import { SERA_HOME } from './homeZone.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
 export const AETHEL_RUN = {
@@ -22,6 +23,7 @@ export const AETHEL_RUN = {
   ]
 };
 export const CAMPAIGN_ZONES = {
+  seraHome: SERA_HOME,   // v2.139 the end of Seraphina's prologue
   aethel: {
     id: 'aethel', name: 'Aethel Harbor', short: 'AETHEL', theme: 'aethel', w: 34, h: 26, spawn: { x: 7.5, z: 22.6, face: Math.PI },
     rects: [

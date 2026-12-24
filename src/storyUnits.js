@@ -128,6 +128,12 @@ export const STORY_UNITS = {
     name: 'Toll Runner', element: 'Neutral', human: true, hp: 96, atk: 19, def: 11, move: 3, range: 2, crit: 0.05, model: 'tollThief', coat: 0x4a3040, hat: 0x201820, unitClass: 'melee',
     role: 'Bully', trait: 'Human (Neutral). Throws stones from 2 tiles away and runs first when it goes wrong.'
   },
+  // v2.139 Sera's father, drunk, one arm dark red. Only in the bathroom (squareStory.js DAD_BATTLE); why his arm looks like
+  // that is never said here.
+  seraDad: {
+    name: 'Dad', element: 'Neutral', human: true, hp: 150, atk: 16, def: 10, move: 2, range: 1, crit: 0, model: 'seraDad', coat: 0x6a706c, hat: 0x3a3a3a, unitClass: 'melee',
+    role: 'Father', trait: 'Human (Neutral). He has been drinking. He doesn\'t see who is standing in front of him.'
+  },
   // What a missed Quota sends: red shadows of the people it took.
   crimsonShade: {
     name: 'Crimson Shade', element: 'Neutral', hp: 58, atk: 21, def: 9, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'shadowFiend', modelAs: 'shadowFiend', skin: 'crimsonShade', unitClass: 'melee',

@@ -1,7 +1,7 @@
 // THE SQUARE: every word people say there. PLACEHOLDER WRITING, made to be replaced (Justin writes the story beats).
 //
 // How to edit: change only the text between the quote marks. An apostrophe inside a text is written \' .
-//   who    who speaks: hero (the player), seraphina, lucien, news, toll, narrator (no picture)
+//   who    who speaks: hero (the player), seraphina, lucien, dad, news, toll, narrator (no picture)
 //   focus  where the camera looks: a cell of the map, or null = the player
 //   {name} the player's own name
 // More lines = more rows. The order the scenes play in: SQUARE_MISSION at the bottom.
@@ -12,7 +12,9 @@ export const SQUARE_SPEAKERS = {
   seraphina: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/portraits/seraphinaYoung.jpg' },
   lucien: { name: 'Lucien', color: '#cfe0ff', img: 'assets/portraits/lucien.jpg' },
   news: { name: 'Newspaper Man', color: '#d8c8a0', img: 'assets/sprites/clerk.png' },
-  toll: { name: 'Toll Boss', color: '#ff9a8a', img: 'assets/sprites/ldnBoss.png' }
+  toll: { name: 'Toll Boss', color: '#ff9a8a', img: 'assets/sprites/ldnBoss.png' },
+  dad: { name: 'Dad', color: '#e8a08a', img: 'assets/portraits/seraDad.jpg' },
+  seraGrown: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' }
 };
 
 const HOMES = { x: 7, z: 6 }, MARKET = { x: 27, z: 8.5 }, NEWS = { x: 14.5, z: 10.5 }, FIGHT = { x: 20.5, z: 16 }, ARCH = { x: 3, z: 21 };
@@ -40,12 +42,31 @@ export const SQUARE_SCENES = {
     { who: 'seraphina', text: 'Not in my Square.', focus: FIGHT },
     { who: 'lucien', text: 'My hands are shaking. That\'s okay. I can still help. Tell us what to do, {name}.', focus: FIGHT }
   ],
-  // 4. They ran from the fight and stop at the archway. (What they say IN the fight: `last` in SQUARE_BATTLE below.)
-  'sera-end': [
-    { who: 'seraphina', text: 'Did you see their faces? They\'ll be scrubbing that off for a week.', focus: ARCH },
-    { who: 'lucien', text: 'I was scared the whole time. I stayed, though. Right until you said run.', focus: ARCH },
-    { who: 'seraphina', text: 'Best running I\'ve ever seen. They\'ll be looking for all three of us up here. {name}, take the arch, down to Slum Sector 3.', focus: ARCH },
-    { who: 'lucien', text: 'The smoke is coming up from there again. Be careful, {name}. And come back. Please.', focus: ARCH }
+  // 4. They ran all the way home. It is getting dark. (What they say IN the fight: `last` in SQUARE_BATTLE below.)
+  'sera-bye': [
+    { who: 'lucien', text: 'Are they behind us? Tell me they\'re not behind us.', focus: HOMES },
+    { who: 'seraphina', text: 'They\'re still scrubbing. Breathe, Lucy.', focus: HOMES },
+    { who: 'lucien', text: 'That was crazy. That was actually crazy.', focus: HOMES },
+    { who: 'seraphina', text: 'That was crazy. Okay, go. See you tomorrow.', focus: HOMES },
+    { who: 'lucien', text: 'See you tomorrow. Knock on the wall if you need me? Night, {name}.', focus: HOMES }
+  ],
+  // 5. Her own front door. From here on you walk as Sera.
+  'home-enter': [
+    { who: 'narrator', text: 'Seraphina\'s home. The lamp is on. Nobody answers the door.', focus: { x: 5, z: 4 } },
+    { who: 'seraphina', text: 'Dad! Dad, you here?', focus: null }   // Justin's line
+  ],
+  'home-bottles': [
+    { who: 'seraphina', text: 'He said he was done with these.', focus: { x: 4, z: 4.5 } },
+    { who: 'seraphina', text: 'Dinner\'s still on the plate. Cold.', focus: { x: 4, z: 4.5 } }
+  ],
+  'home-easel': [
+    { who: 'seraphina', text: 'I left this one drying for him. He hasn\'t looked at it.', focus: { x: 1.8, z: 6.2 } }
+  ],
+  'home-noise': [
+    { who: 'narrator', text: 'Something falls over in the bathroom. The door is open a crack.', focus: { x: 8.5, z: 5 } }
+  ],
+  'home-door': [
+    { who: 'seraphina', text: 'Dad….', focus: { x: 8.5, z: 4.8 } }   // Justin's line
   ]
 };
 
@@ -73,7 +94,7 @@ export const SQUARE_BATTLE = {
   goalText: 'Stand up to the toll men.', chip: 'STAND YOUR GROUND',
   goal: { kind: 'escape', turns: 5, noKo: true },
   last: {
-    thrower: 'seraphinaYoung', friend: 'lucien', at: [5.8, 21.4, -Math.PI / 2],
+    thrower: 'seraphinaYoung', friend: 'lucien', at: [7, 7.6, Math.PI],
     talk: [['Seraphina', 'Lucy babes, I think we\'re out of our tax bracket here.'], ['Lucien', 'Yeaaa.']],   // Justin's lines
     run: ['Seraphina', 'Lucy, RUNN!'],
     blind: '<b>Seraphina</b> throws paint right in their eyes.', log: 'Everybody runs for it.'
@@ -92,16 +113,68 @@ export const SQUARE_BATTLE = {
   places: { player: [[0, 8], [2, 7], [1, 7], [1, 6]], enemy: [[8, 0], [6, 1], [7, 1], [7, 2]] }
 };
 
+// The bathroom (Justin 2026-12-24): she can't fight him, she only gets out of the way. After `swings` dodges the game tells
+// you to use her ability, and that knocks him out cold. The rules are dodgeGoal.js, the ending on screen knockPlay.js.
+// Nothing in here says what is wrong with his arm, and he is knocked out, not dead.
+export const DAD_BATTLE = {
+  id: 'dad', name: 'Dad', theme: 'bathroom', arenaName: 'The Bathroom', music: 'exploreCrimson', cmd: null, slots: 1, ap: { player: 6, enemy: 2 }, lead: 'seraphinaYoung', quiet: true, fixed: true,
+  lend: [], fit: [], pick: [], enemy: ['seraDad'], noSymbol: ['player', 'enemy'],
+  goalText: 'Don\'t fight him. Get out of the way.', chip: 'DODGE HIM',
+  goal: {
+    kind: 'dodge', who: 'seraDad', swings: 2, cap: 5, noKo: true,
+    tell: { first: 1, every: 1, attacks: [
+      { kind: 'marks', n: 1, name: 'Wild Swing', dmg: 16, hint: 'Get off the purple tiles', chip: 'HE SWINGS · GET OFF THE PURPLE' },
+      { kind: 'ring', reach: 2, name: 'Lashing Out', dmg: 16, hint: 'Step back, out of the purple', chip: 'HE LASHES OUT · STEP BACK' }
+    ] }
+  },
+  // The tips of this fight. `ready` comes up once she has dodged enough.
+  tips: {
+    pick: 'He doesn\'t see it\'s you. Tap <b>Seraphina</b>.', dodge: 'He hits the <b>purple</b> tiles when your turn ends. Walk off them.', safe: 'Good, he\'ll miss. Press <b>END TURN</b>.',
+    ready: 'Now! Use <b>{ability}</b> on him.', aim: 'Tap <b>Dad</b>, then tap again to throw.'
+  },
+  readyChip: 'USE {ability}',
+  last: { after: [['Seraphina', '…Dad?']], log: '<b>Seraphina</b> throws the whole pot. He goes down and stays down.' },
+  rows: [
+    'C...C.',
+    'C.....',
+    '......',
+    '.....C',
+    '......',
+    'C.....'
+  ],
+  places: { player: [[2, 4]], enemy: [[3, 1]] }
+};
+
+// Full-screen pictures (storyStills.js). PLACEHOLDERS until Justin's own are here: save the new one (16:9, the people in the
+// middle half) under a NEW file name in assets/cutscenes and change the path.
+//   hold   how long a picture stands before the first line, in milliseconds     after   how long after the last line
+const DOORWAY = [
+  { src: 'assets/cutscenes/sera_dad.jpg', hold: 1300, lines: [['seraphina', 'Dad, your arm…'], ['dad', 'Ahhh, leave me alone!']] }   // Dad's line is Justin's
+];
+// Straight from the one to the other, no fade: same position, years apart.
+const LYING_DOWN = [
+  { src: 'assets/cutscenes/sera_floor.jpg', hold: 2200, after: 1900, music: null, lines: [['seraphina', '*sigh*'], ['seraphina', 'I\'m sorry, Dad.']] },
+  { src: 'assets/cutscenes/sera_tree.jpg', hold: 2600, after: 900, music: 'exploreSquare', lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
+];
+
+// `zone` on a step = where the story goes on from there, until another step says otherwise.
 export const SQUARE_MISSION = {
   id: 'seraphina', zone: 'square', name: 'The Square', base: 'seraphina', then: 'square',   // `then` = the city you walk on in afterwards
   party: ['seraphinaYoung', 'lucien'], partyFrom: 'seen:sera-lucien',
-  art: ['seraphinaYoung', 'lucien', 'dockworker', 'clerk', 'errandBoy', 'fishSeller', 'watchman', 'ldnWasher', 'ldnDocker', 'ldnThief', 'ldnBoss', 'hero'],   // the only drawings this one needs
-  coda: 'The lamps come on early in the Square tonight.',
+  art: ['seraphinaYoung', 'lucien', 'dockworker', 'clerk', 'errandBoy', 'fishSeller', 'watchman', 'ldnWasher', 'ldnDocker', 'ldnThief', 'ldnBoss', 'seraDad', 'hero'],   // the only drawings this one needs
+  coda: 'Years later. Two friends, one long road, and a sky worth one more minute.',
   steps: [
     { k: 'scene', id: 'sera-arrive' },
     { k: 'talk', npc: 'lucien', scene: 'sera-lucien', goal: 'Talk to Lucien at her door' },
     { k: 'talk', npc: 'sqNews', scene: 'sera-news', goal: 'See what the newspaper man by the fountain is shouting about' },
     { k: 'battle', fight: 'square', goal: 'Stand up to the toll men on the plaza' },
-    { k: 'scene', id: 'sera-end' }
+    { k: 'scene', id: 'sera-bye' },
+    { k: 'scene', id: 'home-enter', zone: 'seraHome' },
+    { k: 'search', spots: { bottles: 'home-bottles', easel: 'home-easel' }, goal: 'Look for Dad' },
+    { k: 'scene', id: 'home-noise' },
+    { k: 'spot', spot: 'bathDoor', scene: 'home-door', goal: 'The bathroom door is open a crack' },
+    { k: 'stills', id: 'sera-dad', shots: DOORWAY },
+    { k: 'battle', fight: 'dad', auto: true, goal: 'Dad' },
+    { k: 'stills', id: 'sera-lying', shots: LYING_DOWN }
   ]
 };

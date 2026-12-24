@@ -7,7 +7,9 @@
 //             code { spot, code, hint }         number lock puzzle       battle { fight }           a fight from storyBattles.js
 //             steps { id, src, poster }         Kael's boots walk up: the video once it exists, else footsteps.js
 //             call { id, lines, callers }       a phone call on its own screen (phoneCall.js)
+//             stills { id, shots }              full-screen pictures with a few words (storyStills.js)
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
+// `zone` on a step = the story moves to that place from there on (campaignZones.js).
 // `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
@@ -96,16 +98,18 @@ export const MISSIONS = {
   level5: LEVEL5_MISSION
 };
 
-const stepDone = (s, has) => (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.
 export function createMission(id, save) {
   const def = MISSIONS[id]; if (!def) return null;
-  const base = CAMPAIGN_ZONES[def.zone], has = (f) => save.has(id, f), steps = def.steps.filter((s) => !s.off);
+  const has = (f) => save.has(id, f), steps = def.steps.filter((s) => !s.off);
+  // Where the story stands: the last place a step up to the current one has moved it to.
+  const place = () => { let z = def.zone; for (const s of steps) { if (s.zone) z = s.zone; if (!stepDone(s, has)) break; } return CAMPAIGN_ZONES[z]; };
   const m = {
-    id, def, name: def.name, base: def.base, get party() { return !def.partyFrom || has(def.partyFrom) ? def.party : []; }, save: save.adapter(id, base.id), has,
-    zone: () => zoneView(base, has),
+    id, def, name: def.name, base: def.base, get party() { return place().alone ? [] : !def.partyFrom || has(def.partyFrom) ? def.party : []; }, save: save.adapter(id, () => place().id), has,
+    zone: () => zoneView(place(), has),
     sig: () => id + ':' + ((save.data.prologues[id] || { flags: [] }).flags.length),
     step: () => steps.find((s) => !stepDone(s, has)) || null,
     get finished() { return !m.step(); },
@@ -113,7 +117,7 @@ export function createMission(id, save) {
     // Objective line + where it points (cell centre), or null while a scene is about to play.
     goal() {
       const s = m.step(); if (!s || !s.goal) return null;
-      const z = m.zone(), at = (e, half) => (e ? { x: e.x + (half ? 0.5 : 0), z: e.z + (half ? 0.5 : 0) } : null);
+      const z = m.zone(), base = place(), at = (e, half) => (e ? { x: e.x + (half ? 0.5 : 0), z: e.z + (half ? 0.5 : 0) } : null);
       let where = null, text = s.goal;
       if (s.k === 'talk') where = [at(z.npcs.find((n) => n.id === s.npc), true)];
       if (s.k === 'gather') { const left = Object.keys(s.npcs).filter((n) => !has('seen:' + s.npcs[n])), all = Object.keys(s.npcs).length; where = left.map((n) => at(z.npcs.find((q) => q.id === n), true)); text += ' ' + (all - left.length) + '/' + all; }
