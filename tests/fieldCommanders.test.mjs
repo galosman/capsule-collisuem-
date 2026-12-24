@@ -12,7 +12,7 @@ test('field team: advisor in the Symbol spot, Orphan Man + 3 monsters, 5 slots',
   const s = mk('bram');
   const sym = mine(s).find((u) => cfgOf(u).isSymbol);
   assert.equal(sym.adv, 'bram'); assert.equal(cfgOf(sym).name, 'Bram'); assert.equal(sym.cmd, undefined);
-  assert.equal(sym.maxHp, Math.round(180 * ADVISORS.bram.hpMult));
+  assert.equal(sym.maxHp, Math.round(125 * ADVISORS.bram.hpMult));
   const o = orphan(s);
   assert.equal(o.cmd, 'orphan'); assert.equal(cfgOf(o).commander, 'orphan');
   assert.equal(mine(s).length, 5);

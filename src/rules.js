@@ -57,7 +57,7 @@ export const CONFIG = {
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
     forestGolem: { movement: 'hop', name: 'Forest Golem', element: 'Wood', hp: 125, atk: 19, def: 24, move: 2, range: 1, crit: 0.03, model: 'golem', forestHeal: 10, role: 'Healer Tank', trait: '+20% DEF in forest and heals 10 HP when entering one. Root Breaker: ignores half the DEF of Water monsters.', ability: { id: 'regrowth', name: 'Regrowth', kind: 'self', cost: 2, heal: 15, desc: 'Heals every adjacent ally (Symbol too) for 15 HP.' } },
-    symbol: { name: 'Symbol', element: 'Light', hp: 180, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
+    symbol: { name: 'Symbol', element: 'Light', hp: 125, atk: 0, def: 20, move: 1, range: 0, crit: 0, model: 'symbol', isSymbol: true, role: 'King piece', trait: 'Destroy the enemy Symbol, or all of their monsters, to win. It cannot attack.' }
   }
 };
 

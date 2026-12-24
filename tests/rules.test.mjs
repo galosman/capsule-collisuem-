@@ -18,7 +18,7 @@ test('original unit stats (v2.6: stat-only monsters got a boost)', () => {
   assert.deepEqual([m.seaSerpent.hp, m.seaSerpent.atk, m.seaSerpent.def, m.seaSerpent.move], [102, 24, 19, 3]);
   assert.deepEqual([m.shadowFiend.hp, m.shadowFiend.atk, m.shadowFiend.def, m.shadowFiend.move, m.shadowFiend.crit], [70, 26, 9, 4, 0.28]);
   assert.deepEqual([m.forestGolem.hp, m.forestGolem.atk, m.forestGolem.def, m.forestGolem.forestHeal], [125, 19, 24, 10]);
-  assert.deepEqual([m.symbol.hp, m.symbol.def, m.symbol.atk], [180, 20, 0]);
+  assert.deepEqual([m.symbol.hp, m.symbol.def, m.symbol.atk], [125, 20, 0]);
   assert.equal(CONFIG.startingAP, 6);
   assert.equal(CONFIG.attackCost, 2);
   assert.equal(CONFIG.lavaDamage, 5);

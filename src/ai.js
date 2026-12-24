@@ -47,7 +47,7 @@ function hopField(state, type, target, tiles = null) {
 }
 
 // Cost for a unit type to walk from every tile to `target`, ignoring other units.
-function distanceField(state, type, target, tiles = null) {
+export function distanceField(state, type, target, tiles = null) {
   if (CONFIG.monsters[type].movement === 'hop') return hopField(state, type, target, tiles);
   const from = tiles || [target];
   const dist = new Map(from.map((t) => [key(t.x, t.z), 0]));

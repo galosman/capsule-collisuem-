@@ -122,11 +122,13 @@ export function fixSquad(b, picks, owns) {
   for (const t of [...(picks || []), ...b.pick, ...pool]) if (pool.includes(t) && !out.includes(t) && used() + squadCost(t) <= room) out.push(t);
   return out;
 }
+// Prologues and chapters were tuned with 180 for a commander and keep it, whatever duels, ladder and cities use (v2.131: 125).
+const HEALTH = 180 / CONFIG.monsters.symbol.hp;
 export function storyBattle(id, picks, owns) {
   const b = STORY_BATTLES[id]; if (!b) return null;
   return {
     mapRows: b.rows, apBy: { ...b.ap }, commanders: { player: b.cmd }, field: b.field ? { player: { advisor: 'hero' } } : null,
-    symbolHpMult: { enemy: b.symbolHp || 1 },
+    symbolHpMult: { player: HEALTH, enemy: (b.symbolHp || 1) * HEALTH },
     story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, noSymbol: b.noSymbol, goal: b.goal || null }
   };
 }

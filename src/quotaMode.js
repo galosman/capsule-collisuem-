@@ -12,8 +12,8 @@ export const QUOTA = {
   fill: [0, 7, 12, 17, 18, 19],    // % by people in the circle; everyone past the last entry adds 1 more
   quotas: 2,                       // how many Quotas win the fight: 2 = 50% each
   radius: 2.95,                    // of the circle, in tiles (6 across, 32 tiles)
-  base: 0.8,                       // commander health compared with a normal fight, so a team that runs at the base has a real chance
-  bigBase: 1.1,                    // the same with big turns (double AP): a rush gets there a round earlier and hits harder
+  base: 1.15,                      // commander health compared with a duel (125): 144, so a team that runs at the base has a real chance
+  bigBase: 1.58,                   // 198, the same with big turns (double AP): a rush gets there a round earlier and hits harder
   side: 4,                         // how far from the middle the circle moves, in tiles each way along the fair line
   warn: 20,                        // the next spot shows once somebody needs this many % or less for a Quota
   // Overtime (Justin 2026-12-23: "heavy hit should start around round 7 kinda like a OT thing", "at round 7 the timer starts"),

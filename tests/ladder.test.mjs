@@ -37,11 +37,11 @@ test('stage themes show up in the terrain', () => {
 
 test('no-cards tuning (v2.60): 6 AP for everyone but Ironwood, softer first two Symbols', () => {
   assert.equal(CARDS_ON, false, 'retune the ladder and hub fights when cards come back');
-  const hp = [153, 153, 180, 158, 216], ap = [6, 6, 6, 7, 6];
+  const hp = [106, 106, 125, 110, 175], ap = [6, 6, 6, 7, 6];
   STAGES.forEach((st, i) => {
     const s = createState({ mapRows: st.map, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
     assert.equal(apMaxOf(s, 'player'), 6); assert.equal(apMaxOf(s, 'enemy'), ap[i]);
-    assert.equal(symbolOf(s, 'enemy').maxHp, hp[i]); assert.equal(symbolOf(s, 'player').maxHp, 180);
+    assert.equal(symbolOf(s, 'enemy').maxHp, hp[i]); assert.equal(symbolOf(s, 'player').maxHp, 125);
   });
   assert.equal(createState().apBy.enemy, 6, 'skirmish unchanged');
 });
@@ -56,7 +56,7 @@ test('per-team AP: a 7 AP enemy gets it every turn, the player keeps 6', () => {
 
 test('Symbol HP bonus survives cards and cloning', () => {
   const s = createState({ apBy: { player: 6, enemy: 7 }, symbolHpMult: { enemy: 2 }, cards: { enemy: [{ id: 'vitality', level: 2 }] } });
-  assert.equal(symbolOf(s, 'enemy').maxHp, Math.round(Math.round(180 * 1.12) * 2));
+  assert.equal(symbolOf(s, 'enemy').maxHp, Math.round(Math.round(125 * 1.12) * 2));
   assert.equal(apMaxOf(JSON.parse(JSON.stringify(s)), 'enemy'), 7);
 });
 

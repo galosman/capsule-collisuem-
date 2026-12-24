@@ -47,7 +47,7 @@ const ASHFORD = {
   // symbolHp values are tuned for cards OFF (v2.60); with cards on: ash-ember 1, khe-boss 1.25.
   encounters: [
     { id: 'ash-ember', type: 'flameDragon', x: 25.5, z: 4.5, name: 'Ember Pack', gold: 60,
-      team: ['flameDragon', 'pyroclast', 'shadowFiend', 'forestGolem', 'seaSerpent'], symbolHp: 0.75, blurb: 'A wild Flame Dragon and its pack.' },
+      team: ['flameDragon', 'pyroclast', 'shadowFiend', 'forestGolem', 'seaSerpent'], symbolHp: 0.85, blurb: 'A wild Flame Dragon and its pack.' },
     { id: 'ash-tide', type: 'seaSerpent', x: 30.5, z: 4.5, name: 'Canal Brood', gold: 80,
       team: ['seaSerpent', 'tidewarden', 'briarbow', 'ironKnight', 'wraith'], cards: [], blurb: 'A Sea Serpent that crawled out of the canal.' },
     { id: 'ash-enforcer', type: 'enforcer', x: 28.5, z: 7.5, name: 'Rogue Enforcer', gold: 120,
@@ -56,7 +56,7 @@ const ASHFORD = {
     { id: 'ash-scrappers', type: 'scrapper', x: 5.5, z: 21.5, name: 'Scrapper Gang', gold: 50, recruit: 'scrapper', human: true,
       team: ['scrapper', 'enforcerRecruit', 'seaSerpent', 'shadowFiend', 'briarbow'], cards: [], blurb: 'Slum scrappers guarding their turf. Win and one joins you.' },
     { id: 'ash-blackmarket', type: 'thug', x: 21.5, z: 13.5, name: 'Black Market Crew', gold: 90, recruit: 'thug', human: true,
-      team: ['thug', 'bountyHunter', 'wraith', 'pyroclast', 'tidewarden'], cards: [{ id: 'sharpened', level: 1 }], blurb: 'A Thug and his hired gun. Win and the Thug works for you.' }
+      team: ['thug', 'bountyHunter', 'wraith', 'pyroclast', 'tidewarden'], symbolHp: 1.2, cards: [{ id: 'sharpened', level: 1 }], blurb: 'A Thug and his hired gun. Win and the Thug works for you.' }
   ],
   caches: [
     { id: 'ash-c1', x: 2, z: 2, reward: { gold: 50 } },
@@ -107,9 +107,9 @@ const KHEMET = {
   ],
   encounters: [
     { id: 'khe-dune', type: 'shadowFiend', x: 5.5, z: 6.5, name: 'Dune Stalkers', gold: 100, recruit: 'compassScout',
-      team: ['shadowFiend', 'wraith', 'pyroclast', 'briarbow', 'valkyrie'], cards: [{ id: 'sharpened', level: 1 }], blurb: 'Shadows that move under the sand.' },
+      team: ['shadowFiend', 'wraith', 'pyroclast', 'briarbow', 'valkyrie'], symbolHp: 1.12, cards: [{ id: 'sharpened', level: 1 }], blurb: 'Shadows that move under the sand.' },
     { id: 'khe-pyre', type: 'pyroclast', x: 27, z: 6.5, name: 'Pyre Brood', gold: 110, recruit: 'veiledSpy',
-      team: ['pyroclast', 'flameDragon', 'tidewarden', 'valkyrie', 'wraith'], cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'A Pyroclast nesting in the tomb fires.' },
+      team: ['pyroclast', 'flameDragon', 'tidewarden', 'valkyrie', 'wraith'], symbolHp: 1.2, cards: [{ id: 'emberCore', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'A Pyroclast nesting in the tomb fires.' },
     { id: 'khe-tomb', type: 'enforcer', x: 25.5, z: 18.5, name: 'Tomb Guard', gold: 130, recruit: 'horusBlade',
       team: ['enforcer', 'ironKnight', 'forestGolem', 'pyroclast'], cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }], blurb: 'An old Enforcer still guarding the tombs.' },
     { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300, recruit: 'trayServant',

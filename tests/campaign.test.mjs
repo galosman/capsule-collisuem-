@@ -129,3 +129,10 @@ test('v2.70: torn outfit and Orin picture open with young Kael, and survive a re
   for (const id of ['kaelYoung', 'kaelTorn', 'orin']) for (const [n, l] of Object.entries(man[id].loops)) for (let i = 0; i < l.n; i++) assert.ok(existsSync(new URL('../assets/sprites/' + id + '/' + n + '_' + String(i).padStart(2, '0') + '.png', import.meta.url)), id + ' ' + n + i);
   for (const s of MISSIONS.kael.steps) if (s.k === 'video') assert.ok(existsSync(new URL('../' + s.src, import.meta.url)));
 });
+
+test('v2.131: duels have lighter commanders, prologues and chapters keep the health they were tuned with', () => {
+  const hp = (s, t) => s.units.find((u) => u.team === t && CONFIG.monsters[u.type].isSymbol).maxHp;
+  assert.equal(hp(createState({ seed: 1 }), 'player'), 125);
+  const s = createState({ seed: 1, ...storyBattle('serpent') }); assert.equal(hp(s, 'player'), 180);
+  assert.equal(hp(createState({ seed: 1, ...storyBattle('quay') }), 'enemy'), Math.round(180 * STORY_BATTLES.quay.symbolHp));
+});
