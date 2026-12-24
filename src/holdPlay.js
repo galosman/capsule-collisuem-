@@ -14,8 +14,11 @@ const CSS = `#hpSay{position:fixed;left:50%;bottom:calc(var(--dockH,72px) + 26px
 body.holdEnd #hud,body.holdEnd #ultBtn,body.holdEnd #jumpBtn,body.holdEnd #btnDevWin,body.holdEnd #banner,body.holdEnd #btnDanger{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
 @media (orientation:landscape) and (max-height:540px){#hpSay{bottom:calc(14px + var(--sab,0px))}}`;
 
+// A piece of the stage: the speech box (hpSay) or the black in front of everything (hpOv). escapePlay.js uses them too.
+export const stageEl = (id, tag = 'div') => { let e = document.getElementById(id); if (!e) { if (!document.getElementById('hpCss')) { const s = document.createElement('style'); s.id = 'hpCss'; s.textContent = CSS; document.head.appendChild(s); } e = document.createElement(tag); e.id = id; document.body.appendChild(e); } return e; };
+
 export function createHoldPlay(d) {
-  const el = (id, tag = 'div') => { let e = document.getElementById(id); if (!e) { if (!document.getElementById('hpCss')) { const s = document.createElement('style'); s.id = 'hpCss'; s.textContent = CSS; document.head.appendChild(s); } e = document.createElement(tag); e.id = id; document.body.appendChild(e); } return e; };
+  const el = stageEl;
   const COL = { Kael: '#ff9a9a', Jude: '#8dffb0', 'Orphan Man': '#bfe6ff' }, calm = () => !d.juice();
   let ending = false, hurry = null;
   // Waits that a tap can cut short (only while the ending plays).

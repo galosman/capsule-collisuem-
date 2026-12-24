@@ -8,7 +8,10 @@ import { SQUARE_SCENES, SQUARE_SPEAKERS, SQUARE_BATTLE, SQUARE_MISSION } from '.
 import { createMission, originOpen, originList } from '../src/campaign.js';
 import { createCampaignSave } from '../src/campaignSave.js';
 import { createExploreSave } from '../src/exploreSave.js';
-import { CONFIG, createState } from '../src/rules.js';
+import { CONFIG, createState, endTurn, mulberry32 } from '../src/rules.js';
+import { planAction } from '../src/ai.js';
+import { runPath, escapeRunners } from '../src/escapeGoal.js';
+import { applyAction } from './helpers.mjs';
 import { storyBattle, STORY_BATTLES, fixedSquad } from '../src/storyBattles.js';
 
 const mem = (seed = {}) => { const d = { ...seed }; return { getItem: (k) => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; }, d }; };
@@ -70,4 +73,23 @@ test('the first fight: three against three, nobody to pick, everybody stands on 
   assert.equal(s.units.filter((u) => u.team === 'enemy' && u.type !== 'symbol').length, 3);
   for (const u of s.units) assert.equal(b.rows[u.z][u.x], '.', u.type + ' stands on ' + b.rows[u.z][u.x]);
   for (const id of ['seraphinaYoung', 'lucien', 'squareMason', 'tollBoss', 'tollMan', 'tollThief']) assert.ok(CONFIG.monsters[id] && !CONFIG.monsters[id].roster, id + ' stays in the story');
+});
+test('the first fight always ends at the start of your fifth turn, whoever is ahead, and everybody finds a way off the board', () => {
+  for (const mine of ['easy', 'hard', null]) for (let i = 0; i < 8; i++) {   // null = the player only ever presses END TURN
+    const rng = mulberry32(i + 1), s = createState({ seed: i, ...storyBattle('square', null, () => false) });
+    for (const u of s.units) if (u.team === (i % 2 ? 'enemy' : 'player')) u.hp = 2;   // as lopsided as it gets
+    for (let n = 0; n < 40 && !s.winner; n++) {
+      const t = s.turn, lv = t === 'player' ? mine : 'hard';
+      for (let g = 0; lv && g < 60 && s.turn === t; g++) if (!applyAction(s, planAction(s, t, lv, rng), rng)) break;
+      assert.ok(!s.winner, 'nobody wins it in round ' + s.turnNumber); endTurn(s);
+    }
+    assert.deepEqual([s.winner, s.winReason, s.turnNumber, s.turn], ['player', 'story', 5, 'player']);
+    assert.ok(s.units.every((u) => u.alive), 'nobody fell');
+    for (const u of escapeRunners(s)) { const p = runPath(s, u), e = p.at(-1); assert.ok(e.x < 0 || e.z >= s.board.length, 'off the board'); for (const c of p.slice(0, -2)) assert.equal(s.board[c.z][c.x], 'Plains'); }
+  }
+});
+test('Justin\'s lines end the fight', () => {
+  const T = SQUARE_BATTLE.last;
+  assert.deepEqual([...T.talk, T.run], [['Seraphina', 'Lucy babes, I think we\'re out of our tax bracket here.'], ['Lucien', 'Yeaaa.'], ['Seraphina', 'Lucy, RUNN!']]);
+  const [x, z] = T.at; assert.ok(WALKABLE.has(cellAt(buildGrid(SQUARE_STORY), Math.floor(x), Math.floor(z))), 'they stop on free ground');
 });

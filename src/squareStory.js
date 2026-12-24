@@ -40,11 +40,11 @@ export const SQUARE_SCENES = {
     { who: 'seraphina', text: 'Not in my Square.', focus: FIGHT },
     { who: 'lucien', text: 'My hands are shaking. That\'s okay. I can still help. Tell us what to do, {name}.', focus: FIGHT }
   ],
-  // 4. After the fight.
+  // 4. They ran from the fight and stop at the archway. (What they say IN the fight: `last` in SQUARE_BATTLE below.)
   'sera-end': [
-    { who: 'seraphina', text: 'Did you see that? Did you SEE that?', focus: { x: 17, z: 16 } },
-    { who: 'lucien', text: 'I was scared the whole time. I stayed, though. I stayed.', focus: { x: 17, z: 16 } },
-    { who: 'seraphina', text: 'You did. Look, they ran down to Slum Sector 3 and left the way open.', focus: ARCH },
+    { who: 'seraphina', text: 'Did you see their faces? They\'ll be scrubbing that off for a week.', focus: ARCH },
+    { who: 'lucien', text: 'I was scared the whole time. I stayed, though. Right until you said run.', focus: ARCH },
+    { who: 'seraphina', text: 'Best running I\'ve ever seen. They\'ll be looking for all three of us up here. {name}, take the arch, down to Slum Sector 3.', focus: ARCH },
     { who: 'lucien', text: 'The smoke is coming up from there again. Be careful, {name}. And come back. Please.', focus: ARCH }
   ]
 };
@@ -64,11 +64,20 @@ export const SQUARE_LINES = {
 };
 
 // The tutorial fight on the plaza (storyBattles.js explains the fields). Three against three, no squad to pick.
+// Justin 2026-12-24: it can't be won. Nobody falls before then, and when your turn `goal.turns` comes the two of them give
+// up, blind the toll men with paint and run (`last`: talk, then the throw, then `run`). `at` = where they stop in the city.
 export const SQUARE_BATTLE = {
   id: 'square', name: 'Toll Day', theme: 'square', arenaName: 'The Square', cmd: 'hero', slots: 3, ap: { player: 6, enemy: 4 }, lead: 'seraphinaYoung', coach: true,
   lend: ['lucien', 'squareMason'], fit: [], pick: ['lucien', 'squareMason'],
-  enemy: ['tollBoss', 'tollMan', 'tollThief'], symbol: 'Toll Cart', symbolHp: 0.55,
-  goalText: 'Beat all three toll men, or smash their cart.', chip: 'BEAT THE TOLL MEN', win: 'They run for the slums.',
+  enemy: ['tollBoss', 'tollMan', 'tollThief'], symbol: 'Toll Cart', symbolHp: 1.2,
+  goalText: 'Stand up to the toll men.', chip: 'STAND YOUR GROUND',
+  goal: { kind: 'escape', turns: 5, noKo: true },
+  last: {
+    thrower: 'seraphinaYoung', friend: 'lucien', at: [5.8, 21.4, -Math.PI / 2],
+    talk: [['Seraphina', 'Lucy babes, I think we\'re out of our tax bracket here.'], ['Lucien', 'Yeaaa.']],   // Justin's lines
+    run: ['Seraphina', 'Lucy, RUNN!'],
+    blind: '<b>Seraphina</b> throws paint right in their eyes.', log: 'Everybody runs for it.'
+  },
   rows: [
     '.C....C..',
     '.........',

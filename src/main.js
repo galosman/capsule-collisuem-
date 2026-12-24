@@ -67,6 +67,8 @@ import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
 import { isHold, blowCost, holdShield, holdSignal, holdGuard, holdKids, holdFoe, inFormation, HOLD } from './holdGoal.js';
 import { createHoldPlay } from './holdPlay.js';
+import { isEscape } from './escapeGoal.js';
+import { createEscapePlay } from './escapePlay.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
@@ -90,7 +92,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.137.0';
+const VERSION = '2.138.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2414,6 +2416,17 @@ const hold = createHoldPlay({
   },
   finished: (n) => { mission.set('held:' + n); mission.set('won:' + match.fight); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true; backToMission(); }
 });
+// v2.138 a fight you run from (The Square's first fight): the same helpers, its own ending.
+const escape = createEscapePlay({
+  state: () => state, view: (id) => views.get(id), battle: () => STORY_BATTLES[match.fight], alive: (tk) => tk === runToken, juice: () => settings.juice && !fx.reduced, scene, tile: TS,
+  sfx, fx, tween, sleep, up: (v, y) => up(v, y), posOf: (u) => uPos(u), world: (x, z) => { const c = Math.max(0, Math.min(SIZE - 1, x)), r = Math.max(0, Math.min(SIZE - 1, z)), p = world(c, r); p.x += (x - c) * TS; p.z += (z - r) * TS; return p; },
+  faceTo, camWait: (l, n) => camWait(l, n), focus: (l) => focusOn(l), flash: flashUnit, logLine, logNote,
+  finished: () => {
+    const b = STORY_BATTLES[match.fight]; mission.set('won:' + b.id); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true;
+    if (b.last.at) mission.save.setPos(mission.zone().id, ...b.last.at);   // where they stop running
+    backToMission();
+  }
+});
 // v2.91 the two Enforcers who came with Kael: they stand at the exits, off the board, and never take part.
 const holdMen = new THREE.Group(); scene.add(holdMen);
 function syncMen() {
@@ -2548,6 +2561,7 @@ async function beginTurn(events, tk) {
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
+  if (state.winner && isEscape(state)) { refreshUI(); await escape.play(tk); return; }
   if (state.winner) { finishGame(); return; }
   focusGoal.set(0, 0, 0);
   if (prac() && state.turn === 'enemy' && !pracOpts().foe) { refreshUI(); await beginTurn(endTurn(state), tk); return; }   // practice: the enemy just stands there
@@ -3994,7 +4008,7 @@ async function missionDone(m) {
 }
 // v2.136 The Square: once its prologue is over the way down to Slum Sector 3 opens and you simply walk on.
 function walkOn(id) {
-  closeMission(); ex.save.openSlums(); ex.save.setWhere(id); ex.save.setPos(id, 16.5, 16.6, 0);
+  closeMission(); ex.save.openSlums(); ex.save.setWhere(id); ex.save.setPos(id, 5.8, 21.4, -Math.PI / 2);
   backToHub(); ex.toast('🔓 <b>THE WAY TO SLUM SECTOR 3 IS OPEN</b><br>Through the archway in the west.', 4200);
 }
 // A new game: nothing explored yet and the prologue not finished. Then the story opens with the prologue, not with a city.
@@ -4031,7 +4045,7 @@ function coachTip() {
   if (match.mode !== 'mission' || !started || state.winner || busy || ultMode || aim || state.turn !== 'player' || menuOpen) return null;
   const b = STORY_BATTLES[match.fight], s = sel && U(sel), ab = s && !$('btnAbility').classList.contains('hidden') && !$('btnAbility').disabled ? abilityOf(s) : null;
   const h = coach.current({
-    lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
+    lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), safe: !!(state.goal && state.goal.noKo), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
     sel: !!s, left: s ? actionsLeft(state, s) : 0, who: s ? cfgOf(s).name : '', canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
   });
   if (h && h.glow && $(h.glow)) $(h.glow).classList.add('coachGlow');
@@ -4681,6 +4695,7 @@ function instantWin() {
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   aim = aimPick = ultMode = pendMove = null; undoStack = []; if (cu) cu.close();
   if (isHold(state)) { busy = true; sel = insp = target = ringId = null; refreshUI(); logLine('DEV: straight to the last blow.', 'p'); hold.last(runToken); return; }   // Level 5 always ends the same way
+  if (isEscape(state)) { busy = true; sel = insp = target = ringId = null; state.winner = 'player'; refreshUI(); logLine('DEV: straight to the way out.', 'p'); escape.play(runToken); return; }
   state.winner = 'player'; state.winReason = state.goal ? 'goal' : 'wipeout';
   logLine('DEV: instant win.', 'p');
   finishGame();

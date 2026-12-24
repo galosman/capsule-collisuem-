@@ -55,9 +55,14 @@ if (PART === 'new') {
       ok(r.hp > 0 && r.last >= 8 && r.blow >= 6 && r.blow <= 10, type + ' smacks: ' + JSON.stringify(r)); await shot('smack-' + type);
     }
   }
-  await ev(() => window.__capsule.forceEnd('player')); ok(await until(() => !document.getElementById('result').classList.contains('hidden')), 'result: ' + await page.textContent('#resultTitle')); await wait(400);
-  await ev(() => [...document.querySelectorAll('#result button')].find((b) => /CONTINUE|BACK|ON/.test(b.textContent) && b.offsetParent).click());
-  ok(await scene('sera-end'), 'the closing scene'); await wait(800); await lines(4);
+  // v2.138 Justin's ending: at the start of your fifth turn they give up, throw paint and run. No result screen.
+  await until(() => !window.__capsule.busy); await ev(() => { const s = window.__capsule.state; s.turnNumber = 4; if (s.turn === 'player') window.__capsule.endTurn(); });
+  const says = (q) => until((t) => { const e = document.getElementById('hpSay'); return e && e.classList.contains('on') && e.textContent.includes(t); }, q, 40000);
+  ok(await says('out of our tax bracket here'), 'turn 5: ' + await page.textContent('#hpSay')); await shot('bracket');
+  ok(await says('Yeaaa'), 'Lucien agrees'); await shot('yeaaa');
+  ok(await until(() => window.__capsule.logRows().some((r) => /throws paint/.test(r.text)), null, 30000), 'paint in their eyes'); await wait(300); await shot('blind');
+  ok(await says('RUNN!'), 'and off: ' + await page.textContent('#hpSay')); await shot('paint'); await wait(700); await shot('run');
+  ok(await scene('sera-end'), 'the closing scene'); await until(() => !document.getElementById('hpOv'), null, 4000); ok(await ev(() => document.getElementById('result').classList.contains('hidden') && !document.body.classList.contains('holdEnd') && !document.getElementById('hpOv')), 'straight on, no result screen'); await wait(1800); await shot('arch'); await lines(4);
   ok(await until(() => { const e = document.getElementById('wmOv'); return e && !e.classList.contains('load'); }), 'YOU ARE HERE'); await wait(600); await click('#wmOv'); await wait(700); await click('#wmOv');
   ok(await until(() => !!document.getElementById('cgDone')), 'prologue complete'); await wait(400); await shot('done'); await click('#cgGo');
 }

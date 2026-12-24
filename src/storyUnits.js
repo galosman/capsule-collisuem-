@@ -117,15 +117,15 @@ export const STORY_UNITS = {
     ability: { id: 'holdLine', name: 'Hold the Line', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
   },
   tollBoss: {
-    name: 'Toll Boss', element: 'Neutral', human: true, hp: 92, atk: 21, def: 13, move: 2, range: 1, crit: 0.05, model: 'tollBoss', coat: 0x5a2c30, hat: 0x2a1c1c, unitClass: 'melee',
+    name: 'Toll Boss', element: 'Neutral', human: true, hp: 138, atk: 22, def: 15, move: 2, range: 1, crit: 0.05, model: 'tollBoss', coat: 0x5a2c30, hat: 0x2a1c1c, unitClass: 'melee',
     role: 'Bully', trait: 'Human (Neutral). Made up a toll last week. Collects it today.'
   },
   tollMan: {
-    name: 'Toll Man', element: 'Neutral', human: true, hp: 82, atk: 20, def: 11, move: 2, range: 1, crit: 0.05, model: 'tollMan', coat: 0x6a3a30, hat: 0x2a2020, unitClass: 'melee',
+    name: 'Toll Man', element: 'Neutral', human: true, hp: 123, atk: 21, def: 13, move: 2, range: 1, crit: 0.05, model: 'tollMan', coat: 0x6a3a30, hat: 0x2a2020, unitClass: 'melee',
     role: 'Bully', trait: 'Human (Neutral). Tips over stalls for money.'
   },
   tollThief: {
-    name: 'Toll Runner', element: 'Neutral', human: true, hp: 64, atk: 18, def: 9, move: 3, range: 2, crit: 0.05, model: 'tollThief', coat: 0x4a3040, hat: 0x201820, unitClass: 'melee',
+    name: 'Toll Runner', element: 'Neutral', human: true, hp: 96, atk: 19, def: 11, move: 3, range: 2, crit: 0.05, model: 'tollThief', coat: 0x4a3040, hat: 0x201820, unitClass: 'melee',
     role: 'Bully', trait: 'Human (Neutral). Throws stones from 2 tiles away and runs first when it goes wrong.'
   },
   // What a missed Quota sends: red shadows of the people it took.

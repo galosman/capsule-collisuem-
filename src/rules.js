@@ -285,6 +285,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'reach', who: 'fieldOrphan', tiles: [[x, z]] } that piece reaches a tile = you win; it falls = you lose
 //   { kind: 'beat', who: 'keyWarden' }                      that enemy falls = you win (its Symbol still counts too)
 //   { kind: 'hold', ... }                                    holdGoal.js: nobody can win or fall, a scripted blow ends it
+//   { kind: 'escape', turns: 5 }                            escapeGoal.js: nobody can fall, at round 5 the story takes over
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
 // Extras for any goal: `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
@@ -348,6 +349,7 @@ function goalTurn(s) {
   const g = s.goal, out = [];
   if (!g || s.winner) return out;
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
+  if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
