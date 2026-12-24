@@ -162,8 +162,11 @@ export const SQUAD_MIN = 1, SQUAD_MAX = 8;
 // Big turns (Justin's idea, on trial in Make Your Quota): twice the AP, but nobody attacks more than twice a turn, so
 // the AP goes to the whole team. createState `bigTurns` (true, or an object with other numbers); without it
 // `state.swings` is not set and nothing changes. done = the last attack ends that character's turn: no more walking or
-// skills, so both have to come first (`state.done`). What a skill or a ULT hands out for free still works.
-export const BIG_TURNS = { ap: 2, swings: 2, done: false };
+// skills, so both have to come first (`state.done`). calm = everybody still has the normal AP in round 1 (`state.calm`). What a skill or a ULT hands out for free still works.
+export const BIG_TURNS = { ap: 2, swings: 2, done: false, calm: false };
+// The version on trial in Skirmish: double AP, 1.5x from 7v7 on (too many people fell before their first turn), a normal
+// first round, stuck after the second hit.
+export const bigTurnsFor = (size) => ({ ap: size >= 7 ? 1.5 : 2, done: true, calm: true });
 export const SQUAD_AP = { 1: 3, 2: 4, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 };
 export const squadOk = (n) => Number.isInteger(n) && n >= SQUAD_MIN && n <= SQUAD_MAX;
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
@@ -429,6 +432,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const ap0 = size === TEAM_SIZE ? CONFIG.startingAP : SQUAD_AP[size];
   const ap = { player: ap0, enemy: ap0, ...(apBy || {}) };
   const big = bigTurns ? { ...BIG_TURNS, ...(bigTurns === true ? {} : bigTurns) } : null;
+  const normalAp = { ...ap };
   if (big) for (const t of ['player', 'enemy']) ap[t] = Math.round(ap[t] * big.ap);
   if (grown) ap.player += grown.ap;   // v2.114 the leveled passive of Story mode (storyPassive.js)
   const units = [], fielded = {};
@@ -477,7 +481,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
   if (size !== TEAM_SIZE) st.squad = size;
-  if (big) { st.swings = big.swings; if (big.done) st.done = true; }
+  if (big) { st.swings = big.swings; if (big.done) st.done = true; if (big.calm) { st.calm = { player: ap.player - normalAp.player, enemy: ap.enemy - normalAp.enemy }; st.ap = apMaxOf(st, 'player'); } }
   if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
@@ -497,7 +501,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
 }
 
 // AP a team receives at the start of each of its turns (7 for the ladder boss, otherwise 6).
-export const apMaxOf = (s, team) => ((s.apBy && s.apBy[team]) || CONFIG.startingAP) + (fieldLeader(s, team) ? FIELD[s.field[team].cmd].bonusAp : 0);
+export const apMaxOf = (s, team) => ((s.apBy && s.apBy[team]) || CONFIG.startingAP) - (s.calm && s.turnNumber === 1 ? s.calm[team] : 0) + (fieldLeader(s, team) ? FIELD[s.field[team].cmd].bonusAp : 0);
 // v2.41 the team's living field commander (null when its commander stays home or has fallen).
 export const fieldLeader = (s, team) => (s.field && s.field[team] ? s.units.find((u) => u.alive && u.team === team && u.cmd && !CONFIG.monsters[u.type].isSymbol) || null : null);
 // Advisor team-up boost of `kind` ('dmg' | 'guard') for unit u standing at pos: the fraction, or 0.
@@ -1539,8 +1543,9 @@ export function endTurn(state) {
   const calmed0 = [];   // v2.71 berserk counts down on his own turns
   for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
   const next = opposing(state.turn);
-  state.turn = next; state.ap = apMaxOf(state, next);
+  state.turn = next;
   if (next === 'player') state.turnNumber++;
+  state.ap = apMaxOf(state, next);
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
   for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; delete u.cut; }

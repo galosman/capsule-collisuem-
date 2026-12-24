@@ -9,7 +9,7 @@ import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -86,7 +86,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.117.0';
+const VERSION = '2.118.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3547,9 +3547,10 @@ function winPick() { return settings.mode === 'skirmish' && readyModes().include
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
 // Double AP, two attacks each, stuck after the second one (on trial, every Skirmish): testers have it on until they switch
-// it off, everybody else plays the normal turns. settings.bigTurns: true (or not set) = double, 'mid' = 1.5x, false = normal.
-const turnPick = () => (!TESTER || settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : settings.bigTurns === 'mid' ? 'mid' : 'big');
-const bigTurns = () => (turnPick() === 'normal' ? false : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap, done: settings.hitEnds !== false });
+// it off, everybody else plays the normal turns. settings.bigTurns: 'big' = double, 'mid' = 1.5x,
+// false = normal, anything else = the recommended mix (bigTurnsFor in rules.js).
+const turnPick = () => (!TESTER || settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : ['mid', 'big'].includes(settings.bigTurns) ? settings.bigTurns : 'mix');
+const bigTurns = () => (turnPick() === 'normal' ? false : { ...(turnPick() === 'mix' ? bigTurnsFor(squadN()) : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap }), done: settings.hitEnds !== false });
 const apNow = (n) => Math.round(SQUAD_AP[n] * (bigTurns() ? bigTurns().ap : 1));
 // Overtime with heavy hits (on trial): testers have it on until they switch it off.
 const overtime = () => TESTER && winPick() === 'quota' && settings.overtime !== false;
@@ -3557,7 +3558,7 @@ const winOpts = () => ({ stay: !!(TESTER && settings.circleStays), overtime: ove
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
-$('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = { big: true, mid: 'mid', normal: false }[v.dataset.v]; saveSettings(); sfx.select(); paintMenu(); });
+$('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v !== 'normal' && v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDone').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.hitEnds = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
@@ -3589,7 +3590,7 @@ function paintMenu() {
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
   $('turnGroup').classList.toggle('hidden', !TESTER); $('segDone').classList.toggle('hidden', !bigTurns());
   for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick()); for (const b of $('segDone').children) b.classList.toggle('on', (b.dataset.v === 'on') === (settings.hitEnds !== false));
-  $('turnNote').textContent = !bigTurns() ? apNow(squadN()) + ' AP a turn, attack as often as the AP allows.' : apNow(squadN()) + ' AP a turn, two attacks each.' + (settings.hitEnds !== false ? ' After the second hit that character is stuck: walk and use skills first.' : ' After the second hit it can still walk and use skills.');
+  $('turnNote').textContent = !bigTurns() ? apNow(squadN()) + ' AP a turn, attack as often as the AP allows.' : apNow(squadN()) + ' AP a turn' + (bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + ', two attacks each.' + (settings.hitEnds !== false ? ' After the second hit that character is stuck: walk and use skills first.' : ' After the second hit it can still walk and use skills.');
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');

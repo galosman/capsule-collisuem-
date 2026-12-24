@@ -1,7 +1,7 @@
 // Big turns (on trial in Make Your Quota): twice the AP, two attacks per piece and turn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { performMove, movableTiles, doneFor, unitById,
+import { performMove, movableTiles, doneFor, unitById, bigTurnsFor, apMaxOf,
   createState, endTurn, cloneState, attackTargets, performAttack, performAbility, abilityTargets, abilityBlocked, swingsLeft, SQUAD_AP, BIG_TURNS, mulberry32 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
@@ -63,4 +63,10 @@ test('stuck after the second hit: whole fights stay legal, and the computer uses
   for (let i = 0; i < 6; i++) { const s = createState({ map: 'classic', seed: i, bigTurns: { done: true }, commanders: { player: 'therma', enemy: 'phattra' } }), rng = mulberry32(i); let n = 0;
     while (!s.winner && n++ < 100) { const t = s.turn; for (let g = 0; g < 90 && !s.winner && s.turn === t; g++) { const a = planAction(s, t, 'normal', rng); const u = unitById(s, a.unitId || a.attackerId); if (u) assert.ok(!doneFor(s, u) || u.free); if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
     assert.ok(s.winner); }
+});
+test('the version on trial: 2x up to 6v6, 1.5x from 7v7, and round 1 with the normal AP for both', () => {
+  for (const [n, ap] of [[3, 8], [5, 12], [6, 14], [7, 12], [8, 14]]) {
+    const s = createState({ squad: n, map: 'khemet', bigTurns: bigTurnsFor(n) }); assert.equal(s.ap, SQUAD_AP[n]); assert.equal(apMaxOf(s, 'enemy'), SQUAD_AP[n]);
+    endTurn(s); assert.equal(s.ap, SQUAD_AP[n], 'the other side too'); endTurn(s); assert.equal(s.ap, ap); endTurn(s); assert.equal(s.ap, ap);
+  }
 });

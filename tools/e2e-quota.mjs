@@ -23,7 +23,7 @@ await page.locator('#winGroup').scrollIntoViewIfNeeded(); await shot('menu');
 await page.tap('#btnStart'); await until(() => window.__capsule.state.win && !document.querySelector('#goalChip.hidden') && document.getElementById('goalChip'));
 ok(/YOU 0% · THEM 0% · CIRCLE EMPTY/.test(await page.textContent('#goalChip')), 'chip: ' + await page.textContent('#goalChip'));
 ok(await ev((m) => { const s = window.__capsule.state; return s.board.length === m && s.units.filter((u) => u.team === 'player').length >= 6; }, SIZE), 'board size and a full squad');
-ok(await ev((b) => window.__capsule.state.ap === (b ? 14 : 7) && !!window.__capsule.state.swings === b, big), 'AP: ' + await page.textContent('#apNum') + (big ? ', two attacks each' : ''));
+ok(await ev((b) => window.__capsule.state.ap === 7 + (b ? 7 : 0) && !!window.__capsule.state.swings === b, big), 'AP: ' + await page.textContent('#apNum') + (big ? ', two attacks each' : ''));
 if (big) { await ev(() => { const c = window.__capsule; c.select(c.state.units.find((u) => u.team === 'player' && u.type !== 'symbol').id); }); ok(/ attacks? left/.test(await page.textContent('#hint')), 'hint: ' + await page.textContent('#hint')); await shot('big'); await ev(() => window.__capsule.select(null)).catch(() => {}); }
 await page.waitForTimeout(3200); await shot('start');
 if (!phone && !(await page.isVisible('#circleArrow'))) console.log('NOTE a wide screen shows the circle from the start');
