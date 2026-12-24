@@ -7,7 +7,7 @@
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  abilityOf, isStrike, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -477,10 +477,13 @@ function candidates(state, team, prof, rng) {
       const quiet = state.ap >= 3 && ctx.foes.some((f) => chebyshev(f, u) <= c.move + 1 && lastCallKills(state, f));
       if (near && state.ap >= 3 && !quiet) consider(1.5 + near * 1.5, { type: 'snap', unitId: u.id });
     }
+    let hit = 0;
     if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
-      for (const t of attackTargets(state, u)) consider(attackScore(state, ctx, prof, u, u, t), { type: 'attack', attackerId: u.id, defenderId: t.id });
+      for (const t of attackTargets(state, u)) { const v = attackScore(state, ctx, prof, u, u, t); hit = Math.max(hit, v); consider(v, { type: 'attack', attackerId: u.id, defenderId: t.id }); }
     }
-    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score, o.action);
+    // The next attack ends its turn (state.done): a skill that is worth it, and leaves enough AP for that attack, goes first.
+    const last = state.done && hit > 0 && swingsLeft(state, u) === 1, ab = last && abilityOf(u);
+    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (ab && !isStrike(ab) && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing

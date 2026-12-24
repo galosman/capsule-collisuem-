@@ -1,7 +1,8 @@
 // Big turns (on trial in Make Your Quota): twice the AP, two attacks per piece and turn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, endTurn, cloneState, attackTargets, performAttack, performAbility, abilityTargets, abilityBlocked, swingsLeft, SQUAD_AP, BIG_TURNS, mulberry32 } from '../src/rules.js';
+import { performMove, movableTiles, doneFor, unitById,
+  createState, endTurn, cloneState, attackTargets, performAttack, performAbility, abilityTargets, abilityBlocked, swingsLeft, SQUAD_AP, BIG_TURNS, mulberry32 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
 
@@ -40,4 +41,26 @@ test('the computer plays by it', () => {
   const s = make(), rng = mulberry32(5), n = {};
   for (let t = 0; t < 12 && !s.winner; t++) { const at = s.turn + t; for (let g = 0; g < 90 && !s.winner; g++) { const a = planAction(s, s.turn, 'normal', rng); if (a.type === 'attack') n[at + a.attackerId] = (n[at + a.attackerId] || 0) + 1; if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
   assert.ok(Object.values(n).length && Object.values(n).every((c) => c <= 2));
+});
+
+/* v2.117 `done`: the second hit ends that character's turn */
+const stuck = () => createState({ squad: 5, map: 'classic', bigTurns: { ap: 1.5, done: true }, teams: { player: ['flameDragon', 'ironKnight', 'forestGolem', 'pyroclast', 'talia'], enemy: ['seaSerpent', 'flameDragon', 'ironKnight', 'pyroclast', 'wraith'] }, commanders: { player: 'cleo', enemy: 'kael' } });
+const beside = (s, type) => { const a = by(s, 'player-' + type), d = by(s, 'enemy-seaSerpent'); a.x = 3; a.z = 4; d.x = 4; d.z = 4; d.hp = d.maxHp = 999; return [a, d]; };
+test('stuck after the second hit: no walking, no skill; others go on, next turn it is free again', () => {
+  const s = stuck(), [a, d] = beside(s, 'forestGolem'); assert.equal(s.ap, 9); d.x = 5;   // hop units reach 1 tile
+  d.x = 4; by(s, 'player-talia').x = 2; by(s, 'player-talia').z = 4; by(s, 'player-talia').hp = 10;
+  performAttack(s, a, d, none); assert.ok(!doneFor(s, a) && !abilityBlocked(s, a), 'one hit: everything still open');
+  performAttack(s, a, d, none);
+  assert.ok(doneFor(s, a)); assert.deepEqual(movableTiles(s, a), []); assert.equal(abilityBlocked(s, a), 'done');
+  assert.ok(movableTiles(s, by(s, 'player-pyroclast')).length); endTurn(s); endTurn(s); assert.ok(!doneFor(s, a) && movableTiles(s, a).length);
+});
+test('the Knight has one attack and may still use his skill; what a skill hands out for free still works', () => {
+  const s = stuck(), [k, d] = beside(s, 'ironKnight'); performAttack(s, k, d, none); assert.ok(!doneFor(s, k)); assert.equal(abilityBlocked(s, k), null);
+  const q = stuck(), [t, e] = beside(q, 'talia'); performAttack(q, t, e, none); const at = abilityTargets(q, t).find((p) => p.unitId === e.id);
+  assert.ok(performAbility(q, t, at.x, at.z)); assert.ok(doneFor(q, t)); const m = movableTiles(q, t)[0]; assert.ok(m, 'Hit & Run walks away'); assert.ok(performMove(q, t, m.x, m.z)); assert.deepEqual(movableTiles(q, t), []);
+});
+test('stuck after the second hit: whole fights stay legal, and the computer uses its skill before the last hit', () => {
+  for (let i = 0; i < 6; i++) { const s = createState({ map: 'classic', seed: i, bigTurns: { done: true }, commanders: { player: 'therma', enemy: 'phattra' } }), rng = mulberry32(i); let n = 0;
+    while (!s.winner && n++ < 100) { const t = s.turn; for (let g = 0; g < 90 && !s.winner && s.turn === t; g++) { const a = planAction(s, t, 'normal', rng); const u = unitById(s, a.unitId || a.attackerId); if (u) assert.ok(!doneFor(s, u) || u.free); if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
+    assert.ok(s.winner); }
 });

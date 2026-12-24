@@ -160,8 +160,10 @@ export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
 // often as in 5v5 (tuned with tools/squad-sim.mjs). The Symbol / Commander never takes a slot.
 export const SQUAD_MIN = 1, SQUAD_MAX = 8;
 // Big turns (Justin's idea, on trial in Make Your Quota): twice the AP, but nobody attacks more than twice a turn, so
-// the AP goes to the whole team. createState `bigTurns`; without it `state.swings` is not set and nothing changes.
-export const BIG_TURNS = { ap: 2, swings: 2 };
+// the AP goes to the whole team. createState `bigTurns` (true, or an object with other numbers); without it
+// `state.swings` is not set and nothing changes. done = the last attack ends that character's turn: no more walking or
+// skills, so both have to come first (`state.done`). What a skill or a ULT hands out for free still works.
+export const BIG_TURNS = { ap: 2, swings: 2, done: false };
 export const SQUAD_AP = { 1: 3, 2: 4, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 };
 export const squadOk = (n) => Number.isInteger(n) && n >= SQUAD_MIN && n <= SQUAD_MAX;
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
@@ -426,7 +428,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const size = squadOk(squad) ? squad : TEAM_SIZE;
   const ap0 = size === TEAM_SIZE ? CONFIG.startingAP : SQUAD_AP[size];
   const ap = { player: ap0, enemy: ap0, ...(apBy || {}) };
-  if (bigTurns) for (const t of ['player', 'enemy']) ap[t] *= BIG_TURNS.ap;
+  const big = bigTurns ? { ...BIG_TURNS, ...(bigTurns === true ? {} : bigTurns) } : null;
+  if (big) for (const t of ['player', 'enemy']) ap[t] = Math.round(ap[t] * big.ap);
   if (grown) ap.player += grown.ap;   // v2.114 the leveled passive of Story mode (storyPassive.js)
   const units = [], fielded = {};
   for (const team of ['player', 'enemy']) {
@@ -474,7 +477,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
   if (size !== TEAM_SIZE) st.squad = size;
-  if (bigTurns) st.swings = BIG_TURNS.swings;
+  if (big) { st.swings = big.swings; if (big.done) st.done = true; }
   if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
@@ -1216,11 +1219,13 @@ export function pathTo(prev, from, x, z) {
 export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
-export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
+export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || doneFor(s, u)) && !(u.free && u.free.move);
 export const attackedOut = (s, u) => ((!!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s)) || swingsLeft(s, u) <= 0) && !(u.free && u.free.attack);
 // Big turns: how many attacks a unit has left this turn (Infinity = no limit). An ability that hits somebody counts as one.
 const swingsUsed = (s, u) => (u.swung && u.swung.at === turnStamp(s) ? u.swung.n : 0);
 export const swingsLeft = (s, u) => (s.swings ? Math.max(0, (cfgOf(u).oneAttack ? 1 : s.swings) - swingsUsed(s, u)) : Infinity);
+// The last attack ended this character's turn. The Iron Knight only ever has one attack, so he never gets there.
+export const doneFor = (s, u) => !!s.done && swingsUsed(s, u) >= s.swings;
 const countSwing = (s, u) => { if (s.swings) u.swung = { at: turnStamp(s), n: swingsUsed(s, u) + 1 }; };
 export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
@@ -1703,6 +1708,7 @@ export function abilityBlocked(state, u) {
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.abilityUsed === turnStamp(state)) return 'used';
   if (isStrike(ab) && !ab.again && swingsLeft(state, u) <= 0) return 'swings';
+  if (doneFor(state, u) && !ab.again) return 'done';
   if (state.ap < ab.cost) return 'ap';
   return null;
 }

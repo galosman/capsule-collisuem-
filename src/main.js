@@ -9,7 +9,7 @@ import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, swingsLeft, BIG_TURNS, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -86,7 +86,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.116.0';
+const VERSION = '2.117.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1055,7 +1055,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'swings' ? ' (NO ATTACKS LEFT)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'swings' ? ' (NO ATTACKS LEFT)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -1094,9 +1094,10 @@ function refreshUI() {
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
+  else if (s && s.alive && doneFor(state, s) && !s.encore && movedOut(state, s)) h = cfgOf(s).name + ' has hit twice and is done for this turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : (state.swings && !cfgOf(s).oneAttack ? 'attacked twice' : 'attacked') + ' — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + (state.swings ? ' · ' + swingsLeft(state, s) + ' attack' + (swingsLeft(state, s) === 1 ? '' : 's') + ' left' : '') + rageHint(s);
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + (state.swings ? ' · ' + swingsLeft(state, s) + ' attack' + (swingsLeft(state, s) === 1 ? '' : 's') + ' left' + (state.done && swingsLeft(state, s) === 1 && !cfgOf(s).oneAttack ? ', then it is stuck here' : '') : '') + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip();
@@ -3545,15 +3546,19 @@ function paintChapter(inGame, story) {
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
-// Double AP, two attacks each (on trial): testers have it on until they switch it off, everybody else plays the normal turns.
-const bigTurns = () => TESTER && winPick() === 'quota' && settings.bigTurns !== false;
+// Double AP, two attacks each, stuck after the second one (on trial, every Skirmish): testers have it on until they switch
+// it off, everybody else plays the normal turns. settings.bigTurns: true (or not set) = double, 'mid' = 1.5x, false = normal.
+const turnPick = () => (!TESTER || settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : settings.bigTurns === 'mid' ? 'mid' : 'big');
+const bigTurns = () => (turnPick() === 'normal' ? false : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap, done: settings.hitEnds !== false });
+const apNow = (n) => Math.round(SQUAD_AP[n] * (bigTurns() ? bigTurns().ap : 1));
 // Overtime with heavy hits (on trial): testers have it on until they switch it off.
 const overtime = () => TESTER && winPick() === 'quota' && settings.overtime !== false;
 const winOpts = () => ({ stay: !!(TESTER && settings.circleStays), overtime: overtime() });
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
-$('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v === 'big'; saveSettings(); sfx.select(); paintMenu(); });
+$('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = { big: true, mid: 'mid', normal: false }[v.dataset.v]; saveSettings(); sfx.select(); paintMenu(); });
+$('segDone').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.hitEnds = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
@@ -3576,13 +3581,15 @@ function paintMenu() {
   for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
   paintWin();
   { const n = squadN(), small = ['classic', 'random'].includes(pickMap());
-    $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] * (bigTurns() ? BIG_TURNS.ap : 1) + ' AP a turn' + (bigTurns() ? ', and nobody attacks more than twice.' : '.') + ' Edit Team keeps a separate team for this size.') +
+    $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + apNow(n) + ' AP a turn.' + ' Edit Team keeps a separate team for this size.') +
       (n >= 6 && small ? ' Tip: big squads have more room on Khemet, Ashford or Azurea.' : '') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('diffNote').textContent = NOTES[settings.difficulty];
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
-  $('segTurns').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segTurns').children) b.classList.toggle('on', (b.dataset.v === 'big') === bigTurns());
+  $('turnGroup').classList.toggle('hidden', !TESTER); $('segDone').classList.toggle('hidden', !bigTurns());
+  for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick()); for (const b of $('segDone').children) b.classList.toggle('on', (b.dataset.v === 'on') === (settings.hitEnds !== false));
+  $('turnNote').textContent = !bigTurns() ? apNow(squadN()) + ' AP a turn, attack as often as the AP allows.' : apNow(squadN()) + ' AP a turn, two attacks each.' + (settings.hitEnds !== false ? ' After the second hit that character is stuck: walk and use skills first.' : ' After the second hit it can still walk and use skills.');
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.116.0">
+<meta name="game-version" content="2.117.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -332,13 +332,16 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group"><label>BATTLEFIELD</label>
       <div class="seg wrap" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button><button data-v="khemet" class="ar kh">KHEMET</button><button data-v="ashford" class="ar as">ASHFORD</button><button data-v="azurea" class="ar az">AZUREA</button></div>
       <div class="seg wrap hidden" id="segBig"></div>
-      <div class="seg hidden" id="segTurns"><button data-v="big">DOUBLE AP</button><button data-v="normal">NORMAL AP</button></div>
       <div class="seg hidden" id="segClock"><button data-v="on">OVERTIME</button><button data-v="off">NO OVERTIME</button></div>
       <div class="seg hidden" id="segCircle"><button data-v="move">CIRCLE MOVES</button><button data-v="stay">CIRCLE STAYS</button></div>
       <p id="mapNote"></p></div>
     <div class="group"><label>SQUAD SIZE</label>
       <div class="seg wrap sq" id="segSquad"><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button><button data-v="5">5v5</button><button data-v="6">6v6</button><button data-v="7">7v7</button><button data-v="8">8v8</button></div>
       <p id="squadNote"></p></div>
+    <div class="group hidden" id="turnGroup"><label>TURNS (TEST, ONLY YOU SEE THIS)</label>
+      <div class="seg" id="segTurns"><button data-v="big">DOUBLE AP</button><button data-v="mid">1.5x AP</button><button data-v="normal">NORMAL AP</button></div>
+      <div class="seg" id="segDone"><button data-v="on">STUCK AFTER 2ND HIT</button><button data-v="off">KEEP GOING</button></div>
+      <p id="turnNote"></p></div>
     </div>
     <div id="ladderOpts" class="hidden">
       <div class="group"><label>COLISEUM LADDER — <span id="ladderCount"></span></label>
@@ -397,7 +400,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.116.0</div>
+    <div id="ver">VERSION 2.117.0</div>
   </div>
 </div>
 
