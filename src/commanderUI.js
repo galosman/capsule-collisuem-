@@ -36,6 +36,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmPic.px{image-rendering:pixelated;image-rendering:crisp-edges}.cmPic.ph{object-fit:cover}
 .cmTxt{min-width:0;font-size:11.5px;line-height:1.4;color:#c6d5e9}.cmTxt b.n{display:block;font-size:15px;letter-spacing:.08em;color:#eef4ff}
 .cmTxt .d{font-size:10px;letter-spacing:.12em;font-weight:900}.cmTxt .t{display:block;margin-top:5px}.cmTxt .t em{font-style:normal;font-weight:900}
+.cmHp{display:flex;align-items:center;gap:7px;margin-top:4px}.cmHp b{flex:none;width:46px;font-size:11px;color:#eef4ff}.cmHp i{flex:1;max-width:150px;height:6px;border-radius:3px;background:#ffffff1c;overflow:hidden}.cmHp u{display:block;height:100%;border-radius:3px;background:#5fd08a}
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
 .cmSrc{margin-top:10px;padding:10px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff1c;text-align:left;font-size:11.5px;line-height:1.4;color:#c6d5e9}
 #ultPanel .ultList{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:46vh;overflow-y:auto}
@@ -280,6 +281,9 @@ export function initCommanderUI(ctx) {
     bar.style.width = end;
     bindRewards(box, () => paintResult(box, g, false));
   }
+  // Everybody's own health (v2.132), the bar measured against the toughest one.
+  const toughest = Math.max(...COMMANDER_IDS.map((id) => COMMANDERS[id].hp));
+  const healthLine = (c) => '<span class="cmHp"><b>' + c.hp + ' HP</b><i><u style="width:' + Math.round(100 * c.hp / toughest) + '%"></u></i></span>';
   function openChooser() {
     const again = !ov.classList.contains('hidden'), top = ov.querySelector('.sheet').scrollTop;   // a repaint keeps its place
     let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.' + (ctx.story() && !profile.demo ? ' <b>Story mode:</b> commanders join as you earn them. In Skirmish, Ladder and Practice everyone is open.' : '') + '</div><div class="cmList">';
@@ -288,7 +292,7 @@ export function initCommanderUI(ctx) {
       const stage = c.unlockAt;
       html += '<div class="cmCard' + (on ? ' on' : '') + (un ? '' : ' lk') + '" data-id="' + id + '" role="button">' +
         (later ? '<span class="cmPic sil"><img alt="' + esc(c.name) + '" src="' + esc(p.src) + '"></span>' : '<img class="cmPic' + (p.px ? ' px' : '') + (p.photo ? ' ph' : '') + '" alt="' + esc(c.name) + '" src="' + esc(p.src) + '"' + (un ? '' : ' style="filter:brightness(.25) saturate(0)"') + '>') +
-        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + (un ? levelLine(id) : '') +
+        '<div class="cmTxt"><b class="n">' + esc(c.name.toUpperCase()) + (on ? ' ✓' : '') + '</b><span class="d" style="color:' + c.colors.primary + '">' + esc(c.district.toUpperCase()) + (c.title ? ' · ' + esc(c.title.toUpperCase()) : '') + '</span>' + healthLine(c) + (un ? levelLine(id) : '') +
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : 'charges ') + speed(id) + ')</i></span>' +
         (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';

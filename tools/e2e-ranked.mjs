@@ -23,8 +23,9 @@ const foe = await txt('#rankCard .rkFoe'); await click('#segClimb button[data-v=
 ok(await ev(() => document.querySelectorAll('#ladderBar .node').length === 5 && !document.getElementById('stageGroup').classList.contains('hidden')), 'the five rivals are still there');
 await click('#segClimb button[data-v=ranked]'); ok(await txt('#rankCard .rkFoe') === foe, 'same opponent waits');
 await fight();
-const st = await ev(() => { const s = window.__capsule.state, sy = (t) => s.units.find((u) => u.id === t + '-symbol').maxHp; return { ap: s.apBy, me: sy('player'), foe: sy('enemy') }; });
-ok(st.ap.player === st.ap.enemy && st.me === st.foe, 'fair: same AP and health ' + JSON.stringify(st));
+const { COMMANDERS } = await import('../src/commanders.js');
+const st = await ev(() => { const s = window.__capsule.state, sy = (t) => s.units.find((u) => u.id === t + '-symbol'); return { ap: s.apBy, me: sy('player').maxHp, foe: sy('enemy').maxHp, cmd: s.cmd }; });
+ok(st.ap.player === st.ap.enemy && st.me === COMMANDERS[st.cmd.player].hp && st.foe === COMMANDERS[st.cmd.enemy].hp, 'fair: same AP, each commander their usual health ' + JSON.stringify(st));
 await end('player'); let r = await rec(); ok(r.pts === 30 && r.wins === 1, 'win = +30'); ok(/\+30/.test(await txt('#resultRank')), 'result box'); await shot('win');
 ok(await txt('#btnAgain') === 'NEXT FIGHT', 'next fight button'); await click('#btnAgain'); await page.waitForTimeout(900); ok(await ev(() => window.__capsule.match.mode === 'ranked' && !window.__capsule.state.winner), 'next fight starts');
 await end('enemy'); r = await rec(); ok(r.pts === 18 && r.losses === 1, 'loss = -12'); await toMenu();

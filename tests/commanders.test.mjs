@@ -34,11 +34,11 @@ test('no commanders = plain Symbol game, nothing changes', () => {
   assert.equal(ultReady(s, 'player'), false);
 });
 
-test('the commander replaces the Symbol: same HP, its name, and it is the win condition', () => {
+test('the commander replaces the Symbol: its own HP, its name, and it is the win condition', () => {
   const s = createState({ commanders: { player: 'therma', enemy: 'cleo' } });
   const p = symbolOf(s, 'player'), e = symbolOf(s, 'enemy');
   assert.equal(cfgOf(p).name, 'Therma'); assert.equal(cfgOf(e).name, 'Cleo');
-  assert.equal(p.maxHp, CONFIG.monsters.symbol.hp);
+  assert.equal(p.maxHp, COMMANDERS.therma.hp); assert.equal(e.maxHp, COMMANDERS.cleo.hp);
   assert.ok(cfgOf(p).isSymbol && cfgOf(p).atk === 0);
   assert.equal(attackTargets(s, p).length, 0);
   assert.equal(movableTiles(s, p).length, 0, 'commanders are immovable');
@@ -215,4 +215,16 @@ test('profile: Cleo by default; Story mode earns them by beating them on the lad
   assert.ok(createProfile(mem(), { unlockAll: true }).setCommander('orphan'));
   st.setItem('capsule.profile.v1', JSON.stringify({ commander: 'orin' }));
   assert.equal(createProfile(st).commander, 'cleo');
+});
+
+test('v2.132: every commander has their own health, rivals, bosses and advisors keep their own numbers', () => {
+  const hp = (o, t = 'player') => symbolOf(createState(o), t).maxHp, mid = CONFIG.monsters.symbol.hp;
+  const all = COMMANDER_IDS.map((id) => { assert.equal(hp({ commanders: { player: id, enemy: 'cleo' } }), COMMANDERS[id].hp); return COMMANDERS[id].hp; });
+  assert.equal(new Set(all).size, all.length, 'all different');
+  assert.ok(Math.min(...all) >= 105, 'a rush at the base never becomes the best plan (tools/base-sim.mjs)');
+  const boss = { team: 'enemy', id: 'mayor', name: 'Mayor Therma' };
+  assert.equal(hp({ commanders: { player: 'cleo', enemy: 'therma' }, rival: boss }, 'enemy'), mid, 'a boss that borrows a kit');
+  assert.equal(hp({ commanders: { player: 'orphan', enemy: 'therma' }, symbolHpMult: { player: 2 } }), COMMANDERS.orphan.hp * 2);
+  assert.ok(COMMANDERS.kael.passive.desc.includes(CMD.kaelAbsorb * 100 + '%') && COMMANDERS.orphan.passive.desc.includes('+' + CMD.orphanDef + ' DEF') && COMMANDERS.orphan.passive.desc.includes(CMD.orphanShare * 100 + '%'));
+  assert.ok(COMMANDERS.phattra.passive.desc.includes(Math.round(CMD.phattraDash * 100) + '%') && COMMANDERS.cleo.passive.desc.includes('+' + CMD.cleoDmg * 100 + '%') && COMMANDERS.cleo.passive.desc.includes('+' + Math.round(CMD.cleoHumanDmg * 100) + '%'), 'the cards tell the live numbers');
 });

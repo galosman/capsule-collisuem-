@@ -165,9 +165,9 @@ test('v2.44 commanders can walk; Orphan Man\'s passive only works from his post'
   assert.ok(m.movableTiles(s, o).length > 0, 'the Commander can walk');
   assert.equal(m.attackTargets(s, o).length, 0, 'but never attacks');
   assert.equal(m.performMove(s, o, 0, 6).post, 'left');
-  assert.equal(m.cfgOf(k).def, def - 3, '+3 DEF off');
+  assert.equal(m.cfgOf(k).def, def - CMD.orphanDef, 'DEF bonus off');
   assert.ok(!m.atPost(o));
   s.ap = 6;
   assert.equal(m.performMove(s, o, 0, 7).post, 'back');
-  assert.equal(m.cfgOf(k).def, def, '+3 DEF back');
+  assert.equal(m.cfgOf(k).def, def, 'DEF bonus back');
 });

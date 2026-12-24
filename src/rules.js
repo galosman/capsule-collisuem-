@@ -462,6 +462,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
       let hp = mod ? Math.round(c.hp * (1 + mod.hpPct)) : c.hp;
+      // v2.132 every commander has their own health (`hp` in commanders.js). Rivals and bosses keep their own numbers, an advisor holding the back line too.
+      if (c.isSymbol && cmd0 && COMMANDERS[cmd0].hp && !fld && !(rival && rival.team === team)) hp = Math.round(hp * COMMANDERS[cmd0].hp / c.hp);
       if (c.isSymbol && symbolHpMult && symbolHpMult[team]) hp = Math.round(hp * symbolHpMult[team]);
       if (c.isSymbol && fld) hp = Math.round(hp * (ADVISORS[fld.advisor].hpMult || 1));
       dup[type] = (dup[type] || 0) + 1;
@@ -848,7 +850,7 @@ function cleanse(u) {
 }
 // v2.39 damage hooks for commander passives, run before a hit lands on d. Returns the damage d still takes and
 // fills `ev` with what happened: ward (Orphan Man's shields), icpt (Remote Interception), contract (Cleo).
-// v2.44 (Justin): commanders can walk (never attack). Orphan Man's Remote Interception and +3 DEF only work
+// v2.44 (Justin): commanders can walk (never attack). Orphan Man's Remote Interception and the DEF bonus only work
 // while he stands on his starting tile; a field Orphan Man (no `home`) keeps them wherever he is.
 export const atPost = (c) => !c.home || (c.x === c.home.x && c.z === c.home.z);
 function syncPost(s, c) {
