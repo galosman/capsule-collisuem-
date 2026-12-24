@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.133.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.134.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -277,6 +277,7 @@ Current version: **2.133.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - v2.132 every commander has their own health (Justin 2026-12-24: "different health bars could potentially enable different strategies"): `hp` in commanders.js, Orphan Man 150, Kael 140, Seraphina 130, Therma 120, Cleo 115, Phattra 110 (in a duel; the circle mode multiplies it). Rivals, bosses, the hero and an advisor on the back line keep their own numbers. A bar on each card in Choose Commander.
     - Health alone tips duels (about 10 points of health = 5% wins), so passives pay for it: Kael's monsters take 10% less (was 20), Orphan Man +1 DEF (was 3) and he takes 35% of an intercepted blow (was 15), Cleo's people deal +10 / +15% (was 5 / 10), Phattra's +35% after 2 tiles (was 15). These numbers replace the older ones in this file.
     - `tools/commander-health-sim.mjs` (same squad on both sides): duels 44 to 57%. In the circle mode health hardly matters (the base falls in 3% of the fights), there Kael won 77% before and about 67% now, because of Crimson Wave. Fielded Kael wins about 80% of 5v5 duels, before and after (`CMD=kael tools/field-sim.mjs`), not fixed.
+  - v2.134 fielded Kael 150 / 31 / 23 → 135 / 28 / 21 HP / ATK / DEF, Bounty Hunter's Open Warrant +15 → +10% (Justin 2026-12-24: "Yep nerf him"). Same squads on both sides: about 75 → 55% in duels, 73 → 50% in the circle mode (Kael at home 48 / 52%). At 125 / 26 / 19 he was fair in duels but won only 36% in the circle. `CMD=kael SAME=1 node tools/field-sim.mjs 40` or `WIN=quota` (runs on 4 cores, options in its header).
   - `tools/advisor-sim.mjs`: Orphan Man at home / with Kira / with Bram: circle mode 54 / 58 / 64%, but 5v5 duels with double AP 51 / 24 / 19% (46 / 44 / 46% with normal turns): fielding a commander is weak in duels with big turns, not fixed.
   - Idea, NOT built (Justin 2026-12-23): both players move at the same time in secret, revealed once both confirm. Claude's advice: only movement secret, attacks in turns after it, and only once there is online play.
   - Tests `tests/quotaMode.test.mjs`, `tools/e2e-quota.mjs W H tag` (MAP=lane | court | court24.., STAY=1 = the circle stays, URL env without a query for live), sims `node tools/quota-sim.mjs 40 court 6` (HUNT=1 = one side ignores the circle, MOVE=1), `tools/quota-compare.mjs`.

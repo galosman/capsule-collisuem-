@@ -34,9 +34,9 @@ export const FIELD_UNITS = {
   // v2.64 Kael the Enforcer: the hardest hitter of the field commanders, straight into the middle of it. Justin's lore:
   // a physical specimen, famous in the Quota world for his baton work; the baton is modelled on Orin's play stick.
   fieldKael: {
-    name: 'Kael', element: 'Neutral', hp: 150, atk: 31, def: 23, move: 4, range: 1, crit: 0.1, movement: 'stride',
+    name: 'Kael', element: 'Neutral', hp: 135, atk: 28, def: 21, move: 4, range: 1, crit: 0.1, movement: 'stride',
     model: 'symbol', squadCost: 2, fieldCmd: 'kael', human: true,
-    role: 'Field Commander', trait: 'Takes 2 team slots. A master of the Enforcer baton who fights in the front line. Penalty Absorption covers his squad wherever he stands. +2 AP to your team each turn while he stands. Crimson Wave tops out at 28 damage on the field. If he falls, your ULT is gone for the fight.',
+    role: 'Field Commander', trait: 'Takes 2 team slots. A master of the Enforcer baton who fights in the front line. Penalty Absorption covers his squad wherever he stands. +2 AP to your team each turn while he stands. Crimson Wave tops out at 20 damage on the field. If he falls, your ULT is gone for the fight.',
     ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, once: true, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn. Once per turn.' }
   }
 };
@@ -111,8 +111,8 @@ export const ADVISORS = {
   },
   bountyHunter: {
     id: 'bountyHunter', cmd: 'kael', name: 'Quota Bounty Hunter', title: 'Freelance', img: 'assets/portraits/bountyHunter.jpg', hpMult: 0.9,
-    boost: { kind: 'dmg', pct: 0.15, reach: 2, name: 'Open Warrant' },
-    desc: 'Open Warrant: your monsters within 2 tiles of Kael deal +15% damage.',
+    boost: { kind: 'dmg', pct: 0.10, reach: 2, name: 'Open Warrant' },
+    desc: 'Open Warrant: your monsters within 2 tiles of Kael deal +10% damage.',
     bio: 'Sells names to the Arbiters and never asks what happens next. From the back line the hunter tells Kael who to hit first.'
   },
   // v2.64 story only: the player's own character holds the back line for whoever takes the field.
