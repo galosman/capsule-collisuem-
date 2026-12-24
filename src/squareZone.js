@@ -65,7 +65,7 @@ const at = (flag) => 'seen:' + flag, TALKED = at('sera-lucien'), NEWS = at('sera
 export const SQUARE_STORY = {
   ...SQUARE, travel: undefined, scenes: undefined, dusk: 'won:square',   // the lamps come on after the fight
   npcs: [...TOWN.map((n) => (n.id === 'sqNews' ? { ...n, x: 14, z: 10 } : n)),
-    { id: 'seraphina', art: 'seraphinaYoung', x: 5, z: 6, lines: SAY.seraphina, until: TALKED, coat: 0xb4483c, hat: 0xe8c04a },   // after this they walk with you
+    { id: 'seraphina', art: 'seraHappy', face: 2.3, x: 4, z: 7, lines: SAY.seraphina, until: TALKED, coat: 0xb4483c, hat: 0xe8c04a },   // after this they walk with you
     { id: 'lucien', art: 'lucien', x: 8, z: 6, lines: SAY.lucien, until: TALKED, coat: 0xf0ece0, hat: 0x17171c }
   ],
   encounters: [{ id: 'square', type: 'tollBoss', x: 20.5, z: 16.5, name: 'Toll Men', human: true, team: [], gold: 0, blurb: 'They want money from every stall.', when: NEWS }],

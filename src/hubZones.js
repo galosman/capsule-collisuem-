@@ -224,7 +224,7 @@ export function buildGrid(zone) {
   for (const [x0, z0, x1, z1, ch] of zone.rects) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) g[z][x] = ch;
   for (const [x, z, ch] of zone.cells) g[z][x] = ch;
   for (const c of zone.caches) g[c.z][c.x] = 'c';
-  for (const n of zone.npcs) if (!n.walk) g[n.z][n.x] = 'n';   // people who stroll about (`walk`) never block the way
+  for (const n of zone.npcs) if (!n.walk && !n.still) g[n.z][n.x] = 'n';   // people who stroll about (`walk`) never block the way
   return g.map((r) => r.join(''));
 }
 
@@ -330,7 +330,7 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   for (const e of zone.encounters) if (!done.cleared(e.id)) consider('encounter', e, centre(e), RANGE.encounter);
   for (const c of zone.caches) if (!done.cache(c.id)) consider('cache', c, centre(c, true), RANGE.cache);
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);
-  for (const n of zone.npcs) consider('npc', n, centre(n, true), RANGE.npc);
+  for (const n of zone.npcs) if (!n.still) consider('npc', n, centre(n, true), RANGE.npc);
   if (zone.travel) consider('travel', zone.travel, centre(zone.travel), RANGE.travel);   // v2.84: the signpost that opens the travel map
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions

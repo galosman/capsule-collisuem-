@@ -66,9 +66,9 @@ import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
 import { isHold, blowCost, holdShield, holdSignal, holdGuard, holdKids, holdFoe, inFormation, HOLD } from './holdGoal.js';
-import { createHoldPlay } from './holdPlay.js';
+import { createHoldPlay, stageEl } from './holdPlay.js';
 import { isEscape } from './escapeGoal.js';
-import { createEscapePlay } from './escapePlay.js';
+import { createEscapePlay, NAME_COL } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
 import { BATH_DARK } from './homeLook.js';
@@ -97,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.140.0';
+const VERSION = '2.141.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2348,18 +2348,41 @@ async function playCrumble(ev) {
 const tellName = (ev) => ev.name || TELL_NAMES[ev.kind];
 async function playTell(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
-  await camWait([u], 150); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
+  await camWait([u], 150); if (v.ink && v.ink.has('flare')) v.ink.setFrame(tellPose(ev)); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
   fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
   logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn.', 'e'); await sleep(800);
 }
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
-  await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip(); sfx.rumble(); fx.kick(0.6);
+  await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip();
+  const drawn = v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
+  const B = match.mode === 'mission' && STORY_BATTLES[match.fight] || {}, slow = !!B.yell, tk = runToken;
+  if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); if (B.yell.sound) playClip(B.yell.sound); sfx.lurch(); }
+  if (drawn) {
+    const a = v.root.position.clone(), to = ev.tiles.reduce((p, t) => p.add(world(t.x, t.z)), new THREE.Vector3()).divideScalar(ev.tiles.length).setY(a.y), dir = to.clone().sub(a).setY(0), ring = ev.kind === 'ring' || dir.length() < 0.4;
+    if (!ring) { dir.normalize(); await faceTo(v, a, to, 120); } else dir.set(0, 0, 0);
+    // slow and sloppy (Justin): he sways back too far, throws himself into it, and has to catch himself afterwards
+    const s = ring ? 1 : screenSide(dir), lean = (r) => { v.ink.lean = r; }, back = (k) => a.clone().addScaledVector(dir, k);
+    await tween(620, (k) => { v.root.position.copy(back(-0.16 * k)); lean(s * (0.2 * k + 0.05 * Math.sin(k * 11))); }); if (tk !== runToken) return;
+    v.ink.setFrame(ring ? 'flare' : 'attack'); sfx.swoosh();
+    await tween(380, (k) => { v.root.position.copy(back(-0.16 + 0.78 * k * k)); lean(s * (0.2 - 0.46 * k)); }); if (tk !== runToken) return;
+    tween(1150, (k) => { v.root.position.copy(back(0.62 * (1 - k) + 0.1 * Math.sin(k * 8) * (1 - k))); lean(s * (-0.26 * (1 - k) + 0.12 * Math.sin(k * 10) * (1 - k))); }).then(() => { if (tk !== runToken) return; v.root.position.copy(a); lean(0); if (views.get(v.id) === v && (v.ink.state === 'attack' || v.ink.state === 'flare')) v.ink.setFrame(restFrame(v)); });
+  } else if (slow) await sleep(700);
+  sfx.rumble(); fx.kick(0.6);
   const o = uPos(u), far = (t) => Math.hypot(world(t.x, t.z).x - o.x, world(t.x, t.z).z - o.z), rows = ev.tiles.slice().sort((a, b) => far(a) - far(b)), step = Math.max(3, Math.ceil(rows.length / 6));
   for (let i = 0; i < rows.length; i += step) { for (const t of rows.slice(i, i + step)) fx.burst(up(world(t.x, t.z), 0.2), ev.name ? 0xffc27a : 0xbfe8f4, { count: 7, speed: 2.4, size: 0.3 }); await sleep(70); }
-  if (!ev.hits.length) { logLine(tellName(ev) + ' hits nobody.', 'p'); fx.text('DODGED', up(o, 2.6), { color: '#9dffb0', size: 1.1, life: 1.4 }); await sleep(420); return; }
+  if (!ev.hits.length) { logLine(tellName(ev) + ' hits nobody.', 'p'); fx.text('DODGED', up(o, 2.6), { color: '#9dffb0', size: 1.1, life: 1.4 }); await sleep(slow ? 900 : 420); await warnHim(B, tk); return; }
   sfx.crit(); logLine('<b>' + tellName(ev) + '</b>: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', 'e');
   await Promise.all(ev.hits.map(async (h) => { const q = views.get(h.unitId), w = U(h.unitId); if (!q || !w) return; fx.text('-' + h.damage, up(uPos(w), 0.8), { color: '#ff9adf', size: 1.1 }); flashUnit(q); setFrac(q, h.hpAfter / w.maxHp); await sleep(420); if (h.killed) await deathAnim(q, 0x5fd0e8); }));
+  await warnHim(B, tk);
+}
+// v2.141 Sera tells him to stop (Justin), in the talk box: a line after each swing, the last one once her ability is open.
+async function warnHim(B, tk) {
+  if (!B.warn || !isDodge(state)) return; const open = dodgeReady(state), n = B.warn.length - 1, i = open ? n : Math.min(state.warned || 0, n - 1);
+  if (!open && (state.warned || 0) >= n) return; state.warned = (state.warned || 0) + 1;
+  const [who, text] = B.warn[i], box = stageEl('hpSay'), b = document.createElement('b'); b.textContent = who.toUpperCase(); box.style.setProperty('--c', NAME_COL[who] || '#ffd0a0'); box.replaceChildren(b, '“' + text + '”');
+  const line = box.lastChild; logNote('<b>' + who + '</b>: “' + text + '”', 'p', 'say'); requestAnimationFrame(() => { if (tk === runToken) box.classList.add('on'); });
+  await sleep(open ? 2100 : 1700); if (box.lastChild === line) box.classList.remove('on');
 }
 async function playEnrage(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
@@ -2434,7 +2457,12 @@ const storyPlay = {
     if (b.last.at) mission.save.setPos(mission.zone().id, ...b.last.at);   // where they stop running
     backToMission();
   },
-  side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
+  // v2.141 a slow push-in on one spot (the end of the bathroom fight); only from the normal cameras
+  push: (p, k, ms) => {
+    if (camEff() !== 'tac') return; camGo = null; camTween++; const t0 = controls.target.clone(), off = camera.position.clone().sub(t0), d0 = off.length(), d1 = d0 * k, tk = runToken; controls.minDistance = Math.min(controls.minDistance, d1);
+    tween(ms, (q) => { if (tk !== runToken) return; const e = q * q * (3 - 2 * q); controls.target.lerpVectors(t0, p, e); camera.position.copy(controls.target).addScaledVector(off, (d0 + (d1 - d0) * e) / d0); });
+  },
+  toCam: (p) => camera.position.clone().sub(p).setY(0).normalize(), side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
 };
 const escape = createEscapePlay(storyPlay);
 // v2.139 the fight with Sera's dad: her one move ends it, then the still pictures come up (squareStory.js).
@@ -2455,7 +2483,7 @@ const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { 
 function storyEnding(tk) {
   if (match.mode !== 'mission' || !mission) return false;
   const p = isEscape(state) ? escape : isDodge(state) ? knock : null; if (!p) return false;
-  busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.winner = 'player'; state.tell = null; refreshUI(); p.play(tk); return true;
+  busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.winner = 'player'; state.tell = null; refreshUI(); syncGoal(); p.play(tk); return true;
 }
 // v2.91 the two Enforcers who came with Kael: they stand at the exits, off the board, and never take part.
 const holdMen = new THREE.Group(); scene.add(holdMen);
@@ -4576,7 +4604,7 @@ function inkBillboards() {
       if (z && !busy) v.ink.setForm('zerk'); else if (!z && zu && zu.alive) v.ink.setForm('');
       if (v.ink.state === 'warn') v.ink.flip.rotation.z += Math.sin(T * 34) * 0.035 * Math.max(0, Math.sin(T * 2.6 + v.phase));   // the head shake comes in fits
     }
-    if ((v.ink.state === 'idle' || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
+    if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = v.ink.entry.loops && v.ink.entry.loops.idle ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
@@ -4589,6 +4617,7 @@ function inkBillboards() {
 // v2.50.2 (Justin): while a monster's aura ULT lasts (Inferno Aura, Blood Frenzy, its own Sanctuary Grove) its resting
 // pose is its ULT form, if the art has one; otherwise idle.
 const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
+const tellPose = (t) => (t.kind === 'ring' ? 'flare' : 'windup');
 function restFrame(v) {
   if (!v.ink) return 'idle';
   const u = state && U(v.id);
@@ -4598,6 +4627,7 @@ function restFrame(v) {
     const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
     if (on) return 'ult';
   }
+  if (state.tell && state.tell.by === u.id && v.ink.has('flare')) return tellPose(state.tell);   // v2.141 Dad stays wound up until the swing lands
   if (rageFull(u) && v.ink.has('warn')) return 'warn';   // v2.71 London Beak, about to snap
   // v2.51: art with a fighting stance ('ready') takes it while you have the piece selected
   if (v.id === sel && !busy && v.ink.has('ready')) return 'ready';

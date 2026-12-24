@@ -133,9 +133,15 @@ export const DAD_BATTLE = {
     ready: 'Now! Use <b>{ability}</b> on him.', aim: 'Tap <b>Dad</b>, then tap again to throw.'
   },
   readyChip: 'USE {ability}',
-  last: { after: [['Seraphina', '…Dad?']], log: '<b>Seraphina</b> throws the whole pot. He goes down and stays down.' },
+  // Every swing comes with this yell over his head (Justin). `sound` = a recording in assets/audio, for example
+  // 'assets/audio/dad_yell.mp3' (Justin's own voice or an actor's, no AI voices); null = a dull whoosh.
+  yell: { text: 'AHHHHH!', sound: null },
+  // What she says after his swings, one per swing; the last one comes when her ability opens.
+  warn: [['Seraphina', 'Dad, stop! It\'s me!'], ['Seraphina', 'Stop. I\'m warning you!']],
+  // after = what she says while she stands there, sigh = sitting next to him, before she lets herself drop (knockPlay.js)
+  last: { after: [['Seraphina', '…Dad?']], sigh: ['Seraphina', '*sigh*'], log: '<b>Seraphina</b> throws the whole pot. He goes down and stays down.' },
   rows: [
-    'C...C.',
+    'CC....',
     'C.....',
     '......',
     '.....C',
@@ -155,7 +161,7 @@ const DOORWAY = [
 ];
 // Straight from the one to the other, no fade: same position, years apart.
 const LYING_DOWN = [
-  { ...film('sera_floor'), hold: 2400, after: 900, playOut: true, music: null, lines: [['seraphina', '*sigh*'], ['seraphina', 'I\'m sorry, Dad.']] },
+  { ...film('sera_floor'), hold: 2400, after: 900, playOut: true, music: null, lines: [['seraphina', 'I\'m sorry, Dad.']] },
   { ...film('sera_tree'), hold: 3600, after: 900, music: null, lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
 ];
 
@@ -163,7 +169,7 @@ const LYING_DOWN = [
 export const SQUARE_MISSION = {
   id: 'seraphina', zone: 'square', name: 'The Square', base: 'seraphina', then: 'square',   // `then` = the city you walk on in afterwards
   party: ['seraphinaYoung', 'lucien'], partyFrom: 'seen:sera-lucien',
-  art: ['seraphinaYoung', 'lucien', 'dockworker', 'clerk', 'errandBoy', 'fishSeller', 'watchman', 'ldnWasher', 'ldnDocker', 'ldnThief', 'ldnBoss', 'seraDad', 'hero'],   // the only drawings this one needs
+  art: ['seraphinaYoung', 'lucien', 'dockworker', 'clerk', 'errandBoy', 'fishSeller', 'watchman', 'ldnWasher', 'ldnDocker', 'ldnThief', 'ldnBoss', 'seraHappy', 'seraDad', 'dadSink', 'bathSink', 'hero'],   // the only drawings this one needs
   coda: 'Years later. Two friends, one long road, and a sky worth one more minute.',
   steps: [
     { k: 'scene', id: 'sera-arrive' },

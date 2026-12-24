@@ -912,7 +912,7 @@ export function initExplore(deps) {
     });
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
     const mates = (mission ? mission.party : []).map((type) => { const cmd = type.startsWith('cmd:') ? type.slice(4) : null, v = hubModel(cmd ? 'symbol' : type, 'player', cmd, 0.95); v.root.add(blob(0.34)); scene.add(v.root); const dry = !grid || !isSolid(grid, Math.floor(me.x), Math.floor(me.z + 0.9)); return { type, v, x: me.x, z: me.z + (dry ? 0.9 : 0), face: 0, moving: false }; });
-    const npcs = zone.npcs.map((n, i) => { const p = person(n); p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
+    const npcs = zone.npcs.filter((n) => !n.still || art.ink).map((n, i) => { const p = person(n); if (n.still) p.root.visible = !!p.ud; else p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = n.still ? 2.3 : n.face !== undefined ? n.face : i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
     const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
     if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
     let post = null;   // v2.84 travel point: a signpost you can walk through, on a violet ring
@@ -1386,7 +1386,7 @@ export function initExplore(deps) {
       }
       for (const o of b.npcs) {
         if (o.p.ud || !want.includes(o.n.art) || !hasSpriteArt(o.n.art)) continue;
-        const p = person(o.n), old = o.p.root; p.root.add(blob(0.26)); p.root.position.copy(old.position); p.root.rotation.y = old.rotation.y;
+        const p = person(o.n), old = o.p.root; if (!o.n.still) p.root.add(blob(0.26)); p.root.position.copy(old.position); p.root.rotation.y = old.rotation.y;
         b.scene.remove(old); b.scene.add(p.root); o.p = p; clearSprite(o);
       }
     });
@@ -1495,7 +1495,7 @@ export function initExplore(deps) {
     const cands = [];
     for (const e of zone.encounters) if (stillThere(e, done)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
-    for (const n of zone.npcs) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
+    for (const n of zone.npcs) if (!n.still) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
     if (zone.travel) cands.push({ kind: 'travel', e: zone.travel, c: entityCentre(zone.travel), y: 1.1 });
     if (zone.trader) cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
@@ -1682,12 +1682,13 @@ export function initExplore(deps) {
         if (bb && bb.seq && bb.seq(o.n.pose)) { if (bb.state !== o.n.pose) { bb.play(o.n.pose); bb.t0 = -99; } bb.tick(T); } else if (!bb) o.p.body.rotation.x = -1.45;
         continue;
       }
+      if (o.n.still) continue;   // a sink, someone who doesn't notice you
       o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * (o.going ? 7 : 1.6) + o.phase)) * (o.going ? 0.07 : 0.02);
       if (o.n.frame && bb && bb.has && bb.has(o.n.frame) && bb.state !== o.n.frame) bb.setFrame(o.n.frame);   // he stands there in this drawing
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
-      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
+      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
     }
     if (built.post) built.post.userData.gem.rotation.y = T * 1.2;
     if (built.trader) built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;

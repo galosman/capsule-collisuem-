@@ -59,6 +59,7 @@ export const sfx = {
   boot: (v = 1) => { noise(0.12, { vol: 0.24 * v, freq: 420 }); tone(74, 0.3, { vol: 0.32 * v, slide: -34 }); noise(0.3, { vol: 0.05 * v, freq: 2600, delay: 0.03 }); },   // v2.88 a heavy boot on wet stone
   ring: () => { for (const d of [0, 0.42]) { tone(96, 0.3, { type: 'square', vol: 0.05, delay: d }); tone(1244, 0.28, { vol: 0.03, delay: d }); } },   // v2.91 a phone buzzing on a desk
   hangup: () => { noise(0.1, { vol: 0.2, freq: 5000 }); tone(620, 0.16, { type: 'square', vol: 0.05, delay: 0.12, slide: -260 }); },
+  lurch: () => { noise(0.75, { vol: 0.2, freq: 520 }); tone(150, 0.7, { type: 'triangle', vol: 0.12, slide: -90 }); noise(0.3, { vol: 0.16, freq: 240, delay: 0.55 }); },   // v2.141 a slow, heavy swing that misses its own balance
   rumble: () => { noise(0.9, { vol: 0.3, freq: 160 }); tone(58, 0.9, { type: 'triangle', vol: 0.22, slide: -22 }); noise(0.25, { vol: 0.1, freq: 900 }); },   // v2.85 the ground gives way
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },
