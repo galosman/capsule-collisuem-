@@ -8,7 +8,7 @@ export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'ashford', xp: 0, pts: cleanPoints(null, 1) });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1) });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -24,7 +24,7 @@ export function createExploreSave(storage) {
     const cleared = strs(d.cleared);
     // Saves from before the leveled passive (v2.114) get the XP of what they have already beaten.
     const xp = Number.isFinite(d.xp) ? Math.max(0, Math.floor(d.xp)) : cleared.reduce((n, id) => n + (FIGHTS[id] ? FIGHTS[id].xp : 0), 0);
-    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', xp, pts: cleanPoints(d.pts, levelAt(xp)) };
+    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -58,6 +58,8 @@ export function createExploreSave(storage) {
     see(id) { if (data.seen.includes(id)) return false; data.seen.push(id); write(); return true; },
     get where() { return data.where; },
     setWhere(zone) { data.where = zone; write(); },
+    // v2.136 a new game starts in The Square; its prologue opens Slum Sector 3. Saves from before that keep it open.
+    get slums() { return data.slums; }, openSlums() { data.slums = true; write(); },
     setPos(zone, x, z, face = 0) { data.pos[zone] = { x, z, face }; write(); },
     // Trader: one common, one uncommon and one rare card. Offers stay until bought (or maxed out).
     offers(zone, collection, rng = Math.random) {

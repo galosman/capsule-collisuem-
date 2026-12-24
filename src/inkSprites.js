@@ -114,7 +114,8 @@ export function loadLazySprites() {
 }
 // v2.70: only these ids (a capsule you own whose art is lazy, an outfit you wear).
 export function loadLazyArt(ids) {
-  return Promise.all(LAZY.filter(([id]) => ids.includes(id)).map(loadOnce)).then(() => { setTimeout(pump, 0); });
+  const want = new Set(ids); for (const [id, o] of ENTRIES) if (want.has(id) && o && o.as) want.add(o.as);   // an alias brings the drawing it borrows
+  return Promise.all(LAZY.filter(([id]) => want.has(id)).map(loadOnce)).then(() => { aliases(); setTimeout(pump, 0); });
 }
 // v2.70 an outfit (skins.js `art`) is drawn from its own sprite set, so it needs no repainting on top.
 const outfitArt = (skin) => (skin && skin.art && hasSpriteArt(skin.art) ? skin.art : null);

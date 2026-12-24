@@ -15,11 +15,11 @@ import { createProfile } from '../src/profile.js';
 const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const none = () => false;
 
-test('six origins, two of them playable', () => {
+test('six origins, three of them playable', () => {
   const l = originList(); assert.equal(l.length, 6);
-  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['kael', 'orphan']);
-  assert.deepEqual(l.filter((o) => originOpen(o.id)).map((o) => o.id), ['kael'], 'players get the harbor');
-  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['kael', 'orphan'], 'testers get the Cellar too');
+  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['kael', 'orphan', 'seraphina']);
+  assert.deepEqual(l.filter((o) => originOpen(o.id)).map((o) => o.id), ['seraphina', 'kael'], 'players get the Square and the harbor');
+  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['kael', 'orphan', 'seraphina'], 'testers get the Cellar too');
 });
 
 test('every mission step points at something that exists', () => {
@@ -66,7 +66,7 @@ test('junk in the save falls back to a fresh one', () => {
 
 test('story fights: the lead always stands on the board and takes their slots', () => {
   for (const b of Object.values(STORY_BATTLES)) {
-    assert.equal(squadCost(b.lead), b.lead === 'kaelYoung' ? 1 : 2);
+    assert.equal(squadCost(b.lead), ['kaelYoung', 'seraphinaYoung'].includes(b.lead) ? 1 : 2);
     const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3 || fixedSquad(b, none));
     const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
     assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);

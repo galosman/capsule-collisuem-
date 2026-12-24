@@ -9,7 +9,7 @@ const browser = await launch();
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 async function start(query, seed) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: w < 1000 });
-  const page = await ctx.newPage(), logs = []; watch(page, logs);
+  const page = await ctx.newPage(), logs = []; watch(page, logs, { newGame: !!seed });
   if (!process.env.URL) await installRoutes(page, ROOT);
   if (seed) await page.addInitScript((s) => { for (const [k, v] of Object.entries(s)) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, seed);
   await page.goto(URL + query, { waitUntil: 'load' }); await page.waitForFunction(() => window.__capsuleReady, null, { timeout: 90000 }); await page.waitForTimeout(600);
@@ -28,7 +28,7 @@ const clean = (t, name) => { const errs = t.logs.filter((l) => /error/i.test(l))
   const t = await start(''), { page, ev } = t;
   console.log('version', await ev(() => window.__capsule.version));
   await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300);
-  ok((await ev(() => document.querySelectorAll('#storyBar [data-z]').length)) === 3, 'three places on the small map'); await t.shot('menu');
+  ok((await ev(() => document.querySelectorAll('#storyBar [data-z]').length)) === 4, 'four places on the small map'); await t.shot('menu');
   await page.tap('#storyBar'); await page.waitForTimeout(900); ok(await t.openMap(), 'the map opens'); await t.shot('open');
   ok(!(await ev(() => /market|south|storm|factory|azurea/i.test(document.getElementById('atOv').textContent))), 'no tester or secret places');
   await t.pin('khemet'); ok(await ev(() => window.__capsule.travel.sel === 'khemet' && document.getElementById('atGo').disabled), 'Khemet is locked: ' + await page.textContent('#atCard p')); await t.shot('locked');
@@ -59,7 +59,7 @@ const clean = (t, name) => { const errs = t.logs.filter((l) => /error/i.test(l))
   const t = await start('?dev', { 'capsule.explore.v1': JSON.stringify({ where: 'ashford', gold: 77 }) }), { page, ev } = t;
   const real = () => ev(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !k.startsWith('dev.') && !k.endsWith('.dev') && k !== 'capsule.tester').sort())), before = await real();
   await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300); await page.tap('#storyBar'); await page.waitForTimeout(900); await t.shot('dev');
-  ok((await ev(() => document.querySelectorAll('#atStage [data-z]').length)) === 9, 'nine places in dev');
+  ok((await ev(() => document.querySelectorAll('#atStage [data-z]').length)) === 10, 'ten places in dev');
   await t.pin('therma'); await page.waitForTimeout(800); await t.quiet(); ok((await t.where()).zone === 'therma', 'one tap: Therma City'); await t.shot('hub');
   for (const id of ['market', 'south', 'khemet', 'ashford']) { await page.tap('#xTravel'); await page.waitForTimeout(300); await t.pin(id); await page.waitForTimeout(700); await t.quiet(); const p = await t.where(); ok(p.zone === id && p.on, 'from the city: ' + id + ' ' + JSON.stringify(p)); }
   for (const [id, m] of [['aethel', 'kael'], ['docks', 'orphan']]) { await page.tap('#xTravel'); await page.waitForTimeout(300); await t.pin(id); await page.waitForFunction((q) => { const e = window.__capsule.explore(); return e.active && e.mission && e.mission.id === q; }, m, { timeout: 60000 }).catch(() => {}); await t.quiet(); ok((await t.where()).m === m, 'prologue: ' + m); await t.shot(m); }

@@ -100,6 +100,34 @@ export const STORY_UNITS = {
     role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Its big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around itself. Below half HP it gets faster.',
     ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', ...SERPENT.burst, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
   },
+  // The Square (v2.136, Seraphina's prologue): the two friends before anything went wrong, and a stonemason who has had enough.
+  seraphinaYoung: {
+    name: 'Seraphina', element: 'Neutral', human: true, hp: 104, atk: 25, def: 15, move: 3, range: 1, crit: 0.1, movement: 'stride', model: 'seraphinaYoung', coat: 0xb4483c, hat: 0xe8c04a, unitClass: 'melee', form: 'seraphina_artist',
+    role: 'Fighter', trait: 'Human (Neutral). Paints cups by day. Never once backed down from anybody.',
+    ability: { id: 'mark', name: 'Paint Splash', kind: 'enemy', cost: 2, range: 4, dmgMult: 1.25, turns: 2, desc: 'Throws a pot of paint at an enemy in range: easy to spot, it takes +25% damage from every attack and ability for 2 turns.' }
+  },
+  lucien: {
+    name: 'Lucien', element: 'Neutral', human: true, hp: 86, atk: 17, def: 13, move: 3, range: 2, crit: 0.05, model: 'lucien', coat: 0xf0ece0, hat: 0x17171c, unitClass: 'melee',
+    role: 'Healer', trait: 'Human (Neutral). Scared, and here anyway. Throws from 2 tiles away.',
+    ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
+  },
+  squareMason: {
+    name: 'Stonemason', element: 'Neutral', human: true, hp: 132, atk: 21, def: 21, move: 2, range: 1, crit: 0.05, model: 'squareMason', skin: 'npc:sqMason', coat: 0x5a7ba0, hat: 0x3a3a3a, unitClass: 'defender',
+    role: 'Tank', trait: 'Human (Neutral). His family cut every column on this plaza. Slow, and very hard to move.',
+    ability: { id: 'holdLine', name: 'Hold the Line', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
+  },
+  tollBoss: {
+    name: 'Toll Boss', element: 'Neutral', human: true, hp: 92, atk: 21, def: 13, move: 2, range: 1, crit: 0.05, model: 'tollBoss', coat: 0x5a2c30, hat: 0x2a1c1c, unitClass: 'melee',
+    role: 'Bully', trait: 'Human (Neutral). Made up a toll last week. Collects it today.'
+  },
+  tollMan: {
+    name: 'Toll Man', element: 'Neutral', human: true, hp: 82, atk: 20, def: 11, move: 2, range: 1, crit: 0.05, model: 'tollMan', coat: 0x6a3a30, hat: 0x2a2020, unitClass: 'melee',
+    role: 'Bully', trait: 'Human (Neutral). Tips over stalls for money.'
+  },
+  tollThief: {
+    name: 'Toll Runner', element: 'Neutral', human: true, hp: 64, atk: 18, def: 9, move: 3, range: 2, crit: 0.05, model: 'tollThief', coat: 0x4a3040, hat: 0x201820, unitClass: 'melee',
+    role: 'Bully', trait: 'Human (Neutral). Throws stones from 2 tiles away and runs first when it goes wrong.'
+  },
   // What a missed Quota sends: red shadows of the people it took.
   crimsonShade: {
     name: 'Crimson Shade', element: 'Neutral', hp: 58, atk: 21, def: 9, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'shadowFiend', modelAs: 'shadowFiend', skin: 'crimsonShade', unitClass: 'melee',
@@ -117,6 +145,7 @@ export const isStoryUnit = (id) => !!STORY_UNITS[id];
 export const FORMS = {
   kael_pre_enforcer: { base: 'kael', unit: 'kaelYoung', name: 'Kael', note: 'Aethel, before the Enforcers' },
   kael_enforcer: { base: 'kael', unit: 'fieldKael', name: 'Kael', note: 'Arbiter Enforcer' },
+  seraphina_artist: { base: 'seraphina', unit: 'seraphinaYoung', name: 'Seraphina', note: 'The Square, before the Enforcers' },
   phattra_protege: { base: 'phattra', unit: 'fieldPhattra', name: 'Phattra', note: 'Cleo\'s protégé (the version used outside the story)' },
   phattra_rogue: { base: 'phattra', unit: null, name: 'Phattra', note: 'Coming later' }
 };

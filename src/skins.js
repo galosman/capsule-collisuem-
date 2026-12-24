@@ -32,6 +32,11 @@ export const SKINS = {
   'npc:kidWren': { name: 'Moss', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 110, s: 0.38, vk: 1.15, va: 0.02 } }] },
   'npc:kidMoss': { name: 'Plum', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 315, s: 0.4, vk: 1.15, va: 0.02 } }] },
   'npc:kidFinch': { name: 'Ochre', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 44, s: 0.6, vk: 1.3, va: 0.03 } }] },
+  // v2.136 The Square: people from other places in brighter clothes, and the toll men in theirs.
+  'npc:sqMason': { name: 'Blue', rules: [{ from: { h: [40, 22], s: [0.08, 0.36], v: [0.5, 1] }, to: { h: 208, s: 0.34, vk: 0.9, va: 0 } }] },
+  'npc:sqNews': { name: 'Russet', rules: [{ from: { h: [28, 22], s: [0.3, 0.8], v: [0.12, 0.52] }, to: { h: 24, s: 0.55, vk: 1.35, va: 0.02 } }] },
+  'npc:sqErrand': { name: 'Teal', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 178, s: 0.5, vk: 1.3, va: 0.03 } }] },
+  'npc:sqLamp': { name: 'Olive', rules: [{ from: { h: [224, 34], s: [0.2, 1], v: [0, 0.75] }, to: { h: 88, s: 0.36, vk: 1.3, va: 0.03 } }] },
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;

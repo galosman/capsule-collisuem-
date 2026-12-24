@@ -19,7 +19,7 @@ console.log('version', await ev(() => window.__capsule.version));
 ok(await page.isVisible('#segMode button[data-v=story]'), 'STORY in the mode picker');
 await page.tap('#segMode button[data-v=story]'); await page.waitForTimeout(300);
 ok(await page.isVisible('#storyOpts') && !(await page.isVisible('#skirmishOpts')) && !(await page.isVisible('#ladderOpts')), 'story panel replaces skirmish/ladder options');
-ok((await ev(() => document.querySelectorAll('#storyBar [data-z]').length)) === 3, '3 places on the small map');
+ok((await ev(() => document.querySelectorAll('#storyBar [data-z]').length)) === 4, '4 places on the small map');
 ok(await ev(() => document.querySelector('#storyBar [data-z=khemet]').classList.contains('locked')), 'Khemet locked on a fresh save');
 ok((await page.textContent('#btnStart')).includes('EXPLORE ASHFORD'), 'start button: ' + await page.textContent('#btnStart'));
 ok(!(await page.isVisible('#btnExplore')), 'separate EXPLORE button hidden in story mode');

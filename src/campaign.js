@@ -13,13 +13,14 @@ import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_MISSION } from './levelFive.js';
+import { SQUARE_MISSION } from './squareStory.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
   orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true, preview: true },
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
-  seraphina: { id: 'seraphina', name: 'Seraphina', place: 'Azurea', form: 'seraphina', img: 'assets/avatars/seraphina.webp', line: 'She inherited her father\'s Quota. It wants Lucien.' },
+  seraphina: { id: 'seraphina', name: 'Seraphina', place: 'The Square, Ashford', form: 'seraphina_artist', img: 'assets/portraits/seraphinaYoung.jpg', line: 'Two friends, one shared wall, and paint on everything. This is where the story begins.', ready: true, first: true },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
 };
 // Later missions of the main story (v2.85). Same shape as an origin, but they open no commander and are never your origin.
@@ -31,9 +32,10 @@ export const CHAPTERS = {
 export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
 export const originOpen = (id, tester = false) => { const o = storyCard(id); return !!(o && o.ready && (tester || !o.preview)); };
-export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]);
+export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]).sort((a, b) => !!b.first - !!a.first);   // `first` = where a new game starts
 
 export const MISSIONS = {
+  seraphina: SQUARE_MISSION,   // v2.136 The Square: every word of it is in squareStory.js
   kael: {
     id: 'kael', zone: 'aethel', name: 'Aethel Harbor', base: 'kael', party: ['kaelYoung'], recruit: 'kaelYoung',   // joins your capsules once this is finished
     coda: 'Years later, an Enforcer carries a baton shaped like a boy\'s stick. “It warned him every day,” he says. “Nobody ever asks why.”',
@@ -102,7 +104,7 @@ export function createMission(id, save) {
   const def = MISSIONS[id]; if (!def) return null;
   const base = CAMPAIGN_ZONES[def.zone], has = (f) => save.has(id, f), steps = def.steps.filter((s) => !s.off);
   const m = {
-    id, def, name: def.name, base: def.base, party: def.party, save: save.adapter(id, base.id), has,
+    id, def, name: def.name, base: def.base, get party() { return !def.partyFrom || has(def.partyFrom) ? def.party : []; }, save: save.adapter(id, base.id), has,
     zone: () => zoneView(base, has),
     sig: () => id + ':' + ((save.data.prologues[id] || { flags: [] }).flags.length),
     step: () => steps.find((s) => !stepDone(s, has)) || null,

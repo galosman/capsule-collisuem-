@@ -17,6 +17,7 @@
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
 import { PLACE_NAMES } from './placeNames.js';
+import { SQUARE } from './squareZone.js';
 import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
 
@@ -73,7 +74,8 @@ const ASHFORD = {
     { id: 'khemet', x: 5.5, z: 2.5, label: 'KHEMET BORDER GATE', to: 'khemet', arrive: { x: 15.5, z: 21.2, face: Math.PI },
       requires: ['ash-ember', 'ash-tide', 'ash-enforcer'], msg: 'Khemet Border Gate — sealed by Enforcers. Clear the wild yard first.' },
     { id: 'therma', x: 32, z: 21.5, label: 'TRAIN TO THERMA CITY', to: 'therma', arrive: { x: 6.5, z: 20.5, face: Math.PI },
-      requires: ['khe-boss'], msg: 'Train to Therma City — the northeast line is shut. Break the Seal of Khemet first.' }
+      requires: ['khe-boss'], msg: 'Train to Therma City — the northeast line is shut. Break the Seal of Khemet first.' },
+    { id: 'square', x: 32, z: 16.5, label: 'STAIRS TO THE SQUARE', to: 'square', arrive: { x: 4.2, z: 21.5, face: Math.PI / 2 }, msg: 'Up to The Square.' }
   ],
   signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
   labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
@@ -206,7 +208,7 @@ const THERMA = {
   preview: THERMA_SUBWAY
 };
 
-export const ZONES = { ashford: ASHFORD, khemet: KHEMET, therma: THERMA, market: MARKET, south: SOUTH };
+export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: KHEMET, therma: THERMA, market: MARKET, south: SOUTH };
 // Unreleased places: a zone marked `tester` and the `preview` parts of another zone only exist for testers.
 const previewed = new Map();
 export function withPreview(zone, tester) {
@@ -222,7 +224,7 @@ export function buildGrid(zone) {
   for (const [x0, z0, x1, z1, ch] of zone.rects) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) g[z][x] = ch;
   for (const [x, z, ch] of zone.cells) g[z][x] = ch;
   for (const c of zone.caches) g[c.z][c.x] = 'c';
-  for (const n of zone.npcs) g[n.z][n.x] = 'n';
+  for (const n of zone.npcs) if (!n.walk) g[n.z][n.x] = 'n';   // people who stroll about (`walk`) never block the way
   return g.map((r) => r.join(''));
 }
 

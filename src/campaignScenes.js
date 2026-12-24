@@ -4,6 +4,7 @@
 // unit's outfit. {name} = the player's own character.
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_SCENES, LEVEL5_SPEAKERS } from './levelFive.js';
+import { SQUARE_SCENES, SQUARE_SPEAKERS } from './squareStory.js';
 
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
@@ -25,7 +26,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -223,5 +224,6 @@ export const CAMPAIGN_SCENES = {
     { who: 'lead', text: 'Jude heard it. We just had to get it out.', focus: null },
     { who: 'radio', text: 'You\'re alive! You\'re all alive! ...I mean. Good. Come home.' }
   ],
+  ...SQUARE_SCENES,   // v2.136 The Square, Seraphina's prologue (squareStory.js)
   ...LEVEL5_SCENES   // v2.88 Kael and Orphan Man
 };

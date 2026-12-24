@@ -12,7 +12,7 @@ import { findPath } from './hubZones.js';
 // Banner colours: stripe and cloth. Never two stripes on white, or red / yellow / red and the like: no real flags.
 const FLAG = {
   dojo: [0x2e4a38, 0xc85a40], khemet: [0x1c746c, 0xe6b25a], ashford: [0x6a2630, 0x9fb0c4], therma: [0xff70c8, 0x5a3a8c],
-  south: [0x3a3430, 0xb8904e], aethel: [0x2c6e62, 0xd8ccA0], ruins: [0x3c4448, 0x8c8a80], market: [0x8a2f6a, 0xc49a4a]
+  south: [0x3a3430, 0xb8904e], aethel: [0x2c6e62, 0xd8ccA0], ruins: [0x3c4448, 0x8c8a80], market: [0x8a2f6a, 0xc49a4a], square: [0xb8553a, 0xe8c070]
 };
 // crows = how many circle; cats = how many walk along the edges in `walk` (n s w e); flags = how many banners.
 export const ARENA_LIFE = {
@@ -27,6 +27,7 @@ export const ARENA_LIFE = {
 };
 // lanterns = how many hang on house walls that face a street; crows circle over the empty side of the city.
 export const ZONE_LIFE = {
+  square: { cats: 3, flags: 6, flag: FLAG.square },
   ashford: { crows: 4, cats: 2, flags: 3, flag: FLAG.ashford },
   khemet: { crows: 4, cats: 3, flags: 5, flag: FLAG.khemet },
   therma: { crows: 3, cats: 3, flags: 4, flag: FLAG.therma, lanterns: 7 },

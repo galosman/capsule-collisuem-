@@ -90,7 +90,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.135.0';
+const VERSION = '2.136.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -103,7 +103,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', market: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', market: 'exploreMarket', south: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
 const hubTheme = () => (ex.zone.hushed ? null : ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
@@ -3651,7 +3651,7 @@ function paintRankResult(r) {
   box.innerHTML = rankResultHTML(r.before, r.s); blog.add('Ranked: ' + (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.', r.s.delta >= 0 ? 'p' : 'e');
 }
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
 
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
@@ -3672,8 +3672,9 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
 // when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['ashford', 'khemet', 'market', 'therma', 'south'].filter((id) => TESTER || !ZONES[id].tester);
+const STORY_ZONES = ['square', 'ashford', 'khemet', 'market', 'therma', 'south'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
+  square: 'Ashford\'s old art quarter, where the story begins. Marble, paint and a good market, with the smoke of the slums at the edge.',
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
   therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
@@ -3682,7 +3683,8 @@ const STORY_BLURB = {
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
 function storyReached(id) {
-  if (id === 'ashford' || DEV) return true;
+  if (id === 'square' || DEV) return true;
+  if (id === 'ashford') return ex.save.slums || campaign.done(PROLOGUE);
   const done = storyDone();
   return STORY_ZONES.some((z) => zoneOf(z, TESTER).exits.some((x) => x.to === id && exitOpen(x, done)));
 }
@@ -3694,9 +3696,10 @@ function storyStats(id) {
 const placeLook = (id) => {
   const o = SPOTS[id].origin; if (o) return campaign.done(o) ? 'cleared' : 'open';
   if (!storyReached(id)) return 'locked';
-  const st = storyStats(id); return st.bossWon || (!st.boss && st.won === st.fights) ? 'cleared' : 'open';
+  const st = storyStats(id); if (id === PROLOGUE_AT) return campaign.done(PROLOGUE) ? 'cleared' : 'open';
+  return st.bossWon || (!st.boss && st.won === st.fights) ? 'cleared' : 'open';
 };
-const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">Fights won ' + st.won + '/' + st.fights +
+const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">' + (id === PROLOGUE_AT ? 'Prologue ' + (campaign.done(PROLOGUE) ? '✓' : 'open') : 'Fights won ' + st.won + '/' + st.fights) +
   (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold</div>'; };
 // The card beside the map. A locked place only says how to get there.
 function placeCard(id) {
@@ -3719,12 +3722,13 @@ function travelTo(id) {
   if (started) resetToIdle();
   const inCity = ex.active; ex.stepOut(); if (mission) closeMission();
   if (SPOTS[id].origin) { startMission(SPOTS[id].origin, campaign.done(SPOTS[id].origin)); return; }
+  if (newStory()) { beginStory(); return; }
   ex.save.setWhere(id); { const p = ZONES[id].travel; if (inCity && p) ex.save.setPos(id, p.x, p.z + 0.9, 0); }   // from a city you arrive at the other travel point
   backToHub(); ex.toast('<b>' + ZONES[id].name.toUpperCase() + '</b>', 1800);
 }
 function paintStory() {
   if (!ex) return;
-  if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
+  if (!storyReached(ex.save.where)) ex.save.setWhere('square');
   travel.preview($('storyBar'));
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
   $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button><div class="meta"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
@@ -3732,7 +3736,7 @@ function paintStory() {
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
-const START_ORIGIN = 'kael';
+const START_ORIGIN = 'seraphina';
 function paintOrigins(inGame, story) {
   const b = $('btnOrigins'), open = Object.keys(ORIGINS).filter((id) => originOpen(id, TESTER)), left = open.filter((id) => !campaign.done(id));
   const next = left.includes(campaign.current) ? campaign.current : left.includes(START_ORIGIN) ? START_ORIGIN : left[0];
@@ -3803,13 +3807,13 @@ function paintMenu() {
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
-  $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : winPick() ? 'START FIGHT' : 'START DUEL';
+  $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : winPick() ? 'START FIGHT' : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
-  if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
+  if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
   if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -3923,7 +3927,7 @@ function idleSpec() {
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
-function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || z.theme; }
+function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || (ARENAS[z.theme] ? z.theme : 'classic'); }
 // The field version may be a level reward (profile.fieldOpen; open to all since v2.86), so a saved choice only counts once it is open.
 function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
 function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
@@ -3963,7 +3967,7 @@ async function openOrigins() {
 async function startMission(id, restart) {
   if (restart) campaign.replay(id);
   if (ORIGINS[id]) campaign.setCurrent(id);
-  await loadLazySprites();
+  await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites());   // a mission that lists its drawings loads only those
   if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
   walkMission();
@@ -3983,7 +3987,20 @@ async function missionDone(m) {
   if (m.def.after) await ex.arrival.picture(m.def.after.src, m.def.after.text);   // v2.93 the harbor burning, after the video
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
+  if (m.def.then) { walkOn(m.def.then); return; }
   closeMission(); openMenu(); updateMusic();
+}
+// v2.136 The Square: once its prologue is over the way down to Slum Sector 3 opens and you simply walk on.
+function walkOn(id) {
+  closeMission(); ex.save.openSlums(); ex.save.setWhere(id); ex.save.setPos(id, 16.5, 16.6, 0);
+  backToHub(); ex.toast('🔓 <b>THE WAY TO SLUM SECTOR 3 IS OPEN</b><br>Through the archway in the west.', 4200);
+}
+// A new game: nothing explored yet and the prologue not finished. Then the story opens with the prologue, not with a city.
+const PROLOGUE = 'seraphina', PROLOGUE_AT = 'square', newStory = () => !!ex && !DEV && !ex.save.slums && !campaign.done(PROLOGUE);
+async function beginStory() {
+  unlock(); sfx.select(); if (started) resetToIdle();
+  if (campaign.started(PROLOGUE)) { startMission(PROLOGUE); return; }
+  const go = await cg.origins(PROLOGUE); if (go) startMission(PROLOGUE); else paintMenu();
 }
 function missionFight(id, squad) {
   preloadMap();
@@ -4152,7 +4169,7 @@ function backToHub() {
 $('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
-$('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });
+$('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); });
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
 const commanderGlow = (id) => (COMMANDERS[id] && COMMANDERS[id].colors.glow) || 0xffd36b;

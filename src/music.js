@@ -6,7 +6,7 @@ import { startTrack } from './musicTrack.js';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const MODES = {
-  minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
+  major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
   mixolydian: [0, 2, 4, 5, 7, 9, 10], harmonic: [0, 2, 3, 5, 7, 8, 11]
 };
 
@@ -101,6 +101,11 @@ export const THEMES = {
     arp: { p: '0.......3.......', vol: 0.025, type: 'sine', oct: 1, echo: true },
     drums: { k: 'x...x...........', h: '', vol: 0.45 },
     lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
+  },
+  exploreSquare: { // The Square, Ashford's art quarter — a plucked guitar over a warm pad, late afternoon, nobody in a hurry
+    name: 'The Square', bpm: 84, root: 60, mode: 'major', prog: [0, 4, 5, 3, 0, 2, 3, 4],
+    pad: { type: 'triangle', vol: 0.036, cutoff: 1300 }, bass: { p: '0.......2...1...', vol: 0.1, type: 'sine' }, arp: { p: '0.1.2.3.2.1.2.1.', vol: 0.036, type: 'triangle', oct: 0, pluck: true, echo: true },
+    drums: { k: 'x...............', n: '', h: '....h.......h...', vol: 0.16 }, lead: { vol: 0.03, type: 'triangle', density: 0.4, oct: 1 }
   },
   exploreParty: { // the old tram stop — pots, wrenches and one good night (stops dead at the first footstep)
     name: 'All Accounted For', bpm: 118, root: 55, mode: 'mixolydian', prog: [0, 3, 4, 0],

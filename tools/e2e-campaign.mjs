@@ -25,7 +25,7 @@ const begin = async (o, played) => {
   if (!PLAYER) { await click('#segMode button[data-v=story]'); await wait(200); }
   ok(await page.isVisible('#btnOrigins'), 'prologue button: ' + await page.textContent('#btnOrigins')); await shot(o + '-menu'); await click('#btnOrigins'); await wait(400);
   ok(await page.isVisible('#cgOv .cgO'), 'Origin Select opens');
-  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === (PLAYER ? 5 : 4), 'the other origins are locked');
+  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === (PLAYER ? 4 : 3), 'the other origins are locked');
   if (PLAYER) { await click('#cgGo'); await wait(900); const q = await page.locator('#cgOv [data-p="0"]').boundingBox(), g = await page.locator('#cgGo').boundingBox(); ok(await page.isVisible('#cgOv .cgO') && q.y > 0 && q.y + q.height <= g.y + 1, 'START before answering scrolls to the question'); await shot(o + '-question'); }
   await ev(({ o, played }) => { document.querySelector(`#cgOv [data-o=${o}]`).click(); document.getElementById('cgName').value = 'Ro'; document.querySelector(`#cgOv [data-p="${played ? 1 : 0}"]`).click(); }, { o, played });
   await shot(o + '-origins'); await click('#cgGo');
@@ -109,7 +109,7 @@ if (PART !== 'orphan') {
   ok(await until(() => !!document.getElementById('cgDone')), 'PROLOGUE COMPLETE'); await wait(300); await shot('kael-done'); await click('#cgGo'); await wait(700);
   ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().active)), 'back on the menu');
   ok(await ev(() => window.__capsule.campaign.originId === 'kael' && window.__capsule.campaign.done('kael')), 'origin saved as Kael');
-  if (PLAYER) { ok(!(await page.isVisible('#btnOrigins')), 'finished: the button leaves the front page'); ok(await ev(() => window.__capsule.profile.earned('kaelYoung') && window.__capsule.profile.isCommanderEarned('kael')), 'both Kaels unlocked');
+  if (PLAYER) { ok(/SERAPHINA/.test(await page.textContent('#btnOrigins')), 'finished: the button offers the next prologue, The Square'); ok(await ev(() => window.__capsule.profile.earned('kaelYoung') && window.__capsule.profile.isCommanderEarned('kael')), 'both Kaels unlocked');
     await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnOrigins'), 'Story mode keeps it: ' + await page.textContent('#btnOrigins')); await click('#segMode button[data-v=skirmish]'); ok((await real()) === before, 'the rest of the save is untouched: ' + before);
     await click('#btnTeam'); await wait(400); await ev(() => [...document.querySelectorAll('#teamRoster .mtile')].find((e) => /Kael/.test(e.textContent)).scrollIntoView({ block: 'center' })); await wait(300); await shot('team-open'); await click('#btnTeamBack'); await wait(300); }
   // the torn outfit + Orin's picture

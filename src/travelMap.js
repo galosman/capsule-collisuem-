@@ -11,6 +11,7 @@ import { pickDir } from './gamepad.js';
 
 export const ATLAS_IMG = 'assets/map/atlas.webp', ATLAS_SMALL = 'assets/map/atlas-small.webp', ATLAS_TITLE = 'World Atlas';
 export const SPOTS = {
+  square: { x: 0.585, y: 0.745, side: 'r' },   // v2.136 Ashford's old art quarter, up the hill
   ashford: { x: 0.47, y: 0.82, side: 'b' },
   khemet: { x: 0.243, y: 0.395, side: 't' },
   market: { x: 0.422, y: 0.505, side: 'l' },
@@ -197,5 +198,5 @@ export function createTravelMap(deps) {
     bar.innerHTML = ids.map((id) => { const l = deps.look(id); return `<span class="dotp ${l}${id === deps.current() ? ' sel' : ''}" data-z="${id}" style="left:${SPOTS[id].x * 100}%;top:${SPOTS[id].y * 100}%">${l === 'cleared' ? '✓' : ''}</span>`; }).join('') + '<span class="open">OPEN MAP</span>';
     bar.setAttribute('aria-label', 'Open the travel map. Now at ' + PLACE_NAMES[deps.current()]); bar.onclick = open;
   }
-  return { open, close, isOpen, preview, pad, get sel() { return sel; }, at: (id) => { const r = stage.getBoundingClientRect(), s = toScreen(view, r.width, r.height, SPOTS[id]); return { x: r.left + s.x, y: r.top + s.y - 20 }; }, get view() { return view; }, get gliding() { return !!raf; } };
+  return { open, close, isOpen, preview, pad, look: (id) => deps.look(id), get sel() { return sel; }, at: (id) => { const r = stage.getBoundingClientRect(), s = toScreen(view, r.width, r.height, SPOTS[id]); return { x: r.left + s.x, y: r.top + s.y - 20 }; }, get view() { return view; }, get gliding() { return !!raf; } };
 }

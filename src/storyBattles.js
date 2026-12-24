@@ -8,6 +8,7 @@
 import { CONFIG, squadCost } from './rules.js';
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_BATTLE } from './levelFive.js';
+import { SQUARE_BATTLE } from './squareStory.js';
 import { SERPENT } from './serpentTuning.js';
 
 export const STORY_BATTLES = {
@@ -105,6 +106,7 @@ export const STORY_BATTLES = {
     ],
     places: { player: [[4, 9], [4, 6], [3, 7], [6, 7], [5, 8], [2, 7]], enemy: [[4, 0]] }
   },
+  square: SQUARE_BATTLE,   // v2.136 the first fight of a new game (squareStory.js)
   level5: LEVEL5_BATTLE   // v2.88 Kael and Orphan Man (levelFive.js, holdGoal.js)
 };
 export const isStoryBattle = (id) => !!STORY_BATTLES[id];

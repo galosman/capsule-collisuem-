@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.135.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.136.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -316,6 +316,13 @@ Current version: **2.135.0** (marker: `<meta name="game-version">`, "VERSION x.y
     - `node tools/ult-duel.mjs OLD/src/ai.js 120 [types]` = new against an older version (`git archive`) on every map, with ULTs per fight and the health they moved. All four ULT monsters on both sides: new wins 54% of 720, flames 6 to 17 health per fight, grove 11 to 18, whirlpool 35 to 49. Random squads 52%. Diving more eagerly (cheaper `walk` / `risk`) did more fire damage but won less. Ladder, bosses, story as hard as before (within noise).
   - UI (commanderUI.js): ULT button ("n READY", ring = the one closest to ready) → `paintList` (`status().options` from main.js: key 'cmd' or unit id, pct, uses, left, why = USED / FALLEN / FROZEN / ACTIVE / CD n / NEXT TURN / charge %), each row has its own bar, only charged ones are gold; tap one = its own panel, ◀ ALL ULTS back. A charged monster also glows on the board (`auraRest`). A team with one single ULT (prologues) skips the list. New ULTs need a `short` line (one phone line, about 40 characters).
   - Tests `tests/monsterUlts.test.mjs`, `tools/e2e-mult.mjs W H tag`.
+- The Square + Seraphina's prologue (v2.136, Justin's brief 2026-12-24: Ashford's old art quarter, "this is where the story begins"): PUBLIC, and a NEW game starts here.
+  - `src/squareStory.js` = ALL words of the prologue (speakers, scenes, bubble lines, fight text; Justin wants to write the beats himself, everything is Claude's placeholder except Lucien's "From crafting hand paint to Seraphina the great… wow."), plus `SQUARE_MISSION` and `SQUARE_BATTLE` (9x9, Seraphina + Lucien + a mason against three toll men, coach tips; story-sim 100%). The header says how to edit. Lucien is "she", nervous but warm; her curse comes later, don't hint at how.
+  - `src/squareZone.js` = the walkable place: `SQUARE` (free roam: travel point, trader, 3 caches, no fights) and `SQUARE_STORY` (the same map during the prologue, arch to the slums shut). NPC field `walk: [[x, z], ...]` = strolls between those spots (`stepWalker` in explore.js; the route has to be free, tested). `src/squareLook.js` = the drawing + the battle look. Music `exploreSquare` (music.js; `major` scale added).
+  - Mission fields (campaign.js): `then` = zone you stand in after PROLOGUE COMPLETE, `partyFrom` = the flag (e.g. `seen:sera-lucien`) after which the party follows you, `art` = lazy sprites to load.
+  - New game: `newStory()` in main.js = explore save `slums: false` and the prologue not done → Story / EXPLORE opens the prologue first (`beginStory`), Slum Sector 3 opens when it is finished (`openSlums`). Saves from before (no `slums` field) keep everything open and get the prologue as an extra button. Dev mode skips the gate. Kael's harbor stays selectable; originId = first finished prologue, as before.
+  - Figures: `seraphinaYoung`, `lucien` (pose 6 of Justin's walk sheet, single pictures) are placeholders cut from Justin's own pictures. Sheet: /mnt/project-files/commanders/lucien/; poses 1 and 4 step with the same leg, a corrected sheet is coming, then slice it as Lucien's `walk` loop.
+  - Tests `tests/square.test.mjs`, `tools/e2e-square.mjs W H tag` (PART=new | old | hub, ART=classic, URL env without a query for live). tools/lib.mjs `watch()` gives other tests a save from before v2.136; pass `{newGame: true}` for a real first start or when the test seeds its own explore save before loading.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

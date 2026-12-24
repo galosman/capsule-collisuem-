@@ -9,6 +9,7 @@
 // The Cellar: '.' flagstones  '#' stone wall  'd' locked door 'O' open door (solid)  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
 import { sunkCells } from './collapse.js';
 import { LEVEL5_ZONE } from './levelFive.js';
+import { SQUARE_STORY } from './squareZone.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
 export const AETHEL_RUN = {
@@ -117,6 +118,7 @@ export const CAMPAIGN_ZONES = {
     ],
     scenes: {}
   },
+  square: SQUARE_STORY,   // v2.136 Ashford's art quarter during Seraphina's prologue (squareZone.js)
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
 

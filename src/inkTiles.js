@@ -4,7 +4,7 @@
 const C = 256;
 export const KINDS = ['meadow', 'sand', 'cobble', 'setts', 'slab', 'plank', 'moss', 'water', 'ice', 'lava'];
 // Ground of each battle map; a map that isn't listed gets paving stones.
-export const GROUND = { coliseum: 'meadow', khemet: 'sand', ashford: 'cobble', azurea: 'slab', cellar: 'slab', market: 'plank' };
+export const GROUND = { coliseum: 'meadow', khemet: 'sand', ashford: 'cobble', azurea: 'slab', cellar: 'slab', square: 'slab', market: 'plank' };
 export const kindOf = (theme, type) => ({ Water: 'water', Ice: 'ice', Lava: 'lava', Forest: 'moss' })[type] || GROUND[theme] || 'setts';
 const INKC = [20, 16, 15], LIGHT = { cobble: [240, 246, 255], water: [214, 240, 250], ice: [250, 254, 255], lava: [255, 150, 60], moss: [176, 206, 120] }, PAPER = [250, 238, 212];
 const rgb = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];

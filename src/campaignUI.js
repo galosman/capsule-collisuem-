@@ -13,7 +13,7 @@ const CSS = `
 #cgOv h5{margin:14px 0 6px;font-size:11px;letter-spacing:.16em;color:#ffd27a}
 .cgO{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cgO button{position:relative;display:flex;gap:9px;align-items:center;text-align:left;padding:7px;min-height:84px;border-radius:12px;white-space:normal;text-transform:none;letter-spacing:0}
-.cgO button.on{outline:2.5px solid #ffc860;outline-offset:-1px}.cgO button.lock{opacity:.5;min-height:0}.cgO button.lock i{display:none}.cgO button.lock .pic{height:52px}
+.cgO button:only-child{grid-column:1/-1}.cgO button.on{outline:2.5px solid #ffc860;outline-offset:-1px}.cgO button.lock{opacity:.5;min-height:0}.cgO button.lock i{display:none}.cgO button.lock .pic{height:52px}
 .cgO .pic{flex:none;width:56px;height:70px;border-radius:9px;overflow:hidden;background:#1c222e}.cgO .pic img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}.cgO .pic img.spr{object-position:50% 0}
 .cgO b{display:block;font-size:15px;line-height:1.1}.cgO small{display:block;font-size:10.5px;font-weight:800;color:#ffd27a;margin:2px 0 3px;letter-spacing:.03em}.cgO i{font-style:normal;font-size:11px;font-weight:600;line-height:1.25;display:block;opacity:.85}
 .cgO .tag{display:inline-block;margin-top:4px;font-size:9px;font-weight:900;letter-spacing:.06em;padding:2px 6px;border-radius:8px;background:#0a0d14;color:#ffd27a}
@@ -51,10 +51,12 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ov.classList.contains('hidden') && $('.pfX')) { e.preventDefault(); $('.pfX').click(); } });
 
   // Resolves with { origin, restart } or null.
-  function origins() {
-    let pick = can(save.current) ? save.current : 'kael', played = save.played;
-    const p = open(X + '<div class="logo-kicker">STORY · PROLOGUES</div><div class="logo">WHERE IT STARTS</div><p class="nt">You give the orders. Pick whose story you walk into.</p><div class="cgO">' +
-      originList().map((o) => '<button data-o="' + o.id + '" class="' + (can(o.id) ? '' : 'lock') + '"><span class="pic"><img alt="" src="' + o.img + '" class="' + (o.sprite ? 'spr' : '') + '"></span><span><b>' + esc(o.name) + '</b><small>' + esc(o.place) + '</small><i>' + esc(o.line) + '</i>' +
+  // `only` = the first screen of a new game: that one prologue, no others to pick from.
+  function origins(only = null) {
+    const list = originList(), next = list.find((o) => can(o.id) && !save.done(o.id)) || list[0];
+    let pick = only || (can(save.current) && !save.done(save.current) ? save.current : next.id), played = save.played;
+    const p = open(X + '<div class="logo-kicker">STORY · PROLOGUES</div><div class="logo">WHERE IT STARTS</div><p class="nt">You give the orders. ' + (only ? 'Your story begins in The Square.' : 'Pick whose story you walk into.') + '</p><div class="cgO">' +
+      list.filter((o) => !only || o.id === only).map((o) => '<button data-o="' + o.id + '" class="' + (can(o.id) ? '' : 'lock') + '"><span class="pic"><img alt="" src="' + o.img + '" class="' + (o.sprite ? 'spr' : '') + '"></span><span><b>' + esc(o.name) + '</b><small>' + esc(o.place) + '</small><i>' + esc(o.line) + '</i>' +
         '<span class="tag">' + (!can(o.id) ? 'COMING SOON' : save.done(o.id) ? '✓ DONE' : save.started(o.id) ? 'CONTINUE' : 'PLAY') + '</span></span></button>').join('') + '</div>' +
       '<h5>YOUR CHARACTER</h5><div id="cgHero"><span class="pic"><img alt="" src="assets/sprites/hero.png"></span><input id="cgName" maxlength="16" placeholder="Your name" autocomplete="off" aria-label="Your name" value="' + esc(save.hero.name) + '"></div>' +
       '<h5>YOUR ULT</h5><div class="cgU">' + save.hero.ults.map((u) => '<button data-u="' + u + '">' + esc(HERO_ULTS[u].ult.name) + '</button>').join('') + '</div><p class="nt" id="cgUd"></p>' +

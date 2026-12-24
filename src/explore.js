@@ -22,6 +22,7 @@ import { southLooks } from './southLook.js';
 import { ruinsLook } from './ruinsLook.js';
 import { levelFiveLooks } from './levelFiveLook.js';
 import { createCollapse } from './collapse.js';
+import { squareLooks } from './squareLook.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
 import { portraitURL } from './rivalSprites.js';
 import { createExploreSave } from './exploreSave.js';
@@ -242,6 +243,11 @@ function buildCity(zone, grid, open = new Set()) {
   for (let i = 0; i < 4; i++) put(G, CYL, X(16.4 + i * 0.7), 1.08, Z(5.65), 0.11, 0.26, 0.11, i % 2 ? 0x6fe7d0 : 0xffb35a);
   lamps.push({ x: X(17.5), y: 1.3, z: Z(5.7), color: 0xffc070, s: 0.9 }); pools.push({ x: X(17.5), z: Z(6.3), r: 1.8 });
   void t;
+
+  // Pale steps up to The Square (v2.136): the only clean stone in the slums.
+  for (let i = 0; i < 4; i++) put(S, BOX, X(33.2 + i * 0.32), 0.1 + i * 0.2, Z(16.5), 0.34, 0.22 + i * 0.4, 2.6, i % 2 ? 0xe7dcc6 : 0xf1e8d6);
+  for (const z of [15, 18]) { put(S, CYL, X(33.5), 1.2, Z(z), 0.2, 2.4, 0.2, 0xf1e8d6); put(S, BOX, X(33.5), 2.46, Z(z), 0.56, 0.16, 0.56, 0xe7dcc6); }
+  put(G, BOX, X(33.5), 2.72, Z(16.5), 0.12, 0.2, 3.2, 0xffcf80); lamps.push({ x: X(33.5), y: 2.7, z: Z(16.5), color: 0xffcf80, s: 1 }); pools.push({ x: X(32), z: Z(16.5), r: 2.2 });
 
   // Train to Azurea: tracks and a parked carriage beyond the east wall.
   for (const rx of [34.85, 35.85]) put(S, BOX, X(rx), 0.06, Z(13), 0.08, 0.1, 40, 0x7a7f88);
@@ -699,8 +705,8 @@ const LOOKS = {
       H: '#123048', g: '#3a7ab0', h: '#3fd0ff', D: '#3a1a1e', t: '#0a0c10', B: '#6a7080', T: '#7a4a2a' } }
 };
 
-const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -1333,7 +1339,8 @@ export function initExplore(deps) {
   }
   function person(n) {   // an NPC: its own sprite / piece when it has one, else a townsperson
     const cmd = n.art && n.art.startsWith('cmd:') ? n.art.slice(4) : null, art1 = cmd ? 'symbol' : n.art;
-    if (!n.art || (!cmd && !CONFIG.monsters[art1] && !(art.ink && hasSpriteArt(art1)))) return townsperson(n.coat || 0x4a4036, n.hat || 0x2a2420);
+    const mon = CONFIG.monsters[art1], late = art.ink && mon && mon.coat && !hasSpriteArt(art1);   // late = its drawing is still loading (dressPeople swaps it in)
+    if (!n.art || late || (!cmd && !mon && !(art.ink && hasSpriteArt(art1)))) return townsperson(n.coat || 0x4a4036, n.hat || 0x2a2420);
     return hubModel(art1, 'player', cmd, n.scale || 0.95);
   }
   // A pack on the map: its leader's drawing when the encounter dresses it as a local (`looks`), else the battle piece.
@@ -1353,7 +1360,7 @@ export function initExplore(deps) {
   const drawnBoss = (e) => !!(e.boss && !e.cmd && art.ink && hasSpriteArt(e.rival));
   function bossModel(e) { return hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd || drawnBoss(e) ? 0.95 : 1.15, e.rival); }
   function dressPeople() {
-    const z = zone, want = z.npcs.filter((n) => n.art && !CONFIG.monsters[n.art] && !n.art.startsWith('cmd:')).map((n) => n.art);
+    const z = zone, want = z.npcs.filter((n) => n.art && !(CONFIG.monsters[n.art] && hasSpriteArt(n.art)) && !n.art.startsWith('cmd:')).map((n) => n.art);
     if (z.watcher) want.push(z.watcher.art);
     for (const e of z.encounters) if (e.boss && e.rival) want.push(e.rival);   // no effect when he has no drawn art
     for (const e of z.encounters) if (e.looks) want.push(...Object.values(e.looks).map((l) => l.art));   // drawn, or about to be on the battle board
@@ -1381,10 +1388,20 @@ export function initExplore(deps) {
     if (v.ud.ink) v.ud.ink.flip.traverse((o) => { if (o.isMesh) { o.material.transparent = true; o.material.alphaTest = 0.02; o.material.depthWrite = false; mats.push(o.material); } });
     v.root.visible = false; scene.add(v.root); return { v, mats, i: 0, a: 0, wait: 0 };
   }
+  // v2.136 people with a `walk` stroll from cell to cell (squareZone.js) and stop to look at you when you come close.
+  function stepWalker(o, dt) {
+    const n = o.n, to = n.walk[(n.wi || 0) % n.walk.length], dx = to[0] - n.x, dz = to[1] - n.z, d = Math.hypot(dx, dz);
+    o.going = false; if (Math.hypot(me.x - n.x - 0.5, me.z - n.z - 0.5) < 1.7) return;
+    if (d < 0.05) { if (!n.rest) n.rest = T + 1 + hash(n.wi || 0, to[0], to[1]) * 3; else if (T > n.rest) { n.rest = 0; n.wi = ((n.wi || 0) + 1) % n.walk.length; } return; }
+    const k = Math.min(1, dt * 0.85 * (n.pace || 1) / d); n.x += dx * k; n.z += dz * k; o.going = true;
+    o.p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); o.p.root.rotation.y = Math.atan2(dx, dz);
+  }
   // Opens a mission's place (main.js calls it for a new start, a resume, and the walk back after a fight).
   function enterMission(m) {
     endChase(); endFlee();
-    mission = m; save = m.save; goal = null; built = null;
+    // Gold and caches found on the way belong to the same purse as everywhere else.
+    const w = worldSave; mission = m; goal = null; built = null;
+    save = Object.defineProperty({ ...m.save, addGold: w.addGold, spend: w.spend, cache: w.cache, openCache: w.openCache, offers: w.offers, buy: w.buy, get where() { return m.save.where; } }, 'gold', { get: () => w.gold });
     useZone(); document.body.classList.add('mission');
     enter();
   }
@@ -1648,13 +1665,14 @@ export function initExplore(deps) {
     }
     if (built.watcher) stepWatcher(dt);
     for (const o of built.npcs) {
+      if (o.n.walk && !scene) stepWalker(o, dt);
       if (o.run) { const k = Math.min(1, (T - o.run.t) / 1.5), r = o.p.root; r.position.set(o.run.x + (o.run.tx - o.run.x) * k, 0, o.run.z + (o.run.tz - o.run.z) * k); r.rotation.y = Math.atan2(o.run.tx - o.run.x, o.run.tz - o.run.z); o.p.body.position.y = Math.abs(Math.sin(k * 22)) * 0.1; r.visible = k < 1; continue; }
       const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
       if (o.n.pose) {   // lying where they fell: the last drawing of that pose, no turning, no bob
         if (bb && bb.seq && bb.seq(o.n.pose)) { if (bb.state !== o.n.pose) { bb.play(o.n.pose); bb.t0 = -99; } bb.tick(T); } else if (!bb) o.p.body.rotation.x = -1.45;
         continue;
       }
-      o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * 1.6 + o.phase)) * 0.02;
+      o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * (o.going ? 7 : 1.6) + o.phase)) * (o.going ? 0.07 : 0.02);
       if (o.n.frame && bb && bb.has && bb.has(o.n.frame) && bb.state !== o.n.frame) bb.setFrame(o.n.frame);   // he stands there in this drawing
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
