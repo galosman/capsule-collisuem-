@@ -12,7 +12,8 @@ import { planAction, DIFFICULTY } from './ai.js';
 export const FORESIGHT = { normal: { plans: 3, again: 2 }, hard: { plans: 10, again: 5 }, slice: 8 };
 // What the end of a turn is worth: a person still standing, their health on top, a commander's health, 1% on the way to the win.
 export const WORTH = { alive: 12, life: 11, base: 60, score: 0.5 };
-export const thinksAhead = (state, level) => !!FORESIGHT[level] && !!state.big;
+// `think` = {plans, again} from the caller (the ranked Coliseum, ranked.js): thinks ahead in normal turns too, as deep as it says.
+export const thinksAhead = (state, level, think = null) => !!think || (!!FORESIGHT[level] && !!state.big);
 
 // The ways it tries to play a turn: the usual one first, then bolder, more careful and simply different ones.
 const { normal, hard } = DIFFICULTY;
@@ -36,15 +37,15 @@ export function act(s, a, rng) {
 }
 
 // How well `team` stands: people (a hurt one is worth less), commanders, and the win % of an objective.
-export function standing(s, team) {
+export function standing(s, team, W = WORTH) {
   if (s.winner) return s.winner === team ? 1000 : s.winner === 'draw' ? 0 : -1000;
   let v = 0;
   for (const u of livingUnits(s)) {
     if (isProp(u)) continue;
-    const life = u.hp / u.maxHp, w = cfgOf(u).isSymbol ? WORTH.base * life : WORTH.alive + WORTH.life * life;
+    const life = u.hp / u.maxHp, w = cfgOf(u).isSymbol ? W.base * life : W.alive + W.life * life;
     v += u.team === team ? w : -w;
   }
-  if (s.win && s.win.score) v += (s.win.score[team] - s.win.score[opposing(team)]) * WORTH.score;
+  if (s.win && s.win.score) v += (s.win.score[team] - s.win.score[opposing(team)]) * W.score;
   return v;
 }
 
@@ -56,7 +57,7 @@ export function createForesight() {
   const known = (s) => (plan && plan.length && plan[0].seen === picture(s) ? plan.shift().action : null);
 
   // Generator: yields after every single step, returns the best turn as [{seen, action}].
-  function* think(state, team, rng, style, tries) {
+  function* think(state, team, rng, style, tries, look = 1, worth = WORTH) {
     let best = null; const seen = new Set();
     for (let i = 0; i < tries; i++) {
       const s = cloneState(state), steps = [];
@@ -68,31 +69,35 @@ export function createForesight() {
       }
       const end = picture(s); if (seen.has(end)) continue; seen.add(end);
       if (!s.winner) endTurn(s);
-      for (let g = 0; g < 60 && !s.winner && s.turn !== team; g++) {   // what would they do about it?
-        const a = planAction(s, s.turn, REPLY, noCrit);
-        yield;
-        if (a.type === 'end' || !act(s, a, noCrit)) { endTurn(s); break; }
+      for (let ply = 0; ply < look && !s.winner; ply++) {   // what would they do about it? (look 2: and what could I do then?)
+        const who = s.turn;
+        for (let g = 0; g < 60 && !s.winner && s.turn === who; g++) {
+          const a = planAction(s, who, REPLY, noCrit);
+          yield;
+          if (a.type === 'end' || !act(s, a, noCrit)) { endTurn(s); break; }
+        }
       }
-      const score = standing(s, team);
+      const score = standing(s, team, worth);
       if (!best || score > best.score) best = { score, steps };
       if (s.winner === team) break;
     }
     return best ? best.steps : [{ seen: picture(state), action: { type: 'end' } }];
   }
-  const start = (state, team, level, rng, style) => {
+  const start = (state, team, level, rng, style, deep) => {
     const turn = state.turnNumber + state.turn, first = turn !== lastTurn; lastTurn = turn;
-    return think(state, team, rng, style, FORESIGHT[level][first ? 'plans' : 'again']);
+    const f = deep || FORESIGHT[level];
+    return think(state, team, rng, style, f[first ? 'plans' : 'again'], f.look, f.worth);
   };
   return {
     forget() { plan = lastTurn = null; },   // a new turn or fight
-    next(state, team, level = 'hard', rng = Math.random, style = null) {
+    next(state, team, level = 'hard', rng = Math.random, style = null, deep = null) {
       const a = known(state); if (a) return a;
-      const t = start(state, team, level, rng, style); let r; do r = t.next(); while (!r.done);
+      const t = start(state, team, level, rng, style, deep); let r; do r = t.next(); while (!r.done);
       plan = r.value; return plan.shift().action;
     },
-    async nextSoon(state, team, level, rng, style, pause) {
+    async nextSoon(state, team, level, rng, style, pause, deep = null) {
       const a = known(state); if (a) return a;
-      const t = start(state, team, level, rng, style); let r, t0 = performance.now();
+      const t = start(state, team, level, rng, style, deep); let r, t0 = performance.now();
       do { r = t.next(); if (!r.done && performance.now() - t0 > FORESIGHT.slice) { if (await pause() === false) return { type: 'end' }; t0 = performance.now(); } } while (!r.done);
       plan = r.value; return plan.shift().action;
     }

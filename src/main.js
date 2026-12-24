@@ -86,11 +86,13 @@ import { FIELD_UNITS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
+import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
+import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.128.0';
+const VERSION = '2.129.0';
 const $ = (id) => document.getElementById(id);
-injectRivalStyles(); preloadRivals();
+injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
 // cards and settings are saved separately ("dev." keys) so the real save is never touched.
 // v2.69 (Justin: "take off the dev mode" without losing the prologues): the switch in ⚙ and the menu turns the cheats
@@ -132,7 +134,7 @@ function updateMusic() {
   if (ex && ex.active) { playTheme(hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
-  playTheme(match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((STORY_BATTLES[match.fight] || {}).music || 'stage3') : 'arena');
+  playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((STORY_BATTLES[match.fight] || {}).music || 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
@@ -2576,7 +2578,7 @@ async function runEnemyTurn(tk) {
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
-    const a = thinksAhead(state, match.ai) ? await mind.nextSoon(state, 'enemy', match.ai, Math.random, match.style, () => nextPicture(tk)) : planAction(state, 'enemy', match.ai, Math.random, match.style);
+    const a = thinksAhead(state, match.ai, match.think) ? await mind.nextSoon(state, 'enemy', match.ai, Math.random, match.style, () => nextPicture(tk), match.think) : planAction(state, 'enemy', match.ai, Math.random, match.style);
     if (tk !== runToken || !await playAiAction(a, 'enemy', tk)) break;
   }
   if (tk !== runToken) return;
@@ -2752,7 +2754,8 @@ function finishGame() {
     const newCmds = COMMANDER_IDS.filter((id) => profile.isCommanderEarned(id) && !cmdBefore.includes(id));
     let rvBox = $('resultRival');
     if (!rvBox) { rvBox = document.createElement('div'); rvBox.id = 'resultRival'; $('resultTitle').after(rvBox); }
-    const rv = stage ? rivalOf(match.stage) : null;
+    const ranked = match.mode === 'ranked' ? match.foe : null; paintRankResult(ranked ? settleRanked(w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw') : null);
+    const rv = stage ? rivalOf(match.stage) : ranked && ranked.rival >= 0 ? rivalOf(ranked.rival) : null;
     const bv = match.mode === 'wild' && wildEnc && wildEnc.boss ? bossView(wildEnc.rival) : null;
     const qv = rv || bv;
     rvBox.innerHTML = qv && w === 'player' ? rivalQuoteHTML(qv, qv.defeatLine) : qv && w === 'enemy' ? rivalQuoteHTML(qv, qv.victoryLine) : '';
@@ -2791,10 +2794,10 @@ function finishGame() {
     const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
     if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
     $('btnNext').classList.toggle('hidden', nxt === null); paintRetry(w);
-    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
+    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : ranked ? 'NEXT FIGHT' : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
-      : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + settings.difficulty.toUpperCase() + ' · ' + arenaOf(state.arena).name.toUpperCase();
+      : 'Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing · ' + (ranked ? 'RANKED' : settings.difficulty.toUpperCase()) + ' · ' + arenaOf(state.arena).name.toUpperCase();
   }, 1100);
 }
 
@@ -3612,8 +3615,34 @@ cu = initCommanderUI({
   onChange: () => { if (menuOpen) paintMenu(); }
 });
 // Ladder fights open with the rival's profile card; FIGHT! starts the match.
+// v2.129 the ranked climb (ranked.js) is the ladder's first tab; the five rivals keep theirs.
+const onRanked = () => settings.mode === 'ladder' && (settings.climb || (window.__e2eStages ? 'stages' : 'ranked')) === 'ranked';
+const foeField = (f) => (f.stage >= 0 ? { mapRows: STAGES[f.stage].map, arena: STAGES[f.stage].arena || null } : { map: f.map });
+const fieldName = (f) => (f.stage >= 0 ? (STAGES[f.stage].arena ? ARENAS[STAGES[f.stage].arena].name : STAGES[f.stage].theme) : ARENAS[f.map].name);
+function foeCard(f) {
+  const r = f.rival >= 0 ? rivalOf(f.rival) : null, pic = (t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t, 'enemy') });
+  const p = r ? null : portraitEntry(f.cmd);
+  return { name: r ? r.name : COMMANDERS[f.cmd].name, sub: r ? r.title : COMMANDERS[f.cmd].title || 'Challenger', img: r ? r.img : p ? p.src : monsterThumb('symbol', 'enemy', 128, f.cmd), px: !!r, map: fieldName(f), team: (f.team || ORIGINAL_TEAM).map(pic), play: f.word };
+}
+let rankNote = '';   // why points went missing outside of a fight's end
+function paintRanked() {
+  const rec = profile.rank;
+  $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote) + (DEV ? '<div class="seg" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button></div>' : '');
+  if (!DEV) return;
+  const jump = (div, pts, gate) => { profile.setRank({ ...rec, div, pts, gate, streak: 0 }); idleKey = null; sfx.select(); paintMenu(); }, i = rankIndex(rec.div);
+  $('btnDevRank').addEventListener('click', () => { const n = (i + 1) % RANKS.length; jump(n * DIVS, 0, n); });
+  $('btnDevDoor').addEventListener('click', () => { const n = Math.min(i, RANKS.length - 2); jump(n * DIVS + DIVS - 1, 100, n); });
+}
+$('segClimb').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.climb = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+// A ranked fight is over (or you walked out of it): exactly once per fight.
+function settleRanked(result) { if (!match.foe || match.paid) return null; match.paid = true; const before = profile.rank, s = profile.settleRank(result); rankNote = ''; return { before, s }; }
+function paintRankResult(r) {
+  let box = $('resultRank'); if (!box) { box = document.createElement('div'); box.id = 'resultRank'; $('resultText').after(box); }
+  box.classList.toggle('hidden', !r); if (!r) return;
+  box.innerHTML = rankResultHTML(r.before, r.s); blog.add('Ranked: ' + (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.', r.s.delta >= 0 ? 'p' : 'e');
+}
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
 
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
@@ -3744,7 +3773,7 @@ function paintMenu() {
   const lad = settings.mode === 'ladder', story = settings.mode === 'story';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
   $('skirmishOpts').classList.toggle('hidden', lad || story); $('ladderOpts').classList.toggle('hidden', !lad); $('storyOpts').classList.toggle('hidden', !story);
-  if (lad) paintLadder();
+  if (lad) { const rk = onRanked(); for (const b of $('segClimb').children) b.classList.toggle('on', (b.dataset.v === 'ranked') === rk); $('rankCard').classList.toggle('hidden', !rk); $('stageGroup').classList.toggle('hidden', rk); if (rk) paintRanked(); else paintLadder(); }
   if (story) paintStory();
   for (const b of $('segDiff').children) b.classList.toggle('on', b.dataset.v === settings.difficulty);
   for (const b of $('segMap').children) b.classList.toggle('on', b.dataset.v === settings.map);
@@ -3765,14 +3794,14 @@ function paintMenu() {
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
-  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : winPick() ? 'START FIGHT' : 'START DUEL';
-  $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
+  $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : winPick() ? 'START FIGHT' : 'START DUEL';
+  $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
   if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
-  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : 'QUIT FIGHT';
+  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -3792,7 +3821,7 @@ function newGame() {
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   if (match.mode === 'practice') { startPractice(); return; }
   const wild = wildEnc; setFoeLooks(wild && wild.looks);
-  const ladder = !wild && settings.mode === 'ladder';
+  const foe = !wild && onRanked() ? foeFor(profile.rank) : null, ladder = !wild && !foe && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
   let enemyCards, opts, sq = TEAM_SIZE;
@@ -3801,6 +3830,8 @@ function newGame() {
     enemyCards = wild.cards || [];
     opts = { arena: ex.zone.arena || ex.zone.theme, ...bossOptions(wild.id, wild.symbolHp || 1) };
     opts.grown = grownNow(wild.id);
+  } else if (foe) {   // v2.129 ranked: the same AP and health for both, the opponent only plays better
+    match = { mode: 'ranked', stage: null, ai: foe.ai, style: foe.style, think: foe.think, foe }; enemyCards = []; opts = foeField(foe); rankNote = '';
   } else if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
@@ -3816,9 +3847,9 @@ function newGame() {
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.
   // Ladder (v2.19): the stage's rival leads with its borrowed kit under its own name (ladderRivals.js).
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
-  const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
-  const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  const rs = foe && foe.rival >= 0 ? rivalSetup(foe.rival) : ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
+  const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
+  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
@@ -3832,13 +3863,14 @@ function newGame() {
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
-  if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (foe) logLine('Ranked, ' + rankName(profile.rank.div) + (foe.gate ? '. <b>Rank-up fight.</b>' : '.') + ' ' + foe.word + '.');
+  else if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (camMode === 'close' && !settings.camTip) { settings.camTip = 1; saveSettings(); logLine('Drag to slide the map, pinch to zoom. <b>CAM</b> shows the whole board.'); }
-  if (ladder) { const rv = rivalOf(stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
+  if (ladder || (foe && foe.rival >= 0)) { const rv = rivalOf(foe ? foe.rival : stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   blog.turn(1, state.turn);
   refreshUI();
   const tk = runToken;
-  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : 'YOUR TURN', wild || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : state.win ? winModeOf(state).banner : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
+  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : foe ? (foe.gate ? 'RANK-UP FIGHT' : 'RANKED') : 'YOUR TURN', wild || (foe && foe.gate) || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : state.win ? winModeOf(state).banner : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : rs && foe ? portraitHTML(rivalOf(foe.rival), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
   sfx.turn();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
@@ -3867,6 +3899,7 @@ $('btnQuit').addEventListener('click', () => {
 function quitFight() {
   if (match.mode === 'mission' && mission) { sfx.undo(); backToMission(); return; }
   if (match.mode === 'practice') { match = IDLE_MATCH(); pracTool = null; }
+  if (match.mode === 'ranked' && started && !state.winner) { const r = settleRanked('loss'); if (r) rankNote = 'You walked out of a fight: ' + (r.s.delta ? '−' + Math.abs(r.s.delta) + ' points.' : 'counted as a loss.'); }
   const toHub = match.mode === 'wild' && wildEnc;
   resetToIdle(); sfx.undo();
   if (toHub) backToHub(); else openMenu();
@@ -3876,7 +3909,8 @@ function quitFight() {
 function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-  return { lad, si, key: [lad ? 'L' + si : idleMap() + squadN() + (winPick() || ''), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.')].join('|') };
+  const foe = onRanked() ? foeFor(profile.rank) : null;
+  return { lad: lad && !foe, si, foe, key: [foe ? 'R' + profile.rank.n + '.' + profile.rank.div : lad ? 'L' + si : idleMap() + squadN() + (winPick() || ''), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.')].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
@@ -3885,11 +3919,11 @@ function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); con
 function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
 function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
 function idleState() {
-  const { lad, si, key } = idleSpec(); idleKey = key;
-  const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : null;
-  const opts = lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick(), winOpts: winOpts() };
-  const enemy = rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
+  const { lad, si, foe, key } = idleSpec(); idleKey = key;
+  const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : foe && foe.rival >= 0 ? rivalSetup(foe.rival) : null;
+  const opts = foe ? foeField(foe) : lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick(), winOpts: winOpts() };
+  const enemy = rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
+  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: foe ? foe.team : lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
 }
 function refreshIdle() {

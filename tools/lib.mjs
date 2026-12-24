@@ -49,7 +49,8 @@ export async function installRoutes(page, root) {
 
 // v2.33: the game previews a move path on the first tap of a blue tile and moves on the second. Older tests
 // tap once to move, so they run with one-tap moves unless they pass { pathPreview: true }.
-export function watch(page, sink, { pathPreview = false, closeCam = false, cards = false, bigTurns = false, circle = false } = {}) {
+export function watch(page, sink, { pathPreview = false, closeCam = false, cards = false, bigTurns = false, circle = false, ranked = false } = {}) {
+  if (!ranked) page.addInitScript(() => { window.__e2eStages = true; });   // v2.128 the ladder opens on Ranked; older tests want the five stages
   // v2.61: the default battle camera is close and follows the action; older tests tap tiles all over the board
   if (!closeCam) page.addInitScript(() => { window.__e2eCam = 'tac'; });
   if (!bigTurns) page.addInitScript(() => { window.__e2eNormalTurns = true; });   // ?dev duels with the normal AP, unless { bigTurns: true }

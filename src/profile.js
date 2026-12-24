@@ -7,6 +7,7 @@ import { RIVAL_IDS } from './ladderRivals.js';
 import { DEMO_LOCK } from './demo.js';
 import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
 import { isOutfit, skinUnit } from './skins.js';
+import { cleanRank, freshRank, settle } from './ranked.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -36,7 +37,7 @@ export function createProfile(storage, opts = {}) {
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
   const isUnlocked = (id) => (story() ? earned(id) : allowed(id));
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [] });
+  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdAllowed = (id) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && allowed(id);
@@ -92,7 +93,7 @@ export function createProfile(storage, opts = {}) {
     const storyCmd = cmdEarned(d.storyCmd, mine) ? d.storyCmd : null, storyTeam = Array.isArray(d.storyTeam) ? fixTeam(d.storyTeam, (id) => earned(id, mine)) : null;
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, allowed, +k);
-    return { wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    return { rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
   if (!cmdAllowed(data.commander)) data.commander = firstCmd(data);   // a brand-new save in the demo
@@ -179,6 +180,10 @@ export function createProfile(storage, opts = {}) {
       if (!isValidTeam(list, n) || !list.every(allowed)) return false;   // other sizes are Skirmish only
       (data.squads = data.squads || {})[n] = list.slice(); write(); return true;
     },
+    // The ranked Coliseum (ranked.js): a finished fight moves the record; returns what happened to it.
+    get rank() { return { ...data.rank }; },
+    settleRank(result) { const s = settle(data.rank, result); data.rank = s.rec; write(); return s; },
+    setRank(rec) { data.rank = cleanRank(rec, data.rank.seed); write(); return api.rank; },   // dev mode only
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.
     clearStage(i) {
       const first = i >= data.ladder.cleared && i < LADDER_STAGES;

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.128.0">
+<meta name="game-version" content="2.129.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -343,7 +343,10 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
       <p id="turnNote"></p></div>
     </div>
     <div id="ladderOpts" class="hidden">
-      <div class="group"><label>COLISEUM LADDER — <span id="ladderCount"></span></label>
+      <div class="group" id="climbGroup"><label>COLISEUM LADDER</label>
+        <div class="seg" id="segClimb"><button data-v="ranked">RANKED</button><button data-v="stages">THE FIVE RIVALS</button></div>
+        <div id="rankCard"></div></div>
+      <div class="group" id="stageGroup"><label>THE FIVE RIVALS — <span id="ladderCount"></span></label>
         <div id="ladderBar"></div>
         <div id="stageInfo"></div></div>
     </div>
@@ -383,7 +386,8 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
           <b>Enforcer Recruit</b> tank, <b>Shock Baton</b> (4 AP heavy hit, no counter, stuns: the target skips its next turn).
           Recruit the Scrapper and the Thug by beating their gangs in <b>Explore Ashford</b> (the Capsule Trader also sells the Thug). Clear ladder stage 2 for the Bounty Hunter, stage 3 for the Enforcer Recruit.</li>
         <li><b>Team:</b> pick any 5 monsters in <b>Edit Team</b>.</li>
-        <li><b>Coliseum Ladder:</b> 5 stages, each with its own opponent and arena. Win to unlock the next. Replay any unlocked stage.</li>
+        <li><b>Coliseum Ladder, Ranked:</b> win points, lose points, move up from Bronze to Legend and beyond, or drop back down. A division is 100 points. The computer thinks harder with every rank, it never gets extra health or AP. A rival guards the door to each new rank, and quitting counts as a loss.</li>
+        <li><b>Coliseum Ladder, The Five Rivals:</b> 5 stages, each with its own opponent and arena. Win to unlock the next. Replay any unlocked stage.</li>
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
@@ -405,7 +409,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.128.0</div>
+    <div id="ver">VERSION 2.129.0</div>
   </div>
 </div>
 

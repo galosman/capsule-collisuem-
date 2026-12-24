@@ -12,6 +12,8 @@ import { monsterUltOf } from './monsterUlts.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { advisorOf, isFieldType } from './fieldCommanders.js';
 import { RIVALS } from './ladderRivals.js';
+import { rankName, LEGEND } from './ranked.js';
+import { badge } from './rankedUI.js';
 import { NAME_MAX, TITLES } from './profile.js';
 import { RELATED, STORY_AVATARS } from './progress.js';
 
@@ -163,6 +165,7 @@ export function initProfiles(ctx) {
       '<div class="pfSub">' + esc(profile.title.toUpperCase()) + (profile.ladderCleared < STAGES.length ? ' · clear stage ' + (profile.ladderCleared + 1) + ' to become ' + esc(next) : ' · top of the Coliseum') + '</div>' +
       '<div class="pfStats"><div><b>' + w + '</b><span>WINS</span></div><div><b>' + l + '</b><span>LOSSES</span></div><div><b>' + (games ? Math.round(100 * w / games) + '%' : '—') + '</b><span>WIN RATE</span></div>' +
       '<div><b>' + profile.ladderCleared + '/' + STAGES.length + '</b><span>STAGES</span></div><div><b>' + unlocked.length + '/' + ctx.ROSTER.length + '</b><span>MONSTERS</span></div>' + (CARDS_ON ? '<div><b>' + Object.keys(profile.collection || {}).length + '</b><span>CARDS</span></div>' : '') + '</div>' +
+      '<div class="pfLab">COLISEUM RANK</div><div class="pfFav">' + badge(profile.rank.div, 54) + '<div><b>' + rankName(profile.rank.div) + '</b><br><span style="font-size:11px;color:#a9c4e6">' + profile.rank.pts + ' points · ' + profile.rank.wins + ' won, ' + profile.rank.losses + ' lost · best ' + rankName(profile.rank.best) + (profile.rank.best === LEGEND ? ' ' + profile.rank.bestPts : '') + '</span></div></div>' +
       '<div class="pfLab">FAVORITE MONSTER</div>' +
       (fav ? '<div class="pfFav"><img alt="" src="' + thumb(fav, 'player', 128) + '"><div><b>' + esc(CONFIG.monsters[fav].name) + '</b><br><span style="font-size:11px;color:#a9c4e6">Taken into ' + used[fav] + ' fight' + (used[fav] > 1 ? 's' : '') + '</span></div></div>'
         : '<div class="pfFav" style="font-size:12px;color:#a9c4e6">Finish a fight to find out.</div>') +
