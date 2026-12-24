@@ -5,7 +5,7 @@ import { CARDS_ON } from './cards.js';
 import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
 import { rivalById } from './ladderRivals.js';
-import { fullURL, portraitURL } from './rivalSprites.js';
+import { fullURL, portraitURL, isDrawn } from './rivalSprites.js';
 import { bioOf } from './bios.js';
 import { COMMANDERS } from './commanders.js';
 import { monsterUltOf } from './monsterUlts.js';
@@ -260,8 +260,8 @@ export function initProfiles(ctx) {
   // A ladder rival on the board (tap its info card): sprite, HP, meter, its own passive and ULT.
   function openRivalLeader(u, r) {
     const st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
-    show('<img class="pfSprite" alt="' + esc(r.name) + '" src="' + esc(fullURL(r.id)) + '" style="' + ring(r) + ';background:radial-gradient(circle at 50% 40%,' + r.bg[0] + ',' + r.bg[1] + ')' + (r.photo ? ';image-rendering:auto;object-fit:cover;padding:0;height:120px' : '') + '">' +
-      '<div class="pfName">' + esc(r.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + r.colors.primary + '">' + esc(r.title.toUpperCase()) + (r.photo ? ' · BOSS' : ' · RIVAL') + '</div>' +
+    show('<img class="pfSprite" alt="' + esc(r.name) + '" src="' + esc(fullURL(r.id)) + '" style="' + ring(r) + ';background:radial-gradient(circle at 50% 40%,' + r.bg[0] + ',' + r.bg[1] + ')' + (r.photo ? ';image-rendering:auto;object-fit:cover;padding:0;height:120px' : r.full ? ';image-rendering:auto;object-fit:contain;height:190px' : '') + '">' +
+      '<div class="pfName">' + esc(r.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + r.colors.primary + '">' + esc(r.title.toUpperCase()) + (isDrawn(r) ? ' · BOSS' : ' · RIVAL') + '</div>' +
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.pct + '%') : '—') + '</b><span>ULT METER</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(r.passive.name) + ':</b> ' + esc(r.passive.desc) + '</div>' +
       '<div class="pfBox ab"><b style="color:#f4c66a">ULT · ' + esc(r.ult.name) + '</b> · once per match<br>' + esc(r.ult.desc) + '</div>' +
@@ -304,7 +304,7 @@ export function initProfiles(ctx) {
     const more = document.createElement('span'); more.id = 'cMore'; more.textContent = 'ⓘ INFO'; top.appendChild(more);
     card.addEventListener('click', () => { const u = ctx.inspected(); if (u) { click(); openMonster(u); } });
   }
-  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const rv = cfgOf(u).rival; const src = rv ? portraitURL(rv) : thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) { p.src = src; p.style.imageRendering = rv && !(rivalById(rv) || {}).photo ? 'pixelated' : ''; p.style.borderRadius = rv ? '50%' : ''; } } }
+  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const rv = cfgOf(u).rival; const src = rv ? portraitURL(rv) : thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) { p.src = src; p.style.imageRendering = rv && !isDrawn(rivalById(rv)) ? 'pixelated' : ''; p.style.borderRadius = rv ? '50%' : ''; } } }
 
   return { showRival, openRivals, openProfile, openMonster, syncChip, paintMenuChip, syncCardPic, isOpen: () => !ov.classList.contains('hidden'), close };
 }

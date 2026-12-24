@@ -19,7 +19,7 @@ const AW = 2048, AH = 1536;
 // Each character's own ink. Anything not listed uses its element colour.
 export const INK_OF = {
   cleo: 0xffc12e, fieldCleo: 0xffc12e, horusBlade: 0xffb52e, compassScout: 0x35d98a, veiledSpy: 0xb07cff, trayServant: 0xf4d58a,
-  phattra: 0x2fdc9c, fieldPhattra: 0x2fdc9c, therma: 0xb49cff, mayor: 0xb49cff, seraphina: 0xffe28a, kael: 0xff7a2e, fieldKael: 0xff7a2e, kaelYoung: 0x4c8dff,
+  auctioneer: 0xffa040, phattra: 0x2fdc9c, fieldPhattra: 0x2fdc9c, therma: 0xb49cff, mayor: 0xb49cff, seraphina: 0xffe28a, kael: 0xff7a2e, fieldKael: 0xff7a2e, kaelYoung: 0x4c8dff,
   orphan: 0x7fc4ff, fieldOrphan: 0x7fc4ff, kira: 0x3f9bff, talia: 0x2fd6d0, bram: 0xffa03a, ezra: 0xa48cff, jude: 0x5fe88a, londonBeak: 0xff8a2e
 };
 export const HEAVY = new Set(['bram', 'forestGolem', 'enforcer', 'ironKnight', 'rimeback', 'aethelSerpent']);   // their blows crack the ground

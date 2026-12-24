@@ -3,6 +3,10 @@
 // portraitURL(id): head-and-shoulders crop on the rival's own background, square (round portraits).
 import { SPRITES, SPRITE_W, SPRITE_H, spriteRows, rivalById } from './ladderRivals.js';
 
+// v2.109 a boss with drawn art: `face` (portrait) and `full` (whole figure) pictures replace the pixel ones everywhere but
+// on the Classic 3D board, and are shown smooth. The board piece = assets/sprites/<id>.
+export const isDrawn = (r) => !!(r && (r.photo || r.face));
+
 const cache = new Map();
 function paint(ctx, id, scale, ox = 0, oy = 0) {
   const pal = SPRITES[id].pal, rows = spriteRows(id);
@@ -17,7 +21,7 @@ export function fullCanvas(id, scale = 8) {
   cache.set(k, c); return c;
 }
 export function fullURL(id) {
-  const ph = rivalById(id) && rivalById(id).photo; if (ph) return ph;   // v2.39: a boss with a photo instead of a sprite
+  const ph = rivalById(id) && (rivalById(id).photo || rivalById(id).full); if (ph) return ph;   // v2.39: a boss with a photo instead of a sprite
   const k = 'fu|' + id;
   if (!cache.has(k)) { const c = fullCanvas(id, 8); cache.set(k, c ? c.toDataURL('image/png') : ''); }
   return cache.get(k);
@@ -26,7 +30,7 @@ export function fullURL(id) {
 export function portraitURL(id) {
   const k = 'p|' + id;
   if (cache.has(k)) return cache.get(k);
-  const r = rivalById(id); if (r && r.photo) return r.photo;
+  const r = rivalById(id); if (r && (r.photo || r.face)) return r.photo || r.face;
   if (!r || !SPRITES[id]) return '';
   const S = 8, N = 18 * S, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
