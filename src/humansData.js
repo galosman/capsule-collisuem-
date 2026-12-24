@@ -88,7 +88,7 @@ Object.assign(HUMAN_UNLOCK, {
 // Kira's Natural Leader (+10% damage to orphans within 2 of her). Kira takes 2 team slots but stands on 1 tile.
 export const ORPHANS = {
   kira: {
-    name: 'Kira', element: NEUTRAL, human: true, orphan: true, squadCost: 2, hp: 175, atk: 30, def: 24, move: 3, range: 2, crit: 0.1, model: 'kira',
+    name: 'Kira', element: NEUTRAL, human: true, orphan: true, squadCost: 2, hp: 145, atk: 26, def: 20, move: 3, range: 2, crit: 0.1, model: 'kira',
     role: 'Squad leader', leader: true,
     trait: 'Human (Neutral). The squad’s leader, 16. Smarter than Orphan Man in many things and an expert in every squad skill. Takes 2 team slots. Natural Leader: orphans within 2 tiles deal +10% damage. Her own Quota power is still sealed.',
     ability: { id: 'formation', name: 'Formation Call', kind: 'self', cost: 1, range: 2, desc: 'Every orphan within 2 tiles who already used their skill this turn can use it again.' }
