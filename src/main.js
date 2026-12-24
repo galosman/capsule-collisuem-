@@ -88,7 +88,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.127.0';
+const VERSION = '2.128.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1098,7 +1098,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -1133,9 +1133,9 @@ function refreshUI() {
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
   else if (ultMode === 'unit') { const un = COMMANDERS[state.cmd.player].ult; h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
-  else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + abilityOf(s).name : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
-  else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
+  else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
   else if (s && s.alive && doneFor(state, s) && !s.encore && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
@@ -1205,6 +1205,7 @@ function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.desel
 function abilityPreview(s) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
+  if (!pick && ab.cage) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — empty tile = wall · person = lock them in ice';
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
@@ -1212,6 +1213,11 @@ function abilityPreview(s) {
   if (ab.id === 'decree') return '<b>Royal Decree</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
+  if (pick.cage) {
+    const v = U(pick.cage), mine = v.team === s.team, company = livingUnits(state).filter((o) => o !== v && !isProp(o) && !unseen(o) && chebyshev(o, v) === 1);
+    return '<b>Ice Cage</b> around ' + nm(v) + ': ' + pick.lane.length + ' thin blocks · ' + ab.cageHp + ' HP each · ' + (mine ? 'nobody gets in and ' + nm(v) + ' can\'t walk out' : 'locked in until a block breaks') + ' · melts after 2 enemy turns' +
+      (company.length ? ' · <b>' + company.map(nm).join(', ') + '</b> next to ' + nm(v) + ' stay' + (company.length > 1 ? '' : 's') + ' in reach' : '') + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old ice shatters' : '');
+  }
   if (ab.kind === 'wall') return '<b>Glacier Wall</b>: ' + pick.lane.length + ' ice block' + (pick.lane.length > 1 ? 's' : '') + ' · ' + CONFIG.monsters.iceWall.hp + ' HP each · blocks moves + shots · melts after 2 enemy turns' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old wall shatters' : '');
   if (ab.id === 'stim') return '<b>Contraband Stim</b>: +40% ATK this turn · costs ' + stimCost(s) + ' HP';
   if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
@@ -1244,6 +1250,8 @@ function abilityPreview(s) {
   return '<b>Nova Cannon</b>: fires in 2 turns down this lane' + (hit.length ? ' · now in it: ' + hit.length + (ff ? ' <span style="color:#ff6b81">(' + ff + ' yours!)</span>' : '') : '') + ' · uses all AP';
 }
 const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
+// Rimeback's skill is two things in one: what the picked tile would make of it.
+function aimName(s) { const ab = abilityOf(s); return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
 function startAim() {
   const s = U(sel); if (!playerCanAct() || !s) return;
   if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
@@ -1258,7 +1266,7 @@ function aimTap(hit) {
   let x, z; if (hit.unitId) { const u = U(hit.unitId); const on = tg.find((p) => covers(u, p.x, p.z)); x = on ? on.x : u.x; z = on ? on.z : u.z; } else { x = hit.x; z = hit.z; }
   const t = tg.find((p) => p.x === x && p.z === z);
   if (!t) return false;
-  if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && aimPick && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
+  if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && !t.cage && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
   aimPick = { x, z }; sfx.select(); refreshUI(); return true;
 }
 async function playerAbility(unitId, x, z) {
@@ -2100,7 +2108,8 @@ async function showAbility(ev, fx, sfx) {
     await tween(340, (k) => { for (const w of wv) w.root.scale.set(1, Math.max(0.05, ease.out(k)), 1); });
     for (const w of wv) { w.root.scale.setScalar(1); fx.ring(w.root.position, 0x9fe4ff, { max: 1.4, life: 0.5 }); }
     sfx.block(); fx.kick(0.14);
-    logLine('<b>' + nm(u) + '</b> raises a Glacier Wall (' + ws.length + ' blocks).', side);
+    if (ev.caged) { fx.text('LOCKED IN ICE', up(uPos(U(ev.caged)), 0.5), { color: '#cff6ff', size: 0.7, life: 1.1 }); logLine('<b>' + nm(u) + '</b> locks ' + nm(U(ev.caged)) + ' in an Ice Cage (' + ws.length + ' blocks).', side); }
+    else logLine('<b>' + nm(u) + '</b> raises a Glacier Wall (' + ws.length + ' blocks).', side);
   } else if (ev.id === 'stim') {
     sfx.heal(); fx.text('-' + ev.hpCost + ' HP', up(p, -0.2), { color: '#ff8a9a', size: 0.7 });
     fx.burst(up(p, 0.8), 0x4fe8ff, { count: 24, speed: 1.8 }); fx.ring(p, 0x4fe8ff, { max: 2, life: 0.5 });
@@ -2469,7 +2478,7 @@ async function playMelt(ev) {
   for (const w of ws) { w.hp.sprite.visible = false; fx.burst(up(w.root.position, 0.4), 0xcff6ff, { count: 12, speed: 1.2, life: 0.6 }); }
   await tween(420, (k) => { for (const w of ws) w.root.scale.set(1, Math.max(0.02, 1 - k), 1); });
   for (const w of ws) { w.root.visible = false; w.root.scale.setScalar(1); }
-  logLine('A Glacier Wall melts away.', ev.team === 'player' ? 'p' : 'e');
+  logLine(ev.ids.some((id) => U(id) && U(id).cage) ? 'An Ice Cage melts away.' : 'A Glacier Wall melts away.', ev.team === 'player' ? 'p' : 'e');
 }
 
 // Something happened with the objective (points, a spot changed hands): one line in the log and a short flash on the spot.
@@ -4427,7 +4436,8 @@ function seePt(v) {
 function inkBillboards() {
   const cx = camera.position.x, cz = camera.position.z;
   for (const v of views.values()) {
-    if (!v.ink || !v.root.visible) continue;
+    if (!v.ink) { if ((U(v.id) || {}).type === 'iceWall') v.hp.sprite.material.opacity = v.frac >= 0.999 && v.id !== target && v.id !== insp ? 0 : 1; continue; }   // a ring of 8 blocks: no bars until one is hit
+    if (!v.root.visible) continue;
     const r = v.root, yaw = Math.atan2(cx - r.position.x, cz - r.position.z);
     v.body.rotation.y = yaw - r.rotation.y;
     const side = Math.sin(r.rotation.y - yaw);

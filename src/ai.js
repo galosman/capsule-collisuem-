@@ -137,11 +137,22 @@ function dangerAt(state, ctx, unit, x, z) {
 const NO_STYLE = {};
 const styleOf = (prof, unit) => (prof.style && prof.style[unit.type]) || NO_STYLE;
 
+// Ice Cage: whoever is locked in hits the block on the way to where it wants to go; friends help a caged friend out,
+// and somebody with a second hit left breaks the ice around the enemy Commander.
+function cageBreak(state, ctx, attacker, block) {
+  const v = block.cage && unitById(state, block.cage);
+  if (!v || !v.alive) return 0;
+  if (v.team !== attacker.team) return cfgOf(v).isSymbol ? (swingsLeft(state, attacker) > 1 && state.ap >= 2 * CONFIG.attackCost ? 5 : 1.5) : 0;
+  if (v !== attacker) return cfgOf(v).isSymbol ? 0 : 1;
+  if (movableTiles(state, attacker).length) return 0;   // out already, or it can jump over the ice
+  return Math.max(1, 5 - 0.5 * Math.max(0, ctx.distTo(attacker, block.x, block.z) - ctx.distTo(attacker, attacker.x, attacker.z) + 1));
+}
+
 function attackScore(state, ctx, prof, attacker, at, target) {
   const p = previewDamage(state, attacker, target, { attackerAt: at });
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
   const tc = cfgOf(target);
-  if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0);   // a barricade: only worth it with nothing better to do
+  if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0) + cageBreak(state, ctx, attacker, target);   // a barricade: only worth it with nothing better to do
   const life = lifeLeft(attacker, target);   // a health cut brings the end closer (London Beak)
   const certainKill = p.normal >= life;
   const critKill = !certainKill && p.crit >= life;
@@ -235,6 +246,36 @@ function hitValue(state, target, dmg, by = null, ab = null) {
   return s;
 }
 
+// What ice on `tiles` saves by blocking shots at us (now in range, or one step from it). Probe blocks stand in for the ice.
+function linesCut(state, team, shooters, allies, tiles) {
+  const probes = tiles.map((p, i) => ({ id: '_probe' + i, type: 'iceWall', team, alive: true, hp: 1, maxHp: 1, x: p.x, z: p.z }));
+  let v = 0;
+  for (const f of shooters) for (const a of allies) {
+    const d = chebyshev(f, a), r = cfgOf(f).range;
+    if (d <= 1 || d > r + 1 || !canSee(state, f, a, d)) continue;
+    state.units.push(...probes);
+    const blocked = !canSee(state, f, a, d);
+    state.units.length -= probes.length;
+    if (blocked) v += (previewDamage(state, f, a).normal * 0.22 + (cfgOf(a).isSymbol ? 3 : 0)) * (d <= r ? 1 : 0.6);
+  }
+  return v;
+}
+
+// Ice Cage, for the computer: around its own Commander while somebody is coming for it, or around a foe that is about to
+// hit us (above all one on its way to the base) and has nobody of ours in there with it.
+function cageValue(state, ctx, prof, u, t) {
+  const v = unitById(state, t.cage), c = cfgOf(v), near = (a, b) => chebyshev(a, b) === 1;
+  if (v.team === u.team) {
+    if (!c.isSymbol || ctx.guardThreats.some((f) => near(f, v))) return -9;   // too late: they would be inside too
+    return dangerAt(state, ctx, v, v.x, v.z) * prof.danger * 0.12 - 1.5;
+  }
+  if (c.atk === 0 || c.movement === 'hop' || v.frozen || (v.status && v.status.stun)) return -9;   // no threat, or it just jumps out
+  const mine = livingUnits(state, u.team).filter((a) => !isProp(a));
+  if (mine.some((a) => near(a, v)) || t.lane.length < 5) return -9;
+  if (!mine.some((a) => chebyshev(a, v) <= c.move + c.range)) return -9;
+  return c.atk * 0.14 - 1.5 + (c.range > 1 ? linesCut(state, u.team, [v], mine, t.lane) : 0) + (ctx.guardThreats.includes(v) ? 4 : 0);
+}
+
 // Ability candidates for one unit: [{score, action}].
 function abilityOptions(state, ctx, prof, u) {
   const targets = abilityTargets(state, u);
@@ -293,17 +334,9 @@ function abilityOptions(state, ctx, prof, u) {
     const standing = state.units.some((w) => w.alive && isProp(w) && w.owner === u.id);
     const seen = new Set();
     for (const t of targets) {
-      const k = t.dir.join(','); if (seen.has(k)) continue; seen.add(k);
-      const probes = t.lane.map((p, i) => ({ id: '_probe' + i, type: 'iceWall', team: u.team, alive: true, hp: 1, maxHp: 1, x: p.x, z: p.z }));
-      let v = 0;
-      for (const f of shooters) for (const a of allies) {
-        const d = chebyshev(f, a), r = cfgOf(f).range;
-        if (d <= 1 || d > r + 1 || !canSee(state, f, a, d)) continue;
-        state.units.push(...probes);
-        const blocked = !canSee(state, f, a, d);
-        state.units.length -= probes.length;
-        if (blocked) v += (previewDamage(state, f, a).normal * 0.22 + (cfgOf(a).isSymbol ? 3 : 0)) * (d <= r ? 1 : 0.6);
-      }
+      const k = t.cage || t.dir.join(','); if (seen.has(k)) continue; seen.add(k);
+      if (t.cage) { out.push({ score: cageValue(state, ctx, prof, u, t) - (standing ? 1.5 : 0), action: act(t) }); continue; }
+      let v = linesCut(state, u.team, shooters, allies, t.lane);
       if (ctx.ownSymbol && ctx.guardThreats.length && t.lane.some((p) => chebyshev(p, ctx.ownSymbol) === 1)) v += 1.5;
       // Forward cover: wall blocks standing between u and foes that are closing in.
       for (const f of near) v += 0.7 * t.lane.filter((p) => chebyshev(p, f) < chebyshev(u, f)).length;

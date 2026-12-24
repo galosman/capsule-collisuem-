@@ -8,10 +8,10 @@
 export const WALL_MONSTERS = {
   rimeback: {
     name: 'Rimeback', element: 'Water', hp: 104, atk: 20, def: 20, move: 2, range: 1, crit: 0.05, model: 'rimeback', waterWalk: true,
-    role: 'Wall builder', trait: 'Glacier tortoise. Swims through water. Raises ice walls that block movement and ranged shots.',
+    role: 'Wall builder', trait: 'Glacier tortoise. Swims through water. Raises ice walls, or locks somebody inside a ring of ice.',
     ability: {
-      id: 'glacierWall', name: 'Glacier Wall', kind: 'wall', cost: 3, length: 3, minTiles: 2, life: 2, once: true,
-      desc: 'Raises a 3-tile ice wall on one side (it can freeze water). Each block has 24 HP and blocks movement and ranged shots. Melts after 2 enemy turns; only one wall at a time.'
+      id: 'glacierWall', name: 'Glacier Wall', kind: 'wall', cost: 3, length: 3, minTiles: 2, life: 2, once: true, cage: 3, cageHp: 10,
+      desc: 'Once per turn, your choice. WALL: tap an empty tile beside it for a 3-tile ice wall (24 HP a block, it can freeze water). CAGE: tap anyone within 3 tiles, friend, foe or your own commander, and thin ice (10 HP a block) closes every free tile around them. Ice blocks movement and ranged shots and melts after 2 enemy turns. One wall or cage at a time.'
     }
   }
 };
@@ -30,6 +30,16 @@ export const WALL_CONFIG = { ...WALL_MONSTERS, iceWall: ICE_WALL };
 export function wallLine(x, z, [dx, dz], length = 3) {
   const cx = x + dx, cz = z + dz, px = dz ? 1 : 0, pz = dx ? 1 : 0, half = Math.floor(length / 2), out = [];
   for (let i = -half; i <= half; i++) out.push({ x: cx + px * i, z: cz + pz * i });
+  return out;
+}
+
+// The ring of an Ice Cage: every tile that touches one of `tiles` (the person inside, 2 tiles for a Colossus). Same rules as above.
+export function cageRing(tiles) {
+  const out = [], has = (list, x, z) => list.some((t) => t.x === x && t.z === z);
+  for (const t of tiles) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const x = t.x + dx, z = t.z + dz;
+    if (!has(tiles, x, z) && !has(out, x, z)) out.push({ x, z });
+  }
   return out;
 }
 

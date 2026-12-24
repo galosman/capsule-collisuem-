@@ -6,7 +6,7 @@ import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
 import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
-import { WALL_CONFIG, wallLine } from './wallMonsterData.js';
+import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
@@ -1736,12 +1736,15 @@ export function abilityBlocked(state, u) {
 }
 
 // Buildable tiles of a wall on side d: in bounds, empty, not an obstacle or gap. Ice walls may freeze water.
-export function wallTiles(state, u, d, ab = abilityOf(u)) {
-  return wallLine(u.x, u.z, d, ab.length || 3).filter((t) => {
-    if (!inBounds(t.x, t.z) || unitAt(state, t.x, t.z)) return false;
-    return Number.isFinite(CONFIG.terrain[terrainAt(state, t.x, t.z)].move);
-  });
-}
+// The builder's own old ice shatters first, so it is no obstacle: that is how a broken cage gets repaired.
+const canFreeze = (state, u, t) => {
+  if (!inBounds(t.x, t.z)) return false;
+  const o = unitAt(state, t.x, t.z);
+  return (!o || (isProp(o) && o.owner === u.id)) && Number.isFinite(CONFIG.terrain[terrainAt(state, t.x, t.z)].move);
+};
+export const wallTiles = (state, u, d, ab = abilityOf(u)) => wallLine(u.x, u.z, d, ab.length || 3).filter((t) => canFreeze(state, u, t));
+// Ice Cage: the free tiles around `v`. Somebody already standing next to them stays inside with them.
+export const cageTiles = (state, u, v) => cageRing(tilesOf(v)).filter((t) => canFreeze(state, u, t));
 const SLAM_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
 export function abilityTargets(state, u) {
@@ -1767,6 +1770,12 @@ export function abilityTargets(state, u) {
       const lane = wallTiles(state, u, d, ab);
       if (lane.length < (ab.minTiles || 1)) continue;
       for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
+    }
+    // Or a cage around a person: anyone but itself and the enemy Commander (ice around that one would only protect it).
+    if (ab.cage) for (const v of allies.concat(foes)) {
+      if (v === u || isProp(v) || (v.team !== u.team && cfgOf(v).isSymbol) || chebyshev(v, u) > ab.cage) continue;
+      const lane = cageTiles(state, u, v);
+      if (lane.length >= (ab.minTiles || 1)) for (const t of tilesOf(v)) out.push({ x: t.x, z: t.z, unitId: v.id, cage: v.id, lane });
     }
   } else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'formation') {
@@ -1936,11 +1945,12 @@ export function performAbility(state, u, x, z) {
     // Only one wall per builder: the old one shatters. Blocks melt after `life` of the builder's own turns.
     ev.removed = [];
     for (const w of state.units) if (w.alive && isProp(w) && w.owner === u.id) { w.alive = false; w.hp = 0; w.downed = true; ev.removed.push(w.id); }
-    const wc = CONFIG.monsters.iceWall;
-    ev.spawnedAll = []; ev.dir = t.dir; ev.lane = t.lane;
+    const inside = t.cage && unitById(state, t.cage), hp = inside ? ab.cageHp : CONFIG.monsters.iceWall.hp;
+    ev.spawnedAll = []; ev.dir = t.dir; ev.lane = t.lane; if (inside) ev.caged = inside.id;
     for (const p of t.lane) {
       state.propSeq = (state.propSeq || 0) + 1;
-      const w = { id: u.team + '-ice-' + state.propSeq, type: 'iceWall', team: u.team, x: p.x, z: p.z, hp: wc.hp, maxHp: wc.hp, alive: true, owner: u.id, life: ab.life, face: Math.atan2(t.dir[0], t.dir[1]) };
+      const w = { id: u.team + '-ice-' + state.propSeq, type: 'iceWall', team: u.team, x: p.x, z: p.z, hp, maxHp: hp, alive: true, owner: u.id, life: ab.life, face: inside ? Math.atan2(p.x - inside.x, p.z - inside.z) : Math.atan2(t.dir[0], t.dir[1]) };
+      if (inside) w.cage = inside.id;
       state.units.push(w); ev.spawnedAll.push(w.id);
     }
   } else if (ab.id === 'stim') {

@@ -10,11 +10,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
 const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 const page = await ctx.newPage(); const logs = []; watch(page, logs);
 if (!process.env.URL) await installRoutes(page, ROOT);
+page.on('response', (r) => { if (r.status() >= 400) console.log('  ' + r.status() + ' ' + r.url()); });
 await page.goto(BASE, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 const ev = (f, a) => page.evaluate(f, a);
 const until = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f)) return true; await page.waitForTimeout(150); } return false; };
 console.log('version', await ev(() => window.__capsule.version));
-ok((await ev(() => window.__capsule.version)) >= '2.31.0', 'version 2.31.0+');
+ok(Number((await ev(() => window.__capsule.version)).split('.')[1]) >= 31, 'version 2.31.0+');
 ok(await ev(() => window.__capsule.profile.isUnlocked('rimeback')), 'Rimeback unlocked on a fresh save');
 await page.tap('#btnTeam'); await page.waitForTimeout(1200);
 await ev(() => { const s = document.getElementById('teamSearch'); s.value = 'wall'; s.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -66,5 +67,37 @@ for (let r = 0; r < 2; r++) {
   if (r === 1) ok(await ev(() => window.__capsule.state.units.filter((u) => u.type === 'iceWall').every((u) => { const v = window.__capsule.views.get(u.id); return !v || !v.root.visible; })), 'melted blocks hidden');
 }
 ok(await ev(() => window.__capsule.logText()).then((t) => /Glacier Wall/.test(t)), 'battle log lines');
+// Ice Cage: the same button, but tap a person (an enemy first, then the own Commander).
+const cage = async (id, name) => {
+  await ev(() => { const c = window.__capsule, s = c.state, r = s.units.find((u) => u.id === 'player-rimeback'); r.alive = true; r.hp = r.maxHp; r.abilityUsed = null; r.acted = null; s.ap = 6; c.refresh(); });
+  await ev((id) => {   // put it 2 tiles from Rimeback on open ground, nobody else around
+    const c = window.__capsule, s = c.state, r = s.units.find((u) => u.id === 'player-rimeback'), t = s.units.find((u) => u.id === id); t.alive = true; t.hp = t.maxHp;
+    r.x = 3; r.z = 6; t.x = 3; t.z = 4; const old = s.units.filter((u) => u.alive && u.cage);
+    for (const w of old) { w.alive = false; w.hp = 0; w.downed = true; c.views.get(w.id).root.visible = false; }
+    for (const u of s.units) if (u !== r && u !== t && u.alive && u.x >= 1 && u.x <= 5 && u.z >= 2 && u.z <= 7) { const free = []; for (let z = 0; z < 2; z++) for (let x = 0; x < 8; x++) if (!s.units.some((o) => o.alive && o.x === x && o.z === z)) free.push([x, z]); [u.x, u.z] = free[0]; }
+    for (let z = 3; z <= 6; z++) for (let x = 2; x <= 4; x++) s.board[z][x] = 'Plains';
+    for (const u of s.units) { const v = c.views.get(u.id); if (v) { const p = c.world(u.x, u.z); v.root.position.set(p.x, p.y, p.z); } }
+    c.refresh();
+  }, id);
+  await ev(() => window.__capsule.select('player-rimeback')); await page.waitForTimeout(300);
+  await page.tap('#btnAbility'); await page.waitForTimeout(500);
+  const first = await ev(() => document.getElementById('preview').innerText);
+  ok(/empty tile = wall/.test(first) && /person/.test(first), 'the choice is explained: ' + first);
+  await ev(() => window.__capsule.aimTap(3, 5)); await page.waitForTimeout(150);          // a wall tile first, then the person: must not build the wall
+  await ev((id) => window.__capsule.aimTap(3, 4), id); await page.waitForTimeout(600);
+  const p = await ev(() => document.getElementById('preview').innerText); console.log('  ' + p);
+  ok(/Ice Cage/.test(p) && /8 thin blocks/.test(p), name + ': preview');
+  ok(/CONFIRM ICE CAGE/.test(await page.textContent('#btnAbility')), name + ': the button says ICE CAGE');
+  await page.screenshot({ path: `${SCRATCH}/rb-${tag}-cage-aim-${name}.png` });
+  await page.tap('#btnAbility'); await until(() => !window.__capsule.busy); await page.waitForTimeout(900);
+  const n = await ev((id) => window.__capsule.state.units.filter((u) => u.alive && u.cage === id && window.__capsule.views.get(u.id).root.visible).length, id);
+  ok(n === 8, name + ': 8 blocks drawn (' + n + ')');
+  await ev(() => window.__capsule.select('player-rimeback')); await page.screenshot({ path: `${SCRATCH}/rb-${tag}-cage-${name}.png` });
+};
+await cage(await ev(() => window.__capsule.state.units.find((u) => u.team === 'enemy' && u.type === 'flameDragon' || u.id === 'enemy-flameDragon').id), 'enemy');
+await cage(await ev(() => window.__capsule.state.units.find((u) => u.team === 'player' && /symbol/i.test(u.type)).id), 'base');
+await ev(() => window.__capsule.endTurn());
+ok(await until(() => window.__capsule.state.winner || (window.__capsule.state.turn === 'player' && !window.__capsule.busy), 90000), 'the enemy turn with a cage on the board played out');
+ok(/Ice Cage/.test(await ev(() => window.__capsule.logRows('all').map((r) => r.html || r.text || JSON.stringify(r)).join(' '))), 'battle log: Ice Cage');
 const errs = logs.filter((l) => /error/i.test(l)); ok(!errs.length, 'no console errors ' + errs.join(' | '));
 await browser.close();
