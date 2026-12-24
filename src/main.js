@@ -26,7 +26,7 @@ import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
 import { createGlassesShot } from './glassesShot.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
-import { portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
+import { isDrawn, portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
 import { art } from './artStyle.js';
 import { initInkSprites, inkThumb, smearGhost, hasSpriteArt, loadSpriteManifest, loadLazySprites, loadLazyArt, spriteLoadsLeft } from './inkSprites.js';
 import { applyInkLooks, inkifyTree } from './inkWorld.js';
@@ -81,7 +81,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.109.0';
+const VERSION = '2.110.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -517,7 +517,7 @@ function createView(u) {
   const hp = makeHpBar(u.team, elemColor(u.type), isGear(u.type));
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
-  if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? 3.2 : 2.05; }   // a rival billboard looks taller from above
+  if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? (root.userData.ink && isDrawn(rivalById(root.userData.rival)) ? 2.75 : 3.2) : 2.05; }   // a rival billboard looks taller from above
   if (v.giant) { v.turns = fpC.cols === fpC.rows; hp.sprite.position.y = (CONFIG.monsters[u.type].tall || 2.03) + 0.32; hp.sprite.scale.set(1.5, 0.26, 1); }
   if (root.userData.ink) { v.ink = root.userData.ink; v.sign = 1; hp.sprite.position.y = v.ink.h + (v.ink.entry.y0 || 0) + 0.42; }
   root.userData.hit.userData.unitId = u.id;
@@ -1339,7 +1339,7 @@ function syncMultFx(v, T) {
   if (v.frzFx) { v.frzFx.visible = fr; if (fr) v.frzFx.material.opacity = 0.4 + 0.25 * Math.abs(Math.sin(T * 4.5 + v.phase)); }
 }
 function leaderPortrait(L, team) {
-  if (L.rival) return { src: rivalPortraitURL(L.rival.id), pixel: !L.rival.photo };
+  if (L.rival) return { src: rivalPortraitURL(L.rival.id), pixel: !isDrawn(L.rival) };
   const e = portraitEntry(L.cmd); if (e) return e;
   return { src: monsterThumb('symbol', team, 128, L.cmd), pixel: false };
 }
@@ -3653,7 +3653,7 @@ function resetToIdle() {
   userMoved = false; syncTitle(); fitCamera(true);
 }
 // A story boss shaped like rivalOf(i) for the portrait / quote helpers.
-function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !r.photo } : null; }
+function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !isDrawn(r) } : null; }
 // Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
 function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
 /* ------------------------------ story campaign (v2.64) ------------------------------ */

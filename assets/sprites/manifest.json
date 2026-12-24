@@ -493,5 +493,6 @@
   "ldnWasher": {"h": 2.17, "smooth": true, "lazy": true},
   "ldnThief": {"h": 2.17, "smooth": true, "lazy": true},
   "southCart": {"h": 3.0, "smooth": true, "lazy": true},
-  "southHat": {"h": 2.6, "smooth": true, "lazy": true}
+  "southHat": {"h": 2.6, "smooth": true, "lazy": true},
+  "auctioneer": {"h": 2.72, "y0": -0.301, "smooth": true, "lazy": true, "loops": {"idle": {"n": 4, "fps": 3}, "cast": {"n": 4, "fps": 6, "once": true}, "fall": {"n": 4, "fps": 6, "once": true}}, "reuse": {"ult": {"from": "cast", "i": [0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3], "fps": 9, "once": true}, "hit": {"from": "fall", "i": [0, 0, 1, 1], "fps": 9, "once": true}, "ko": {"from": "fall", "i": [0, 1, 2, 2, 2, 3, 3], "fps": 6, "once": true}}}
 }

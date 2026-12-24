@@ -892,7 +892,7 @@ export function initExplore(deps) {
     const encs = zone.encounters.map((e) => {
       const big = CONFIG.monsters[e.type].footprint;
       // A boss is its pixel sprite (like the ladder rivals) inside a glowing ward until its packs are beaten.
-      const v = e.boss ? hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd ? 0.95 : 1.15, e.rival) : wildModel(e, big);
+      const v = e.boss ? bossModel(e) : wildModel(e, big);
       v.root.add(ringMesh(e.boss ? 0xffc860 : 0xff3a4a, big || e.boss ? 0.95 : 0.5, 0.06)); v.root.add(blob(big || e.boss ? 0.7 : 0.36));
       v.root.position.set(X(e.x), 0, Z(e.z)); v.root.rotation.y = Math.PI * 0.75; scene.add(v.root);
       let ward = null;
@@ -1346,17 +1346,22 @@ export function initExplore(deps) {
     k.flip.traverse((c) => { if (c.isMesh && c.material === m) c.renderOrder = pov ? 0 : 6; });
   }
   // Drawn people whose art arrives after the place was built: swap the plain townsperson for the drawing.
+  // v2.109 a boss with drawn art stands as tall as the people around him; a pixel sprite needs to be bigger to read.
+  const drawnBoss = (e) => !!(e.boss && !e.cmd && art.ink && hasSpriteArt(e.rival));
+  function bossModel(e) { return hubModel('symbol', 'enemy', e.cmd || 'cleo', e.cmd || drawnBoss(e) ? 0.95 : 1.15, e.rival); }
   function dressPeople() {
     const z = zone, want = z.npcs.filter((n) => n.art && !CONFIG.monsters[n.art] && !n.art.startsWith('cmd:')).map((n) => n.art);
     if (z.watcher) want.push(z.watcher.art);
+    for (const e of z.encounters) if (e.boss && e.rival) want.push(e.rival);   // no effect when he has no drawn art
     for (const e of z.encounters) if (e.looks) want.push(...Object.values(e.looks).map((l) => l.art));   // drawn, or about to be on the battle board
     if (!art.ink || !want.length) return;
     loadLazyArt(want).then(() => {
       const b = builtBy[z.id]; if (!b) return;
       if (zone === z && !b.watcher) b.watcher = makeWatcher(b.scene);
       for (const o of b.encs) {
-        if (!o.e.looks || !o.e.looks[o.e.type] || o.drawn || !hasSpriteArt(o.e.looks[o.e.type].art)) continue;
-        const v = wildModel(o.e), old = o.v.root; o.drawn = true; for (const c of [...old.children]) if (c !== o.v.model) v.root.add(c);
+        const l = o.e.looks && o.e.looks[o.e.type];
+        if (o.drawn || !(drawnBoss(o.e) || (l && hasSpriteArt(l.art)))) continue;
+        const v = o.e.boss ? bossModel(o.e) : wildModel(o.e), old = o.v.root; o.drawn = true; for (const c of [...old.children]) if (c !== o.v.model) v.root.add(c);
         v.root.position.copy(old.position); v.root.rotation.y = old.rotation.y; v.root.visible = old.visible; b.scene.remove(old); b.scene.add(v.root); o.v = v; clearSprite({ p: v });
       }
       for (const o of b.npcs) {

@@ -105,6 +105,7 @@ export const THERMA_SUBWAY = {   // the subway stairs that were already there
 // The market's boss, after the man on the stage in Justin's auction picture (same shape as ladderRivals.js HUB_BOSSES).
 export const AUCTIONEER = {
   id: 'auctioneer', name: 'The Auctioneer', title: 'Hammer of the Black Market', kit: 'mist',
+  face: 'assets/avatars/auctioneer.webp', full: 'assets/avatars/auctioneer_full.webp',   // Justin's drawing (2026-12-24)
   colors: { primary: '#C8323C', accent: '#C89A4A' }, glow: 0xffb050, bg: ['#4a3426', '#100c0a'],
   passive: { name: 'Quick Hands', desc: 'Stride monsters get +1 move.' },
   ult: { name: 'Steam Curtain', desc: 'The quota engine floods the stage with steam: their units cannot be targeted or damaged during the next turn.' },
