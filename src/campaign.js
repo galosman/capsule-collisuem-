@@ -57,9 +57,10 @@ export const MISSIONS = {
       { k: 'talk', npc: 'stoker', scene: 'kael-stoker', goal: 'Get help from the stoker' },
       { k: 'battle', fight: 'wheel', goal: 'Hold the wheel court' },
       { k: 'scene', id: 'kael-end' },
-      // Justin's closing video. A longer, smoother one (20-30 s) is coming. To swap: save it as H.264 720p under a NEW file
-      // name (phones cache the old one), add a still .jpg, change these two paths. Any length works, SKIP is always there.
-      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end2.mp4', poster: 'assets/cutscenes/kael_prologue_end.jpg' }
+      // Justin's closing movie (43 s, v2.119). To swap: save it as H.264 720p under a NEW file name (phones cache the old
+      // one), add a still .jpg, change these two paths. Any length works, SKIP is always there. The still shows while the
+      // movie loads, so keep it the first picture: anything later gives the ending away.
+      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end3.mp4', poster: 'assets/cutscenes/kael_prologue_end3.jpg' }
     ]
   },
   orphan: {
