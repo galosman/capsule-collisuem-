@@ -685,10 +685,11 @@ function fogOption(state, team) {
   return null;
 }
 
+// level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
   if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (fogOption(state, team) || { type: 'end' });
-  const prof = { ...(DIFFICULTY[level] || DIFFICULTY.normal), style };
+  const prof = { ...(typeof level === 'object' ? level : DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }

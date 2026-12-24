@@ -37,6 +37,7 @@ import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
 import { autoAction } from './autoPlay.js';
+import { createForesight, thinksAhead } from './foresight.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
@@ -83,7 +84,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.113.0';
+const VERSION = '2.115.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2499,8 +2500,10 @@ async function endPlayerTurn() {
 
 // Look at these units / tiles; in the close view wait for the camera to get there so nothing happens off screen.
 async function camWait(list, extra = 0) { const ms = focusOn(list, 0.148); if (ms) await sleep(ms + extra); }
+const mind = createForesight();   // double AP: the computer thinks a whole turn ahead (foresight.js), a little between two pictures
+const nextPicture = (tk) => new Promise((go) => { let on = true; const done = () => { if (on) { on = false; go(tk === runToken); } }; requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 60); });
 async function runEnemyTurn(tk) {
-  busy = true; let guard = 0;
+  busy = true; let guard = 0; mind.forget();
   if (isHold(state)) {   // v2.88 Level 5: he doesn't plan, he walks up and hits (holdPlay.js)
     if (await hold.turn(tk) === 'go' && tk === runToken) { ringId = null; await beginTurn(endTurn(state), tk); }
     return;
@@ -2508,7 +2511,8 @@ async function runEnemyTurn(tk) {
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
-    if (!await playAiAction(planAction(state, 'enemy', match.ai, Math.random, match.style), 'enemy', tk)) break;
+    const a = thinksAhead(state, match.ai) ? await mind.nextSoon(state, 'enemy', match.ai, Math.random, match.style, () => nextPicture(tk)) : planAction(state, 'enemy', match.ai, Math.random, match.style);
+    if (tk !== runToken || !await playAiAction(a, 'enemy', tk)) break;
   }
   if (tk !== runToken) return;
   ringId = null;
