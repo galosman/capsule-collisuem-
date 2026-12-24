@@ -43,7 +43,7 @@ export const COMMANDERS = {
     unlockAt: 4,
     passive: { name: 'Quota Energy', desc: 'Precise, artistic combat: each of your monsters\' first basic attack of a turn hits +10% and cannot be guarded or parried.' },
     ult: { id: 'masterstroke', name: 'Masterstroke', kind: 'ally', charge: 75, uses: 2, short: 'One of yours: cleansed, free move + attack', desc: 'Pick one of your monsters: every curse on it dissolves, and it gets a free move and a free attack this turn. Its next basic attack ignores DEF.' },
-    bio: 'An art student who took a deadly contract to escape her father\'s impossible inherited Quota. The system passed her failure to her best friend Lucien, so she serves the Arbiters as an Enforcer to keep him alive. Cold on the surface, she is quietly hunting a way to dismantle the Quota system, and she may be the one who can re-weave the curses for good.'
+    bio: 'An art student who took a deadly contract to escape her father\'s impossible inherited Quota. The system passed her failure to her best friend Lucien, so she serves the Arbiters as an Enforcer to keep her alive. Cold on the surface, she is quietly hunting a way to dismantle the Quota system, and she may be the one who can re-weave the curses for good.'
   },
   orphan: {
     id: 'orphan', name: 'Orphan Man', hp: 150, district: 'The Cellar', title: 'The Nameless Architect', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0x9fd8ff },
