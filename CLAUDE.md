@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.123.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.124.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -281,6 +281,7 @@ Current version: **2.123.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Save: exploreSave `xp` + `pts` (old saves get the XP of what they had beaten). Screen `src/passiveUI.js` (`#plOv`): LV chip under the squad portraits in a city, button in the Story menu, `#resultLv` box on the result screen; with cheats on also DEV: LEVEL 1 / +3 LEVELS.
   - Sims (AI stand-in, points spread): Ankhara 25% at level 4, about 60% at level 10, 75%+ at 13; Mayor 50% at 10, serpent 65% at 10. Striker is best against the Mayor, Protector against Ankhara, Tactician against the serpent. Level 4 to 10 is about 23 Khemet packs.
   - Tests `tests/storyPassive.test.mjs`, `tools/e2e-boss.mjs`.
+- Recorded songs (v2.124, Justin's song for walking around Khemet): a theme in music.js with `track: {src, loop, gain}` plays a file instead of the generated notes (those stay as the stand-in if the file can't load). `src/musicTrack.js` decodes it in 15 s pieces (a whole song would take ~70 MB of phone memory) and blends them without a gap; its header has the ffmpeg line, the format is fixed (48 kHz, 96k, frames of 288 bytes). Loaded only when that place's music starts (Justin worries about data: 2.1 MB for 3 min), goes on where it was after a fight. Hook `__capsule.musicTrack()`. Originals: /mnt/project-files/music/. Tests `tests/musicTrack.test.mjs`, `tools/e2e-music-track.mjs W H tag` (URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -1,5 +1,8 @@
-// Capsule Coliseum — generated background music (Web Audio, no files to download).
+// Capsule Coliseum — generated background music (Web Audio). A theme with a `track` plays a recorded song instead
+// (musicTrack.js); its generated notes are the stand-in when the file can't be loaded.
 // "Mix by stage": every arena has its own theme. A small step sequencer schedules notes a little ahead of time.
+
+import { startTrack } from './musicTrack.js';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const MODES = {
@@ -67,6 +70,7 @@ export const THEMES = {
     lead: { vol: 0.025, type: 'sine', density: 0.2, oct: 2 }
   },
   exploreKhemet: { // Khemet border necropolis — hot, slow, a plucked oud over a hand drum
+    track: { src: 'assets/music/khemet-walk.mp3', loop: 176.8, gain: 0.55 },   // v2.124 Justin's song
     name: 'Border Necropolis', bpm: 84, root: 50, mode: 'harmonic', prog: [0, 1, 0, 6],
     pad: { type: 'triangle', vol: 0.045, cutoff: 1000 },
     bass: { p: '0.....0...2.....', vol: 0.10, type: 'sine' },
@@ -142,6 +146,8 @@ export function setMusicVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); 
 export function musicEnabled() { return enabled; }
 export function musicVolume() { return volume; }
 export function currentTheme() { return cur ? cur.id : pendingId; }
+// The recorded song playing right now: { src, at (second), playing }, else null.
+export function trackInfo() { return cur && cur.tape ? { src: cur.theme.track.src, at: cur.tape.where(), playing: cur.tape.playing() } : null; }
 
 // Call once with the shared AudioContext (after a user gesture).
 export function attachMusic(audioCtx) {
@@ -185,6 +191,7 @@ function fadeOut() {
   if (!cur) return;
   const g = cur.gain, t = ctx.currentTime;
   g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + 1.2);
+  if (cur.tape) cur.tape.stop(1.3);
   setTimeout(() => { try { g.disconnect(); } catch (e) { /* gone */ } }, 1600);
   cur = null;
 }
@@ -193,6 +200,11 @@ function startTheme(id) {
   const g = ctx.createGain(), t = ctx.currentTime;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 1.5); g.connect(bus);
   cur = { id, theme: THEMES[id], gain: g, step: 0, next: t + 0.1 };
+  const c = cur, tr = c.theme.track;
+  if (tr) {
+    const level = ctx.createGain(); level.gain.value = tr.gain; level.connect(g);
+    c.tape = startTrack(ctx, level, tr, () => { c.tape = null; c.next = ctx.currentTime + 0.1; });   // no file: the generated theme takes over
+  }
   if (enabled) startTimer();
 }
 
@@ -201,6 +213,7 @@ function startTimer() { if (timer) clearInterval(timer); timer = setInterval(tic
 function tick() {
   if (!cur || !ctx) return;
   if (ctx.state !== 'running') return;
+  if (cur.tape) { cur.tape.tick(); return; }
   const spb = 60 / cur.theme.bpm / 4; // seconds per 16th
   if (cur.next < ctx.currentTime - 0.25) cur.next = ctx.currentTime + 0.05; // came back from background
   while (cur.next < ctx.currentTime + 0.15) { playStep(cur, cur.step, cur.next, spb); cur.step++; cur.next += spb; }

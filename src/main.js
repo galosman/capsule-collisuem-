@@ -49,7 +49,7 @@ import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
-import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme } from './music.js';
+import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
@@ -86,7 +86,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.123.0';
+const VERSION = '2.124.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4387,7 +4387,7 @@ window.__capsule = {
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
-  get musicTheme() { return currentTheme(); },
+  get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);
     const r = renderer.domElement.getBoundingClientRect();

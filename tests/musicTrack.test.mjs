@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { THEMES } from '../src/music.js';
+import { FRAME, PIECE, pieceAt, lastPiece, pieceOf } from '../src/musicTrack.js';
+
+const songs = Object.entries(THEMES).filter(([, t]) => t.track);
+
+test('walking around Khemet plays the recorded song', () => {
+  assert.equal(THEMES.exploreKhemet.track.src, 'assets/music/khemet-walk.mp3');
+});
+
+for (const [id, t] of songs) test(`${id}: the file can be cut at any frame and loops inside the song`, () => {
+  const b = fs.readFileSync(new URL('../' + t.track.src, import.meta.url));
+  assert.equal(b.length % FRAME.bytes, 0);
+  for (let i = 0; i < b.length; i += FRAME.bytes) assert.ok(b[i] === 0xff && b[i + 1] === 0xfb && (b[i + 2] & 0xfc) === 0x74, 'frame at ' + i);   // 96k, 48 kHz
+  assert.ok(t.track.loop <= b.length / FRAME.bytes * FRAME.sec);
+});
+
+test('the pieces cover the whole song and overlap', () => {
+  const { loop } = THEMES.exploreKhemet.track, bytes = 7414 * FRAME.bytes, n = lastPiece(loop);
+  assert.equal(pieceAt(0, bytes, loop).start, 0);
+  assert.equal(pieceAt(n, bytes, loop).end, bytes);
+  for (let k = 0; k < n; k++) assert.equal(pieceAt(k, bytes, loop).end - pieceAt(k + 1, bytes, loop).start, (PIECE.before + PIECE.blend + PIECE.after) * FRAME.bytes);
+  assert.equal(pieceOf(loop - 0.01, loop), n);
+  assert.equal(pieceOf(16, loop), 1);
+});
