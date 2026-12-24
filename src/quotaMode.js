@@ -18,7 +18,7 @@ export const QUOTA = {
   warn: 20,                        // the next spot shows once somebody needs this many % or less for a Quota
   // Overtime (Justin 2026-12-23: "heavy hit should start around round 7 kinda like a OT thing", "at round 7 the timer starts"),
   // `winOpts.overtime`: from round `from` on a timer of `every` rounds runs. Each time it is up, whoever is not in the circle loses `hurt` of their full health (never the
-  // last point, the commander is safe), then the circle moves.
+  // last point; commanders are safe, at the base and on the field), then the circle moves.
   overtime: { from: 7, every: 2, hurt: 0.4 }
 };
 const at = (list, i) => list[Math.min(i, list.length - 1)];
@@ -58,7 +58,7 @@ function tick(s, c) {
   if (c.left > 0) return [ev];
   ev.hits = [];
   for (const u of livingUnits(s)) {
-    if (cfgOf(u).isSymbol || isProp(u) || standsOn(u, w.spots[0].tiles)) continue;
+    if (cfgOf(u).isSymbol || u.cmd || isProp(u) || standsOn(u, w.spots[0].tiles)) continue;
     const dmg = Math.min(u.hp - 1, Math.round(u.maxHp * o.hurt)); if (dmg <= 0) continue;
     u.hp -= dmg; ev.hits.push({ unitId: u.id, dmg, hpAfter: u.hp });
   }
@@ -93,9 +93,9 @@ WIN_MODES.quota = {
     const foe = opposing(team), w = s.win, c = w.clock, f = (a, b, t) => (a > b ? Math.min(fillFor(a), nextMark(s, t) - w.score[t]) : 0);
     const late = 1 + Math.max(0, Math.max(w.score.player, w.score.enemy) - 60) / 40;
     const due = c ? [0, 1.6, 0.9][c.left] || 0 : 0;   // being outside when the hit lands hurts
-    return [{ tiles: w.spots[0].tiles, w: 8, gain: (mates, foes) => {
+    return [{ tiles: w.spots[0].tiles, w: 8, gain: (mates, foes, u) => {
       const more = f(mates + 1, foes, team) - f(mates, foes, team) + f(foes, mates, foe) - f(foes, mates + 1, foe);
-      return Math.max(due, Math.min(2, 0.25 + Math.max(0, more) / 9 * late));
+      return Math.max(u && u.cmd ? 0 : due, Math.min(2, 0.25 + Math.max(0, more) / 9 * late));
     } }];
   }
 };

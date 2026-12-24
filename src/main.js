@@ -9,7 +9,7 @@ import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -86,7 +86,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.119.0';
+const VERSION = '2.120.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -110,7 +110,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: '', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -748,6 +748,8 @@ function onResize() {
 const CAM_MODES = ['close', 'tac', 'pov'], CAM_LABEL = { close: 'CLOSE', tac: 'WHOLE MAP', pov: 'SHOULDER', top: 'TOP-DOWN' };
 // v2.61: saves from before the close view had 'tac' as the default, so move them over once
 if (!settings.camV) { if (settings.cam !== 'pov') settings.cam = 'close'; settings.camV = 2; }
+// v2.120: Skirmish opens with Make Your Quota (Justin: "6 v 6 circle mode should be the default"). Older saves move over once, DUEL stays one tap away.
+if (!settings.winV) { settings.win = window.__e2eDuel ? '' : 'quota'; settings.winV = 1; }
 let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'close';
 if (window.__e2eCam && camMode === 'close') camMode = window.__e2eCam;   // older browser tests tap tiles all over the board
 let birdEye = false;   // set by refreshUI while a ULT / multi-target ability is being aimed (Justin: too cluttered, impossible in first person)
@@ -1044,6 +1046,7 @@ function refreshUI() {
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
     const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
+    { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + Math.round(c * 100) + '%</span>'; }
     if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = txt; prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
@@ -3564,7 +3567,7 @@ $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('bu
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
-  if (seg.children.length !== ids.length + 1) seg.innerHTML = [['', 'DUEL'], ...ids.map((id) => [id, WIN_MODES[id].short])].map(([v, t]) => '<button data-v="' + v + '">' + t + '</button>').join('');
+  if (seg.children.length !== ids.length + 1) seg.innerHTML = [...ids.map((id) => [id, WIN_MODES[id].short]), ['', 'DUEL']].map(([v, t]) => '<button data-v="' + v + '">' + t + '</button>').join('');
   for (const b of seg.children) b.classList.toggle('on', b.dataset.v === (on || ''));
   $('winNote').textContent = (on ? WIN_MODES[on].note : 'Beat their commander, or every one of their fighters.') + (started && !state.winner ? ' (applies on restart)' : '');
 }
@@ -3593,10 +3596,10 @@ function paintMenu() {
   $('turnNote').textContent = !bigTurns() ? apNow(squadN()) + ' AP a turn, attack as often as the AP allows.' : apNow(squadN()) + ' AP a turn' + (bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + ', two attacks each.' + (settings.hitEnds !== false ? ' After the second hit that character is stuck: walk and use skills first.' : ' After the second hit it can still walk and use skills.');
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
-  $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
+  $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
-  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
+  $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : winPick() ? 'START FIGHT' : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
@@ -3649,7 +3652,7 @@ function newGame() {
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
@@ -3779,7 +3782,7 @@ function missionFight(id, squad) {
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
-  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, grown: grownNow(id) });
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -3833,6 +3836,7 @@ function startPractice() {
 function pracBoard(spec) {
   runToken++; busy = false;
   state = PR.practiceState({ seed: pracSeed(), ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt(spec.cmds.player), ...spec });
+  state.cpu = { enemy: match.ai };
   match.map = spec.map; pracTool = null; ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
   undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
   buildWorld(); userMoved = false; syncTitle(); fitCamera(true); blog.turn(1, state.turn); refreshUI();
@@ -3909,7 +3913,7 @@ function pracAct(name, arg) {
   else if (name === 'remove') { const gone = PR.removePiece(state, p.id); if (!gone.length) { sfx.error(); return; } sel = insp = ringId = null; gone.forEach(dropView); pracEdited(); }
 }
 function pracSet(k, v) {
-  pracOpts()[k] = v; saveSettings(); if (k === 'level') match.ai = v;
+  pracOpts()[k] = v; saveSettings(); if (k === 'level') { match.ai = v; if (state) state.cpu = { enemy: v }; }
   if (k === 'free' && playerCanAct()) state.ap = apMaxOf(state, 'player');
   refreshUI();
 }

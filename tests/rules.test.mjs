@@ -13,7 +13,7 @@ const flat = () => { const s = fresh(); s.board = s.board.map((r) => r.map(() =>
 
 test('original unit stats (v2.6: stat-only monsters got a boost)', () => {
   const m = CONFIG.monsters;
-  assert.deepEqual([m.flameDragon.hp, m.flameDragon.atk, m.flameDragon.def, m.flameDragon.move, m.flameDragon.range], [98, 30, 13, 3, 2]);
+  assert.deepEqual([m.flameDragon.hp, m.flameDragon.atk, m.flameDragon.def, m.flameDragon.move, m.flameDragon.range], [90, 26, 13, 3, 2]);
   assert.deepEqual([m.ironKnight.hp, m.ironKnight.atk, m.ironKnight.def, m.ironKnight.move, m.ironKnight.range], [112, 22, 25, 2, 1]);
   assert.deepEqual([m.seaSerpent.hp, m.seaSerpent.atk, m.seaSerpent.def, m.seaSerpent.move], [102, 24, 19, 3]);
   assert.deepEqual([m.shadowFiend.hp, m.shadowFiend.atk, m.shadowFiend.def, m.shadowFiend.move, m.shadowFiend.crit], [70, 26, 9, 4, 0.28]);
@@ -108,8 +108,8 @@ test('damage formula and elemental multipliers match the original', () => {
   const s = flat();
   const dragon = unitById(s, 'player-flameDragon'), knight = unitById(s, 'enemy-ironKnight');
   const p = previewDamage(s, dragon, knight);
-  assert.equal(p.normal, Math.round(Math.max(3, 30 - 25 * 0.42)));
-  assert.equal(p.crit, Math.round(Math.max(3, 30 - 25 * 0.42) * 1.55));
+  assert.equal(p.normal, Math.round(Math.max(3, 26 - 25 * 0.42)));
+  assert.equal(p.crit, Math.round(Math.max(3, 26 - 25 * 0.42) * 1.55));
   // v2.33: the element edge is small (+12% / -10%), positioning matters more.
   assert.equal(elementalMultiplier('flameDragon', 'forestGolem'), 1.12);
   assert.equal(elementalMultiplier('flameDragon', 'seaSerpent'), 0.9);

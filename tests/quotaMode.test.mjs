@@ -84,6 +84,12 @@ test('a heavy hit costs everybody outside, never kills, spares the commander, an
   const ev = round(s).find((e) => e.hits); assert.equal(weak.hp, 1); assert.equal(s.win.no, 1); assert.equal(s.win.clock.left, every);
   for (const u of livingUnits(s)) { const h = ev.hits.find((x) => x.unitId === u.id), safe = cfgOf(u).isSymbol || inside.includes(u.id); assert.equal(!h, safe, u.id); if (h && u !== weak) assert.equal(h.dmg, Math.round(u.maxHp * hurt)); }
 });
+test('a commander fighting on the field is spared too, the rest of the squad is not', () => {
+  const s = make({ winOpts: { overtime: true }, commanders: { player: 'kael', enemy: 'cleo' }, field: { player: { advisor: 'enforcerRecruit' } } });
+  const lead = s.units.find((u) => u.team === 'player' && u.cmd && !cfgOf(u).isSymbol); assert.ok(lead);
+  apart(s); s.win.clock.left = 1; const ev = round(s).find((e) => e.hits);
+  assert.ok(!ev.hits.some((h) => h.unitId === lead.id)); assert.equal(lead.hp, lead.maxHp); assert.ok(ev.hits.some((h) => s.units.find((u) => u.id === h.unitId).team === 'player'));
+});
 test('a Quota made as the timer runs out moves the circle, so the hit waits a round', () => {
   const s = ot(); apart(s); s.win.score.player = 49; put(s, 'player', 1); s.win.clock.left = 1;
   const ev = round(s); assert.ok(ev.find((e) => e.type === 'fill').made); assert.ok(!ev.some((e) => e.hits)); assert.equal(s.win.clock.left, 1);

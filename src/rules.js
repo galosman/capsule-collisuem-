@@ -52,7 +52,7 @@ export const CONFIG = {
   monsters: {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
-    flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 98, atk: 30, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls. +20% ATK on lava, immune to lava.' },
+    flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 90, atk: 26, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls. +20% ATK on lava, immune to lava.' },
     ironKnight: { movement: 'march', oneMove: true, oneAttack: true, name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage). Heavy armor: moves once and attacks once per turn.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
@@ -124,6 +124,13 @@ export function parriesLeft(u) {
 for (const [t, c] of Object.entries(CONFIG.monsters)) {
   if (c.isSymbol || c.isProp) continue;
   Object.assign(c, { unitClass: 'melee', parryType: null, skillTag: 'STANDARD' }, CLASSES[t] || {});
+}
+// The computer parries by chance (Justin 2026-12-24: "they should go off stat percentage / difficulty"): the defender's DEF
+// against the attacker's ATK, scaled by the difficulty. `state.cpu` = {enemy: 'hard'}: the sides that parry this way.
+export const CPU_PARRY = { easy: 0.5, normal: 1, hard: 1.4, max: 0.85 };
+export function parryChance(state, a, d) {
+  const k = state.cpu && CPU_PARRY[state.cpu[d.team]]; if (!k || d.frozen || parriesLeft(d) <= 0) return 0;
+  const atk = cfgOf(a).atk, def = cfgOf(d).def; return Math.min(CPU_PARRY.max, k * def / (def + atk));
 }
 // Fraction of damage that gets through on a defender's main hit. parry: 'perfect' | 'miss' (default = no tap).
 export function guardFactor(defType, parry = 'miss') {
@@ -423,7 +430,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null, grown = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null, grown = null, cpu = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -497,6 +504,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     st.zones = [];
   }
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
+  if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
   return st;
 }
 
@@ -1434,6 +1442,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   const dc0 = cfgOf(defender);
   // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
   if (defender.frozen && timing.parry) timing = { ...timing, parry: undefined };   // frozen: no parry
+  if (dc0.parryType === 'timed' && !timing.parry && state.cpu && state.cpu[defender.team] && parriesLeft(defender) > 0) timing = { ...timing, parry: rng() < parryChance(state, attacker, defender) ? 'perfect' : 'miss' };
   if (dc0.parryType === 'timed' && timing.parry) {
     if (parriesLeft(defender) > 0) defender.parryUsed = (defender.parryUsed || 0) + 1;
     else timing = { ...timing, parry: 'miss' };
