@@ -2,7 +2,7 @@
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
-import { MONSTER_ULTS, MONSTER_ULT_CHARGE } from './monsterUlts.js';
+import { MONSTER_ULTS } from './monsterUlts.js';
 import { DEMO_LOCK } from './demo.js';
 import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
@@ -28,7 +28,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #ultPanel .rwRow{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}#ultPanel .rwRow button{flex:1 1 0;min-width:44px;padding:7px 2px;font-size:10.5px;font-weight:900}
 #ultPanel .rwRow button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
 #ultPanel .rwEl.Fire{color:#ff8a6a}#ultPanel .rwEl.Water{color:#7cc8ff}#ultPanel .rwEl.Wood{color:#8fe09a}#ultPanel .rwEl.Light{color:#ffe08a}#ultPanel .rwEl.Dark{color:#c6a8ff}#ultPanel .rwEl.on{color:#1d1400}
-@media (max-height:520px) and (orientation:landscape){#ultPanel{left:auto;right:calc(8px + var(--sar,0px));top:58px;bottom:auto;width:300px;max-width:300px;margin:0;padding:10px 12px}#ultPanel p{display:none}}
+@media (max-height:520px) and (orientation:landscape){#ultPanel{left:auto;right:calc(8px + var(--sar,0px));top:58px;bottom:auto;width:300px;max-width:300px;margin:0;padding:10px 12px}#ultPanel:has(.ultList){width:350px;max-width:350px}#ultPanel p{display:none}#ultPanel .ultList{max-height:calc(100vh - 150px)}#ultPanel .ultRow{min-height:42px}}
 .cmOv{z-index:30}.cmList{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .cmCard{display:flex;gap:10px;text-align:left;padding:10px;border-radius:14px;border:1.5px solid #ffffff1c;background:#0c1a2e;align-items:flex-start;cursor:pointer}
 .cmCard.on{border-color:#ffc23a;box-shadow:0 0 0 2px #ffc23a55}.cmCard.lk{opacity:.55}
@@ -38,6 +38,10 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 .cmTxt .d{font-size:10px;letter-spacing:.12em;font-weight:900}.cmTxt .t{display:block;margin-top:5px}.cmTxt .t em{font-style:normal;font-weight:900}
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
 .cmSrc{margin-top:10px;padding:10px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff1c;text-align:left;font-size:11.5px;line-height:1.4;color:#c6d5e9}
+#ultPanel .ultList{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:46vh;overflow-y:auto}
+#ultPanel .ultRow{flex:none;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:2px 10px 2px 4px;text-align:left}#ultPanel .ultRow[disabled]{opacity:.5}
+#ultPanel .ultRow img{width:36px;height:36px;flex:none;border-radius:8px;object-fit:cover}#ultPanel .ultTop{display:flex;align-items:center;justify-content:space-between}#ultPanel .ultTop button{width:44px;min-height:40px;padding:0}#ultPanel .ultRow i{font-style:normal;font-weight:700;font-size:10px;letter-spacing:0;opacity:.75;margin-left:6px;white-space:nowrap}#ultPanel .ultRow span{flex:1;min-width:0}#ultPanel .ultRow b{display:block;font-size:12.5px;letter-spacing:.05em}
+#ultPanel .ultRow small{display:block;font-size:10.5px;line-height:1.25;font-weight:600;letter-spacing:0;opacity:.85}#ultPanel .ultRow em{flex:none;font-style:normal;font-weight:900;font-size:10.5px}
 .cmSrc .seg{display:flex;gap:6px;margin:6px 0}.cmSrc .seg button{flex:1;font-size:11px}.cmSrc .seg button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
 .cmAdv{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:6px}.cmAdv>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
 .cmAdv>div.on{border-color:#ffd75a;box-shadow:0 0 0 2px #ffd75a55}.cmAdv img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid #ffffff33}
@@ -55,7 +59,7 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #resultXp .xpBar{display:block;flex:none;margin-top:8px;height:9px}#resultXp .xpBar i{transition:width .9s ease-out}
 #resultXp .up{margin-top:9px;font-weight:900;letter-spacing:.1em;color:#ffd75a}#resultXp .nx{margin-top:7px;font-size:11px;color:#9fb4d0}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
-#ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}#ultPanel .fallen button[disabled]{opacity:.4}
+#ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}
 .cmSum{display:flex;align-items:center;gap:10px;margin-top:8px;text-align:left}.cmSum img{width:42px;height:42px;border-radius:10px;background:#08111d;object-fit:contain}
 .cmSum b{display:block;font-size:13px}.cmSum span{font-size:10.5px;color:#a9c4e6}.cmSum button{margin-left:auto}
 `;
@@ -70,65 +74,66 @@ export function initCommanderUI(ctx) {
   const portrait = (id, size = 128) => { const e = portraitEntry(id); return e ? { src: e.src, px: e.pixel, photo: true } : { src: thumb('symbol', 'player', size, id), px: false, photo: false }; };
 
   /* ---------- ULT button + panel ---------- */
-  const btn = document.createElement('button'); btn.id = 'ultBtn'; btn.className = 'hidden'; btn.setAttribute('aria-label', 'Commander ultimate');
+  const btn = document.createElement('button'); btn.id = 'ultBtn'; btn.className = 'hidden'; btn.setAttribute('aria-label', 'Ultimates');
   btn.innerHTML = '<i><b>ULT</b><small>0%</small></i>'; document.body.appendChild(btn);
   const panel = document.createElement('div'); panel.id = 'ultPanel'; panel.className = 'panel hidden'; document.body.appendChild(panel);
-  let open = false, pickRow = null, pickUnit = null;
+  // v2.130 one list for the whole team: pickKey = whose ULT is being aimed ('cmd' or a unit id), null = the list.
+  let open = false, pickKey = null, pickRow = null, pickUnit = null, pickTile = null, seen = '';
   // Rewrite the Quota (v2.33): square size, effect and element are kept between casts' panels.
   const pickArea = { x: null, z: null, size: 3, effect: 'element', el: 'Water' };
-  const close = () => { open = false; pickRow = pickUnit = pickTile = null; pickArea.x = pickArea.z = null; panel.classList.add('hidden'); ctx.onMode(null); };
+  const drop = () => { pickKey = pickRow = pickUnit = pickTile = null; pickArea.x = pickArea.z = null; };
+  const close = () => { open = false; drop(); panel.classList.add('hidden'); ctx.onMode(null); };
+  const toList = () => { drop(); ctx.onMode(null); paint(); };
+  // The left button of a ULT's own panel: back to the list, or out when there is no list.
+  const backBtn = (s) => (s.options.length > 1 ? '<button id="ultBack">◀ ALL ULTS</button>' : '<button id="ultCancel">CANCEL</button>');
+  const bindBack = () => { const b = $('ultBack'), c = $('ultCancel'); if (b) b.addEventListener('click', () => { click(); toList(); }); if (c) c.addEventListener('click', () => { click(); close(); }); };
   btn.addEventListener('click', () => {
-    const s = ctx.status(); if (!s) return;
-    if (s.mode === 'monsters') {
-      if (!s.ready) { try { sfx.error(); } catch (e) { /* */ } ctx.log(s.units.length ? 'Monster ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.' : 'None of your monsters has a ULT left.'); return; }
-      if (open) { click(); close(); return; }
-      click(); open = true; pickRow = null; pickUnit = null; ctx.onMode(null); paint(); return;
-    }
-    if (!s.ready) {
+    const s = ctx.status(); if (!s || !s.canAct) return;
+    if (open) { click(); close(); return; }
+    if (!s.left || (s.options.length === 1 && !s.ready)) {
       try { sfx.error(); } catch (e) { /* */ }
-      const nm = COMMANDERS[s.cmd].ult.name;
-      ctx.log(s.down ? 'Your field commander has fallen — no ULT for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : s.cd ? nm + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.used ? 'Your ULT has been used this match.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
+      ctx.log(s.down ? 'Your field commander has fallen — no ULT left for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : !s.left ? 'Every ULT of your team has been used.' : s.cd ? s.options[0].name + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : 'ULT meter ' + s.pct + '% — it fills as your monsters deal and take damage.');
       return;
     }
-    if (open) { click(); close(); return; }
-    const U0 = COMMANDERS[s.cmd].ult, kind = U0.kind;
+    click(); open = true; drop();
+    if (s.options.length === 1) choose(s.options[0]); else toList();
+  });
+  // Somebody's ULT was picked: open its own panel and the way to aim it.
+  function choose(o) {
+    drop(); pickKey = o.key;
+    if (o.key !== 'cmd') { pickUnit = o.key; ctx.onMode(MONSTER_ULTS[o.type].kind === 'tile' ? 'mtile' : 'mself'); paint(); return; }
+    const U0 = COMMANDERS[o.cmd].ult, kind = U0.kind;
     if (U0.modes) { pickArea.effect = U0.modes.includes(pickArea.effect) ? pickArea.effect : U0.modes[0]; pickArea.size = U0.size || 3; }
     else if (U0.shape || U0.fixed) { pickArea.effect = 'wave'; pickArea.size = U0.size || pickArea.size; }
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
-    click(); open = true; pickRow = pickUnit = null; ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : null); paint();
-  });
-  // Monster ULT mode: pick one of your ULT monsters, then (Maelstrom) a tile on the board, then USE.
-  let pickTile = null;
-  function paintMonsters(s) {
-    const u = s.units.find((x) => x.id === pickUnit) || null, m = u ? MONSTER_ULTS[u.type] : null;
-    if (m && m.kind === 'tile') {   // compact while picking a tile, so the board stays visible
-      panel.innerHTML = '<div class="who">MONSTER ULT · ' + esc(u.name.toUpperCase()) + '</div><h4>' + esc(m.name.toUpperCase()) + '</h4><div class="pick">' + (pickTile ? 'Whirlpool centred on the gold square. Tap another gold tile to move it.' : 'Tap a gold tile on the board to place it.') + '</div>' +
-        '<div class="row"><button id="ultBack">◀ MONSTERS</button><button id="ultUse" class="primary"' + (pickTile ? '' : ' disabled') + '>USE ' + esc(m.name.toUpperCase()) + '</button></div>';
-      panel.classList.remove('hidden');
-      $('ultBack').addEventListener('click', () => { click(); pickUnit = pickTile = null; ctx.onMode(null); paint(); });
-      $('ultUse').addEventListener('click', () => { const id = pickUnit, t = pickTile; close(); ctx.useMonster(id, t); });
-      return;
-    }
-    let pick = '<div class="fallen">' + s.units.map((x) => '<button data-id="' + esc(x.id) + '" class="' + (pickUnit === x.id ? 'on' : '') + '"' + (x.blocked ? ' disabled' : '') + '><img alt="" src="' + thumb(x.type, 'player', 128) + '">' + esc(x.name) + '<small>' + esc(x.blocked ? x.blocked.toUpperCase() : MONSTER_ULTS[x.type].name.toUpperCase()) + '</small></button>').join('') + '</div>';
-    let ok = !!m;
-    if (m && m.kind === 'tile') { pick += pickTile ? 'Whirlpool centred on the gold square.' : 'Tap a gold tile on the board to place it.'; ok = !!pickTile; }
-    else if (!m) pick += 'Choose which monster unleashes its ULT.';
-    panel.innerHTML = '<div class="who">MONSTER ULT · 0 AP · ONCE PER MONSTER</div><h4>' + esc(m ? m.name.toUpperCase() : 'MONSTER ULTIMATE') + '</h4>' + (m ? '<p>' + esc(m.desc) + '</p>' : '') +
-      '<div class="pick">' + pick + '</div><div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>' + (m ? 'USE ' + esc(m.name.toUpperCase()) : 'USE') + '</button></div>';
-    panel.classList.remove('hidden');
-    $('ultCancel').addEventListener('click', () => { click(); close(); });
-    $('ultUse').addEventListener('click', () => { const id = pickUnit, t = pickTile; close(); ctx.useMonster(id, t); });
-    panel.querySelectorAll('.fallen button').forEach((b) => b.addEventListener('click', () => {
-      click(); pickUnit = b.dataset.id; pickTile = null;
-      const x = s.units.find((q) => q.id === pickUnit);
-      ctx.onMode(x && MONSTER_ULTS[x.type].kind === 'tile' ? 'mtile' : 'mself'); paint();
-    }));
+    ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : null); paint();
+  }
+  const look = (s) => JSON.stringify([s.pct, s.options.map((o) => [o.key, o.ready, o.why])]);
+  function paintList(s) {
+    seen = look(s);
+    const pic = (o) => (o.key === 'cmd' ? portrait(o.cmd, 128).src : ctx.unitPic(o.type));
+    panel.innerHTML = '<div class="ultTop"><div><h4>' + (s.full ? 'PICK ONE ULT' : 'ULT METER ' + s.pct + '%') + '</h4><div class="who">' + (s.full ? '0 AP · ONCE PER FIGHT EACH' : 'FILLS AS YOU FIGHT') + '</div></div><button id="ultCancel" aria-label="Close">✕</button></div>' +
+      '<div class="ultList">' + s.options.map((o) => '<button data-key="' + esc(o.key) + '" class="ultRow"' + (o.ready ? '' : ' disabled') + '><img alt="" src="' + esc(pic(o)) + '"><span><b>' + esc(o.name.toUpperCase()) + '<i>' + esc(o.who) + '</i></b><small>' + esc(o.short) + '</small></span><em>' + esc(o.why || '▶') + '</em></button>').join('') + '</div>';
+    panel.classList.remove('hidden'); bindBack();
+    panel.querySelectorAll('.ultRow').forEach((b) => b.addEventListener('click', () => { const o = ctx.status().options.find((q) => q.key === b.dataset.key); if (o && o.ready) { click(); choose(o); } }));
+  }
+  // A monster's ULT: Maelstrom wants a tile on the board, the others just USE.
+  function paintMonster(s, o) {
+    const m = MONSTER_ULTS[o.type], tile = m.kind === 'tile';   // compact while picking a tile, so the board stays visible
+    panel.innerHTML = '<div class="who">' + esc(o.who.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(m.name.toUpperCase()) + '</h4>' +
+      (tile ? '<div class="pick">' + (pickTile ? 'Whirlpool centred on the gold square. Tap another gold tile to move it.' : 'Tap a gold tile on the board to place it.') + '</div>' : '<p>' + esc(m.desc) + '</p>') +
+      '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (tile && !pickTile ? ' disabled' : '') + '>USE ' + esc(m.name.toUpperCase()) + '</button></div>';
+    panel.classList.remove('hidden'); bindBack();
+    $('ultUse').addEventListener('click', () => { const id = o.key, t = pickTile; close(); ctx.useMonster(id, t); });
   }
   const setTile = (t) => { if (!open) return; pickTile = t; click(); paint(); ctx.refresh(); };
   function paint() {
     const s = ctx.status();
-    if (!open || !s || !s.ready) { if (open) close(); return; }
-    if (s.mode === 'monsters') { paintMonsters(s); return; }
+    if (!open || !s || !s.canAct) { if (open) close(); return; }
+    if (!pickKey) { paintList(s); return; }
+    const mine = s.options.find((o) => o.key === pickKey);
+    if (!mine || !mine.ready) { if (s.options.length > 1) toList(); else close(); return; }
+    if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
     const c = COMMANDERS[s.cmd], u = c.ult;
     let pick = '', ok = true;
     if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.'; ok = pickRow != null; }
@@ -151,9 +156,9 @@ export function initCommanderUI(ctx) {
           '<p style="margin:4px 0">' + (A.effect === 'hype' ? 'Your units in the 3×3: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies in the 3×3 can\'t attack or use abilities on their next turn.') + '</p>'
           : u.fixed ? '<p style="margin:4px 0">' + esc(u.desc) + '</p>' : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
         '<div class="pick">' + (caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' : 'Tap the board to place it.') + '</div>' +
-        '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
+        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
       panel.classList.remove('hidden');
-      $('ultCancel').addEventListener('click', () => { click(); close(); });
+      bindBack();
       $('ultUse').addEventListener('click', () => { const t = { x: A.x, z: A.z, effect: A.effect }; close(); ctx.use(t); });
       panel.querySelectorAll('.rwRow button').forEach((b) => b.addEventListener('click', () => { click(); A.effect = b.dataset.mode; paint(); ctx.refresh(); }));
       return;
@@ -167,9 +172,9 @@ export function initCommanderUI(ctx) {
         '<div class="rwRow">' + els.map((e) => '<button data-el="' + e + '" class="rwEl ' + e + (A.effect === 'element' && A.el === e ? ' on' : '') + '">' + (e === 'Neutral' ? '⚙' : e.toUpperCase()) + '</button>').join('') +
         '<button data-wings="1" class="' + (A.effect === 'wings' ? 'on' : '') + '">WINGS</button></div>' +
         '<div class="pick">' + (caught ? 'Caught: <b>' + caught.foes + '</b> enem' + (caught.foes === 1 ? 'y' : 'ies') + ', <b>' + caught.mine + '</b> of yours (+' + Math.round(CMD.rewriteAtk * 100) + '% ATK). Tap to move it.' : 'Tap the board to place the square.') + '</div>' +
-        '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
+        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
       panel.classList.remove('hidden');
-      $('ultCancel').addEventListener('click', () => { click(); close(); });
+      bindBack();
       $('ultUse').addEventListener('click', () => { const t = { x: A.x, z: A.z, size: A.size, effect: A.effect, el: A.el }; close(); ctx.use(t); });
       panel.querySelectorAll('.rwRow button').forEach((b) => b.addEventListener('click', () => {
         click();
@@ -186,9 +191,9 @@ export function initCommanderUI(ctx) {
       ok = !!pickUnit;
     }
     panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + (ultCooldown(s.cmd) ? ' · ACTIVE · 0 AP · ' + ultCooldown(s.cmd) + '-TURN COOLDOWN' : ' · ULTIMATE · 0 AP') + '</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
-      (pick ? '<div class="pick">' + pick + '</div>' : '') + '<div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
+      (pick ? '<div class="pick">' + pick + '</div>' : '') + '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
     panel.classList.remove('hidden');
-    $('ultCancel').addEventListener('click', () => { click(); close(); });
+    bindBack();
     $('ultUse').addEventListener('click', () => {
       const target = u.kind === 'row' ? { z: pickRow } : u.kind === 'fallen' || u.kind === 'enemy' || u.kind === 'ally' ? { unitId: pickUnit } : {};
       close(); ctx.use(target);
@@ -210,18 +215,12 @@ export function initCommanderUI(ctx) {
     const b = (dock ? dock.offsetHeight : 70) + 14 + (card && !card.classList.contains('hidden') ? card.offsetHeight + 8 : 0);
     document.documentElement.style.setProperty('--ultB', 'calc(' + b + 'px + env(safe-area-inset-bottom, 0px))');
     btn.classList.remove('hidden');
-    if (s.mode === 'monsters') {
-      const none = !s.units.length;
-      btn.style.setProperty('--m', none ? 0 : s.pct);
-      btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', none);
-      btn.querySelector('small').textContent = none ? 'USED' : s.ready ? 'READY' : s.pct + '%';
-      if (open && (!s.ready || !s.canAct)) close();
-      return;
-    }
-    btn.style.setProperty('--m', s.used ? 0 : s.pct);
-    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', s.used || s.frozen || s.down);
-    btn.querySelector('small').textContent = s.down ? 'DOWN' : s.used ? 'USED' : s.frozen ? 'FROZEN' : s.ready ? (s.pen ? 'READY ' + s.pen : 'READY') : s.cd ? 'CD ' + s.cd : s.pct + '%';
-    if (open && (!s.ready || !s.canAct)) close();
+    btn.style.setProperty('--m', s.left ? s.pct : 0);
+    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', !s.left);
+    // Phattra: the ring is the meter, the text her clock.
+    btn.querySelector('small').textContent = s.ready ? (s.pen && s.full ? 'READY ' + s.pen : 'READY') : !s.left ? (s.down ? 'DOWN' : 'USED') : s.cd ? 'CD ' + s.cd : s.frozen && s.options.length === 1 ? 'FROZEN' : s.pct + '%';
+    if (!open) return;
+    if (!s.canAct) close(); else if (pickKey ? !s.options.some((o) => o.key === pickKey && o.ready) : look(s) !== seen) paint();
   }
 
   /* ---------- Choose Commander screen ---------- */
@@ -295,11 +294,8 @@ export function initCommanderUI(ctx) {
         (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';
       if (on) html += rewardsBox(id);
     }
-    const src = ctx.ultSource();
-    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">ULT SOURCE</b><div class="seg"><button data-src="commander" class="' + (src !== 'monsters' ? 'on' : '') + '">COMMANDER ULT</button><button data-src="monsters" class="' + (src === 'monsters' ? 'on' : '') + '">MONSTER ULTS</button></div>' +
-      (src === 'monsters' ? 'Your commander keeps their passive. The ULT meter fills ' + (MONSTER_ULT_CHARGE <= 80 ? 'fairly fast' : 'slowly') + ' and lets one of these monsters unleash a ULT that lasts a few turns (each once per match):' +
-        Object.entries(MONSTER_ULTS).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + '</span>').join('')
-        : 'Use your commander\'s ULT. Switch to MONSTER ULTS to let some monsters (Dragon, Golem, Fiend, Serpent) use their own lasting ULTs instead.') + '</div>';
+    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">EVERYBODY\'S ULTS</b><br>Your team shares one ULT meter. When it is full, the ULT button shows your commander\'s ULT and the ones of these characters if they are on your team. You pick the best one for the moment, each works once per fight.' +
+      Object.entries(MONSTER_ULTS).filter(([t]) => !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + '</span>').join('') + '</div>';
     // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
     const cid = profile.commander;
     if (canField(cid)) {
@@ -317,7 +313,6 @@ export function initCommanderUI(ctx) {
     $('cmDone').addEventListener('click', () => { click(); closeChooser(); });
     ov.querySelectorAll('#cmField .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.f === 'field' ? (ctx.field() || advisorsFor(cid)[0].id) : null); openChooser(); }));
     ov.querySelectorAll('#cmField .cmAdv>div').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.adv); openChooser(); }));
-    ov.querySelectorAll('#cmSrc .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setUltSource(b.dataset.src); openChooser(); }));
     ov.querySelectorAll('.cmCard').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.id;
       if (!profile.setCommander(id)) { try { sfx.error(); } catch (e) { /* */ } return; }
@@ -335,7 +330,7 @@ export function initCommanderUI(ctx) {
     img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
     $('cmSumName').textContent = c.name + ' · LV ' + profile.levelOf(id);
     const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
-    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + (ctx.ultSource() === 'monsters' ? 'Monster ULTs' : c.ult.name);
+    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + c.ult.name;
   }
   return { paintResult, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

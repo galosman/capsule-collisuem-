@@ -27,7 +27,7 @@ await page.evaluate(() => { const el = [...document.querySelectorAll('#teamRoste
 await page.waitForTimeout(400); await page.screenshot({ path: `${SCRATCH}/orph-${tag}-team.png` });
 await page.tap('#btnTeamBack').catch(() => {}); await page.waitForTimeout(400);
 ok(await ev(() => window.__capsule.profile.setTeam(['kira', 'jude', 'bram', 'talia'])), 'squad team saved (Kira = 2 slots)');
-await ev(() => { window.__capsule.profile.setCommander('cleo'); window.__capsule.settings.mode = 'skirmish'; window.__capsule.settings.map = 'classic'; window.__capsule.settings.ultSource = 'commander'; });
+await ev(() => { window.__capsule.profile.setCommander('cleo'); window.__capsule.settings.mode = 'skirmish'; window.__capsule.settings.map = 'classic'; });
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 ok(await ev(() => ['kira', 'jude', 'bram', 'talia'].every((t) => { const c = window.__capsule; const u = c.state.units.find((v) => v.team === 'player' && v.type === t); return u && c.views.get(u.id) && c.views.get(u.id).root.visible; })), 'all 4 orphans on the board');
 const stage = (place) => ev((place) => {

@@ -4,10 +4,10 @@
 // state.practice = { noKo, hold } marks a practice board. rules.js reads it to skip the turn limit and wipeouts and,
 // with noKo, to stop any hit at 1 HP. Nothing here is ever saved to the profile.
 import {
-  CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, ultMeter, mUltMode, livingUnits, useBoard,
-  MONSTER_ULT_CHARGE, apMaxOf, ORIGINAL_TEAM, fillRage
+  CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, ultFull, ultPct, livingUnits, useBoard,
+  apMaxOf, ORIGINAL_TEAM, fillRage
 } from './rules.js';
-import { COMMANDERS, ultCharge, ultCooldown } from './commanders.js';
+import { COMMANDERS, ultCooldown } from './commanders.js';
 import { STORY_BATTLES } from './storyBattles.js';
 import { arenaOf } from './arenas.js';
 
@@ -91,17 +91,15 @@ export function restoreAll(s) {
 
 // The ULT meter as 0..1, whatever kind of ULT the team uses.
 export function ultFill(s, team) {
-  if (!s.ult || !s.ult[team]) return 0;
-  if (mUltMode(s, team)) return Math.min(1, s.ult[team].meter / MONSTER_ULT_CHARGE);
-  const id = s.cmd && s.cmd[team]; return !id || s.ult[team].used ? 0 : Math.min(1, ultMeter(s, team) / ultCharge(id));
+  return ultPct(s, team) / 100;
 }
 export function setUltFill(s, team, f) {
   const g = s.ult && s.ult[team]; if (!g) return;
-  f = Math.max(0, Math.min(1, f)); g.used = false;
-  if (mUltMode(s, team)) { g.meter = Math.round(MONSTER_ULT_CHARGE * f); g.spent = {}; return; }
+  f = Math.max(0, Math.min(1, f)); g.used = false; g.spent = {};
   const id = s.cmd && s.cmd[team]; if (!id) return;
   const cd = ultCooldown(id);
-  if (cd) { g.cd = Math.round(cd * (1 - f)); g.meter = Math.round(ultCharge(id) * (cd - g.cd) / cd); } else g.meter = Math.round(ultCharge(id) * f);
+  if (cd) g.cd = Math.round(cd * (1 - f));
+  g.meter = Math.round(ultFull(s, team) * f);
 }
 export function setAp(s, team, n) {
   n = Math.max(1, Math.min(20, Math.round(n)));
@@ -135,9 +133,9 @@ export function undoWin(s) {
 }
 
 // Build a practice board. cmds / lists: { player, enemy }. at: optional [{ type, team, x, z, hp }] keeps pieces where they stood.
-export function practiceState({ map = 'classic', cmds, lists, field = null, ultSource = null, ap = null, seed = 1, at = null, posts = null }) {
+export function practiceState({ map = 'classic', cmds, lists, field = null, ap = null, seed = 1, at = null, posts = null }) {
   const st = map.startsWith(STORY) ? STORY_BATTLES[map.slice(STORY.length)] : null;
-  const s = createState({ ...(st ? { mapRows: st.rows } : { map }), seed, teams: { player: ORIGINAL_TEAM, enemy: ORIGINAL_TEAM }, commanders: { player: cmds.player, enemy: COMMANDERS[cmds.enemy] ? cmds.enemy : 'cleo' }, field, ultSource, apBy: ap });
+  const s = createState({ ...(st ? { mapRows: st.rows } : { map }), seed, teams: { player: ORIGINAL_TEAM, enemy: ORIGINAL_TEAM }, commanders: { player: cmds.player, enemy: COMMANDERS[cmds.enemy] ? cmds.enemy : 'cleo' }, field, apBy: ap });
   if (st) s.theme = st.crimson ? st.theme + 'Red' : st.theme;
   s.practice = {};
   const n = s.board.length, stay = s.units.filter((u) => !isPiece(u));   // the leaders (and a commander on the field)

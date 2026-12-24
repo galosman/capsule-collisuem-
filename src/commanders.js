@@ -2,6 +2,7 @@
 // Pure data only; the mechanics live in rules.js (passives, ULT meter, ultimates).
 // They are not playable units: same HP / rules as the Symbol, destroying one wins the match.
 
+export const ULT_MIN = 60;    // the meter is never smaller: monsters can spend it too
 export const ULT_MAX = 100;   // default meter size; a commander may set ult.charge (bigger = slower ULT)
 // Meter gain: per HP of damage your monsters deal / take, and per monster of yours KO'd.
 export const ULT_GAIN = { dealt: 0.3, taken: 0.22, ko: 16 };
@@ -12,7 +13,7 @@ export const COMMANDERS = {
     id: 'cleo', name: 'Cleo', district: 'Right Border', title: 'Ambitious Queen', colors: { primary: '#E08A2E', accent: '#2A2018', glow: 0xff8a2a },
     unlockAt: 0,
     passive: { name: 'Dual Contract', desc: 'Once per enemy turn, 15% of a hit on Cleo is passed to her healthiest monster standing next to her (the other side of the contract takes the fall). Her monsters deal +5% damage, her humans +10%, and everyone gets +1 move on her first turn.' },
-    ult: { id: 'rewrite', name: 'Rewrite the Quota', kind: 'area', charge: 80, maxSize: 3, desc: 'Life Staff: pick a square (1×1, 2×2 or 3×3) anywhere on the board and one effect. Every monster and human inside, friend or foe, becomes the element you choose, or grows wings and flies. Your own units caught in it also hit +10% harder. Her Quota watch stretches it: it lasts until the end of your third turn after casting.' },
+    ult: { id: 'rewrite', name: 'Rewrite the Quota', kind: 'area', charge: 80, maxSize: 3, short: 'Change elements in a square, or give wings', desc: 'Life Staff: pick a square (1×1, 2×2 or 3×3) anywhere on the board and one effect. Every monster and human inside, friend or foe, becomes the element you choose, or grows wings and flies. Your own units caught in it also hit +10% harder. Her Quota watch stretches it: it lasts until the end of your third turn after casting.' },
     bio: 'She grew up with nothing on the Right Border beside her brother and swore no one would ever laugh at it again. She stole the royal family\'s Life Staff as a child, signed a dual Quota contract that left her brother carrying the consequences, and let him take the fall. Now a queen who had her own father cuffed, she can bend her Quota watch from forty days down to minutes.'
   },
   // The old Cleo kit (Fire +10%, Sands of the Dead), kept for the ladder rival and the Khemet boss that borrow it.
@@ -27,28 +28,28 @@ export const COMMANDERS = {
     id: 'therma', name: 'Therma', district: 'Therma City', title: 'Therapist · World Freer', colors: { primary: '#5FA8E8', accent: '#141A2A', glow: 0x6ec8ff },
     unlockAt: 0,
     passive: { name: 'Clear Head', desc: 'Her scanner glasses keep everyone level: your monsters take 10% less damage, and at the start of each of your turns your units shake off stun, freeze, burn, Mark, Spotted, Calm and enemy element shifts.' },
-    ult: { id: 'glassesOff', name: 'Glasses Off', kind: 'area', modes: ['calm', 'hype'], size: 3, charge: 65, desc: 'Human Drug: she takes her glasses off and rewrites how people feel in a 3×3 square. CALM: enemies inside can\'t attack or use abilities on their next turn. HYPE: your units inside deal +20% damage and get +1 move this turn and next.' },
+    ult: { id: 'glassesOff', name: 'Glasses Off', kind: 'area', modes: ['calm', 'hype'], size: 3, charge: 65, short: 'Calm enemies or hype your own, 3×3', desc: 'Human Drug: she takes her glasses off and rewrites how people feel in a 3×3 square. CALM: enemies inside can\'t attack or use abilities on their next turn. HYPE: your units inside deal +20% damage and get +1 move this turn and next.' },
     bio: 'A 37-year-old therapist and mayor of Therma City, the craziest city there is. Her high-tech glasses scan energy, heat and emotion, and they are a limiter for everyone else\'s safety: with them off she can change what people feel, calm a whole city or hype it up. Off duty she collects Go-Go Mon cards.'
   },
   kael: {
     id: 'kael', name: 'Kael', district: 'Arbiter Enforcers', title: 'Survivor of Aethel', colors: { primary: '#38E6F0', accent: '#E040C8', glow: 0xe0304a },
     unlockAt: 3,
     passive: { name: 'Penalty Absorption', desc: 'Your monsters take 20% less damage. What they absorb is stored, doubled, as penalty for Crimson Wave.' },
-    ult: { id: 'crimsonWave', name: 'Crimson Wave', kind: 'area', shape: 'cross', charge: 70, desc: 'He releases every penalty he has absorbed, like the wave that took Aethel: pick a tile, and every enemy monster in a + cross through it (2 tiles each way) takes the stored damage (12 to 36).' },
+    ult: { id: 'crimsonWave', name: 'Crimson Wave', kind: 'area', shape: 'cross', charge: 70, short: 'Hits every enemy in a + cross', desc: 'He releases every penalty he has absorbed, like the wave that took Aethel: pick a tile, and every enemy monster in a + cross through it (2 tiles each way) takes the stored damage (12 to 36).' },
     bio: 'He was sprinting home when his little brother Orin missed his Quota and the crimson penalty wave erased Aethel. Kael joined the Arbiter Enforcers after the fall and became cold and lethal on the surface, trapped in the ranks like Seraphina by someone he could not save, and digging for the truth behind Aethel.'
   },
   seraphina: {
     id: 'seraphina', name: 'Seraphina', district: 'Azurea', title: 'The Great · Sentinel of Azurea', colors: { primary: '#F4E2A8', accent: '#FFFFFF', glow: 0xfff0b0 },
     unlockAt: 4,
     passive: { name: 'Quota Energy', desc: 'Precise, artistic combat: each of your monsters\' first basic attack of a turn hits +10% and cannot be guarded or parried.' },
-    ult: { id: 'masterstroke', name: 'Masterstroke', kind: 'ally', charge: 90, desc: 'Pick one of your monsters: every curse on it dissolves, and it gets a free move and a free attack this turn. Its next basic attack ignores DEF.' },
+    ult: { id: 'masterstroke', name: 'Masterstroke', kind: 'ally', charge: 90, short: 'One of yours: cleansed, free move + attack', desc: 'Pick one of your monsters: every curse on it dissolves, and it gets a free move and a free attack this turn. Its next basic attack ignores DEF.' },
     bio: 'An art student who took a deadly contract to escape her father\'s impossible inherited Quota. The system passed her failure to her best friend Lucien, so she serves the Arbiters as an Enforcer to keep him alive. Cold on the surface, she is quietly hunting a way to dismantle the Quota system, and she may be the one who can re-weave the curses for good.'
   },
   orphan: {
     id: 'orphan', name: 'Orphan Man', district: 'The Cellar', title: 'The Nameless Architect', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0x9fd8ff },
     unlockAt: 5,
     passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +3 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 15% of the blow himself. He stops intercepting below a quarter of his HP. It all works only from his post: if he walks off his starting tile, the passive switches off until he goes back.' },
-    ult: { id: 'ward', name: 'Architect\'s Ward', kind: 'self', charge: 65, desc: 'Every monster of yours gets a shield that soaks the next 45 damage, until the end of your next turn.' },
+    ult: { id: 'ward', name: 'Architect\'s Ward', kind: 'self', charge: 65, short: 'A shield on your whole team', desc: 'Every monster of yours gets a shield that soaks the next 45 damage, until the end of your next turn.' },
     bio: 'A former architect who woke in a dark orphanage cellar after a failed Quota drove a village mad and the staff fled. His curse strips away solo offense: he can only equip, fortify and protect. So he trained the five orphans with him into one interlocking unit, and his battered watch shows only raw, shifting numbers. He hides his real name so the kids never come looking for him once their curses are broken.'
   },
   // Pre-v2.39 kits, kept for the ladder rivals that borrow them (Brakka, Sekhar, Old Thorne, Valen). Not pickable.
@@ -85,16 +86,16 @@ export const COMMANDERS = {
     id: 'phattra', name: 'Phattra', district: 'West Side', title: 'Cleo\'s Protégé · Disruptor', colors: { primary: '#E2B84A', accent: '#1E8C62', glow: 0x46e0a0 },
     unlockAt: 0,
     passive: { name: 'No One\'s Vessel', desc: 'Your monsters deal +15% damage when they attack after moving 2+ tiles that turn.' },
-    ult: { id: 'lifeBreak', name: 'Life-Break', kind: 'enemy', cooldown: 4, desc: 'Freeze one enemy monster until your next turn: it cannot move, attack, use abilities, parry or counter. Ready again 4 turns later.' },
+    ult: { id: 'lifeBreak', name: 'Life-Break', kind: 'enemy', cooldown: 4, short: 'Freeze one enemy. Own clock, no meter', desc: 'Freeze one enemy monster until your next turn: it cannot move, attack, use abilities, parry or counter. Ready again 4 turns later.' },
     bio: 'A refugee girl with no name, birth date or age until Cleo found her on the streets, saw herself in her, named her Phattra and dressed her in fine clothes with the stolen Life Staff. She carries the same conniving energy as her mentor, and fights with the cunning Cleo taught her, freezing anyone who tries to cage her with Life-Break.'
   }
 };
 export const COMMANDER_IDS = ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan'];
 // ULTs the player's character can carry. `from` = where it was seen first. (Later: rare and secret ones from XP and drops.)
 export const HERO_ULTS = {
-  maelstrom: { from: 'Sea Serpent', ult: { id: 'maelstrom', name: 'Maelstrom', kind: 'area', size: 3, fixed: true, charge: 60, desc: 'Opens a 3×3 whirlpool anywhere for 2 turns. Enemies in it take 9 damage now and again at the start of your next turn, and moving out of it costs them double AP.' } },
-  overclock: { from: 'Uplink', ult: { id: 'overclock', name: 'Overclock', kind: 'self', charge: 70, desc: 'A second wind: gain a full extra set of AP this turn.' } },
-  sands: { from: 'Khemet', ult: { id: 'sands', name: 'Sands of the Dead', kind: 'row', charge: 75, desc: 'A molten rift splits a row you choose: every enemy in it takes 24 damage now and burns for 12 at the start of each of their next 2 turns.' } }
+  maelstrom: { from: 'Sea Serpent', ult: { id: 'maelstrom', name: 'Maelstrom', kind: 'area', size: 3, fixed: true, charge: 60, short: 'A 3×3 whirlpool anywhere, 2 turns', desc: 'Opens a 3×3 whirlpool anywhere for 2 turns. Enemies in it take 9 damage now and again at the start of your next turn, and moving out of it costs them double AP.' } },
+  overclock: { from: 'Uplink', ult: { id: 'overclock', name: 'Overclock', kind: 'self', charge: 70, short: 'A full extra set of AP', desc: 'A second wind: gain a full extra set of AP this turn.' } },
+  sands: { from: 'Khemet', ult: { id: 'sands', name: 'Sands of the Dead', kind: 'row', charge: 75, short: 'Burns every enemy in a row', desc: 'A molten rift splits a row you choose: every enemy in it takes 24 damage now and burns for 12 at the start of each of their next 2 turns.' } }
 };
 export const HERO_ULT_IDS = Object.keys(HERO_ULTS);
 export function setHeroUlt(id) { COMMANDERS.hero.ult = (HERO_ULTS[id] || HERO_ULTS.maelstrom).ult; return COMMANDERS.hero.ult; }

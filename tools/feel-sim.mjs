@@ -19,9 +19,8 @@ const CMDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'], quota
 function fight(set, i) {
   const rng = mulberry32(5000 + i * 31), map = maps[i % maps.length], n = sizes[Math.floor(i / maps.length) % sizes.length];
   const teams = { player: randomTeam(n, rng), enemy: randomTeam(n, rng) }, cmd = { player: CMDS[Math.floor(rng() * 6)], enemy: CMDS[Math.floor(rng() * 6)] };
-  const ult = {}; for (const t of ['player', 'enemy']) if (rng() < 0.2) ult[t] = 'monsters';
-  const s = createState({ map, seed: i, squad: n, teams, commanders: cmd, ultSource: ult, actions: env.ACTIONS === undefined ? 2 : +env.ACTIONS, bigTurns: SETS[set] === 'mix' ? bigTurnsFor(n) : SETS[set], symbolHpMult: env.BASE ? { player: +env.BASE, enemy: +env.BASE } : null, ...(quota ? { win: 'quota', winOpts: { overtime: true } } : {}) });
-  const row = { set, map, n, i, teams, cmd, ult, lead: [], kos: [], acted: 0, alive: 0, attacks: 0, strikes: 0, skills: 0, moves: 0, ults: 0, actions: 0, apLeft: 0, turns: 0, most: 0, by: {}, used: {} };
+  const s = createState({ map, seed: i, squad: n, teams, commanders: cmd, actions: env.ACTIONS === undefined ? 2 : +env.ACTIONS, bigTurns: SETS[set] === 'mix' ? bigTurnsFor(n) : SETS[set], symbolHpMult: env.BASE ? { player: +env.BASE, enemy: +env.BASE } : null, ...(quota ? { win: 'quota', winOpts: { overtime: true } } : {}) });
+  const row = { set, map, n, i, teams, cmd, lead: [], kos: [], acted: 0, alive: 0, attacks: 0, strikes: 0, skills: 0, moves: 0, ults: 0, actions: 0, apLeft: 0, turns: 0, most: 0, by: {}, used: {} };
   const minds = { player: createForesight(), enemy: createForesight() }, people = (t) => livingUnits(s, t).filter((u) => !cfgOf(u).isSymbol && !isProp(u));
   const me = (u) => (row.by[u.team + ':' + u.type] = row.by[u.team + ':' + u.type] || { dmg: 0, ko: 0, turns: 0, acted: 0 });
   while (!s.winner && row.turns < 200) {

@@ -149,7 +149,7 @@ export function createGamepad(opts = {}) {
     const els = list(root);
     if (!els.length) { setFocus(null); if (f.pressed.has('B') && back) back(); return; }
     let fresh = false;
-    if (!focusEl || !els.includes(focusEl)) { fresh = true; setFocus(els.find((e) => e.id === 'btnStart') || els.find((e) => e.classList.contains('primary')) || els[0]); }
+    if (!focusEl || !els.includes(focusEl)) { fresh = true; setFocus(els.find((e) => e.id === 'btnStart') || els.find((e) => e.classList.contains('ultRow')) || els.find((e) => e.classList.contains('primary')) || els[0]); }
     const el = focusEl;
     if (f.dir && !fresh) {   // the first press only shows where the ring is
       if (el.type === 'range' && (f.dir === 'left' || f.dir === 'right')) {

@@ -9,6 +9,7 @@ const ctx = await browser.newContext({ viewport: { width: w, height: h }, device
 const page = await ctx.newPage(); const logs = []; watch(page, logs);
 if (!process.env.URL) await installRoutes(page, ROOT);
 const ev = (f, a) => page.evaluate(f, a);
+const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ultRow[data-key=cmd]'); if (b) b.click(); });   // v2.130 the panel lists the whole team first
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version', await page.textContent('#ver'));
@@ -17,19 +18,18 @@ await page.tap('#btnDevUlt'); await page.waitForTimeout(200);
 ok((await page.textContent('#btnDevUlt')).includes('ALWAYS READY'), 'switched to ALWAYS READY');
 await page.screenshot({ path: `${SCRATCH}/vdevult-${tag}-menu.png` });
 // commander ULT (Kael Overclock in dev = all unlocked)
-await ev(() => { window.__capsule.settings.ultSource = 'commander'; window.__capsule.profile.setCommander('kael'); });
+await ev(() => { window.__capsule.profile.setCommander('orphan'); });
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2800);
 ok((await page.textContent('#ultBtn')).includes('READY'), 'commander ULT ready on turn 1');
-await page.tap('#ultBtn'); await page.waitForTimeout(300); await page.tap('#ultUse'); await page.waitForTimeout(2200);
+await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(300); await page.tap('#ultUse'); await page.waitForTimeout(2200);
 ok((await page.textContent('#ultBtn')).includes('READY'), 'ready again right after using it');
 await ev(() => window.__capsule.quit()); await page.waitForTimeout(800);
 // monster ULTs repeat
-await ev(() => { window.__capsule.settings.ultSource = 'monsters'; });
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 ok((await page.textContent('#ultBtn')).includes('READY'), 'monster ULT ready on turn 1');
 for (let i = 0; i < 2; i++) {
   await page.tap('#ultBtn'); await page.waitForTimeout(300);
-  await page.tap('#ultPanel .fallen button[data-id="player-shadowFiend"]'); await page.waitForTimeout(250);
+  await page.tap('#ultPanel .ultRow[data-key="player-shadowFiend"]'); await page.waitForTimeout(250);
   await page.tap('#ultUse'); await page.waitForTimeout(2400);
 }
 const ub = await page.textContent('#ultBtn'), nu = await ev(() => window.__capsule.logText().split('Blood Frenzy!').length - 1);

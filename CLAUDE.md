@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.129.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.130.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -299,6 +299,10 @@ Current version: **2.129.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/rankedUI.js` = badge, menu card, result box. main.js `onRanked`, `match.mode === 'ranked'`, `settleRanked` (once per fight; quitting = a loss, no RESTART; closing the page costs nothing because iPhones kill tabs). Profile `rank`, `settleRank`, `setRank`. With cheats on: DEV: NEXT RANK / RANK-UP FIGHT.
   - Sims (`node tools/rank-sim.mjs 40 [rank] [gate]`, stand-in = Normal computer with a random squad): wins 60 / 33 / 35 / 25 / 20 / 13 / 13% from Bronze to Legend, rank-up fights 31 / 31 / 44 / 6 / not run / 0% (a stand-in that thinks and drafts like a Grandmaster wins 38% of the last one). `tools/rank-duel.mjs 10x3b150 0 30` compares thinking depths: looking further ahead helps more than trying more plans; the Hard way of picking single actions is no better than Normal in 5v5. Over 90% of 5v5 duels end with the base falling.
   - Tests `tests/ranked.test.mjs`, `tools/e2e-ranked.mjs W H tag` (URL env for live). Older e2e tests start on the five stages (`watch(.., {ranked: true})` = the real default).
+- Everybody's ULT behind one button (v2.130, Justin: "I don't think there should be a switch for ultimates... everybody's ultimates there who's on your team, including the commanders"). Replaces every older note about ULT SOURCE / `ultSource` / `mode: 'monsters'`: those are gone, both sides, every mode with a commander.
+  - Rules: ONE meter per team (`ultFull` = the commander's `charge`, at least `ULT_MIN` 60; `ultPct`, `meterFull`). Full = one ULT of your choice, the commander's (`performUlt`) or a monster's (`performMonsterUlt`), each once per fight, then the meter starts from 0. It stops filling when nobody has a ULT left (`gain`). Phattra: Life-Break runs on `ult.cd` only and never touches the meter, that one is for her monsters. A fallen field commander takes only his own ULT along. A side without a commander has no meter. The AI scores all of them and takes the best.
+  - UI (commanderUI.js): ULT button → `paintList` (`status().options` from main.js: key 'cmd' or unit id, why = USED / FALLEN / FROZEN / CD n / meter %), tap one = its own panel, ◀ ALL ULTS back. Opens with an empty meter too (to look). A team with one single ULT (prologues) skips the list. New ULTs need a `short` line (one phone line, about 45 characters).
+  - Sims: ULTs per fight 2.5 → 4.0, whoever uses the first one wins 54 → 58%, rounds and first player unchanged; ladder and story fights within noise of before (60 fights each), nothing retuned. Tests `tests/monsterUlts.test.mjs`, `tools/e2e-mult.mjs W H tag`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

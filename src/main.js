@@ -11,8 +11,8 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
-  symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
+  symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
+  MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, meterFull, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds,
 } from './rules.js';
@@ -20,7 +20,7 @@ import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
 import { QUOTA } from './quotaMode.js';
-import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
+import { COMMANDERS, COMMANDER_IDS, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
 import { createSnapScene } from './snapScene.js';
@@ -90,7 +90,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.129.0';
+const VERSION = '2.130.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -114,7 +114,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -1048,13 +1048,13 @@ function refreshUI() {
   setOverlays(map); camFollow(map, act);
   updateCard();
   if (cu) cu.sync();
-  if (state.ult && started) for (const t of ['player', 'enemy']) if (mUltReady(state, t) && mUltUnits(state, t).length && !ultAnnounced[t]) {
-    ultAnnounced[t] = true;
-    logLine(t === 'player' ? '★ Monster ULT ready — tap the gold ULT button and pick a monster.' : '⚠ An enemy monster ULT is ready!', t === 'player' ? 'p' : 'e');
-  }
-  if (state.cmd && started) for (const t of ['player', 'enemy']) if (state.cmd[t] && ultReady(state, t) && !ultAnnounced[t]) {
-    ultAnnounced[t] = true;
-    logLine(t === 'player' ? '★ ' + leaderOf('player').ult + ' is ready — tap the gold ULT button.' : '⚠ Enemy ' + leaderOf('enemy').name + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
+  // Once every time a side's meter fills up (Phattra's Life-Break has its own clock: only at the start).
+  if (state.cmd && started) for (const t of ['player', 'enemy']) {
+    const n = state.cmd[t] ? mUltUnits(state, t).length : 0, me = !!state.cmd[t] && ultReady(state, t), now = n && meterFull(state, t) ? 'team' : me && !ultAnnounced[t] ? 'lead' : null;
+    if (!now) { if (ultAnnounced[t] === 'team') ultAnnounced[t] = 'spent'; continue; }
+    if (ultAnnounced[t] === 'team' || ultAnnounced[t] === true) continue;
+    ultAnnounced[t] = now;
+    logLine(t === 'player' ? (now === 'team' ? '★ ULT meter full: tap the gold ULT button and pick whose ULT to use.' : '★ ' + leaderOf('player').ult + ' is ready — tap the gold ULT button.') : now === 'team' ? '⚠ The enemy team has a ULT ready!' : '⚠ Enemy ' + leaderOf('enemy').name + '\'s ULT is ready!', t === 'player' ? 'p' : 'e');
   }
   if (pf) pf.syncChip(started && !menuOpen && match && match.mode === 'ladder' && !state.winner ? match.stage : -1);
 
@@ -3480,7 +3480,7 @@ function monsterTile(type, on) {
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
     (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc + '</div>' : '') +
     (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + c.special.desc + '</div>' : '') +
-    (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ' (monster ULT mode): ' + monsterUltOf(type).desc + '</div>' : '') +
+    (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ': ' + monsterUltOf(type).desc + '</div>' : '') +
     (!c.ability && !c.special ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
     '<span class="badge">' + (locked ? '🔒' : on ? 'IN' : 'ADD') + '</span>';
   return t;
@@ -3583,32 +3583,36 @@ pf = initProfiles({
   profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf, foeLook,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
-  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: Math.min(100, Math.floor(100 * ultMeter(state, team) / ultCharge(state.cmd[team]))), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
+  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: ultPct(state, team), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
 });
 cu = initCommanderUI({
   profile, sfx, thumb: monsterThumb,
   status: () => {
     if (!started || menuOpen) return null;
-    if (mUltMode(state, 'player')) return { mode: 'monsters', pct: mUltPct(state, 'player'), ready: mUltReady(state, 'player') && mUltUnits(state, 'player').some((u) => !mUltBlocked(state, u)), canAct: playerCanAct(),
-      units: mUltUnits(state, 'player').map((u) => ({ id: u.id, type: u.type, name: nm(u), blocked: mUltBlocked(state, u) })) };
     if (!state.cmd || !state.cmd.player) return null;
-    const id = state.cmd.player, m = ultMeter(state, 'player'), need = ultCharge(id);
-    const me = symbolOf(state, 'player');
-    return { cmd: id, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, pct: Math.min(100, Math.floor(100 * m / need)), ready: ultReady(state, 'player'), used: ultUsed(state, 'player'), cd: ultCd(state, 'player'), frozen: !!(me && isFrozen(me)), down: !!(state.field && state.field.player && !fieldLeader(state, 'player')), canAct: playerCanAct() };   // v2.63 fallen field commander = no ULT
+    const id = state.cmd.player, c = COMMANDERS[id], pct = ultPct(state, 'player'), full = meterFull(state, 'player');
+    const me = symbolOf(state, 'player'), cd = ultCd(state, 'player'), used = ultUsed(state, 'player'), frozen = !!(me && isFrozen(me)), down = !!(state.field && state.field.player && !fieldLeader(state, 'player'));   // v2.63 fallen field commander = his ULT is gone
+    // Everybody on the team who has a ULT, commander first; why = what keeps it from being used right now.
+    const options = [{ key: 'cmd', cmd: id, name: c.ult.name, who: c.name, short: c.ult.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : ultReady(state, 'player') ? null : pct + '%' }];
+    for (const u of state.units) {
+      const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
+      const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u);
+      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? no.toUpperCase() : full ? null : pct + '%' });
+    }
+    return { cmd: id, options, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), full, pct, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
   areaCaught: (x, z, size, effect) => { const v = ultAreaVictims(state, 'player', { x, z, size, effect }); return { foes: v.filter((u) => u.team === 'enemy').length, mine: v.filter((u) => u.team === 'player').length }; },
+  unitPic: (type) => portraitOf(type) || monsterThumb(type, 'player', 128),
   unitName: (id) => { const u = U(id); return u && u.alive ? nm(u) : null; },
   fallen: () => ultTargets(state, 'player').filter((t) => t.unitId).map((t) => { const u = U(t.unitId); return { id: u.id, type: u.type, name: nm(u) }; }),
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
-  ultSource: () => settings.ultSource,
   field: () => fieldAdv(),
   story: inStory, onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
   setField: (adv) => { settings.field = { ...(settings.field || {}) }; if (adv) settings.field[profile.commander] = adv; else delete settings.field[profile.commander]; saveSettings(); idleKey = null; refreshIdle(); },
-  setUltSource: (v) => { settings.ultSource = v === 'monsters' ? 'monsters' : 'commander'; saveSettings(); },
   monsterName: (t) => CONFIG.monsters[t].name,
   refresh: () => refreshUI(),
   log: (t) => logLine(t),
@@ -3849,7 +3853,7 @@ function newGame() {
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = foe && foe.rival >= 0 ? rivalSetup(foe.rival) : ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt() });
+  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, field: fieldOpt() });
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
@@ -4035,7 +4039,7 @@ function startPractice() {
 // Put a new board on the table (fight start, new map, new commander, reset).
 function pracBoard(spec) {
   runToken++; busy = false;
-  state = PR.practiceState({ seed: pracSeed(), ultSource: { player: settings.ultSource === 'monsters' ? 'monsters' : null }, field: fieldOpt(spec.cmds.player), ...spec });
+  state = PR.practiceState({ seed: pracSeed(), field: fieldOpt(spec.cmds.player), ...spec });
   state.cpu = { enemy: match.ai };
   match.map = spec.map; pracTool = null; ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
   undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
@@ -4758,8 +4762,5 @@ function devUltFill() {
   if (autoOn && autoUlt === turnKey()) return;   // auto play: one free ULT per turn, or it would never stop
   if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');
   if (!DEV || !settings.devUlt || prac() || !started || !state.ult || !state.ult.player || state.winner) return;
-  const g = state.ult.player;
-  if (g.mode === 'monsters') { g.meter = MONSTER_ULT_CHARGE; g.spent = {}; return; }
-  const id = state.cmd && state.cmd.player; if (!id) return;
-  g.used = false; g.cd = 0; g.meter = ultCharge(id);
+  PR.setUltFill(state, 'player', 1);
 }

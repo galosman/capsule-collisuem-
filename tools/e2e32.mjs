@@ -13,6 +13,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
 const shot = (n) => page.screenshot({ path: `${SCRATCH}/v32-${tag}-${n}.png` });
 const fightIfAsked = () => ev(() => { const b = document.getElementById('pfFight'); if (b && !document.getElementById('pfOv').classList.contains('hidden')) b.click(); });
 const fill = (team) => ev((t) => { const c = window.__capsule; c.state.ult[t].meter = 999; c.refresh(); }, team);
+const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ultRow[data-key=cmd]'); if (b) b.click(); });   // v2.130 the panel lists the whole team first
 async function start(url, mode = 'skirmish') {
   await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(1200);
   await page.tap(`#segMode button[data-v=${mode}]`); await page.waitForTimeout(200);
@@ -47,7 +48,7 @@ ok(await ev(() => window.__capsule.state.cmd.player) === 'therma' && !!(await ev
 ok(await ev(() => { const v = window.__capsule.views.get('player-symbol'); return !!(v && v.cmd === 'therma' && v.aura); }), 'Therma model replaces the Symbol');
 ok(await page.isVisible('#ultBtn') && (await page.textContent('#ultBtn')).includes('0%'), 'ULT button with empty meter');
 await page.tap('#ultBtn'); await page.waitForTimeout(200);
-ok(!(await page.isVisible('#ultPanel')), 'empty meter: no panel');
+ok(await page.isVisible('#ultPanel') && await ev(() => [...document.querySelectorAll('.ultRow')].every((b) => b.disabled)), 'empty meter: the list, nothing usable yet'); await ev(() => window.__capsule.cu().close());
 await ev(() => window.__capsule.select('player-symbol')); await page.waitForTimeout(300);
 await page.tap('#card'); await page.waitForTimeout(400);
 ok((await ev(() => document.querySelector('#pfBody .pfBig') && document.querySelector('#pfBody .pfBig').getAttribute('src'))) === 'assets/avatars/therma.webp', 'in-fight commander card shows the photo');
@@ -58,7 +59,7 @@ await fill('player'); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('ultBtn').classList.contains('ready')), 'button lights up when full');
 ok(await ev(() => { const c = window.__capsule, a = c.aura && c.aura(); return c.views.get('player-symbol').aura.visible || !!(a && a.list.has('player-symbol')); }), 'aura shows when ready');
 await shot('ready');
-await page.tap('#ultBtn'); await page.waitForTimeout(300);
+await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(300);
 // v2.39 Glasses Off: pick HYPE, tap one of ours, USE.
 ok((await page.textContent('#ultPanel')).includes('GLASSES OFF') && (await page.textContent('#ultPanel')).includes('HYPE'), 'panel offers Glasses Off CALM / HYPE');
 await page.tap('#ultPanel button[data-mode=hype]'); await page.waitForTimeout(200);
@@ -69,7 +70,7 @@ ok(/[1-9] of yours hyped/.test(await page.textContent('#ultPanel')), 'square pla
 await shot('glasses-pick');
 await page.tap('#ultUse'); await page.waitForTimeout(2600);
 ok(await ev((id) => !!window.__capsule.state.units.find((v) => v.id === id).hype && window.__capsule.state.ult.player.used, mineU.id), 'HYPE applied, ULT used');
-ok((await page.textContent('#ultBtn')).includes('USED'), 'button shows USED');
+ok((await page.textContent('#ultBtn')).includes('%'), 'the meter starts again, for the monsters');
 await shot('hype');
 
 // Dev mode (all unlocked): Cleo's Rewrite the Quota (v2.36, was Sands): tap the board to place the square, then USE.
@@ -77,7 +78,7 @@ await page.goto('http://game.test/index.html?dev', { waitUntil: 'load' }); await
 await ev(() => window.__capsule.profile.setCommander('cleo'));
 await start('http://game.test/index.html?dev');
 const row = await ev(() => { const s = window.__capsule.state, e = s.units.find((u) => u.team === 'enemy' && u.alive && u.type !== 'symbol'); return { x: e.x, z: e.z, id: e.id, hp: e.hp }; });
-await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(1200); // bird's-eye camera glide (v2.39.1)
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(1200); // bird's-eye camera glide (v2.39.1)
 ok(await ev(() => document.getElementById('ultUse').disabled), 'Rewrite needs a square first');
 const pt = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [row.x, row.z]);
 await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(300);
@@ -90,7 +91,7 @@ ok(await ev(() => window.__capsule.state.ult.player.used), 'Rewrite used');
 // v2.39 Seraphina: Masterstroke picks one of our monsters on the board.
 await ev(() => window.__capsule.profile.setCommander('seraphina'));
 await start('http://game.test/index.html?dev');
-await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(1200); // bird's-eye camera glide
+await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(1200); // bird's-eye camera glide
 const kn = await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return { x: u.x, z: u.z }; });
 const kp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.4), [kn.x, kn.z]);
 await page.touchscreen.tap(kp.x, kp.y); await page.waitForTimeout(300);

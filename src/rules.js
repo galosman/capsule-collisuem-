@@ -4,7 +4,7 @@ import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } f
 import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiantGrid } from './giantMonstersData.js';
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
-import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultCooldown } from './commanders.js';
+import { COMMANDERS, CMD, ULT_GAIN, ULT_MIN, ultCharge, ultCooldown } from './commanders.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf } from './monsterUlts.js';
@@ -435,7 +435,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -488,9 +488,10 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const cm = {};
   for (const t of ['player', 'enemy']) if (commanders && COMMANDERS[commanders[t]]) cm[t] = commanders[t];
   if (Object.keys(cm).length) {
-    st.cmd = cm; st.ult = { player: { meter: 0, used: false }, enemy: { meter: 0, used: false } }; st.fog = {};
-    // A cooldown active (Phattra's Life-Break) starts ready; the meter only shows the cooldown.
-    for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
+    // One meter per team for everybody's ULT: the commander's and the monsters' (spent = who has used theirs).
+    // A cooldown active (Phattra's Life-Break) has its own clock `cd`, starts ready and never touches the meter.
+    st.cmd = cm; st.ult = { player: { meter: 0, used: false, spent: {} }, enemy: { meter: 0, used: false, spent: {} } }; st.fog = {}; st.zones = [];
+    for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) st.ult[t].cd = 0;
   }
   if (size !== TEAM_SIZE) st.squad = size;
   if (actions) st.actions = actions;
@@ -501,14 +502,6 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
-  // Monster ULTs (v2.30): ultSource { team: 'monsters' } swaps that team's commander ULT for its monsters' ULTs.
-  const ms = ultSource ? ['player', 'enemy'].filter((t) => ultSource[t] === 'monsters') : [];
-  if (ms.length) {
-    if (!st.ult) st.ult = { player: { meter: 0, used: false }, enemy: { meter: 0, used: false } };
-    if (!st.fog) st.fog = {};
-    for (const t of ms) st.ult[t] = { meter: 0, used: false, mode: 'monsters', spent: {} };
-    st.zones = [];
-  }
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
   if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
   return st;
@@ -655,11 +648,16 @@ export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgO
 
 /* ------------------------------ commanders (v2.12) ------------------------------ */
 // The ULT meter fills when a team's monsters deal or take damage (ULT_GAIN per HP) and when one of
-// them is KO'd. Each commander has its own meter size (ultCharge). One ULT per match, 0 AP.
+// them is KO'd. One meter for the whole team (v2.130, Justin: no switch, everybody's ULT is there and you pick the
+// best one): full (ultFull) = one ULT of your choice, the commander's or a monster's, each once per match, 0 AP.
 export const commanderOfTeam = (s, team) => (s.cmd && s.cmd[team]) || null;
-export const ultMeter = (s, team) => (s.ult && s.ult[team] && (commanderOfTeam(s, team) || s.ult[team].mode) ? s.ult[team].meter : 0);
+export const ultMeter = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? s.ult[team].meter : 0);
+// What a full meter costs: set by who leads. A cooldown commander's team fills it for its monsters only.
+export const ultFull = (s, team) => { const id = commanderOfTeam(s, team); return !id || ultCooldown(id) ? MONSTER_ULT_CHARGE : Math.max(ULT_MIN, ultCharge(id)); };
+export const ultPct = (s, team) => Math.min(100, Math.floor(100 * ultMeter(s, team) / ultFull(s, team)));
+export const meterFull = (s, team) => !!commanderOfTeam(s, team) && ultMeter(s, team) >= ultFull(s, team);
 export const ultUsed = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].used);
-export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !mUltMode(s, team) && !ultUsed(s, team) && ultMeter(s, team) >= ultCharge(s.cmd[team]) && !cmdFrozen(s, team);
+export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && (ultCooldown(s.cmd[team]) ? !ultCd(s, team) : meterFull(s, team)) && !cmdFrozen(s, team);
 // Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
 // next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
 export const isFrozen = (u) => !!(u && u.frozen);
@@ -683,9 +681,9 @@ function breakStealth(u) { if (!u || !stealthy(u)) return; u.loud = true; u.quie
 function gain(s, team, amount) {
   if (!team || !amount || !s.ult || !s.ult[team]) return;
   if (s.grown && team === 'player') amount *= s.grown.ult;
-  if (s.ult[team].mode === 'monsters') { s.ult[team].meter = Math.min(MONSTER_ULT_CHARGE, s.ult[team].meter + amount); return; }
-  if (!commanderOfTeam(s, team) || ultUsed(s, team) || ultCooldown(s.cmd[team])) return;
-  const g = s.ult[team]; g.meter = Math.min(ultCharge(s.cmd[team]), g.meter + amount);
+  if (!commanderOfTeam(s, team)) return;
+  if ((ultUsed(s, team) || ultCooldown(s.cmd[team])) && !mUltUnits(s, team).length) return;   // nobody left to spend it
+  const g = s.ult[team]; g.meter = Math.min(ultFull(s, team), g.meter + amount);
 }
 // Damage of `damage` HP dealt by `byTeam` (null = terrain/burn) to unit d.
 function charge(s, byTeam, d, damage) {
@@ -969,22 +967,20 @@ export function performUlt(s, team, target = {}) {
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
-  if (ultCooldown(id)) s.ult[team].cd = Math.max(2, Math.round(ultCooldown(id) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0); else s.ult[team].used = true;   // v2.56 field: slower Life-Break
-  s.ult[team].meter = 0;
+  if (ultCooldown(id)) s.ult[team].cd = Math.max(2, Math.round(ultCooldown(id) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0);   // v2.56 field: slower Life-Break
+  else { s.ult[team].used = true; s.ult[team].meter = 0; }
   syncDeaths(s);
   return ev;
 }
 
 /* ------------------------------ monster ULTs (v2.30) ------------------------------ */
-// A team in 'monsters' mode fills the same meter (MONSTER_ULT_CHARGE) and spends it on one monster's ULT (0 AP).
+// The team's full meter can go to one monster's ULT instead of the commander's (0 AP).
 // Each monster can ULT once per match. Effects last a few of the owner's turns: auras/frenzy live in u.status,
 // zones (Sanctuary Grove, Maelstrom) in s.zones {id, team, by, x, z, r, turns}.
-export const mUltMode = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].mode === 'monsters');
 export const mUltSpent = (s, u) => !!(s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[u.id]);
-export const mUltReady = (s, team) => mUltMode(s, team) && s.ult[team].meter >= MONSTER_ULT_CHARGE;
-export const mUltPct = (s, team) => (mUltMode(s, team) ? Math.min(100, Math.floor(100 * s.ult[team].meter / MONSTER_ULT_CHARGE)) : 0);
+export const mUltReady = (s, team) => meterFull(s, team);
 // Living monsters of the team that still have an unused ULT (frozen/stunned ones included; see mUltBlocked).
-export const mUltUnits = (s, team) => (mUltMode(s, team) ? livingUnits(s, team).filter((u) => monsterUltOf(u.type) && !isProp(u) && !cfgOf(u).isSymbol && !mUltSpent(s, u)) : []);
+export const mUltUnits = (s, team) => (commanderOfTeam(s, team) ? livingUnits(s, team).filter((u) => monsterUltOf(u.type) && !isProp(u) && !cfgOf(u).isSymbol && !mUltSpent(s, u)) : []);
 export function mUltBlocked(s, u) {
   if (u.frozen) return 'frozen';
   if (stunned(s, u)) return 'stunned';
@@ -1575,7 +1571,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.frozen && u.frozen.by === next) delete u.frozen;
   const cdLead = commanderOfTeam(state, next), cdMax = cdLead ? ultCooldown(cdLead) : 0;
   if (cdMax && state.ult[next].cd > 0) {
-    const g = state.ult[next]; g.cd--; g.meter = Math.round(ultCharge(cdLead) * (cdMax - g.cd) / cdMax);
+    const g = state.ult[next]; g.cd--;
     if (!g.cd) events.push({ type: 'passive', id: 'lifeBreakReady', team: next });
   }
   const lead = commanderOfTeam(state, next);
@@ -1622,7 +1618,7 @@ export function endTurn(state) {
     if (state.winner) { syncDeaths(state); return events; }
   }
   // Monster ULTs (v2.30): auras, frenzy and zones of this team count down and pulse.
-  if (state.ult && (state.zones || mUltMode(state, next) || mUltMode(state, opposing(next)))) {
+  if (state.ult) {
     events.push(...mUltTurnStart(state, next));
     if (state.winner) { syncDeaths(state); return events; }
   }

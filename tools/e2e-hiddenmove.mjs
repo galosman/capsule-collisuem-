@@ -13,7 +13,7 @@ if (!process.env.URL) await installRoutes(page, ROOT);
 await page.goto(BASE + (BASE.includes('?') ? '&dev' : '?dev'), { waitUntil: 'load' }); await page.waitForTimeout(1500);
 const ev = (f, a) => page.evaluate(f, a);
 console.log('version', await ev(() => window.__capsule.version));
-await ev(() => { const c = window.__capsule; c.profile.setTeam(['wraith', 'shadowFiend', 'flameDragon', 'ironKnight', 'forestGolem']); c.profile.setCommander('cleo'); c.settings.mode = 'skirmish'; c.settings.map = 'classic'; c.settings.ultSource = 'commander'; });
+await ev(() => { const c = window.__capsule; c.profile.setTeam(['wraith', 'shadowFiend', 'flameDragon', 'ironKnight', 'forestGolem']); c.profile.setCommander('cleo'); c.settings.mode = 'skirmish'; c.settings.map = 'classic'; });
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 // Stage the board, let the computer do one thing with its Shadow Fiend, and write down what the screen showed meanwhile.
 const play = ({ from, to, others, hidden = true, act = null, cam = 'tac' }) => ev(async ({ from, to, others, hidden, act, cam }) => {

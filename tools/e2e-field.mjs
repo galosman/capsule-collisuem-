@@ -81,7 +81,8 @@ await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
   ok(hp1 < pair.hp && pair.hp - hp1 <= 12, 'Orphan Man lands a weak hit (' + (pair.hp - hp1) + ')');
   await ev(() => { const c = window.__capsule, o = c.state.units.find((u) => u.type === 'fieldOrphan' && u.team === 'player'); o.alive = false; o.hp = 0; c.state.ult.player.meter = 999; c.refresh(); });
   await page.waitForTimeout(300);
-  ok((await page.textContent('#ultBtn')).includes('DOWN'), 'ULT button reads DOWN once he falls');
+  await page.tap('#ultBtn'); await page.waitForTimeout(300);
+  ok(await ev(() => { const r = [...document.querySelectorAll('#ultPanel .ultRow')]; return r[0].disabled && /FALLEN/.test(r[0].textContent) && r.length > 1 && !r[1].disabled; }), 'once he falls his ULT is gone, the monsters keep theirs'); await ev(() => window.__capsule.cu().close());
 }
 // v2.56 Cleo on the field with a devotee advisor, then Phattra with Cleo.
 await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.waitForTimeout(800);

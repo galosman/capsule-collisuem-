@@ -10,6 +10,7 @@ const ctx = await browser.newContext({ viewport: { width: w, height: h }, device
 const page = await ctx.newPage(); const logs = []; watch(page, logs);
 if (!process.env.URL) await installRoutes(page, ROOT);
 const ev = (f, a) => page.evaluate(f, a);
+const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ultRow[data-key=cmd]'); if (b) b.click(); });   // v2.130 the panel lists the whole team first
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const shot = (n) => page.screenshot({ path: `${SCRATCH}/v35-${tag}-${n}.png` });
 
@@ -44,7 +45,7 @@ await ev(() => window.__capsule.select(null)).catch(() => {});
 await page.waitForTimeout(200);
 // Life-Break from the button
 ok((await page.textContent('#ultBtn')).includes('READY') && await ev(() => document.getElementById('ultBtn').classList.contains('ready')), 'button READY at the start');
-await page.tap('#ultBtn'); await page.waitForTimeout(350);
+await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(350);
 ok((await page.textContent('#ultPanel')).includes('LIFE-BREAK') && await ev(() => document.getElementById('ultUse').disabled), 'panel open, USE waits for a target');
 const modes = await ev(() => window.__capsule.overlayModes());
 ok(modes.filter(([, m]) => m === 'ability').length >= 5, 'enemies glow gold as targets (' + modes.length + ' tiles)');

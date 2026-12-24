@@ -15,7 +15,7 @@ const ev = (f, a) => page.evaluate(f, a);
 const until = async (f, ms = 30000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f)) return true; await page.waitForTimeout(150); } return false; };
 const version = await ev(() => window.__capsule.version); console.log('version', version);
 ok(+version.split('.')[1] >= 49, 'version 2.49.0+');
-await ev(() => { const c = window.__capsule; c.profile.setTeam(['wraith', 'shadowFiend', 'flameDragon', 'ironKnight', 'forestGolem']); c.profile.setCommander('cleo'); c.settings.mode = 'skirmish'; c.settings.map = 'classic'; c.settings.ultSource = 'commander'; });
+await ev(() => { const c = window.__capsule; c.profile.setTeam(['wraith', 'shadowFiend', 'flameDragon', 'ironKnight', 'forestGolem']); c.profile.setCommander('cleo'); c.settings.mode = 'skirmish'; c.settings.map = 'classic'; });
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 const stage = (place) => ev((place) => {
   const c = window.__capsule, s = c.state;

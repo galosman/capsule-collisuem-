@@ -13,6 +13,7 @@ const page = await ctx.newPage(); const logs = []; watch(page, logs);
 if (!process.env.URL) await installRoutes(page, ROOT);
 await page.goto(BASE + (BASE.includes('?') ? '&dev' : '?dev'), { waitUntil: 'load' }); await page.waitForTimeout(1500);
 const ev = (f, a) => page.evaluate(f, a);
+const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ultRow[data-key=cmd]'); if (b) b.click(); });   // v2.130 the panel lists the whole team first
 const until = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f)) return true; await page.waitForTimeout(150); } return false; };
 console.log('version', await ev(() => window.__capsule.version));
 ok((await ev(() => window.__capsule.version)) >= '2.38.0', 'version 2.38.0+');
@@ -28,7 +29,7 @@ await page.evaluate(() => { const el = [...document.querySelectorAll('#teamRoste
 await page.waitForTimeout(400); await page.screenshot({ path: `${SCRATCH}/dev-${tag}-team.png` });
 await page.tap('#btnTeamBack').catch(() => {}); await page.waitForTimeout(400);
 ok(await ev(() => window.__capsule.profile.setTeam(['horusBlade', 'compassScout', 'veiledSpy', 'trayServant', 'flameDragon'])), 'devotee team saved');
-await ev(() => { window.__capsule.profile.setCommander('cleo'); window.__capsule.settings.mode = 'skirmish'; window.__capsule.settings.map = 'classic'; window.__capsule.settings.ultSource = 'commander'; });
+await ev(() => { window.__capsule.profile.setCommander('cleo'); window.__capsule.settings.mode = 'skirmish'; window.__capsule.settings.map = 'classic'; });
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 ok(await ev(() => ['horusBlade', 'compassScout', 'veiledSpy', 'trayServant'].every((t) => { const c = window.__capsule; const u = c.state.units.find((v) => v.team === 'player' && v.type === t); return u && c.views.get(u.id) && c.views.get(u.id).root.visible; })), 'all 4 devotees on the board');
 const stage = (place) => ev((place) => {
@@ -101,7 +102,7 @@ ok(await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.
 // Rewrite the Quota
 await ev(() => { const c = window.__capsule; c.state.ult.player.meter = 999; c.refresh(); });
 await page.waitForTimeout(300);
-await page.tap('#ultBtn'); await page.waitForTimeout(400);
+await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(400);
 ok(await ev(() => !!document.querySelector('#ultPanel .rwRow')), 'ULT panel shows size + element buttons');
 await page.tap('#ultPanel button[data-size="3"]'); await page.waitForTimeout(150);
 await page.tap('#ultPanel button[data-el="Water"]'); await page.waitForTimeout(150);

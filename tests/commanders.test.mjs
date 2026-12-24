@@ -4,7 +4,7 @@ import {
   CONFIG, createState, unitById, cfgOf, performAttack, performMove, movableTiles, attackTargets, endTurn, canAttack,
   ultReady, ultMeter, ultTargets, performUlt, reviveSpot, symbolOf, sandsVictims, abilityTargets, hasUsefulAction, previewDamage
 } from '../src/rules.js';
-import { COMMANDERS, COMMANDER_IDS, CMD, STARTER_COMMANDERS, ultCharge } from '../src/commanders.js';
+import { COMMANDERS, COMMANDER_IDS, CMD, STARTER_COMMANDERS } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
 
 // Flat plains board, only the listed monsters alive (Symbols stay in their corners).
@@ -18,7 +18,7 @@ function arena(cmds, placed, teams = null) {
   return s;
 }
 const U = (s, id) => unitById(s, id);
-const fill = (s, team) => { s.ult[team].meter = ultCharge(s.cmd[team]); };
+const fill = (s, team) => { s.ult[team].meter = 999; };
 
 test('six commanders, Cleo + Therma + Phattra unlocked from the start; Kael leads alone (no Orin)', () => {
   assert.deepEqual(COMMANDER_IDS, ['cleo', 'therma', 'phattra', 'kael', 'seraphina', 'orphan']);

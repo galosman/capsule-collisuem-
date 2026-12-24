@@ -1,5 +1,5 @@
-// v2.30 Monster ULTs: ULT SOURCE switch in Choose Commander, menu line, skirmish in monster mode, ULT panel lists
-// the ULT monsters, Maelstrom tile pick on the board + zone decals, Inferno Aura glow, a pulse at the next turn.
+// Everybody's ULT behind one button (v2.130): no switch in Choose Commander, the panel lists the commander and all ULT
+// monsters with one shared meter, back to the list, Maelstrom tile pick + zone decals, Inferno Aura, the commander's own ULT.
 // Usage: SCRATCH=/tmp/capsule-scratch node tools/e2e-mult.mjs 390 844 portrait   (URL=... for the live site)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
@@ -16,18 +16,18 @@ const shot = (n) => page.screenshot({ path: `${SCRATCH}/vmult-${tag}-${n}.png` }
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version', await page.textContent('#ver'));
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
-ok(await page.isVisible('#cmSrc'), 'ULT SOURCE block in Choose Commander');
-await page.tap('#cmSrc button[data-src=monsters]'); await page.waitForTimeout(300);
 const src = await page.textContent('#cmSrc');
-ok(src.includes('Inferno Aura') && src.includes('Sanctuary Grove') && src.includes('Blood Frenzy') && src.includes('Maelstrom'), 'monster mode lists the 4 monster ULTs');
+ok(!(await page.$('#cmSrc button')) && src.includes('Inferno Aura') && src.includes('Sanctuary Grove') && src.includes('Blood Frenzy') && src.includes('Maelstrom'), 'no switch any more, the box lists who has a ULT');
 await page.locator('#cmSrc').scrollIntoViewIfNeeded(); await shot('chooser');
 await page.tap('#cmDone'); await page.waitForTimeout(300);
-ok((await page.textContent('#cmSumSub')).includes('Monster ULTs'), 'menu line says Monster ULTs');
-ok(await ev(() => window.__capsule.settings.ultSource) === 'monsters', 'setting saved');
+ok((await page.textContent('#cmSumSub')).includes('Rewrite the Quota'), 'menu line names the commander\'s ULT');
 
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2800);
-ok(await ev(() => window.__capsule.state.ult.player.mode) === 'monsters', 'fight uses monster ULTs');
 ok((await page.textContent('#ultBtn')).includes('0%'), 'button starts at 0%');
+await page.tap('#ultBtn'); await page.waitForTimeout(300);
+const rows = () => ev(() => [...document.querySelectorAll('#ultPanel .ultRow')].map((b) => ({ key: b.dataset.key, off: b.disabled, why: b.querySelector('em').textContent })));
+ok((await rows()).length === 5 && (await rows()).every((r) => r.off && r.why === '0%'), 'empty meter: all five are listed, none can be used'); await shot('empty');
+await page.tap('#ultCancel'); await page.waitForTimeout(200);
 // Fill the meter and bring the Serpent + an enemy into place.
 await ev(() => { const c = window.__capsule, s = c.state; s.ult.player.meter = 999; const sp = s.units.find((u) => u.id === 'player-seaSerpent'); const e = s.units.find((u) => u.team === 'enemy' && !u.cmd && u.alive);
   // put the enemy 2 tiles in front of the Serpent on a free tile
@@ -36,8 +36,13 @@ await ev(() => { const c = window.__capsule, s = c.state; s.ult.player.meter = 9
 await page.waitForTimeout(300);
 ok((await page.textContent('#ultBtn')).includes('READY'), 'button READY when the meter is full');
 await page.tap('#ultBtn'); await page.waitForTimeout(350);
-ok(await ev(() => document.querySelectorAll('#ultPanel .fallen button').length) === 4, 'panel lists 4 ULT monsters');
-await page.tap('#ultPanel .fallen button[data-id="player-seaSerpent"]'); await page.waitForTimeout(300);
+ok((await rows()).length === 5 && (await rows()).every((r) => !r.off) && (await rows())[0].key === 'cmd', 'full meter: commander + 4 monsters, all ready'); await shot('list');
+const fit = await ev(() => { const r = document.getElementById('ultPanel').getBoundingClientRect(), l = document.querySelector('.ultList'); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && [...l.children].every((c) => c.scrollWidth <= c.clientWidth + 1); }); ok(fit, 'the list fits the screen');
+await page.tap('#ultPanel .ultRow[data-key=cmd]'); await page.waitForTimeout(300);
+ok((await page.textContent('#ultPanel')).includes('REWRITE THE QUOTA') && await ev(() => window.__capsule.gp().ultMode) === 'area', 'commander picked: her own panel');
+await page.tap('#ultBack'); await page.waitForTimeout(300);
+ok((await rows()).length === 5 && !(await ev(() => window.__capsule.gp().ultMode)), 'back to the list');
+await page.tap('#ultPanel .ultRow[data-key="player-seaSerpent"]'); await page.waitForTimeout(300);
 ok((await page.textContent('#ultPanel')).includes('MAELSTROM') && await ev(() => document.getElementById('ultUse').disabled), 'Maelstrom picked, USE waits for a tile');
 ok((await ev(() => window.__capsule.overlayModes())).filter(([, m]) => m === 'ability').length >= 20, 'gold tiles in range');
 const mt = await ev(() => window.__mt);
@@ -58,12 +63,17 @@ await shot('maelstrom');
 // Dragon: Inferno Aura (self)
 await ev(() => { window.__capsule.state.ult.player.meter = 999; window.__capsule.refresh(); });
 await page.tap('#ultBtn'); await page.waitForTimeout(300);
-ok(await ev(() => document.querySelectorAll('#ultPanel .fallen button').length) === 3, 'used Serpent no longer listed');
-await page.tap('#ultPanel .fallen button[data-id="player-flameDragon"]'); await page.waitForTimeout(250);
+ok((await rows()).find((r) => r.key === 'player-seaSerpent').why === 'USED', 'the Serpent now reads USED');
+await page.tap('#ultPanel .ultRow[data-key="player-flameDragon"]'); await page.waitForTimeout(250);
 await page.tap('#ultUse'); await page.waitForTimeout(2600);
 ok(await ev(() => !!window.__capsule.state.units.find((u) => u.id === 'player-flameDragon').status.infernoAura), 'Dragon has Inferno Aura');
 ok(await ev(() => { const v = window.__capsule.views.get('player-flameDragon'); return !!(v.infFx && v.infFx.visible); }), 'aura glow visible');
 await shot('aura');
+// The commander's own ULT from the same meter
+await ev(() => { window.__capsule.state.ult.player.meter = 999; window.__capsule.refresh(); });
+await page.tap('#ultBtn'); await page.waitForTimeout(300); await page.tap('#ultPanel .ultRow[data-key=cmd]'); await page.waitForTimeout(300);
+await ev(() => window.__capsule.cu().setArea(3, 3)); await page.waitForTimeout(200); await page.tap('#ultUse'); await page.waitForTimeout(3500);
+ok(await ev(() => window.__capsule.state.ult.player.used && window.__capsule.state.ult.player.meter < 30), 'commander ULT used, meter spent');
 await ev(() => window.__capsule.endTurn());
 await page.waitForFunction(() => { const c = window.__capsule; return c.state.winner || (c.state.turn === 'player' && !c.busy); }, null, { timeout: 90000 });
 const st = await ev(() => ({ aura: window.__capsule.state.units.find((u) => u.id === 'player-flameDragon').status.infernoAura, zones: window.__capsule.state.zones.map((z) => z.turns) }));

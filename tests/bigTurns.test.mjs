@@ -69,7 +69,7 @@ test('the Knight has one attack and may still use his skill; what a skill hands 
 });
 test('stuck after the second hit: whole fights stay legal, and the computer never acts a third time', () => {
   for (let i = 0; i < 6; i++) { const s = createState({ map: 'classic', seed: i, bigTurns: true, commanders: { player: 'therma', enemy: 'phattra' } }), rng = mulberry32(i); let n = 0;
-    while (!s.winner && n++ < 100) { const t = s.turn; for (let g = 0; g < 90 && !s.winner && s.turn === t; g++) { const a = planAction(s, t, 'normal', rng); const u = unitById(s, a.unitId || a.attackerId); if (u) assert.ok(!doneFor(s, u) || u.free); if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
+    while (!s.winner && n++ < 100) { const t = s.turn; for (let g = 0; g < 90 && !s.winner && s.turn === t; g++) { const a = planAction(s, t, 'normal', rng); const u = unitById(s, a.unitId || a.attackerId); if (u && a.type !== 'mult') assert.ok(!doneFor(s, u) || u.free); if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
     assert.ok(s.winner); }
 });
 test('the version on trial: 2x up to 6v6, 1.5x from 7v7, and round 1 with the normal AP for both', () => {

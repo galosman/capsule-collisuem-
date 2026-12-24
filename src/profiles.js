@@ -221,7 +221,7 @@ export function initProfiles(ctx) {
       '<div class="pfTbl" style="--rc:' + col + '">' + rows + '</div>' +
       '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are ' + (CARDS_ON ? 'bonuses from cards.' : 'active bonuses.') + '</div>' +
       (c.ability ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability.name) + '</b> · ' + c.ability.cost + ' AP<br>' + esc(c.ability.desc) + '</div>' : '') +
-      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns · Monster ULT mode<br>' + esc(monsterUltOf(u.type).desc) + '</div>' : '') +
+      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns, once per fight<br>' + esc(monsterUltOf(u.type).desc) + '</div>' : '') +
       (c.special ? '<div class="pfBox sp"><b style="color:#d9b8ff">◆ ' + esc(c.special.name) + '</b> · ' + c.special.cost + ' AP dash<br>' + esc(c.special.desc) + '</div>' : '') +
       (!c.ability && !c.special && !c.isSymbol && !/^No ability/.test(c.trait || '') ? '<div class="pfBox">No ability — this one wins with raw stats.</div>' : '') +
       (perks.length ? '<div class="pfBox"><b>Perks:</b> ' + esc(perks.join(' · ')) + '</div>' : '') +

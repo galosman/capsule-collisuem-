@@ -18,12 +18,12 @@ for (const mode of ['close', 'tac', 'pov']) {
   await ready();
   // record every drawn frame of the swing: how far the picture jumps from one to the next, per 16 ms of real time
   const rec = await ev(() => new Promise((res) => {
-    const c = window.__capsule, out = []; let last = null, t0 = performance.now(), lt = t0; document.getElementById('ultBtn').click();
+    const c = window.__capsule, out = []; let last = null, t0 = performance.now(), lt = t0; document.getElementById('ultBtn').click(); document.querySelector('#ultPanel .ultRow[data-key=cmd]').click();
     const f = () => { const q = c.cam, n = performance.now(); if (last) { const dot = q.dir.reduce((a, v, i) => a + v * last[i], 0); out.push(+(Math.acos(Math.min(1, dot)) * 180 / Math.PI).toFixed(2)); } last = q.dir; lt = n; if (n - t0 < 3500) requestAnimationFrame(f); else res(out); }; requestAnimationFrame(f);
   }));
   ok(await until(() => { const s = window.__capsule.cam.sky; return s && s.settled; }), `${mode}: the sky view arrives (${rec.filter((d) => d > 0.01).length} frames, biggest turn ${Math.max(...rec)} degrees)`);
   await page.waitForTimeout(500); await shot(mode);
-  if (mode !== 'pov') { await ev(() => (document.getElementById('ultBack') || document.getElementById('ultCancel')).click()); ok(await until(() => !window.__capsule.cam.bird), `${mode}: cancel leaves it`); await page.waitForTimeout(1200); }
+  if (mode !== 'pov') { await ev(() => window.__capsule.cu().close()); ok(await until(() => !window.__capsule.cam.bird), `${mode}: cancel leaves it`); await page.waitForTimeout(1200); }
 }
 let c = await cam(); const d0 = c.sky.d, mid = [w / 2, h * 0.4];
 await touch('touchStart', [[mid[0] - 40, mid[1]], [mid[0] + 40, mid[1]]]);
@@ -38,6 +38,6 @@ if (await ev(() => !!document.getElementById('ultPanel') && /tap/i.test(document
   ok(await ev(() => !/Tap the board to place/.test(document.getElementById('ultPanel').textContent)), 'a tap places the square while zoomed in'); ok(Math.abs(c.sky.d - z0) < 0.3, 'and the zoom stays'); await shot('placed');
 }
 await page.mouse.move(w / 2, h * 0.4); for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(30); } await page.waitForTimeout(1200); c = await cam(); ok(c.sky.zoom <= 1.001 && Math.abs(c.sky.d - d0) < 4 && Math.abs(c.sky.x) < 0.3, `the wheel zooms back out to the whole board (${c.sky.d.toFixed(1)})`);
-await ev(() => { const b = document.getElementById('ultBack') || document.getElementById('ultCancel'); b.click(); }); ok(await until(() => !window.__capsule.cam.bird && !window.__capsule.cam.sky), 'cancel leaves the sky view'); await page.waitForTimeout(1500); await shot('back');
+await ev(() => window.__capsule.cu().close()); ok(await until(() => !window.__capsule.cam.bird && !window.__capsule.cam.sky), 'cancel leaves the sky view'); await page.waitForTimeout(1500); await shot('back');
 const errs = logs.filter((l) => /error/i.test(l) && !/GL Driver/.test(l)); ok(!errs.length, 'no console errors ' + errs.slice(0, 3).join(' | '));
 await browser.close();
