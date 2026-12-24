@@ -90,7 +90,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.136.0';
+const VERSION = '2.137.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1918,6 +1918,8 @@ async function playAttack(ev) {
   if (A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
   const atkSeq = !!(A.ink && A.ink.seq && A.ink.seq('attack'));   // v2.63 drawn attack sequence (field Orphan Man's punch) plays through the swing
   const atkEnd = atkSeq ? performance.now() + A.ink.play('attack') : 0;
+  const land = atkSeq ? A.ink.seq('attack') : null;   // v2.137 a sequence with a `hit` drawing winds up first, so the blow lands on that drawing
+  if (land && land.hit) await sleep(Math.max(0, 1000 * land.hit / land.fps - 300));
   if (A.ink && !atkSeq) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
   await tween(A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);

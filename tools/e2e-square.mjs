@@ -36,9 +36,25 @@ if (PART === 'new') {
   await near(3.4, 21.5, 'LOCKED'); await click('#xAct'); await wait(300); ok(/Finish the prologue/.test(await page.textContent('#xToast')), 'the way out is shut: ' + await page.textContent('#xToast')); await shot('gate');
   await near(8.6, 7.3, 'TALK'); await click('#xAct'); ok(await scene('sera-lucien'), 'Lucien talks'); await wait(900);
   const said = await lines(5); ok(said.includes('LUCIEN: From crafting hand paint to Seraphina the great… wow.'), 'her line: ' + said[2]); await wait(1200); await shot('party');
+  if (process.env.ART !== 'classic') { await goTo(12.5, 9.5); const legs = await until(() => ['seraphinaYoung', 'lucien'].some((id) => { const p = window.__capsule.explore().pose(id); return /^walk/.test(p); }), null, 5000); ok(legs, 'the two friends walk along on their drawn legs'); await shot('walk'); }
   await near(14.5, 11.9, 'TALK'); await wait(1200); await shot('news'); await click('#xAct'); ok(await scene('sera-news'), 'the newspaper'); await wait(700); await lines(6); await wait(800);
   await near(20.5, 18.2, 'ENGAGE'); await shot('toll'); await click('#xAct'); ok(await until(() => window.__capsule.started && window.__capsule.match.fight === 'square'), 'the first fight starts, no squad to pick'); await wait(3800); await shot('fight');
   ok(await ev(() => /TIP/.test(document.getElementById('hint').textContent)), 'tutorial tip: ' + (await page.textContent('#hint')).trim());
+  if (process.env.ART !== 'classic') {   // v2.137 Justin's full drawings: each friend smacks a toll man, the blow lands on the drawing where it should
+    ok(await until(() => window.__capsule.state.units.filter((u) => u.type === 'lucien' || u.type === 'seraphinaYoung').every((u) => { const b = window.__capsule.views.get(u.id).ink; return b && b.seq('attack') && b.seq('hit') && b.seq('ko') && b.has('walk'); })), 'both have their drawn moves');
+    for (const type of ['seraphinaYoung', 'lucien']) {
+      await until(() => !window.__capsule.busy);
+      const r = await ev(async (t) => {
+        const c = window.__capsule, u = c.state.units.find((q) => q.type === t), foe = c.state.units.find((q) => q.team === 'enemy' && q.type !== 'symbol' && q.hp > 0), at = (q) => { const v = c.views.get(q.id); v.root.position.copy(c.world(q.x, q.z)); };
+        const free = (x, z) => c.state.board[z][x] === 'Plains' && !c.state.units.some((q) => q.hp > 0 && q.x === x && q.z === z);
+        out: for (let z = 2; z < 7; z++) for (let x = 2; x < 7; x++) if (free(x, z) && free(x + 1, z)) { u.x = x; u.z = z; foe.x = x + 1; foe.z = z; break out; }
+        at(u); at(foe); c.refresh(); const b = c.views.get(u.id).ink, hp = foe.hp; let go = true, seen = [], blow = -1;
+        const D = c.views.get(foe.id); const watch = () => { if (b.state === 'attack') { seen.push(b.li); if (blow < 0 && D.flashing) blow = b.li; } if (go) requestAnimationFrame(watch); }; watch();
+        c.select(u.id); await c.attack(u.id, foe.id); go = false; return { hp: hp - foe.hp, last: Math.max(...seen), drawings: new Set(seen).size, blow };
+      }, type);
+      ok(r.hp > 0 && r.last >= 8 && r.blow >= 6 && r.blow <= 10, type + ' smacks: ' + JSON.stringify(r)); await shot('smack-' + type);
+    }
+  }
   await ev(() => window.__capsule.forceEnd('player')); ok(await until(() => !document.getElementById('result').classList.contains('hidden')), 'result: ' + await page.textContent('#resultTitle')); await wait(400);
   await ev(() => [...document.querySelectorAll('#result button')].find((b) => /CONTINUE|BACK|ON/.test(b.textContent) && b.offsetParent).click());
   ok(await scene('sera-end'), 'the closing scene'); await wait(800); await lines(4);

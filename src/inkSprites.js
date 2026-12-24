@@ -65,7 +65,7 @@ function gotFrame(id, slot, f) {
     if (l.imgs.every((x) => x !== null)) for (const e of LIVE[id] || []) addLoop(e, slot[0], l, a.pixel);
   }
 }
-function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, tex: ok.map((f) => texOf(f, pixel)) }; reuseLoops(e, n); }
+function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, hit: l.hit, tex: ok.map((f) => texOf(f, pixel)) }; reuseLoops(e, n); }
 // v2.71 "reuse": {"warn": {"from": "ult", "i": [1, 2, 2, 1], "fps": 5}} = a state made of frames another loop already
 // loaded (no extra files or textures). One frame = a pose.
 function reuseLoops(e, src) {
@@ -134,7 +134,7 @@ function loadEntry([id, o]) {
         .sort((x, y) => (x[0] === 'idle' ? -1 : 0) - (y[0] === 'idle' ? -1 : 0));
       const files = [];
       for (const [n, l] of loops) {
-        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, imgs: new Array(+l.n).fill(null) };
+        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, hit: +l.hit || 0, imgs: new Array(+l.n).fill(null) };
         for (let i = 0; i < +l.n; i++) files.push([n + '_' + String(i).padStart(2, '0'), [n, i]]);
       }
       for (const n of names) files.push([n, n]);

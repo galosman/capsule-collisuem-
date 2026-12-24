@@ -1780,7 +1780,7 @@ export function initExplore(deps) {
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },
-    pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), bb = o && o.p.ud && o.p.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
+    pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), m = !o && built && mission ? built.mates[mission.party.indexOf(id)] : null, bb = o ? o.p.ud && o.p.ud.ink : m && m.v.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
     get flee() { return flee && { d: flee.d, front: flee.front, done: flee.done, left: flee.live.length }; }, get goalSteps() { return flee && ((x, z) => flee.plan.steps(x, z)); },
     get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },

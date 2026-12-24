@@ -107,8 +107,8 @@ export const STORY_UNITS = {
     ability: { id: 'mark', name: 'Paint Splash', kind: 'enemy', cost: 2, range: 4, dmgMult: 1.25, turns: 2, desc: 'Throws a pot of paint at an enemy in range: easy to spot, it takes +25% damage from every attack and ability for 2 turns.' }
   },
   lucien: {
-    name: 'Lucien', element: 'Neutral', human: true, hp: 86, atk: 17, def: 13, move: 3, range: 2, crit: 0.05, model: 'lucien', coat: 0xf0ece0, hat: 0x17171c, unitClass: 'melee',
-    role: 'Healer', trait: 'Human (Neutral). Scared, and here anyway. Throws from 2 tiles away.',
+    name: 'Lucien', element: 'Neutral', human: true, hp: 86, atk: 17, def: 13, move: 3, range: 1, crit: 0.05, model: 'lucien', coat: 0xf0ece0, hat: 0x17171c, unitClass: 'melee',
+    role: 'Healer', trait: 'Human (Neutral). Scared, and here anyway. No powers, just a smack and a kind word.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
   squareMason: {

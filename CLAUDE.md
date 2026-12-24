@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.136.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.137.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -321,7 +321,8 @@ Current version: **2.136.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/squareZone.js` = the walkable place: `SQUARE` (free roam: travel point, trader, 3 caches, no fights) and `SQUARE_STORY` (the same map during the prologue, arch to the slums shut). NPC field `walk: [[x, z], ...]` = strolls between those spots (`stepWalker` in explore.js; the route has to be free, tested). `src/squareLook.js` = the drawing + the battle look. Music `exploreSquare` (music.js; `major` scale added).
   - Mission fields (campaign.js): `then` = zone you stand in after PROLOGUE COMPLETE, `partyFrom` = the flag (e.g. `seen:sera-lucien`) after which the party follows you, `art` = lazy sprites to load.
   - New game: `newStory()` in main.js = explore save `slums: false` and the prologue not done → Story / EXPLORE opens the prologue first (`beginStory`), Slum Sector 3 opens when it is finished (`openSlums`). Saves from before (no `slums` field) keep everything open and get the prologue as an extra button. Dev mode skips the gate. Kael's harbor stays selectable; originId = first finished prologue, as before.
-  - Figures: `seraphinaYoung`, `lucien` (pose 6 of Justin's walk sheet, single pictures) are placeholders cut from Justin's own pictures. Sheet: /mnt/project-files/commanders/lucien/; poses 1 and 4 step with the same leg, a corrected sheet is coming, then slice it as Lucien's `walk` loop.
+  - Figures (v2.137, Justin's full sets, 8 sheets each): `seraphinaYoung` + `lucien` = idle 12, walk 4, attack 11, hit 6, ko 6. PRELUDE versions, before any powers (Justin: "just a smack animation"): plain smacks at range 1, Lucien's ink stroke is only the swing's trail, no Quota ability. The grown Seraphina is separate art. Originals: /mnt/project-files/commanders/lucien/sheets/ and seraphina-prologue/, cut by `python3 -I tools/cut-prologue-people.py SHEETS_DIR ID [preview.jpg]` (same 8 file names = works for the next person; `LOOSE` for people without white clothes). Portraits in the talk boxes are still cut from his clips.
+  - Manifest loop field `hit` (attack sequences): the drawing in which the blow lands; main.js waits so the lunge and the damage meet it. Without it the lunge starts at once, as before.
   - Tests `tests/square.test.mjs`, `tools/e2e-square.mjs W H tag` (PART=new | old | hub, ART=classic, URL env without a query for live). tools/lib.mjs `watch()` gives other tests a save from before v2.136; pass `{newGame: true}` for a real first start or when the test seeds its own explore save before loading.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
