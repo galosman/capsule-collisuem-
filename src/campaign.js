@@ -60,7 +60,7 @@ export const MISSIONS = {
       // Justin's closing movie (43 s, v2.119). To swap: save it as H.264 720p under a NEW file name (phones cache the old
       // one), add a still .jpg, change these two paths. Any length works, SKIP is always there. The still shows while the
       // movie loads, so keep it the first picture: anything later gives the ending away.
-      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end3.mp4', poster: 'assets/cutscenes/kael_prologue_end3.jpg' }
+      { k: 'video', id: 'kael-video', src: 'assets/cutscenes/kael_prologue_end4.mp4', poster: 'assets/cutscenes/kael_prologue_end4.jpg' }
     ]
   },
   orphan: {
