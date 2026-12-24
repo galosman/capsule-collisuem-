@@ -67,7 +67,9 @@ import { createHoldPlay } from './holdPlay.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
-import { HELP, HELP_TEXT, HELP_FIGHTS, bossOptions, withHelp } from './bossTuning.js';
+import { bossOptions } from './bossTuning.js';
+import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
+import { createPassiveUI } from './passiveUI.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
@@ -83,7 +85,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.113.0';
+const VERSION = '2.114.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2647,24 +2649,20 @@ function showReward(w) {
   }
   return firstClear;
 }
-// v2.112 help with the hard bosses (bossTuning.js): the ⚙ setting, or picked on the result screen for this one boss.
-let helpFor = null;
-const helped = (id) => HELP_FIGHTS.includes(id) && (!!settings.easyBoss || helpFor === id);
-const bossFight = () => { const id = match.mode === 'wild' ? wildEnc && wildEnc.id : match.mode === 'mission' ? match.fight : null; return HELP_FIGHTS.includes(id) ? id : null; };
-function paintHelp(w) {
-  const id = bossFight(), lost = !!id && w !== 'player', n = (settings.bossLost = settings.bossLost || {});
-  if (id) { if (lost) n[id] = (n[id] || 0) + 1; else { delete n[id]; helpFor = null; } saveSettings(); }
-  const offer = lost && !settings.easyBoss && n[id] >= HELP.after;
-  $('btnRetry').classList.toggle('hidden', !lost || match.mode !== 'wild'); $('btnRetry').textContent = settings.easyBoss ? 'FIGHT AGAIN · HELP IS ON' : 'FIGHT AGAIN';
-  $('btnHelp').classList.toggle('hidden', !offer); $('helpNote').classList.toggle('hidden', !offer); $('helpNote').textContent = HELP_TEXT + ' You can switch it off again anytime.';
-  $('btnAgain').classList.toggle('primary', !lost || match.mode !== 'wild');
+// v2.112 FIGHT AGAIN on the result screen: after losing to a pack or a boss, and after beating a pack (they can be fought again for XP).
+const beatable = () => (match.mode === 'wild' && wildEnc) || null;
+function paintRetry(w) {
+  const e = beatable(), lost = !!e && w !== 'player';
+  $('btnRetry').classList.toggle('hidden', !e || (!lost && !!e.boss)); $('btnRetry').classList.toggle('primary', lost); $('btnAgain').classList.toggle('primary', !lost);
 }
-function fightAgain(help) {
-  helpFor = help ? bossFight() : null; $('result').classList.add('hidden');
-  if (match.mode === 'mission') retryMission(); else { newGame(); updateMusic(); }
+$('btnRetry').addEventListener('click', () => { unlock(); $('result').classList.add('hidden'); newGame(); updateMusic(); });
+// v2.114 the leveled passive (storyPassive.js): XP for a story win. Losing pays nothing, but says what to do about it.
+const grownNow = (id) => grownFor(ex.save.points, id);
+function paintPassive(w, id, first) {
+  const f = FIGHTS[id]; if (!f) { passiveUI.result(null); return; }
+  if (w === 'player') { passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
+  passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + 'Beat story packs, new or old, to level up and come back stronger.' : '');
 }
-$('btnRetry').addEventListener('click', () => { unlock(); fightAgain(false); });
-$('btnHelp').addEventListener('click', () => { unlock(); sfx.select(); fightAgain(true); });
 
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
@@ -2690,11 +2688,13 @@ function finishGame() {
     rvBox.innerHTML = qv && w === 'player' ? rivalQuoteHTML(qv, qv.defeatLine) : qv && w === 'enemy' ? rivalQuoteHTML(qv, qv.victoryLine) : '';
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
+    if (!wild && !story) passiveUI.result(null);
     if (story) {
+      paintPassive(w, story.id, w === 'player' && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id));
       if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
-      const r = ex.battleResult(wild, w === 'player');
+      const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first);
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
       if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them to your Story team in Edit Team!' : ''); }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? (wild.cmd ? ' still runs this city.' : ' still holds the seal.') : ' is still out there.') + ' Regroup and try again.'; }
@@ -2720,7 +2720,7 @@ function finishGame() {
     if (firstClear && rv) $('resultText').textContent += ' 🖼 NEW PICTURE: ' + rv.name + ' — wear it in PROFILE.';
     const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
     if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
-    $('btnNext').classList.toggle('hidden', nxt === null); paintHelp(w);
+    $('btnNext').classList.toggle('hidden', nxt === null); paintRetry(w);
     $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
@@ -3106,6 +3106,7 @@ function gpRoot() {
   const vis = (id) => { const e = $(id); return e && !e.classList.contains('hidden') && e.getClientRects().length ? e : null; };
   const x = (e) => () => { const b = e.querySelector('.pfX'); if (b) b.click(); };
   let e;
+  if ((e = vis('plOv'))) return { el: e, back: passiveUI.close };
   if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
   if ((e = $('hpOv'))) return { el: e, back: hold.skip };
@@ -3491,6 +3492,7 @@ function placeCard(id) {
   if (!DEV && ex.active && ex.zone.id === id) return { html: zoneHTML(id), go: 'YOU ARE HERE', off: true };
   return { html: zoneHTML(id), go: started && !state.winner && !DEV ? 'GO HERE NEXT' : 'EXPLORE ' + ZONES[id].short };
 }
+const passiveUI = createPassiveUI({ save: () => ex.save, sfx, dev: DEV, onChange: () => { if (ex.active) ex.paintSquad(); if (menuOpen) paintMenu(); passiveUI.repaintResult(); } });
 const travel = createTravelMap({
   ids: DEV ? Object.keys(SPOTS).filter((id) => SPOTS[id].origin || STORY_ZONES.includes(id)) : STORY_ZONES, instant: DEV, sfx, look: placeLook, card: placeCard,
   current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || ex.save.where,
@@ -3512,7 +3514,8 @@ function paintStory() {
   if (!storyReached(ex.save.where)) ex.save.setWhere('ashford');
   travel.preview($('storyBar'));
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<div class="meta"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button><div class="meta"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
+  $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); });
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
@@ -3616,7 +3619,7 @@ function newGame() {
     match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
     enemyCards = wild.cards || [];
     opts = { arena: ex.zone.arena || ex.zone.theme, ...bossOptions(wild.id, wild.symbolHp || 1) };
-    if (helped(wild.id)) opts = withHelp(opts, CONFIG.startingAP);
+    opts.grown = grownNow(wild.id);
   } else if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
@@ -3643,7 +3646,7 @@ function newGame() {
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
-  if (wild && helped(wild.id)) logLine('Help is on. ' + HELP_TEXT, 'p');
+  if (wild && fightLevel(wild.id)) logLine('Level ' + fightLevel(wild.id) + ' fight. Your passive is level ' + ex.save.level + (ex.save.freePoints ? ', with ' + ex.save.freePoints + ' unspent' : '') + '.', 'p');
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Beat the boss or everyone on their side. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
@@ -3722,7 +3725,7 @@ function resetToIdle() {
 // A story boss shaped like rivalOf(i) for the portrait / quote helpers.
 function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !isDrawn(r) } : null; }
 // Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
-function startWild(enc) { helpFor = null; wildEnc = enc; newGame(); updateMusic(); }
+function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
 /* ------------------------------ story campaign (v2.64) ------------------------------ */
 // A mission is walked in the hub (explore.js mission mode); its fights are normal battles with their own map and goal.
 const IDLE_MATCH = () => ({ mode: 'skirmish', stage: null, ai: settings.difficulty, style: null });
@@ -3764,7 +3767,7 @@ function missionFight(id, squad) {
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
-  state = createState({ seed: (Math.random() * 1e9) | 0, ...(helped(id) ? withHelp(so, CONFIG.startingAP) : so) });
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, grown: grownNow(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -3772,7 +3775,6 @@ function missionFight(id, squad) {
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
-  if (helped(id)) logLine('Help is on. ' + HELP_TEXT, 'p');
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
@@ -3922,7 +3924,7 @@ function backToHub() {
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enter(); updateMusic();
 }
-$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else fightAgain(false); } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });
@@ -4341,7 +4343,8 @@ ex = initExplore({
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen(),
+  passiveChip: (box) => passiveUI.chip(box),
   onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
@@ -4357,7 +4360,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  travel, call: callState,
+  travel, call: callState, passive: passiveUI,
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),

@@ -310,10 +310,13 @@ function crumbleTurn(s, rule) {
   return out;
 }
 // v2.89 the attack a boss showed at the start of your turn (bossTells.js) lands as you end it.
+// Story mode's leveled passive (storyPassive.js): your side deals and takes this much more or less.
+const grownMult = (s, by, d) => (!s.grown || by === d.team ? 1 : by === 'player' ? s.grown.deal : s.grown.take);
+const grow = (s, by, d, dmg) => (s.grown ? Math.max(1, Math.round(dmg * grownMult(s, by, d))) : dmg);   // flat hits: ULTs, Nova, a boss's big attacks
 function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
-  for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, t.dmg)); if (s.winner) break; }
+  for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, grow(s, 'enemy', u, t.dmg))); if (s.winner) break; }
   return [{ type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits }];
 }
 // A boss winds up at the start of your turn: s.tell = what lands when you end it.
@@ -415,7 +418,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null, grown = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -424,6 +427,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const ap0 = size === TEAM_SIZE ? CONFIG.startingAP : SQUAD_AP[size];
   const ap = { player: ap0, enemy: ap0, ...(apBy || {}) };
   if (bigTurns) for (const t of ['player', 'enemy']) ap[t] *= BIG_TURNS.ap;
+  if (grown) ap.player += grown.ap;   // v2.114 the leveled passive of Story mode (storyPassive.js)
   const units = [], fielded = {};
   for (const team of ['player', 'enemy']) {
     const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
@@ -471,6 +475,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   }
   if (size !== TEAM_SIZE) st.squad = size;
   if (bigTurns) st.swings = BIG_TURNS.swings;
+  if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
@@ -656,6 +661,7 @@ for (const t of STEALTH.units) if (CONFIG.monsters[t]) CONFIG.monsters[t].trait 
 function breakStealth(u) { if (!u || !stealthy(u)) return; u.loud = true; u.quiet = 0; u.stealth = false; }
 function gain(s, team, amount) {
   if (!team || !amount || !s.ult || !s.ult[team]) return;
+  if (s.grown && team === 'player') amount *= s.grown.ult;
   if (s.ult[team].mode === 'monsters') { s.ult[team].meter = Math.min(MONSTER_ULT_CHARGE, s.ult[team].meter + amount); return; }
   if (!commanderOfTeam(s, team) || ultUsed(s, team) || ultCooldown(s.cmd[team])) return;
   const g = s.ult[team]; g.meter = Math.min(ultCharge(s.cmd[team]), g.meter + amount);
@@ -882,7 +888,7 @@ export function performUlt(s, team, target = {}) {
     if (z < 0 || z >= s.board.length) return null;
     ev.z = z;
     for (const f of sandsVictims(s, team, z)) {
-      const r = hit(s, { team }, f, CMD.sandsHit); if (!r) continue;
+      const r = hit(s, { team }, f, grow(s, team, f, CMD.sandsHit)); if (!r) continue;
       ev.hits.push(r);
       if (f.alive) f.burn = { turns: CMD.sandsTurns, dmg: CMD.sandsBurn, by: team };
       if (s.winner) break;
@@ -915,7 +921,7 @@ export function performUlt(s, team, target = {}) {
     const victims = ultAreaVictims(s, team, tt);
     if (ult.id === 'crimsonWave') {
       ev.damage = waveDamage(s, team); s.ult[team].pen = 0;
-      for (const f of victims) { const r = hit(s, { team }, f, ev.damage); if (r) ev.hits.push(r); if (s.winner) break; }
+      for (const f of victims) { const r = hit(s, { team }, f, grow(s, team, f, ev.damage)); if (r) ev.hits.push(r); if (s.winner) break; }
     } else if (ult.id === 'maelstrom') {   // v2.64 the player's character opens the Serpent's whirlpool anywhere
       const sym = symbolOf(s, team), zn = { id: 'maelstrom', team, by: sym && sym.id, x: t.x, z: t.z, r: 1, turns: MONSTER_ULTS.seaSerpent.turns };
       s.zones = zonesOf(s).concat([zn]); ev.zone = zn; ev.heals = [];
@@ -942,7 +948,7 @@ export function performUlt(s, team, target = {}) {
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall') { s.fog[team] = true; }
-  if (ultCooldown(id)) s.ult[team].cd = ultCooldown(id) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0); else s.ult[team].used = true;   // v2.56 field: slower Life-Break
+  if (ultCooldown(id)) s.ult[team].cd = Math.max(2, Math.round(ultCooldown(id) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0); else s.ult[team].used = true;   // v2.56 field: slower Life-Break
   s.ult[team].meter = 0;
   syncDeaths(s);
   return ev;
@@ -987,7 +993,7 @@ function mUltPulse(s, id, team, src, ev) {
     for (const f of foes) {
       if (s.winner) break;
       const dmg = Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));
-      ev.hits.push(hit(s, { team }, f, dmg));
+      ev.hits.push(hit(s, { team }, f, grow(s, team, f, dmg)));
     }
   } else if (id === 'sanctuary') {
     for (const a of livingUnits(s, team)) {
@@ -1346,6 +1352,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const line = lineCut(state, defender, dPos);
   raw *= line;                                                                               // Hold the Line
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
+  raw *= grownMult(state, attacker.team, defender);
   if (state.zones) raw *= sanctuaryCut(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender);   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
@@ -1829,7 +1836,7 @@ function fireNova(state, u) {
   for (const t of lane) {
     const v = unitAt(state, t.x, t.z);
     if (!v) continue;
-    hits.push(hit(state, u, v, novaDamage(u, v)));
+    hits.push(hit(state, u, v, grow(state, u.team, v, novaDamage(u, v))));
     if (state.winner) break;
   }
   return { type: 'ability', id: 'nova', phase: 'fire', unitId: u.id, dir, lane, hits };

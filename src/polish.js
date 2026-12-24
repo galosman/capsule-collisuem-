@@ -72,7 +72,6 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Ink splashes, hit-stop, ULT cut-ins and finishes') +
-    row('setEasy', 'Easier story bosses', 'More AP and health for you. Counts from the next boss fight') +
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
@@ -82,7 +81,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
 
-  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setEasy: 'easyBoss', setChat: 'chatter' };
+  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
   const paint = () => {
     for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
     gear.classList.toggle('dz', !!settings.danger);

@@ -12,7 +12,8 @@ import { zoneLife } from './inkLife.js';
 import { createArrival } from './arrivalCard.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
-import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, WALKABLE } from './hubZones.js';
+import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
+import { fightLevel } from './storyPassive.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { PROPS } from './storyProps.js';
 import { campaignLooks } from './campaignLooks.js';
@@ -850,7 +851,7 @@ export function initExplore(deps) {
     const mood = zone.crimson ? look.alt : zone.dark ? look.dusk : null; if (mood) look = { ...look, ...mood };
   }
   useZone(save.where);
-  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), get dev() { return !!deps.dev && !mission; } };
+  const done = { cache: (id) => save.cache(id), cleared: (id) => save.cleared(id), get again() { return !mission; }, get dev() { return !!deps.dev && !mission; } };
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
@@ -948,7 +949,7 @@ export function initExplore(deps) {
     built = { post, watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
   }
   function syncEntities() {
-    for (const { e, v, ward } of built.encs) { v.root.visible = !save.cleared(e.id); if (ward) ward.visible = !isOpen(e, done); }
+    for (const { e, v, ward } of built.encs) { v.root.visible = stillThere(e, done); if (ward) ward.visible = !isOpen(e, done); }
     for (const { c, k } of built.caches) { const open = save.cache(c.id); k.lid.rotation.x = open ? -1.9 : 0; k.glow.visible = !open; k.band.color.setHex(open ? 0x50606a : 0x6dff9a); }
   }
 
@@ -1016,6 +1017,7 @@ export function initExplore(deps) {
     add(deps.thumb('symbol', 'player', 96, 'orphan'), true);
     for (const t of profile.team) add(deps.portrait(t) || deps.thumb(t, 'player', 96));
     const ed = document.createElement('div'); ed.className = 'ed'; ed.textContent = '✎ TEAM'; box.appendChild(ed);
+    if (deps.passiveChip) deps.passiveChip(box);
   }
   function paintCounts() {
     const c = zone.caches.filter((x) => save.cache(x.id)).length, w = zone.encounters.filter((x) => !x.boss && !save.cleared(x.id)).length;
@@ -1038,7 +1040,7 @@ export function initExplore(deps) {
     if (k !== 1) { g.imageSmoothingEnabled = false; g.setTransform(k, 0, 0, k, (cv.width - radarBase.width * k) / 2, (cv.height - radarBase.height * k) / 2); }
     g.drawImage(radarBase, 0, 0);
     const dot = (x, z, color, r = 2.2) => { g.fillStyle = color; g.beginPath(); g.arc(x * 3, z * 3, r / k, 0, 7); g.fill(); };
-    for (const e of zone.encounters) if (!save.cleared(e.id)) dot(e.x, e.z, e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
+    for (const e of zone.encounters) if (stillThere(e, done)) dot(e.x, e.z, save.cleared(e.id) ? '#8a5560' : e.boss ? (isOpen(e, done) ? '#ffc860' : '#3ff0e0') : '#ff4d5e', e.boss ? 3 : 2.2);
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
     if (zone.trader) dot(zone.trader.x, zone.trader.z, '#ffd36b');
     if (zone.travel) dot(zone.travel.x, zone.travel.z, '#c79bff', 2.6);
@@ -1063,6 +1065,7 @@ export function initExplore(deps) {
     if (near.kind === 'travel') sub = 'TRAVEL POINT';
     if (near.kind === 'spot') { label = near.e.act; sub = near.e.sub; }
     if (near.kind === 'encounter' && near.e.boss) { if (isOpen(near.e, done)) label = '⚔ CHALLENGE'; else { label = '🔒 SEALED'; cls = 'lock'; } sub = 'BOSS · ' + near.e.name.split(',')[0].toUpperCase(); }
+    if (near.kind === 'encounter' && !mission) { if (rematch(near.e, done)) label = '⚔ FIGHT AGAIN'; if (fightLevel(near.e.id)) sub += ' · LV ' + fightLevel(near.e.id); }
     if (near.kind === 'exit' && exitOpen(near.e, done)) { label = '➜ TRAVEL'; cls = ''; sub = near.e.label; }
     else if (near.kind === 'exit' && near.e.to) sub = 'SEALED';
     b.className = cls; b.innerHTML = label + '<small>' + sub + '</small>';
@@ -1463,7 +1466,7 @@ export function initExplore(deps) {
     const r = renderer.domElement.getBoundingClientRect();
     // Tapped a monster / chest / person / stall? Compare on screen, since tall things stand "above" their tile.
     const cands = [];
-    for (const e of zone.encounters) if (!save.cleared(e.id)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
+    for (const e of zone.encounters) if (stillThere(e, done)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
     for (const n of zone.npcs) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
@@ -1633,7 +1636,7 @@ export function initExplore(deps) {
     // Wild monsters idle and watch you; NPCs bob and turn to you when close.
     for (const o of built.encs) {
       if (o.e.riseIn) {   // it stays under until its scene, then comes up out of the water
-        const k = save.seen(o.e.riseIn) ? 1 : o.rise ? Math.min(1, (T - o.rise) / 1.1) : 0; o.v.root.visible = k > 0 && !save.cleared(o.e.id);
+        const k = save.seen(o.e.riseIn) ? 1 : o.rise ? Math.min(1, (T - o.rise) / 1.1) : 0; o.v.root.visible = k > 0 && stillThere(o.e, done);
         o.v.root.position.y = -0.7 - 6 * (1 - (1 - (1 - k) ** 3)); 
       }
       if (!o.v.root.visible) continue;

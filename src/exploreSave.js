@@ -1,13 +1,14 @@
 // Capsule Coliseum — exploration progress (v2.13): gold, opened caches, cleared wild encounters, the spot you stand on,
 // and the trader's current offers. Own storage key, so the main profile save is never touched. Pure (storage injected).
 import { CARDS, CARD_IDS } from './cards.js';
+import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, levelAt, levelInfo, spent } from './storyPassive.js';
 
 const KEY = 'capsule.explore.v1';
 export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'ashford' });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'ashford', xp: 0, pts: cleanPoints(null, 1) });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -20,7 +21,10 @@ export function createExploreSave(storage) {
     const offers = {};
     for (const [z, list] of Object.entries(d.offers && typeof d.offers === 'object' ? d.offers : {}))
       if (Array.isArray(list)) offers[z] = list.map((id) => (CARDS[id] ? id : null)).slice(0, SLOTS.length);
-    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared: strs(d.cleared), pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford' };
+    const cleared = strs(d.cleared);
+    // Saves from before the leveled passive (v2.114) get the XP of what they have already beaten.
+    const xp = Number.isFinite(d.xp) ? Math.max(0, Math.floor(d.xp)) : cleared.reduce((n, id) => n + (FIGHTS[id] ? FIGHTS[id].xp : 0), 0);
+    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -38,6 +42,16 @@ export function createExploreSave(storage) {
     openCache(id) { if (data.caches.includes(id)) return false; data.caches.push(id); write(); return true; },
     cleared: (id) => data.cleared.includes(id),
     clear(id) { if (data.cleared.includes(id)) return false; data.cleared.push(id); write(); return true; },
+    // The leveled passive (storyPassive.js): XP from story wins, points per track.
+    get level() { return levelAt(data.xp); }, get levelInfo() { return levelInfo(data.xp); },
+    get points() { return { ...data.pts }; }, get freePoints() { return levelAt(data.xp) - 1 - spent(data.pts); },
+    addXp(n) { const before = levelAt(data.xp); data.xp += Math.max(0, Math.floor(n)); write(); return { gain: n, before, after: levelAt(data.xp) }; },
+    setLevel(n) { let x = 0; while (levelAt(x) < Math.min(n, LEVEL_MAX)) x += 10; data.xp = x; data.pts = cleanPoints(data.pts, levelAt(x)); write(); },   // dev
+    // One point into a track (d = 1) or back out (d = -1). Returns whether anything changed.
+    spendPoint(t, d = 1) {
+      if (!TRACK_IDS.includes(t) || (d > 0 ? api.freePoints < 1 || data.pts[t] >= TRACK_MAX : data.pts[t] < 1)) return false;
+      data.pts[t] += d > 0 ? 1 : -1; write(); return true;
+    },
     pos: (zone) => data.pos[zone] || null,
     // Story (v2.22): cut scenes already watched, and the zone you were last in.
     seen: (id) => data.seen.includes(id),

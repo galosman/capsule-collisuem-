@@ -1,16 +1,14 @@
 // v2.112 the story bosses: attacks shown a turn ahead, always the same order, always a way out; help is optional.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSSES, HELP, HELP_FIGHTS, bossOptions, withHelp } from '../src/bossTuning.js';
+import { BOSSES, bossOptions } from '../src/bossTuning.js';
 import { ZONES } from '../src/hubZones.js';
 import { bossSetup } from '../src/ladderRivals.js';
 import { attackTiles, wayOut } from '../src/bossTells.js';
 import { createState, endTurn, symbolOf, unitAt } from '../src/rules.js';
-import { storyBattle } from '../src/storyBattles.js';
-import { SERPENT } from '../src/serpentTuning.js';
 
 const encs = Object.values(ZONES).flatMap((z) => z.encounters.map((e) => ({ ...e, z })));
-const make = (id, seed, help) => { const e = encs.find((q) => q.id === id), rs = bossSetup(e.rival), o = { arena: e.z.arena || e.z.theme, ...bossOptions(id, e.symbolHp) }; return createState({ seed, ...(help ? withHelp(o) : o), teams: { enemy: e.team }, commanders: { player: 'cleo', enemy: rs.kit }, rival: rs.rival }); };
+const make = (id, seed) => { const e = encs.find((q) => q.id === id), rs = bossSetup(e.rival), o = { arena: e.z.arena || e.z.theme, ...bossOptions(id, e.symbolHp) }; return createState({ seed, ...o, teams: { enemy: e.team }, commanders: { player: 'cleo', enemy: rs.kit }, rival: rs.rival }); };
 test('every story boss has its numbers in bossTuning.js', () => { for (const e of encs.filter((q) => q.boss)) assert.ok(BOSSES[e.id], e.id); });
 test('shown a whole turn ahead, in the listed order, the commander can always walk out', () => {
   for (const id of Object.keys(BOSSES)) for (let seed = 0; seed < 6; seed++) {
@@ -30,13 +28,4 @@ test('shapes', () => {
   const c = at({ kind: 'cross' }); assert.equal(c.length, 13); assert.ok(foes.every((u) => on(c, u)));
   assert.equal(at({ kind: 'marks', n: 1 }).length, 9); assert.ok(foes.every((u) => on(at({ kind: 'marks', n: 3 }), u)));
   assert.equal(at({ kind: 'band', width: 3 }).length, 21); assert.equal(at({ kind: 'ring', reach: 3 }).length, 15);
-});
-test('help: more AP and health for you, softer big attacks, nothing changes without it', () => {
-  for (const id of Object.keys(BOSSES)) {
-    const a = make(id, 1), b = make(id, 1, true); assert.equal(b.apBy.player, a.apBy.player + HELP.ap); assert.equal(b.apBy.enemy, a.apBy.enemy); assert.equal(symbolOf(b, 'enemy').hp, symbolOf(a, 'enemy').hp);
-    assert.equal(symbolOf(b, 'player').hp, Math.round(symbolOf(a, 'player').hp * HELP.hp)); a.boss.tell.attacks.forEach((t, i) => assert.ok(b.boss.tell.attacks[i].dmg < t.dmg));
-    assert.equal(b.boss.tell.attacks.length, BOSSES[id].tell.attacks.length);
-  }
-  const s = createState({ seed: 1, ...withHelp(storyBattle('serpent')) }); assert.equal(s.apBy.player, SERPENT.playerAp + HELP.ap); assert.ok(s.goal.tell.wave < SERPENT.tell.wave);
-  assert.equal(storyBattle('serpent').story.goal.tell.wave, SERPENT.tell.wave); assert.ok(!HELP_FIGHTS.includes('level5'));
 });
