@@ -41,7 +41,7 @@ import { createForesight, thinksAhead } from './foresight.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
-import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, preloadCine } from './audio.js';
+import { sfx, unlock, setMuted, isMuted, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
@@ -97,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.141.0';
+const VERSION = '2.142.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2357,7 +2357,7 @@ async function playStrike(ev) {
   await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip();
   const drawn = v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
   const B = match.mode === 'mission' && STORY_BATTLES[match.fight] || {}, slow = !!B.yell, tk = runToken;
-  if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); if (B.yell.sound) playClip(B.yell.sound); sfx.lurch(); }
+  if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); const S = B.yell.sounds; if (S) { const [src, at] = S[(state.swung || 0) % S.length]; setTimeout(() => { if (tk === runToken) playClip(src); }, at); } else sfx.lurch(); state.swung = (state.swung || 0) + 1; }
   if (drawn) {
     const a = v.root.position.clone(), to = ev.tiles.reduce((p, t) => p.add(world(t.x, t.z)), new THREE.Vector3()).divideScalar(ev.tiles.length).setY(a.y), dir = to.clone().sub(a).setY(0), ring = ev.kind === 'ring' || dir.length() < 0.4;
     if (!ring) { dir.normalize(); await faceTo(v, a, to, 120); } else dir.set(0, 0, 0);
@@ -2462,7 +2462,7 @@ const storyPlay = {
     if (camEff() !== 'tac') return; camGo = null; camTween++; const t0 = controls.target.clone(), off = camera.position.clone().sub(t0), d0 = off.length(), d1 = d0 * k, tk = runToken; controls.minDistance = Math.min(controls.minDistance, d1);
     tween(ms, (q) => { if (tk !== runToken) return; const e = q * q * (3 - 2 * q); controls.target.lerpVectors(t0, p, e); camera.position.copy(controls.target).addScaledVector(off, (d0 + (d1 - d0) * e) / d0); });
   },
-  toCam: (p) => camera.position.clone().sub(p).setY(0).normalize(), side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
+  auto: () => autoOn, tileAt: (x, y) => { const h = pick(x, y); if (!h) return null; const u = h.unitId && U(h.unitId); return u ? { x: u.x, z: u.z } : h; }, voice: (src) => { if (src) playClip(src); }, toCam: (p) => camera.position.clone().sub(p).setY(0).normalize(), side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
 };
 const escape = createEscapePlay(storyPlay);
 // v2.139 the fight with Sera's dad: her one move ends it, then the still pictures come up (squareStory.js).
@@ -3287,7 +3287,8 @@ function gpFrame(raw) {
   else if (f.on) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
-    if (callOpen()) { gp.clearFocus(); if (f.pressed.has('A')) callNext(); else if (f.pressed.has('B') || f.pressed.has('MENU')) skipCall(); }
+    if (knock.phase) { gp.clearFocus(); knock.pad(f); }   // v2.142 walking over to Dad, SIT, LIE DOWN
+    else if (callOpen()) { gp.clearFocus(); if (f.pressed.has('A')) callNext(); else if (f.pressed.has('B') || f.pressed.has('MENU')) skipCall(); }
     else if (stillsOpen()) { gp.clearFocus(); if (f.pressed.has('A')) stillsTap(); else if (f.pressed.has('B')) stillsSkip(); }
     else if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
     else if (travel.isOpen()) { gp.clearFocus(); travel.pad(f, dt); }
@@ -4089,6 +4090,7 @@ function missionFight(id, squad) {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
+  if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
   state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
@@ -4712,6 +4714,7 @@ window.__capsule = {
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },
   settings, profile, get match() { return match; },
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
+  knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),

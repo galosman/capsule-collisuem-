@@ -62,6 +62,10 @@ test('Sera\'s home: everything can be reached, the bathroom can\'t', () => {
   for (const s of [...SERA_HOME.spots, ...SERA_HOME.encounters]) assert.ok(on(Math.floor(s.x), Math.floor(s.z)), s.id);
   assert.ok(!WALKABLE.has(cellAt(g, 8, 4))); assert.equal(SERA_HOME.walker, 'seraphinaYoung');
 });
+test('Dad\'s yells are there', () => {
+  for (const [f, at] of DAD_BATTLE.yell.sounds) { assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); assert.ok(at >= 0 && at < 1000); }
+  assert.ok(fs.existsSync(new URL('../' + DAD_BATTLE.yell.hurt, import.meta.url)));
+});
 test('Lucien says her line, and every speaker has a name and a picture', () => {
   const all = Object.values(SQUARE_SCENES).flat();
   assert.ok(all.some((l) => l.who === 'lucien' && l.text === 'From crafting hand paint to Seraphina the great… wow.'));

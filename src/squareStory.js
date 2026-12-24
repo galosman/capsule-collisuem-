@@ -133,13 +133,14 @@ export const DAD_BATTLE = {
     ready: 'Now! Use <b>{ability}</b> on him.', aim: 'Tap <b>Dad</b>, then tap again to throw.'
   },
   readyChip: 'USE {ability}',
-  // Every swing comes with this yell over his head (Justin). `sound` = a recording in assets/audio, for example
-  // 'assets/audio/dad_yell.mp3' (Justin's own voice or an actor's, no AI voices); null = a dull whoosh.
-  yell: { text: 'AHHHHH!', sound: null },
+  // Every swing comes with this yell over his head (Justin). The voice is Justin's own, with
+  // effects from tools/square-art/dad-yell.sh: one recording per swing, in turn; `at` = milliseconds after he starts to sway,
+  // so the loud part meets the blow. `hurt` = the paint hits him.
+  yell: { text: 'AHHHHH!', sounds: [['assets/audio/dad_yell_1.mp3', 200], ['assets/audio/dad_yell_2.mp3', 0], ['assets/audio/dad_yell_3.mp3', 650]], hurt: 'assets/audio/dad_yell_3.mp3' },
   // What she says after his swings, one per swing; the last one comes when her ability opens.
   warn: [['Seraphina', 'Dad, stop! It\'s me!'], ['Seraphina', 'Stop. I\'m warning you!']],
   // after = what she says while she stands there, sigh = sitting next to him, before she lets herself drop (knockPlay.js)
-  last: { after: [['Seraphina', '…Dad?']], sigh: ['Seraphina', '*sigh*'], log: '<b>Seraphina</b> throws the whole pot. He goes down and stays down.' },
+  last: { after: [['Seraphina', '…Dad?']], sigh: ['Seraphina', '*sigh*'], go: 'Walk over to Dad', sit: 'SIT', lie: 'LIE DOWN', log: '<b>Seraphina</b> throws the whole pot. He goes down and stays down.' },
   rows: [
     'CC....',
     'C.....',

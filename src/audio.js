@@ -86,6 +86,8 @@ export const sfx = {
 // after the tap that started the ULT is long gone. Respects the sound toggle. Returns a stop() function;
 // a missing or broken file just stays silent.
 const clipCache = new Map();
+// Have a clip ready before it is needed.
+export const loadClip = (url) => playClip(url, 0);
 export function playClip(url, vol = 1) {
   let src = null, stopped = false;
   if (!ctx || muted) return () => {};
