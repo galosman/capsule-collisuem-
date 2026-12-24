@@ -88,7 +88,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.125.0';
+const VERSION = '2.126.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -504,6 +504,20 @@ function posAt(type, x, z) {
   return p;
 }
 const uPos = (u) => posAt(u.type, u.x, u.z);
+// v2.49 / v2.126: is this enemy invisible on screen right now? The rules (hiddenNow) already have a walking piece on its last
+// tile, so while pieces walk (view.walk) this measures from where they are DRAWN: a scout that ends its walk next to
+// you only appears for the last steps. Anything that shows a piece or an effect at its spot asks this.
+const shownAt = (u) => { const v = views.get(u.id); if (!v || !v.walk) return u; const p = v.root.position, q = uPos(u); return { type: u.type, x: u.x + Math.round((p.x - q.x) / TS), z: u.z + Math.round((p.z - q.z) / TS) }; };
+function unseen(u) {
+  if (!u || u.team !== 'enemy' || !started || !inStealth(u)) return false;
+  const at = shownAt(u);
+  return !state.units.some((e) => e.alive && e.team === 'player' && !isProp(e) && chebyshev(shownAt(e), at) <= STEALTH.reveal);
+}
+const hiddenAt = (u, p) => u.team === 'enemy' && hiddenNow(state, { ...u, x: p.x, z: p.z });   // would this enemy be invisible on that tile?
+const fxAll = fx;
+const seenAt = (x, z) => { const o = unitAt(state, x, z); return o && unseen(o) ? null : o; };
+// Effects or sounds of these pieces: nothing happens while one of them is an enemy you can't see.
+const onlySeen = (kit, ...us) => new Proxy(kit, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => (us.some(unseen) ? undefined : o[k](...a))) });
 // v2.23: one shared soft contact shadow quad under every piece (grounds them even where the shadow map is soft),
 // and the arena's small environment map on unit materials for glossy/metal highlights.
 const contactGeo = new THREE.PlaneGeometry(1, 1); contactGeo.rotateX(-Math.PI / 2); contactGeo.userData.shared = true;
@@ -538,7 +552,7 @@ function syncViews() {
   for (const u of state.units) {
     const v = views.get(u.id) || (u.alive ? createView(u) : null); if (!v) continue;
     const p = uPos(u);
-    v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
+    v.walk = false; v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = true; v.dirty = true;
   }
 }
@@ -709,6 +723,7 @@ function camFollow(map, act) {
 }
 // One focus call for every camera: the whole-board view keeps its small nudge (w), the close view frames the units / tiles.
 function focusOn(list, w) {
+  list = list.filter((o) => !(o.type && o.team === 'enemy' && hiddenNow(state, o)));
   if (!list.length) return 0;
   let x = 0, z = 0; for (const o of list) { const p = world(o.x, o.z); x += p.x; z += p.z; }
   focusGoal.set(x / list.length * w, 0, z / list.length * w);
@@ -790,12 +805,12 @@ function cycleCam() {
   lookYaw = lookPitch = 0; paintCam();
 }
 function paintCam() { const b = $('btnView'); if (b) { b.querySelector('small').textContent = { close: 'CLOSE', tac: 'MAP', pov: 'BEHIND', top: 'TOP' }[camMode]; b.setAttribute('aria-label', 'Camera: ' + CAM_LABEL[camMode]); } }
-const aliveId = (id) => { const u = U(id); return u && u.alive && views.has(id) ? u : null; };
+const aliveId = (id) => { const u = U(id); return u && u.alive && views.has(id) && !unseen(u) ? u : null; };
 // Who the shoulder camera follows: the unit acting now, else the selected one, else the last one, else the side to move.
 function povUnit() {
   let u = aliveId(ringId) || aliveId(sel) || aliveId(lockId) || aliveId(aim);
   if (!u) { const l = aliveId(povId); if (l && (busy || l.team === state.turn)) u = l; }
-  if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
+  if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id) && !unseen(v)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
   return u;
 }
 // The sky view (skyView.js): straight down on the whole board while a ULT is aimed (close view + ability: on the gold tiles).
@@ -843,7 +858,7 @@ function povGoal(dt) {
   const walking = Math.hypot(vx, vz) > dt * 0.3;
   povPivot.lerp(p, 1 - Math.exp(-dt * 7));
   let base = null, best = Infinity;
-  for (const e of state.units) if (e.alive && e.team !== u.team) { const w = views.get(e.id); if (!w) continue; const d = w.root.position.distanceToSquared(p); if (d < best) { best = d; base = Math.atan2(w.root.position.x - p.x, w.root.position.z - p.z); } }
+  for (const e of state.units) if (e.alive && e.team !== u.team && !unseen(e)) { const w = views.get(e.id); if (!w) continue; const d = w.root.position.distanceToSquared(p); if (d < best) { best = d; base = Math.atan2(w.root.position.x - p.x, w.root.position.z - p.z); } }
   if (base === null) base = u.team === 'player' ? Math.PI : 0;
   if (povYaw === null) povYaw = base; else if (!walking) povYaw += wrapA(base - povYaw) * (1 - Math.exp(-dt * 2.2));
   const yaw = povYaw + lookYaw, pitch = THREE.MathUtils.clamp(POV_PITCH + lookPitch, -1.25, 0.6);
@@ -1286,7 +1301,8 @@ async function playerMUlt(unitId, t) {
   if (state.winner) { finishGame(); return; }
   busy = false; refreshUI(); checkAutoEnd();
 }
-async function playMonsterUlt(ev) {
+const playMonsterUlt = (ev) => showMonsterUlt(ev, onlySeen(fx, U(ev.unitId)));
+async function showMonsterUlt(ev, fx) {
   armFinish(ev.team, { kind: 'mult', unitId: ev.unitId });
   const u = U(ev.unitId), v = views.get(ev.unitId), m = monsterUltOf(u.type), col = m.color, mine = ev.team === 'player';
   const p = uPos(u), at = world(ev.at.x, ev.at.z);
@@ -1322,7 +1338,7 @@ async function playMultHits(ev, col) {
     const bits = [...part(ev.hits, (h) => nm(U(h.unitId)) + ' −' + h.damage), ...part(ev.drains, (d) => nm(U(d.unitId)) + ' −' + d.damage), ...part(ev.heals, (h) => nm(U(h.unitId)) + ' +' + h.heal)];
     if (m && bits.length) logNote(m.name + ': ' + bits.join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
   }
-  for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
+  for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av || unseen(a)) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
   if ((ev.heals || []).length) sfx.select();
   for (const d of ev.drains || []) { const a = U(d.unitId), av = views.get(d.unitId); if (!a || !av) continue; fx.text('-' + d.damage + ' FRENZY', uPos(a), { color: '#ff6a80', size: 0.8 }); setFrac(av, d.hpAfter / a.maxHp); av.dirty = true; }
   const hits = (ev.hits || []).filter((h) => !h.fogged);
@@ -1424,7 +1440,7 @@ async function playUlt(ev) {
     for (const t of ev.area) { const p = world(t.x, t.z); if (fx.inked) fx.dab(p, 0xffd24a); else fx.ring(p, 0xffd24a, { max: 1.15, life: 0.58 }); fx.burst(up(p, 0.15), 0xffd24a, { count: 8, speed: 1.2, size: 0.18, life: 0.6 }); }
     sfx.bright(); await sleep(260);
     for (const id of ev.units) {
-      const u = U(id), p = uPos(u), v = views.get(id);
+      const u = U(id), p = uPos(u), v = views.get(id); if (unseen(u)) continue;
       fx.flash(up(p, 0.8), elCol, { size: 2.4 }); fx.burst(up(p, 0.8), elCol, { count: 26, speed: 2, size: 0.24 }); if (v) v.flashT = 0.35;
       fx.text(ev.effect === 'wings' ? 'WINGS' : (ev.el === 'Neutral' ? '⚙ NEUTRAL' : ev.el.toUpperCase()), up(p, 1.2), { color: '#' + elCol.toString(16).padStart(6, '0'), size: 0.75, life: 1.2 });
       await sleep(90);
@@ -1443,10 +1459,10 @@ async function playUlt(ev) {
     logLine('<b>' + nm(u) + '</b> rises again at ' + u.hp + ' HP, shielded.', mine ? 'p' : 'e');
   } else if (ev.id === 'overclock') {
     fx.text('×2 AP', up(sp, 1.4), { color: '#38e6f0', size: 1.3, life: 1.3 });
-    for (const u of livingUnits(state, ev.team)) { const p = uPos(u); fx.ring(p, 0x38e6f0, { max: 1.2, life: 0.5 }); }
+    for (const u of livingUnits(state, ev.team)) { if (unseen(u)) continue; const p = uPos(u); fx.ring(p, 0x38e6f0, { max: 1.2, life: 0.5 }); }
     logLine(ultName + ': ' + state.ap + ' AP this turn.', mine ? 'p' : 'e');
   } else if (ev.id === 'lastMarch') {
-    for (const u of livingUnits(state, ev.team)) if (u.free) { const p = uPos(u); fx.ring(p, 0xd8f0ff, { max: 1.6, life: 0.6 }); fx.text('FREE MOVE + ATTACK', up(p, 1.1), { color: '#d8f0ff', size: 0.5, life: 1.3 }); await sleep(60); }
+    for (const u of livingUnits(state, ev.team)) if (u.free && !unseen(u)) { const p = uPos(u); fx.ring(p, 0xd8f0ff, { max: 1.6, life: 0.6 }); fx.text('FREE MOVE + ATTACK', up(p, 1.1), { color: '#d8f0ff', size: 0.5, life: 1.3 }); await sleep(60); }
     logLine(ultName + ': every monster gets one free move and one free attack.', mine ? 'p' : 'e');
   } else if (ev.id === 'lifeBreak') {
     const u = U(ev.unitId), p = uPos(u), v = views.get(u.id);
@@ -1473,18 +1489,18 @@ async function playUlt(ev) {
       logLine(ultName + ': ' + ev.damage + ' penalty damage to ' + ev.hits.length + ' enem' + (ev.hits.length === 1 ? 'y' : 'ies') + '.', mine ? 'p' : 'e');
     } else {
       sfx.bright(); await sleep(200);
-      for (const id of ev.units) { const u = U(id), p = uPos(u), v = views.get(id); fx.flash(up(p, 0.8), c1, { size: 2.2 }); if (v) v.flashT = 0.3; fx.text(ev.effect === 'hype' ? 'HYPED' : 'CALM', up(p, 1.2), { color: '#' + c1.toString(16).padStart(6, '0'), size: 0.75, life: 1.2 }); await sleep(80); }
+      for (const id of ev.units) { const u = U(id), p = uPos(u), v = views.get(id); if (unseen(u)) continue; fx.flash(up(p, 0.8), c1, { size: 2.2 }); if (v) v.flashT = 0.3; fx.text(ev.effect === 'hype' ? 'HYPED' : 'CALM', up(p, 1.2), { color: '#' + c1.toString(16).padStart(6, '0'), size: 0.75, life: 1.2 }); await sleep(80); }
       syncStatus();
       logLine(ultName + ': ' + ev.units.length + (ev.effect === 'hype' ? ' of ' + (mine ? 'yours' : 'theirs') + ' hyped (+' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move).' : ' enem' + (ev.units.length === 1 ? 'y' : 'ies') + ' calmed: no attacks or abilities next turn.'), mine ? 'p' : 'e');
     }
   } else if (ev.id === 'masterstroke') {
-    const u = U(ev.unitId), p = uPos(u), v = views.get(u.id);
+    const u = U(ev.unitId), p = uPos(u), v = views.get(u.id), fx = onlySeen(fxAll, u);
     for (let i = 1; i <= 8; i++) { const q = sp.clone().lerp(p, i / 8); fx.burst(up(q, 0.9), i % 2 ? 0xfff0b0 : 0xffffff, { count: 6, speed: 0.8, size: 0.2, life: 0.5 }); await sleep(25); }
     sfx.bright(); fx.flash(up(p, 0.8), 0xfff4d0, { size: 2.6 }); fx.ring(p, 0xfff0b0, { max: 1.8, life: 0.6 }); if (v) v.flashT = 0.4;
     fx.text('MASTERSTROKE', up(p, 1.2), { color: '#fff4d0', size: 0.8, life: 1.3 }); syncStatus();
     logLine('<b>' + nm(u) + '</b>' + (ev.cleansed ? ' is cleansed and' : '') + ' gets a free move + attack; its next hit ignores DEF.', mine ? 'p' : 'e');
   } else if (ev.id === 'ward') {
-    for (const id of ev.units) { const u = U(id), p = uPos(u); fx.ring(p, 0x9fd8ff, { max: 1.4, life: 0.6 }); fx.burst(up(p, 0.7), 0x9fd8ff, { count: 14, speed: 1.2, size: 0.2, life: 0.6 }); await sleep(50); }
+    for (const id of ev.units) { const u = U(id), p = uPos(u); if (unseen(u)) continue; fx.ring(p, 0x9fd8ff, { max: 1.4, life: 0.6 }); fx.burst(up(p, 0.7), 0x9fd8ff, { count: 14, speed: 1.2, size: 0.2, life: 0.6 }); await sleep(50); }
     syncStatus(); sfx.block();
     logLine(ultName + ': every monster of ' + (mine ? 'yours' : 'theirs') + ' shielded for ' + CMD.wardHp + ' damage.', mine ? 'p' : 'e');
   } else if (ev.id === 'fogfall') {
@@ -1506,10 +1522,10 @@ async function playCmdEvent(ev) {
     await sleep(340);
     if (ev.killed) await deathAnim(v, 0xff6a20);
   } else if (ev.type === 'passive' && ev.id === 'grace') {
-    for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue; const p = uPos(u); fx.text('+' + h.heal, p, { color: '#7fe0a2' }); fx.ring(p, 0xfff0b0, { max: 1.1, life: 0.5 }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; }
+    for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v || unseen(u)) continue; const p = uPos(u); fx.text('+' + h.heal, p, { color: '#7fe0a2' }); fx.ring(p, 0xfff0b0, { max: 1.1, life: 0.5 }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; }
     if (ev.heals.length) { sfx.select(); const L = leaderOf(ev.team); logLine((ev.name || L.name + '\'s ' + L.passive) + ' heals ' + ev.heals.length + ' monster' + (ev.heals.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(420); }
   } else if (ev.type === 'passive' && ev.id === 'clearHead') {
-    for (const id of ev.ids) { const u = U(id); if (!u) continue; const p = uPos(u); fx.ring(p, 0x6ec8ff, { max: 1.2, life: 0.5 }); fx.text('CLEAR HEAD', up(p, 1.1), { color: '#9fe0ff', size: 0.55, life: 1.1 }); }
+    for (const id of ev.ids) { const u = U(id); if (!u || unseen(u)) continue; const p = uPos(u); fx.ring(p, 0x6ec8ff, { max: 1.2, life: 0.5 }); fx.text('CLEAR HEAD', up(p, 1.1), { color: '#9fe0ff', size: 0.55, life: 1.1 }); }
     syncStatus(); const L = leaderOf(ev.team); logLine(L.name + '\'s ' + L.passive + ' clears ' + ev.ids.length + ' unit' + (ev.ids.length > 1 ? 's' : '') + '.', ev.team === 'player' ? 'p' : 'e'); await sleep(300);
   } else if (ev.type === 'passive' && ev.id === 'lifeBreakReady') {
     logLine((ev.team === 'player' ? '★ Life-Break is ready again — tap the gold ULT button.' : '⚠ Enemy Phattra\'s Life-Break is ready again.'), ev.team === 'player' ? 'p' : 'e');
@@ -1678,6 +1694,9 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
+  v.walk = true; await walkPath(ev, v, onlySeen(fx, U(ev.unitId)), onlySeen(sfx, U(ev.unitId))); v.walk = false;
+}
+async function walkPath(ev, v, fx, sfx) {
   const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
   const dest = world(ev.to.x, ev.to.z);
   let prev = world(ev.from.x, ev.from.z);
@@ -2018,7 +2037,8 @@ function beam(from, to, color, width = 0.32) {
   const core = new THREE.Mesh(m.geometry, glowMat(0xffffff, 0.9)); core.scale.set(0.4, 1, 0.4); m.add(core);
   return tween(650, (k) => { const w = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; m.scale.set(Math.max(0.01, w), 1, Math.max(0.01, w)); }).then(() => { scene.remove(m); m.geometry.dispose(); });
 }
-async function playAbility(ev) {
+const playAbility = (ev) => { const us = [U(ev.unitId), U(ev.targetId)].filter(Boolean); return showAbility(ev, onlySeen(fx, ...us), onlySeen(sfx, ...us)); };
+async function showAbility(ev, fx, sfx) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   const color = elemColor(u.type), p = uPos(u), side = u.team === 'player' ? 'p' : 'e';
   ringId = u.id; ringColor = 0xffc23a;
@@ -2035,7 +2055,7 @@ async function playAbility(ev) {
     logLine('<b>' + nm(u) + '</b> fortifies (+60% DEF).', side);
   } else if (ev.id === 'regrowth') {
     sfx.heal(); fx.ring(p, 0x8df0a7, { max: 3.0, life: 0.8 });
-    for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
+    for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     await sleep(450);
     logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
   } else if (ev.id === 'decree') {   // v2.56 field Cleo points the Life Staff
@@ -2106,7 +2126,7 @@ async function playAbility(ev) {
     logLine('<b>' + nm(u) + '</b> follows the compass and swaps places with ' + nm(t) + '.', side);
   } else if (ev.id === 'offering') {  // Tray Servant: heal + cleanse
     sfx.heal(); fx.ring(p, 0xf4e2a8, { max: 1.6, life: 0.5 });
-    for (const h of ev.heals) { const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
+    for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
     syncStatus(); await sleep(260);
     logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side); if (ev.targetId !== u.id) sayFor('help', u.id, ev.targetId);
@@ -2569,15 +2589,18 @@ async function playAiAction(a, team, tk) {
   } else if (a.type === 'move') {
     const u = U(a.unitId), from = { x: u.x, z: u.z }, ev = performMove(state, u, a.x, a.z);
     if (!ev) return false;
-    ringId = u.id; ringColor = col;
-    refreshUI(); await camWait(!mine && u.stealth && hiddenNow(state, u) ? [] : [from, u]); if (tk !== runToken) return false; await animateMove(ev);
+    ringId = u.id; ringColor = col; { const v = views.get(u.id); if (v) v.walk = true; }
+    const sly = hiddenAt(u, from) || hiddenAt(u, u);
+    refreshUI(); await camWait([from, u].filter((p) => !hiddenAt(u, p))); if (tk !== runToken) return false; await animateMove(ev);
     if (tk !== runToken) return false;
-    const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', !mine && hiddenNow(state, u) ? adv : moveLine(ev));
+    const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', sly ? adv : moveLine(ev));
   } else if (a.type === 'ability') {
     const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
     if (!evs) return false;
-    refreshUI(); await camWait([u, { x: a.x, z: a.z }]); if (tk !== runToken) return false;
+    const gone = evs.flatMap((ev) => ev.swap || []).map((m) => views.get(m.unitId)).filter(Boolean); for (const v of gone) v.walk = true;   // Waypoint: drawn on the old tiles until they blink over
+    refreshUI(); await camWait(hiddenNow(state, u) && !mine ? [] : [u, { x: a.x, z: a.z }]); if (tk !== runToken) return false;
     for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return false; }
+    for (const v of gone) v.walk = false;
   } else if (a.type === 'attack') {
     const at = U(a.attackerId), df = U(a.defenderId);
     let timing = {};
@@ -2767,7 +2790,7 @@ async function playerMove(unit, x, z) {
   const snap = cloneState(state), tk = runToken;
   const ev = performMove(state, unit, x, z);
   if (!ev) { sfx.error(); return; }
-  undoStack.push(snap); undoMarks.set(snap, blog.mark()); logNote(moveLine(ev), 'p'); busy = true; refreshUI();
+  undoStack.push(snap); undoMarks.set(snap, blog.mark()); logNote(moveLine(ev), 'p'); busy = true; { const v = views.get(unit.id); if (v) v.walk = true; } refreshUI();
   coach.note('move');
   await animateMove(ev);
   if (tk !== runToken) return;
@@ -2863,7 +2886,7 @@ let jumpOpen = false;
 function paintJump() {
   const cur = sel || lockId || insp, nameOf = (u) => cfgOf(u).name;
   const chip = (u) => '<button class="jc' + (u.team === 'enemy' ? ' e' : '') + (u.id === cur ? ' cur' : '') + '" data-id="' + u.id + '"><img alt="" src="' + monsterThumb(u.type, u.team, 96) + '"><b>' + nm(u) + '</b><s><i style="width:' + Math.round(100 * u.hp / u.maxHp) + '%"></i></s></button>';
-  const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol && !hiddenNow(state, u));
+  const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol && !unseen(u));
   $('jumpBar').innerHTML = '<div class="jl">YOUR MONSTERS</div><div class="jr">' + jumpList('player').map(chip).join('') + '</div>' +
     (foes.length ? '<div class="jl">ENEMIES</div><div class="jr">' + foes.map(chip).join('') + '</div>' : '');
 }
@@ -2882,7 +2905,7 @@ function pick(cx, cy) {
   raycaster.setFromCamera(ndc, camera);
   // Capsules overlap on screen, so among everything under the finger pick the unit whose centre is nearest to it.
   // In the shoulder view the followed unit stands in front of the lens: taps pass through it to the tiles beyond.
-  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !(u.team === 'enemy' && hiddenNow(state, u)) && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
+  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !unseen(u) && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
   if (hits.length) {
     let best = hits[0], bd = Infinity;
     for (const h of hits) {
@@ -2923,7 +2946,7 @@ function handleHit(hit) {
   }
   if (ultMode === 'unit') {   // picking a Life-Break target: tap an enemy (or its tile)
     let id = hit && hit.unitId;
-    if (hit && !id) { const o = unitAt(state, hit.x, hit.z); id = o && o.id; }
+    if (hit && !id) { const o = seenAt(hit.x, hit.z); id = o && o.id; }
     if (id && cu && ultTargets(state, 'player').some((t) => t.unitId === id)) cu.setUnit(id); else sfx.error();
     return;
   }
@@ -3046,7 +3069,7 @@ function gpSetCur(x, z, quiet) {
   if (x === gpCur.x && z === gpCur.z) return;
   gpCur.x = x; gpCur.z = z; if (!quiet) sfx.tick();
   // hovering a piece with nothing selected shows its strip (enemies: their orange reach)
-  if (playerCanAct() && !sel && !aim && !ultMode) { const o = unitAt(state, x, z); const id = o && !isProp(o) ? o.id : null; if (id !== insp) { insp = id; lockId = null; refreshUI(); } }
+  if (playerCanAct() && !sel && !aim && !ultMode) { const o = seenAt(x, z); const id = o && !isProp(o) ? o.id : null; if (id !== insp) { insp = id; lockId = null; refreshUI(); } }
   if (skyOn()) { const p = world(x, z), v = sky.want, w = skyWpp(v.d), f = camFree(), rx = Math.max(0, f.w / 2 * w - TS), rz = Math.max(0, f.h / 2 * w - TS), dx = p.x - v.x, dz = p.z - v.z; sky.slide(Math.sign(dx) * Math.max(0, Math.abs(dx) - rx), Math.sign(dz) * Math.max(0, Math.abs(dz) - rz)); }
   else if (closeOn()) camLook([{ x, z }], { zoom: false });
   else if (camEff() === 'tac') { const s = gpScr(x, z); if (s.x < innerWidth * 0.14 || s.x > innerWidth * 0.86 || s.y < innerHeight * 0.16 || s.y > innerHeight * 0.8) { const p = world(x, z); focusGoal.set(p.x * 0.6, 0, p.z * 0.6); } }
@@ -3069,7 +3092,7 @@ function gpMoveCur(dir) {
   }
   if (best) gpSetCur(best[0], best[1]);
 }
-function gpHit() { const o = unitAt(state, gpCur.x, gpCur.z); return o ? { unitId: o.id } : { x: gpCur.x, z: gpCur.z }; }
+function gpHit() { const o = seenAt(gpCur.x, gpCur.z); return o ? { unitId: o.id } : { x: gpCur.x, z: gpCur.z }; }
 function gpBack() {
   if (pracTool) { pracTool = null; sfx.deselect(); refreshUI(); return; }
   if (cu && cu.isOpen()) { const b = $('ultBack') || $('ultCancel'); if (b) b.click(); else cu.close(); refreshUI(); return; }
@@ -3109,7 +3132,7 @@ function gpBattle(f, dt) {
   const P = f.pressed, act = playerCanAct();
   if (P.has('RT')) { cycleCam(); }
   if (P.has('VIEW')) {
-    const o = unitAt(state, gpCur.x, gpCur.z) || U(insp);
+    const o = seenAt(gpCur.x, gpCur.z) || U(insp);
     if (o && pf && !isProp(o)) { sfx.select(); pf.openMonster(o); } else openMenu();
     return;
   }
@@ -3119,7 +3142,7 @@ function gpBattle(f, dt) {
   if (P.has('A')) {
     if (ultMode === 'mself') { gpUseUlt(); return; }
     if (ultMode && cu) {   // ULT targeting: A on the already-picked spot fires it
-      const o = unitAt(state, gpCur.x, gpCur.z), t = cu.tile();
+      const o = seenAt(gpCur.x, gpCur.z), t = cu.tile();
       if ((ultMode === 'row' && cu.row() === gpCur.z) || (ultMode === 'unit' && o && cu.unit() === o.id) || (ultMode === 'mtile' && t && t.x === gpCur.x && t.z === gpCur.z)) { if (gpUseUlt()) return; }
     }
     handleHit(gpHit()); return;
@@ -4120,7 +4143,7 @@ async function playStealth(ev) {
   }
   for (const h of ev.heals) {
     const u = U(h.unitId), v = views.get(h.unitId); if (!u || !v) continue;
-    if (!mine && hiddenNow(state, u)) continue;   // you can't see a hidden enemy heal
+    if (unseen(u)) continue;   // you can't see a hidden enemy heal
     fx.text('+' + h.heal, uPos(u), { color: '#b89cff' }); setFrac(v, h.hpAfter / u.maxHp); v.dirty = true;
   }
   for (const h of ev.heals) { const u = U(h.unitId), v = views.get(h.unitId); if (u && v) { setFrac(v, h.hpAfter / u.maxHp); v.dirty = true; } }
@@ -4132,7 +4155,7 @@ const auraOn = () => !!(aura && aura.on);
 const auraId = (u) => (u.type !== 'symbol' ? u.type : (state.rival && state.rival.team === u.team && state.rival.id) || u.cmd || u.type);
 const auraTint = (u) => auraColor(auraId(u), u.type === 'symbol' && u.cmd ? leaderOf(u.team).glow : monsterUltOf(u.type) ? monsterUltOf(u.type).color : elemColor(u.type));
 const auraSize = (v) => (v.ink ? [v.ink.h, v.ink.w || 1] : v.giant ? [2, 2] : v.cmd ? [1.9, 1] : [1.45, 1.05]);
-const auraSeen = (u) => u.alive && (u.team === 'player' || (!hiddenNow(state, u) && !teamFogged(state, u)));
+const auraSeen = (u) => u.alive && (u.team === 'player' || (!unseen(u) && !teamFogged(state, u)));
 // How much aura a piece wears while nothing special happens, 0-1: a commander whose ULT is ready, a monster whose ULT is
 // running, London Beak berserk, and Kael in "Level 5", where it grows every round.
 function auraRest(u) {
@@ -4331,7 +4354,7 @@ function frame() {
   pathMat.opacity = 0.75 + 0.25 * pulse;
   const follow = (ring, id, y) => {
     const v = id && views.get(id), u = id && U(id);
-    if (v && u && u.alive && v.root.visible) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * (v.turns ? 2.2 : 1.1), rs); else ring.scale.setScalar(rs); } else ring.visible = false;
+    if (v && u && u.alive && v.root.visible && !unseen(u)) { ring.visible = true; ring.position.set(v.root.position.x, world(u.x, u.z).y + y, v.root.position.z); const rs = 1 + pulse * 0.1; if (v.giant) ring.scale.set(rs * 2.2, rs * (v.turns ? 2.2 : 1.1), rs); else ring.scale.setScalar(rs); } else ring.visible = false;
   };
   selRing.material.color.setHex(ringColor); follow(selRing, ringId, 0.2); follow(tgtRing, target, 0.2);
   if (art.ink) tgtRing.rotation.z += dt * 0.7;
@@ -4349,7 +4372,7 @@ function frame() {
   const sh = fx.shake;
   if (sh > 0.001) camera.position.add(tmpV.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh));
   syncAuras(dt);
-  { const pts = []; for (const v of views.values()) if (v.root.visible) pts.push(seePt(v)); seeThru.update(camera, pts, Math.min(0.05, raw)); }
+  { const pts = []; for (const v of views.values()) if (v.root.visible && !unseen(U(v.id))) pts.push(seePt(v)); seeThru.update(camera, pts, Math.min(0.05, raw)); }
   focusFade(Math.min(0.05, raw));
   if (art.ink) inkBillboards();
   if (chat) chat.update(Math.min(0.05, raw));
@@ -4362,7 +4385,7 @@ function frame() {
   }
   else if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
   const hidSt = [];   // v2.49: hidden enemy assassins are invisible
-  if (state && started) for (const u of state.units) if (u.team === 'enemy' && u.stealth && hiddenNow(state, u)) { const v = views.get(u.id); if (v && v.root.visible) { v.root.visible = false; hidSt.push(v); } }
+  if (state && started) for (const u of state.units) if (unseen(u)) { const v = views.get(u.id); if (v && v.root.visible) { v.root.visible = false; hidSt.push(v); } }
   renderer.render(scene, camera);
   if (aura) aura.after(renderer, camera);
   for (const v of hidSt) v.root.visible = true;
@@ -4528,6 +4551,7 @@ window.__capsule = {
   chat: () => chat, say: (k, id, f) => sayFor(k, id, f),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
+  playAction: (a, team = 'enemy') => playAiAction(a, team, runToken), ringShown: () => selRing.visible,   // tests: one computer action on screen
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
