@@ -2,6 +2,9 @@
 //   wave   a wall of water straight out from the boss, one tile wider than it on each side. Anything tall stops it: stand
 //          behind a chimney stack or a lamp. It goes where most of your people stand.
 //   coil   it whips around itself: everything within 2 tiles. Step back.
+// v2.112 the commander bosses (bossTuning.js) list their own `attacks`: { kind, name, dmg, hint, chip, .. } in a fixed order:
+//   cross  one whole row + one whole column, through the most people      ring   everything within `reach` of the boss
+//   band   `width` rows or columns side by side, from edge to edge        marks  `n` 3x3 spots on your people
 export const TELL_NAMES = { wave: 'Tidal Wave', coil: 'Coil Whip' };
 const TALL = new Set(['Pillar']);
 const OPEN = new Set(['Plains', 'Forest', 'Ice']), DIR4 = [[0, 1], [1, 0], [-1, 0], [0, -1]];
@@ -14,9 +17,9 @@ export function waveTiles(board, body, [dx, dz]) {
   }
   return out;
 }
-export function coilTiles(board, body) {
+export function coilTiles(board, body, r = 2) {
   const N = board.length, xs = body.map((t) => t.x), zs = body.map((t) => t.z), out = [];
-  for (let z = Math.min(...zs) - 2; z <= Math.max(...zs) + 2; z++) for (let x = Math.min(...xs) - 2; x <= Math.max(...xs) + 2; x++)
+  for (let z = Math.min(...zs) - r; z <= Math.max(...zs) + r; z++) for (let x = Math.min(...xs) - r; x <= Math.max(...xs) + r; x++)
     if (x >= 0 && z >= 0 && x < N && z < N && !TALL.has(board[z][x]) && !body.some((t) => t.x === x && t.z === z)) out.push({ x, z });
   return out;
 }
@@ -39,9 +42,30 @@ function withGap(tell, board, hero, shut) {
   if (!hero) return tell; const w = wayOut(board, tell.tiles, hero, shut); if (w.steps <= REACH) return tell;
   const gap = w.at || hero; return { ...tell, tiles: tell.tiles.filter((t) => t.x !== gap.x || t.z !== gap.z) };
 }
+const SHUT = new Set(['Pillar', 'Crate', 'Void']);
+const pickTiles = (board, on) => board.flatMap((row, z) => row.map((t, x) => ({ x, z, t }))).filter((q) => !SHUT.has(q.t) && on(q.x, q.z)).map(({ x, z }) => ({ x, z }));
+// Tiles of one listed attack: it goes where most of your people stand (a tie: where the commander is).
+export function attackTiles(board, body, foes, hero, a) {
+  const N = board.length, worth = (on) => foes.filter((u) => on(u.x, u.z)).length * 10 + (hero && on(hero.x, hero.z) ? 1 : 0);
+  const most = (list) => list.reduce((b, on) => { const w = worth(on); return !b || w > b.w ? { on, w } : b; }, null).on, idx = Array.from({ length: N }, (_, i) => i);
+  if (a.kind === 'ring') return coilTiles(board, body, a.reach || 2).filter((t) => !SHUT.has(board[t.z][t.x]));
+  if (a.kind === 'cross') return pickTiles(board, most(idx.flatMap((i) => idx.map((j) => (x, z) => x === i || z === j))));
+  if (a.kind === 'band') return pickTiles(board, most(idx.slice(0, N - a.width + 1).flatMap((i) => [(x) => x >= i && x < i + a.width, (_, z) => z >= i && z < i + a.width])));
+  const spots = [], hit = (x, z) => spots.some((c) => Math.abs(c.x - x) <= 1 && Math.abs(c.z - z) <= 1);   // marks
+  for (let k = 0; k < a.n; k++) {
+    const left = foes.filter((u) => !hit(u.x, u.z)); if (!left.length) break;
+    const near = (c) => left.filter((u) => Math.abs(u.x - c.x) <= 1 && Math.abs(u.z - c.z) <= 1).length * 10 + (hero && c.x === hero.x && c.z === hero.z ? 1 : 0);
+    spots.push(left.reduce((b, c) => (near(c) > near(b) ? c : b)));
+  }
+  return pickTiles(board, hit);
+}
 // What comes next. foes = [{ x, z }], hero = who breaks a tie.
 export function nextTell(board, body, foes, hero, rule, round, shut = () => false) {
   if (round < rule.first || (round - rule.first) % rule.every) return null;
+  if (rule.attacks) {
+    const a = rule.attacks[((round - rule.first) / rule.every) % rule.attacks.length], { kind, name, dmg, hint, chip } = a;
+    return withGap({ kind, name, dmg, hint, chip, tiles: attackTiles(board, body, foes, hero, a) }, board, hero, shut);
+  }
   const kind = rule.order[((round - rule.first) / rule.every) % rule.order.length];
   if (kind === 'coil') return withGap({ kind, dmg: rule.coil, tiles: coilTiles(board, body) }, board, hero, shut);
   let best = null, most = -1;

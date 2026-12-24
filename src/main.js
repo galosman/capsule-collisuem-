@@ -66,6 +66,7 @@ import { createHoldPlay } from './holdPlay.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
+import { HELP, HELP_TEXT, HELP_FIGHTS, bossOptions, withHelp } from './bossTuning.js';
 import { skinOf, isOutfit } from './skins.js';
 import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
@@ -81,7 +82,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.111.0';
+const VERSION = '2.112.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2259,19 +2260,20 @@ async function playCrumble(ev) {
   await sleep(300);
 }
 // v2.89 a boss shows its next big attack, then it lands as you end your turn (bossTells.js).
+const tellName = (ev) => ev.name || TELL_NAMES[ev.kind];
 async function playTell(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   await camWait([u], 150); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
-  fx.text(TELL_NAMES[ev.kind].toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
-  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + TELL_NAMES[ev.kind] + '</b>. ' + (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall') + ' before you end your turn.', 'e'); await sleep(800);
+  fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
+  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn.', 'e'); await sleep(800);
 }
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip(); sfx.rumble(); fx.kick(0.6);
   const o = uPos(u), far = (t) => Math.hypot(world(t.x, t.z).x - o.x, world(t.x, t.z).z - o.z), rows = ev.tiles.slice().sort((a, b) => far(a) - far(b)), step = Math.max(3, Math.ceil(rows.length / 6));
-  for (let i = 0; i < rows.length; i += step) { for (const t of rows.slice(i, i + step)) fx.burst(up(world(t.x, t.z), 0.2), 0xbfe8f4, { count: 7, speed: 2.4, size: 0.3 }); await sleep(70); }
-  if (!ev.hits.length) { logLine(TELL_NAMES[ev.kind] + ' hits nobody.', 'p'); fx.text('DODGED', up(o, 2.6), { color: '#9dffb0', size: 1.1, life: 1.4 }); await sleep(420); return; }
-  sfx.crit(); logLine('<b>' + TELL_NAMES[ev.kind] + '</b>: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', 'e');
+  for (let i = 0; i < rows.length; i += step) { for (const t of rows.slice(i, i + step)) fx.burst(up(world(t.x, t.z), 0.2), ev.name ? 0xffc27a : 0xbfe8f4, { count: 7, speed: 2.4, size: 0.3 }); await sleep(70); }
+  if (!ev.hits.length) { logLine(tellName(ev) + ' hits nobody.', 'p'); fx.text('DODGED', up(o, 2.6), { color: '#9dffb0', size: 1.1, life: 1.4 }); await sleep(420); return; }
+  sfx.crit(); logLine('<b>' + tellName(ev) + '</b>: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', 'e');
   await Promise.all(ev.hits.map(async (h) => { const q = views.get(h.unitId), w = U(h.unitId); if (!q || !w) return; fx.text('-' + h.damage, up(uPos(w), 0.8), { color: '#ff9adf', size: 1.1 }); flashUnit(q); setFrac(q, h.hpAfter / w.maxHp); await sleep(420); if (h.killed) await deathAnim(q, 0x5fd0e8); }));
 }
 async function playEnrage(ev) {
@@ -2374,7 +2376,7 @@ function syncGoal() {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.1, TS - 0.1), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.055, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
-  for (const t of (g && state.tell && state.units.some((u) => u.id === state.tell.by && u.alive) && state.tell.tiles) || []) {   // v2.89 a boss attack that lands when you end your turn
+  for (const t of (started && state.tell && state.units.some((u) => u.id === state.tell.by && u.alive) && state.tell.tiles) || []) {   // v2.89 a boss attack that lands when you end your turn
     const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.06, TS - 0.06), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xd04cff, transparent: true, opacity: 0.95, depthWrite: false }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.075, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
@@ -2387,11 +2389,13 @@ function paintGoalChip() {
   let el = $('goalChip');
   if (state.win && goalGroup.userData.spots !== spotKey()) syncGoal();
   const wm = started && !state.winner ? winModeOf(state) : null;
-  const b = wm || (started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null);
+  const boss = started && !state.winner && match.mode === 'wild' && wildEnc && state.boss ? wildEnc : null;   // v2.112 what the boss is winding up
+  const b = wm || boss || (started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null);
   if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
   el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
   const quota = !!wm && state.win.mode === 'quota'; el.classList.toggle('quota', quota);
   if (wm) { if (quota) quotaUI.paint(el); else el.textContent = wm.chip(state); return; }
+  if (boss) { el.textContent = state.tell ? state.tell.chip : 'BEAT ' + boss.name.split(',')[0].toUpperCase(); return; }
   const g = state.goal;
   if (isHold(state)) {
     const kids = holdKids(state), n = kids.filter((u) => inFormation(state, u)).length, at = holdGuard(state), key = at.x + ',' + at.z;
@@ -2600,6 +2604,25 @@ function showReward(w) {
   }
   return firstClear;
 }
+// v2.112 help with the hard bosses (bossTuning.js): the ⚙ setting, or picked on the result screen for this one boss.
+let helpFor = null;
+const helped = (id) => HELP_FIGHTS.includes(id) && (!!settings.easyBoss || helpFor === id);
+const bossFight = () => { const id = match.mode === 'wild' ? wildEnc && wildEnc.id : match.mode === 'mission' ? match.fight : null; return HELP_FIGHTS.includes(id) ? id : null; };
+function paintHelp(w) {
+  const id = bossFight(), lost = !!id && w !== 'player', n = (settings.bossLost = settings.bossLost || {});
+  if (id) { if (lost) n[id] = (n[id] || 0) + 1; else { delete n[id]; helpFor = null; } saveSettings(); }
+  const offer = lost && !settings.easyBoss && n[id] >= HELP.after;
+  $('btnRetry').classList.toggle('hidden', !lost || match.mode !== 'wild'); $('btnRetry').textContent = settings.easyBoss ? 'FIGHT AGAIN · HELP IS ON' : 'FIGHT AGAIN';
+  $('btnHelp').classList.toggle('hidden', !offer); $('helpNote').classList.toggle('hidden', !offer); $('helpNote').textContent = HELP_TEXT + ' You can switch it off again anytime.';
+  $('btnAgain').classList.toggle('primary', !lost || match.mode !== 'wild');
+}
+function fightAgain(help) {
+  helpFor = help ? bossFight() : null; $('result').classList.add('hidden');
+  if (match.mode === 'mission') retryMission(); else { newGame(); updateMusic(); }
+}
+$('btnRetry').addEventListener('click', () => { unlock(); fightAgain(false); });
+$('btnHelp').addEventListener('click', () => { unlock(); sfx.select(); fightAgain(true); });
+
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
@@ -2654,7 +2677,7 @@ function finishGame() {
     if (firstClear && rv) $('resultText').textContent += ' 🖼 NEW PICTURE: ' + rv.name + ' — wear it in PROFILE.';
     const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
     if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
-    $('btnNext').classList.toggle('hidden', nxt === null);
+    $('btnNext').classList.toggle('hidden', nxt === null); paintHelp(w);
     $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of 6 units standing'
@@ -3549,7 +3572,8 @@ function newGame() {
   if (wild) {
     match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
     enemyCards = wild.cards || [];
-    opts = { arena: ex.zone.arena || ex.zone.theme, symbolHpMult: wild.symbolHp ? { enemy: wild.symbolHp } : null };
+    opts = { arena: ex.zone.arena || ex.zone.theme, ...bossOptions(wild.id, wild.symbolHp || 1) };
+    if (helped(wild.id)) opts = withHelp(opts, CONFIG.startingAP);
   } else if (ladder) {
     match = { mode: 'ladder', stage: stageIdx, ai: stage.ai, style: stage.style };
     enemyCards = stage.cards;
@@ -3573,9 +3597,10 @@ function newGame() {
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
-  buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
+  buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
+  if (wild && helped(wild.id)) logLine('Help is on. ' + HELP_TEXT, 'p');
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Beat the boss or everyone on their side. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! Smash their capsule nest (Symbol) or beat every fighter. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! Smash their capsule nest (Symbol) or defeat every monster. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
@@ -3648,13 +3673,13 @@ function resetToIdle() {
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   setFoeLooks(null); state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
-  buildWorld(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
+  buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   userMoved = false; syncTitle(); fitCamera(true);
 }
 // A story boss shaped like rivalOf(i) for the portrait / quote helpers.
 function bossView(id) { const r = rivalById(id); return r ? { ...r, rival: id, img: rivalPortraitURL(id), px: !isDrawn(r) } : null; }
 // Exploration: a wild encounter starts a normal battle on the zone's arena; afterwards you are back on the same spot.
-function startWild(enc) { wildEnc = enc; newGame(); updateMusic(); }
+function startWild(enc) { helpFor = null; wildEnc = enc; newGame(); updateMusic(); }
 /* ------------------------------ story campaign (v2.64) ------------------------------ */
 // A mission is walked in the hub (explore.js mission mode); its fights are normal battles with their own map and goal.
 const IDLE_MATCH = () => ({ mode: 'skirmish', stage: null, ai: settings.difficulty, style: null });
@@ -3695,7 +3720,8 @@ function missionFight(id, squad) {
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
-  state = createState({ seed: (Math.random() * 1e9) | 0, ...storyBattle(id, squad, (t) => profile.isUnlocked(t)) });
+  const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...(helped(id) ? withHelp(so, CONFIG.startingAP) : so) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -3703,6 +3729,7 @@ function missionFight(id, squad) {
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
+  if (helped(id)) logLine('Help is on. ' + HELP_TEXT, 'p');
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
@@ -3852,7 +3879,7 @@ function backToHub() {
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enter(); updateMusic();
 }
-$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else fightAgain(false); } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; sfx.select(); if (started) resetToIdle(); backToHub(); });

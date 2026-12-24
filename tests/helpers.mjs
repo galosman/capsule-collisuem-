@@ -1,8 +1,9 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap
+  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { wayOut } from '../src/bossTells.js';
 
 // Check invariants that must hold after every action.
 export function assertInvariants(state) {
@@ -53,6 +54,22 @@ export function applyAction(state, action, rng) {
   return true;
 }
 
+// A boss attack is on its way: a person walks their commander out of it first (the AI never moves the commander).
+export function stepOut(s) {
+  if (s.turn !== 'player' || !s.tell) return;
+  const h = symbolOf(s, 'player'), w = wayOut(s.board, s.tell.tiles, h, (x, z) => !!unitAt(s, x, z)); if (!w.steps || !w.at) return;
+  for (let k = 0; k < 2 && (h.x !== w.at.x || h.z !== w.at.z); k++) {
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [h.x + a, h.z + b]).filter(([x, z]) => reachable(s, h).dist.has(x + ',' + z)).sort((a, b) => Math.hypot(a[0] - w.at.x, a[1] - w.at.z) - Math.hypot(b[0] - w.at.x, b[1] - w.at.z))[0];
+    if (near) performMove(s, h, near[0], near[1]);
+  }
+}
+// The AI never plays the ULTs of the player's own character (hero): use them the simple way a person would.
+export function heroUlt(s) {
+  if (s.turn !== 'player' || !s.cmd || s.cmd.player !== 'hero' || !ultReady(s, 'player')) return null;
+  const foes = livingUnits(s, 'enemy'), big = foes.slice().sort((a, b) => b.hp - a.hp)[0]; if (!big) return null;
+  if (livingUnits(s, 'player').some((u) => reachOf(s, u).length)) return performUlt(s, 'player', { x: Math.min(s.board.length - 2, Math.max(1, big.x)), z: Math.min(s.board.length - 2, Math.max(1, big.z)), size: 3 });
+  return null;
+}
 export function playAiTurn(state, team, level, rng, style = null) {
   let guard = 0;
   while (!state.winner && state.turn === team) {

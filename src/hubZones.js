@@ -115,7 +115,7 @@ const KHEMET = {
     { id: 'khe-boss', boss: true, rival: 'warden', type: 'symbol', x: 15.5, z: 7.3, name: 'Ankhara, Warden of the Seal', gold: 300, recruit: 'trayServant',
       requires: ['khe-dune', 'khe-pyre', 'khe-tomb'], locked: 'The Warden waits behind a sealed ward. Clear the three wild packs first.',
       team: ['pyroclast', 'flameDragon', 'wraith', 'shadowFiend', 'forestGolem'], cards: [{ id: 'emberCore', level: 1 }, { id: 'vitality', level: 1 }],
-      symbolHp: 1, blurb: 'The Warden of the Seal rises.' }
+      blurb: 'The Warden of the Seal rises.' }
   ],
   caches: [
     { id: 'khe-c1', x: 2, z: 2, reward: { gold: 90 } },
@@ -180,7 +180,7 @@ const THERMA = {
     { id: 'the-mayor', boss: true, rival: 'mayor', cmd: 'therma', ward: 0x6ec8ff, type: 'symbol', x: 8.5, z: 8.6, name: 'Mayor Therma, Voice of the Northeast', gold: 350,
       requires: ['the-riot', 'the-rail', 'the-hq'], locked: 'Mayor Therma is behind a police cordon. Settle the three trouble spots first.',
       team: ['seaSerpent', 'valkyrie', 'wraith', 'tidewarden', 'shadowFiend'], cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 1 }],
-      symbolHp: 1.4, blurb: 'The Mayor steps off the podium.', winText: 'The crowd goes quiet. Mayor Therma backs you.' }
+      blurb: 'The Mayor steps off the podium.', winText: 'The crowd goes quiet. Mayor Therma backs you.' }
   ],
   caches: [
     { id: 'the-c1', x: 2, z: 2, reward: { gold: 100 } },

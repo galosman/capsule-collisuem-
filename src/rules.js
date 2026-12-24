@@ -314,7 +314,14 @@ function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
   for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, t.dmg)); if (s.winner) break; }
-  return [{ type: 'strike', kind: t.kind, unitId: by.id, tiles: t.tiles, hits }];
+  return [{ type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits }];
+}
+// A boss winds up at the start of your turn: s.tell = what lands when you end it.
+function tellTurn(s, rule, teller) {
+  if (!teller || s.winner) return [];
+  const t = nextTell(s.board, tilesOf(teller).map((q) => (q.join ? { x: q[0], z: q[1] } : q)), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'), rule, s.turnNumber, (x, z) => !!unitAt(s, x, z));
+  if (!t || !t.tiles.length) return [];
+  s.tell = { ...t, by: teller.id }; return [{ type: 'tell', kind: t.kind, name: t.name, hint: t.hint, unitId: teller.id, tiles: t.tiles.slice() }];
 }
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
@@ -322,11 +329,7 @@ function goalTurn(s) {
   if (!g || s.winner) return out;
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
-  const teller = g.tell && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
-  if (teller) {
-    const t = nextTell(s.board, tilesOf(teller).map((q) => (q.join ? { x: q[0], z: q[1] } : q)), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'), g.tell, s.turnNumber, (x, z) => !!unitAt(s, x, z));
-    if (t && t.tiles.length) { s.tell = { ...t, by: teller.id }; out.push({ type: 'tell', kind: t.kind, unitId: teller.id, tiles: t.tiles.slice() }); }
-  }
+  if (g.tell) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
   if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); }
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
@@ -412,7 +415,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -468,6 +471,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   }
   if (size !== TEAM_SIZE) st.squad = size;
   if (bigTurns) st.swings = BIG_TURNS.swings;
+  if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
@@ -1615,6 +1619,7 @@ export function endTurn(state) {
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
+  if (next === 'player' && state.boss && state.boss.tell) events.push(...tellTurn(state, state.boss.tell, symbolOf(state, 'enemy')));
   syncDeaths(state);
   return events;
 }
