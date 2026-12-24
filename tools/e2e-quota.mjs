@@ -15,7 +15,7 @@ await page.goto((process.env.URL || 'http://game.test/index.html') + (dev ? '?de
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#segWin button[data-v=quota]');
 ok(!(await page.isVisible('#segMap')) && !(await page.isVisible('#segSquad')), 'the mode brings its own map and 6v6');
 ok((await page.isVisible('#segCircle')) === !!dev && (await page.isVisible('#segBig')) === !!dev, 'size and circle switches: testers only');
-ok((await page.isVisible('#segTurns')) === !!dev, 'double AP switch: testers only'); const big = !!dev && !process.env.NORMAL;
+ok((await page.isVisible('#segTurns')) === !!dev, 'double AP switch: testers only'); const big = !dev || !process.env.NORMAL;   // regular players always have it
 if (dev) { await page.tap('#segClock button[data-v=off]'); await page.tap(`#segTurns button[data-v=${big ? 'big' : 'normal'}]`); }
 if (dev) { await page.tap(`#segBig button[data-v=${MAP}]`); await page.tap('#segCircle button[data-v=' + (process.env.STAY ? 'stay]' : 'move]')); }
 const moves = !process.env.STAY && MAP !== 'lane';
@@ -23,7 +23,7 @@ await page.locator('#winGroup').scrollIntoViewIfNeeded(); await shot('menu');
 await page.tap('#btnStart'); await until(() => window.__capsule.state.win && !document.querySelector('#goalChip.hidden') && document.getElementById('goalChip'));
 ok(/YOU 0% · THEM 0% · CIRCLE EMPTY/.test(await page.textContent('#goalChip')), 'chip: ' + await page.textContent('#goalChip'));
 ok(await ev((m) => { const s = window.__capsule.state; return s.board.length === m && s.units.filter((u) => u.team === 'player').length >= 6; }, SIZE), 'board size and a full squad');
-ok(await ev((b) => window.__capsule.state.ap === 7 + (b ? 7 : 0) && !!window.__capsule.state.swings === b, big), 'AP: ' + await page.textContent('#apNum') + (big ? ', two attacks each' : ''));
+ok(await ev(([b, d]) => window.__capsule.state.ap === (b && d ? 14 : 7) && !!window.__capsule.state.swings === b, [big, !!dev])   /* the normal mix starts with 7 AP in round 1 */, 'AP: ' + await page.textContent('#apNum') + (big ? ', two attacks each' : ''));
 if (big) { await ev(() => { const c = window.__capsule; c.select(c.state.units.find((u) => u.team === 'player' && u.type !== 'symbol').id); }); ok(/ attacks? left/.test(await page.textContent('#hint')), 'hint: ' + await page.textContent('#hint')); await shot('big'); await ev(() => window.__capsule.select(null)).catch(() => {}); }
 await page.waitForTimeout(3200); await shot('start');
 if (!phone && !(await page.isVisible('#circleArrow'))) console.log('NOTE a wide screen shows the circle from the start');

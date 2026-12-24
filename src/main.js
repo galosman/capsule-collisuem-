@@ -86,7 +86,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.120.0';
+const VERSION = '2.121.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3549,14 +3549,14 @@ function paintChapter(inGame, story) {
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
-// Double AP, two attacks each, stuck after the second one (on trial, every Skirmish): testers have it on until they switch
-// it off, everybody else plays the normal turns. settings.bigTurns: 'big' = double, 'mid' = 1.5x,
+// Double AP, two attacks each, stuck after the second one: everybody has it in the circle mode (Justin 2026-12-24). On trial in
+// every other Skirmish: testers have it on until they switch it off, everybody else plays the normal turns there. settings.bigTurns: 'big' = double, 'mid' = 1.5x,
 // false = normal, anything else = the recommended mix (bigTurnsFor in rules.js).
-const turnPick = () => (!TESTER || settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : ['mid', 'big'].includes(settings.bigTurns) ? settings.bigTurns : 'mix');
-const bigTurns = () => (turnPick() === 'normal' ? false : { ...(turnPick() === 'mix' ? bigTurnsFor(squadN()) : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap }), done: settings.hitEnds !== false });
+const turnPick = () => (!TESTER ? (winPick() === 'quota' ? 'mix' : 'normal') : settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : ['mid', 'big'].includes(settings.bigTurns) ? settings.bigTurns : 'mix');
+const bigTurns = () => (turnPick() === 'normal' ? false : { ...(turnPick() === 'mix' ? bigTurnsFor(squadN()) : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap }), done: !TESTER || settings.hitEnds !== false });
 const apNow = (n) => Math.round(SQUAD_AP[n] * (bigTurns() ? bigTurns().ap : 1));
-// Overtime with heavy hits (on trial): testers have it on until they switch it off.
-const overtime = () => TESTER && winPick() === 'quota' && settings.overtime !== false;
+// Overtime with heavy hits: everybody has it, testers can switch it off.
+const overtime = () => winPick() === 'quota' && !(TESTER && settings.overtime === false);
 const winOpts = () => ({ stay: !!(TESTER && settings.circleStays), overtime: overtime() });
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -3569,7 +3569,7 @@ function paintWin() {
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
   if (seg.children.length !== ids.length + 1) seg.innerHTML = [...ids.map((id) => [id, WIN_MODES[id].short]), ['', 'DUEL']].map(([v, t]) => '<button data-v="' + v + '">' + t + '</button>').join('');
   for (const b of seg.children) b.classList.toggle('on', b.dataset.v === (on || ''));
-  $('winNote').textContent = (on ? WIN_MODES[on].note : 'Beat their commander, or every one of their fighters.') + (started && !state.winner ? ' (applies on restart)' : '');
+  $('winNote').textContent = (on ? WIN_MODES[on].note + (!TESTER && bigTurns() ? ' Everybody attacks up to twice a turn, and after the second hit they are stuck where they stand: walk and use skills first.' : '') : 'Beat their commander, or every one of their fighters.') + (started && !state.winner ? ' (applies on restart)' : '');
 }
 $('segWin').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.win = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 function paintMenu() {
