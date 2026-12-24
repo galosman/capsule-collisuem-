@@ -16,7 +16,7 @@ await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#segWin butt
 ok(!(await page.isVisible('#segMap')) && !(await page.isVisible('#segSquad')), 'the mode brings its own map and 6v6');
 ok((await page.isVisible('#segCircle')) === !!dev && (await page.isVisible('#segBig')) === !!dev, 'size and circle switches: testers only');
 ok((await page.isVisible('#segTurns')) === !!dev, 'double AP switch: testers only'); const big = !!dev && !process.env.NORMAL;
-if (dev) { await page.tap(`#segTurns button[data-v=${big ? 'big' : 'normal'}]`); }
+if (dev) { await page.tap('#segClock button[data-v=""]'); await page.tap(`#segTurns button[data-v=${big ? 'big' : 'normal'}]`); }
 if (dev) { await page.tap(`#segBig button[data-v=${MAP}]`); await page.tap('#segCircle button[data-v=' + (process.env.STAY ? 'stay]' : 'move]')); }
 const moves = !process.env.STAY && MAP !== 'lane';
 await page.locator('#winGroup').scrollIntoViewIfNeeded(); await shot('menu');

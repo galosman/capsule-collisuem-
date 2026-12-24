@@ -16,7 +16,8 @@ export function createQuotaUI(d) {
 #goalChip.quota i b{position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--c);transition:width .5s}
 #goalChip.quota i s{position:absolute;top:0;bottom:0;left:var(--m);width:2px;margin-left:-1px;background:#ffe6b0}
 #goalChip.quota i u{position:absolute;top:0;bottom:0;left:var(--v);width:var(--n);background:var(--c);opacity:.4}
-body.quotaOn #ticker{margin-top:44px!important}
+#goalChip.quota small{display:block;margin-top:5px;font-size:10px;letter-spacing:.04em;color:#ffe6b0}#goalChip.quota small.now{color:#ff9a8a}
+body.quotaOn #ticker{margin-top:44px!important}body.quotaOn.quotaClock #ticker{margin-top:60px!important}
 #circleArrow{position:fixed;z-index:6;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;min-height:0;border-radius:50%;border:2px solid #ffc83a;background:#1a0c10d9;color:#ffd76a;font-size:19px;line-height:1;display:none}
 #circleArrow span{display:block}
 body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #circleArrow{display:none!important}`;
@@ -42,7 +43,7 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
   }
   const v = new THREE.Vector3(), mid = new THREE.Vector3(); let shown = null;
   function frame(T, dt) {
-    const on = active(); document.body.classList.toggle('quotaOn', on);
+    const on = active(); document.body.classList.toggle('quotaOn', on); document.body.classList.toggle('quotaClock', on && !!d.state().win.clock);
     if (!on || !glow) return;
     want.setHex(COLOR[leads(d.state())]); col.lerp(want, Math.min(1, dt * 6));
     glow.material.color.copy(col); rim.material.color.copy(col);
@@ -63,7 +64,33 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
     const marks = Array.from({ length: QUOTA.quotas - 1 }, (_, i) => '<s style="--m:' + 100 * (i + 1) / QUOTA.quotas + '%"></s>').join('');   // one line per Quota
     el.classList.toggle('late', w.score.enemy + foe >= 100 || 100 - w.score.enemy <= QUOTA.warn);
     el.innerHTML = 'YOU ' + w.score.player + '% · THEM ' + w.score.enemy + '% · ' + (a || b ? a + ' v ' + b + (a === b ? ' TIED' : ' +' + (add || foe) + '%') : 'CIRCLE EMPTY') +
-      [['player', '#4aa8ff', add], ['enemy', '#ff5a4a', foe]].map(([t, c, n]) => '<i style="--v:' + w.score[t] + '%;--n:' + n + '%;--c:' + c + '"><b></b><u></u>' + marks + '</i>').join('');
+      [['player', '#4aa8ff', add], ['enemy', '#ff5a4a', foe]].map(([t, c, n]) => '<i style="--v:' + w.score[t] + '%;--n:' + n + '%;--c:' + c + '"><b></b><u></u>' + (w.clock && w.clock.chaser === t ? '<s style="--m:' + w.clock.beat + '%"></s>' : marks) + '</i>').join('') + clockLine(w.clock);
+  }
+
+  // the clock: turns left and what happens then
+  function clockLine(c) {
+    if (!c) return '';
+    const n = c.left + ' TURN' + (c.left === 1 ? '' : 'S') + ' LEFT', last = c.left === 1 && !c.sudden;
+    const t = c.sudden ? 'LEVEL · THE NEXT % WINS' : c.kind === 'hit' ? n + ' · THEN OUTSIDE LOSES ' + Math.round(QUOTA.clock.hit.hurt * 100) + '% HP' : c.kind === 'most' ? n + ' · HIGHER % WINS'
+      : c.chaser ? 'ROUND TWO · ' + (c.chaser === 'player' ? 'YOU NEED OVER ' : 'THEY NEED OVER ') + c.beat + '% · ' + n : 'ROUND ONE · ' + n;
+    return '<small' + (last || c.sudden ? ' class="now"' : '') + '>' + t + '</small>';
+  }
+  async function playClock(ev) {
+    if (ev.left > 0) { if (ev.left === 1) { d.sfx.tick(); d.log('<b>Last turn</b> on the clock.', ''); } return; }
+    if (ev.won) { const us = ev.won === 'player'; d.log('Time is up.', us ? 'p' : 'e'); await d.banner('TIME IS UP', us ? 'p' : 'e', us ? 'THE FIGHT IS YOURS' : 'THE FIGHT IS THEIRS'); return; }
+    d.sfx.turn(); d.kick(0.4);
+    if (ev.kind === 'hit') {
+      const s = d.state(), at = ev.hits.map((h) => s.units.find((u) => u.id === h.unitId));
+      await d.banner('TIME IS UP', 'e', ev.hits.length ? 'EVERYBODY OUTSIDE THE CIRCLE PAYS' : 'EVERYBODY MADE IT INTO THE CIRCLE');
+      if (at.length) { await d.wait(at); d.sfx.crit(); for (const h of ev.hits) d.hurt(h.unitId, h.dmg, h.hpAfter); }
+      const mine = at.filter((u) => u.team === 'player').length;
+      d.log('Time is up: <b>' + mine + '</b> of yours and <b>' + (at.length - mine) + '</b> of theirs were outside the circle and lose health. The circle moves.', ''); return;
+    }
+    if (ev.sudden) { d.log('Time is up and it is level: the next percentage wins.', ''); await d.banner('LEVEL', 'p', 'THE NEXT % WINS'); return; }
+    if (ev.again) { d.log('Time is up and it is level: round one goes again.', ''); await d.banner('LEVEL', 'p', 'ROUND ONE GOES AGAIN'); return; }
+    const us = ev.chaser === 'player';
+    d.log('<b>Round two.</b> ' + (us ? 'You start again at 0% and need more than their <b>' : 'They start again at 0% and need more than your <b>') + ev.beat + '%</b>. The circle moves.', us ? 'e' : 'p');
+    await d.banner('ROUND TWO', us ? 'e' : 'p', (us ? 'YOU HAVE ' : 'THEY HAVE ') + ev.beat + '% TO BEAT');
   }
 
   /* what the end of a turn brought */
@@ -75,5 +102,5 @@ body.quotaOn #circleArrow.on{display:block}body.tmOn #circleArrow,body.titleOn #
     d.sfx.turn(); d.kick(0.4);
     await d.banner(ev.won ? '100%' : us ? 'QUOTA MADE' : 'THEY MADE A QUOTA', side, ev.won ? (us ? 'YOU MADE YOUR QUOTA' : 'THEY MADE THEIR QUOTA') : (us ? 'YOU ARE' : 'THEY ARE') + ' AT ' + ev.total + '%' + (ev.moved ? ' · THE CIRCLE MOVES' : ''));
   }
-  return { build, frame, paint, play };
+  return { build, frame, paint, play, playClock };
 }

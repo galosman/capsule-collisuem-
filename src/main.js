@@ -19,6 +19,7 @@ import {
 import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
+import { CLOCKS, clockNote } from './quotaMode.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
@@ -80,7 +81,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.108.0';
+const VERSION = '2.109.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2410,6 +2411,7 @@ async function playMelt(ev) {
 }
 
 // Something happened with the objective (points, a spot changed hands): one line in the log and a short flash on the spot.
+const winText = (k) => { const t = winModeOf(state)[k]; return typeof t === 'function' ? t(state) : t; };
 async function playObjective(ev) {
   paintGoalChip(); logLine(ev.text, ev.team === 'player' ? 'p' : ev.team === 'enemy' ? 'e' : '');
   if (!ev.tiles || !ev.tiles.length) return;
@@ -2420,7 +2422,8 @@ async function playObjective(ev) {
 const quotaUI = createQuotaUI({
   TS, camera, sfx, banner, log: logLine, state: () => state, started: () => started, kick: (n) => fx.kick(n), text: (s, p, o) => fx.text(s, p, o),
   heightAt: (x, z) => { const h = (SIZE - 1) / 2; return terrainHeight(Math.round(x / TS + h), Math.round(z / TS + h)); },
-  free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); }
+  hurt: (id, dmg, hp) => { const u = U(id), v = views.get(id); if (!u || !v) return; fx.text('-' + dmg, up(uPos(u), 0.8), { color: '#ff9a8a', size: 1.1 }); flashUnit(v); setFrac(v, hp / u.maxHp); },
+  wait: (tiles) => camWait(tiles, 150), free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); }
 });
 
 /* ------------------------------ turn flow ------------------------------ */
@@ -2458,6 +2461,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'wave') await playWave(ev);
     else if (ev.type === 'objective') await playObjective(ev);
     else if (ev.type === 'fill') { paintGoalChip(); await quotaUI.play(ev); }
+    else if (ev.type === 'clock') { paintGoalChip(); await quotaUI.playClock(ev); }
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
@@ -2637,12 +2641,12 @@ function finishGame() {
         $('resultText').textContent = (state.winReason === 'wipeout' ? 'Every enemy monster has fallen. ' : '') + (last ? 'The Coliseum Champion has fallen. You rule the ladder — replay any stage you like.' + (firstClear ? profile.demoLocked('solarion') ? '' : ' ☀ Solarion can now join your Story team.' : '') : stage.name + ' falls.' + (firstClear ? ' Stage ' + (match.stage + 2) + ' unlocked: ' + STAGES[nxt].name + '.' : ''));
       } else {
         $('resultTitle').textContent = 'VICTORY';
-        $('resultText').textContent = state.winReason === 'objective' ? winModeOf(state).wonText : state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
+        $('resultText').textContent = state.winReason === 'objective' ? winText('wonText') : state.winReason === 'limit' ? 'Turn limit reached — you held the stronger position.' : state.winReason === 'wipeout' ? 'Every enemy monster has fallen. The coliseum is yours.' : 'The enemy Symbol has been destroyed. The coliseum is yours.';
       }
     } else if (w === 'enemy') {
       res.classList.add('lose'); sfx.lose();
       $('resultTitle').textContent = 'DEFEAT';
-      $('resultText').textContent = state.winReason === 'objective' ? winModeOf(state).lostText : state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
+      $('resultText').textContent = state.winReason === 'objective' ? winText('lostText') : state.winReason === 'limit' ? 'Turn limit reached — the enemy held the stronger position.' : state.winReason === 'wipeout' ? 'All of your monsters have fallen. Regroup and try again.' : stage ? stage.name + ' holds the coliseum. Adjust your team and try again.' : 'Your Symbol has fallen. Regroup and challenge the coliseum again.';
     } else { $('resultTitle').textContent = 'DRAW'; $('resultText').textContent = 'Neither side could break through.'; }
     blog.add($('resultTitle').textContent + '. ' + $('resultText').textContent, w === 'player' ? 'p' : w === 'enemy' ? 'e' : '', 'ko');
     if (xpGain && xpGain.gain) blog.add('<b>' + COMMANDERS[xpGain.id].name + '</b> earns ' + xpGain.gain + ' XP' + (xpGain.after > xpGain.before ? ' and reaches level ' + xpGain.after : '') + '.', 'p');
@@ -3471,9 +3475,12 @@ function winPick() { return settings.mode === 'skirmish' && readyModes().include
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
 // Double AP, two attacks each (on trial): testers have it on until they switch it off, everybody else plays the normal turns.
 const bigTurns = () => TESTER && winPick() === 'quota' && settings.bigTurns !== false;
-const winOpts = () => ({ stay: !!(TESTER && settings.circleStays) });
+// The clock (on trial, testers): 'beat' = round two until they pick another one, '' = no clock.
+const quotaClock = () => (!TESTER || winPick() !== 'quota' ? null : settings.quotaClock === '' ? null : CLOCKS.includes(settings.quotaClock) ? settings.quotaClock : 'beat');
+const winOpts = () => ({ stay: !!(TESTER && settings.circleStays), clock: quotaClock() });
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaClock = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v === 'big'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
@@ -3504,8 +3511,9 @@ function paintMenu() {
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
   $('segTurns').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segTurns').children) b.classList.toggle('on', (b.dataset.v === 'big') === bigTurns());
+  $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', b.dataset.v === (quotaClock() || ''));
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
-  $('mapNote').textContent = (winMaps() ? ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
+  $('mapNote').textContent = (winMaps() ? clockNote(quotaClock()) + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : 'START DUEL';
