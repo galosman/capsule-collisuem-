@@ -9,29 +9,29 @@
 //
 // Adding one: a new entry keyed by monster type with { id, name, kind, turns, desc, ...numbers }, then
 //   - rules.js performMonsterUlt (what happens on cast) and mUltTick (what happens at the start of the owner's turns),
-//   - ai.js mUltScore (when the AI uses it), main.js playMonsterUlt / zone or aura visuals.
+//   - `play` = how the computer uses it (ultSense.js; an old kind of ULT on a new character needs nothing more), main.js playMonsterUlt / zone or aura visuals.
 // kind: 'self' (the monster itself, no target) | 'tile' (a tile within `range`; `radius` zone around it).
 // Zones are squares of (2·radius+1)² tiles. `turns` = how many of the owner's turns it stays active, counting the
 // turn it is cast (it ticks on cast and at the start of each later owner turn, then fades).
 
 export const MONSTER_ULTS = {
   flameDragon: {
-    id: 'infernoAura', name: 'Inferno Aura', kind: 'self', charge: 85, uses: 1, turns: 3, dmg: 11, color: 0xff6a1a,
+    id: 'infernoAura', play: 'flames', name: 'Inferno Aura', kind: 'self', charge: 85, uses: 1, turns: 3, dmg: 11, color: 0xff6a1a,
     short: 'Burns enemies next to it, 3 turns',
     desc: 'The Dragon bursts into flame for 3 turns: every enemy next to it takes 11 fire damage now and again at the start of each of your next 2 turns. Dive into their line — and make them run.'
   },
   forestGolem: {
-    id: 'sanctuary', name: 'Sanctuary Grove', kind: 'self', charge: 60, uses: 2, turns: 3, radius: 1, heal: 10, cut: 0.3, color: 0x5fe08a,
+    id: 'sanctuary', play: 'grove', name: 'Sanctuary Grove', kind: 'self', charge: 60, uses: 2, turns: 3, radius: 1, heal: 10, cut: 0.3, color: 0x5fe08a,
     short: 'Heals and protects allies around it, 3 turns',
     desc: 'Roots a 3×3 grove around the Golem for 3 turns. Your monsters standing in it take 30% less damage and heal 10 now and at the start of each of your next 2 turns. The grove stays put — hold the ground.'
   },
   shadowFiend: {
-    id: 'bloodFrenzy', name: 'Blood Frenzy', kind: 'self', charge: 55, uses: 2, turns: 3, dmgMult: 1.35, steal: 0.5, drain: 8, color: 0xe0304a,
+    id: 'bloodFrenzy', play: 'frenzy', name: 'Blood Frenzy', kind: 'self', charge: 55, uses: 2, turns: 3, dmgMult: 1.35, steal: 0.5, drain: 8, color: 0xe0304a,
     short: 'Hits harder and heals from hits, 3 turns',
     desc: 'For 3 turns the Fiend deals +35% damage and heals half of the damage its attacks deal, but loses 8 HP at the start of each of your turns (it can\'t drop below 1). Keep hitting to stay alive.'
   },
   seaSerpent: {
-    id: 'maelstrom', name: 'Maelstrom', kind: 'tile', charge: 45, uses: 2, range: 3, radius: 1, turns: 2, dmg: 9, color: 0x38b6ff,
+    id: 'maelstrom', play: 'pool', name: 'Maelstrom', kind: 'tile', charge: 45, uses: 2, range: 3, radius: 1, turns: 2, dmg: 9, color: 0x38b6ff,
     short: 'A 3×3 whirlpool within 3 tiles, 2 turns',
     desc: 'Opens a 3×3 whirlpool on a tile within 3 for 2 turns. Enemies caught in it take 9 damage now and at the start of your next turn, and every move that starts inside costs double AP.'
   }

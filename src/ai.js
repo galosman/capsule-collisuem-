@@ -9,10 +9,11 @@ import {
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, mUltCharged, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
+  mUltReady, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
+import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood } from './ultSense.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
@@ -108,6 +109,7 @@ function buildContext(state, team, prof) {
     }
     ctx.threats.push({ unit: f, tiles });
   }
+  ctx.ults = readUlts(state, team, (u, x, z) => dangerAt(state, ctx, u, x, z));   // charged and running monster ULTs (ultSense.js)
   ctx.distTo = (unit, x, z) => {
     if (!foeSymbol) {   // a lone boss without a Symbol: walk up to it (it may be standing in the water)
       let d = 99; for (const q of foes) if (!isProp(q)) d = Math.min(d, chebyshev(q, { type: unit.type, x, z }));
@@ -156,7 +158,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   const life = lifeLeft(attacker, target);   // a health cut brings the end closer (London Beak)
   const certainKill = p.normal >= life;
   const critKill = !certainKill && p.crit >= life;
-  let s = exp * 0.3;
+  let s = exp * 0.3 + drinks(attacker, Math.min(exp, target.hp)) * 0.25;
   if (certainKill) s += 10 + tc.hp / 25;
   else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
@@ -197,6 +199,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
+  v += spotBonus(state, ctx.ults, unit, x, z);
   if (c.isSymbol) return v;
   if (c.support) {
     // v2.41 field Orphan Man: his hit is very weak (v2.63), so he stays behind his monsters, close enough to
@@ -223,7 +226,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (apAfter >= CONFIG.attackCost) {
     let best = 0;
     for (const target of attackTargets(state, unit, { x, z })) best = Math.max(best, attackScore(state, ctx, prof, unit, { x, z }, target));
-    v += best * 0.9;
+    v += best * (wantsBlood(ctx.ults, unit) ? 1.3 : 0.9);
   }
   // intercept anything closing in on our Symbol
   if (ctx.guardThreats.length) {
@@ -500,8 +503,8 @@ function candidates(state, team, prof, rng) {
   const list = [];
   const consider = (score, action) => list.push({ ...action, score: score + (rng() - 0.5) * 2 * prof.noise });
   const ult = ultOption(state, team);
-  if (ult) consider(ult.score, ult.action);
-  const mu = mUltOption(state, team);
+  if (ult && !(prof.danger > 0 && outranked(state, ctx.ults, commanderOfTeam(state, team)))) consider(ult.score, ult.action);
+  const mu = setUp(state, ctx.ults, prof.danger > 0);
   if (mu) consider(mu.score, mu.action);
   for (const u of livingUnits(state, team)) {
     const c = cfgOf(u);
@@ -533,7 +536,7 @@ function candidates(state, team, prof, rng) {
 function greedyAction(state, team, prof, rng) {
   let best = null;
   for (const c of candidates(state, team, prof, rng)) { best = c; break; }
-  return best || fogOption(state, team) || { type: 'end' };
+  return best || lastOption(state, team) || { type: 'end' };
 }
 
 /* ---------------- commander ULTs (v2.12) ---------------- */
@@ -671,51 +674,10 @@ function waveBest(state, team) {
   if (best && (best.n >= 2 || best.sc >= 40) && (dmg >= 18 || best.sc >= 40)) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } };
   return null;
 }
-/* ---------------- monster ULTs (v2.30) ---------------- */
-// Best monster ULT to fire now, or null. Values are rough HP-equivalents of what it should be worth.
-function mUltOption(state, team) {
-  if (!mUltReady(state, team)) return null;
-  const foesAll = livingUnits(state, opposing(team)).filter((f) => !isProp(f));
-  const start = turnStart(state, team);
-  let best = null;
-  const take = (v, action) => { if (!best || v > best.v) best = { v, action }; };
-  for (const u of mUltUnits(state, team)) {
-    if (!mUltCharged(state, u) || mUltBlocked(state, u)) continue;
-    const m = monsterUltOf(u.type), act = (x, z) => ({ type: 'mult', unitId: u.id, x, z });
-    if (m.id === 'infernoAura') {
-      // Worth it when foes are already next to the Dragon or it can dive into a crowd this turn.
-      let v = 0;
-      for (const f of foesAll) {
-        const d = chebyshev(f, u), dmg = Math.min(f.hp, Math.round(m.dmg * elementalMultiplier(u.type, f.type)));
-        if (d <= 1) v += dmg * 1.8 + (f.hp <= dmg ? 20 : 0) + (cfgOf(f).isSymbol ? 8 : 0);
-        else if (d <= 2 && start) v += dmg * 0.6;
-      }
-      if (v >= 26) take(v, act(u.x, u.z));
-    } else if (m.id === 'sanctuary') {
-      let v = 0, n = 0;
-      for (const a of monsters(state, team)) {
-        if (Math.max(Math.abs(a.x - u.x), Math.abs(a.z - u.z)) > m.radius) continue;
-        n++; v += Math.min(m.heal * 2, a.maxHp - a.hp) + (threatened(state, team, a) ? 10 : 0);
-      }
-      if (n >= 2 && v >= 30) take(v, act(u.x, u.z));
-    } else if (m.id === 'bloodFrenzy') {
-      if (u.hp > u.maxHp * 0.45 && state.ap >= CONFIG.attackCost && attackTargets(state, u).length && !stunned(state, u)) take(32, act(u.x, u.z));
-    } else if (m.id === 'maelstrom') {
-      for (const t of mUltTargets(state, u)) {
-        let v = 0, n = 0;
-        for (const f of foesAll) {
-          if (!(Math.abs(f.x - t.x) <= m.radius && Math.abs(f.z - t.z) <= m.radius)) continue;
-          const dmg = Math.min(f.hp, Math.round(m.dmg * elementalMultiplier(u.type, f.type)));
-          n++; v += dmg * 1.6 + (f.hp <= dmg ? 20 : 0) + (cfgOf(f).isSymbol ? 0 : 5);
-        }
-        if (n >= 2 && v >= 30) take(v, act(t.x, t.z));
-      }
-    }
-  }
-  return best ? { score: 30 + best.v / 3, action: best.action } : null;
-}
-// Therma's Fogfall: cast as the last thing in a turn, when the Commander or 2+ monsters are in reach.
-function fogOption(state, team) {
+// ULTs that are cast as the last thing in a turn: the Golem's grove, once everybody has gathered in it (ultSense.js), and
+// the old Fogfall, when the Commander or 2+ monsters are in reach.
+function lastOption(state, team) {
+  if (mUltReady(state, team)) { const ctx = buildContext(state, team, DIFFICULTY.normal), grove = lastCast(state, ctx.ults); if (grove) return grove; }
   if (commanderOfTeam(state, team) !== 'mist' || !ultReady(state, team)) return null;
   const sym = symbolOf(state, team), mine = monsters(state, team);
   const atRisk = mine.filter((u) => threatened(state, team, u) && u.hp < u.maxHp * 0.7).length;
@@ -727,7 +689,7 @@ function fogOption(state, team) {
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
-  if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (fogOption(state, team) || { type: 'end' });
+  if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (lastOption(state, team) || { type: 'end' });
   const prof = { ...(typeof level === 'object' ? level : DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }
