@@ -10,7 +10,7 @@ export const WALL_MONSTERS = {
     name: 'Rimeback', element: 'Water', hp: 104, atk: 20, def: 20, move: 2, range: 1, crit: 0.05, model: 'rimeback', waterWalk: true,
     role: 'Wall builder', trait: 'Glacier tortoise. Swims through water. Raises ice walls that block movement and ranged shots.',
     ability: {
-      id: 'glacierWall', name: 'Glacier Wall', kind: 'wall', cost: 3, length: 3, minTiles: 2, life: 2,
+      id: 'glacierWall', name: 'Glacier Wall', kind: 'wall', cost: 3, length: 3, minTiles: 2, life: 2, once: true,
       desc: 'Raises a 3-tile ice wall on one side (it can freeze water). Each block has 24 HP and blocks movement and ranged shots. Melts after 2 enemy turns; only one wall at a time.'
     }
   }

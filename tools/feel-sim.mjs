@@ -1,6 +1,6 @@
 // How a fight FEELS, computer against computer (Skirmish): blowouts, comebacks, lead changes, one-turn KOs, idle pieces, actions a turn, who shines.
 // node tools/feel-sim.mjs OUT.jsonl GAMES [seed=0]   one line of JSON per fight; every rule set plays the very same fights. Read it with tools/feel-report.mjs.
-// env: RULES=now,x2 (names from SETS)  MAPS=classic,khemet  SIZES=1,3,5  WIN=quota  THINK=1 (both sides think a turn ahead)  BASE=1.2 (commander health)  OPEN=both|second (normal AP in round 1 for both sides / for whoever goes second)
+// env: RULES=now,x2  ACTIONS=0 (names from SETS)  MAPS=classic,khemet  SIZES=1,3,5  WIN=quota  THINK=1 (both sides think a turn ahead)  BASE=1.2 (commander health)  OPEN=both|second (normal AP in round 1 for both sides / for whoever goes second)
 import { appendFileSync } from 'node:fs';
 import '../src/quotaMode.js';
 import { createState, endTurn, mulberry32, randomTeam, livingUnits, cfgOf, isProp, abilityOf, isStrike, unitById, bigTurnsFor } from '../src/rules.js';
@@ -9,11 +9,8 @@ import { createForesight, standing } from '../src/foresight.js';
 import { applyAction } from '../tests/helpers.mjs';
 
 export const SETS = {
-  now: false,                                       // today's Skirmish: normal AP, no limit on attacks
-  x1: { ap: 1, swings: 2 }, x1done: { ap: 1, swings: 2, done: true },
-  x15: { ap: 1.5, swings: 2 }, x15done: { ap: 1.5, swings: 2, done: true },
-  mix: 'mix',                                       // the version on trial (bigTurnsFor)
-  x2: { ap: 2, swings: 2 }, x2done: { ap: 2, swings: 2, done: true }
+  now: false,                                       // normal AP
+  x15: { ap: 1.5 }, x2: { ap: 2 }, mix: 'mix'         // mix = what the circle mode plays with (bigTurnsFor). Two actions each in all of them; ACTIONS=0 = as many as the AP allows
 };
 const [out, games, seed0 = 0] = process.argv.slice(2), env = process.env, list = (v, d) => (v ? v.split(',') : d);
 const maps = list(env.MAPS, ['classic', 'random', 'khemet', 'ashford', 'azurea']), sizes = list(env.SIZES, [1, 2, 3, 4, 5, 6, 7, 8]).map(Number), rules = list(env.RULES, Object.keys(SETS));
@@ -23,7 +20,7 @@ function fight(set, i) {
   const rng = mulberry32(5000 + i * 31), map = maps[i % maps.length], n = sizes[Math.floor(i / maps.length) % sizes.length];
   const teams = { player: randomTeam(n, rng), enemy: randomTeam(n, rng) }, cmd = { player: CMDS[Math.floor(rng() * 6)], enemy: CMDS[Math.floor(rng() * 6)] };
   const ult = {}; for (const t of ['player', 'enemy']) if (rng() < 0.2) ult[t] = 'monsters';
-  const s = createState({ map, seed: i, squad: n, teams, commanders: cmd, ultSource: ult, bigTurns: SETS[set] === 'mix' ? bigTurnsFor(n) : SETS[set], symbolHpMult: env.BASE ? { player: +env.BASE, enemy: +env.BASE } : null, ...(quota ? { win: 'quota', winOpts: { overtime: true } } : {}) });
+  const s = createState({ map, seed: i, squad: n, teams, commanders: cmd, ultSource: ult, actions: env.ACTIONS === undefined ? 2 : +env.ACTIONS, bigTurns: SETS[set] === 'mix' ? bigTurnsFor(n) : SETS[set], symbolHpMult: env.BASE ? { player: +env.BASE, enemy: +env.BASE } : null, ...(quota ? { win: 'quota', winOpts: { overtime: true } } : {}) });
   const row = { set, map, n, i, teams, cmd, ult, lead: [], kos: [], acted: 0, alive: 0, attacks: 0, strikes: 0, skills: 0, moves: 0, ults: 0, actions: 0, apLeft: 0, turns: 0, most: 0, by: {}, used: {} };
   const minds = { player: createForesight(), enemy: createForesight() }, people = (t) => livingUnits(s, t).filter((u) => !cfgOf(u).isSymbol && !isProp(u));
   const me = (u) => (row.by[u.team + ':' + u.type] = row.by[u.team + ':' + u.type] || { dmg: 0, ko: 0, turns: 0, acted: 0 });

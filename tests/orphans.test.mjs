@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CONFIG, createState, unitById, performAbility, abilityTargets, abilityBlocked, previewDamage, endTurn, cfgOf,
+  actionsLeft, CONFIG, createState, unitById, performAbility, abilityTargets, abilityBlocked, previewDamage, endTurn, cfgOf,
   isValidTeam, teamSlots, movableTiles, ORPHAN, mulberry32
 } from '../src/rules.js';
 import { ORPHAN_IDS, HUMAN_UNLOCK } from '../src/humansData.js';
@@ -86,9 +86,10 @@ test('Watch Jammer: no skills and -1 move until the end of its next turn; Format
   assert.equal(cfgOf(g).move, Math.max(1, mv - 1));
   assert.equal(abilityTargets(s, k).length, 1, 'Jude already used his skill');
   assert.ok(performAbility(s, b, 5, 5), 'Bram holds the line');
-  assert.equal(abilityBlocked(s, b), 'used');
+  assert.equal(abilityBlocked(s, b), 'on'); assert.equal(actionsLeft(s, b), 1);
   assert.ok(performAbility(s, k, 4, 5), 'Formation Call');
-  assert.equal(abilityBlocked(s, b), null, 'Bram may use it again');
+  assert.equal(actionsLeft(s, b), 2, 'Bram gets the action back'); assert.equal(actionsLeft(s, k), 1);
+  assert.equal(abilityTargets(s, k).length, 0, 'nobody left to call');
   endTurn(s);
   assert.equal(abilityBlocked(s, g), 'jammed');
   endTurn(s); endTurn(s);

@@ -37,7 +37,7 @@ test('stage themes show up in the terrain', () => {
 
 test('no-cards tuning (v2.60): 6 AP for everyone but Ironwood, softer first two Symbols', () => {
   assert.equal(CARDS_ON, false, 'retune the ladder and hub fights when cards come back');
-  const hp = [153, 153, 180, 180, 180], ap = [6, 6, 6, 7, 6];
+  const hp = [153, 153, 180, 158, 216], ap = [6, 6, 6, 7, 6];
   STAGES.forEach((st, i) => {
     const s = createState({ mapRows: st.map, apBy: apFor(st), symbolHpMult: symbolHpMult(st) });
     assert.equal(apMaxOf(s, 'player'), 6); assert.equal(apMaxOf(s, 'enemy'), ap[i]);

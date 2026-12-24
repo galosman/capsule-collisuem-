@@ -1,4 +1,4 @@
-// The Normal and Hard computer in big turns (state.swings: double AP, two attacks each): it thinks a whole turn ahead (pure, no DOM).
+// The Normal and Hard computer in big turns (state.big: double AP): it thinks a whole turn ahead (pure, no DOM).
 // planAction (ai.js) only ever picks the next best action. Here the computer plays several complete turns on a copy
 // of the fight, lets the other side answer each of them, and keeps the turn that leaves it best off.
 //   const mind = createForesight();
@@ -12,7 +12,7 @@ import { planAction, DIFFICULTY } from './ai.js';
 export const FORESIGHT = { normal: { plans: 3, again: 2 }, hard: { plans: 10, again: 5 }, slice: 8 };
 // What the end of a turn is worth: a person still standing, their health on top, a commander's health, 1% on the way to the win.
 export const WORTH = { alive: 12, life: 11, base: 60, score: 0.5 };
-export const thinksAhead = (state, level) => !!FORESIGHT[level] && !!state.swings;
+export const thinksAhead = (state, level) => !!FORESIGHT[level] && !!state.big;
 
 // The ways it tries to play a turn: the usual one first, then bolder, more careful and simply different ones.
 const { normal, hard } = DIFFICULTY;

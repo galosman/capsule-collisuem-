@@ -74,7 +74,7 @@ WIN_MODES.quota = {
   lostText: 'They made their Quota twice, before you did.',
   setup(s, { stay = false, flip = 1, overtime = false } = {}) {
     const w = { need: 100, no: 0, stay: stay || s.board[0].includes('Void'), flip: flip < 0 ? -1 : 1, next: null };
-    for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * (s.swings ? QUOTA.bigBase : QUOTA.base));
+    for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * (s.big ? QUOTA.bigBase : QUOTA.base));
     if (overtime) w.clock = { left: QUOTA.overtime.from - 1 + QUOTA.overtime.every, over: false };
     w.spots = [circleAt(s.board.length, w, 0)]; return w;
   },

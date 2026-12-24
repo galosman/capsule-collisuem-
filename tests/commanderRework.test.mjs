@@ -123,12 +123,12 @@ test('Orphan Man: +DEF, Remote Interception (twice per enemy turn, within 3, sto
   assert.equal(r.icpt.unitId, om.id); assert.equal(om.maxHp - om.hp, Math.max(1, Math.round(full * CMD.orphanShare)));
   const r2 = performAttack(s, fi, kn, () => 0.99)[0];
   assert.equal(r2.icpt, undefined, 'the Knight is out of his reach'); assert.ok(kn.hp < kn.maxHp);
-  se.attackedAt = null; const r3 = performAttack(s, se, d, () => 0.99)[0]; assert.ok(r3.icpt, 'second block');
-  se.attackedAt = null; const r4 = performAttack(s, se, d, () => 0.99)[0]; assert.equal(r4.icpt, undefined, 'only twice');
+  se.acted = null; const r3 = performAttack(s, se, d, () => 0.99)[0]; assert.ok(r3.icpt, 'second block');
+  se.acted = null; const r4 = performAttack(s, se, d, () => 0.99)[0]; assert.equal(r4.icpt, undefined, 'only twice');
   endTurn(s);
   fill(s, 'player'); const ev = performUlt(s, 'player');
   assert.equal(ev.id, 'ward'); assert.ok(ev.units.includes(d.id));
-  endTurn(s); s.ap = 99; se.attackedAt = null;
+  endTurn(s); s.ap = 99; se.acted = null;
   om.hp = Math.ceil(om.maxHp * 0.2);
   const hp = d.hp, r5 = performAttack(s, se, d, () => 0.99)[0];
   assert.equal(r5.icpt, undefined, 'too hurt to intercept'); assert.ok(r5.ward > 0); assert.equal(d.hp, hp - r5.damage);

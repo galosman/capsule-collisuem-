@@ -11,7 +11,7 @@ const until = async (f, ms = 90000) => { const t = Date.now(); while (Date.now()
 await page.goto((process.env.URL || 'http://game.test/index.html') + '?dev', { waitUntil: 'load' }); await until(() => !!window.__capsule);
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#segWin button[data-v=quota]'); await page.locator('#segDiff').scrollIntoViewIfNeeded(); await page.tap(`#segDiff button[data-v=${LEVEL}]`);
 await page.tap('#btnStart'); await until(() => !!window.__capsule.state.win && !window.__capsule.busy); await page.waitForTimeout(1500);
-ok(await ev(() => window.__capsule.state.swings === 2), 'double AP is on'); ok(await ev((l) => window.__capsule.match.ai === l, LEVEL), 'the computer plays on ' + LEVEL);
+ok(await ev(() => window.__capsule.state.big === true), 'double AP is on'); ok(await ev((l) => window.__capsule.match.ai === l, LEVEL), 'the computer plays on ' + LEVEL);
 // The longest stretch the page is stuck in one piece of work.
 await ev(() => { window.__long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (window.__capsule.state.turn === 'enemy') window.__long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); });
 for (let n = 2; n <= 3; n++) {

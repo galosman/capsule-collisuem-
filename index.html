@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.126.0">
+<meta name="game-version" content="2.127.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -340,7 +340,6 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
       <p id="squadNote"></p></div>
     <div class="group hidden" id="turnGroup"><label>TURNS (TEST, ONLY YOU SEE THIS)</label>
       <div class="seg" id="segTurns"><button data-v="mix">MIXED</button><button data-v="big">DOUBLE AP</button><button data-v="mid">1.5x AP</button><button data-v="normal">NORMAL AP</button></div>
-      <div class="seg" id="segDone"><button data-v="on">STUCK AFTER 2ND HIT</button><button data-v="off">KEEP GOING</button></div>
       <p id="turnNote"></p></div>
     </div>
     <div id="ladderOpts" class="hidden">
@@ -368,11 +367,12 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
         <li><b>Drag</b> to slide the map, <b>pinch</b> to zoom. <b>CAM</b> switches between the close view, the whole map and behind your piece.</li>
         <li><b>Tap</b> a blue capsule to select it. <b>Blue tiles</b> are where it can walk, <b>red</b> enemies are in attack range.</li>
         <li>You have <b>6 AP</b> per turn, shared by all units. Moving costs the terrain cost (forest 2), an attack costs 2.</li>
+        <li><b>Two actions each:</b> a character attacks or uses abilities up to <b>twice</b> a turn, in any mix. After the second one it is stuck where it stands, so <b>walk first</b>. The few exceptions say so in their own text.</li>
         <li>Tap a red enemy once to see the <b>damage forecast</b>, tap again (or press Attack) to strike. Tap any enemy to see its threat range.</li>
         <li><b>Win</b> by destroying the enemy Symbol <b>or</b> defeating all five enemy monsters. Lose all of yours and you lose. Quit a fight any time from the ☰ menu.</li>
         <li><b>Elements:</b> Fire &gt; Wood &gt; Water &gt; Fire. Light and Dark hit each other hard.</li>
         <li><b>Lava</b> burns non-Fire units each turn. Only Water monsters (Serpent, Tidewarden) cross <b>water</b>. Pyroclast is lava-proof. Golem and Briarbow heal in forests.</li>
-        <li><b>Abilities</b> (gold button): Knight <b>Fortify</b> (+60% DEF, rooted), Golem <b>Regrowth</b> (heal neighbours), Valkyrie <b>Aegis</b> (halve an ally's next hit), Pyroclast <b>Eruption</b> and Briarbow <b>Piercing Volley</b> (4 AP heavy attacks, no counter). One ability per monster per turn. Some monsters have no ability and just have better stats.</li>
+        <li><b>Abilities</b> (gold button): Knight <b>Fortify</b> (+60% DEF, rooted), Golem <b>Regrowth</b> (heal neighbours), Valkyrie <b>Aegis</b> (halve an ally's next hit), Pyroclast <b>Eruption</b> and Briarbow <b>Piercing Volley</b> (4 AP heavy attacks, no counter). Some monsters have no ability and just have better stats.</li>
         <li><b>Movement styles:</b> <b>Walk</b> 1 tile per AP · <b>Stride</b> (Fiend, Wraith, Serpent, Valkyrie) 2 straight tiles for 1 AP · <b>Hop</b> (Knight, Golem, Briarbow) jumps over 1 tile, even units or water, 2 AP per hop. Move is the max distance of one move.</li>
         <li><b>Dashes:</b> only the assassins keep a <b style="color:#d9b8ff">purple</b> 2 AP move: Shadow Fiend skips diagonally, Wraith phases through a neighbour.</li>
         <li><b>Rare: Solarion</b> (joins you in Story mode once you beat the ladder). Its Nova Cannon uses all 6 AP, charges for 2 turns with the lane shown in <b style="color:#ff5a4a">red</b>. It can still move at double AP cost and the lane moves with it, then it blasts everything in the lane — even your own units.</li>
@@ -405,7 +405,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.126.0</div>
+    <div id="ver">VERSION 2.127.0</div>
   </div>
 </div>
 

@@ -175,7 +175,7 @@ const THERMA = {
       team: ['valkyrie', 'wraith', 'seaSerpent', 'briarbow', 'pyroclast'], cards: [{ id: 'sharpened', level: 2 }, { id: 'vitality', level: 2 }, { id: 'keenEye', level: 1 }],
       blurb: 'Wild capsules nesting on the live rails.' },
     { id: 'the-hq', type: 'enforcer', x: 25.5, z: 6.6, name: 'Command Breach', gold: 140,
-      team: ['enforcer', 'rimeback', 'valkyrie', 'tidewarden'], cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 3 }, { id: 'sharpened', level: 2 }],
+      team: ['enforcer', 'rimeback', 'valkyrie', 'tidewarden'], symbolHp: 1.2, cards: [{ id: 'bulwark', level: 2 }, { id: 'vitality', level: 3 }, { id: 'sharpened', level: 2 }],
       blurb: 'A rogue Enforcer has taken the war room.' },
     { id: 'the-mayor', boss: true, rival: 'mayor', cmd: 'therma', ward: 0x6ec8ff, type: 'symbol', x: 8.5, z: 8.6, name: 'Mayor Therma, Voice of the Northeast', gold: 350,
       requires: ['the-riot', 'the-rail', 'the-hq'], locked: 'Mayor Therma is behind a police cordon. Settle the three trouble spots first.',

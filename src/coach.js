@@ -3,7 +3,7 @@
 // (note); the coach returns at most one short line, shown in the existing hint pill, so the HUD gains nothing new.
 // A hint goes away for good once its `done` action has happened, in whichever prologue that was. New hint = new entry.
 //
-// now: { lead, goal, protect, sel, canHit, picked, ability, ap, stuck, round, ult, path }   actions: select move attack ability end ult talk
+// now: { lead, goal, protect, sel, canHit, picked, ability, left, who, ap, stuck, round, ult, path }   actions: select move attack ability end ult talk
 export const HINTS = [
   { id: 'pick', done: 'select', when: (n) => !n.sel, text: (n) => n.goal + ' Start by tapping <b>' + n.lead + '</b>.', glow: null },
   { id: 'path', done: 'move', when: (n) => n.path, text: () => 'That\'s the route. Tap the same tile again to go.' },
@@ -11,6 +11,7 @@ export const HINTS = [
   { id: 'hit', done: 'attack', when: (n) => n.sel && n.canHit, text: () => 'Red means in reach. Tap a red enemy to see the damage first.' },
   { id: 'move', done: 'move', when: (n) => n.sel && !n.canHit, text: () => 'Blue tiles are where they can walk. Tap one to see the route.' },
   { id: 'special', done: 'ability', skip: 'end', when: (n) => n.sel && n.ability, text: (n) => 'The gold button is a special move: <b>' + n.ability + '</b>. Try it when it fits.', glow: 'btnAbility' },
+  { id: 'two', done: 'end', when: (n) => n.sel && n.left === 1, text: (n) => 'Everyone gets <b>two actions</b> a turn, attacks or specials. After the second, <b>' + n.who + '</b> is stuck right there, so walk first.' },
   { id: 'end', done: 'end', when: (n) => n.stuck || n.ap < 2, text: () => 'Everyone shares the same AP, and it\'s used up. Press <b>END TURN</b>.', glow: 'btnEnd' },
   { id: 'guard', done: 'select', when: (n) => n.round > 1 && !n.sel, text: (n) => 'Keep <b>' + n.protect + '</b> safe: if they fall, the fight is lost.' },
   { id: 'ult', done: 'ult', when: (n) => n.ult, text: () => 'Your ULT is full. Tap the round gold button, once per fight.', glow: 'ultBtn' }

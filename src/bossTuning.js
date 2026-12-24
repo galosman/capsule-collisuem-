@@ -5,7 +5,7 @@
 //   tell      first / every = rounds it winds up in; `attacks` = the fixed order, one per wind-up (shapes: bossTells.js)
 // To add a boss: one entry with the encounter's id. Check it: node tools/boss-sim.mjs 100 <id>
 export const BOSSES = {
-  'khe-boss': { ap: 6, symbolHp: 0.56, tell: { first: 3, every: 2, attacks: [
+  'khe-boss': { ap: 6, symbolHp: 0.6, tell: { first: 3, every: 2, attacks: [
     { kind: 'cross', name: 'Sand Grave', dmg: 28, hint: 'One row and one column cave in. Step off the purple lines', chip: 'SAND GRAVE · OFF THE LINES' },
     { kind: 'ring', reach: 3, name: 'Seal Burst', dmg: 40, hint: 'Everything around Ankhara burns. Back away', chip: 'SEAL BURST · BACK AWAY' }
   ] } },

@@ -11,12 +11,12 @@ export const HUMANS = {
   scrapper: {
     name: 'Slum Scrapper', element: NEUTRAL, human: true, hp: 88, atk: 20, def: 15, move: 3, range: 1, crit: 0.05, model: 'scrapper',
     role: 'Utility', trait: 'Human (Neutral: no element edge either way). Cheap, scrappy fighter who builds cover.',
-    ability: { id: 'barricade', name: 'Scrap Barricade', kind: 'build', cost: 2, desc: 'Builds a barricade on an adjacent empty tile. It blocks movement and ranged shots and can be destroyed (32 HP). Max 1 at a time.' }
+    ability: { id: 'barricade', name: 'Scrap Barricade', kind: 'build', cost: 2, once: true, desc: 'Builds a barricade on an adjacent empty tile. It blocks movement and ranged shots and can be destroyed (32 HP). Max 1 at a time.' }
   },
   thug: {
     name: 'Black Market Thug', element: NEUTRAL, human: true, hp: 116, atk: 28, def: 8, move: 2, range: 1, crit: 0.08, model: 'thug',
     role: 'Bruiser', trait: 'Human (Neutral). Hits hard and soaks hits with his HP, but his DEF is paper thin.',
-    ability: { id: 'stim', name: 'Contraband Stim', kind: 'self', cost: 1, atkMult: 1.4, hpCost: 0.1, desc: '+40% ATK for the rest of this turn. Costs 10% of his max HP.' }
+    ability: { id: 'stim', name: 'Contraband Stim', kind: 'self', cost: 1, atkMult: 1.4, hpCost: 0.1, quick: true, desc: '+40% ATK for the rest of this turn. Costs 10% of his max HP. Doesn\'t use up one of his two actions.' }
   },
   bountyHunter: {
     name: 'Quota Bounty Hunter', element: NEUTRAL, human: true, hp: 60, atk: 18, def: 7, move: 2, range: 4, crit: 0.1, model: 'bountyHunter',
@@ -26,7 +26,7 @@ export const HUMANS = {
   enforcerRecruit: {
     name: 'Enforcer Recruit', element: NEUTRAL, human: true, hp: 106, atk: 19, def: 25, move: 2, range: 1, crit: 0.03, model: 'enforcerRecruit',
     role: 'Frontline tank', trait: 'Human (Neutral). Heavy armour, steady HP, modest damage.',
-    ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
+    ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, once: true, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn. Once per turn.' }
   }
 };
 export const HUMAN_IDS = Object.keys(HUMANS);
@@ -91,7 +91,7 @@ export const ORPHANS = {
     name: 'Kira', element: NEUTRAL, human: true, orphan: true, squadCost: 2, hp: 145, atk: 26, def: 20, move: 3, range: 2, crit: 0.1, model: 'kira',
     role: 'Squad leader', leader: true,
     trait: 'Human (Neutral). The squad’s leader, 16. Smarter than Orphan Man in many things and an expert in every squad skill. Takes 2 team slots. Natural Leader: orphans within 2 tiles deal +10% damage. Her own Quota power is still sealed.',
-    ability: { id: 'formation', name: 'Formation Call', kind: 'self', cost: 1, range: 2, desc: 'Every orphan within 2 tiles who already used their skill this turn can use it again.' }
+    ability: { id: 'formation', name: 'Formation Call', kind: 'self', cost: 1, range: 2, desc: 'Every orphan within 2 tiles who already used their skill this turn gets that action back and can use it again.' }
   },
   talia: {
     name: 'Talia', element: NEUTRAL, human: true, orphan: true, movement: 'stride', hp: 80, atk: 23, def: 10, move: 4, range: 1, crit: 0.12, model: 'talia',

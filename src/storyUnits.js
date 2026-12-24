@@ -35,7 +35,7 @@ export const STORY_UNITS = {
   stoker: {
     name: 'Pump-house Stoker', element: 'Neutral', human: true, hp: 110, atk: 23, def: 18, move: 2, range: 1, crit: 0.05, model: 'stoker', coat: 0x3a322c, hat: 0x2a2624, unitClass: 'melee',
     role: 'Bruiser', trait: 'Human (Neutral). Twenty years of shovelling coal.',
-    ability: { id: 'baton', name: 'Shovel Slam', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
+    ability: { id: 'baton', name: 'Shovel Slam', kind: 'enemy', cost: 4, range: 1, mult: 1.3, once: true, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn. Once per turn.' }
   },
   watchman: {
     name: 'Harbor Watchman', element: 'Neutral', human: true, hp: 98, atk: 21, def: 16, move: 3, range: 1, crit: 0.06, model: 'watchman', coat: 0x26304e, hat: 0x1a2038, unitClass: 'melee',
@@ -76,7 +76,7 @@ export const STORY_UNITS = {
   keyWarden: {
     name: 'Key Enforcer', element: 'Neutral', human: true, hp: 104, atk: 23, def: 17, move: 2, range: 1, crit: 0.05, model: 'enforcerRecruit', modelAs: 'enforcerRecruit', unitClass: 'melee',
     role: 'Has the key', trait: 'Human (Neutral). The key to the only door hangs on the left side of his belt.',
-    ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn.' }
+    ability: { id: 'baton', name: 'Shock Baton', kind: 'enemy', cost: 4, range: 1, mult: 1.3, once: true, desc: 'Heavy hit on an adjacent enemy (no counter) that stuns it: it skips its next turn. Once per turn.' }
   },
   // The quay's Quota collectors: people of Aethel too, working off their own late marks (Justin: only townspeople in the
   // harbor, no slum or black market characters). They borrow the townspeople's drawings in the Quota's dark red.
@@ -96,7 +96,7 @@ export const STORY_UNITS = {
   // The harbor serpent (v2.85, Return to Aethel): one boss, 2x2 tiles, at home on the quay and in the water. The text never
   // says why it is there (Justin is holding that back).
   aethelSerpent: {
-    name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', escapes: true, waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
+    name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', actions: Infinity, escapes: true, waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
     role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Its big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around itself. Below half HP it gets faster.',
     ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', ...SERPENT.burst, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
   },

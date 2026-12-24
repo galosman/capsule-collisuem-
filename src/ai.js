@@ -7,7 +7,7 @@
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, isStrike, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -481,13 +481,13 @@ function candidates(state, team, prof, rng) {
     if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
       for (const t of attackTargets(state, u)) { const v = attackScore(state, ctx, prof, u, u, t); hit = Math.max(hit, v); consider(v, { type: 'attack', attackerId: u.id, defenderId: t.id }); }
     }
-    // The next attack ends its turn (state.done): a skill that is worth it, and leaves enough AP for that attack, goes first.
-    const last = state.done && hit > 0 && swingsLeft(state, u) === 1, ab = last && abilityOf(u);
-    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (ab && !isStrike(ab) && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
+    // The next attack ends its turn (two actions, then it is stuck): a quick skill that is worth it, and leaves enough AP for that attack, goes first.
+    const last = hit > 0 && swingsLeft(state, u) === 1, ab = last && abilityOf(u);
+    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
-    const again = state.swings && u.movedAt === turnStamp(state) ? SPREAD : 0;   // big turns: everybody gets a go before somebody runs twice
+    const again = state.big && u.movedAt === turnStamp(state) ? SPREAD : 0;   // big turns: everybody gets a go before somebody runs twice
     for (const m of movableTiles(state, u)) {
       const cost = freeMove ? 0 : m.cost;
       const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - cost);

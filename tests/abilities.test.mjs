@@ -39,7 +39,7 @@ test('Fortify: +60% DEF, rooted until its next turn, counters still work', () =>
   assert.ok(previewDamage(s, d, k).normal < before, 'takes less damage');
   assert.equal(movableTiles(s, k).length, 0, 'cannot move');
   assert.equal(performMove(s, k, 3, 4), null);
-  assert.equal(abilityBlocked(s, k), 'used', 'once per turn');
+  assert.equal(abilityBlocked(s, k), 'on', 'he is already braced');
   endTurn(s); // enemy turn: still fortified
   assert.ok(k.status.fortify);
   endTurn(s); // our turn again: expires
@@ -93,7 +93,7 @@ test('Eruption: 4 AP, 1.1x on the target, 30% splash on adjacent enemies, no cou
   assert.equal(f.hp, f.maxHp, 'not adjacent to the target');
   assert.equal(p.hp, pHp, 'no counterattack');
   assert.equal(ev.hits.length, 2);
-  s.ap = 6; assert.equal(abilityBlocked(s, p), 'used');
+  s.ap = 6; assert.equal(abilityBlocked(s, p), null, 'one action left'); assert.ok(performAbility(s, p, 3, 3)); s.ap = 6; assert.equal(abilityBlocked(s, p), 'done', 'two actions a turn');
 });
 
 test('Piercing Volley hits every enemy in a 5-tile lane, skips allies, needs an enemy in the lane', () => {

@@ -37,7 +37,7 @@ export const FIELD_UNITS = {
     name: 'Kael', element: 'Neutral', hp: 150, atk: 31, def: 23, move: 4, range: 1, crit: 0.1, movement: 'stride',
     model: 'symbol', squadCost: 2, fieldCmd: 'kael', human: true,
     role: 'Field Commander', trait: 'Takes 2 team slots. A master of the Enforcer baton who fights in the front line. Penalty Absorption covers his squad wherever he stands. +2 AP to your team each turn while he stands. Crimson Wave tops out at 28 damage on the field. If he falls, your ULT is gone for the fight.',
-    ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn.' }
+    ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, once: true, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn. Once per turn.' }
   }
 };
 

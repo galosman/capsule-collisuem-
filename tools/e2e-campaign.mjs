@@ -126,6 +126,15 @@ if (PART !== 'kael') {
   for (const k of ['bram', 'talia', 'ezra', 'jude']) { await useGoal(); ok(await until(() => window.__capsule.explore().scene), 'stranger talks: ' + k); await skip(); }
   await useGoal(); ok(await scene('cell-choice'), 'Orphan Man chooses'); await wait(700); await shot('choice'); await skip(); await wait(400); await shot('cellar-door');
   await fight('breakout'); ok(!(await ev(() => document.getElementById('hint').classList.contains('coach'))), 'no tips after YES, played before'); ok((await page.textContent('#goalChip')) === 'GET THE KEY', 'goal chip');
+  // v2.127 two actions: Shield Projection twice in one turn, then he is stuck
+  await ev(() => { const c = window.__capsule, s = c.state, o = s.units.find((u) => u.type === 'fieldOrphan'); c.select(o.id); }); await wait(700);
+  for (const n of [1, 2]) {
+    ok(/SHIELD PROJECTION · 2 AP$/.test(await page.textContent('#btnAbility')), 'shield ' + n + ' is ready: ' + await page.textContent('#btnAbility')); await click('#btnAbility'); await wait(900);
+    const at = await ev(() => { const c = window.__capsule, s = c.state, o = s.units.find((u) => u.type === 'fieldOrphan'), a = s.units.find((u) => u.team === 'player' && u.alive && u !== o && !(u.status && u.status.aegis) && Math.max(Math.abs(u.x - o.x), Math.abs(u.z - o.z)) <= 3); return a && c.screenOf(a.x, a.z); });
+    await page.touchscreen.tap(at.x, at.y); await wait(400); if (await ev(() => window.__capsule.aiming)) await click('#btnAbility'); await until(() => !window.__capsule.busy); await wait(900);
+    await ev(() => { const c = window.__capsule, o = c.state.units.find((u) => u.type === 'fieldOrphan'); if (c.selected !== o.id) c.select(o.id); }); await wait(400); console.log('  hint: ' + await page.textContent('#hint'));
+  }
+  ok(await ev(() => window.__capsule.state.units.filter((u) => u.status && u.status.aegis).length === 2), 'two people are shielded'); ok(/\(DONE\)/.test(await page.textContent('#btnAbility')) && /used both actions/.test(await page.textContent('#hint')), 'then he is stuck: ' + await page.textContent('#hint')); await shot('breakout-stuck');
   await ev(() => window.__capsule.endTurn()); ok(await until(() => window.__capsule.state.turn === 'player' && !window.__capsule.busy, null, 90000), 'enemy turn'); await wait(1200); await shot('breakout-r2');
   await win(); ok(await scene('cell-end'), 'ending scene'); await wait(900); await shot('cellar-end'); await skip();
   await map('orphan', 'THE DOCKS');

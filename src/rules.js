@@ -166,14 +166,19 @@ export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
 // v2.47 any-size squads (Skirmish SQUAD SIZE): 1v1 up to 8v8. AP per turn scales so each piece acts about as
 // often as in 5v5 (tuned with tools/squad-sim.mjs). The Symbol / Commander never takes a slot.
 export const SQUAD_MIN = 1, SQUAD_MAX = 8;
-// Big turns (Justin's idea, on trial in Make Your Quota): twice the AP, but nobody attacks more than twice a turn, so
-// the AP goes to the whole team. createState `bigTurns` (true, or an object with other numbers); without it
-// `state.swings` is not set and nothing changes. done = the last attack ends that character's turn: no more walking or
-// skills, so both have to come first (`state.done`). calm = everybody still has the normal AP in round 1 (`state.calm`). What a skill or a ULT hands out for free still works.
-export const BIG_TURNS = { ap: 2, swings: 2, done: false, calm: false };
-// The version on trial in Skirmish: double AP, 1.5x from 7v7 on (too many people fell before their first turn), a normal
-// first round, stuck after the second hit.
-export const bigTurnsFor = (size) => ({ ap: size >= 7 ? 1.5 : 2, done: true, calm: true });
+// Two actions (Justin 2026-12-24, every mode): a character gets two actions per turn, and an attack or a skill is one of
+// them, in any order. After the second one it is stuck where it stands and done, unless its own text says otherwise:
+//   ability `quick`  the skill doesn't use up an action (Contraband Stim)
+//   ability `once`   only once per turn (all others may be used twice; which ones and why: tools/once-sim.mjs)
+//   cfg `actions`    its own number of actions (Infinity = only the AP counts: the harbor serpent, alone against four)
+// What a skill or a ULT hands out for free still works (Hit & Run's walk, Last Call after a KO, Masterstroke).
+// createState `actions: 0` switches the rule off (only to compare in simulations).
+export const ACTIONS = 2;
+// Big turns: more AP for both sides. ap = times the normal AP, calm = round 1 still has the normal AP (`state.calm`).
+// createState `bigTurns` (true or an object) sets `state.big`; the Normal and Hard computer then think a whole turn ahead (foresight.js).
+export const BIG_TURNS = { ap: 2, calm: false };
+// What the circle mode plays with: double AP, 1.5x from 7v7 on (too many people fell before their first turn), a normal first round.
+export const bigTurnsFor = (size) => ({ ap: size >= 7 ? 1.5 : 2, calm: true });
 export const SQUAD_AP = { 1: 3, 2: 4, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 };
 export const squadOk = (n) => Number.isInteger(n) && n >= SQUAD_MIN && n <= SQUAD_MAX;
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
@@ -430,7 +435,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, boss = null, grown = null, cpu = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -488,7 +493,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
   if (size !== TEAM_SIZE) st.squad = size;
-  if (big) { st.swings = big.swings; if (big.done) st.done = true; if (big.calm) { st.calm = { player: ap.player - normalAp.player, enemy: ap.enemy - normalAp.enemy }; st.ap = apMaxOf(st, 'player'); } }
+  if (actions) st.actions = actions;
+  if (big) { st.big = true; if (big.calm) { st.calm = { player: ap.player - normalAp.player, enemy: ap.enemy - normalAp.enemy }; st.ap = apMaxOf(st, 'player'); } }
   if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
@@ -1232,13 +1238,15 @@ export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || doneFor(s, u)) && !(u.free && u.free.move);
-export const attackedOut = (s, u) => ((!!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s)) || swingsLeft(s, u) <= 0) && !(u.free && u.free.attack);
-// Big turns: how many attacks a unit has left this turn (Infinity = no limit). An ability that hits somebody counts as one.
-const swingsUsed = (s, u) => (u.swung && u.swung.at === turnStamp(s) ? u.swung.n : 0);
-export const swingsLeft = (s, u) => (s.swings ? Math.max(0, (cfgOf(u).oneAttack ? 1 : s.swings) - swingsUsed(s, u)) : Infinity);
-// The last attack ended this character's turn. The Iron Knight only ever has one attack, so he never gets there.
-export const doneFor = (s, u) => !!s.done && swingsUsed(s, u) >= s.swings;
-const countSwing = (s, u) => { if (s.swings) u.swung = { at: turnStamp(s), n: swingsUsed(s, u) + 1 }; };
+export const attackedOut = (s, u) => swingsLeft(s, u) <= 0 && !(u.free && u.free.attack);
+// Two actions per turn, attacks and skills alike (ACTIONS above).
+const actionsUsed = (s, u) => (u.acted && u.acted.at === turnStamp(s) ? u.acted.n : 0);
+export const actionsLeft = (s, u) => (s.actions ? Math.max(0, (cfgOf(u).actions || s.actions) - actionsUsed(s, u)) : Infinity);
+// How many of them can still be attacks (the Iron Knight only ever has one attack).
+export const swingsLeft = (s, u) => (cfgOf(u).oneAttack ? (u.attackedAt === turnStamp(s) ? 0 : Math.min(1, actionsLeft(s, u))) : actionsLeft(s, u));
+export const doneFor = (s, u) => actionsLeft(s, u) <= 0;
+const countAction = (s, u) => { if (s.actions) u.acted = { at: turnStamp(s), n: actionsUsed(s, u) + 1 }; };
+const giveBack = (s, u) => { if (actionsUsed(s, u)) u.acted = { at: turnStamp(s), n: actionsUsed(s, u) - 1 }; };
 export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
 export const stunned = (s, u) => !!(u.status && u.status.stun) && u.status.stun === turnStamp(s);
@@ -1438,7 +1446,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   if (!canAttack(state, attacker, defender)) return null;
   attacker.attackedAt = turnStamp(state);
   if (attacker.free && attacker.free.attack) attacker.free.attack = false;   // Last March
-  else { state.ap -= CONFIG.attackCost; countSwing(state, attacker); }
+  else { state.ap -= CONFIG.attackCost; countAction(state, attacker); }
   const dc0 = cfgOf(defender);
   // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
   if (defender.frozen && timing.parry) timing = { ...timing, parry: undefined };   // frozen: no parry
@@ -1686,7 +1694,7 @@ export function hasUsefulAction(state, team = state.turn) {
 
 /* ------------------------------ abilities ------------------------------ */
 // ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).
-// One ability per unit per turn. Damage abilities never trigger counterattacks and never crit.
+// A skill is one of the two actions of a turn (ACTIONS). Damage abilities never trigger counterattacks and never crit.
 
 export const abilityOf = (u) => cfgOf(u).ability || null;
 export const turnStamp = (state) => state.turnNumber + ':' + state.turn;
@@ -1720,9 +1728,9 @@ export function abilityBlocked(state, u) {
   if (jammed(u)) return 'jammed';
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
-  if (u.abilityUsed === turnStamp(state)) return 'used';
-  if (isStrike(ab) && !ab.again && swingsLeft(state, u) <= 0) return 'swings';
+  if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';
   if (doneFor(state, u) && !ab.again) return 'done';
+  if (ab.once && u.abilityUsed === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
   return null;
 }
@@ -1805,7 +1813,7 @@ export function abilityDamage(state, attacker, defender, scale = 1) {
   return previewDamage(state, attacker, defender, { scale, ability: true, defPierce: ab && ab.pierce ? ab.pierce : 0 }).normal;
 }
 // v2.33 Waypoint (Compass Scout): swap with an ally in range. Both must be able to stand on the other's tile.
-// Formation Call: orphans within 2 of Kira who already used their skill this turn (and could use it again).
+// Formation Call: orphans within 2 of Kira who already used their skill this turn get that action back.
 export function formationAllies(state, k) {
   const stamp = turnStamp(state);
   return livingUnits(state, k.team).filter((a) => a !== k && isOrphan(a) && a.abilityUsed === stamp && chebyshev(a, k) <= abilityOf(k).range && !CONFIG.monsters[a.type].leader);
@@ -1869,7 +1877,7 @@ export function performAbility(state, u, x, z) {
   if (!t) return null;
   const ab = abilityOf(u);
   state.ap -= ab.cost; delete u.encore;
-  if (isStrike(ab) && !ab.again) countSwing(state, u);   // his free Last Call costs neither
+  if (!ab.again && !ab.quick) countAction(state, u);   // his free Last Call is no action
   u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
   if (ab.id === 'fortify') setStatus(u, 'fortify', true);
@@ -1960,7 +1968,7 @@ export function performAbility(state, u, x, z) {
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
   else if (ab.id === 'formation') {
-    ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; return a.id; });
+    ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; if (!abilityOf(a).quick) giveBack(state, a); return a.id; });
   } else if (ab.id === 'decree') {
     const a = unitById(state, t.unitId); a.hype = { by: u.team, turns: 1 }; ev.targetId = a.id;   // ends with this turn
   } else if (ab.id === 'jam') {

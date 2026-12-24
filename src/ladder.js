@@ -42,7 +42,7 @@ export const STAGES = [
     rules: 'Dense forest · 7 AP per turn · stalling, healing Golem AI',
     map: mirror(['..F.F...', '.FF.F...', 'FF.FF.F.', '.FFF.FF.']), ai: 'hard',
     style: { forestGolem: { aggression: 0.35, forest: 5, healForest: 14, danger: 0.6, atk: 1.2 }, flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, seaSerpent: { aggression: 1.1 } },
-    enemyAP: 7, symbolHp: 1,
+    enemyAP: 7, symbolHp: 0.88,
     cards: [{ id: 'thornBark', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }],
     reward: { boost: { uncommon: 2, rare: 3 }, bonusLevelChance: 0.45, guaranteeUncommon: true }
   },
@@ -52,7 +52,7 @@ export const STAGES = [
     rules: 'Azurea Sky-Grid 12×12 · smartest AI · deadly gaps',
     map: ARENAS.azurea.rows, arena: 'azurea', ai: 'hard',
     style: { flameDragon: { aggression: 1.15 }, shadowFiend: { aggression: 1.15 }, ironKnight: { aggression: 1.1 }, seaSerpent: { aggression: 1.1 }, forestGolem: { aggression: 1.0 } },
-    enemyAP: 6, symbolHp: 1,
+    enemyAP: 6, symbolHp: 1.2,
     cards: [{ id: 'vitality', level: 2 }, { id: 'sharpened', level: 2 }, { id: 'bulwark', level: 2 }, { id: 'keenEye', level: 2 }, { id: 'windrunner', level: 1 }],
     reward: { boost: { uncommon: 2.5, rare: 4 }, bonusLevelChance: 0.6, guaranteeUncommon: true }
   }

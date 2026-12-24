@@ -88,7 +88,7 @@ test('Nothing Left to Lose (old Orphan Man kit, rival Valen): allies gain +2 ATK
   const fiend = U(s, 'player-shadowFiend'), base = cfgOf(fiend).atk;
   s.turn = 'enemy'; s.ap = 99;
   for (const id of ['player-flameDragon', 'player-ironKnight', 'player-seaSerpent']) {
-    const v = U(s, id); v.hp = 1; v.x = 3; v.z = 3; const e = U(s, 'enemy-seaSerpent');
+    const v = U(s, id); v.hp = 1; v.x = 3; v.z = 3; const e = U(s, 'enemy-seaSerpent'); e.acted = null;
     assert.ok(performAttack(s, e, v, () => 0.99));
     assert.equal(v.alive, false);
   }

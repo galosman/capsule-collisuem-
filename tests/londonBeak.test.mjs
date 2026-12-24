@@ -72,7 +72,8 @@ test('Last Call: a KO makes the next one free this turn, one enemy each, and it 
   assert.equal(s.ap, CONFIG.startingAP - 3); s.ap = 0; assert.equal(abilityOf(b).cost, 0);
   const e2 = performAbility(s, b, 4, 4)[0]; assert.ok(e2.again); assert.equal(s.ap, 0); assert.equal(foes[2].hp, full);
   const e3 = performAbility(s, b, 3, 4)[0]; assert.ok(!e3.again && foes[2].alive);   // no KO: the chain ends
-  s.ap = 6; assert.equal(performAbility(s, b, 3, 4), null); assert.equal(abilityOf(b).cost, 3);
+  s.ap = 6; assert.equal(abilityOf(b).cost, 3);
+  assert.ok(performAbility(s, b, 3, 4), 'the free ones were no action: one paid Last Call is left'); s.ap = 6; if (!b.encore) assert.equal(performAbility(s, b, 3, 4), null, 'two actions a turn');
 });
 test('Last Call: the free one does not survive the turn', () => {
   const { s, b } = lab([[4, 3, 0.2], [7, 7]]); performAbility(s, b, 4, 3); assert.ok(b.encore); endTurn(s); assert.ok(!b.encore);

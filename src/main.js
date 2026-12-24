@@ -9,7 +9,7 @@ import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, swingsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -88,7 +88,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.126.0';
+const VERSION = '2.127.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1098,7 +1098,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'swings' ? ' (NO ATTACKS LEFT)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -1137,10 +1137,10 @@ function refreshUI() {
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
-  else if (s && s.alive && doneFor(state, s) && !s.encore && movedOut(state, s)) h = cfgOf(s).name + ' has hit twice and is done for this turn';
-  else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : (state.swings && !cfgOf(s).oneAttack ? 'attacked twice' : 'attacked') + ' — it can still move') + ' this turn';
+  else if (s && s.alive && doneFor(state, s) && !s.encore && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
+  else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + (state.swings ? ' · ' + swingsLeft(state, s) + ' attack' + (swingsLeft(state, s) === 1 ? '' : 's') + ' left' + (state.done && swingsLeft(state, s) === 1 && !cfgOf(s).oneAttack ? ', then it is stuck here' : '') : '') + rageHint(s);
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip();
@@ -1785,6 +1785,11 @@ function abilityIdle(s) {
   if (s.team !== 'player' || abilityBlocked(state, s) || abilityTargets(state, s).length) return '';
   const ab = abilityOf(s);
   return ab.id === 'formation' ? ' (use it after an orphan within 2 tiles has used their skill this turn)' : ' (' + noTargetText(ab).toLowerCase() + ')';
+}
+// Two actions a turn: how many are left, and that the second one roots the character to the spot.
+function actionsHint(s) {
+  const n = actionsLeft(state, s); if (!Number.isFinite(n)) return '';
+  return ' · ' + (n === 1 ? '1 action left, then stuck here' : n + ' actions left');
 }
 // v2.71 London Beak: what his meter says, for the hint line.
 function rageHint(u) {
@@ -2964,7 +2969,7 @@ function handleHit(hit) {
       target = u.id; insp = u.id; sfx.select(); refreshUI(); return;
     }
     if (s && state.ap < CONFIG.attackCost && attackTargets(state, s).includes(u)) { sfx.error(); logLine('Attacks cost 2 AP — you have ' + state.ap + '.'); }
-    else if (s && s.alive && attackedOut(state, s) && chebyshev(s, u) <= cfgOf(s).range) { sfx.error(); logLine('<b>' + cfgOf(s).name + '</b> has no attacks left this turn.'); }
+    else if (s && s.alive && attackedOut(state, s) && chebyshev(s, u) <= cfgOf(s).range) { sfx.error(); logLine('<b>' + cfgOf(s).name + '</b> ' + (doneFor(state, s) ? 'has used both actions this turn.' : 'has no attacks left this turn.') + ''); }
     inspectEnemy(u.id); return;
   }
   if (s && s.alive) {
@@ -3702,11 +3707,11 @@ function paintChapter(inGame, story) {
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
-// Double AP, two attacks each, stuck after the second one: everybody has it in the circle mode (Justin 2026-12-24). On trial in
-// every other Skirmish: testers have it on until they switch it off, everybody else plays the normal turns there. settings.bigTurns: 'big' = double, 'mid' = 1.5x,
+// Two actions per character is the rule in every mode (ACTIONS in rules.js). Double AP: everybody has it in the circle mode, on trial in
+// every other Skirmish: testers have it on until they switch it off, everybody else plays the normal AP there. settings.bigTurns: 'big' = double, 'mid' = 1.5x,
 // false = normal, anything else = the recommended mix (bigTurnsFor in rules.js).
 const turnPick = () => (!TESTER ? (winPick() === 'quota' ? 'mix' : 'normal') : settings.mode !== 'skirmish' || settings.bigTurns === false || (window.__e2eNormalTurns && !winPick()) ? 'normal' : ['mid', 'big'].includes(settings.bigTurns) ? settings.bigTurns : 'mix');
-const bigTurns = () => (turnPick() === 'normal' ? false : { ...(turnPick() === 'mix' ? bigTurnsFor(squadN()) : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap }), done: !TESTER || settings.hitEnds !== false });
+const bigTurns = () => (turnPick() === 'normal' ? false : turnPick() === 'mix' ? bigTurnsFor(squadN()) : { ap: turnPick() === 'mid' ? 1.5 : BIG_TURNS.ap });
 const apNow = (n) => Math.round(SQUAD_AP[n] * (bigTurns() ? bigTurns().ap : 1));
 // Overtime with heavy hits: everybody has it, testers can switch it off.
 const overtime = () => winPick() === 'quota' && !(TESTER && settings.overtime === false);
@@ -3715,14 +3720,13 @@ function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaM
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v !== 'normal' && v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
-$('segDone').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.hitEnds = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
   $('winGroup').classList.toggle('hidden', !ids.length); if (!ids.length) return;
   if (seg.children.length !== ids.length + 1) seg.innerHTML = [...ids.map((id) => [id, WIN_MODES[id].short]), ['', 'DUEL']].map(([v, t]) => '<button data-v="' + v + '">' + t + '</button>').join('');
   for (const b of seg.children) b.classList.toggle('on', b.dataset.v === (on || ''));
-  $('winNote').textContent = (on ? WIN_MODES[on].note + (!TESTER && bigTurns() ? ' Everybody attacks up to twice a turn, and after the second hit they are stuck where they stand: walk and use skills first.' : '') : 'Beat their commander, or every one of their fighters.') + (started && !state.winner ? ' (applies on restart)' : '');
+  $('winNote').textContent = (on ? WIN_MODES[on].note : 'Beat their commander, or every one of their fighters.') + ' Everybody gets two actions a turn, attacks or skills. After the second they are stuck where they stand, so walk first.' + (started && !state.winner ? ' (applies on restart)' : '');
 }
 $('segWin').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.win = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 function paintMenu() {
@@ -3744,9 +3748,9 @@ function paintMenu() {
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
-  $('turnGroup').classList.toggle('hidden', !TESTER); $('segDone').classList.toggle('hidden', !bigTurns());
-  for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick()); for (const b of $('segDone').children) b.classList.toggle('on', (b.dataset.v === 'on') === (settings.hitEnds !== false));
-  $('turnNote').textContent = !bigTurns() ? apNow(squadN()) + ' AP a turn, attack as often as the AP allows.' : apNow(squadN()) + ' AP a turn' + (bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + ', two attacks each.' + (settings.hitEnds !== false ? ' After the second hit that character is stuck: walk and use skills first.' : ' After the second hit it can still walk and use skills.');
+  $('turnGroup').classList.toggle('hidden', !TESTER);
+  for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick());
+  $('turnNote').textContent = apNow(squadN()) + ' AP a turn' + (bigTurns() && bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + '.';
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
@@ -3957,7 +3961,7 @@ function coachTip() {
   const b = STORY_BATTLES[match.fight], s = sel && U(sel), ab = s && !$('btnAbility').classList.contains('hidden') && !$('btnAbility').disabled ? abilityOf(s) : null;
   const h = coach.current({
     lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
-    sel: !!s, canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
+    sel: !!s, left: s ? actionsLeft(state, s) : 0, who: s ? cfgOf(s).name : '', canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
   });
   if (h && h.glow && $(h.glow)) $(h.glow).classList.add('coachGlow');
   return h && h.text;
