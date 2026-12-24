@@ -44,6 +44,8 @@ import { QuotaAura, powerOf, auraColor } from './aura.js';
 import { sfx, unlock, setMuted, isMuted, audioState, playClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
+import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
+import { initPcControls } from './pcControls.js';
 import { initChatter } from './chatter.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
@@ -86,7 +88,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.124.0';
+const VERSION = '2.125.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -110,7 +112,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true };
+const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', ultSource: 'commander', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -166,7 +168,7 @@ try {
   throw e;
 }
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   // the quality level lowers it, see applyQuality
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
@@ -687,7 +689,7 @@ function camGestures() {
   const on = closeOn() && !menuOpen; if (on === camGest) return; camGest = on;
   controls.enablePan = on; controls.screenSpacePanning = false;
   controls.touches = on ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE } : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-  controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+  controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 }
 // The player moved the map themselves: stop gliding; a zoom becomes the new resting distance until CAM / a new fight.
 function camUser(zoomed) {
@@ -731,8 +733,31 @@ function fitCamera(animated) {
   if (!animated) { camera.position.copy(goal); controls.target.set(0, 0, 0); controls.update(); return; }
   glideTo(goal, new THREE.Vector3(), 700);
 }
+/* --------------------------- graphics quality (v2.125, quality.js) --------------------------- */
+let tuner = createTuner(), qLevel = -1;
+const qualityMode = () => (QUALITY_MODES.includes(settings.quality) ? settings.quality : 'auto');
+function applyQuality(force = false) {
+  const l = qualityMode() === 'high' ? 0 : qualityMode() === 'low' ? LOWEST : tuner.level;
+  if (l === qLevel && !force) return;
+  const was = qLevel; qLevel = l;
+  const pr = ratioFor(l, devicePixelRatio); if (Math.abs(renderer.getPixelRatio() - pr) > 0.001) renderer.setPixelRatio(pr);
+  if (l === was) return;
+  key1.castShadow = LEVELS[l].shadow; document.documentElement.classList.toggle('lite', LEVELS[l].lite); paintQuality();
+}
+// Every picture: AUTO listens to how long the last one took. Not while the computer is thinking or something covers the game.
+function stepQuality(raw) {
+  if (qualityMode() !== 'auto' || document.hidden || raw > 1 || (started && state.turn === 'enemy' && !(ex && ex.active)) || videoOpen() || callOpen() || travel.isOpen()) return;
+  tuner.push(raw * 1000, performance.now()); applyQuality();
+}
+function setQuality(v) { settings.quality = v; saveSettings(); sfx.select(); if (v === 'auto') tuner = createTuner(); applyQuality(); paintQuality(); }
+function paintQuality() {
+  const m = qualityMode(), a = $('setQual'), seg = $('segQual');
+  if (a) { a.textContent = m.toUpperCase(); $('setQualS').textContent = m === 'auto' ? 'Lowers itself when the game runs slow. Now: ' + LEVELS[Math.max(0, qLevel)].name.toLowerCase() : m === 'high' ? 'Always the full picture' : 'Fewer pixels, no shadows. For older computers'; }
+  if (seg) for (const b of seg.children) b.classList.toggle('on', b.dataset.v === m);
+}
 let wasPortrait = innerWidth < innerHeight;
 function onResize() {
+  applyQuality(true);   // the window may have moved to a screen with another sharpness
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   const portrait = innerWidth < innerHeight;
@@ -1106,7 +1131,7 @@ function refreshUI() {
   const tip = coachTip();
   $('hint').classList.toggle('coach', !!tip);
   if (ultMode && birdEye && !(cu && cu.area && cu.area() && cu.area().x != null)) h += matchMedia('(pointer: coarse)').matches ? ' · pinch to zoom' : ' · scroll to zoom';
-  if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
+  if (tip) $('hint').innerHTML = '<i>TIP</i> ' + pc.words(tip); else $('hint').textContent = gp.on ? gpHint(h) : pc.words(h);
   paintGoalChip(); paintWinBtn(); paintAuto(); if (prUI) prUI.sync();
   layout();
 }
@@ -2797,7 +2822,7 @@ function undo() {
 // v2.28 (Justin: "easiest way to shuffle between your pieces without seeing them, especially in first person";
 // a quick pop-up is fine). One round TEAM button (right side, mirrors the ULT button) opens a strip of portraits:
 // your monsters (tap = select it, the camera jumps there) and the enemies (tap = lock the camera on it).
-// Works in both cameras. Arrow keys: ◀ ▶ your monsters, ▲ ▼ enemies.
+// Works in both cameras. Arrow keys (pcControls.js): ◀ ▶ your monsters, ▲ ▼ enemies.
 function jumpList(team) { return state.units.filter((u) => u.alive && u.team === team && views.has(u.id) && !isProp(u) && !(team === 'player' && cfgOf(u).isSymbol)); }
 function jumpTo(u) {
   if (!u || !u.alive || !started || menuOpen || state.winner) return;
@@ -2834,11 +2859,6 @@ let jumpOpen = false;
   document.body.append(btn, bar);
   btn.addEventListener('click', () => { unlock(); sfx.select(); setJump(!jumpOpen); });
   bar.addEventListener('click', (e) => { const c = e.target.closest('.jc'); if (!c) return; unlock(); jumpTo(U(c.dataset.id)); setJump(false); });
-  addEventListener('keydown', (e) => {
-    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    const m = { ArrowLeft: ['player', -1], ArrowRight: ['player', 1], ArrowUp: ['enemy', -1], ArrowDown: ['enemy', 1] }[e.key];
-    if (m && started && !menuOpen && !(ex && ex.active)) { e.preventDefault(); jump(m[0], m[1]); }
-  });
 })();
 function paintJump() {
   const cur = sel || lockId || insp, nameOf = (u) => cfgOf(u).name;
@@ -2949,7 +2969,7 @@ dom.addEventListener('pointerdown', (e) => {
   unlock(); pts.set(e.pointerId, 1); skyPts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancelHold();
   if (pts.size === 1) {
     const ti = tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
-    if (started && !menuOpen && pf) holdTimer = setTimeout(() => {
+    if (started && !menuOpen && pf && !e.button) holdTimer = setTimeout(() => {
       holdTimer = null;
       if (tapInfo !== ti || !ti.ok || (pf.isOpen && pf.isOpen())) return;
       const hit = pick(ti.x, ti.y), u = hit && hit.unitId && U(hit.unitId);
@@ -2985,7 +3005,7 @@ dom.addEventListener('pointermove', (e) => {
 dom.addEventListener('pointerup', (e) => {
   pts.delete(e.pointerId); skyPts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold();
   if (tapInfo && tapInfo.held) swallowClick = performance.now() + 500;   // the lift after a hold must not close the card it opened
-  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) onTap(e.clientX, e.clientY);
+  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) { if (e.button === 2) rightClick(e.clientX, e.clientY); else if (!e.button) onTap(e.clientX, e.clientY); }
   if (!pts.size) tapInfo = null;
 });
 dom.addEventListener('wheel', (e) => { if (skyOn()) sky.zoomBy(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0022), ...skyMid(e.clientX, e.clientY), skyWpp); else requestAnimationFrame(() => camUser(true)); }, { passive: true });
@@ -3177,6 +3197,115 @@ function gpHint(h) {
   return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
 }
 
+/* ------------------------------ keyboard + mouse on a PC (v2.125) ------------------------------ */
+// pcControls.js holds the key table, the list of controls and the small key badges; this section says what each action does.
+const pcCovered = () => videoOpen() || stepsOpen() || callOpen() || mapOpen() || travel.isOpen() || (uf && uf.info.active) || glassesShot.info.active || snapScene.info.active;
+const pcCanBack = () => !!(pracTool || (cu && cu.isOpen()) || aim || pendMove || target || sel || insp);
+// Right click: one step back; with nothing to take back, the full card of the piece under the mouse.
+function rightClick(x, y) {
+  if (!started || menuOpen || state.winner) return;
+  if (jumpOpen) { setJump(false); return; }
+  const hit = pick(x, y), u = hit && hit.unitId && U(hit.unitId);
+  if (!playerCanAct() || !(pracTool || (cu && cu.isOpen()) || aim || pendMove || target)) { if (u && pf) { sfx.select(); pf.openMonster(u); return; } }
+  if (playerCanAct() && pcCanBack()) gpBack();
+}
+const pcModal = () => { const root = gpRoot(); return { root, loose: !!root && ['jumpBar', 'setPanel', 'prPanel', 'ultPanel'].includes(root.el.id) }; };   // loose = a small panel, the board stays usable
+function pcConfirm() {
+  if (cu && cu.isOpen()) { if (!gpUseUlt()) sfx.error(); return; }
+  if (aim) {
+    if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1) { aimPick = { x: tg[0].x, z: tg[0].z }; sfx.select(); refreshUI(); } else sfx.error(); return; }
+    startAim(); return;
+  }
+  if (sel && target) { playerAttack(sel, target); return; }
+  if (pendMove) { const p = pendMove, s = U(sel); pendMove = null; playerMove(s, p.x, p.z); }
+}
+function pcAct(id, e) {
+  const tm = $('tmOv');
+  if (document.body.classList.contains('tmOn') && tm && !tm.classList.contains('hidden')) {   // timing prompts: Space is the tap (Duck Shoot needs the mouse)
+    const fire = (to, type) => to.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, pointerId: 78, pointerType: 'mouse', isPrimary: true }));
+    if (id === 'confirm' && !tm.dataset.duck) fire(tm, 'pointerdown'); else if (id === 'confirmUp' && tm.dataset.hold) fire(window, 'pointerup');
+    return true;
+  }
+  if (id === 'confirmUp') return false;
+  if (id === 'back' && videoOpen()) { skipVideo(); return true; }
+  if (pcCovered()) return false;
+  if (id === 'help') { unlock(); sfx.select(); pc.open(); return true; }
+  if (ex && ex.active) return false;   // the cities have their own keys (explore.js)
+  const { root: r, loose } = pcModal();
+  if (r && id === 'back') { if (r.back) r.back(); return true; }
+  if ((r && !loose) || !started || state.winner || menuOpen) return false;
+  unlock();
+  if (id === 'cam') { cycleCam(); return true; }
+  if (id === 'danger') { $('setDanger').click(); return true; }
+  if (id === 'team') { sfx.select(); setJump(!jumpOpen); return true; }
+  if (id === 'log') { blog.open(); return true; }
+  if (id === 'back') { if (playerCanAct() && pcCanBack()) gpBack(); else openMenu(); return true; }
+  if (id === 'prevMine' || id === 'nextMine') { jump('player', id === 'nextMine' ? 1 : -1); return true; }
+  if (id === 'prevFoe' || id === 'nextFoe') { jump('enemy', id === 'nextFoe' ? 1 : -1); return true; }
+  if (id === 'next') { jump('player', e.shiftKey ? -1 : 1); return true; }
+  if (!playerCanAct()) return true;
+  if (id === 'confirm') pcConfirm();
+  else if (id === 'skill') { if (sel) startAim(); else sfx.error(); }
+  else if (id === 'ult') { if (!(cu && cu.isOpen() && gpUseUlt())) { const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); } }
+  else if (id === 'snap') { const b = $('btnSnap'); if (!b.classList.contains('hidden')) b.click(); }
+  else if (id === 'undo') $('btnUndo').click();
+  else if (id === 'end') $('btnEnd').click();
+  return true;
+}
+function pcDigit(n) {
+  if (!started || state.winner || menuOpen || (ex && ex.active) || pcCovered() || document.body.classList.contains('tmOn')) return false;
+  const { root, loose } = pcModal(); if (root && !loose) return false;
+  const u = jumpList('player')[n - 1]; if (u) jumpTo(u); return true;
+}
+// nothing of a fight is on: keys show no badges and the camera keys do nothing
+const pcQuiet = () => !started || menuOpen || !!(ex && ex.active);
+const pc = initPcControls({ on: pcAct, digit: pcDigit, sfx, quiet: pcQuiet });
+// W A S D slides the close camera and the sky view, and turns the other two; Q E turns.
+function pcCamera(dt) {
+  const h = pc.held; if (!h.size) return;
+  if (pcQuiet() || cine || pcCovered() || document.body.classList.contains('tmOn')) return;
+  const { root, loose } = pcModal(); if (root && !loose) return;
+  const x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), y = (h.has('down') ? 1 : 0) - (h.has('up') ? 1 : 0), q = (h.has('turnR') ? 1 : 0) - (h.has('turnL') ? 1 : 0);
+  if (camLast === 'pov') { lookYaw -= (x || q) * dt * 1.8; lookPitch = THREE.MathUtils.clamp(lookPitch - y * dt * 1.2, -1.05, 0.8); return; }
+  if (skyOn()) { const w = innerHeight * 0.8 * skyWpp(sky.want.d) * dt; if (x || y) sky.slide(x * w, y * w); return; }
+  if (camLast !== 'tac' || !controls.enabled) return;
+  const off = tmpV.copy(camera.position).sub(controls.target), close = closeOn(), turn = q || (close ? 0 : x);
+  if (turn || (!close && y)) {
+    const sph = new THREE.Spherical().setFromVector3(off); sph.theta += turn * dt * 1.7;
+    if (!close) sph.phi = THREE.MathUtils.clamp(sph.phi + y * dt * 1.1, controls.minPolarAngle, controls.maxPolarAngle);
+    off.setFromSpherical(sph); camera.position.copy(controls.target).add(off); userMoved = true; camUser(false);
+  }
+  if (close && (x || y)) {
+    const l = Math.hypot(off.x, off.z) || 1, fx0 = -off.x / l, fz0 = -off.z / l, v = off.length() * 0.75 * dt / Math.hypot(x, y), dx = (-fz0 * x - fx0 * y) * v, dz = (fx0 * x - fz0 * y) * v;
+    controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz; userMoved = true; camUser(false);
+  }
+}
+// The tile under the mouse lights up softly, and the pointer becomes a hand over anything a click would use.
+const hover = { x: 0, y: 0, on: false, at: 0, mesh: null };
+dom.addEventListener('pointermove', (e) => { hover.on = e.pointerType === 'mouse' && !e.buttons; hover.x = e.clientX; hover.y = e.clientY; });
+dom.addEventListener('pointerleave', () => { hover.on = false; });
+dom.addEventListener('pointerdown', () => { hover.on = false; });
+function pcHover() {
+  const show = hover.on && !gp.on && playerCanAct() && !cine && !document.body.classList.contains('tmOn');
+  if (!show) { if (hover.mesh && hover.mesh.visible) hover.mesh.visible = false; if (dom.style.cursor) dom.style.cursor = ''; return; }
+  const now = performance.now(); if (now - hover.at < 60) return; hover.at = now;
+  if (!hover.mesh) {
+    tileTex = tileTex || tileTexture();
+    hover.mesh = new THREE.Mesh(new THREE.PlaneGeometry(TS, TS), new THREE.MeshBasicMaterial({ map: tileTex, color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+    hover.mesh.rotation.x = -Math.PI / 2; hover.mesh.renderOrder = 6; scene.add(hover.mesh);
+  }
+  const hit = pick(hover.x, hover.y), u = hit && hit.unitId && U(hit.unitId), t = u || hit;
+  hover.mesh.visible = !!t;
+  if (t) { const p = world(t.x, t.z); hover.mesh.position.set(p.x, p.y + 0.09, p.z); }
+  const m = t && overlays.get(key(t.x, t.z));
+  dom.style.cursor = u || (m && m.visible && !['danger', 'threat', 'threatMove', 'charge'].includes(m.userData.mode)) ? 'pointer' : '';
+}
+// Once per browser: tell PC players where the list is.
+function pcTip() {
+  if (settings.keysTip || !pc.mouse || gp.on) return; settings.keysTip = true; saveSettings();
+  setTimeout(() => gp.toast('Press H for the mouse and keyboard controls'), 1600);
+}
+
 function switchDev(mode = !DEV) { sfx.select(); if (setDevMode(rawStore, mode)) location.reload(); }
 
 /* ------------------------------ buttons & menu ------------------------------ */
@@ -3184,7 +3313,7 @@ $('btnEnd').addEventListener('click', () => {
   unlock();
   if (!playerCanAct()) return;
   if (!prac() && state.ap >= CONFIG.attackCost && hasUsefulAction(state) && !confirmEnd) {
-    $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : 'TAP AGAIN TO END TURN'; sfx.select();
+    $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : pc.words('TAP AGAIN TO END TURN'); sfx.select();
     confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); return;
   }
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
@@ -3197,7 +3326,8 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
+setTimeout(() => applyQuality());
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
@@ -3622,7 +3752,7 @@ function openMenu() { $('rsAsk').classList.add('hidden'); menuOpen = true; $('me
 function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
 
 function newGame() {
-  unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  unlock(); pcTip(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   if (match.mode === 'practice') { startPractice(); return; }
   const wild = wildEnc; setFoeLooks(wild && wild.looks);
@@ -4145,7 +4275,7 @@ const tmpV = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta();
-  gpFrame(raw);
+  gpFrame(raw); stepQuality(raw);
   const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw) * (cine ? cine.scale : 1); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
@@ -4207,6 +4337,7 @@ function frame() {
   if (art.ink) tgtRing.rotation.z += dt * 0.7;
   { const kv = koTarget && koTarget === target && views.get(koTarget); koMark.visible = !!(kv && kv.root.visible); if (koMark.visible) { koMark.position.copy(kv.root.position); koMark.position.y += (kv.giant ? 2.9 : kv.cmd ? 3.6 : 2.45) + Math.sin(T * 4) * 0.06; } }
   selGlow.visible = selRing.visible; if (selGlow.visible) { selGlow.position.copy(selRing.position); selGlow.position.y -= 0.12; selGlow.scale.copy(selRing.scale); selGlow.material.color.setHex(ringColor); selGlow.material.opacity = 0.2 + pulse * 0.15; }
+  pcCamera(Math.min(0.05, raw)); pcHover();
   if (cine) updateCine(Math.min(0.25, raw));   // real time: slow phones must not stretch the cutscene
   else if (!updateCam(dt)) {
     camGestures();
@@ -4359,7 +4490,7 @@ ex = initExplore({
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen(),
+  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
   passiveChip: (box) => passiveUI.chip(box),
   onTravel: () => { unlock(); travel.open(); },
   onActive: (on) => { controls.enabled = !on; },
@@ -4400,11 +4531,14 @@ window.__capsule = {
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
+  quality: () => ({ mode: qualityMode(), level: qLevel, ratio: renderer.getPixelRatio(), shadow: key1.castShadow, set: setQuality }), pc: () => ({ open: pc.isOpen(), held: [...pc.held], hover: !!(hover.mesh && hover.mesh.visible) }),
   polish: () => ({ pend: pendMove, dots: pathGroup.userData.n || 0, ko: koMark.visible, koTarget, freezeUntil, glLost, flashing: [...views.values()].filter((v) => v.flashing).length, audio: audioState() }),
   renderer: () => renderer, fx, ink: () => fx.brush, aura: () => aura, glasses: glassesShot, useUlt: (t) => playerUlt(t), powerUp: (id) => powerUp(views.get(id)), powerRelease: (id, o) => powerRelease(views.get(id), o),
   // v2.35 gamepad hook
   gp: () => ({ on: gp.on, connected: gp.connected, focus: gp.focus ? (gp.focus.id || gp.focus.textContent.trim().slice(0, 24)) : null, cur: { x: gpCur.x, z: gpCur.z, vis: !!(gpCur.mesh && gpCur.mesh.visible) }, pend: pendMove, aim, ultMode, danger: !!settings.danger })
 };
+$('segQual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setQuality(b.dataset.v); });
+$('btnKeys').addEventListener('click', () => { sfx.select(); pc.open(); }); paintQuality();
 // v2.39 art style (menu): fixed for the page load, so picking the other style saves it and reloads.
 {
   const seg = $('segArt');

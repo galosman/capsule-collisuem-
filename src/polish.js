@@ -8,7 +8,7 @@ const CSS = `
 #btnGear.dz::after{content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 6px #ff4d5e}
 #setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px;max-height:calc(100dvh - 74px - var(--sat,0px) - var(--sab,0px));overflow-y:auto}
 #setPanel.hidden{display:none}
-body:has(#setPanel:not(.hidden)) #jumpBtn{visibility:hidden}
+body:has(#setPanel:not(.hidden)) :is(#jumpBtn,#ultBtn,#btnDanger){visibility:hidden}
 #setPanel h4{margin:0 0 4px;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
 #setPanel .srow{display:flex;flex:none;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
 #setPanel .srow:first-of-type{border-top:0}
@@ -50,12 +50,13 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .brush,#cutIn .who{animation-duration:1ms!important}}
 #preview .kob{display:inline-block;background:#e8213f;color:#fff;font-weight:950;padding:1px 7px;border-radius:6px;letter-spacing:.1em;box-shadow:0 0 10px #ff2a4a99;margin-right:2px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
+html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}
 #glNote.show{display:block}
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onMap = null, dev = null, auto = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onKeys = null, onQuality = null, onMap = null, dev = null, auto = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -75,6 +76,8 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
+    '<div class="srow"><div class="tx">Graphics<small id="setQualS"></small></div><button id="setQual">AUTO</button></div>' +
+    '<div class="srow pcOnly"><div class="tx">Mouse + keyboard<small>All the controls in one list (key H)</small></div><button id="setKeys">SHOW</button></div>' +
     (auto ? '<div class="srow"><div class="tx">Auto play<small>Dev: the computer plays your side, on or off any time</small></div><button id="setAuto"></button></div>' : '') +
     (onMap ? '<div class="srow"><div class="tx">Travel map<small>Dev: leave this fight and go anywhere</small></div><button id="setMap">OPEN</button></div>' : '') +
     (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
@@ -107,6 +110,8 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
   if (onMap) document.getElementById('setMap').addEventListener('click', (e) => { e.stopPropagation(); open(false); onMap(); });
   document.getElementById('setLog').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onLog) onLog(); });
+  document.getElementById('setQual').addEventListener('click', (e) => { e.stopPropagation(); if (onQuality) onQuality(); });
+  document.getElementById('setKeys').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onKeys) onKeys(); });
   let paintAuto = null;
   if (auto) {   // v2.113 cheats on: the computer plays your side (also the round AUTO button and key P)
     const b = document.getElementById('setAuto');

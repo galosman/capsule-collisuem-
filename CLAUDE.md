@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.124.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.125.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -282,6 +282,11 @@ Current version: **2.124.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Sims (AI stand-in, points spread): Ankhara 25% at level 4, about 60% at level 10, 75%+ at 13; Mayor 50% at 10, serpent 65% at 10. Striker is best against the Mayor, Protector against Ankhara, Tactician against the serpent. Level 4 to 10 is about 23 Khemet packs.
   - Tests `tests/storyPassive.test.mjs`, `tools/e2e-boss.mjs`.
 - Recorded songs (v2.124, Justin's song for walking around Khemet): a theme in music.js with `track: {src, loop, gain}` plays a file instead of the generated notes (those stay as the stand-in if the file can't load). `src/musicTrack.js` decodes it in 15 s pieces (a whole song would take ~70 MB of phone memory) and blends them without a gap; its header has the ffmpeg line, the format is fixed (48 kHz, 96k, frames of 288 bytes). Loaded only when that place's music starts (Justin worries about data: 2.1 MB for 3 min), goes on where it was after a fight. Hook `__capsule.musicTrack()`. Originals: /mnt/project-files/music/. Tests `tests/musicTrack.test.mjs`, `tools/e2e-music-track.mjs W H tag` (URL env without a query for live).
+- PC controls + graphics quality (v2.125, Justin: "controls and quality option would help"):
+  - `src/pcControls.js`: EVERY fight key is one line in `KEYS` (action, keys, label, button that shows the badge). A rebind screen (Justin asked if it's possible, not built) only has to change that table. main.js section "keyboard + mouse on a PC": `pcAct` (what an action does), `pcCamera` (held WASD / QE), `rightClick` (back, else the piece's card), `pcHover`. Space / Enter = confirm, also the tap of a timing prompt (not Duck Shoot); Esc = back, then the menu; N = end turn (asks once more). City keys stay in explore.js. P is dev auto play.
+  - Phones see none of it: `.pcOnly` needs `body.pc` (a mouse exists or a key was used), badges need `body.keys` (after the first key). List `#kcOv` = key H, ⚙ row, menu button. Hint texts go through `pc.words` (tap becomes click) when the mouse is the main pointer.
+  - `src/quality.js` (pure): `LEVELS` 0-3 (sharpness, shadows, panel blur), `settings.quality` auto (default) | high | low, `createTuner` steps down while the median picture takes over 25 ms, gives the full picture back if that didn't help (iPhone Low Power Mode caps at 30 a second) and climbs back later. main.js `applyQuality` / `stepQuality`. High = exactly the old picture. Without graphics acceleration at 1920x1080: 545 ms a picture on High, 127 on Low. The software browser tests run on AUTO, so they drop to LOW by themselves; `__capsule.quality().set('high')` for screenshots of the full picture.
+  - Tests `tests/quality.test.mjs`, `tools/e2e-pc.mjs W H tag` (MOBILE=1 = phone, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
