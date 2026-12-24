@@ -81,7 +81,7 @@ export function restore(s, u) {
   const back = !u.alive;
   if (back) { u.alive = true; if (unitAt(s, u.x, u.z, u) || !canStand(s, u, u.x, u.z)) { const t = freeSpot(s, u, u.x, u.z); if (!t) { u.alive = false; return false; } u.x = t.x; u.z = t.z; } }
   u.hp = u.maxHp;
-  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt', 'fury', 'zerk', 'encore', 'chain', 'cut']) delete u[k];
+  for (const k of ['status', 'burn', 'frozen', 'downed', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'movedAt', 'attackedAt', 'swung', 'fury', 'zerk', 'encore', 'chain', 'cut']) delete u[k];
   if (s.practice && s.practice.hold) delete s.practice.hold[u.id];
   return back;
 }
@@ -121,7 +121,7 @@ export function fillPractice(s, o) {
   }
   if (o.free && s.turn === 'player') {
     s.ap = FREE_AP;
-    for (const u of s.units) if (u.team === 'player') { delete u.abilityUsed; delete u.movedAt; delete u.attackedAt; }
+    for (const u of s.units) if (u.team === 'player') { delete u.abilityUsed; delete u.movedAt; delete u.attackedAt; delete u.swung; }
   } else if (s.turn === 'player' && s.ap > apMaxOf(s, 'player') + 5) s.ap = apMaxOf(s, 'player');   // free roam was switched off
   if (o.ult) { setUltFill(s, 'player', 1); fillRage(s, 'player'); }
   return healed;

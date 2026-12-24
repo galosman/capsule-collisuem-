@@ -9,7 +9,7 @@ import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, movedOut, attackedOut, swingsLeft, BIG_TURNS, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultMeter, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, MONSTER_ULT_CHARGE, monsterUltOf, mUltMode, mUltReady, mUltPct, mUltUnits, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -80,7 +80,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.107.0';
+const VERSION = '2.108.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1049,7 +1049,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + ab.name.toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'swings' ? ' (NO ATTACKS LEFT)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
@@ -1059,7 +1059,7 @@ function refreshUI() {
   const mine = state.turn === 'player';
   $('turnBadge').textContent = mine ? 'YOUR TURN' : 'ENEMY TURN'; $('turnBadge').className = mine ? '' : 'enemy';
   $('turnNo').textContent = 'TURN ' + state.turnNumber; $('apNum').textContent = state.ap + ' AP';
-  const dots = $('apDots'); dots.innerHTML = ''; dots.classList.toggle('many', apMaxOf(state, state.turn) > 6);   // big squads: 7-9 AP
+  const dots = $('apDots'); dots.innerHTML = ''; dots.classList.toggle('many', apMaxOf(state, state.turn) > 6); dots.classList.toggle('lots', apMaxOf(state, state.turn) > 10);   // big squads: 7-9 AP
   for (let i = 0, n = apMaxOf(state, state.turn); i < n; i++) { const d = document.createElement('i'); d.className = 'apdot' + (i < state.ap ? ' on' : ''); dots.appendChild(d); }
   const stuck = act && !hasUsefulAction(state);
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
@@ -1088,9 +1088,9 @@ function refreshUI() {
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice wall blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
-  else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
+  else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : (state.swings && !cfgOf(s).oneAttack ? 'attacked twice' : 'attacked') + ' — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + rageHint(s);
+  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + (state.swings ? ' · ' + swingsLeft(state, s) + ' attack' + (swingsLeft(state, s) === 1 ? '' : 's') + ' left' : '') + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip();
@@ -2844,6 +2844,7 @@ function handleHit(hit) {
       target = u.id; insp = u.id; sfx.select(); refreshUI(); return;
     }
     if (s && state.ap < CONFIG.attackCost && attackTargets(state, s).includes(u)) { sfx.error(); logLine('Attacks cost 2 AP — you have ' + state.ap + '.'); }
+    else if (s && s.alive && attackedOut(state, s) && chebyshev(s, u) <= cfgOf(s).range) { sfx.error(); logLine('<b>' + cfgOf(s).name + '</b> has no attacks left this turn.'); }
     inspectEnemy(u.id); return;
   }
   if (s && s.alive) {
@@ -3468,9 +3469,12 @@ function paintChapter(inGame, story) {
 function winPick() { return settings.mode === 'skirmish' && readyModes().includes(settings.win) ? settings.win : null; }
 // A mode may bring its own maps (only big ones host "Make Your Quota"). The other sizes are tests: testers only.
 function winMaps() { const m = winPick() && WIN_MODES[winPick()].maps; return m ? m.filter((id, i) => TESTER || !i) : null; }
+// Double AP, two attacks each (on trial): testers have it on until they switch it off, everybody else plays the normal turns.
+const bigTurns = () => TESTER && winPick() === 'quota' && settings.bigTurns !== false;
 const winOpts = () => ({ stay: !!(TESTER && settings.circleStays) });
 function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaMap) ? settings.quotaMap : m[0]) : settings.map; }
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v === 'big'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
@@ -3493,12 +3497,13 @@ function paintMenu() {
   for (const b of $('segSquad').children) b.classList.toggle('on', +b.dataset.v === squadN());
   paintWin();
   { const n = squadN(), small = ['classic', 'random'].includes(pickMap());
-    $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] + ' AP a turn. Edit Team keeps a separate team for this size.') +
+    $('squadNote').textContent = (n === TEAM_SIZE ? 'The standard duel: 5 team slots each.' : n + ' team slots each, ' + SQUAD_AP[n] * (bigTurns() ? BIG_TURNS.ap : 1) + ' AP a turn' + (bigTurns() ? ', and nobody attacks more than twice.' : '.') + ' Edit Team keeps a separate team for this size.') +
       (n >= 6 && small ? ' Tip: big squads have more room on Khemet, Ashford or Azurea.' : '') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('diffNote').textContent = NOTES[settings.difficulty];
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2);
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
   $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
+  $('segTurns').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segTurns').children) b.classList.toggle('on', (b.dataset.v === 'big') === bigTurns());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
@@ -3547,7 +3552,7 @@ function newGame() {
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
     sq = squadN();
-    opts = { map: pickMap(), squad: sq, win: winPick(), winOpts: winOpts() };
+    opts = { map: pickMap(), squad: sq, win: winPick(), winOpts: winOpts(), bigTurns: bigTurns() };
   }
   if (!CARDS_ON) enemyCards = [];
   // Commanders: yours from the profile; ladder rivals lead their stage, skirmish foes get a random commander.

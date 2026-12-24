@@ -7,7 +7,7 @@
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, attackedOut, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, mUltUnits, mUltBlocked, mUltTargets, monsterUltOf, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -309,7 +309,7 @@ function abilityOptions(state, ctx, prof, u) {
     }
   } else if (ab.id === 'stim') {
     // Worth it right before hitting: the ATK gain over the attacks the remaining AP can pay for.
-    const tg = attackTargets(state, u), swings = Math.min(2, Math.floor((state.ap - ab.cost) / CONFIG.attackCost));
+    const tg = attackTargets(state, u), swings = Math.min(2, swingsLeft(state, u), Math.floor((state.ap - ab.cost) / CONFIG.attackCost));
     if (tg.length && swings > 0 && u.hp - stimCost(u) > u.maxHp * 0.3) {
       const best = () => Math.max(...tg.map((t) => attackScore(state, ctx, prof, u, u, t)));
       const plain = best();
@@ -458,6 +458,7 @@ function abilityOptions(state, ctx, prof, u) {
 }
 
 // All sensible actions for `team` right now, best first (scores include the profile's noise).
+const SPREAD = 3;   // big turns: what a second walk by the same piece has to be worth on top
 function candidates(state, team, prof, rng) {
   const ctx = buildContext(state, team, prof);
   if (!ctx.foes.length) return [];
@@ -481,10 +482,11 @@ function candidates(state, team, prof, rng) {
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
+    const again = state.swings && u.movedAt === turnStamp(state) ? SPREAD : 0;   // big turns: everybody gets a go before somebody runs twice
     for (const m of movableTiles(state, u)) {
       const cost = freeMove ? 0 : m.cost;
       const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - cost);
-      consider(there - here - 0.25 * cost, { type: 'move', unitId: u.id, x: m.x, z: m.z });
+      consider(there - here - 0.25 * cost - again, { type: 'move', unitId: u.id, x: m.x, z: m.z });
     }
   }
   return list.filter((c) => c.score >= 0.4).sort((a, b) => b.score - a.score);

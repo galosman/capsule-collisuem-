@@ -13,6 +13,7 @@ export const QUOTA = {
   quotas: 2,                       // how many Quotas win the fight: 2 = 50% each
   radius: 2.95,                    // of the circle, in tiles (6 across, 32 tiles)
   base: 0.8,                       // commander health compared with a normal fight, so a team that runs at the base has a real chance
+  bigBase: 1.1,                    // the same with big turns (double AP): a rush gets there a round earlier and hits harder
   side: 4,                         // how far from the middle the circle moves, in tiles each way along the fair line
   warn: 20                         // the next spot shows once somebody needs this many % or less for a Quota
 };
@@ -41,7 +42,7 @@ WIN_MODES.quota = {
   wonText: 'You made your Quota twice. 100%.', lostText: 'They made their Quota twice, before you did.',
   setup(s, { stay = false, flip = 1 } = {}) {
     const w = { need: 100, no: 0, stay: stay || s.board[0].includes('Void'), flip: flip < 0 ? -1 : 1, next: null };
-    for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * QUOTA.base);
+    for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * (s.swings ? QUOTA.bigBase : QUOTA.base));
     w.spots = [circleAt(s.board.length, w, 0)]; return w;
   },
   turn(s, ended) {

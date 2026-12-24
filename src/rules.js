@@ -159,6 +159,9 @@ export const TEAM_SIZE = 5;   // team SLOTS: a Colossus takes 2
 // v2.47 any-size squads (Skirmish SQUAD SIZE): 1v1 up to 8v8. AP per turn scales so each piece acts about as
 // often as in 5v5 (tuned with tools/squad-sim.mjs). The Symbol / Commander never takes a slot.
 export const SQUAD_MIN = 1, SQUAD_MAX = 8;
+// Big turns (Justin's idea, on trial in Make Your Quota): twice the AP, but nobody attacks more than twice a turn, so
+// the AP goes to the whole team. createState `bigTurns`; without it `state.swings` is not set and nothing changes.
+export const BIG_TURNS = { ap: 2, swings: 2 };
 export const SQUAD_AP = { 1: 3, 2: 4, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9 };
 export const squadOk = (n) => Number.isInteger(n) && n >= SQUAD_MIN && n <= SQUAD_MAX;
 export const squadCost = (type) => (CONFIG.monsters[type] && CONFIG.monsters[type].squadCost) || 1;
@@ -409,7 +412,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, ultSource = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -417,6 +420,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const size = squadOk(squad) ? squad : TEAM_SIZE;
   const ap0 = size === TEAM_SIZE ? CONFIG.startingAP : SQUAD_AP[size];
   const ap = { player: ap0, enemy: ap0, ...(apBy || {}) };
+  if (bigTurns) for (const t of ['player', 'enemy']) ap[t] *= BIG_TURNS.ap;
   const units = [], fielded = {};
   for (const team of ['player', 'enemy']) {
     const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
@@ -463,6 +467,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) { st.ult[t].meter = ultCharge(cm[t]); st.ult[t].cd = 0; }
   }
   if (size !== TEAM_SIZE) st.squad = size;
+  if (bigTurns) st.swings = BIG_TURNS.swings;
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }
   for (const t of ['player', 'enemy']) if (fielded[t]) (st.field = st.field || {})[t] = { cmd: cm[t], advisor: field[t].advisor };
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
@@ -1202,7 +1207,12 @@ export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => !!cfgOf(u).oneMove && u.movedAt === turnStamp(s) && !(u.free && u.free.move);
-export const attackedOut = (s, u) => !!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s) && !(u.free && u.free.attack);
+export const attackedOut = (s, u) => ((!!cfgOf(u).oneAttack && u.attackedAt === turnStamp(s)) || swingsLeft(s, u) <= 0) && !(u.free && u.free.attack);
+// Big turns: how many attacks a unit has left this turn (Infinity = no limit). An ability that hits somebody counts as one.
+const swingsUsed = (s, u) => (u.swung && u.swung.at === turnStamp(s) ? u.swung.n : 0);
+export const swingsLeft = (s, u) => (s.swings ? Math.max(0, (cfgOf(u).oneAttack ? 1 : s.swings) - swingsUsed(s, u)) : Infinity);
+const countSwing = (s, u) => { if (s.swings) u.swung = { at: turnStamp(s), n: swingsUsed(s, u) + 1 }; };
+export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
 export const stunned = (s, u) => !!(u.status && u.status.stun) && u.status.stun === turnStamp(s);
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
@@ -1400,7 +1410,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   if (!canAttack(state, attacker, defender)) return null;
   attacker.attackedAt = turnStamp(state);
   if (attacker.free && attacker.free.attack) attacker.free.attack = false;   // Last March
-  else state.ap -= CONFIG.attackCost;
+  else { state.ap -= CONFIG.attackCost; countSwing(state, attacker); }
   const dc0 = cfgOf(defender);
   // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
   if (defender.frozen && timing.parry) timing = { ...timing, parry: undefined };   // frozen: no parry
@@ -1680,6 +1690,7 @@ export function abilityBlocked(state, u) {
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.abilityUsed === turnStamp(state)) return 'used';
+  if (isStrike(ab) && !ab.again && swingsLeft(state, u) <= 0) return 'swings';
   if (state.ap < ab.cost) return 'ap';
   return null;
 }
@@ -1826,6 +1837,7 @@ export function performAbility(state, u, x, z) {
   if (!t) return null;
   const ab = abilityOf(u);
   state.ap -= ab.cost; delete u.encore;
+  if (isStrike(ab) && !ab.again) countSwing(state, u);   // his free Last Call costs neither
   u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
   if (ab.id === 'fortify') setStatus(u, 'fortify', true);
