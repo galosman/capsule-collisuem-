@@ -19,22 +19,11 @@ export const BOSSES = {
     { kind: 'marks', n: 3, name: 'Sold!', dmg: 44, hint: 'Three spots, and this one really hurts. Step out of the purple', chip: 'SOLD! · STEP OUT' }
   ] } }
 };
-// Help for whoever is stuck: only for these bosses + the serpent, always the player's choice (⚙ Easier bosses, or the button on
-// the result screen after `after` losses to the same boss).
-export const HELP = { after: 2, hp: 1.25, ap: 1, tell: 0.6 };
-export const HELP_TEXT = 'You get +' + HELP.ap + ' AP a turn, your commander +' + Math.round((HELP.hp - 1) * 100) + '% health, and the big attacks hit 40% softer.';
-export const HELP_FIGHTS = [...Object.keys(BOSSES), 'serpent'];
+// There is no help and no easier setting (Justin: "we're not holding hands"): whoever is stuck levels up their passive instead,
+// see storyPassive.js.
 
 // createState options for a story boss fight.
 export function bossOptions(id, symbolHp = 1) {
   const b = BOSSES[id]; if (!b) return { symbolHpMult: { enemy: symbolHp } };
   return { apBy: { enemy: b.ap }, symbolHpMult: { enemy: b.symbolHp }, boss: { tell: b.tell } };
-}
-const softer = (t) => t && { ...t, ...(t.wave ? { wave: Math.round(t.wave * HELP.tell) } : {}), ...(t.coil ? { coil: Math.round(t.coil * HELP.tell) } : {}), ...(t.attacks ? { attacks: t.attacks.map((a) => ({ ...a, dmg: Math.round(a.dmg * HELP.tell) })) } : {}) };
-// The same options with the help switched on. `ap0` = the player's AP when the options don't say.
-export function withHelp(o, ap0 = 6) {
-  const out = { ...o, apBy: { ...o.apBy, player: ((o.apBy && o.apBy.player) || ap0) + HELP.ap }, symbolHpMult: { ...o.symbolHpMult, player: HELP.hp } };
-  if (o.boss) out.boss = { ...o.boss, tell: softer(o.boss.tell) };
-  if (o.story && o.story.goal && o.story.goal.tell) out.story = { ...o.story, goal: { ...o.story.goal, tell: softer(o.story.goal.tell) } };
-  return out;
 }

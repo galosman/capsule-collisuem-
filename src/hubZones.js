@@ -317,6 +317,9 @@ export const isOpen = (e, done) => !e.requires || !!done.dev || e.requires.every
 export const exitOpen = (x, done) => !!x.to && isOpen(x, done);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// v2.114 a pack you have beaten stays around and can be fought again; a boss is gone for good.
+export const rematch = (e, done) => !e.boss && !!done.again && done.cleared(e.id);
+export const stillThere = (e, done) => !done.cleared(e.id) || rematch(e, done);
 // The closest thing the player can interact with, or null. done: { cache(id), cleared(id) } from the save.
 // `goals` (story missions): the current objective wins over whoever happens to stand a little closer in a crowded room.
 export function nearestInteractable(zone, pos, done, goals = []) {
@@ -329,6 +332,7 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   if (zone.travel) consider('travel', zone.travel, centre(zone.travel), RANGE.travel);   // v2.84: the signpost that opens the travel map
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions
+  if (!best) for (const e of zone.encounters) if (rematch(e, done)) consider('encounter', e, centre(e), RANGE.encounter);   // v2.114 beaten packs, for XP
   return best;
 }
 // A wild encounter close enough to start a fight by walking into it.

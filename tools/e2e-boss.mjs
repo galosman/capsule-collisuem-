@@ -1,4 +1,4 @@
-// v2.112 hard story bosses: what they wind up is drawn + named, it lands as you end the turn, fight again / help after two losses, ⚙ setting.
+// v2.112 hard story bosses: what they wind up is drawn + named, it lands as you end the turn, FIGHT AGAIN, and the leveled passive: points, chip, beaten packs again for XP.
 // node tools/e2e-boss.mjs 390 844 portrait   (URL env without a query for live; BOSS=khemet|therma)
 import path from 'path'; import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
@@ -32,15 +32,24 @@ await end(); ok(await until(() => !window.__capsule.state.tell), 'it lands when 
 const after = await ev((l) => l.map(([id]) => window.__capsule.state.units.find((u) => u.id === id).hp), hit); ok(hit.length && hit.every(([, hp], i) => after[i] < hp), 'whoever stayed is hit: ' + hit.length);
 // losing
 const lose = async () => { await until(() => window.__capsule.state.turn === 'player'); await page.waitForTimeout(600); await ev(() => window.__capsule.forceEnd('enemy', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(500); };
-await lose(); ok(await page.isVisible('#btnRetry') && !(await page.isVisible('#btnHelp')), 'first loss: FIGHT AGAIN, no help yet');
-await page.tap('#btnRetry'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(2000);
-ok(await ev(() => window.__capsule.state.ap) === ap && await ev(() => !window.__capsule.state.tell), 'same fight again, same AP');
-await lose(); ok(await page.isVisible('#btnHelp') && await page.isVisible('#helpNote'), 'second loss offers help: ' + await page.textContent('#helpNote')); await shot('help');
-await page.tap('#btnHelp'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(2000);
-ok(await ev(() => window.__capsule.state.ap) === ap + 1, 'with help: +1 AP');
-await page.tap('#btnGear'); await page.waitForTimeout(300); await ev(() => document.getElementById('setEasy').scrollIntoView({ block: 'center' })); await shot('gear'); await page.tap('#setEasy'); ok(await page.textContent('#setEasy') === 'ON', '⚙ Easier story bosses ON'); await page.tap('#btnGear');
-await lose(); ok((await page.textContent('#btnRetry')).includes('HELP IS ON') && !(await page.isVisible('#btnHelp')), 'setting on: the button says so');
-await page.tap('#btnRetry'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(1500); await ev(() => window.__capsule.forceEnd('player', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(400);
-ok(!(await page.isVisible('#btnRetry')) && !(await page.isVisible('#btnHelp')) && await page.textContent('#resultTitle') === 'BOSS DEFEATED', 'win: no retry buttons');
+await lose(); ok(await page.isVisible('#btnRetry') && !(await page.$('#btnHelp')), 'loss: FIGHT AGAIN, no help'); ok(/level \d fight/.test(await page.textContent('#resultLv')), 'it says how to get stronger: ' + await page.textContent('#resultLv')); await shot('lost');
+await page.tap('#btnPassive'); await page.waitForTimeout(400); const free = await ev(() => window.__capsule.explore().save.freePoints); ok(free >= 3, 'points from an old save: ' + free); await shot('passive');
+const sb = await ev(() => { const b = document.querySelector('#plOv .sheet').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }); ok(sb, 'passive screen fits');
+for (const t of ['striker', 'tactician', 'tactician', 'tactician'].slice(0, free)) await page.tap(`#plOv [data-t=${t}][data-d="1"]`);
+const got = await ev(() => window.__capsule.explore().save.points); ok(got.striker === 1 && got.tactician === Math.min(3, free - 1), 'points spent ' + JSON.stringify(got)); await shot('spent');
+await page.tap('#plOv .done'); await page.tap('#btnRetry'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(2000);
+ok(await ev(() => window.__capsule.state.ap) === ap + Math.floor(got.tactician / 3) && await ev(() => !!window.__capsule.state.grown), 'the fight uses them, AP ' + await ev(() => window.__capsule.state.ap));
+await page.tap('#btnGear'); await page.waitForTimeout(300); ok(!(await page.$('#setEasy')), 'no easier setting'); await page.tap('#btnGear');
+await ev(() => window.__capsule.forceEnd('player', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(500);
+ok(!(await page.isVisible('#btnRetry')) && await page.textContent('#resultTitle') === 'BOSS DEFEATED' && /\+\d+ XP/.test(await page.textContent('#resultLv')), 'win: ' + await page.textContent('#resultLv')); await shot('won');
 await page.tap('#btnAgain'); await page.waitForTimeout(1200); ok(await ev(() => window.__capsule.explore().active), 'back in the city');
+for (let i = 0; i < 40 && await ev(() => window.__capsule.explore().scene); i++) { await ev(() => window.__capsule.explore().skipScene()); await page.waitForTimeout(400); }
+await page.waitForTimeout(800); ok(/LV \d/.test(await page.textContent('#xSquad .lv')), 'chip: ' + await page.textContent('#xSquad .lv')); await shot('city');
+await page.tap('#xSquad .lv'); await page.waitForTimeout(300); ok(await page.isVisible('#plOv') && !(await page.isVisible('#team')), 'chip opens the passive, not the team'); await page.tap('#plOv .pfX');
+const P = th ? [27, 18.5] : [25.5, 18.5]; await ev(([x, z]) => { const m = window.__capsule.explore().me; m.x = x; m.z = z + 1; }, P); await page.waitForTimeout(700);
+ok((await page.textContent('#xAct')).includes('FIGHT AGAIN'), 'a beaten pack: ' + await page.textContent('#xAct')); await shot('pack');
+ok(!(await ev(() => window.__capsule.started)), 'it does not jump you'); await page.tap('#xAct'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(1500);
+const gold = await ev(() => window.__capsule.explore().save.gold); await ev(() => window.__capsule.forceEnd('player', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(500);
+ok(/\+\d+ XP/.test(await page.textContent('#resultLv')) && await ev(() => window.__capsule.explore().save.gold) === gold && await page.isVisible('#btnRetry'), 'XP again, no gold twice, FIGHT AGAIN: ' + await page.textContent('#resultLv')); await shot('grind');
+await page.tap('#btnToMenu'); await page.waitForTimeout(600); await ev(() => document.querySelector('#segMode [data-v=story], #segMode button:nth-child(3)').click()); await page.waitForTimeout(400); ok(/PASSIVE/.test(await page.textContent('#btnStoryLv')), 'story menu: ' + await page.textContent('#btnStoryLv'));
 const bad = logs.filter((l) => /pageerror|^\[error\]/.test(l) && !/404|ERR_/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | ')); await browser.close();

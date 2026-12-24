@@ -1,5 +1,6 @@
 // How hard are the story bosses, for every commander ULT? The computer plays your side with the original 5 (bossTuning.js = the numbers).
-//   node tools/boss-sim.mjs 100 [encounter id | serpent]     HELP=1 = with the help on, DODGE=0 = your commander never steps out,
+//   node tools/boss-sim.mjs 100 [encounter id | serpent]     LV=9 = your passive at that level (SPLIT=4,4,0 =
+//   points per track, default even over the first two), DODGE=0 = your commander never steps out,
 //   HARD=1 = hard CPU, TEAM=a,b,c,d,e = your team, OVR='{"ap":7}' = try other numbers. Runs on all cores.
 import os from 'os';
 import { Worker, isMainThread, parentPort } from 'worker_threads';
@@ -7,16 +8,18 @@ import { createState, endTurn, mulberry32 } from '../src/rules.js';
 import { ZONES } from '../src/hubZones.js';
 import { bossSetup } from '../src/ladderRivals.js';
 import { COMMANDER_IDS, HERO_ULT_IDS, setHeroUlt } from '../src/commanders.js';
-import { BOSSES, bossOptions, withHelp } from '../src/bossTuning.js';
+import { BOSSES, bossOptions } from '../src/bossTuning.js';
+import { cleanPoints, grownFor } from '../src/storyPassive.js';
 import { storyBattle } from '../src/storyBattles.js';
 import { playAiTurn, stepOut, heroUlt } from '../tests/helpers.mjs';
 const env = process.env, encs = Object.values(ZONES).flatMap((z) => z.encounters.map((e) => ({ ...e, z })));
 if (env.OVR) for (const b of Object.values(BOSSES)) Object.assign(b, JSON.parse(env.OVR));
+const points = (lv) => { const [protector, striker, tactician] = env.SPLIT ? env.SPLIT.split(',').map(Number) : [Math.ceil((lv - 1) / 2), Math.floor((lv - 1) / 2), 0]; return cleanPoints({ protector, striker, tactician }, lv); };
 function fight(id, who, seed) {
   const rng = mulberry32(seed * 7919 + 13); let o;
   if (id === 'serpent') { setHeroUlt(who); o = storyBattle('serpent'); }
   else { const e = encs.find((q) => q.id === id), rs = bossSetup(e.rival); o = { arena: e.z.arena || e.z.theme, ...bossOptions(id, e.symbolHp), teams: { player: env.TEAM ? env.TEAM.split(',') : null, enemy: e.team }, commanders: { player: who, enemy: rs.kit }, rival: rs.rival }; }
-  const s = createState({ seed, ...(env.HELP ? withHelp(o) : o) }); let n = 0;
+  const s = createState({ seed, ...o, grown: env.LV ? grownFor(points(+env.LV), id) : null }); let n = 0;
   while (!s.winner && n++ < 160) { const t = s.turn; if (env.DODGE !== '0') stepOut(s); heroUlt(s); playAiTurn(s, t, t === 'enemy' && env.HARD ? 'hard' : 'normal', rng); if (!s.winner) endTurn(s); }
   return [s.winner === 'player' ? 1 : 0, s.turnNumber];
 }
