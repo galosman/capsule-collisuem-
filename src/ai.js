@@ -64,6 +64,8 @@ function distanceField(state, type, target, tiles = null) {
     for (const [dx, dz] of (march ? DIRS.concat(DIAGS) : DIRS)) {
       const x = cur.x + dx, z = cur.z + dz;
       if (!inBounds(x, z)) continue;
+      // A marching Knight can't squeeze diagonally between two blocked tiles (rules.js), so the way around counts.
+      if (dx && dz && ![[cur.x + dx, cur.z], [cur.x, cur.z + dz]].some(([a, b]) => Number.isFinite(enterCost(probe, terrainAt(state, a, b))))) continue;
       const c = cur.c + stepCost, k = key(x, z);
       if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); open.push({ x, z, c }); }
     }
