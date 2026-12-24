@@ -148,13 +148,15 @@ export const DAD_BATTLE = {
 // Full-screen pictures (storyStills.js). PLACEHOLDERS until Justin's own are here: save the new one (16:9, the people in the
 // middle half) under a NEW file name in assets/cutscenes and change the path.
 //   hold   how long a picture stands before the first line, in milliseconds     after   how long after the last line
+// Justin's clips (v2.140): NAME.mp4 without sound, its sound NAME.mp3, its first picture NAME.jpg. New version = `tools/square-art/clip.sh`.
+const film = (n) => ({ src: 'assets/cutscenes/' + n + '.jpg', video: 'assets/cutscenes/' + n + '.mp4', sound: 'assets/cutscenes/' + n + '.mp3' });
 const DOORWAY = [
-  { src: 'assets/cutscenes/sera_dad.jpg', hold: 1300, lines: [['seraphina', 'Dad, your arm…'], ['dad', 'Ahhh, leave me alone!']] }   // Dad's line is Justin's
+  { ...film('sera_dad'), hold: 4300, music: null, lines: [['seraphina', 'Dad, your arm…'], ['dad', 'Ahhh, leave me alone!']] }   // Dad's line is Justin's
 ];
 // Straight from the one to the other, no fade: same position, years apart.
 const LYING_DOWN = [
-  { src: 'assets/cutscenes/sera_floor.jpg', hold: 2200, after: 1900, music: null, lines: [['seraphina', '*sigh*'], ['seraphina', 'I\'m sorry, Dad.']] },
-  { src: 'assets/cutscenes/sera_tree.jpg', hold: 2600, after: 900, music: 'exploreSquare', lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
+  { ...film('sera_floor'), hold: 2400, after: 900, playOut: true, music: null, lines: [['seraphina', '*sigh*'], ['seraphina', 'I\'m sorry, Dad.']] },
+  { ...film('sera_tree'), hold: 3600, after: 900, music: null, lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
 ];
 
 // `zone` on a step = where the story goes on from there, until another step says otherwise.

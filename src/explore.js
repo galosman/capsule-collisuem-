@@ -1225,6 +1225,7 @@ export function initExplore(deps) {
   // The next step may be somewhere else (v2.139 Sera goes home): a short black fade, and you stand in the new place.
   async function moveOn() {
     if (!mission || !active) return;
+    if (deps.onMissionAhead) deps.onMissionAhead(mission.ahead());
     const m = mission, to = m.zone(); if (to.id === zone.id) { refreshMission(); return; }
     await fade(true); if (mission !== m || !active) { fade(false); return; }
     useZone(); goal = null; prepare(); refreshMission(); if (deps.onZone) deps.onZone(zone); await fade(false);

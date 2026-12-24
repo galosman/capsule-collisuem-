@@ -131,7 +131,7 @@ export const STORY_UNITS = {
   // v2.139 Sera's father, drunk, one arm dark red. Only in the bathroom (squareStory.js DAD_BATTLE); why his arm looks like
   // that is never said here.
   seraDad: {
-    name: 'Dad', element: 'Neutral', human: true, hp: 150, atk: 16, def: 10, move: 2, range: 1, crit: 0, model: 'seraDad', coat: 0x6a706c, hat: 0x3a3a3a, unitClass: 'melee',
+    name: 'Dad', element: 'Neutral', human: true, hp: 150, atk: 16, def: 10, move: 2, range: 1, crit: 0, model: 'seraDad', coat: 0xd8d0be, hat: 0x1c1a1c, unitClass: 'melee',
     role: 'Father', trait: 'Human (Neutral). He has been drinking. He doesn\'t see who is standing in front of him.'
   },
   // What a missed Quota sends: red shadows of the people it took.

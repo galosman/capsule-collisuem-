@@ -112,6 +112,8 @@ export function createMission(id, save) {
     zone: () => zoneView(place(), has),
     sig: () => id + ':' + ((save.data.prologues[id] || { flags: [] }).flags.length),
     step: () => steps.find((s) => !stepDone(s, has)) || null,
+    // Films of the next few steps, to load them before they are needed.
+    ahead: () => { const i = steps.indexOf(m.step()); return i < 0 ? [] : steps.slice(i, i + 4).filter((s) => s.k === 'stills').flatMap((s) => s.shots); },
     get finished() { return !m.step(); },
     set: (flag) => save.set(id, flag),
     // Objective line + where it points (cell centre), or null while a scene is about to play.

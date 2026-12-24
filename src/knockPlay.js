@@ -1,5 +1,5 @@
 // The end of the fight with Dad, on screen (v2.139, Justin): Sera throws paint, it knocks him out cold, she stands there
-// shocked. The rules are dodgeGoal.js, the words are the battle's `last` (squareStory.js): { after: [[name, text], ..], log }.
+// shocked. Some of the paint hits the lamp, it bursts, and the room turns from warm to cold blue. The rules are dodgeGoal.js, the words are the battle's `last` (squareStory.js): { after: [[name, text], ..], log }.
 // main.js hands over what it needs as `d`, the same way as for escapePlay.js. A tap skips the waiting.
 import { THREE } from './models.js';
 import { dodger, dodgeFoe } from './dodgeGoal.js';
@@ -37,7 +37,14 @@ export function createKnockPlay(d) {
     const from = v.root.position.clone(), tilt = (r) => { if (v.ink) v.ink.lean = r; else v.body.rotation.z = r; }, side = d.side(from.clone().setY(0).lengthSq() > 0.5 ? from.clone().setY(0).negate() : away), grow = (k) => drop.scale.setScalar(0.62 * (1 + 0.3 * Math.sin(k * Math.PI)));
     const put = (k) => v.root.position.copy(from).addScaledVector(away, 0.28 * d.tile * k);
     await d.tween(300, (k) => { put(k); tilt(-side * 0.22 * k); grow(k); drop.position.copy(head()); });
-    await d.tween(850, (k) => { tilt(-side * (0.22 * (1 - k) + 0.1 * Math.sin(k * 9))); drop.position.copy(head()); });
+    const lamp = d.lampAt(), bit = drop.clone(), h0 = head(); bit.material = drop.material.clone(); if (lamp) d.scene.add(bit);
+    let hit = false; const crack = () => { if (hit) return; hit = true; d.scene.remove(bit); bit.material.dispose(); d.sfx.shatter(); if (lamp) d.fx.burst(lamp, 0xffd890, { count: 26, speed: 2.6, size: 0.14, life: 0.9 }); };
+    await d.tween(950, (k) => {
+      tilt(-side * (0.22 * (1 - k) + 0.1 * Math.sin(k * 9))); drop.position.copy(head());
+      if (k < 0.34 && lamp) { const q = k / 0.34; bit.scale.setScalar(0.3); bit.position.lerpVectors(h0, lamp, q); bit.position.y += Math.sin(q * Math.PI) * 0.5; bit.material.rotation = q * 6; }
+      else { crack(); d.lampTo(k < 0.46 ? 1 : k < 0.54 ? 0.25 : k < 0.66 ? 0.9 : k < 0.72 ? 0.35 : 1); }   // it flickers twice, then it's gone
+    });
+    crack(); d.lampTo(1);
     if (!ok()) return stop();
     await d.camWait([her, him, { x: him.x + 1, z: him.z }, { x: him.x, z: him.z + 1 }, { x: him.x - 1, z: him.z }, { x: him.x, z: him.z - 1 }], 0); if (!ok()) return stop();
     if (v.root.userData.base) v.root.userData.base.visible = false;

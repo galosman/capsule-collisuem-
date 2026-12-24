@@ -27,7 +27,7 @@ test('every mission step points at something that exists', () => {
     let z = CAMPAIGN_ZONES[m.zone];
     for (const s of m.steps) {
       if (s.zone) z = CAMPAIGN_ZONES[s.zone];
-      if (s.k === 'stills') for (const q of s.shots) { assert.ok(fs.existsSync(new URL('../' + q.src, import.meta.url)), q.src); for (const [who] of q.lines) assert.ok(CAMPAIGN_SPEAKERS[who], who); }
+      if (s.k === 'stills') for (const q of s.shots) { for (const f of [q.video, q.sound]) if (f) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); assert.ok(fs.existsSync(new URL('../' + q.src, import.meta.url)), q.src); for (const [who] of q.lines) assert.ok(CAMPAIGN_SPEAKERS[who], who); }
       if (s.spot) assert.ok(z.spots.some((q) => q.id === s.spot), s.spot);
       for (const id of s.k === 'scene' ? [s.id] : s.scene ? [s.scene] : s.npcs ? Object.values(s.npcs) : []) assert.ok(CAMPAIGN_SCENES[id], id);
       for (const n of s.npc ? [s.npc] : s.npcs ? Object.keys(s.npcs) : []) assert.ok(z.npcs.some((q) => q.id === n), n);

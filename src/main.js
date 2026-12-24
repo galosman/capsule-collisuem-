@@ -71,8 +71,9 @@ import { isEscape } from './escapeGoal.js';
 import { createEscapePlay } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
+import { BATH_DARK } from './homeLook.js';
 import { CAMPAIGN_SPEAKERS } from './campaignScenes.js';
-import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState } from './storyStills.js';
+import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState, loadShots } from './storyStills.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
@@ -96,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.139.1';
+const VERSION = '2.140.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2437,12 +2438,24 @@ const storyPlay = {
 };
 const escape = createEscapePlay(storyPlay);
 // v2.139 the fight with Sera's dad: her one move ends it, then the still pictures come up (squareStory.js).
-const knock = createKnockPlay({ ...storyPlay, finished: () => { mission.set('won:' + match.fight); xpGiven = true; quietNow = false; backToMission(); } });
+// The bathroom's lamp bursts: `k` 0 = as it was, 1 = only the moon is left. Everything goes from one look to the other in place.
+function lampTo(k) {
+  const a = lookOf('bathroom'), b = BATH_DARK, c = new THREE.Color(), mix = (l, i) => { l.color.setHex(a[i][0]).lerp(c.setHex(b[i][0]), k); }, bulb = arena.group.userData.lamp;
+  arenaKey = '';   // the next fight in here gets the lamp back
+  mix(hemi, 'hemi'); hemi.groundColor.setHex(a.hemi[1]).lerp(c.setHex(b.hemi[1]), k); hemi.intensity = a.hemi[2] + (b.hemi[2] - a.hemi[2]) * k;
+  for (const [l, i] of [[key1, 'key'], [fill, 'fill'], [rim, 'rim']]) { mix(l, i); l.intensity = a[i][1] + (b[i][1] - a[i][1]) * k; }
+  if (scene.fog) scene.fog.color.setHex(a.fogExp[0]).lerp(c.setHex(b.fog), k);
+  if (bulb) bulb.visible = k < 0.5;
+  document.documentElement.style.background = document.body.style.background = k < 0.5 ? a.bg : b.bg;
+  for (const v of views.values()) if (v.ink) v.body.traverse((o) => { if (o.material && o.material.userData.flash) o.material.color.setHex(0xffffff).lerp(c.setHex(b.people), k); });
+}
+const lampAt = () => { const l = arena.group.userData.lamp; return l ? l.getWorldPosition(new THREE.Vector3()) : null; };
+const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { mission.set('won:' + match.fight); xpGiven = true; quietNow = false; backToMission(); } });
 // Story fights with their own way out: no result screen, whoever asks for the end (the rules, a test, the dev button).
 function storyEnding(tk) {
   if (match.mode !== 'mission' || !mission) return false;
   const p = isEscape(state) ? escape : isDodge(state) ? knock : null; if (!p) return false;
-  busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.winner = 'player'; refreshUI(); p.play(tk); return true;
+  busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.winner = 'player'; state.tell = null; refreshUI(); p.play(tk); return true;
 }
 // v2.91 the two Enforcers who came with Kael: they stand at the exits, off the board, and never take part.
 const holdMen = new THREE.Group(); scene.add(holdMen);
@@ -4634,8 +4647,9 @@ ex = initExplore({
     await playPhoneCall({ lines: s.lines, callers: s.callers, sfx, calm: !settings.juice || fx.reduced, onCut: () => { quietNow = true; updateMusic(); } });   // the line goes dead, the music with it
     callNow = quietNow = false;
   },
+  onMissionAhead: (shots) => { if (shots.length) loadShots(shots); },
   onMissionStills: async (s) => {
-    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
+    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u) => playClip(u), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
     stillsTheme = undefined;
   },
   onMissionDone: (m) => missionDone(m),
