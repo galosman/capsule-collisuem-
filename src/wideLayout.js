@@ -81,7 +81,7 @@ const CSS = `
 }
 /* Big screens (TV at 1080p and up): everything pinned to the edges reads 20% larger from the couch. */
 @media (min-width:1600px) and (min-height:900px){
-  #topbar,#ticker,#card,#dock,#hint,#preview,#setPanel,#rivalChip,#ultBtn,#ultPanel,#jumpBtn,#jumpBar,#btnDanger,#xHud>*{zoom:1.2}
+  #topbar,#ticker,#card,#dock,#hint,#preview,#setPanel,#rivalChip,#ultBtn,#ultPanel,#jumpBtn,#jumpBar,#btnDanger,#btnAuto,#xHud>*{zoom:1.2}
 }
 /* invisible but still touchable: a thumb landing where the stick was grabs it, and the touch brings it back */
 body.kbd #xHud #xStick{opacity:0;transition:opacity .25s}

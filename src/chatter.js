@@ -84,7 +84,7 @@ html.ink #say::after{border-color:#1b1814;border-width:0 1.5px 1.5px 0}
 @media (min-width:1600px) and (min-height:900px){#say{font-size:17px;max-width:330px;border-radius:20px}#say img{width:36px;height:36px}#say b{font-size:11.5px}}
 `;
 // The bubble slides out of the way of these (top pieces push it down, the rest push it up).
-const TOP = ['topbar', 'ticker', 'rivalChip', 'btnDevWin'], BOTTOM = ['card', 'hint', 'preview', 'dock', 'ultPanel', 'jumpBar', 'ultBtn', 'jumpBtn', 'btnDanger'];
+const TOP = ['topbar', 'ticker', 'rivalChip', 'btnDevWin'], BOTTOM = ['card', 'hint', 'preview', 'dock', 'ultPanel', 'jumpBar', 'ultBtn', 'jumpBtn', 'btnDanger', 'btnAuto'];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // deps: onLine(id, text) (a line was just spoken), enabled(), blocked() (don't show now), speaker(id) → { name, img, x, y, seen } in screen pixels or null when gone

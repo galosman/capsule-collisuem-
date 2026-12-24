@@ -55,7 +55,7 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onMap = null, dev = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onMap = null, dev = null, auto = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -76,6 +76,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
+    (auto ? '<div class="srow"><div class="tx">Auto play<small>Dev: the computer plays your side, on or off any time</small></div><button id="setAuto"></button></div>' : '') +
     (onMap ? '<div class="srow"><div class="tx">Travel map<small>Dev: leave this fight and go anywhere</small></div><button id="setMap">OPEN</button></div>' : '') +
     (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
   panel.querySelector('.srow').appendChild(old);
@@ -107,6 +108,12 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);
   if (onMap) document.getElementById('setMap').addEventListener('click', (e) => { e.stopPropagation(); open(false); onMap(); });
   document.getElementById('setLog').addEventListener('click', (e) => { e.stopPropagation(); open(false); if (onLog) onLog(); });
+  let paintAuto = null;
+  if (auto) {   // v2.113 cheats on: the computer plays your side (also the round AUTO button and key P)
+    const b = document.getElementById('setAuto');
+    paintAuto = () => { b.textContent = auto.on() ? 'ON' : 'OFF'; b.classList.toggle('on', auto.on()); b.disabled = !auto.ok(); };
+    b.addEventListener('click', (e) => { e.stopPropagation(); auto.set(); }); paintAuto();
+  }
   if (dev) {   // v2.69 testers only: cheats on / off. In a fight it asks once more, because the reload ends the fight.
     const b = document.getElementById('setDev'), note = document.getElementById('setDevS'), idle = note.textContent; let sure = null;
     const show = () => { b.textContent = dev.on ? 'ON' : 'OFF'; b.classList.toggle('on', dev.on); b.setAttribute('aria-pressed', String(dev.on)); note.textContent = idle; };
@@ -143,5 +150,5 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     const b = document.getElementById('glReload'); if (b) b.onclick = () => location.reload();
   }
 
-  return { cutIn, glNote, paint, close: () => open(false) };
+  return { cutIn, glNote, paint, paintAuto, close: () => open(false) };
 }

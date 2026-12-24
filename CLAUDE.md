@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.112.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.113.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -262,6 +262,8 @@ Current version: **2.112.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Sims `node tools/boss-sim.mjs 60 [id]` (every commander ULT; HELP=1, DODGE=0, HARD=1): AI stand-in with the original 5 wins about 25%, with help about 40-60%. Serpent by ULT: Maelstrom 24-28%, Sands 36-42%, Overclock 46-48% (the AI never used the hero ULTs before, `heroUlt` in tests/helpers.mjs plays them). The HARD CPU is EASIER than normal for these squads: don't use it as a difficulty knob.
   - Counter squads (Justin: "countering whatever team the game forces you to play with"): `node tools/counter-sim.mjs` searches for enemy squads that beat a given team. Nothing uses it yet: today only the serpent fixes the whole squad.
   - Tests `tests/bosses.test.mjs`, `tools/e2e-boss.mjs W H tag` (BOSS=therma, URL env without a query for live).
+- Auto play (v2.113, Justin: "auto play mode for dev modes", "hop in or out at any moment"): cheats on (DEV) only. Round AUTO / STOP button above TEAM, a row in ⚙, key P; every fight except Practice. main.js section "auto play": `autoOn`, `setAuto`, `runAuto` (started by `stepAuto()` in frame() whenever it is your turn), and `playAiAction(a, team, tk)`, which plays one planned action on screen for the enemy AND for auto play. Off = the action on screen finishes, then you get the rest of the AP. The ☰ menu pauses it, it stays on into the next fight, off after a reload. While on: no parry or aim prompts (counts as no tap), DEV ULT refills only once per turn.
+  - `src/autoPlay.js` `autoAction` (pure) = the normal AI plus what story fights need: the commander leaves purple tiles, the hero's own ULTs, the Level 5 formation. A new story goal the AI can't know = add it there. Tests `tests/autoPlay.test.mjs`, `tools/e2e-autoplay.mjs W H tag` (QUICK=1, STORY=1, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

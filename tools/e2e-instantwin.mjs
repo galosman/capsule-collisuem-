@@ -32,7 +32,7 @@ await click('#segMode button[data-v=skirmish]'); await click('#btnStart'); await
 ok(!(await seen()), 'no WIN button in a skirmish'); await ev(() => window.__capsule.quit()); await wait(500);
 
 /* wild pack: your turn, then in the middle of the enemy's turn */
-await click('#segMode button[data-v=story]'); await wait(200); await click('#storyBar [data-z=ashford]'); await click('#btnStart'); await until(() => window.__capsule.explore().active); await skip();
+await click('#segMode button[data-v=story]'); await wait(200); await ev(() => window.__capsule.explore().save.setWhere('ashford')); await click('#btnStart'); await until(() => window.__capsule.explore().active); await skip();
 ok(!(await seen()), 'hidden while walking');
 await wild('ash-ember'); ok(await seen(), 'WIN button in a wild fight'); await shot('wild');
 const gold = await ev(() => window.__capsule.explore().save.gold);
@@ -47,7 +47,7 @@ ok(await ev(() => window.__capsule.state.winner === 'player' && window.__capsule
 await click('#btnAgain'); await until(() => window.__capsule.explore().active); await skip(); await click('#xMenu'); await wait(400);
 
 /* boss: the scene after it plays */
-await click('#storyBar [data-z=khemet]'); await click('#btnStart'); await until(() => window.__capsule.explore().zone.id === 'khemet'); await skip();
+await ev(() => window.__capsule.explore().save.setWhere('khemet')); await click('#btnStart'); await until(() => window.__capsule.explore().zone.id === 'khemet'); await skip();
 await wild('khe-boss'); ok(await seen(), 'WIN button in a boss fight'); await shot('boss');
 await page.tap('#btnDevWin'); await result(); ok((await page.textContent('#resultTitle')) === 'BOSS DEFEATED', 'boss: ' + await page.textContent('#resultTitle'));
 await click('#btnAgain'); ok(await until(() => !!window.__capsule.explore().scene), 'the scene after the boss plays: ' + await ev(() => window.__capsule.explore().scene)); await skip();

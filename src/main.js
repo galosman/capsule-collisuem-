@@ -36,6 +36,7 @@ import { arenaLife } from './inkLife.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
 import { planAction } from './ai.js';
+import { autoAction } from './autoPlay.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
@@ -82,7 +83,7 @@ import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.112.0';
+const VERSION = '2.113.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1076,7 +1077,7 @@ function refreshUI() {
   if (!started) h = 'Choose a difficulty and start the duel';
   else if (state.winner) h = 'Match over';
   else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
-  else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
+  else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
@@ -1099,7 +1100,7 @@ function refreshUI() {
   $('hint').classList.toggle('coach', !!tip);
   if (ultMode && birdEye && !(cu && cu.area && cu.area() && cu.area().x != null)) h += matchMedia('(pointer: coarse)').matches ? ' · pinch to zoom' : ' · scroll to zoom';
   if (tip) $('hint').innerHTML = '<i>TIP</i> ' + tip; else $('hint').textContent = gp.on ? gpHint(h) : h;
-  paintGoalChip(); paintWinBtn(); if (prUI) prUI.sync();
+  paintGoalChip(); paintWinBtn(); paintAuto(); if (prUI) prUI.sync();
   layout();
 }
 
@@ -2507,58 +2508,100 @@ async function runEnemyTurn(tk) {
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
     await sleep(320);
     if (tk !== runToken) return;
-    const a = planAction(state, 'enemy', match.ai, Math.random, match.style);
-    if (a.type === 'end') break;
-    if (a.type === 'mult') {
-      const ev = performMonsterUlt(state, U(a.unitId), a.x, a.z);
-      if (!ev) break;
-      refreshUI(); await playMonsterUlt(ev); if (tk !== runToken) return;
-    } else if (a.type === 'ult') {
-      const ev = performUlt(state, 'enemy', a.target || {});
-      if (!ev) break;
-      refreshUI(); await playUlt(ev); if (tk !== runToken) return;
-    } else if (a.type === 'snap') {
-      const ev = performSnap(state, U(a.unitId)); if (!ev) break;
-      await playRage(ev, tk); if (tk !== runToken) return;
-    } else if (a.type === 'move') {
-      const u = U(a.unitId), from = { x: u.x, z: u.z }, ev = performMove(state, u, a.x, a.z);
-      if (!ev) break;
-      ringId = u.id; ringColor = 0xff5a72;
-      refreshUI(); await camWait(u.stealth && hiddenNow(state, u) ? [] : [from, u]); if (tk !== runToken) return; await animateMove(ev);
-      if (tk !== runToken) return;
-      const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, 'e', hiddenNow(state, u) ? adv : moveLine(ev));
-    } else if (a.type === 'ability') {
-      const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
-      if (!evs) break;
-      refreshUI(); await camWait([u, { x: a.x, z: a.z }]); if (tk !== runToken) return;
-      for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
-    } else if (a.type === 'attack') {
-      const at = U(a.attackerId), df = U(a.defenderId);
-      let timing = {};
-      if (df && df.team === 'player' && parriesLeft(df) > 0 && canAttack(state, at, df)) {
-        ringId = at.id; ringColor = 0xff5a72;
-        refreshUI(); await camWait([at, df], 300); await sleep(260); if (tk !== runToken) return;
-        const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
-        const r = renderer.domElement.getBoundingClientRect();
-        timing = { parry: await parryPrompt((tmpV.x * 0.5 + 0.5) * r.width + r.left, (-tmpV.y * 0.5 + 0.5) * r.height + r.top) };
-        if (tk !== runToken) return;
-      }
-      const evs = performAttack(state, at, df, Math.random, timing);
-      if (!evs) break;
-      ringId = at.id; ringColor = 0xff5a72;
-      refreshUI(); await camWait([at, df]); if (tk !== runToken) return;
-      for (const ev of evs) {
-        await playAttack(ev);
-        if (tk !== runToken) return;
-        logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
-      }
-    }
-    refreshUI();
+    if (!await playAiAction(planAction(state, 'enemy', match.ai, Math.random, match.style), 'enemy', tk)) break;
   }
   if (tk !== runToken) return;
   ringId = null;
   if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
+}
+
+// One planned action on screen, for the enemy or for your side (auto play). False = this side is done, or the fight is gone.
+async function playAiAction(a, team, tk) {
+  const mine = team === 'player', col = mine ? 0xffe08a : 0xff5a72;
+  if (a.type === 'end') return false;
+  if (a.type === 'mult') {
+    const ev = performMonsterUlt(state, U(a.unitId), a.x, a.z);
+    if (!ev) return false;
+    refreshUI(); await playMonsterUlt(ev); if (tk !== runToken) return false;
+  } else if (a.type === 'ult') {
+    const ev = performUlt(state, team, a.target || {});
+    if (!ev) return false;
+    refreshUI(); await playUlt(ev); if (tk !== runToken) return false;
+  } else if (a.type === 'snap') {
+    const ev = performSnap(state, U(a.unitId)); if (!ev) return false;
+    await playRage(ev, tk); if (tk !== runToken) return false;
+  } else if (a.type === 'move') {
+    const u = U(a.unitId), from = { x: u.x, z: u.z }, ev = performMove(state, u, a.x, a.z);
+    if (!ev) return false;
+    ringId = u.id; ringColor = col;
+    refreshUI(); await camWait(!mine && u.stealth && hiddenNow(state, u) ? [] : [from, u]); if (tk !== runToken) return false; await animateMove(ev);
+    if (tk !== runToken) return false;
+    const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', !mine && hiddenNow(state, u) ? adv : moveLine(ev));
+  } else if (a.type === 'ability') {
+    const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
+    if (!evs) return false;
+    refreshUI(); await camWait([u, { x: a.x, z: a.z }]); if (tk !== runToken) return false;
+    for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return false; }
+  } else if (a.type === 'attack') {
+    const at = U(a.attackerId), df = U(a.defenderId);
+    let timing = {};
+    if (df && df.team === 'player' && !autoOn && parriesLeft(df) > 0 && canAttack(state, at, df)) {
+      ringId = at.id; ringColor = col;
+      refreshUI(); await camWait([at, df], 300); await sleep(260); if (tk !== runToken) return false;
+      const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      timing = { parry: await parryPrompt((tmpV.x * 0.5 + 0.5) * r.width + r.left, (-tmpV.y * 0.5 + 0.5) * r.height + r.top) };
+      if (tk !== runToken) return false;
+    }
+    const evs = performAttack(state, at, df, Math.random, timing);
+    if (!evs) return false;
+    ringId = at.id; ringColor = col;
+    refreshUI(); await camWait([at, df]); if (tk !== runToken) return false;
+    for (const ev of evs) {
+      await playAttack(ev);
+      if (tk !== runToken) return false;
+      logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
+    }
+  }
+  refreshUI();
+  return true;
+}
+
+/* ------------------------------ auto play (dev mode) ------------------------------ */
+// v2.113 (Justin: "auto play mode for dev modes", "hop in or out at any moment"): with cheats on, AUTO above the TEAM button
+// (also in ⚙, key P) lets the computer play your side in any fight. frame() starts it as soon as it is your turn, on or off
+// counts at once: whatever is on screen finishes, then the turn is yours (or the computer's) with the AP that is left.
+let autoOn = false, autoRun = -1, autoUlt = '';   // autoRun = the runToken being played; autoUlt = the turn a ULT was used in (DEV ULT refills only once)
+const autoOk = () => DEV && started && !state.winner && !prac();
+function setAuto(on) {
+  if (on && !autoOk()) return;
+  autoOn = on; (on ? sfx.select : sfx.deselect)();
+  logLine(on ? 'AUTO PLAY: the computer plays your side.' : 'AUTO PLAY off: you play.', 'p'); refreshUI();
+}
+async function runAuto() {
+  const tk = runToken; let guard = 0; autoRun = tk; autoUlt = '';
+  cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
+  busy = true; undoStack = []; sel = insp = target = ringId = null; aim = aimPick = ultMode = pendMove = null; if (cu) cu.close(); refreshUI();
+  let more = true;
+  while (more && guard++ < 60) {
+    await sleep(320); while (menuOpen && tk === runToken) await sleep(150);   // the pause menu pauses it
+    if (tk !== runToken) return;
+    if (!autoOn || state.winner) break;
+    const a = autoAction(state, 'player', match.ai); if (a.type === 'ult' || a.type === 'mult' || a.type === 'snap') autoUlt = turnKey();
+    more = await playAiAction(a, 'player', tk);
+    if (tk !== runToken) return;
+  }
+  ringId = null; autoRun = -1; focusGoal.set(0, 0, 0);
+  if (state.winner) { finishGame(); return; }
+  if (!autoOn) { busy = false; refreshUI(); checkAutoEnd(); return; }
+  await beginTurn(endTurn(state), tk);
+}
+function stepAuto() { if (autoOn && autoRun !== runToken && autoOk() && playerCanAct()) runAuto(); }
+function paintAuto() {
+  const b = $('btnAuto'); if (!b) return;
+  b.classList.toggle('hidden', !autoOk() || menuOpen); b.classList.toggle('on', autoOn); b.setAttribute('aria-pressed', String(autoOn));
+  b.innerHTML = autoOn ? '<i>❚❚</i>STOP' : '<i>▶</i>AUTO'; if (ui2 && ui2.paintAuto) ui2.paintAuto();
 }
 
 let rewardGiven = false;
@@ -3145,7 +3188,7 @@ $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ settings, saveSettings, sfx, dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
 initWideLayout({ settings });
 $('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
@@ -4088,7 +4131,7 @@ function frame() {
   const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw) * (cine ? cine.scale : 1); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return;
-  noteTurn();
+  noteTurn(); stepAuto();
   const tl = syncTitle();
   menuLive.update(dt, tl);
   for (const v of views.values()) if (v.status) {
@@ -4334,7 +4377,7 @@ window.__capsule = {
   select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
   chat: () => chat, say: (k, id, f) => sayFor(k, id, f),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
-  quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
+  auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
@@ -4400,6 +4443,20 @@ body:has(#setPanel:not(.hidden)) #btnDevWin{visibility:hidden}
   document.head.appendChild(css);
   const b = document.createElement('button'); b.id = 'btnDevWin'; b.className = 'hidden'; b.textContent = '⏩ WIN'; b.setAttribute('aria-label', 'Dev: win this fight now');
   b.addEventListener('click', instantWin); document.body.appendChild(b);
+}
+// Dev mode (v2.113): the AUTO button, see "auto play" above.
+if (DEV) {
+  const css = document.createElement('style');
+  css.textContent = `#btnAuto{position:fixed;right:calc(10px + var(--sar,0px));bottom:calc(var(--ultB,96px) + 64px);z-index:7;width:56px;height:56px;padding:0;border-radius:50%;border:1.5px solid #5df0a0;background:#0f3a24f0;color:#dfffe9;font:900 10.5px system-ui,-apple-system,sans-serif;letter-spacing:.06em;box-shadow:0 4px 14px #0008;touch-action:manipulation}
+#btnAuto i{display:block;font-style:normal;font-size:14px;line-height:1.1;letter-spacing:0}
+#btnAuto.on{background:#5df0a0;color:#06301b;box-shadow:0 0 0 3px #5df0a055,0 4px 14px #0008}
+#btnAuto.hidden,body.tmOn #btnAuto,body.ufOn #btnAuto,body.exploring #btnAuto,body.titleOn #btnAuto,body.holdEnd #btnAuto{display:none}
+body:has(#setPanel:not(.hidden)) #btnAuto,body:has(#jumpBar:not(.hidden)) #btnAuto,body:has(#ultPanel:not(.hidden)) #btnAuto{visibility:hidden}
+@media ${WIDE_MQ}{#btnAuto{right:var(--sR);bottom:calc(var(--rowB) + 70px)}}`;
+  document.head.appendChild(css);
+  const b = document.createElement('button'); b.id = 'btnAuto'; b.className = 'hidden'; b.setAttribute('aria-label', 'Dev: the computer plays your side');
+  b.addEventListener('click', () => { unlock(); setAuto(!autoOn); }); document.body.appendChild(b);
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'p' && !e.repeat && !e.ctrlKey && !e.metaKey && !menuOpen && !(ex && ex.active) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) setAuto(!autoOn); });
 }
 // Dev mode (v2.32.1, Justin: "a dev version where the ult is always available"): DEV ULT: ALWAYS READY keeps your
 // ULT meter full (commander or monster ULTs; used monster ULTs come back) so ULTs can be practised. Dev saves only.
@@ -4473,6 +4530,7 @@ if (DEV) {
   if (prev && prev.parentNode) prev.parentNode.insertBefore(b, prev.nextSibling);
 }
 function devUltFill() {
+  if (autoOn && autoUlt === turnKey()) return;   // auto play: one free ULT per turn, or it would never stop
   if (DEV && settings.devUlt && !prac() && started && !state.winner) fillRage(state, 'player');
   if (!DEV || !settings.devUlt || prac() || !started || !state.ult || !state.ult.player || state.winner) return;
   const g = state.ult.player;
