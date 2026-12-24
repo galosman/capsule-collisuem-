@@ -68,28 +68,24 @@ test('every capsule can walk or hop to the enemy base from every start tile of t
 });
 test('the circle moves after every Quota unless told to stay', () => { const s = make(); assert.equal(s.win.stay, false); s.win.score.enemy = 49; put(s, 'enemy', 1); round(s); assert.notEqual(s.win.spots[0].cx, 7.5); });
 
-/* ---- the clock, three versions on trial ---- */
-const clocked = (clock) => make({ winOpts: { clock } });
-const quiet = (s) => { for (const u of s.units) if (!cfgOf(u).isSymbol) { u.x = u.team === 'player' ? 0 : s.board.length - 1; } };
-test('no clock unless asked for', () => { assert.equal(make().win.clock, undefined); });
-test('hit: time up hurts everybody outside, never kills, spares the commander, and the circle moves', () => {
-  const s = clocked('hit'), n = QUOTA.clock.hit.rounds; put(s, 'player', 1); put(s, 'enemy', 1);
-  const weak = livingUnits(s, 'player').find((u) => !cfgOf(u).isSymbol && !s.win.spots[0].tiles.some((t) => t.x === u.x && t.z === u.z)); weak.hp = 3;
-  const hp = new Map(s.units.map((u) => [u.id, u.hp])), tiles = s.win.spots[0].tiles; let ev = [];
-  for (let i = 0; i < n; i++) { endTurn(s); ev = endTurn(s); }
-  const c = ev.find((e) => e.type === 'clock' && e.hits); assert.ok(c); assert.equal(weak.hp, 1); assert.equal(s.win.no, 1); assert.equal(s.win.clock.left, n);
-  for (const u of livingUnits(s)) { const safe = cfgOf(u).isSymbol || tiles.some((t) => t.x === u.x && t.z === u.z); assert.equal(c.hits.some((h) => h.unitId === u.id), !safe, u.id); assert.ok(safe ? u.hp >= hp.get(u.id) : u.hp >= 1); }
+/* ---- overtime ---- */
+const { from, every, hurt } = QUOTA.overtime;
+const ot = () => make({ winOpts: { overtime: true } });
+const apart = (s) => { for (const u of men(s, 'player')) u.x = 0; for (const u of men(s, 'enemy')) u.x = s.board.length - 1; };
+test('no overtime unless asked for', () => { assert.equal(make().win.clock, undefined); });
+test('the timer starts at round 7 and the first heavy hit lands when it runs out, then again and again', () => {
+  const s = ot(), hits = [], starts = [];
+  while (s.turnNumber < from + 2 * every && !s.winner) { apart(s); for (const u of s.units) u.hp = u.maxHp; const n = s.turnNumber; for (const e of round(s)) if (e.type === 'clock') { if (e.hits) hits.push(n); if (e.start) starts.push(s.turnNumber); } }
+  assert.deepEqual(starts, [from]); assert.deepEqual(hits, [from + every - 1, from + 2 * every - 1]);
 });
-test('most: the higher % wins when time is up, level = the next % wins', () => {
-  const s = clocked('most'); s.win.score.enemy = 5; s.win.clock.left = 1; quiet(s); round(s); assert.equal(s.winner, 'enemy'); assert.equal(s.winReason, 'objective');
-  const q = clocked('most'); q.win.clock.left = 1; quiet(q); round(q); assert.equal(q.winner, null); assert.ok(q.win.clock.sudden);
-  put(q, 'player', 1); round(q); assert.equal(q.winner, 'player');
+test('a heavy hit costs everybody outside, never kills, spares the commander, and the circle moves', () => {
+  const s = ot(); apart(s); put(s, 'player', 1); put(s, 'enemy', 1, 9); s.win.clock.left = 1;
+  const inside = [men(s, 'player')[0], men(s, 'enemy')[0]].map((u) => u.id), weak = men(s, 'player')[3]; weak.hp = 3;
+  const ev = round(s).find((e) => e.hits); assert.equal(weak.hp, 1); assert.equal(s.win.no, 1); assert.equal(s.win.clock.left, every);
+  for (const u of livingUnits(s)) { const h = ev.hits.find((x) => x.unitId === u.id), safe = cfgOf(u).isSymbol || inside.includes(u.id); assert.equal(!h, safe, u.id); if (h && u !== weak) assert.equal(h.dmg, Math.round(u.maxHp * hurt)); }
 });
-test('beat: the lower % starts again at 0 and has to get past the higher one in time', () => {
-  const start = () => { const s = clocked('beat'); s.win.score.player = 24; s.win.score.enemy = 12; s.win.clock.left = 1; quiet(s); round(s); return s; };
-  const s = start(); assert.equal(s.win.clock.chaser, 'enemy'); assert.equal(s.win.clock.beat, 24); assert.equal(s.win.score.enemy, 0); assert.equal(s.win.no, 1);
-  put(s, 'player', 3); round(s); assert.equal(s.win.score.player, 24, 'the leader only defends now');
-  s.win.clock.left = 1; quiet(s); round(s); assert.equal(s.winner, 'player');
-  const q = start(); q.win.score.enemy = 24; put(q, 'enemy', 1); round(q); assert.equal(q.winner, 'enemy');
-  const l = clocked('beat'); l.win.clock.left = 1; quiet(l); round(l); assert.equal(l.win.clock.chaser, undefined); assert.equal(l.win.clock.left, QUOTA.clock.beat.rounds);
+test('a Quota made as the timer runs out moves the circle, so the hit waits a round', () => {
+  const s = ot(); apart(s); s.win.score.player = 49; put(s, 'player', 1); s.win.clock.left = 1;
+  const ev = round(s); assert.ok(ev.find((e) => e.type === 'fill').made); assert.ok(!ev.some((e) => e.hits)); assert.equal(s.win.clock.left, 1);
+  apart(s); assert.ok(round(s).some((e) => e.hits));
 });
