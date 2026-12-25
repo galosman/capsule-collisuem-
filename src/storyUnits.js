@@ -9,10 +9,12 @@
 import { RAGE, LAST_CALL, RED_ARC } from './rage.js';
 import { LEVEL5_UNIT } from './levelFive.js';
 import { WAGON_UNITS } from './wagonStory.js';
+import { HUNT_UNITS } from './beakHunt.js';
 
 import { SERPENT } from './serpentTuning.js';
 
 export const STORY_UNITS = {
+  ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
   // Kael before the Enforcers (form kael_pre_enforcer): leads the harbor fights, no ULT. One slot, and (Justin) the one
   // story piece that is also a normal capsule: `roster: true` puts him in the ROSTER, finishing the harbor unlocks him.
   kaelYoung: {

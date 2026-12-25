@@ -2,12 +2,12 @@
 // Pure (storage injected). Shape:
 //   { v, originId, era: 'prologue' | 'episode_replay', hero: { id, name, ult, ults }, played: null | bool, hints: [ids],
 //     current, prologues: { kael: { flags: [...], done } }, episodes: {}, rapport: {} }
-// A prologue's flags: 'seen:<scene>', 'won:<fight>', 'talk:<npc>', 'code:<spot>'.
+// A prologue's flags: 'seen:<scene>', 'won:<fight>', 'talk:<npc>', 'code:<spot>', 'trap:<spot>'.
 import { HERO_ULTS } from './commanders.js';
 
 export const CAMPAIGN_KEY = 'capsule.campaign.v1';
 export const ORIGIN_IDS = ['kael', 'orphan', 'cleo', 'therma', 'seraphina', 'phattra'];
-export const CHAPTER_IDS = ['aethelReturn', 'level5', 'kaelWalk'];   // story missions after the prologues (v2.85): same flags, never your origin
+export const CHAPTER_IDS = ['aethelReturn', 'level5', 'kaelWalk', 'beakHunt'];   // story missions after the prologues (v2.85): same flags, never your origin
 const SAVED = [...ORIGIN_IDS, ...CHAPTER_IDS];
 export const cleanHeroName = (n) => String(n == null ? '' : n).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
@@ -48,6 +48,7 @@ export function createCampaignSave(storage) {
     setCurrent(id) { data.current = id; write(); },
     has: (id, flag) => !!(data.prologues[id] && data.prologues[id].flags.includes(flag)),
     set(id, flag) { const p = pro(id); if (p.flags.includes(flag)) return false; p.flags.push(flag); write(); return true; },
+    unset(id, flag) { const p = pro(id), i = p.flags.indexOf(flag); if (i < 0) return false; p.flags.splice(i, 1); write(); return true; },   // a trap picked up again
     started: (id) => !!(data.prologues[id] && data.prologues[id].flags.length),
     done: (id) => !!(data.prologues[id] && data.prologues[id].done),
     // The first finished prologue is your origin; the others can still be played afterwards.

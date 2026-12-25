@@ -4,6 +4,7 @@
 //   coil   it whips around itself: everything within 2 tiles. Step back.
 // v2.112 the commander bosses (bossTuning.js) list their own `attacks`: { kind, name, dmg, hint, chip, .. } in a fixed order:
 //   cross  one whole row + one whole column, through the most people      ring   everything within `reach` of the boss
+//   prey   3x3 on whoever stands most alone; the boss lands there itself (beakHunt.js)
 //   band   `width` rows or columns side by side, from edge to edge        marks  `n` 3x3 spots on your people
 export const TELL_NAMES = { wave: 'Tidal Wave', coil: 'Coil Whip' };
 const TALL = new Set(['Pillar']);
@@ -44,6 +45,11 @@ function withGap(tell, board, hero, shut) {
 }
 const SHUT = new Set(['Pillar', 'Crate', 'Void']);
 const pickTiles = (board, on) => board.flatMap((row, z) => row.map((t, x) => ({ x, z, t }))).filter((q) => !SHUT.has(q.t) && on(q.x, q.z)).map(({ x, z }) => ({ x, z }));
+// Whoever stands farthest from a friend (a tie: the weakest). The commander only when nobody else is left.
+export function preyOf(foes, hero) {
+  const list = foes.filter((u) => !hero || u.x !== hero.x || u.z !== hero.z), alone = (u) => Math.min(99, ...foes.filter((f) => f !== u).map((f) => Math.max(Math.abs(f.x - u.x), Math.abs(f.z - u.z))));
+  return (list.length ? list : foes).reduce((b, u) => (!b || alone(u) > alone(b) || (alone(u) === alone(b) && u.hp < b.hp) ? u : b), null);
+}
 // Tiles of one listed attack: it goes where most of your people stand (a tie: where the commander is).
 export function attackTiles(board, body, foes, hero, a) {
   const N = board.length, worth = (on) => foes.filter((u) => on(u.x, u.z)).length * 10 + (hero && on(hero.x, hero.z) ? 1 : 0);
@@ -51,6 +57,7 @@ export function attackTiles(board, body, foes, hero, a) {
   if (a.kind === 'ring') return coilTiles(board, body, a.reach || 2).filter((t) => !SHUT.has(board[t.z][t.x]));
   if (a.kind === 'cross') return pickTiles(board, most(idx.flatMap((i) => idx.map((j) => (x, z) => x === i || z === j))));
   if (a.kind === 'band') return pickTiles(board, most(idx.slice(0, N - a.width + 1).flatMap((i) => [(x) => x >= i && x < i + a.width, (_, z) => z >= i && z < i + a.width])));
+  if (a.kind === 'prey') { const p = preyOf(foes, hero); return p ? pickTiles(board, (x, z) => Math.abs(x - p.x) <= 1 && Math.abs(z - p.z) <= 1) : []; }
   const spots = [], hit = (x, z) => spots.some((c) => Math.abs(c.x - x) <= 1 && Math.abs(c.z - z) <= 1);   // marks
   for (let k = 0; k < a.n; k++) {
     const left = foes.filter((u) => !hit(u.x, u.z)); if (!left.length) break;
@@ -63,8 +70,8 @@ export function attackTiles(board, body, foes, hero, a) {
 export function nextTell(board, body, foes, hero, rule, round, shut = () => false) {
   if (round < rule.first || (round - rule.first) % rule.every) return null;
   if (rule.attacks) {
-    const a = rule.attacks[((round - rule.first) / rule.every) % rule.attacks.length], { kind, name, dmg, hint, chip } = a;
-    return withGap({ kind, name, dmg, hint, chip, tiles: attackTiles(board, body, foes, hero, a) }, board, hero, shut);
+    const a = rule.attacks[((round - rule.first) / rule.every) % rule.attacks.length], { kind, name, dmg, hint, chip } = a, prey = kind === 'prey' && preyOf(foes, hero);
+    return withGap({ kind, name, dmg, hint, chip, ...(prey ? { at: { x: prey.x, z: prey.z } } : {}), tiles: attackTiles(board, body, foes, hero, a) }, board, hero, shut);
   }
   const kind = rule.order[((round - rule.first) / rule.every) % rule.order.length];
   if (kind === 'coil') return withGap({ kind, dmg: rule.coil, tiles: coilTiles(board, body) }, board, hero, shut);

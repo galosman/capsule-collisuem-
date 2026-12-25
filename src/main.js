@@ -61,6 +61,7 @@ import { portraitOf } from './portraits.js';
 import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
+import { layTraps } from './beakHunt.js';
 import { createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
@@ -97,7 +98,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.146.0';
+const VERSION = '2.147.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -110,7 +111,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', south: 'exploreSouth', southHunt: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -284,6 +285,13 @@ function applyArena(theme, size) {
   const ext = size * TS / 2 + 1.2;
   Object.assign(key1.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 80 }); key1.shadow.camera.updateProjectionMatrix();
   const kk = Math.max(1, size / 8); key1.position.set(-7 * kk, 13 * kk, 8 * kk);
+}
+// v2.147 the same place after dark (a story fight with `night: true`): cold moonlight, the lamps stay warm.
+function nightfall() {
+  hemi.color.setHex(0x8ea2d0); hemi.intensity *= 0.62; key1.color.setHex(0xa8bcf0); key1.intensity *= 0.62; rim.color.setHex(0x7fa0ff); rim.intensity = 1;
+  if (scene.fog) scene.fog.color.setHex(0x161b28);
+  document.documentElement.style.background = document.body.style.background = 'linear-gradient(180deg,#0a0d15 0%,#1e2536 46%,#12151d 100%)';
+  arenaKey = '';   // the next board puts its own light back
 }
 const boardHolder = new THREE.Group(); scene.add(boardHolder);
 const overlayGroup = new THREE.Group(); scene.add(overlayGroup);
@@ -1818,7 +1826,7 @@ function actionsHint(s) {
 // v2.71 London Beak: what his meter says, for the hint line.
 function rageHint(u) {
   if (!hasRage(u)) return '';
-  if (u.zerk) return ' · Berserk, ' + u.zerk + ' turn' + (u.zerk > 1 ? 's' : '') + ' left';
+  if (u.zerk) return ' · Berserk, ' + (u.zerk > 9 ? 'for good' : u.zerk + ' turn' + (u.zerk > 1 ? 's' : '') + ' left');
   const f = furyOf(u);
   return rageFull(u) ? ' · Rage full: he snaps in ' + f.left + ' turn' + (f.left > 1 ? 's' : '') : ' · Rage ' + f.n + ' / ' + RAGE.full;
 }
@@ -2354,6 +2362,12 @@ async function playTell(ev) {
 }
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  if (ev.leap) {   // v2.147 gone in the smoke, and out of it again on top of his prey
+    const tk0 = runToken, a = v.root.position.clone(), b = uPos(u), col = inkFor(u); await camWait([ev.leap.from], 150); if (tk0 !== runToken) return;
+    if (v.ink && v.ink.has('tap')) v.ink.setFrame('tap'); sfx.windup(); fx.smoke(a, col, { size: 2 }); fx.burst(up(a, 0.8), 0x2a2a30, { count: 16, speed: 1.6, size: 0.4 }); await sleep(260); v.root.visible = false;
+    await camWait([ev.leap.to], 200); if (tk0 !== runToken) return;
+    v.root.position.copy(b); v.root.visible = true; fx.smoke(b, col, { size: 2.2 }); if (v.ink) v.ink.setFrame('attack'); sfx.swoosh(); setTimeout(() => { if (tk0 === runToken && v.ink && u.alive && v.ink.state === 'attack') v.ink.setFrame(restFrame(v)); }, 700);
+  }
   await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip();
   const drawn = v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
   const B = match.mode === 'mission' && STORY_BATTLES[match.fight] || {}, slow = !!B.yell, tk = runToken;
@@ -2383,6 +2397,14 @@ async function warnHim(B, tk) {
   const [who, text] = B.warn[i], box = stageEl('hpSay'), b = document.createElement('b'); b.textContent = who.toUpperCase(); box.style.setProperty('--c', NAME_COL[who] || '#ffd0a0'); box.replaceChildren(b, '“' + text + '”');
   const line = box.lastChild; logNote('<b>' + who + '</b>: “' + text + '”', 'p', 'say'); requestAnimationFrame(() => { if (tk === runToken) box.classList.add('on'); });
   await sleep(open ? 2100 : 1700); if (box.lastChild === line) box.classList.remove('on');
+}
+// v2.147 one of your traps snaps shut on an enemy: damage, and the rest of the turn is gone.
+async function playSnare(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId), h = ev.snare; if (!u || !v) return;
+  await camWait([u], 100); syncGoal(); paintGoalChip(); const p = world(h.tile.x, h.tile.z);
+  sfx.block(); sfx.crit(); fx.kick(0.4); fx.ring(p, 0x4ff0e0, { max: 1.8, life: 0.7 }); fx.ring(uPos(u), 0x4ff0e0, { max: 1.2, life: 0.9 }); fx.burst(up(uPos(u), 0.5), 0x9ffff2, { count: 18, speed: 2.2, size: 0.22 });
+  fx.text('TRAPPED!', up(uPos(u), 2.4), { color: '#7ffff0', size: 1.2, life: 1.6 }); fx.text('-' + h.damage, up(uPos(u), 1), { color: '#c8fff8', size: 1.1 }); flashUnit(v); setFrac(v, h.hpAfter / u.maxHp);
+  logLine('The trap snaps shut on <b>' + nm(u) + '</b>: ' + h.damage + ' damage' + (h.killed ? '.' : ', and his turn is over.'), 'p'); await sleep(900); if (h.killed) await deathAnim(v, 0x4ff0e0);
 }
 async function playEnrage(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
@@ -2516,6 +2538,10 @@ function syncGoal() {
     const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.04, TS - 0.04), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, opacity: 0.9, depthWrite: false }));
     q.rotation.set(-Math.PI / 2, 0, (t.x * 3 + t.z) % 4 * Math.PI / 2); q.position.set(p.x, p.y + 0.065, p.z); q.renderOrder = 2; q.userData.crack = t.x + t.z; goalGroup.add(q);
   }
+  for (const [x, z] of (g && !state.winner && g.snares) || []) {   // v2.147 your traps: he doesn't see them
+    const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.3, TS - 0.3), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0x4ff0e0, transparent: true, opacity: 0.9, depthWrite: false }));
+    q.rotation.set(-Math.PI / 2, 0, Math.PI / 4); q.position.set(p.x, p.y + 0.085, p.z); q.renderOrder = 3; goalGroup.add(q);
+  }
   const gd = g && isHold(state) && !state.winner ? holdGuard(state) : null;
   if (gd) for (let x = gd.x - HOLD.reach; x <= gd.x + HOLD.reach; x++) for (let z = gd.z - HOLD.reach; z <= gd.z + HOLD.reach; z++) {   // the formation: everybody on gold is behind his shield
     if (!inBounds(x, z)) continue;
@@ -2550,7 +2576,7 @@ function paintGoalChip() {
     if (state.goal.save && b.last && b.last.notice) { const q = document.createElement('div'), v = holdSignal(state); q.className = 'sig'; q.textContent = 'JUDE\'S SIGNAL ' + v + '%'; q.style.setProperty('--v', v + '%'); el.appendChild(q); } return;
   }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
-  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : b.chip || 'WIN THE FIGHT';
+  el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? state.tell.chip || (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : (b.chip || 'WIN THE FIGHT') + (g && g.snares && g.snares.length ? ' · ' + g.snares.length + ' TRAP' + (g.snares.length > 1 ? 'S' : '') : '');
 }
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
@@ -2616,7 +2642,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
     else if (ev.type === 'tell') await playTell(ev);
-    else if (ev.type === 'strike') await playStrike(ev);
+    else if (ev.type === 'strike') { await playStrike(ev); if (ev.snare && tk === runToken) await playSnare(ev); }
     if (tk === runToken) blog.flush();
   }
   if (tk !== runToken) return;
@@ -2691,6 +2717,8 @@ async function playAiAction(a, team, tk) {
     ringId = u.id; ringColor = col; { const v = views.get(u.id); if (v) v.walk = true; }
     const sly = hiddenAt(u, from) || hiddenAt(u, u);
     refreshUI(); await camWait([from, u].filter((p) => !hiddenAt(u, p))); if (tk !== runToken) return false; await animateMove(ev);
+    if (tk !== runToken) return false;
+    if (ev.snare) await playSnare(ev);
     if (tk !== runToken) return false;
     const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', sly ? adv : moveLine(ev));
   } else if (a.type === 'ability') {
@@ -4093,12 +4121,13 @@ function missionFight(id, squad) {
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
   if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
+  if (so.story.goal && so.story.goal.snares && mission) layTraps(so, mission.has);   // v2.147 only the traps you laid well
   state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
-  buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
+  buildWorld(); if (b.night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
@@ -4391,7 +4420,7 @@ function syncRageFx(v, T) {
   const on = u.alive && started && !titleLive, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
   v.rageFx.visible = on; v.zerkFx.visible = on && (zerk || rageFull(u)) && !(zerk && auraOn());
   if (!on) return;
-  const map = zerk ? rageTexture('zerk', u.zerk, 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);
+  const map = zerk ? rageTexture('zerk', u.zerk > 9 ? 9 : u.zerk, u.zerk > 9 ? 'BERSERK' : 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);
   if (v.rageFx.material.map !== map) { v.rageFx.material.map = map; v.rageFx.material.needsUpdate = true; }
   const k = rageFull(u) ? 1 + 0.08 * Math.abs(Math.sin(T * 7)) : 1;
   v.rageFx.scale.set(1.36 * k, 0.34 * k, 1); v.rageFx.position.y = v.hp.sprite.position.y + 0.27;
@@ -4418,7 +4447,7 @@ async function playRage(ev, tk = runToken) {
   // the snap: his line over the splash art, then the hat comes off on the board
   ringId = u.id; ringColor = 0xff2a34;
   armFinish(ev.team, { kind: 'mult', unitId: u.id });
-  logLine('<b>' + nm(u) + '</b> snaps: berserk for ' + turns(ev.turns) + '!', side);
+  logLine('<b>' + nm(u) + '</b> snaps: berserk ' + (ev.turns > 9 ? 'until he falls' : 'for ' + turns(ev.turns)) + '!', side);
   await camWait([u]); if (tk !== runToken) return;
   if (settings.juice && !fx.reduced) { await snapScene.play(); if (tk !== runToken) return; }
   const p = uPos(u);

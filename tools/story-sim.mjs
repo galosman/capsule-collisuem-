@@ -1,7 +1,9 @@
 // Story mission balance: the AI plays the player's side.  node tools/story-sim.mjs 60 [battle]
+// London Beak: TRAPS=0..3 = how many traps were laid well (default 3), LV=9 = points of the leveled passive.
 import { createState, endTurn, mulberry32, reachable, performMove, symbolOf } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { STORY_BATTLES, storyBattle } from '../src/storyBattles.js';
+import { grownFor } from '../src/storyPassive.js';
 import { applyAction, assertInvariants, stepOut } from '../tests/helpers.mjs';
 const N = Number(process.argv[2] || 60), ids = process.argv[3] ? [process.argv[3]] : Object.keys(STORY_BATTLES);
 function flood(s, goal) {
@@ -13,7 +15,8 @@ for (const id of ids) {
   const why = {}; let w = 0, turns = 0, leadUp = 0, caught = 0;
   for (let i = 0; i < N; i++) {
     const b = STORY_BATTLES[id], rng = mulberry32(5000 + i), pool = b.lend.slice().sort(() => rng() - 0.5);
-    const s = createState({ seed: i, ...storyBattle(id, pool) });
+    const so = storyBattle(id, pool); if (so.story.goal && so.story.goal.snares) so.story.goal = { ...so.story.goal, snares: so.story.goal.snares.slice(0, process.env.TRAPS === undefined ? 3 : +process.env.TRAPS) };
+    const pts = +(process.env.LV || 0), s = createState({ seed: i, ...so, grown: pts ? grownFor({ protector: Math.ceil(pts / 3), striker: Math.ceil((pts - 1) / 3), tactician: Math.floor(pts / 3) }, id) : null });
     let n = 0;
     while (!s.winner && n++ < 200) {
       let g = 0; const t = s.turn;

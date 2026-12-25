@@ -945,7 +945,7 @@ export function initExplore(deps) {
     // Tap-to-move target marker.
     const marker = ringMesh(0x5fe0ff, 0.3, 0.07); marker.visible = false; scene.add(marker);
     // Story missions: a gold beacon over whatever the objective points at.
-    const beacons = [0, 1, 2].map(() => {
+    const beacons = [0, 1, 2, 3, 4, 5].map(() => {
       const g = new THREE.Group(), ring = ringMesh(0xffc860, 0.55, 0.08), pin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd36b }));
       pin.rotation.x = Math.PI; pin.position.y = 2.5; g.add(ring, pin); g.userData = { ring, pin }; g.visible = false; scene.add(g); return g;
     });
@@ -1367,6 +1367,10 @@ export function initExplore(deps) {
     const u = mission && (mission.use(s.id) || (s.look && { scene: s.look })); if (!u) { sfx.error(); toast('Not yet.'); return; }
     sfx.select();
     if (u.scene) return missionBeat(() => playScene(u.scene));
+    if (u.trap) {   // v2.147 lay a trap, or pick it up again
+      if (u.left < 0) { sfx.error(); toast('<b>NO TRAPS LEFT</b><br>Pick one up first.', 1800); return; }
+      return missionBeat(() => { mission.trap(u.trap, u.lay); toast((u.lay ? '<b>TRAP LAID</b>' : '<b>TRAP PICKED UP</b>') + '<br>' + s.sub + ' · ' + u.left + ' left to lay', 1700); });
+    }
     return missionBeat(async () => { if (await deps.onMissionCode(mission, s, u)) { mission.solve(s.id); toast('🗝 <b>A KEY</b><br>It fits the cage.', 2200); } });
   }
   function person(n) {   // an NPC: its own sprite / piece when it has one, else a townsperson
@@ -1472,7 +1476,8 @@ export function initExplore(deps) {
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
   }
   function playScene(id) {
-    const hits = haul.bumps(), lines = SCENES[id] && SCENES[id].map((l) => ({ ...l, text: named(l.bumps ? l.bumps[Math.min(2, hits)].replaceAll('{n}', hits) : l.text) }));
+    const told = (l) => !mission || !((l.when && !mission.has(l.when)) || (l.until && mission.has(l.until)));   // v2.147 a line can depend on a flag of the mission
+    const hits = haul.bumps(), lines = SCENES[id] && SCENES[id].filter(told).map((l) => ({ ...l, text: named(l.bumps ? l.bumps[Math.min(2, hits)].replaceAll('{n}', hits) : l.text) }));
     if (!lines || save.seen(id) || scene) return Promise.resolve(false);
     return new Promise((resolve) => {
       scene = { id, lines, i: 0, focus: null, t: 0, shown: 0, resolve, pov };

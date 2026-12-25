@@ -225,11 +225,19 @@ export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRIS
       for (let k = 0; k < FOG; k++) { const u = (hash(k, 1) + t * 0.006 * (1 + hash(k, 2))) % 1; const arch = k < 5; fog.set(k, arch ? X(4 + (k % 3)) + Math.sin(t * 0.3 + k) * 0.5 : X(u * (W + 8) - 4), 0.5 + hash(k, 3) * 0.6, arch ? Z(6 + (k % 2)) : k < 16 ? Z(2.5 + hash(k, 4) * 3) : Z(hash(k, 5) * H), 0.62, Math.sin(Math.PI * (arch ? 0.5 : u)) * (0.7 + 0.3 * Math.sin(t * 0.5 + k))); }
       fog.done();
     };
-    const c = finishCity(group, lamps, pools); c.anim = anim; anim(0, 0); return c;
+    // v2.147 while Seraphina hunts here (beakHunt.js): a glint over everything you can use, a snare where a trap lies.
+    const glints = (zone.spots || []).filter((s) => s.glint).map((s, i) => { const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: s.act === 'LAY TRAP' ? 0x7ff0e4 : 0xffe9b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); g.position.set(X(s.x), 0.5, Z(s.z)); g.userData.p = i * 1.7; group.add(g); return g; });
+    const rings = (zone.spots || []).filter((s) => s.snare).map((s) => { const r = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 20), new THREE.MeshBasicMaterial({ color: 0x4ff0e0, transparent: true, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(X(s.x), 0.07, Z(s.z)); group.add(r); return r; });
+    const all = !glints.length && !rings.length ? anim : (t, dt) => {
+      anim(t, dt); for (const g of glints) { const k = Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + g.userData.p), 3); g.material.opacity = 0.3 + 0.7 * k; g.scale.setScalar(0.55 + 0.5 * k); }
+      for (const r of rings) r.material.opacity = 0.6 + 0.35 * Math.sin(t * 3);
+    };
+    const c = finishCity(group, lamps, pools); c.anim = all; all(0, 0); return c;
   }
 
   return {
     south: { build, clear: 0x23211f, fog: 0x2b2826, isoFog: [60, 100], hemi: [0xaeb4b8, 0x3a2e26, 1.35], amb: [0x5a5550, 0.6], sun: [0xd8d2c4, 1.15], sunPos: [-6, 14, 9],
+      dusk: { clear: 0x0d1016, fog: 0x12161f, hemi: [0x5a6a92, 0x15120f, 0.75], amb: [0x2c3450, 0.6], sun: [0x7f92c8, 0.5] },   // v2.147 the night of the hunt
       particles: { color: 0xa8b0b8, fall: 5.5, opacity: 0.32, size: 0.035 },
       radar: { '#': '#4a2e26', W: '#4a3a32', F: '#5a5e64', '~': '#24443f', '=': '#8a8478', '.': '#35322f', D: '#3a1a1e', M: '#b09a6a', T: '#b09a6a', g: '#8a5a48', H: '#5a4226', k: '#3a2a1a', e: '#6a6258', P: '#4a4d50', R: '#5dff8f', q: '#0e0f11', L: '#ffb35a' } }
   };

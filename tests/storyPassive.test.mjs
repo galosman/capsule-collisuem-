@@ -11,7 +11,7 @@ const pts = (protector, striker, tactician) => ({ protector, striker, tactician 
 
 test('every city fight has a level, bosses pay once, prologues and Level 5 have none', () => {
   for (const z of Object.values(ZONES)) for (const e of z.encounters) { const f = FIGHTS[e.id]; assert.ok(f && f.lv > 0 && f.xp > 0, e.id); assert.equal(!!f.once, !!e.boss, e.id); }
-  assert.deepEqual(Object.keys(STORY_BATTLES).filter((id) => FIGHTS[id]), ['serpent']);
+  assert.deepEqual(Object.keys(STORY_BATTLES).filter((id) => FIGHTS[id]).sort(), ['beak', 'serpent']);
 });
 test('the straight route never gets ahead of a boss', () => {
   const route = [['ash-', 'khe-dune', 'khe-pyre', 'khe-tomb'], ['khe-boss', 'the-riot', 'the-rail', 'the-hq'], ['the-mayor', 'mar-guards', 'mar-debt', 'mar-cargo'], ['mar-boss']]; let xp = 0;

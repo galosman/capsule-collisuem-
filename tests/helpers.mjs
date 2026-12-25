@@ -57,10 +57,20 @@ export function applyAction(state, action, rng) {
 // A boss attack is on its way: a person walks their commander out of it first (the AI never moves the commander).
 export function stepOut(s) {
   if (s.turn !== 'player' || !s.tell) return;
+  if (s.tell.at) leavePrey(s);
   const h = symbolOf(s, 'player'), w = wayOut(s.board, s.tell.tiles, h, (x, z) => !!unitAt(s, x, z)); if (!w.steps || !w.at) return;
   for (let k = 0; k < 2 && (h.x !== w.at.x || h.z !== w.at.z); k++) {
     const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [h.x + a, h.z + b]).filter(([x, z]) => reachable(s, h).dist.has(x + ',' + z)).sort((a, b) => Math.hypot(a[0] - w.at.x, a[1] - w.at.z) - Math.hypot(b[0] - w.at.x, b[1] - w.at.z))[0];
     if (near) performMove(s, h, near[0], near[1]);
+  }
+}
+// Whoever a leaping boss has picked (tell.at) steps off the purple too, the shortest way.
+function leavePrey(s) {
+  const on = (q) => s.tell.tiles.some((t) => t.x === q.x && t.z === q.z);
+  for (const u of livingUnits(s, 'player')) {
+    if (!on(u) || u.type === 'symbol') continue;
+    const t = [...reachable(s, u).dist].map(([k, c]) => { const [x, z] = k.split(',').map(Number); return { x, z, c }; }).filter((q) => q.c > 0 && q.c <= s.ap && !on(q)).sort((a, b) => a.c - b.c)[0];
+    if (t) performMove(s, u, t.x, t.z);
   }
 }
 // The AI never plays the ULTs of the player's own character (hero): use them the simple way a person would.

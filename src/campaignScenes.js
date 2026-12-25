@@ -6,6 +6,7 @@ import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_SCENES, LEVEL5_SPEAKERS } from './levelFive.js';
 import { SQUARE_SCENES, SQUARE_SPEAKERS } from './squareStory.js';
 import { WAGON_SCENES, WAGON_SPEAKERS } from './wagonStory.js';
+import { HUNT_SCENES, HUNT_SPEAKERS } from './beakHunt.js';
 
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
@@ -27,7 +28,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, HUNT_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -225,6 +226,7 @@ export const CAMPAIGN_SCENES = {
     { who: 'lead', text: 'Jude heard it. We just had to get it out.', focus: null },
     { who: 'radio', text: 'You\'re alive! You\'re all alive! ...I mean. Good. Come home.' }
   ],
+  ...HUNT_SCENES,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
   ...SQUARE_SCENES,   // v2.136 The Square, Seraphina's prologue (squareStory.js)
   ...WAGON_SCENES,   // v2.146 Cleo's prologue (wagonStory.js)
   ...LEVEL5_SCENES   // v2.88 Kael and Orphan Man

@@ -338,7 +338,23 @@ function strikeTell(s) {
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
   for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, grow(s, 'enemy', u, t.dmg))); if (s.winner) break; }
   if (isDodge(s) && !hits.length) s.goal.dodged = (s.goal.dodged || 0) + 1;
-  return [{ type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits }];
+  const ev = { type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits };
+  if (t.at && !s.winner) {   // v2.147 London Beak lands where his prey stood (or right next to it), and in any trap laid there
+    const from = { x: by.x, z: by.z }, to = freeNear(s, t.at.x, t.at.z);
+    if (to && Math.max(Math.abs(to[0] - t.at.x), Math.abs(to[1] - t.at.z)) <= 1) { [by.x, by.z] = to; ev.leap = { from, to: { x: by.x, z: by.z } }; }
+    if (ev.leap) ev.snare = springSnare(s, by, t.tiles);
+  }
+  return [ev];
+}
+// v2.147 traps on the board (goal.snares = tiles, goal.snare = { dmg }): only yours, the enemy doesn't see them. One snaps
+// when an enemy ends a move on it, or when a leaping boss comes down with it under the attack. It hurts, and his turn is over.
+function springSnare(s, u, tiles) {
+  const g = s.goal, far = ([x, z]) => Math.max(Math.abs(x - u.x), Math.abs(z - u.z)); if (!g || !g.snares || !u.alive) return undefined;
+  const at = g.snares.filter(([x, z]) => tiles.some((t) => t.x === x && t.z === z)).sort((a, b) => far(a) - far(b))[0]; if (!at) return undefined;
+  g.snares = g.snares.filter((q) => q !== at);
+  const h = hit(s, livingUnits(s, opposing(u.team))[0], u, grow(s, opposing(u.team), u, g.snare.dmg));
+  if (u.alive) { setStatus(u, 'stun', turnStamp(s)); u.stunTurn = s.turnNumber; } else syncDeaths(s);
+  return { ...h, tile: { x: at[0], z: at[1] } };
 }
 // A boss winds up at the start of your turn: s.tell = what lands when you end it.
 function tellTurn(s, rule, teller) {
@@ -347,6 +363,7 @@ function tellTurn(s, rule, teller) {
   if (!t || !t.tiles.length) return [];
   s.tell = { ...t, by: teller.id }; return [{ type: 'tell', kind: t.kind, name: t.name, hint: t.hint, unitId: teller.id, tiles: t.tiles.slice() }];
 }
+const FOR_GOOD = 99;   // berserk turns of a boss whose hat never goes back on
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
   const g = s.goal, out = [];
@@ -356,7 +373,7 @@ function goalTurn(s) {
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
-  if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); }
+  if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); if (g.rage.zerk && hasRage(boss)) out.push({ ...snap(s, boss), turns: boss.zerk = FOR_GOOD }); }
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
   if (sp) {
     const tiles = sp.tiles.filter(([x, z]) => SPAWN_OK.has(s.board[z][x]));
@@ -1544,8 +1561,9 @@ export function performMove(state, unit, x, z) {
   const wasAway = !!unit.home && !(from.x === unit.home.x && from.z === unit.home.z);
   const away = syncPost(state, unit);
   checkReach(state, unit);
+  const snare = unit.team === 'enemy' && state.goal && state.goal.snares ? springSnare(state, unit, tilesOf(unit)) : undefined;
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
