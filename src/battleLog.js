@@ -86,5 +86,7 @@ export function createBattleLog({ sfx = null, onOpen = () => {} } = {}) {
   function open() { if (!ov) build(); filter = 'all'; ov.classList.remove('hidden'); if (sfx) sfx.select(); paint(true); onOpen(); }
   function close() { if (isOpen()) { ov.classList.add('hidden'); if (sfx) sfx.tick(); } }
 
-  return { add, defer, flush, turn, clear, mark, rewind, visible, open, close, isOpen };
+  // v2.155 for the fight that survives a reload
+  const data = () => [...rows, ...held], restore = (list) => { rows = (list || []).slice(); held = []; filter = 'all'; paint(); };
+  return { rows: data, restore, add, defer, flush, turn, clear, mark, rewind, visible, open, close, isOpen };
 }

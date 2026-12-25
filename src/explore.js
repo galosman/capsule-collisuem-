@@ -1853,6 +1853,8 @@ export function initExplore(deps) {
       const recruit = enc.recruit && profile.recruit(enc.recruit) ? enc.recruit : null;
       return { gold, first, recruit };
     },
+    // v2.155 the place itself, without walking into it (a fight from before a reload goes on there)
+    goTo(id) { if (!active && !mission) { if (ZONES[id] && worldSave.where !== id) worldSave.setWhere(id); if (zone.id !== worldSave.where) useZone(worldSave.where); } return zone; },
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     get life() { const l = built && built.scene.getObjectByName('inkLife'); return l ? l.userData.life : []; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },

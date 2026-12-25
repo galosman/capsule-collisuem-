@@ -7,6 +7,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
+import { useBoard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
@@ -84,6 +85,7 @@ import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
 import { bossOptions } from './bossTuning.js';
 import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
+import { createBattleSave, dropCost } from './battleSave.js';
 import { QUICK, isQuickPack, packFight, firstSlots } from './quickQuota.js';
 import { VARIANTS, VARIANT_IDS, MODES as STREAK_MODES, rollVariants, inkImage } from './inkTouched.js';
 import { dressVariant, tickInk, inkRing, allyRing } from './inkGlow.js';
@@ -106,7 +108,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.154.0';
+const VERSION = '2.155.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1028,7 +1030,7 @@ let placing = null;   // before the fight: { move, pick: unit id | null, from: {
 function playerCanAct() { return started && !menuOpen && !busy && !placing && !state.winner && state.turn === 'player'; }
 
 function refreshUI() {
-  devUltFill(); pracFill();
+  devUltFill(); pracFill(); keepSoon();
   syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
@@ -2677,6 +2679,7 @@ function moveLine(ev) {
   return '<b>' + nm(u) + '</b> ' + (ev.skill ? 'uses ' + ev.skill : 'moves') + ' ' + n + ' tile' + (n === 1 ? '' : 's') + (ev.heal ? ' and heals ' + ev.heal + ' in the forest' : '') + '.';
 }
 async function beginTurn(events, tk) {
+  keepFight();
   if (tk === runToken) blog.turn(state.turnNumber, state.turn);
   for (const ev of events) {
     if (tk !== runToken) return;
@@ -2739,6 +2742,7 @@ async function runEnemyTurn(tk) {
     ringId = null; await beginTurn(endTurn(state), tk); return;
   }
   while (tk === runToken && !state.winner && state.turn === 'enemy' && guard++ < 40) {
+    keepFight();
     await sleep(320);
     if (tk !== runToken) return;
     const a = thinksAhead(state, match.ai, match.think) ? await mind.nextSoon(state, 'enemy', match.ai, Math.random, match.style, () => nextPicture(tk), match.think) : planAction(state, 'enemy', match.ai, Math.random, match.style);
@@ -2911,8 +2915,10 @@ function finishGame() {
   if (storyEnding(runToken) || caughtEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken; catchInk(w === 'player'); const run = endRun(w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw'); shuffled += 1 + Math.floor(Math.random() * 2);
+  keepFight();
   setTimeout(() => {
     if (tk !== runToken) return;
+    forgetFight();   // from here on it is paid and recorded, so it can't be finished twice
     const res = $('result'); res.classList.remove('hidden', 'win', 'lose');
     const mine = livingUnits(state, 'player').length, all = state.units.filter((u) => u.team === 'player' && !isProp(u)).length;
     col.result(run, inkGot); res.classList.toggle('quick', isQuick());
@@ -4149,7 +4155,7 @@ function paintMenu() {
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + (quickPick() ? 'Another little board every fight.' : ARENAS[pickMap()].note) : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   if (col) col.paintMenu(settings.mode === 'skirmish' ? (quickPick() ? 'quick' : 'skirmish') : lad ? 'ladder' : null, inGame && !!runKind());
-  paintOrigins(inGame, story); paintChapter(inGame, story);
+  paintWaiting(); paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : quickPick() ? 'QUICK FIGHT' : winPick() ? 'START FIGHT' : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
@@ -4219,6 +4225,7 @@ function newGame() {
   if (!state.winner) endRun('loss');   // RESTART in the middle of a fight that counts
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   if (match.mode === 'practice') { startPractice(); return; }
+  dropWaiting(true);
   const wild = wildEnc; setFoeLooks(wild && wild.looks);
   const foe = !wild && onRanked() ? foeFor(profile.rank) : null, ladder = !wild && !foe && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
@@ -4280,6 +4287,78 @@ function newGame() {
   };
   if (homes && !autoOn) openPlacing(setup, begin); else begin();
 }
+/* ------------------------------ a fight survives a reload (v2.155, battleSave.js) ------------------------------ */
+// Kept after every action, at every turn and when the page is hidden. The menu then offers RESUME BATTLE. Not kept: practice,
+// placing your people before the start, and the scripted story fights (they start again from their beginning).
+const fights = createBattleSave(store, VERSION);
+let { fight: waiting = null, old: waitingOld = false } = fights.load(), keepT = null;
+const scripted = () => isHold(state) || isDodge(state) || isEscape(state) || !!state.caught;
+function keepFight() {
+  if (keepT) { clearTimeout(keepT); keepT = null; }
+  if (!started || placing || !state || !state.units || prac() || scripted() || waiting) return;
+  if (state.winner && !$('result').classList.contains('hidden')) return;
+  fights.save({
+    state, match, log: blog.rows(), runPaid, xpGiven, inkGot,
+    wild: match.mode === 'wild' && wildEnc ? { zone: ex.zone.id, id: wildEnc.id } : null, mission: match.mode === 'mission' && mission ? { id: mission.id, squad: match.squad } : null
+  });
+}
+function keepSoon() { if (started && !keepT) keepT = setTimeout(() => { keepT = null; keepFight(); }, 0); }
+function forgetFight() { if (keepT) { clearTimeout(keepT); keepT = null; } if (!waiting) fights.clear(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepFight(); });
+addEventListener('pagehide', () => keepFight());
+// The waiting fight is given up (DROP IT, or another fight is started): the same as quitting it.
+function dropWaiting(pay) {
+  const f = waiting; waiting = null; waitingOld = false; if (!f) return;
+  fights.clear(); if (!pay) return;
+  const c = dropCost(f, STREAK_MODES);
+  if (c.rank) { const s = profile.settleRank('loss'); rankNote = 'You left a fight: ' + (s.delta ? '−' + Math.abs(s.delta) + ' points.' : 'counted as a loss.'); }
+  if (c.streak) profile.settleStreak('loss');
+}
+const waitingName = (f) => {
+  const st = f.state;
+  if (f.wild) { const e = ((ZONES[f.wild.zone] || {}).encounters || []).find((q) => q.id === f.wild.id); return e ? e.name : 'City fight'; }
+  if (f.mission) return (STORY_BATTLES[f.match.fight] || {}).name || 'Story fight';
+  if (f.match.mode === 'ranked') return 'Ranked fight'; if (f.match.mode === 'ladder') return 'Stage ' + (f.match.stage + 1) + ': ' + STAGES[f.match.stage].name;
+  return (st.win && WIN_MODES[st.win.mode] ? WIN_MODES[st.win.mode].name : 'Duel') + (ARENAS[st.arena] ? ' · ' + ARENAS[st.arena].name : '');
+};
+const waitBox = document.createElement('div'); waitBox.id = 'resumeCard'; waitBox.className = 'hidden'; $('btnOrigins').before(waitBox);
+{ const st = document.createElement('style'); st.textContent = '#resumeCard{margin:0 0 12px;padding:12px;border-radius:14px;border:2px solid #5df0a0;background:#0c2a1ccc;text-align:center}#resumeCard p{margin:0 0 8px;font-size:13px;line-height:1.35}#resumeCard p b{display:block;font-size:15px}#resumeCard button{width:100%}#resumeCard .drop{margin-top:8px;min-height:44px;font-size:12px;background:none;border-color:#ffffff44}'; document.head.appendChild(st); }
+let dropSure = null;
+function paintWaiting() {
+  const f = waiting, show = !started && !!(f || waitingOld); waitBox.classList.toggle('hidden', !show); if (!show) return;
+  if (!f) { waitBox.innerHTML = '<p>The game was updated, so the fight you left can\'t be continued. It doesn\'t count as a loss.</p><button id="resumeOk" class="drop">OK</button>'; return; }
+  const c = dropCost(f, STREAK_MODES), cost = f.state.winner ? '' : c.rank ? ' Leaving it counts as a loss.' : c.streak && profile.streak.current > 0 ? ' Leaving it ends your win streak.' : '';
+  waitBox.innerHTML = '<p><b></b><span></span></p><button id="btnResume" class="primary">RESUME BATTLE</button><button id="btnDrop" class="drop">' + (dropSure ? 'TAP AGAIN TO DROP IT' : 'DROP IT') + '</button>';
+  waitBox.querySelector('b').textContent = waitingName(f); waitBox.querySelector('span').textContent = 'Turn ' + f.state.turnNumber + '.' + cost;
+}
+waitBox.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; unlock();
+  if (b.id === 'resumeOk') { waitingOld = false; fights.clear(); sfx.select(); paintMenu(); }
+  else if (b.id === 'btnResume') resumeFight();
+  else if (!dropSure) { sfx.select(); dropSure = setTimeout(() => { dropSure = null; paintWaiting(); }, 2500); paintWaiting(); }
+  else { clearTimeout(dropSure); dropSure = null; sfx.undo(); dropWaiting(true); paintMenu(); }
+});
+async function resumeFight() {
+  const f = waiting; if (!f || started) return;
+  const enc = f.wild && ex.goTo(f.wild.zone).encounters.find((e) => e.id === f.wild.id);
+  if ((f.wild && !enc) || (f.mission && !(MISSIONS[f.mission.id] && STORY_BATTLES[f.match.fight]))) { dropWaiting(false); sfx.error(); paintMenu(); return; }   // the place is closed to this player now
+  waiting = null; waitingOld = false; $('btnResume').disabled = true; sfx.select();
+  const looks = enc && enc.looks, want = [...f.state.units.map((u) => u.type), ...(f.state.bench ? Object.values(f.state.bench).flat().map((u) => u.type) : []), ...(looks ? Object.values(looks).map((l) => l.art) : []), ...(enc && enc.rival ? [enc.rival] : [])];
+  if (art.ink) await loadLazyArt([...want, ...(f.mission && MISSIONS[f.mission.id].art || [])]);
+  if (f.mission) { if (!MISSIONS[f.mission.id].art) await loadLazySprites(); mission = createMission(f.mission.id, campaign); missionSquad = f.mission.squad; setHeroUlt(campaign.hero.ult); setHeroName(heroName()); }
+  runToken++; cancelAuto(); const tk = runToken;
+  wildEnc = enc || null; setFoeLooks(looks); match = f.match; if (f.match.mode === 'ladder') { settings.stage = f.match.stage; settings.mode = 'ladder'; settings.climb = 'stages'; } else if (f.match.mode === 'ranked') { settings.mode = 'ladder'; settings.climb = 'ranked'; } else if (f.match.mode === 'skirmish') settings.mode = 'skirmish';
+  state = f.state; useBoard(state);
+  ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
+  rewardGiven = false; xpGiven = !!f.xpGiven; runPaid = !!f.runPaid; inkGot = f.inkGot || [];
+  started = true; busy = state.turn !== 'player' || !!state.winner; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  buildWorld(); if (f.mission && STORY_BATTLES[match.fight].night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.restore(f.log); blog.close();
+  menuOpen = false; $('menu').classList.add('hidden'); userMoved = false; syncTitle(); fitCamera(true);
+  logLine('The fight goes on where you left it.', 'p'); camSquad(); refreshUI(); updateMusic();
+  if (state.winner) { finishGame(); return; }
+  await banner(state.turn === 'player' ? 'YOUR TURN' : 'ENEMY TURN', state.turn === 'player' ? 'p' : 'e', 'TURN ' + state.turnNumber + ' · THE FIGHT GOES ON'); if (tk !== runToken) return;
+  if (state.turn === 'player') checkAutoEnd(); else await runEnemyTurn(tk);
+}
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
 // v2.47 (Justin): Restart asks "are you sure?" first, with YES / NO buttons in place of the Restart button.
 function askRestart(on) { $('rsAsk').classList.toggle('hidden', !on); paintMenu(); }
@@ -4338,6 +4417,7 @@ function refreshIdle() {
   state = idleState(); buildWorld(); fitCamera(false);
 }
 function resetToIdle() {
+  forgetFight();
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   placing = null; subsUI.place(null); setFoeLooks(null); state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
@@ -4398,6 +4478,7 @@ async function beginStory() {
   const go = await cg.origins(PROLOGUE); if (go) startMission(PROLOGUE); else paintMenu();
 }
 function missionFight(id, squad) {
+  dropWaiting(true);
   preloadMap();
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const b = STORY_BATTLES[id];

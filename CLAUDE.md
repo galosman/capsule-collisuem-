@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.154.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.155.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -379,6 +379,7 @@ Current version: **2.154.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Streak: `src/streak.js` (`MILESTONES` 3 / 5 / 10 / 15 / 25: titles, watch dials, ally ring). Skirmish, ladder, ranked; quitting = a loss, a draw keeps it. `endRun(result)` once per fight. Screens `src/coliseumUI.js` (pill, CUSTOMIZE drawer `#flex`, result box, toast), dials `src/watchDial.js`. Profile: `coliseumStreak`, `unlockedVariants`, `equippedVariants`, `unlockedWatchDials`, `equippedWatchDial`, `unlockedTitles`, `equippedTitle`. A worn title replaces the ladder title.
   - ?dev: DEV INK-TOUCHED button in the menu forces a look, everything in CUSTOMIZE is open. Hooks `__capsule.ink`, `coliseum`.
   - Sims `node tools/quick-sim.mjs`: 5.5 rounds, 60% end by 2 KOs, first player 41%. Tests `tests/shinyHunt.test.mjs`, `tools/e2e-shiny.mjs W H tag` (PART=play | wear | story, URL env without a query for live).
+- A fight survives a reload (v2.155, casual batch 1, Justin approved 2026-12-25): `src/battleSave.js` (pure; one slot `capsule.battle.v1` through `store`, only valid in the same VERSION) + main.js section "a fight survives a reload": `keepFight` (after every refreshUI, every enemy action, at every turn, when the page is hidden), `forgetFight` (first line of the result screen, resetToIdle), `resumeFight`, menu card `#resumeCard`. DROP IT or starting another fight = the same cost as Quit Fight (ranked loss, streak over), an update drops it for free. Not kept: practice, placing people, scripted story fights (hold / dodge / escape). New per-fight variables in main.js that matter for rewards have to go into `keepFight` + `resumeFight`; `state` must stay plain JSON. Tests `tests/battleSave.test.mjs`, `tools/e2e-resume.mjs W H tag` (PART=fight | ranked | story, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
