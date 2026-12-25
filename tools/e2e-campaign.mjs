@@ -25,7 +25,7 @@ const begin = async (o, played) => {
   if (!PLAYER) { await click('#segMode button[data-v=story]'); await wait(200); }
   ok(await page.isVisible('#btnOrigins'), 'prologue button: ' + await page.textContent('#btnOrigins')); await shot(o + '-menu'); await click('#btnOrigins'); await wait(400);
   ok(await page.isVisible('#cgOv .cgO'), 'Origin Select opens');
-  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === (PLAYER ? 4 : 3), 'the other origins are locked');
+  ok((await ev(() => document.querySelectorAll('#cgOv .cgO button.lock').length)) === (PLAYER ? 4 : 2), 'the other origins are locked');
   if (PLAYER) { await click('#cgGo'); await wait(900); const q = await page.locator('#cgOv [data-p="0"]').boundingBox(), g = await page.locator('#cgGo').boundingBox(); ok(await page.isVisible('#cgOv .cgO') && q.y > 0 && q.y + q.height <= g.y + 1, 'START before answering scrolls to the question'); await shot(o + '-question'); }
   await ev(({ o, played }) => { document.querySelector(`#cgOv [data-o=${o}]`).click(); document.getElementById('cgName').value = 'Ro'; document.querySelector(`#cgOv [data-p="${played ? 1 : 0}"]`).click(); }, { o, played });
   await shot(o + '-origins'); await click('#cgGo');

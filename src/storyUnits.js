@@ -8,6 +8,7 @@
 // replace assets/sprites/kaelYoung.png and list its frames / loops in the manifest, nothing else changes.
 import { RAGE, LAST_CALL, RED_ARC } from './rage.js';
 import { LEVEL5_UNIT } from './levelFive.js';
+import { WAGON_UNITS } from './wagonStory.js';
 
 import { SERPENT } from './serpentTuning.js';
 
@@ -143,6 +144,7 @@ export const STORY_UNITS = {
     name: 'Crimson Wraith', element: 'Neutral', hp: 72, atk: 24, def: 12, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'wraith', modelAs: 'wraith', skin: 'crimsonShade', unitClass: 'melee',
     role: 'Penalty', trait: 'An older, heavier shadow of the penalty.'
   },
+  ...WAGON_UNITS,   // v2.146 Cleo in the white hood, her brother, the bond office guards (wagonStory.js)
   kaelArbiter: LEVEL5_UNIT   // v2.88 Kael with nothing held back: only in "Level 5"
 };
 export const isStoryUnit = (id) => !!STORY_UNITS[id];

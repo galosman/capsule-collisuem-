@@ -1,5 +1,5 @@
 // v2.77 the Quota Black Market: Khemet's viaduct (after the Seal is broken) -> arrival scene -> the air blocks, decks and
-// stage are walkable -> reserved Bond Table -> sealed Auctioneer -> a fight in the market's own look -> boss -> ending -> back down.
+// stage are walkable -> Bond Table -> sealed Auctioneer -> a fight in the market's own look -> boss -> ending -> back down.
 // Regular players must not see any of it. Usage: node tools/e2e-market.mjs 390 844 portrait   (URL env var to test the live site)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import fs from 'fs';
@@ -59,7 +59,7 @@ await tp(20, 17.5); await ev(() => window.__capsule.explore().tapGround(19.5, 14
 ok(await until(() => { const m = window.__capsule.explore().me; return Math.hypot(m.x - 19.5, m.z - 14.5) < 0.6; }, 15000), 'walked up onto the stage');
 ok((await act()).includes('SEALED'), 'Auctioneer is SEALED: ' + await act()); await shot('stage');
 await page.tap('#xAct'); await page.waitForTimeout(300); ok(!(await ev(() => window.__capsule.started)) && (await page.textContent('#xToast')).includes('bidding is closed'), 'no fight while sealed');
-await tp(28.4, 23.4); ok((await act()).includes('LOCKED'), 'Bond Table: ' + await act()); await page.tap('#xAct'); await page.waitForTimeout(300); ok((await page.textContent('#xToast')).includes('reserved'), 'Bond Table is reserved'); await shot('bond');
+await tp(28.4, 23.4); ok((await act()).includes('PROLOGUE'), 'Bond Table (testers): ' + await act()); await shot('bond');
 await tp(5.5, 4.6); ok((await act()).includes('TRADE'), 'trader: ' + await act()); await page.tap('#xAct'); await page.waitForTimeout(300); ok((await page.textContent('#xShopName')).includes('SECOND-HAND HOURS'), 'the stall opens'); await page.tap('#xShopDone');
 await tp(10, 10.4); await page.tap('#xCam'); await page.waitForTimeout(1200); ok(await ev(() => window.__capsule.explore().pov), 'BEHIND view'); await shot('behind'); await page.tap('#xCam'); await page.waitForTimeout(300);
 const winWild = async () => {

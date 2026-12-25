@@ -8,7 +8,8 @@
 //             steps { id, src, poster }         Kael's boots walk up: the video once it exists, else footsteps.js
 //             call { id, lines, callers }       a phone call on its own screen (phoneCall.js)
 //             stills { id, shots }              full-screen pictures with a few words (storyStills.js)
-//             walk { id, to: [x, z] }           get as far as that line (z), at your own pace
+//             walk { id, to: [x, z] }           get as far as that line (z), or within `r` of it
+//             dash { id, from, to, r, hunters }  carry her and don't get caught (wagonPlay.js)
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `zone` on a step = the story moves to that place from there on (campaignZones.js).
 // `stand` on such a step = where you are when it starts: [x, z, face].
@@ -18,11 +19,12 @@ import { ORIGIN_IDS } from './campaignSave.js';
 import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_MISSION, KAEL_WALK_MISSION } from './levelFive.js';
 import { SQUARE_MISSION } from './squareStory.js';
+import { WAGON_MISSION } from './wagonStory.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
   orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true, preview: true },
-  cleo: { id: 'cleo', name: 'Cleo', place: 'The Right Border', form: 'cleo', img: 'assets/avatars/cleo.webp', line: 'Before the crown there was a stolen staff.' },
+  cleo: { id: 'cleo', name: 'Cleo', place: 'The Quota Black Market', form: 'cleo', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'The Square, Ashford', form: 'seraphina_artist', img: 'assets/portraits/seraphinaYoung.jpg', line: 'Two friends, one shared wall, and paint on everything. This is where the story begins.', ready: true, first: true },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
@@ -98,11 +100,12 @@ export const MISSIONS = {
       { k: 'scene', id: 'ret-end' }
     ]
   },
+  cleo: WAGON_MISSION,   // v2.146 her brother smuggles her into the Black Market (wagonStory.js)
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION
 };
 
-const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'dash' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.
@@ -129,7 +132,7 @@ export function createMission(id, save) {
       if (s.k === 'gather') { const left = Object.keys(s.npcs).filter((n) => !has('seen:' + s.npcs[n])), all = Object.keys(s.npcs).length; where = left.map((n) => at(z.npcs.find((q) => q.id === n), true)); text += ' ' + (all - left.length) + '/' + all; }
       if (s.k === 'search') { const all = Object.keys(s.spots), left = all.filter((n) => !has('seen:' + s.spots[n])); where = left.map((n) => at(z.spots.find((q) => q.id === n))); text += ' ' + (all.length - left.length) + '/' + all.length; }
       if (s.k === 'flee' && base.sink) where = [{ x: base.sink.to[0] + 0.5, z: base.sink.to[1] + 0.5 }];
-      if (s.k === 'walk') where = [{ x: s.to[0], z: s.to[1] }];
+      if (s.k === 'walk' || s.k === 'dash') where = [{ x: s.to[0], z: s.to[1] }];
       if (s.k === 'spot' || s.k === 'code') where = [at(z.spots.find((q) => q.id === s.spot))];
       if (s.k === 'battle') where = [at(z.encounters.find((e) => e.id === s.fight))];
       return { text, at: (where || []).filter(Boolean) };

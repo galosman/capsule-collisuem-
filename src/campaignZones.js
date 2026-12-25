@@ -10,6 +10,7 @@
 import { sunkCells } from './collapse.js';
 import { LEVEL5_ZONE, LANE_ZONE } from './levelFive.js';
 import { SQUARE_STORY } from './squareZone.js';
+import { WAGON_ZONE } from './wagonStory.js';
 import { SERA_HOME } from './homeZone.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
@@ -121,6 +122,7 @@ export const CAMPAIGN_ZONES = {
     scenes: {}
   },
   square: SQUARE_STORY,   // v2.136 Ashford's art quarter during Seraphina's prologue (squareZone.js)
+  marketWagon: WAGON_ZONE,   // v2.146 the Black Market on the night of Cleo's prologue (wagonStory.js)
   tramlane: LANE_ZONE,
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
@@ -128,8 +130,9 @@ export const CAMPAIGN_ZONES = {
 const there = (e, has) => (!e.when || [].concat(e.when).every(has)) && !(e.until && [].concat(e.until).some(has));
 export function zoneView(zone, has) {
   const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells), zone.sink && has(zone.sink.when) ? sunkCells(zone) : []);
+  const on = (e) => (e && there(e, has) ? e : null), wagon = on(zone.wagon);
   return {
-    ...zone, cells, walker: zone.walkerUntil && has(zone.walkerUntil) ? null : zone.walker, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)), hushed: !!(zone.hush && has(zone.hush)),
+    ...zone, cells, wagon, carry: on(zone.carry), rug: on(zone.rug), pace: wagon ? wagon.pace : zone.pace, walker: zone.walkerUntil && has(zone.walkerUntil) ? null : zone.walker, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)), hushed: !!(zone.hush && has(zone.hush)),
     npcs: zone.npcs.filter((n) => there(n, has)), encounters: zone.encounters.filter((e) => there(e, has)),
     spots: (zone.spots || []).filter((s) => there(s, has)), labels: (zone.labels || []).filter((l) => there(l, has))
   };

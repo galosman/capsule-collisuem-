@@ -9,6 +9,7 @@ export const PLACES = {
   aethel: { name: N.aethel, x: 0.796, y: 0.382 },
   docks: { name: N.docks, x: 0.5435, y: 0.601 },
   khemet: { name: N.khemet, x: 0.167, y: 0.228, wide: true },
+  market: { name: N.market, x: 0.45, y: 0.52 },   // the main city's southwest, near its western entrance
   slums: { name: N.slums, x: 0.101, y: 0.449 },
   mainCity: { name: N.mainCity, x: 0.5435, y: 0.332, wide: true },
   therma: { name: N.therma, x: 0.656, y: 0.345, wide: true },
@@ -18,7 +19,7 @@ export const PLACES = {
 export const ORIGIN_PLACE = {
   kael: { at: 'aethel', line: 'Kael\'s home. Nobody ever rebuilt it.' },
   orphan: { at: 'docks', line: 'The Cellar, under the south edge of the city.' },
-  cleo: { at: 'khemet', line: 'Cleo\'s side of the world.' },
+  cleo: { at: 'market', line: 'Under the Middle City. The carpet never came back up.' },
   therma: { at: 'therma', line: 'The northeast side of the city.' },
   seraphina: { at: 'ashford', line: 'Seraphina\'s hometown.' },
   phattra: { at: 'slums', line: 'Outside the walls of Khemet.' }

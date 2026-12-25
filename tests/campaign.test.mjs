@@ -15,11 +15,11 @@ import { createProfile } from '../src/profile.js';
 const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const none = () => false;
 
-test('six origins, three of them playable', () => {
+test('six origins, four of them playable', () => {
   const l = originList(); assert.equal(l.length, 6);
-  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['kael', 'orphan', 'seraphina']);
+  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina']);
   assert.deepEqual(l.filter((o) => originOpen(o.id)).map((o) => o.id), ['seraphina', 'kael'], 'players get the Square and the harbor');
-  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['kael', 'orphan', 'seraphina'], 'testers get the Cellar too');
+  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina'], 'testers get the Cellar and the carpet too');
 });
 
 test('every mission step points at something that exists', () => {
@@ -50,7 +50,7 @@ test('a mission walks from the first step to finished, and survives a reload', (
     const st = store(); let save = createCampaignSave(st), m = createMission(id, save), n = 0;
     while (!m.finished && n++ < 30) {
       const s = m.step();
-      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'stills') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'dash' || s.k === 'stills') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
       else if (s.k === 'search') Object.entries(s.spots).forEach(([p, q]) => { assert.equal(m.use(p).scene, q); m.set('seen:' + q); assert.equal(m.use(p), null, 'searched once'); })
       else if (s.k === 'gather') Object.values(s.npcs).forEach((q) => m.set('seen:' + q)); else if (s.k === 'code') m.solve(s.spot); else if (s.k === 'spot') m.set('seen:' + s.scene); else m.set('won:' + s.fight);
       save = createCampaignSave(st); m = createMission(id, save);
@@ -69,7 +69,7 @@ test('junk in the save falls back to a fresh one', () => {
 
 test('story fights: the lead always stands on the board and takes their slots', () => {
   for (const b of Object.values(STORY_BATTLES)) {
-    assert.equal(squadCost(b.lead), ['kaelYoung', 'seraphinaYoung'].includes(b.lead) ? 1 : 2);
+    assert.equal(squadCost(b.lead), ['kaelYoung', 'seraphinaYoung', 'cleoHood'].includes(b.lead) ? 1 : 2);
     const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3 || fixedSquad(b, none));
     const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
     assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);

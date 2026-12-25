@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.145.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.146.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -344,6 +344,12 @@ Current version: **2.145.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Figures (v2.137, Justin's full sets, 8 sheets each): `seraphinaYoung` + `lucien` = idle 12, walk 4, attack 11, hit 6, ko 6. PRELUDE versions, before any powers (Justin: "just a smack animation"): plain smacks at range 1, Lucien's ink stroke is only the swing's trail, no Quota ability. The grown Seraphina is separate art. Originals: /mnt/project-files/commanders/lucien/sheets/ and seraphina-prologue/, cut by `python3 -I tools/cut-prologue-people.py SHEETS_DIR ID [preview.jpg]` (same 8 file names = works for the next person; `LOOSE` for people without white clothes). Portraits in the talk boxes are still cut from his clips.
   - Manifest loop field `hit` (attack sequences): the drawing in which the blow lands; main.js waits so the lunge and the damage meet it. Without it the lunge starts at once, as before.
   - Tests `tests/square.test.mjs`, `tools/e2e-square.mjs W H tag` (PART=new | old | hub, ART=classic, URL env without a query for live). tools/lib.mjs `watch()` gives other tests a save from before v2.136; pass `{newGame: true}` for a real first start or when the test seeds its own explore save before loading.
+- Cleo's prologue "One Carpet, No Questions" (v2.146, Justin 2026-12-25: her brother secretly brings her into the Black Market in a carpet, on a wagon, "super nervous but tryna hide it", dialogue all the way to the Bond Table). TESTERS ONLY until Justin has played it (delete `preview: true` on cleo in ORIGINS, campaign.js; the market itself has its own `tester` flag). Start: Origin Select, or the Bond Table in the walkable market (`onBond`).
+  - `src/wagonStory.js` = ALL words + data: scenes `wag-*` (`wag-out` = Justin's own lines, word for word; everything else is Claude's placeholder), BANTER on the way, BUMPS (she counts them, saved as mission flags, scene lines can use `bumps: [none, one, '{n} ..']`), the closed-off market (`marketWagon`), fight `bondguards`, units cleoHood / cleoBrother.
+  - `src/wagonPlay.js` = the wagon on its rope, who talks when, and the run (step kind `dash`: guards chase you, caught = start of the run again; `hunterStep` is pure). Line field `act: 'unroll'` = Cleo rolls out of the carpet.
+  - Story rules: the brother has NO name, don't invent one, and doesn't know what happened to the uncle: never hint at it here. The teller's past with the family stays a mystery. The life orb sits in Cleo's staff (scene line `show: 'orb'`).
+  - Stand-ins until Justin's art comes: cleoBrother = recoloured errandBoy, cleoHood = Cleo's art, bondTeller = grandmother, guards = market people (`as` in the manifest); wagon + carpet are 3D. New art under the same ids shows up by itself.
+  - Sims: story-sim bondguards 98%. Tests `tests/wagon.test.mjs`, `tools/e2e-wagon.mjs W H tag` (PART=2 starts at the run, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

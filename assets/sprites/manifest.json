@@ -526,5 +526,11 @@
   "squareMason": {"as": "stonemason"},
   "tollMan": {"as": "ldnDocker"},
   "tollThief": {"as": "ldnThief"},
-  "tollBoss": {"as": "ldnBoss"}
+  "tollBoss": {"as": "ldnBoss"},
+  "cleoBrother": {"h": 2.12, "smooth": true, "lazy": true},
+  "cleoHood": {"as": "cleo"},
+  "bondTeller": {"as": "grandmother"},
+  "bondCaptain": {"as": "mkRedCloak"},
+  "bondBrute": {"as": "mkBrute"},
+  "bondLookout": {"as": "mkLookout"}
 }

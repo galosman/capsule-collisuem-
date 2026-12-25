@@ -6,6 +6,13 @@ const band = (y, dir) => {   // a small scorched leather strap, like the cuff on
   return s + '<path d="M122 ' + (y + dir * 14) + 'l8 ' + dir * 62 + 'M178 ' + (y + dir * 20) + 'l-6 ' + dir * 50 + '" stroke="#6b5a49" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>';
 };
 export const PROPS = {
+  // Cleo's life orb (Justin, 2026-12-25): handed down in her family, stronger with every generation. Stand-in drawing.
+  orb: '<svg viewBox="0 0 300 340" role="img" aria-label="The head of Cleo\'s staff, a glowing green orb held in gold claws">'
+    + '<defs><radialGradient id="orGlow"><stop offset="0" stop-color="#6bffcf" stop-opacity=".7"/><stop offset="1" stop-color="#1fae86" stop-opacity="0"/></radialGradient><radialGradient id="orBall" cx=".4" cy=".35"><stop offset="0" stop-color="#eafff6"/><stop offset=".35" stop-color="#5df0b8"/><stop offset=".8" stop-color="#0f8f6b"/><stop offset="1" stop-color="#064636"/></radialGradient></defs>'
+    + '<circle cx="150" cy="140" r="148" fill="url(#orGlow)"/><circle cx="150" cy="140" r="78" fill="url(#orBall)" stroke="#0c0a09" stroke-width="7"/>'
+    + '<path d="M104 128c28-36 64 30 92-8M112 160c26-24 50 22 78-6M132 92c14 10 30 8 40-4" fill="none" stroke="#eafff6" stroke-width="5" stroke-linecap="round" opacity=".75"/>'
+    + '<path d="M66 128c-8 56 24 104 70 116l0 20h28l0-20c46-12 78-60 70-116-10 40-32 74-70 88v-30l-14-14-14 14v30c-38-14-60-48-70-88z" fill="#d8a63e" stroke="#0c0a09" stroke-width="7" stroke-linejoin="round"/>'
+    + '<path d="M133 264h34v84h-34z" fill="#b8862c" stroke="#0c0a09" stroke-width="7" stroke-linejoin="round"/><path d="M130 280h40M134 298h32" stroke="#0c0a09" stroke-width="5"/></svg>',
   // The watch from the ruins (Justin, 2026-12-23: Orin's, built to withstand all that Quota energy). It stopped at zero.
   watch: '<svg viewBox="0 0 300 340" role="img" aria-label="A child\'s Quota watch, still glowing">'
     + '<defs><radialGradient id="xpGlow"><stop offset="0" stop-color="#ff3b30" stop-opacity=".75"/><stop offset=".55" stop-color="#c0141c" stop-opacity=".28"/><stop offset="1" stop-color="#c0141c" stop-opacity="0"/></radialGradient>'

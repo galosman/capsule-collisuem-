@@ -97,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.145.0';
+const VERSION = '2.146.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -110,7 +110,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', south: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -1225,7 +1225,7 @@ function abilityPreview(s) {
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
-  if (ab.id === 'decree') return '<b>Royal Decree</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
+  if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
   if (pick.cage) {
@@ -1252,7 +1252,7 @@ function abilityPreview(s) {
     return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
   }
   if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
-  if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Shock Baton</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
+  if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
   if (ab.id === 'eruption') {
     const t = U(pick.unitId), list = [{ ...t, d: abilityDamage(state, s, t, ab.mult), name: nm(t) }];
     for (const f of livingUnits(state, opposing(s.team))) if (f !== t && chebyshev(f, t) === 1) list.push({ ...f, d: Math.max(1, Math.round(abilityDamage(state, s, f, ab.mult) * ab.splash)) });
@@ -2240,7 +2240,7 @@ async function showAbility(ev, fx, sfx) {
     if (ev.hits[0] && ev.hits[0].stunned) { fx.text('STUNNED', up(q, -0.5), { color: '#8fe2ff', size: 0.8, life: 1.2 }); syncStatus(); }
     await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.3 * (1 - k), 0, (q.z - p.z) * 0.3 * (1 - k)));
     await finishHits(ev.hits, 0x5fd0ff);
-    logLine('<b>' + nm(u) + '</b> uses Shock Baton on ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : h.stunned ? ', stunned' : '')).join('') + '.', side);
+    logLine('<b>' + nm(u) + '</b> uses ' + (ev.name || 'Shock Baton') + ' on ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : h.stunned ? ', stunned' : '')).join('') + '.', side);
   } else if (ev.id === 'eruption') {
     const q = world(ev.at.x, ev.at.z), eC = (abilityOf(u) || {}).color || 0xff6a20, wet = eC !== 0xff6a20, h0 = v.turns ? 2 : 1;
     await faceTo(v, p, q, 140); sfx.windup();
@@ -4070,11 +4070,12 @@ async function missionDone(m) {
   if (m.def.after) await ex.arrival.picture(m.def.after.src, m.def.after.text);   // v2.93 the harbor burning, after the video
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
-  if (m.def.then) { walkOn(m.def.then); return; }
+  if (m.def.then) { walkOn(m.def.then, m.def); return; }
   closeMission(); openMenu(); updateMusic();
 }
 // v2.136 The Square: once its prologue is over the way down to Slum Sector 3 opens and you simply walk on.
-function walkOn(id) {
+function walkOn(id, def = {}) {
+  if (def.thenAt) { closeMission(); ex.save.setWhere(id); ex.save.setPos(id, ...def.thenAt); backToHub(); ex.toast(def.thenNote, 3600); return; }   // v2.146
   closeMission(); ex.save.openSlums(); ex.save.setWhere(id); ex.save.setPos(id, 5.8, 21.4, -Math.PI / 2);
   backToHub(); ex.toast('🔓 <b>THE WAY TO SLUM SECTOR 3 IS OPEN</b><br>Through the archway in the west.', 4200);
 }
@@ -4685,6 +4686,8 @@ ex = initExplore({
     stillsTheme = undefined;
   },
   onMissionDone: (m) => missionDone(m),
+  // v2.146 the locked Bond Table in the walkable market opens Cleo's prologue once she is `ready` for this player.
+  bondOpen: () => originOpen('cleo', TESTER), onBond: () => { ex.stepOut(); startMission('cleo', campaign.done('cleo')); },
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
