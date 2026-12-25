@@ -11,9 +11,10 @@ const CSS = `#kpGo,#kpTip{position:fixed;left:50%;bottom:calc(var(--dockH,72px) 
 #kpGo{min-width:190px;padding:18px 30px;border-radius:18px;border:2px solid #bcd2ff;background:#16233df2;color:#fff;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 24px #000a;animation:kpIn .35s ease-out}
 #kpTip{padding:11px 18px;border-radius:14px;background:#0b0d15d9;color:#dfe8fb;font-size:15px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;transition:opacity .25s}#kpTip.off{opacity:0}
 @keyframes kpIn{from{opacity:0}}@media (orientation:landscape) and (max-height:540px){#kpGo,#kpTip{bottom:calc(16px + var(--sab,0px))}}`;
-// One tile further, walking.
+// One tile further, walking. She is slow and heavy here (Justin): half the pace of the rest of the prologue.
+const PACE = 0.95;   // tiles a second
 async function stepTo(d, hv, to, show) {
-  const a = hv.root.position.clone(), b = d.world(...to).setY(a.y), ms = Math.max(120, 1000 * a.distanceTo(b) / 1.9 / (d.tile || 1)); d.faceTo(hv, a, b, 110); show('walk'); d.sfx.boot(0.22);
+  const a = hv.root.position.clone(), b = d.world(...to).setY(a.y), ms = Math.max(120, 1000 * a.distanceTo(b) / PACE / (d.tile || 1)); d.faceTo(hv, a, b, 110); show('walk'); d.sfx.boot(0.22);
   await d.tween(ms, (k) => hv.root.position.lerpVectors(a, b, k));
 }
 
@@ -74,6 +75,7 @@ export function createKnockPlay(d) {
     } else await d.tween(520, (k) => { tilt(down * k * k); if (v.ink) v.ink.flat = k * k; drop.material.opacity = Math.max(0, 1 - k * 1.6); });
     drop.visible = false; if (!ok()) return stop();
     d.sfx.boot(0.9); if (d.juice()) d.fx.kick(0.22); d.fx.burst(d.up(v.root.position, 0.1), 0xb8c4cc, { count: 12, speed: 1.2, size: 0.2, life: 0.6 }); d.hush();
+    if (hv.ink && hv.ink.has('sad')) { hv.castUntil = performance.now() + 1e9; hv.ink.setFrame('sad'); }   // from here on she stands and walks the way Justin drew her for this moment
     // 3. Quiet. She only looks at him.
     await beat(1300); for (const l of T.after) { if (!ok()) return stop(); await say(l); }
     if (!ok()) return stop();
@@ -81,7 +83,7 @@ export function createKnockPlay(d) {
     // 4. The player walks her over to him and taps SIT, then LIE DOWN whenever they are ready (Justin). The drawings are
     // Justin's: she sits down, sighs, and later lets herself drop. The picture fades while she falls.
     hv.castUntil = v.castUntil = performance.now() + 1e9;
-    const show = (k) => { if (hv.ink) { if (hv.ink.state !== k && (k === 'idle' || hv.ink.has(k))) hv.ink.setFrame(k); } else if (k === 'sit') hv.body.scale.y = 0.72; else if (k === 'lie') { hv.body.scale.y = 1; hv.body.rotation.z = 1.5; } };
+    const SAD = { idle: 'sad', walk: 'sadwalk' }, show = (k) => { if (hv.ink) { if (SAD[k] && hv.ink.has(SAD[k])) k = SAD[k]; if (hv.ink.state !== k && (k === 'idle' || hv.ink.has(k))) hv.ink.setFrame(k); } else if (k === 'sit') hv.body.scale.y = 0.72; else if (k === 'lie') { hv.body.scale.y = 1; hv.body.rotation.z = 1.5; } };
     if (!await walkOver({ s, T, d, ok, ov, her, him, hv, show, open })) return stop();
     const cam = d.toCam(d.world(him.x, him.z)), dad = d.world(him.x, him.z), infront = (x, z) => d.world(x, z).sub(dad).setY(0).normalize().dot(cam);
     if (infront(her.x, her.z) < 0.35) {   // he lies across the picture, so she sits down in front of him

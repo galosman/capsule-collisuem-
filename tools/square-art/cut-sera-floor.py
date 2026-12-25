@@ -2,24 +2,26 @@
   sad    → assets/sprites/seraphinaYoung/{bend,kneel,sit,lean,lie}.png, on the canvas of her other drawings (508x512). The last
            figure has no bag, so the one from the kneeling drawing lies on the floor behind her.
   happy  → assets/sprites/seraHappy.png + seraHappy/idle_00..05.png (on her stomach, feet kicking, one blink)
-Run: python3 -I tools/square-art/cut-sera-floor.py SAD.jpeg HAPPY.jpeg [preview.jpg]     (needs numpy, scipy, Pillow)"""
+Run: python3 -I tools/square-art/cut-sera-floor.py SAD.jpeg HAPPY.jpeg [preview.jpg]     (needs numpy, scipy, Pillow)
+  after  → seraphinaYoung/sad_00..05.png + sadwalk_00..03.png: how she stands and walks once Dad is down (v2.143.2)
+Run: python3 -I tools/square-art/cut-sera-floor.py --after SAD-IDLE.jpeg SAD-WALK.jpeg [preview.jpg]"""
 import sys, os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) + '/assets/sprites'
 W, H, FEET = 508, 512, 509
-def figures(path):
+def figures(path, n=6, open_hair=False):   # open_hair: nothing she wears above the shoes is white, so every pale pocket up there is a gap
     a = np.asarray(Image.open(path).convert('RGB')).astype(np.int16); low = a.min(-1)
     lab, _ = nd.label(low > 236); rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])); size = np.bincount(lab.ravel()); bg = np.isin(lab, rim[rim > 0])
     for i in np.flatnonzero(size > 60):   # white between arm and body or between strands of hair, not eyes and paper
         if i and i not in rim:
             m = lab == i; around = nd.binary_dilation(m, iterations=7) & (low <= 236); y, x = nd.center_of_mass(m)
-            v = 'gap' if np.median(low[m]) >= 246 and size[i] > 350 else 'keep'; print(os.path.basename(path), 'pocket', size[i], 'x %d y %d white %d' % (x, y, np.median(low[m])), v)
+            v = 'gap' if (np.median(low[m]) >= 246 and size[i] > 350) or (open_hair and y < 800) else 'keep'; print(os.path.basename(path), 'pocket', size[i], 'x %d y %d white %d' % (x, y, np.median(low[m])), v)
             if v == 'gap': bg |= m
     bg |= nd.binary_dilation(bg, iterations=2) & (low > 200) & ((a[..., 0] - low) < 26)
     fg = ~bg; lab, _ = nd.label(nd.binary_dilation(fg, iterations=3)); size = np.bincount((lab * fg).ravel()); size[0] = 0; out = []
-    for i in sorted(np.argsort(size)[-6:], key=lambda i: nd.center_of_mass(lab == i)[1]):
+    for i in sorted(np.argsort(size)[-n:], key=lambda i: nd.center_of_mass(lab == i)[1]):
         m = (lab == i) & fg; yy, xx = np.nonzero(m); out.append((m, xx.min(), yy.min(), xx.max(), yy.max()))
     return a.astype(np.float32), out
 def put(a, m, S, cx, bottom, w=W, h=H, feet=FEET):
@@ -31,6 +33,16 @@ def put(a, m, S, cx, bottom, w=W, h=H, feet=FEET):
     return Image.fromarray(q.clip(0, 255).round().astype(np.uint8), 'RGBA')
 def save(im, path):
     os.makedirs(os.path.dirname(path), exist_ok=True); im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path)
+if sys.argv[1] == '--after':
+    def part(m, y0, y1): x = np.nonzero(m[int(y0):int(y1)].any(0))[0]; return (x.min() + x.max()) / 2
+    def head(t): return part(t[0], t[2], t[2] + 150)
+    a, f = figures(sys.argv[2], 6, True); b, g = figures(sys.argv[3], 4, True); S = 503 / (f[0][4] - f[0][2]); ims = []   # she stands on her shoes, walking hangs on her head
+    feet = [part(t[0], t[4] - 90, t[4] + 1) for t in f]; off = head(f[0]) - feet[0]; print('after scale %.3f' % S, [t[1:] for t in f + g])
+    for i, t in enumerate(f): ims.append(put(a, t[0], S, feet[i], t[4])); save(ims[-1], f'{ROOT}/seraphinaYoung/sad_0{i}.png')
+    for i, t in enumerate(g): ims.append(put(b, t[0], S, head(t) - off, t[4])); save(ims[-1], f'{ROOT}/seraphinaYoung/sadwalk_0{i}.png')
+    if len(sys.argv) > 4:
+        v = Image.new('RGB', (W * 5, H * 2), (90, 120, 150)); [v.paste(q, (i % 5 * W, i // 5 * H), q) for i, q in enumerate(ims)]; v.save(sys.argv[4])
+    sys.exit()
 a, f = figures(sys.argv[1]); S = 503 / (f[0][4] - f[0][2]); print('sad scale %.3f' % S, [t[1:] for t in f]); ims = []
 for n, (m, x0, y0, x1, y1) in zip(('stand', 'bend', 'kneel', 'sit', 'lean', 'lie'), f):
     im = put(a, m, S, (x0 + x1) / 2, y1)
