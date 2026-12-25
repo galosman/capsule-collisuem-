@@ -32,11 +32,13 @@ test('everything in the Square can be reached, in the city and in the prologue',
   assert.ok(SQUARE.caches.length >= 1 && SQUARE.caches.length <= 3);
 });
 test('people who stroll never walk through anything', () => {
-  const g = buildGrid(SQUARE), walkers = SQUARE.npcs.filter((n) => n.walk); assert.ok(walkers.length >= 3);
+  for (const zone of [SQUARE, ZONES.ashford]) {
+  const g = buildGrid(zone), walkers = zone.npcs.filter((n) => n.walk); assert.ok(walkers.length >= 3);
   for (const n of walkers) n.walk.forEach((a, i) => {
     const b = n.walk[(i + 1) % n.walk.length], len = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
     for (let k = 0; k <= len * 4; k++) { const t = k / (len * 4), x = a[0] + (b[0] - a[0]) * t + 0.5, z = a[1] + (b[1] - a[1]) * t + 0.5; assert.ok(WALKABLE.has(cellAt(g, Math.floor(x), Math.floor(z))), n.id + ' at ' + x + ',' + z); }
   });
+  }
 });
 test('the prologue: arrive, Lucien, the newspaper, the fight, the end', () => {
   const save = createCampaignSave(mem()), m = createMission('seraphina', save), order = [];
