@@ -7,7 +7,7 @@ import { HERO_ULTS } from './commanders.js';
 
 export const CAMPAIGN_KEY = 'capsule.campaign.v1';
 export const ORIGIN_IDS = ['kael', 'orphan', 'cleo', 'therma', 'seraphina', 'phattra'];
-export const CHAPTER_IDS = ['aethelReturn', 'level5'];   // story missions after the prologues (v2.85): same flags, never your origin
+export const CHAPTER_IDS = ['aethelReturn', 'level5', 'kaelWalk'];   // story missions after the prologues (v2.85): same flags, never your origin
 const SAVED = [...ORIGIN_IDS, ...CHAPTER_IDS];
 export const cleanHeroName = (n) => String(n == null ? '' : n).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 

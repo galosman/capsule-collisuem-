@@ -97,7 +97,8 @@ export const LANE_ZONE = {
   id: 'tramlane', name: 'The Lane', short: 'THE LANE', theme: 'tramlane', w: 11, h: 31, spawn: { x: 5.5, z: 3, face: 0 },
   walker: 'cmd:kael',   // stand-in: Justin is still working on grown Kael's look, new art in assets/sprites/kael* shows up here by itself
   pace: 0.42, stomp: 0.62, zoom: 1.5,   // Justin: slow, loud steps that shake the picture, black edges. stomp = seconds per step
-  party: ['enforcerRecruit', 'enforcerRecruit'], hear: [3, 21], cheer: true,
+  party: ['enforcerRecruit', 'enforcerRecruit'], hear: [3, 21], cheer: true, hush: 'seen:lv-walk',   // the party goes quiet when he is there
+ 
   rects: [[0, 0, 2, 30, '#'], [3, 0, 10, 1, '#'], [7, 2, 7, 22, 'W'], [8, 2, 10, 21, '#'], [8, 22, 10, 22, 'W'], [10, 23, 10, 30, 'W'], [3, 30, 10, 30, 'W']],
   cells: [[3, 6, 'L'], [6, 14, 'x'], [3, 18, 'x'], [3, 22, 'L'], [8, 28, 'b']],
   encounters: [], caches: [], trader: null, exits: [], labels: [], signs: [],
@@ -173,9 +174,13 @@ export const LEVEL5_SCENES = {
   ],
   // The other end of the lane: from here on you are Kael.
   'lv-other': [
-    { who: 'narrator', text: 'At the other end of the lane, somebody else hears the song.', focus: { x: 5, z: 4.5 } },
+    { who: 'narrator', text: 'The northeast, after the rain. Somebody down the lane is singing.', focus: { x: 5, z: 4.5 } },
     { who: 'laneMan', text: 'That\'s them, sir. You can hear them from here.' },
     { who: 'arbiter', text: 'I hear them.' }
+  ],
+  'lv-line': [
+    { who: 'narrator', text: 'The singing stops. Nobody moves.', focus: { x: 5.5, z: 25.5 } },
+    { who: 'arbiter', text: 'Who told you to go back there?', focus: { x: 5.5, z: 22 } }
   ],
   'lv-stick': [
     { who: 'narrator', text: 'A stick. Some kid was playing here and forgot it.' },
@@ -245,14 +250,24 @@ export const LEVEL5_MISSION = {
     { k: 'gather', npcs: { bram: 'lv-bram', ezra: 'lv-ezra', jude: 'lv-jude' }, goal: 'Celebrate with the squad' },
     { k: 'talk', npc: 'kira', scene: 'lv-proud', goal: 'Tell Kira what you think' },
     { k: 'spot', spot: 'lane', scene: 'lv-lane', goal: 'Enjoy the party. When you are ready, look down the lane', past: 'seen:lv-steps' },
-    { k: 'scene', id: 'lv-other', zone: 'tramlane', past: 'seen:lv-steps' },
-    { k: 'walk', id: 'lv-walk', to: [5.5, 21], goal: 'Walk up to the party', past: 'seen:lv-steps' },
     { k: 'steps', id: 'lv-steps', ...FOOTSTEPS },
-    { k: 'scene', id: 'lv-kael', zone: 'tramyard', stand: [10.9, 9.5, Math.PI] },
+    { k: 'scene', id: 'lv-kael', stand: [10.9, 9.5, Math.PI] },
     { k: 'battle', fight: 'level5', auto: true, goal: 'Get behind Orphan Man' },
     { k: 'scene', id: 'lv-break' },
     { k: 'scene', id: 'lv-end' },
     { k: 'scene', id: 'lv-therma' }
+  ]
+};
+
+// The same night on KAEL's side (v2.145, Justin: in Orphan Man's story you get the footsteps cutscene, in Kael's story you do
+// the walk). Its own chapter: the call, the lane, and the line. The fight itself belongs to Orphan Man's story.
+export const KAEL_WALK_MISSION = {
+  id: 'kaelWalk', zone: 'tramlane', name: 'Kael\'s Walk', base: 'kael', party: [], chapter: true, quiet: true, coda: 'They will remember the boots before they remember his face.',
+  steps: [
+    { k: 'call', id: 'lv-call', lines: CALL, callers: CALLERS },
+    { k: 'scene', id: 'lv-other' },
+    { k: 'walk', id: 'lv-walk', to: [5.5, 21], goal: 'Walk up to the party' },
+    { k: 'scene', id: 'lv-line' }
   ]
 };
 

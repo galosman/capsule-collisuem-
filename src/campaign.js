@@ -16,7 +16,7 @@
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
 import { SEARCH_PARTY } from './searchParty.js';
-import { LEVEL5_MISSION } from './levelFive.js';
+import { LEVEL5_MISSION, KAEL_WALK_MISSION } from './levelFive.js';
 import { SQUARE_MISSION } from './squareStory.js';
 
 export const ORIGINS = {
@@ -31,7 +31,8 @@ export const ORIGINS = {
 // Return to Aethel: `preview` = testers only until Justin has played it and opens it.
 export const CHAPTERS = {
   aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true },
-  level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true }   // v2.88 Kael and Orphan Man (levelFive.js)
+  level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true },   // v2.88 Kael and Orphan Man (levelFive.js)
+  kaelWalk: { id: 'kaelWalk', name: 'Kael\'s Walk', place: 'The Lane, Northeast', img: 'assets/avatars/kael.webp', line: 'One call. One lane. Somebody is singing at the end of it.', ready: true, preview: true, chapter: true }   // v2.145 the same night, his side
 };
 export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
@@ -97,7 +98,8 @@ export const MISSIONS = {
       { k: 'scene', id: 'ret-end' }
     ]
   },
-  level5: LEVEL5_MISSION
+  level5: LEVEL5_MISSION,
+  kaelWalk: KAEL_WALK_MISSION
 };
 
 const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
