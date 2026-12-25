@@ -1,4 +1,5 @@
-// CLEO'S PROLOGUE, "One Carpet, No Questions" (v2.146): every word of it. Justin's idea (2026-12-25): her brother secretly
+// THE CARPET, "One Carpet, No Questions" (v2.146): every word of it. KEPT ASIDE since v2.148 (testers, Story mode): Justin may use it
+// for something else or scrap it, Cleo's real prologue is coldStory.js. The scene at the table and the fighters live there too. Justin's idea (2026-12-25): her brother secretly
 // carries her into the Quota Black Market rolled up in a carpet, on a wagon, super nervous and trying to hide it, all the
 // way to the Bond Table, the booth that is locked in the walkable market. PLACEHOLDER WRITING by Claude, made to be replaced.
 //
@@ -15,6 +16,7 @@
 // Art still missing, all of it stands in for Justin's: assets/sprites/cleoBrother.png (a recoloured errand boy), cleoHood
 // (manifest: borrows Cleo's own drawing), the wagon and the carpet (boxes and rolls in wagonPlay.js). Same file name = in the game.
 import { MARKET } from './blackMarket.js';
+import { COLD_SCENES } from './coldStory.js';
 
 export const WAGON_SPEAKERS = {
   bro: { name: 'Brother', color: '#a8c0d8', img: 'assets/portraits/cleoBrother.jpg' },
@@ -112,24 +114,8 @@ export const WAGON_SCENES = {
     { who: 'bro', text: '…Carpet.' },
     { who: 'narrator', text: 'The carpet rolls off his shoulder, across the floor, and stops at the teller\'s feet. Then it unrolls itself.', act: 'unroll' }
   ],
-  // 7. JUSTIN'S SCENE (2026-12-25): Justin's words, only the spelling is cleaned up. Lines marked PLACEHOLDER are Claude's: the
-  // deal still has no words from Justin. What the teller has against Cleo's family is not explained yet, so never explain it.
-  'wag-out': [
-    { who: 'teller', text: 'CLEO. I ought to have you…', focus: TABLE },
-    { who: 'cleoH', text: 'Shut it. This isn\'t about my family\'s past with you, scum.' },
-    { who: 'teller', text: 'Royal slop, ending up here. How prestigious.' },
-    { who: 'cleoH', text: 'You\'re going to make a deal with me. You won\'t resist.' },
-    // The deal, PLACEHOLDER lines around Justin's facts: the life orb sits in her staff, it is family tradition, she had it before she
-    // came here. It carries the power of every generation and grows with each one, and she will do anything to speed that up.
-    { who: 'cleoH', text: 'The life orb in this staff. Every generation of my family left its power in it. Every bloodline makes it stronger.', show: 'orb' },
-    { who: 'teller', text: 'I know what it is, girl. So wait your turn, like all of them did.', show: 'orb' },
-    { who: 'cleoH', text: 'I don\'t wait. One Quota, two names on it, mine and my brother\'s. Two lives feeding it at once.', show: 'orb' },
-    { who: 'teller', text: 'A split bond. So what one of you takes, the other one pays for.' },   // PLACEHOLDER
-    { who: 'teller', text: 'It\'ll cost you more than what you think.' },
-    { who: 'cleoH', text: 'I know what it takes, hag. My brother will lay his life for Khemet, and so will I.' },
-    { who: 'narrator', text: 'Her brother looks on. Nobody asked him.' },   // PLACEHOLDER (Justin: "brother looks on nervously")
-    { who: 'bro', text: '(whispering) Cleo, this is safe, right?' }
-  ],
+  // 7. Justin's scene at the table, word for word as in coldStory.js.
+  'wag-out': COLD_SCENES['cold-table'],
   // 8. She never answers him: the guards are here. (Claude's idea, so the fight has a place.)
   'wag-guards': [
     { who: 'gate', text: 'THERE! That\'s the carpet!', focus: OFFICE },
@@ -174,7 +160,7 @@ export const DASH = [['carpet', 'LEFT!'], ['bro', 'You can\'t see anything!'], [
 
 export const WAGON_ZONE = {
   ...MARKET, id: 'marketWagon', tester: undefined, travel: undefined, trader: null, encounters: [{ id: 'bondguards', type: 'bondCaptain', x: 28.5, z: 23.4, name: 'Bond Office Guards', human: true, team: [], gold: 0, blurb: 'They want to see the carpet.', when: 'seen:wag-out', looks: { bondCaptain: { art: 'mkRedCloak', name: 'Guard Captain' } } }],
-  caches: [], preview: undefined, scenes: undefined, spots: [], exits: [], menuSub: 'STORY · CLEO\'S PROLOGUE', walker: 'cleoBrother',
+  caches: [], preview: undefined, scenes: undefined, spots: [], exits: [], menuSub: 'STORY · THE CARPET', walker: 'cleoBrother',
   spawn: { x: 7.5, z: 22.7, face: Math.PI },
   cells: [...MARKET.cells,
     [3, 16, 'x'], [4, 16, 'x'], [6, 16, 'x'], // the guard's barrier, `doors` moves it aside
@@ -205,7 +191,7 @@ export const WAGON_ZONE = {
 /* ------------------------------ the order ------------------------------ */
 export const WAGON_MISSION = {
   rug: WAGON_ZONE.rug.at,
-  id: 'cleo', zone: 'marketWagon', name: 'One Carpet, No Questions', base: 'cleo', party: [], then: 'market', thenAt: [27.5, 22.8, Math.PI], thenNote: '<b>THE QUOTA BLACK MARKET</b><br>The guards on the lifts will not forget the carpet.',
+  id: 'cleoCarpet', chapter: true, zone: 'marketWagon', name: 'One Carpet, No Questions', base: 'cleo', party: [],
   art: ['cleoBrother', 'bondTeller', 'mkRedCloak', 'mkBrute', 'mkDealer', 'mkVial', 'mkPleader', 'mkNoble', 'mkLookout', 'bondCaptain', 'bondBrute', 'bondLookout'],
   coda: 'She kept the carpet. He kept the broken wheel. “Best night we ever had,” he used to say.',
   steps: [
@@ -242,28 +228,4 @@ export const WAGON_BATTLE = {
     'P...C..P'
   ],
   places: { player: [[3, 6], [2, 7]], enemy: [[4, 1], [2, 1], [6, 1]] }
-};
-export const WAGON_UNITS = {
-  cleoHood: {
-    name: 'Cleo', element: 'Neutral', human: true, hp: 118, atk: 27, def: 17, move: 3, range: 2, crit: 0.1, movement: 'stride', model: 'cleoHood', coat: 0xf0ece0, hat: 0xf0ece0, unitClass: 'melee', form: 'cleo',
-    role: 'Heir of the West', trait: 'Human (Neutral). Spent the evening in a carpet and would like to talk about it. Strikes from 2 tiles away.',
-    ability: { id: 'decree', name: 'Do As I Say', kind: 'ally', cost: 2, range: 3, desc: 'Points at her brother: he deals +25% damage and gets +1 move for the rest of this turn. He was going to anyway.' }
-  },
-  cleoBrother: {
-    name: 'Brother', element: 'Neutral', human: true, hp: 124, atk: 22, def: 17, move: 3, range: 1, crit: 0.05, model: 'cleoBrother', coat: 0x2a2e36, hat: 0x1c1a1c, unitClass: 'melee',
-    role: 'Delivery', trait: 'Human (Neutral). Completely calm. Not sweating at all.',
-    ability: { id: 'baton', name: 'Rug Pull', kind: 'enemy', cost: 3, range: 1, mult: 1.0, once: true, desc: 'Pulls the carpet out from under an adjacent enemy (no counter): it lands flat and skips its next turn. Once per turn.' }
-  },
-  bondCaptain: {
-    name: 'Guard Captain', element: 'Neutral', human: true, hp: 92, atk: 25, def: 15, move: 2, range: 1, crit: 0.05, model: 'bondCaptain', coat: 0x6a2430, hat: 0x4a1820, unitClass: 'melee',
-    role: 'Guard', trait: 'Human (Neutral). Has been told to look inside everything.'
-  },
-  bondBrute: {
-    name: 'Office Brute', element: 'Neutral', human: true, hp: 96, atk: 26, def: 12, move: 2, range: 1, crit: 0.05, model: 'bondBrute', coat: 0x4a3a30, hat: 0x2a2020, unitClass: 'melee',
-    role: 'Guard', trait: 'Human (Neutral). Big hands, small job.'
-  },
-  bondLookout: {
-    name: 'Office Lookout', element: 'Neutral', human: true, hp: 64, atk: 21, def: 10, move: 3, range: 2, crit: 0.05, model: 'bondLookout', coat: 0x3a3a30, hat: 0x20201a, unitClass: 'melee',
-    role: 'Guard', trait: 'Human (Neutral). Heard the ow first. Throws things from 2 tiles away.'
-  }
 };

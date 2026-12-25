@@ -10,6 +10,7 @@ import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_BATTLE } from './levelFive.js';
 import { SQUARE_BATTLE, DAD_BATTLE } from './squareStory.js';
 import { WAGON_BATTLE } from './wagonStory.js';
+import { COLD_BATTLE } from './coldStory.js';
 import { HUNT_BATTLE } from './beakHunt.js';
 import { SERPENT } from './serpentTuning.js';
 
@@ -111,6 +112,7 @@ export const STORY_BATTLES = {
   dad: DAD_BATTLE,   // v2.139 the bathroom, end of the same prologue
   beak: HUNT_BATTLE,   // v2.147 Seraphina and London Beak (beakHunt.js)
   square: SQUARE_BATTLE,   // v2.136 the first fight of a new game (squareStory.js)
+  bondtable: COLD_BATTLE,   // v2.148 Cleo's prologue (coldStory.js)
   bondguards: WAGON_BATTLE,   // v2.146 Cleo and her brother at the bond office (wagonStory.js)
   level5: LEVEL5_BATTLE   // v2.88 Kael and Orphan Man (levelFive.js, holdGoal.js)
 };

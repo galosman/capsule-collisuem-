@@ -1699,7 +1699,7 @@ export function initExplore(deps) {
     pl.body.position.y = me.moving ? Math.abs(Math.sin(T * 11 * (zone.pace || 1))) * 0.06 : Math.sin(T * 2) * 0.015;
     pl.body.rotation.x = me.moving && !zone.pace ? 0.1 : 0;
     if (zone.stomp) stomp(dt);
-    if (built.wagon || built.roll || haul.busy) haul.step(dt, thunk, busy || !!scene);
+    if (built.wagon || built.roll || zone.whispers || haul.busy) haul.step(dt, thunk, busy || !!scene);
     if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
     // Story companions keep a step behind you.
     for (const o of built.mates) {
@@ -1711,7 +1711,10 @@ export function initExplore(deps) {
         if (q === o) continue; const i = built.mates.indexOf(o), ax = o.x - q.x, az = o.z - q.z, a = Math.hypot(ax, az), gap = 0.95; if (a >= gap) continue;
         const an = a > 0.05 ? Math.atan2(ax, az) : i * 2.1 + 0.6, st = Math.min(gap - a, 2.2 * dt), p = moveCircle(flee ? flee.walk : grid, o, Math.sin(an) * st, Math.cos(an) * st, 0.2); o.x = p.x; o.z = p.z;
       }
-      o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face; if (zone.party) o.v.root.visible = !pov;   // his men would fill the view from behind him
+      if (zone.whispers && !o.moving && !pov) {   // v2.148 one companion: once they stop he stands beside you on the screen, never in front of you
+        const side = (o.x - me.x) - (o.z - me.z); if (Math.abs(side) < 1.1) { const k = (side > 0.15 ? 1 : -1) * 1.4 * dt, p = moveCircle(grid, o, k, -k, 0.2); o.x = p.x; o.z = p.z; }
+      }
+      o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face; if (zone.whispers) o.v.root.visible = !pov || Math.hypot(X(o.x) - povPos.x, Z(o.z) - povPos.z) > 3.4; if (zone.party) o.v.root.visible = !pov;   // his men would fill the view from behind him
       o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
       if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
     }
@@ -1749,7 +1752,7 @@ export function initExplore(deps) {
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
-      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z);
+      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z) + (o.n.shy ? Math.PI : 0);   // shy = turns away (v2.148)
     }
     if (built.post) built.post.userData.gem.rotation.y = T * 1.2;
     if (built.trader) built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;

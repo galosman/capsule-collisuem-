@@ -1,6 +1,7 @@
-// v2.146 Cleo's prologue: the way through the market works, the wagon never gets stuck, the run can be won and lost.
+// v2.146 the carpet version (kept aside as a chapter since v2.148): the way through the market works, the wagon never gets stuck, the run can be won and lost.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { COLD_SPEAKERS } from '../src/coldStory.js';
 import { WAGON_ZONE, WAGON_MISSION, WAGON_SCENES, WAGON_SPEAKERS, BANTER, BUMPS, SORRY, IDLE, DASH } from '../src/wagonStory.js';
 import { followWagon, hunterStep, ROPE } from '../src/wagonPlay.js';
 import { CAMPAIGN_ZONES, zoneView } from '../src/campaignZones.js';
@@ -14,11 +15,11 @@ const all = WAGON_MISSION.steps.map((s) => 'seen:' + (s.id || s.scene));
 const until = (id) => all.slice(0, all.indexOf('seen:' + id) + 1);
 
 test('testers only, and the market itself still tells nobody', () => {
-  assert.equal(originOpen('cleo'), false); assert.equal(originOpen('cleo', true), true); assert.equal(MISSIONS.cleo, WAGON_MISSION); assert.ok(CAMPAIGN_ZONES.marketWagon);
+  assert.equal(originOpen('cleoCarpet'), false); assert.equal(originOpen('cleoCarpet', true), true); assert.equal(MISSIONS.cleoCarpet, WAGON_MISSION); assert.ok(CAMPAIGN_ZONES.marketWagon);
   assert.ok(ZONES.market.exits.some((e) => e.id === 'bond'));
 });
 test('every line has a speaker and words; the brother has no name', () => {
-  for (const [id, lines] of Object.entries(WAGON_SCENES)) for (const l of lines) { assert.ok(l.who === 'narrator' || WAGON_SPEAKERS[l.who], id + ' ' + l.who); assert.ok(l.text || l.bumps.length === 3, id); }
+  for (const [id, lines] of Object.entries(WAGON_SCENES)) for (const l of lines) { assert.ok(l.who === 'narrator' || WAGON_SPEAKERS[l.who] || COLD_SPEAKERS[l.who], id + ' ' + l.who); assert.ok(l.text || l.bumps.length === 3, id); }
   for (const [who] of [...BANTER.flatMap((b) => b.lines), ...IDLE, ...DASH]) assert.ok(['bro', 'carpet'].includes(who));
   assert.equal(WAGON_SPEAKERS.bro.name, 'Brother'); assert.ok(BUMPS.length > 3 && SORRY.length);
   // Short enough for one line over somebody's head on a phone.
@@ -57,5 +58,5 @@ test('the run: straight there wins, dawdling loses', () => {
 });
 test('bump flags survive and never count as a story step', () => {
   const m = new Map(), st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
-  const q = createMission('cleo', createCampaignSave(st)), was = q.step(); q.set('bump:1'); assert.equal(q.step(), was); assert.ok(createMission('cleo', createCampaignSave(st)).has('bump:1'));
+  const q = createMission('cleoCarpet', createCampaignSave(st)), was = q.step(); q.set('bump:1'); assert.equal(q.step(), was); assert.ok(createMission('cleoCarpet', createCampaignSave(st)).has('bump:1'));
 });

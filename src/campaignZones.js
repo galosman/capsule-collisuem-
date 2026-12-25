@@ -11,6 +11,7 @@ import { sunkCells } from './collapse.js';
 import { LEVEL5_ZONE, LANE_ZONE } from './levelFive.js';
 import { SQUARE_STORY } from './squareZone.js';
 import { WAGON_ZONE } from './wagonStory.js';
+import { COLD_ZONE } from './coldStory.js';
 import { HUNT_ZONE } from './beakHunt.js';
 import { SERA_HOME } from './homeZone.js';
 
@@ -123,6 +124,7 @@ export const CAMPAIGN_ZONES = {
     scenes: {}
   },
   square: SQUARE_STORY,   // v2.136 Ashford's art quarter during Seraphina's prologue (squareZone.js)
+  marketCold: COLD_ZONE,   // v2.148 the same market the night Cleo walks in (coldStory.js)
   marketWagon: WAGON_ZONE,   // v2.146 the Black Market on the night of Cleo's prologue (wagonStory.js)
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
   tramlane: LANE_ZONE,

@@ -127,6 +127,7 @@ export function createWagonPlay(ctx) {
         for (const o of v.wheels) o.rotation.x = roll;
         if (v.her) { v.her.rotation.y = Math.sin(hop * 12) * 0.16 * hop; v.her.position.y = 0.8 + Math.sin(hop * Math.PI) * 0.16; }
       }
+      if (z.whispers && !quiet && !talk) { const q = z.whispers.find((e) => !played.has(e) && Math.hypot(me.x - e.at[0], me.z - e.at[1]) < e.r); if (q) { played.add(q); say(q.lines, 2.2); } }   // v2.148 quiet words in passing (coldStory.js)
       if (b.roll) { b.roll.rotation.set(0, 0.35, 0); b.roll.position.y = 1.5 + (me.moving ? Math.abs(Math.sin(T * 12)) * 0.09 : 0); }
       if ((b.wagon || b.roll) && !quiet && T > sweat) drip(dash || z.npcs.some((n) => n.art && /RedCloak|Lookout|Brute/.test(n.art) && Math.hypot(me.x - n.x, me.z - n.z) < 4));
       for (const d of drops) if (d.t < 1) { d.t += dt * 1.6; const k = Math.min(1, d.t); d.m.position.set(ctx.X(d.x) + d.side * (0.25 + k * 0.35), 1.75 + k * 0.5 - k * k * 1.1, ctx.Z(d.z)); d.m.scale.set(0.035, 0.055, 0.035); d.m.material.opacity = 1 - k * k; d.m.visible = k < 1; }
@@ -142,8 +143,9 @@ export function createWagonPlay(ctx) {
       if (dash) for (const h of dash.hunters) { h.v.root.position.set(ctx.X(h.x), 0, ctx.Z(h.z)); h.v.root.rotation.y = h.face; h.v.body.position.y = dash.t > h.wait ? Math.abs(Math.sin(T * 13 + h.x)) * 0.08 : 0; ctx.face(h.v); }
     },
     bubbles() {
-      const b = ctx.built(); if (!talk || (!b.wagon && !b.roll)) return false;
-      const [who, text] = talk.lines[talk.i], her = who === 'carpet';
+      const b = ctx.built(), hush = ctx.zone().whispers; if (!talk || (!b.wagon && !b.roll && !hush)) return false;
+      const [who, text] = talk.lines[talk.i], her = who === 'carpet', at = who === 'bro' && hush && b.mates[0] ? b.mates[0] : me;
+      if (hush) { ctx.bubble('wagon', text, ctx.X(at.x), 2.3, ctx.Z(at.z), ''); return true; }
       if (her && b.wagon) ctx.bubble('wagon', text, ctx.X(w.x), 1.35, ctx.Z(w.z), 'her'); else ctx.bubble('wagon', text, ctx.X(me.x), her ? 2.2 : 2.3, ctx.Z(me.z), her ? 'her' : '');
       return true;
     }

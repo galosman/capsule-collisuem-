@@ -21,12 +21,13 @@ import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_MISSION, KAEL_WALK_MISSION } from './levelFive.js';
 import { SQUARE_MISSION } from './squareStory.js';
 import { WAGON_MISSION } from './wagonStory.js';
+import { COLD_MISSION } from './coldStory.js';
 import { HUNT_MISSION } from './beakHunt.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
   orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true, preview: true },
-  cleo: { id: 'cleo', name: 'Cleo', place: 'The Quota Black Market', form: 'cleo', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true },
+  cleo: { id: 'cleo', name: 'Cleo', place: 'The Quota Black Market', form: 'cleo', img: 'assets/portraits/cleoHood.jpg', line: 'White hood up, one nervous brother, and a market where nobody asks who you are.', ready: true, preview: true },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'The Square, Ashford', form: 'seraphina_artist', img: 'assets/portraits/seraphinaYoung.jpg', line: 'Two friends, one shared wall, and paint on everything. This is where the story begins.', ready: true, first: true },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
@@ -37,7 +38,8 @@ export const CHAPTERS = {
   aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true },
   level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true },   // v2.88 Kael and Orphan Man (levelFive.js)
   kaelWalk: { id: 'kaelWalk', name: 'Kael\'s Walk', place: 'The Lane, Northeast', img: 'assets/avatars/kael.webp', line: 'One call. One lane. Somebody is singing at the end of it.', ready: true, preview: true, chapter: true },   // v2.145 the same night, his side
-  beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true }   // v2.147 (beakHunt.js)
+  beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
+  cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true }   // v2.148 kept aside
 };
 export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
@@ -103,7 +105,8 @@ export const MISSIONS = {
       { k: 'scene', id: 'ret-end' }
     ]
   },
-  cleo: WAGON_MISSION,   // v2.146 her brother smuggles her into the Black Market (wagonStory.js)
+  cleo: COLD_MISSION,   // v2.148 Cleo walks into the Black Market with her hood up (coldStory.js)
+  cleoCarpet: WAGON_MISSION,   // v2.146 the first version, rolled up in a carpet: kept aside (wagonStory.js)
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION,
   beakHunt: HUNT_MISSION

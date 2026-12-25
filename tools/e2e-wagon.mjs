@@ -1,4 +1,4 @@
-// v2.146 Cleo's prologue: the wagon through the market, the run, Justin's scene with the teller, the fight, the bond.
+// v2.146 the carpet version of Cleo's prologue, a chapter for testers since v2.148 (the prologue itself: e2e-cold.mjs): the wagon through the market, the run, Justin's scene with the teller, the fight, the bond.
 // Usage: node tools/e2e-wagon.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic,
 // PART=2 starts at the run)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -22,14 +22,12 @@ const read = async (id, pics = {}) => { ok(await scene(id), 'scene ' + id); cons
 const act = async (id) => { ok(await until((q) => { const n = window.__capsule.explore().near; return n && n.e.id === q; }, id, 20000), 'next to ' + id); await click('#xAct'); };
 const go = async (x, z, stop, ms = 90000) => { ok(await ev(([x, z]) => window.__capsule.explore().tapGround(x, z), [x, z]), 'a way to ' + x + '/' + z); const t = Date.now(), seen = new Set(); let far = 0, i = 0;
   while (Date.now() - t < ms) { const s = await ev(() => { const e = window.__capsule.explore(), a = e.haul.at; return { x: e.me.x, z: e.me.z, m: e.me.moving, scene: e.scene, d: a ? Math.hypot(a.x - e.me.x, a.z - e.me.z) : 0, b: [...document.querySelectorAll('#xBubbles .xb')].map((q) => q.textContent).filter((q) => q.length > 1) }; }); far = Math.max(far, s.d); s.b.forEach((q) => seen.add(q)); if (stop && i++ % 25 === 12) await shot(stop + i); if (s.scene || Math.hypot(s.x - x - 0.5, s.z - z - 0.5) < 0.9 || (!s.m && Date.now() - t > 6000)) break; await wait(60); } return { far, seen: [...seen] }; };
-await page.goto(BASE, { waitUntil: 'load' }); await ready(); await wait(600); await click('#segMode button[data-v=story]'); await wait(200); await click('#btnOrigins'); await wait(300);
-ok(/COMING SOON/.test(await page.textContent('.cgO [data-o=cleo]')), 'a regular player sees COMING SOON');
 await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(800); console.log('version', await ev(() => window.__capsule.version));
-await click('#segMode button[data-v=story]'); await wait(200); await click('#btnOrigins'); await wait(300); await click('.cgO [data-o=cleo]'); await click('.cgP [data-p="0"]'); await wait(300); await ev(() => document.querySelector('.cgO [data-o=cleo]').scrollIntoView({ block: 'center' })); await wait(300); await shot('pick'); await click('#cgGo');
+await click('#segMode button[data-v=story]'); await wait(200); await click('#btnChapter-cleoCarpet');
 ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'the prologue starts'); await wait(1500);
 await read('wag-lift', { 1: 'lift', 5: 'carpet' }); await wait(700); await shot('start'); console.log('render', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
 let r;
-if (process.env.PART === '2') { await ev(() => { const m = window.__capsule.mission; for (const q of ['wag-guard', 'wag-buyer', 'wag-noble', 'wag-bridge', 'wag-wheel']) m.set('seen:' + q); m.set('bump:1'); m.set('bump:2'); const e = window.__capsule.explore(); e.me.x = 24.8; e.me.z = 8.6; e.exit(); }); await wait(500); await click('#btnOrigins'); await wait(300); await click('.cgO [data-o=cleo]'); await click('#cgGo'); } else {
+if (process.env.PART === '2') { await ev(() => { const m = window.__capsule.mission; for (const q of ['wag-guard', 'wag-buyer', 'wag-noble', 'wag-bridge', 'wag-wheel']) m.set('seen:' + q); m.set('bump:1'); m.set('bump:2'); const e = window.__capsule.explore(); e.me.x = 24.8; e.me.z = 8.6; e.exit(); }); await wait(500); await click('#btnChapter-cleoCarpet'); } else {
 r = await go(5, 17, 'walkA'); await act('gate'); await read('wag-guard', { 0: 'guard', 6: 'luxury' });
 r = await go(11, 6, 'walkB'); console.log('said', r.seen.join(' | '), 'rope', r.far.toFixed(2)); ok(r.far < 1.7, 'the wagon keeps up'); ok(r.seen.length >= 2, 'they talk on the way'); await act('buyer'); await read('wag-buyer', { 3: 'buyer' });
 r = await go(27, 6, 'walkC'); console.log('said', r.seen.join(' | ')); await act('noble'); await read('wag-noble', { 1: 'noble' });
@@ -46,11 +44,6 @@ ok(await until(() => window.__capsule.match.mode === 'mission' && window.__capsu
 await ev(() => window.__capsule.select(window.__capsule.state.units.find((u) => u.type === 'cleoBrother').id)); await wait(700); await shot('fight2');
 ok(await page.isVisible('#btnDevWin'), 'dev WIN is there'); await click('#btnDevWin'); await until(() => !document.getElementById('result').classList.contains('hidden'), null, 20000); await wait(900); await shot('won'); await ev(() => { const b = [...document.querySelectorAll('#result button')].filter((q) => q.offsetParent && !q.disabled); (b.find((q) => /CONTINUE|BACK|STORY/i.test(q.textContent)) || b[0]).click(); });
 const end = await read('wag-bond', { 3: 'sign', 4: 'warm' }); ok(end.some((l) => /bump/.test(l) && !/\{n\}/.test(l)), 'she counted: ' + end.find((l) => /bump/.test(l)));
-ok(await until(() => !!document.getElementById('wmOv') || !!document.getElementById('cgDone'), null, 15000), 'YOU ARE HERE'); await wait(4200); await shot('map');
-for (let i = 0; i < 20 && !(await ev(() => !!document.getElementById('cgDone'))); i++) { await ev(() => { const o = document.getElementById('wmOv'); if (o) o.click(); }); await wait(500); }
-ok(await ev(() => /PROLOGUE COMPLETE/.test(document.getElementById('cgDone').textContent)), 'PROLOGUE COMPLETE'); await wait(400); await shot('done'); await click('#cgGo'); await wait(2500);
-ok(await ev(() => window.__capsule.explore().active && window.__capsule.explore().zone.id === 'market' && window.__capsule.campaign.done('cleo')), 'back in the walkable market, saved'); await shot('after');
-// the locked Bond Table opens it again
-await ev(() => { const e = window.__capsule.explore(); if (e.scene) e.skipScene(); }); await wait(400); await ev(() => { const m = window.__capsule.explore().me; m.x = 29.5; m.z = 23.7; }); await wait(600); await click('#xAct'); ok(await until(() => window.__capsule.mission && window.__capsule.explore().zone.id === 'marketWagon'), 'the Bond Table in the market starts it');
+ok(await until(() => !!document.getElementById('cgDone') && window.__capsule.campaign.done('cleoCarpet'), null, 15000), 'chapter done, saved'); await shot('done');
 const bad = logs.filter((l) => /error|exception/i.test(typeof l === 'string' ? l : JSON.stringify(l))); ok(!bad.length, 'no errors ' + JSON.stringify(bad.slice(0, 4)));
 await browser.close();

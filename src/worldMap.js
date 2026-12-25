@@ -19,7 +19,7 @@ export const PLACES = {
 export const ORIGIN_PLACE = {
   kael: { at: 'aethel', line: 'Kael\'s home. Nobody ever rebuilt it.' },
   orphan: { at: 'docks', line: 'The Cellar, under the south edge of the city.' },
-  cleo: { at: 'market', line: 'Under the Middle City. The carpet never came back up.' },
+  cleo: { at: 'market', line: 'Under the Middle City. Nobody remembers seeing them.' },
   therma: { at: 'therma', line: 'The northeast side of the city.' },
   seraphina: { at: 'ashford', line: 'Seraphina\'s hometown.' },
   phattra: { at: 'slums', line: 'Outside the walls of Khemet.' }

@@ -6,6 +6,7 @@ import { SEARCH_PARTY } from './searchParty.js';
 import { LEVEL5_SCENES, LEVEL5_SPEAKERS } from './levelFive.js';
 import { SQUARE_SCENES, SQUARE_SPEAKERS } from './squareStory.js';
 import { WAGON_SCENES, WAGON_SPEAKERS } from './wagonStory.js';
+import { COLD_SCENES, COLD_SPEAKERS } from './coldStory.js';
 import { HUNT_SCENES, HUNT_SPEAKERS } from './beakHunt.js';
 
 export const CAMPAIGN_SPEAKERS = {
@@ -28,7 +29,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, HUNT_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -228,6 +229,7 @@ export const CAMPAIGN_SCENES = {
   ],
   ...HUNT_SCENES,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
   ...SQUARE_SCENES,   // v2.136 The Square, Seraphina's prologue (squareStory.js)
+  ...COLD_SCENES,   // v2.148 Cleo's prologue (coldStory.js)
   ...WAGON_SCENES,   // v2.146 Cleo's prologue (wagonStory.js)
   ...LEVEL5_SCENES   // v2.88 Kael and Orphan Man
 };
