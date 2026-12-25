@@ -1,6 +1,7 @@
 // The end of the fight with Dad, on screen (v2.139, Justin): Sera throws paint, it knocks him out cold, she stands there
 // shocked. Some of the paint hits the lamp, it bursts, and the room turns from warm to cold blue. The rules are dodgeGoal.js, the words are the battle's `last` (squareStory.js): { after: [[name, text], ..], log }.
 // main.js hands over what it needs as `d`, the same way as for escapePlay.js. A tap skips the waiting.
+import { gameNow } from './pace.js';
 import { THREE } from './models.js';
 import { dodger, dodgeFoe } from './dodgeGoal.js';
 import { stageEl } from './holdPlay.js';
@@ -38,7 +39,7 @@ export function createKnockPlay(d) {
     // 1. The throw.
     await d.camWait([her, him], 80); if (!ok()) return stop();
     const a0 = d.posOf(her), b0 = d.posOf(him); await d.faceTo(hv, a0, b0, 160);
-    if (hv.ink && hv.ink.seq && hv.ink.seq('attack')) { hv.castUntil = performance.now() + 1100; hv.ink.play('attack'); await d.sleep(430); } else await d.sleep(200);
+    if (hv.ink && hv.ink.seq && hv.ink.seq('attack')) { hv.castUntil = gameNow() + 1100; hv.ink.play('attack'); await d.sleep(430); } else await d.sleep(200);
     if (!ok()) return stop(); d.sfx.swoosh();
     const head = () => { const p = v.root.position.clone(); p.y += Math.max(0.9, v.hp.sprite.position.y - 0.8); return p; };
     const a = d.up(hv.root.position, 1.1), b = head(), mid = a.clone().lerp(b, 0.5); mid.y += 1.1; drop.visible = true;
@@ -68,21 +69,21 @@ export function createKnockPlay(d) {
     if (!ok()) return stop();
     await d.camWait([her, him, { x: him.x + 1, z: him.z }, { x: him.x, z: him.z + 1 }, { x: him.x - 1, z: him.z }, { x: him.x, z: him.z - 1 }], 0); if (!ok()) return stop();
     if (v.root.userData.base) v.root.userData.base.visible = false;
-    v.castUntil = performance.now() + 60000; const down = -side * 1.5;
+    v.castUntil = gameNow() + 60000; const down = -side * 1.5;
     if (art) {   // his knees give way first, then he drops onto his side
       pose('knees'); drop.visible = false; d.sfx.boot(0.6); await d.tween(620, (k) => tilt(0.1 * Math.sin(k * 5) * side)); if (!ok()) return stop();
       pose('down'); await d.tween(200, (k) => { v.ink.lean = 0; v.root.position.y = from.y + 0.12 * (1 - k); });
     } else await d.tween(520, (k) => { tilt(down * k * k); if (v.ink) v.ink.flat = k * k; drop.material.opacity = Math.max(0, 1 - k * 1.6); });
     drop.visible = false; if (!ok()) return stop();
     d.sfx.boot(0.9); if (d.juice()) d.fx.kick(0.22); d.fx.burst(d.up(v.root.position, 0.1), 0xb8c4cc, { count: 12, speed: 1.2, size: 0.2, life: 0.6 }); d.hush();
-    if (hv.ink && hv.ink.has('sad')) { hv.castUntil = performance.now() + 1e9; hv.ink.setFrame('sad'); }   // from here on she stands and walks the way Justin drew her for this moment
+    if (hv.ink && hv.ink.has('sad')) { hv.castUntil = gameNow() + 1e9; hv.ink.setFrame('sad'); }   // from here on she stands and walks the way Justin drew her for this moment
     // 3. Quiet. She only looks at him.
     await beat(1300); for (const l of T.after) { if (!ok()) return stop(); await say(l); }
     if (!ok()) return stop();
     box.classList.remove('on');
     // 4. The player walks her over to him and taps SIT, then LIE DOWN whenever they are ready (Justin). The drawings are
     // Justin's: she sits down, sighs, and later lets herself drop. The picture fades while she falls.
-    hv.castUntil = v.castUntil = performance.now() + 1e9;
+    hv.castUntil = v.castUntil = gameNow() + 1e9;
     const SAD = { idle: 'sad', walk: 'sadwalk' }, show = (k) => { if (hv.ink) { if (SAD[k] && hv.ink.has(SAD[k])) k = SAD[k]; if (hv.ink.state !== k && (k === 'idle' || hv.ink.has(k))) hv.ink.setFrame(k); } else if (k === 'sit') hv.body.scale.y = 0.72; else if (k === 'lie') { hv.body.scale.y = 1; hv.body.rotation.z = 1.5; } };
     if (!await walkOver({ s, T, d, ok, ov, her, him, hv, show, open })) return stop();
     const cam = d.toCam(d.world(him.x, him.z)), dad = d.world(him.x, him.z), infront = (x, z) => d.world(x, z).sub(dad).setY(0).normalize().dot(cam);

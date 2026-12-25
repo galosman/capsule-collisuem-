@@ -13,8 +13,10 @@
 // (default: the height of the procedural sprite). Until a file is listed here, the procedural fallback is used: the
 // unit's 3D model is rendered once into a small render target and traced into an ink drawing (brush outline, ink-wash
 // tones, inner ink lines, paper grain). No image downloads, so nothing can 404.
+import { gameNow } from './pace.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { INK } from './artStyle.js';
+import { inkImage } from './inkTouched.js';
 import { SKIN_GLSL, skinUniforms, recolorImage } from './skins.js';
 
 export const SPRITE_ART = {
@@ -346,13 +348,14 @@ function loadArt(id, art, e) {
 }
 
 // A square portrait of the ink sprite (menus, TEAM strip, cut-ins), as a data URL.
-export function inkThumb(type, team, N, cmd = null, skin = null) {
+export function inkThumb(type, team, N, cmd = null, skin = null, variant = '') {
   const fit = outfitArt(skin); if (fit) { type = fit; cmd = skin = null; }
   const e = inkSprite(type, team, cmd), src = e.canvas, c = document.createElement('canvas'); c.width = c.height = N;
   const wide = src.width > src.height * 1.4;   // v2.71 a canvas made wide by its sword swings: frame the figure in the middle, not the room around it
   const g = c.getContext('2d'), k = Math.min((N * 0.94) / src.height, wide ? 9 : (N * 0.94) / src.width), w = src.width * k, h = src.height * k;
   g.imageSmoothingQuality = 'high'; g.drawImage(src, (N - w) / 2, N - h - N * 0.02, w, h);
   if (skin) g.putImageData(recolorImage(g.getImageData(0, 0, N, N), skin), 0, 0);
+  if (variant) g.putImageData(inkImage(g.getImageData(0, 0, N, N), variant), 0, 0);
   return c.toDataURL('image/png');
 }
 
@@ -480,13 +483,13 @@ export function buildBillboard(type, team, cmd = null, rival = null, skin = null
   bb.tick = (sec) => {
     const lp = e.loops && e.loops[res(bb.state)]; if (!lp) return;
     let i;
-    if (lp.once) { const now = performance.now() / 1000; if (bb.t0 == null) bb.t0 = now; i = Math.min(lp.tex.length - 1, Math.floor((now - bb.t0) * lp.fps)); }   // real time, so it stays in step with the effects
+    if (lp.once) { const now = gameNow() / 1000; if (bb.t0 == null) bb.t0 = now; i = Math.min(lp.tex.length - 1, Math.floor((now - bb.t0) * lp.fps)); }   // real time, so it stays in step with the effects
     else i = Math.floor((sec + bb.phase) * lp.fps) % lp.tex.length;
     if (i !== bb.li) { bb.li = i; apply(); }
   };
   // v2.52 play-once sequences ("once": true, e.g. Kira's ULT): starts at frame 0, holds the last frame; returns ms
   bb.seq = (k) => { const l = e.loops && e.loops[bb.form + k]; return l && l.once ? l : null; };
-  bb.play = (k, from = 0) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = from ? performance.now() / 1000 - from / lp.fps : null; bb.li = from; bb.state = k; apply(); return 1000 * (lp.tex.length - from) / lp.fps; };
+  bb.play = (k, from = 0) => { const lp = bb.seq(k); if (!lp) return 0; bb.t0 = from ? gameNow() / 1000 - from / lp.fps : null; bb.li = from; bb.state = k; apply(); return 1000 * (lp.tex.length - from) / lp.fps; };
   // front / back from the angle between the unit's facing and the camera (hysteresis so it never flickers)
   bb.setView = (dot) => { const v = dot < -0.3 ? 'back' : dot > -0.1 ? 'front' : bb.view; if (v !== bb.view) { bb.view = v; apply(); } };
   e.listeners.push((ent) => { bb.h = ent.h; bb.w = ent.w; apply(); });

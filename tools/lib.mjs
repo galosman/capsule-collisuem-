@@ -42,6 +42,7 @@ export async function installRoutes(page, root) {
     if (fs.existsSync(f) && fs.statSync(f).isFile()) {
       r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
     } else {
+      if (process.env.SHOW404) console.log('404 ' + rel);
       r.fulfill({ status: 404, body: 'not found: ' + rel });
     }
   });

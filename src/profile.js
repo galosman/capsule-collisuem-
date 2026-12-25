@@ -8,6 +8,8 @@ import { DEMO_LOCK } from './demo.js';
 import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
 import { isOutfit, skinUnit } from './skins.js';
 import { cleanRank, freshRank, settle } from './ranked.js';
+import { VARIANTS, cleanUnlocked, cleanWorn } from './inkTouched.js';
+import { DIALS, STREAK_TITLES, cleanStreak, settleStreak } from './streak.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -37,7 +39,7 @@ export function createProfile(storage, opts = {}) {
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
   const isUnlocked = (id) => (story() ? earned(id) : allowed(id));
-  const fresh = () => ({ wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
+  const fresh = () => ({ ...cleanColiseum({}), wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdAllowed = (id) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && allowed(id);
@@ -69,6 +71,18 @@ export function createProfile(storage, opts = {}) {
   // A picture is a roster monster, 'cmd:<id>' = a commander's portrait, 'npc:<id>' = someone from the story, or
   // 'rival:<id>' = a ladder rival you have beaten (v2.86, the ladder's prizes).
   const avatarOpen = (a, d = data) => { const rv = /^rival:(\w+)$/.exec(a || ''); if (rv) { const i = RIVAL_IDS.indexOf(rv[1]); return i >= 0 && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) > i); } const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && earned(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && allowed(a); };
+  // v2.154 the Coliseum win streak and its looks (streak.js), the Ink-Touched looks you have caught (inkTouched.js).
+  const isUnit = (id) => ROSTER.includes(id), has = (list, id) => !!opts.unlockAll || list.includes(id);
+  const variantOpen = (unit, v, d = data) => isUnit(unit) && !!VARIANTS[v] && (!!opts.unlockAll || d.unlockedVariants.some((e) => e.unitId === unit && e.variantId === v));
+  const cleanColiseum = (d) => {
+    const ids = (list, of) => (Array.isArray(list) ? list : []).filter((id, i, a) => of[id] && a.indexOf(id) === i);
+    const out = { coliseumStreak: cleanStreak(d.coliseumStreak), unlockedWatchDials: ids(d.unlockedWatchDials, DIALS), unlockedTitles: ids(d.unlockedTitles, STREAK_TITLES), allyRing: !!d.allyRing, unlockedVariants: cleanUnlocked(d.unlockedVariants, isUnit) };
+    out.equippedWatchDial = DIALS[d.equippedWatchDial] && has(out.unlockedWatchDials, d.equippedWatchDial) ? d.equippedWatchDial : '';
+    out.equippedTitle = STREAK_TITLES[d.equippedTitle] && has(out.unlockedTitles, d.equippedTitle) ? d.equippedTitle : '';
+    out.allyRingOn = !!d.allyRingOn && (out.allyRing || !!opts.unlockAll);
+    out.equippedVariants = cleanWorn(d.equippedVariants, (u, v) => variantOpen(u, v, out));
+    return out;
+  };
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: stays in memory */ } };
   const sanitize = (d) => {
@@ -93,7 +107,7 @@ export function createProfile(storage, opts = {}) {
     const storyCmd = cmdEarned(d.storyCmd, mine) ? d.storyCmd : null, storyTeam = Array.isArray(d.storyTeam) ? fixTeam(d.storyTeam, (id) => earned(id, mine)) : null;
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, allowed, +k);
-    return { rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    return { ...cleanColiseum(d), rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
   if (!cmdAllowed(data.commander)) data.commander = firstCmd(data);   // a brand-new save in the demo
@@ -107,7 +121,8 @@ export function createProfile(storage, opts = {}) {
     get ladderCleared() { return data.ladder.cleared; },
     get name() { return data.player.name; },
     get avatar() { return data.player.avatar; },
-    get title() { return titleFor(data.ladder.cleared); },
+    get title() { return STREAK_TITLES[data.equippedTitle] || titleFor(data.ladder.cleared); },
+    get ladderTitle() { return titleFor(data.ladder.cleared); },
     // Matches each monster has been taken into (finished fights only).
     get used() { return { ...data.used }; },
     // Most-used monster, or '' before the first finished fight. Ties go to roster order.
@@ -184,6 +199,34 @@ export function createProfile(storage, opts = {}) {
     get rank() { return { ...data.rank }; },
     settleRank(result) { const s = settle(data.rank, result); data.rank = s.rec; write(); return s; },
     setRank(rec) { data.rank = cleanRank(rec, data.rank.seed); write(); return api.rank; },   // dev mode only
+    // --- the Coliseum win streak (v2.154) ---
+    get streak() { return { ...data.coliseumStreak }; },
+    // A finished fight. Opens what it reached; the first dial / title you ever earn is put on for you.
+    settleStreak(result) {
+      const s = settleStreak(data.coliseumStreak, result); data.coliseumStreak = s.rec;
+      for (const m of s.reached) {
+        if (m.dial && !data.unlockedWatchDials.includes(m.dial)) { data.unlockedWatchDials.push(m.dial); if (data.unlockedWatchDials.length === 1) data.equippedWatchDial = m.dial; }
+        if (m.title && !data.unlockedTitles.includes(m.title)) { data.unlockedTitles.push(m.title); if (data.unlockedTitles.length === 1) data.equippedTitle = m.title; }
+        if (m.ring && !data.allyRing) data.allyRing = data.allyRingOn = true;
+      }
+      write(); return s;
+    },
+    setStreak(rec) { data.coliseumStreak = cleanStreak(rec); write(); },   // dev mode only
+    dialOpen: (id) => !!DIALS[id] && has(data.unlockedWatchDials, id), get dial() { return data.equippedWatchDial; },
+    setDial(id) { if (id && !api.dialOpen(id)) return false; data.equippedWatchDial = id || ''; write(); return true; },
+    titleOpen: (id) => !!STREAK_TITLES[id] && has(data.unlockedTitles, id), get wornTitle() { return data.equippedTitle; },
+    setTitle(id) { if (id && !api.titleOpen(id)) return false; data.equippedTitle = id || ''; write(); return true; },
+    get ringOpen() { return data.allyRing || !!opts.unlockAll; }, get ringOn() { return data.allyRingOn; },
+    setRing(on) { if (on && !api.ringOpen) return false; data.allyRingOn = !!on; write(); return true; },
+    // --- Ink-Touched looks: caught pairs { unitId, variantId }, and which one each capsule wears ---
+    get unlockedVariants() { return data.unlockedVariants.map((e) => ({ ...e })); },
+    variantOpen: (unit, v) => variantOpen(unit, v),
+    variantOf: (unit) => data.equippedVariants[unit] || '',
+    unlockVariant(unitId, variantId) {   // true = new
+      if (!isUnit(unitId) || !VARIANTS[variantId] || data.unlockedVariants.some((e) => e.unitId === unitId && e.variantId === variantId)) return false;
+      data.unlockedVariants.push({ unitId, variantId }); write(); return true;
+    },
+    setVariant(unit, v) { if (v && !variantOpen(unit, v)) return false; if (v) data.equippedVariants[unit] = v; else delete data.equippedVariants[unit]; write(); return true; },
     // Beating stage i (0-based) unlocks i+1. Replays never lower progress. Returns true if it was a first clear.
     clearStage(i) {
       const first = i >= data.ladder.cleared && i < LADDER_STAGES;

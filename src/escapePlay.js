@@ -1,6 +1,7 @@
 // The way out of a fight you can't win, on screen (v2.138, Justin): a few words, paint in their eyes, and everybody runs.
 // The rules are escapeGoal.js, the words are the battle's `last` (squareStory.js): { talk, blind, run, log }, each line
 // [name, text]. main.js hands over what it needs as `d`, the same way as for Level 5 (holdPlay.js). A tap skips the waiting.
+import { gameNow } from './pace.js';
 import { THREE } from './models.js';
 import { escapeRunners, escapeFoes, runPath } from './escapeGoal.js';
 import { stageEl } from './holdPlay.js';
@@ -46,7 +47,7 @@ export function createEscapePlay(d) {
     const tv = d.view(thrower.id), p = d.posOf(thrower);
     await d.camWait([thrower, ...foes], 80); if (!ok()) return stop();
     await d.faceTo(tv, p, d.posOf(foes[0]), 160);
-    if (tv.ink && tv.ink.seq && tv.ink.seq('attack')) { tv.castUntil = performance.now() + 1100; tv.ink.play('attack'); await d.sleep(430); } else await d.sleep(200);
+    if (tv.ink && tv.ink.seq && tv.ink.seq('attack')) { tv.castUntil = gameNow() + 1100; tv.ink.play('attack'); await d.sleep(430); } else await d.sleep(200);
     d.sfx.swoosh();
     await Promise.all(foes.map(async (u, i) => {
       const v = d.view(u.id), color = PAINT[i % 3], a = d.up(tv.root.position, 1.1), b = head(v), drop = new THREE.Sprite(new THREE.SpriteMaterial({ map: splatTexture(), color, transparent: true, depthTest: false, depthWrite: false })); drop.renderOrder = 9; drop.scale.setScalar(0.4); d.scene.add(drop); marks.push(drop);
@@ -67,7 +68,7 @@ export function createEscapePlay(d) {
     if (ok()) {
       say(T.run); await d.camWait(runners, 40);
       const steps = runners.map((u) => runPath(s, u).map((c) => d.world(c.x, c.z)));
-      runners.forEach((u) => { const v = d.view(u.id); v.castUntil = performance.now() + 9000; if (v.ink && v.ink.has('walk')) v.ink.setFrame('walk'); });
+      runners.forEach((u) => { const v = d.view(u.id); v.castUntil = gameNow() + 9000; if (v.ink && v.ink.has('walk')) v.ink.setFrame('walk'); });
       for (let i = 0; i < 7; i++) setTimeout(() => { if (ok()) d.sfx.boot(0.5 - i * 0.05); }, 150 * i);
       await Promise.all(runners.map(async (u, i) => {
         const v = d.view(u.id), way = steps[i]; await d.sleep(u === thrower ? 260 : u === friend ? 60 : 160);

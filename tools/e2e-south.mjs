@@ -56,7 +56,7 @@ await tp(22.6, 21.5); await page.keyboard.down('d'); await page.waitForTimeout(1
 ok(await ev(() => { const e = window.__capsule.explore(); return !e.free(19.5, 17) && e.free(19.5, 21.9); }), 'the canal blocks, the bridge does not');
 await tp(25.6, 11.4); await ev(() => window.__capsule.explore().tapGround(28, 10.8));
 ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 9000), 'the Coal Yard Crew jump you');
-ok(await ev(() => window.__capsule.state.arena === 'south'), 'fight on the coal wharf');
+ok(await ev(() => window.__capsule.state.theme === 'south' && window.__capsule.state.arena === 'quickAshford'), 'fight in the look of the South');
 ok(await ev(() => { const s = window.__capsule.state, v = window.__capsule.views; const u = s.units.find((x) => x.team === 'enemy' && x.type === 'thug'); return u.alias === 'Yard Docker' && !!v.get(u.id).ink; }), 'the thug is drawn as the Yard Docker'); await page.waitForTimeout(3000); await shot('fight');
 await page.tap('#btnView'); await page.waitForTimeout(1500); await shot('fight-map');
 await ev(() => { const s = window.__capsule.state; for (const u of s.units) if (u.team === 'enemy' && u.type !== 'symbol') { u.alive = false; u.hp = 0; } window.__capsule.forceEnd('player', 'wipeout'); });

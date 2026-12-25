@@ -163,7 +163,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   if (certainKill) s += 10 + tc.hp / 25;
   else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
-  if (!tc.isSymbol && monstersLeft(state, target.team) === 1) s += certainKill ? 500 : critKill ? 500 * p.critChance : 0; // last monster = win
+  if (!tc.isSymbol && lastOne(state, target)) s += certainKill ? 500 : critKill ? 500 * p.critChance : 0; // last monster = win
   s += (p.mult - 1) * 6;                                   // elemental advantage
   s += (1 - target.hp / target.maxHp) * 4;                 // focus the wounded
   if (ctx.ownSymbol && chebyshev(target, ctx.ownSymbol) <= 3) s += 2.5;  // clear threats near our Symbol
@@ -246,7 +246,7 @@ function hitValue(state, target, dmg, by = null, ab = null) {
   if (!kill && !target.cut && life < target.hp && state.ap - ab.cost >= CONFIG.attackCost) s += (target.hp - life) * 0.12;
   if (kill) s += 10 + tc.hp / 25;
   if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);
-  if (!tc.isSymbol && kill && monstersLeft(state, target.team) === 1) s += 500;
+  if (!tc.isSymbol && kill && lastOne(state, target)) s += 500;
   return s;
 }
 
@@ -716,6 +716,8 @@ function lastOption(state, team) {
 }
 
 // level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
+// This KO would end the fight: their last fighter, or the last one a KO mode asks for.
+const lastOne = (s, t) => monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));

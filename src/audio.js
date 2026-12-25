@@ -47,6 +47,12 @@ function noise(dur, { vol = 0.15, freq = 1200, delay = 0 } = {}) {
 }
 
 export const sfx = {
+  // v2.154 an Ink-Touched capsule is here: a pocket watch ticks, its lid springs open and it chimes
+  inkTouched: () => {
+    for (const [i, d] of [0, 0.11, 0.22].entries()) { noise(0.03, { vol: 0.16, freq: 6500, delay: d }); tone(i % 2 ? 2300 : 2900, 0.03, { type: 'square', vol: 0.035, delay: d }); }
+    for (const [f, d] of [[1046.5, 0.34], [1568, 0.46], [2093, 0.6]]) for (const [m, v, l] of [[1, 0.1, 1.5], [2.76, 0.045, 0.8], [5.4, 0.02, 0.4]]) tone(f * m, l, { vol: v, delay: d });
+  },
+  variant: () => { for (const [i, f] of [784, 1046.5, 1318.5, 1568, 2093].entries()) { tone(f, 0.9, { type: 'triangle', vol: 0.09, delay: i * 0.08 }); tone(f * 2.76, 0.4, { vol: 0.03, delay: i * 0.08 }); } },
   select: () => { tone(660, 0.08, { type: 'triangle', vol: 0.09 }); tone(990, 0.1, { type: 'triangle', vol: 0.07, delay: 0.05 }); },
   deselect: () => tone(440, 0.09, { type: 'triangle', vol: 0.06, slide: -120 }),
   move: () => { tone(300, 0.07, { type: 'square', vol: 0.04 }); tone(360, 0.07, { type: 'square', vol: 0.04, delay: 0.07 }); },

@@ -112,4 +112,10 @@ for (const n of [12, 13, 14, 15]) ARENAS['court' + n] = court(n, 1);
 ARENAS.lane = { ...court(16, [LANE, 0]), short: '10×16', rows: laneRows(), note: 'A long, narrow desert court, 10×16. The glowing circle fills most of its width.' };
 ARENAS.court24 = court(24, 5);
 
+// The tiny boards of "Quick Quota" (quickQuota.js): 6x6, turned by 180 degrees like every arena, corners free for both squads.
+const quick = (theme, name, rows, more = {}) => ({ name, short: name.toUpperCase(), size: 6, theme, rows, note: 'A 6×6 board, another one every fight.', ...more });
+ARENAS.quickKhemet = quick('khemet', 'Khemet Pit', ['......', '.L....', '..C..F', 'F..C..', '....L.', '......']);
+ARENAS.quickAshford = quick('ashford', 'Slum Yard', ['C.....', '..I...', '.F..P.', '.P..F.', '...I..', '.....C']);
+ARENAS.quickAzurea = quick('azurea', 'Rooftop', ['_.....', '......', 'F.C...', '...C.F', '......', '....._'], { fall: true });
+
 export const arenaOf = (id) => ARENAS[id] || ARENAS.classic;

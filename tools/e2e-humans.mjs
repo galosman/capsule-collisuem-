@@ -23,7 +23,7 @@ async function open(dev) {
   const { page, logs, ev } = await open(true);
   const until = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f)) return true; await page.waitForTimeout(150); } return false; };
   console.log('version', await ev(() => window.__capsule.version));
-  ok((await ev(() => window.__capsule.version)) >= '2.19.0', 'version 2.19.0+');
+  ok(+(await ev(() => window.__capsule.version)).split('.')[1] >= 19, 'version 2.19.0+');
   // Edit Team
   await page.tap('#btnTeam'); await page.waitForTimeout(1200);
   const tiles = await ev(() => [...document.querySelectorAll('#teamRoster .mtile')].map((t) => ({ name: t.querySelector('.nm').innerText, img: t.querySelector('img').src, w: t.querySelector('img').naturalWidth })));

@@ -1,7 +1,8 @@
 // Capsule Coliseum — combat effects: particles, shockwaves, glows, floating text, projectiles.
 import { THREE, softTexture } from './models.js';
+import { wait, gameNow } from './pace.js';
 
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const sleep = wait;   // both follow the 1x / 2x button (pace.js)
 export const ease = {
   out: (k) => 1 - Math.pow(1 - k, 3),
   inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
@@ -11,9 +12,9 @@ export const ease = {
 // Runs fn(k) for k in 0..1 over `ms`, once per animation frame.
 export function tween(ms, fn) {
   return new Promise((resolve) => {
-    const t0 = performance.now();
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / ms);
+    const t0 = gameNow();
+    const step = () => {
+      const k = Math.min(1, (gameNow() - t0) / ms);
       fn(k);
       if (k < 1) requestAnimationFrame(step); else resolve();
     };
@@ -62,6 +63,19 @@ export class Fx {
         geo.attributes.position.needsUpdate = true; m.opacity = Math.max(0, 1 - age / life);
         return age < life;
       },
+      dispose: () => { this.group.remove(pts); geo.dispose(); m.dispose(); }
+    });
+  }
+
+  // v2.154 glowing glitter that floats up and out (an Ink-Touched capsule appears); stays light in the ink style too
+  sparkle(pos, color, count = 24) {
+    const geo = new THREE.BufferGeometry(), p = new Float32Array(count * 3), v = [];
+    for (let i = 0; i < count; i++) { const a = i * 2.4, s = 0.9 + Math.random() * 1.7; p.set([pos.x, pos.y, pos.z], i * 3); v.push(Math.cos(a) * s, 0.6 + Math.random() * 2.2, Math.sin(a) * s); }
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const m = new THREE.PointsMaterial({ map: softTexture(), color, size: 0.3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+    const pts = new THREE.Points(geo, m); pts.frustumCulled = false; pts.renderOrder = 9; this.group.add(pts); let age = 0;
+    this.add({
+      update: (dt) => { age += dt; const drag = Math.exp(-dt * 2.4); for (let i = 0; i < v.length; i++) { p[i] += v[i] * dt; v[i] *= drag; } geo.attributes.position.needsUpdate = true; m.opacity = Math.max(0, 1 - age / 1.3) * (0.7 + 0.3 * Math.sin(age * 40)); return age < 1.3; },
       dispose: () => { this.group.remove(pts); geo.dispose(); m.dispose(); }
     });
   }

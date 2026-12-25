@@ -3,6 +3,7 @@
 // The words are the battle's `last` (beakHunt.js): { who, hero, ult, before, after, log }, each line [name, text].
 // main.js hands over what it needs as `d`, the same way as for escapePlay.js. A tap skips the waiting.
 // Any fight can end like this: give it a `last` with kind 'caught' and its boss unit `caught: true` (no fading away).
+import { gameNow } from './pace.js';
 import { THREE } from './models.js';
 import { stageEl } from './holdPlay.js';
 import { splatTexture, NAME_COL } from './escapePlay.js';
@@ -50,7 +51,7 @@ export function createCaughtPlay(d) {
     };
     const pose = (q, k) => { if (q.ink && q.ink.has(k)) q.ink.setFrame(k); }, lean = (q, r) => { if (q.ink) q.ink.lean = r; else q.body.rotation.z = r; };
     for (const u of s.units) { const q = d.view(u.id); if (q) q.hp.sprite.visible = false; }
-    v.castUntil = hv.castUntil = performance.now() + 1e9; v.root.visible = true;
+    v.castUntil = hv.castUntil = gameNow() + 1e9; v.root.visible = true;
 
     // 1. She stands in front of him, whether she was knocked out or not: a free tile two steps away, else next to him.
     const n = s.board.length, taken = (x, z) => s.units.some((u) => u.alive && u !== her && u !== him && u.x === x && u.z === z), open = (x, z) => x >= 0 && z >= 0 && x < n && z < n && !['Crate', 'Pillar', 'Void', 'Water'].includes(s.board[z][x]) && !taken(x, z);

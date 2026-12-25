@@ -69,11 +69,12 @@ html.ink .logo{background:linear-gradient(#fffaf0,#f0dcb0 70%,#d9a032);-webkit-b
 html.ink body #xHud .xp{background:rgba(27,24,20,.86);border:1.5px solid #e6d9bf88;border-radius:6px}
 html.ink button.primary{background:linear-gradient(#3654d8,#22389e);border-color:#9fb0ff}
 html.ink button.danger{background:linear-gradient(#e2502a,#a52c12);border-color:#ffb49a}
+html.ink #topbar #btnSpeed.on{color:#22389e!important;box-shadow:inset 0 0 0 2px #22389e}
 /* v2.46 rough ink-brush borders (border-image from a generated SVG, so sizes and hit targets don't change) */
 html.ink #hud .panel,html.ink #setPanel,html.ink #jumpBar,html.ink #ultPanel,html.ink #hint,html.ink #rivalChip{border-image:var(--brushP) 24 / 7px / 2px round}
 html.ink #hud button,html.ink #ultPanel button,html.ink #setPanel button,html.ink #jumpBtn{border-image:var(--brushB) 24 / 6px / 2px round}
 html.ink #btnEnd{border-image:var(--brushB) 24 / 7px / 2px round!important}
-html.ink #hud .panel,html.ink #hint,html.ink #btnMenu,html.ink #btnMusic,html.ink #btnGear,html.ink #btnUndo,html.ink #btnView,html.ink #btnAttack:not(.primary):not(.danger),html.ink #jumpBtn:not(.on){background-image:var(--washi),linear-gradient(170deg,#f7f0e2,#e9dcc2)!important;background-size:240px 240px,100% 100%!important;background-blend-mode:multiply}
+html.ink #hud .panel,html.ink #hint,html.ink #btnMenu,html.ink #btnSpeed:not(.on),html.ink #btnMusic,html.ink #btnGear,html.ink #btnUndo,html.ink #btnView,html.ink #btnAttack:not(.primary):not(.danger),html.ink #jumpBtn:not(.on){background-image:var(--washi),linear-gradient(170deg,#f7f0e2,#e9dcc2)!important;background-size:240px 240px,100% 100%!important;background-blend-mode:multiply}
 html.ink #hud button.primary,html.ink #btnEnd.primary{background-image:var(--washi),radial-gradient(120% 140% at 30% 20%,#4a68e0 0%,#2a42b0 45%,#1a2a78 100%)!important;background-size:240px 240px,100% 100%!important;background-blend-mode:multiply}
 `;
 

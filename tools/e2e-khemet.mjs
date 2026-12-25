@@ -70,7 +70,7 @@ await shot('sealed');
 // Walking into a wild pack still starts a fight (Dune Stalkers).
 await tp(8.5, 6.5); await tapAt(5.5, 6.5, 0.6);
 ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 5000), 'Khemet wild pack fight on walking in');
-ok(await ev(() => window.__capsule.state.arena) === 'khemet', 'on the Khemet arena');
+ok(await ev(() => window.__capsule.state.arena) === 'quickKhemet', 'on the small Khemet board');
 await page.waitForTimeout(2000);
 await page.tap('#btnMenu'); await page.waitForTimeout(300);
 await ev(() => { const b = document.getElementById('btnQuit'); b.click(); b.click(); }); await page.waitForTimeout(900);

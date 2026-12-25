@@ -56,7 +56,7 @@ html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!importan
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onKeys = null, onQuality = null, onMap = null, dev = null, auto = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onKeys = null, onQuality = null, onMap = null, dev = null, auto = null, onMusic = null }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
@@ -69,6 +69,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   const row = (id, label, sub) => '<div class="srow"><div class="tx">' + label + '<small>' + sub + '</small></div><button id="' + id + '"></button></div>';
   panel.innerHTML = '<h4>BATTLE SETTINGS</h4>' +
     '<div class="srow"><div class="tx">Sound effects<small>Taps, steps, hits, ULTs</small></div></div>' +
+    (onMusic ? row('setMusic', 'Music', 'The songs of every place') : '') +
     '<div class="srow"><div class="tx">Battle log<small>Everything that happened this fight</small></div><button id="setLog">OPEN</button></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
@@ -86,6 +87,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
 
   const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
   const paint = () => {
+    if (onMusic) { const b = document.getElementById('setMusic'), on = onMusic.on(); b.textContent = on ? 'ON' : 'OFF'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
     gear.classList.toggle('dz', !!settings.danger);
     const f = +settings.focusFade || 0, fi = document.getElementById('setFocus');
@@ -104,7 +106,8 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   for (const [id, k] of Object.entries(toggles)) document.getElementById(id).addEventListener('click', (e) => {
     e.stopPropagation(); settings[k] = !settings[k]; saveSettings(); sfx.select(); paint(); onChange(k);
   });
-  const open = (on) => { panel.classList.toggle('hidden', !on); gear.classList.toggle('on', on); };
+  if (onMusic) document.getElementById('setMusic').addEventListener('click', (e) => { e.stopPropagation(); onMusic.set(); paint(); });
+  const open = (on) => { if (on) paint(); panel.classList.toggle('hidden', !on); gear.classList.toggle('on', on); };
   gear.addEventListener('click', (e) => { e.stopPropagation(); open(panel.classList.contains('hidden')); sfx.tick(); });
   // Tapping anywhere else closes it (the tap still goes through to the board).
   document.addEventListener('pointerdown', (e) => { if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== gear) open(false); }, true);

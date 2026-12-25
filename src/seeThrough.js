@@ -27,6 +27,7 @@ export function matsOn(it) {
       orig.transparent = true; orig.depthWrite = false; orig.alphaTest = Math.min(orig.alphaTest, 0.02) || 0.02; return;
     }
     const c = orig.clone(); c.transparent = true; c.depthWrite = false; c.userData = { ...orig.userData, shared: false, ghost: true, baseOpacity: orig.opacity };
+    if (orig.userData.rehook) orig.userData.rehook(c);   // a clone loses its shader (Ink-Touched 3D pieces, inkGlow.js)
     m.material = c; it.mats.push([m, orig, c, null]);
   });
 }

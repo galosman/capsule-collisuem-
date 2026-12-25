@@ -19,6 +19,7 @@ export const KEYS = [
   { id: 'cam', keys: ['c'], label: 'Change camera', btn: 'btnView' },
   { id: 'danger', keys: ['x'], label: 'Danger zone', btn: 'btnDanger' },
   { id: 'team', keys: ['t'], label: 'Team list', btn: 'jumpBtn' },
+  { id: 'speed', keys: ['v'], label: 'Battle speed 1x / 2x', btn: 'btnSpeed' },
   { id: 'log', keys: ['l'], label: 'Battle log' },
   { id: 'help', keys: ['h'], label: 'This list' }
 ];

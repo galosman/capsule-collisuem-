@@ -122,7 +122,7 @@ await tp(21, 6);
 await tapAt(25.5, 4.5, 0.6);
 ok(await until(() => window.__capsule.started, 14000), 'walking into the wild Flame Dragon starts a battle');
 const enc = await ev(() => ({ mode: window.__capsule.match.mode, arena: window.__capsule.state.arena, foes: window.__capsule.state.units.filter((u) => u.team === 'enemy').map((u) => u.type) }));
-ok(enc.mode === 'wild' && enc.arena === 'ashford' && enc.foes.includes('flameDragon') && enc.foes.includes('pyroclast'), 'wild battle on Ashford vs the Ember Pack: ' + JSON.stringify(enc));
+ok(enc.mode === 'wild' && enc.arena === 'quickAshford' && enc.foes.includes('flameDragon') && enc.foes.includes('pyroclast'), 'wild battle on Ashford vs the Ember Pack: ' + JSON.stringify(enc));
 ok(await page.isVisible('#hud') && !(await page.isVisible('#xHud')), 'battle HUD back, hub HUD hidden');
 await page.waitForTimeout(2200); await shot('battle');
 const hubSpot = await ev(() => window.__capsule.explore().save.pos('ashford'));

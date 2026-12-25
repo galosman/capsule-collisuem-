@@ -800,6 +800,7 @@ export function arcOptions(s, u) {
 }
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
 function syncDeaths(s) {
+  const fell = [];
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
@@ -807,11 +808,12 @@ function syncDeaths(s) {
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (cfgOf(u).isSymbol || isProp(u)) continue;
-    calmRage(s);
+    fell.push(u); calmRage(s);
     if (!s.ult) continue;
     gain(s, u.team, ULT_GAIN.ko);
     if (s.cmd && s.cmd[u.team] === 'march') for (const a of livingUnits(s, u.team)) if (!cfgOf(a).isSymbol && !isProp(a)) a.rage = Math.min(CMD.orphanRageMax, (a.rage || 0) + CMD.orphanRage);
   }
+  const wm = fell.length ? winModeOf(s) : null; if (wm && wm.deaths) wm.deaths(s, fell);   // a mode that counts KOs (quickQuota.js)
 }
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
 export function sandsVictims(s, team, z) {
@@ -1690,7 +1692,7 @@ export function endTurn(state) {
     }
   }
   if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
-  if (!state.winner && next === 'player' && !state.practice && state.turnNumber > CONFIG.turnLimit) decideByHealth(state);
+  if (!state.winner && next === 'player' && !state.practice && state.turnNumber > ((winModeOf(state) || {}).rounds || CONFIG.turnLimit)) decideByHealth(state);
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
   if (next === 'player' && state.boss && state.boss.tell) events.push(...tellTurn(state, state.boss.tell, symbolOf(state, 'enemy')));

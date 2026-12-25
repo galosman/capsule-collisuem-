@@ -32,11 +32,11 @@ ok(await ev(() => window.__capsule.musicTheme) === 'arena', 'skirmish -> arena t
 const lArena = await loud(); ok(lArena > 0.003, 'arena audible rms=' + lArena);
 await page.screenshot({ path: `${SCRATCH}/v23-${tag}-game.png` });
 // Music button off -> silence (sfx not played meanwhile)
-await page.tap('#btnMusic'); await page.waitForTimeout(1500);
+await page.evaluate(() => document.getElementById('btnMusic').click()); await page.waitForTimeout(1500);
 ok(await ev(() => window.__capsule.settings.music) === false, 'top music button turns music off');
 const lOff = await loud(1200); ok(lOff < 0.002, 'silent when off rms=' + lOff);
 ok(await ev(() => document.getElementById('btnSound').textContent) === '🔊', 'sound effects still on (separate)');
-await page.tap('#btnMusic'); await page.waitForTimeout(300);
+await page.evaluate(() => document.getElementById('btnMusic').click()); await page.waitForTimeout(300);
 // menu: volume slider
 await page.tap('#btnMenu'); await page.waitForTimeout(300);
 ok(await ev(() => window.__capsule.musicTheme) === 'arena', 'opening menu mid-match keeps battle theme');

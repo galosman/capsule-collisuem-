@@ -66,7 +66,7 @@ await shot('sealed');
 // Walking into the rail yard starts a wild fight on the Azurea arena.
 await tp(18.5, 19.3); await tapAt(20.5, 20.3, 0.6);
 ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 6000), 'rail yard fight on walking in');
-ok(await ev(() => window.__capsule.state.arena) === 'azurea', 'on the Azurea arena');
+ok(await ev(() => window.__capsule.state.arena) === 'quickAzurea', 'on the small rooftop board');
 await page.waitForTimeout(2000);
 await page.tap('#btnMenu'); await page.waitForTimeout(300);
 await ev(() => { const b = document.getElementById('btnQuit'); b.click(); b.click(); }); await page.waitForTimeout(900);
