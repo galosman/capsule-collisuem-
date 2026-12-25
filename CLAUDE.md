@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.149.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.150.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -363,6 +363,13 @@ Current version: **2.149.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Story rules: the brother has NO name, don't invent one, and doesn't know what happened to the uncle: never hint at it here. The teller's past with the family stays a mystery. The life orb sits in Cleo's staff (scene line `show: 'orb'`).
   - Stand-ins until Justin's art comes: cleoBrother = recoloured errandBoy, cleoHood = Cleo's art, bondTeller = grandmother, guards = market people (`as` in the manifest); wagon + carpet are 3D. New art under the same ids shows up by itself.
   - Sims: story-sim bondguards 98%. Tests `tests/wagon.test.mjs`, `tools/e2e-wagon.mjs W H tag` (PART=2 starts at the run, ART=classic, URL env without a query for live).
+- Safe zones: placement + subs (v2.150, Justin 2026-12-25: subs "only in your commander safe zone", "character placement in safe zones like yugioh capsule monsters"). TESTERS only, Skirmish only (menu group SAFE ZONE under TURNS: `settings.place`, `settings.subs` 2 | 1 | 0 AP; `homesOk` / `subCost` / `placeOn` in main.js decide who gets it).
+  - `src/safeZone.js` (pure) = all rules, ALL numbers in `SAFE`: zone = 4 steps around the tile the base STARTED on (fixed, a walking commander doesn't move it), 2 AP, bench seats 1 / 2 / 3 by squad size (up to 3v3 / 6v6 / 8v8; the coordinator's proposal, Justin hasn't confirmed). createState `subs: {cost, bench: {player, enemy}}` → `state.home`, `state.bench` (units NOT in `state.units`), `state.subs`; without it nothing changes.
+  - A sub (Justin): same tile, the newcomer gets the same SHARE of health, can't do anything that turn (`justIn`, counts as `stunned`; ability reason 'fresh'). Claude's picks: one sub per side per turn, commanders (base or field) and two-slot people never, effects and stealth stay behind, undoable, both benches visible (TEAM strip), enemy line-up hidden until the fight starts (`unseen` while `placing`).
+  - The computer: `autoPlace` (tough ones in front, shooters behind), counter swaps = `matchup` + `SUB` in ai.js, action `{type: 'sub', unitId, inId}`.
+  - Screens: `src/subsUI.js` (sheet, bench picker, SUB button, sub list), main.js section "placement + subs" (`placing`, `openPlacing`, `placeTap`, `syncSub`, `playSub`, `drawHomes`). Key B, pad: A on the picked piece; placing: A / B / X bench / Y reset / ☰ start.
+  - Sims (`tools/subs-sim.mjs`, TRY=subs | place | cost, THINK=1 as in double AP): no side effect beyond noise. Duels about 1 sub per fight with thinking computers; in the circle mode hardly any (0.1 to 0.4), the fight is too far from home.
+  - Tests `tests/safeZone.test.mjs`, `tools/e2e-subs.mjs W H tag` (CIRCLE=1, QUICK=1, ART=classic, URL env without a query for live). Older e2e tests have it off (`watch(.., {subs: true})` = the real default).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

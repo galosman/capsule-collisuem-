@@ -6,6 +6,7 @@
 //   await mind.nextSoon(..., pause)               the same, but calls pause() every few ms so the picture never freezes
 // The plan is kept while the fight goes as pictured; a crit, a parry or a KO that was not expected makes it think again.
 import { cloneState, endTurn, livingUnits, cfgOf, isProp, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap } from './rules.js';
+import { performSub } from './safeZone.js';
 import { planAction, DIFFICULTY } from './ai.js';
 
 // Per difficulty: whole turns tried at the start / after a surprise. Easy doesn't think ahead. slice = ms of thinking between two pictures.
@@ -32,6 +33,7 @@ export function act(s, a, rng) {
     case 'ult': return !!performUlt(s, s.turn, a.target || {});
     case 'mult': return !!performMonsterUlt(s, unitById(s, a.unitId), a.x, a.z);
     case 'snap': return !!performSnap(s, unitById(s, a.unitId));
+    case 'sub': return !!performSub(s, unitById(s, a.unitId), a.inId);
     default: return false;
   }
 }

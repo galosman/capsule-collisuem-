@@ -3,6 +3,7 @@ import {
   opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { performSub } from '../src/safeZone.js';
 import { wayOut } from '../src/bossTells.js';
 
 // Check invariants that must hold after every action.
@@ -50,6 +51,8 @@ export function applyAction(state, action, rng) {
     if (!ev) throw new Error('AI proposed an illegal monster ULT: ' + JSON.stringify(action));
   } else if (action.type === 'snap') {
     if (!performSnap(state, unitById(state, action.unitId))) throw new Error('AI proposed an illegal snap');
+  } else if (action.type === 'sub') {
+    if (!performSub(state, unitById(state, action.unitId), action.inId)) throw new Error('AI proposed an illegal sub: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
   return true;
 }

@@ -14,8 +14,10 @@ import {
   symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
-  fieldLeader, inBounds,
+  fieldLeader, inBounds, justIn,
 } from './rules.js';
+import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inZoneTile, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
+import { createSubsUI } from './subsUI.js';
 import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
@@ -99,7 +101,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.149.0';
+const VERSION = '2.150.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -529,6 +531,7 @@ const uPos = (u) => posAt(u.type, u.x, u.z);
 // you only appears for the last steps. Anything that shows a piece or an effect at its spot asks this.
 const shownAt = (u) => { const v = views.get(u.id); if (!v || !v.walk) return u; const p = v.root.position, q = uPos(u); return { type: u.type, x: u.x + Math.round((p.x - q.x) / TS), z: u.z + Math.round((p.z - q.z) / TS) }; };
 function unseen(u) {
+  if (placing && u && u.team === 'enemy' && !cfgOf(u).isSymbol) return true;   // you see their line-up when the fight starts
   if (!u || u.team !== 'enemy' || !started || !inStealth(u)) return false;
   const at = shownAt(u);
   return !state.units.some((e) => e.alive && e.team === 'player' && !isProp(e) && chebyshev(shownAt(e), at) <= STEALTH.reveal);
@@ -569,8 +572,9 @@ function createView(u) {
 }
 function initialFacing(u) { if (isGiant(u)) return u.team === 'player' ? Math.PI : 0; return u.team === 'player' ? Math.atan2(1, -1) : Math.atan2(-1, 1); }
 function syncViews() {
+  if (state.bench) for (const id of [...views.keys()]) if (!U(id)) dropView(id);   // gone to the bench
   for (const u of state.units) {
-    const v = views.get(u.id) || (u.alive ? createView(u) : null); if (!v) continue;
+    let v = views.get(u.id); if (!v && u.alive) { v = createView(u); if (state.bench && u.face == null) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } } if (!v) continue;
     const p = uPos(u);
     v.walk = false; v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = true; v.dirty = true;
@@ -594,7 +598,7 @@ function buildWorld() {
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
   if (art.ink) inkifyTree(board.group, { convert: false });
   seeThru.track(board.group);
-  buildOverlays(); syncZones(true);
+  buildOverlays(); syncZones(true); drawHomes();
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
   syncViews();
 }
@@ -614,6 +618,10 @@ function reserves() {
   if (birdEye) {   // bird's-eye aiming: frame the board above the ULT panel (and below the top bar), never under it
     const p = $('ultPanel'), b = p && !p.classList.contains('hidden') && p.getBoundingClientRect();
     if (b && b.height && b.top > innerHeight * 0.3 && b.left < innerWidth / 2) r.B = Math.max(r.B, innerHeight - b.top + 8);
+  }
+  if (placing) {   // the board moves into what the placement sheet leaves free
+    const b = $('plSheet').getBoundingClientRect();
+    if (b.width && b.width > innerWidth * 0.7) r.B = innerHeight - b.top + 8; else if (b.width) { r.R = innerWidth - b.left + 8; r.L = Math.min(r.L, 20); }
   }
   if (document.body.classList.contains('prOpen')) {   // v2.69 the practice panel: the board moves into what is left of the screen
     const b = $('prPanel').getBoundingClientRect();
@@ -813,7 +821,7 @@ if (!settings.winV) { settings.win = window.__e2eDuel ? '' : 'quota'; settings.w
 let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'close';
 if (window.__e2eCam && camMode === 'close') camMode = window.__e2eCam;   // older browser tests tap tiles all over the board
 let birdEye = false;   // set by refreshUI while a ULT / multi-target ability is being aimed (Justin: too cluttered, impossible in first person)
-const camEff = () => (started && !menuOpen && !(state && state.winner) ? (birdEye ? 'top' : camMode === 'pov' ? 'pov' : 'tac') : 'tac');
+const camEff = () => (started && !menuOpen && !(state && state.winner) ? (placing ? 'tac' : birdEye ? 'top' : camMode === 'pov' ? 'pov' : 'tac') : 'tac');
 let camLast = 'tac', camLast2 = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
 const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPivot = new THREE.Vector3(), povPrev = new THREE.Vector3();
 const POV_PITCH = -0.6;
@@ -990,7 +998,8 @@ function updateCard() {
   card.classList.remove('hidden');
   document.documentElement.style.setProperty('--cardH', (card.offsetHeight + 10) + 'px');
 }
-function playerCanAct() { return started && !menuOpen && !busy && !state.winner && state.turn === 'player'; }
+let placing = null;   // before the fight: { move, pick: unit id | null, from: {id: {x, z}}, note, go() } (see "placement + subs")
+function playerCanAct() { return started && !menuOpen && !busy && !placing && !state.winner && state.turn === 'player'; }
 
 function refreshUI() {
   devUltFill(); pracFill();
@@ -1057,7 +1066,8 @@ function refreshUI() {
   if (pendMove) for (const t of tilesOf(s, pendMove.x, pendMove.z)) map.set(key(t.x, t.z), 'movePick');
   drawPath(pendMove && s);
   // v2.33 danger zone (settings): every tile an enemy can hit next turn, faint red under everything else.
-  if (settings.danger && started && !state.winner && state.turn === 'player') for (const k of dangerTiles()) if (!map.has(k)) map.set(k, 'danger');
+  if (placing) placeOverlays(map);
+  if (settings.danger && !placing && started && !state.winner && state.turn === 'player') for (const k of dangerTiles()) if (!map.has(k)) map.set(k, 'danger');
   // AP spend tone (only real spending on your own turn, not undo)
   if (started && state.turn === 'player' && apSeen.t === state.turnNumber && apSeen.turn === 'player' && state.ap < apSeen.n) sfx.ap(apSeen.n - state.ap);
   apSeen = { t: state.turnNumber, turn: state.turn, n: state.ap };
@@ -1122,9 +1132,10 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
+  syncSub(act ? s : null);
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
   syncStatus();
 
@@ -1158,6 +1169,7 @@ function refreshUI() {
   else if (ultMode === 'unit') { const un = COMMANDERS[state.cmd.player].ult; h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
@@ -2723,6 +2735,10 @@ async function playAiAction(a, team, tk) {
   } else if (a.type === 'snap') {
     const ev = performSnap(state, U(a.unitId)); if (!ev) return false;
     await playRage(ev, tk); if (tk !== runToken) return false;
+  } else if (a.type === 'sub') {
+    const ev = performSub(state, U(a.unitId), a.inId); if (!ev) return false;
+    ringId = null; refreshUI(); await camWait([U(ev.unitId)]); if (tk !== runToken) return false;
+    await playSub(ev); if (tk !== runToken) return false;
   } else if (a.type === 'move') {
     const u = U(a.unitId), from = { x: u.x, z: u.z }, ev = performMove(state, u, a.x, a.z);
     if (!ev) return false;
@@ -2774,6 +2790,7 @@ const autoOk = () => DEV && started && !state.winner && !prac();
 function setAuto(on) {
   if (on && !autoOk()) return;
   autoOn = on; (on ? sfx.select : sfx.deselect)();
+  if (on && placing) placeStart();
   logLine(on ? 'AUTO PLAY: the computer plays your side.' : 'AUTO PLAY off: you play.', 'p'); refreshUI();
 }
 async function runAuto() {
@@ -2982,6 +2999,135 @@ function undo() {
   refreshUI();
 }
 
+/* ------------------------------ placement + subs ------------------------------ */
+// Justin 2026-12-25: choose where your capsules start inside your commander's safe zone, and swap people from the bench there
+// during the fight. Rules and numbers: safeZone.js, screens: subsUI.js. On trial: Skirmish, testers only, switches in the menu.
+const homesOk = () => TESTER && settings.mode === 'skirmish' && !window.__e2eNoSubs;
+const subCost = () => (homesOk() ? ([0, 1, 2].includes(settings.subs) ? settings.subs : SAFE.cost) : 0);   // 0 = no subs
+const placeOn = () => homesOk() && settings.place !== false;
+const homeGroup = new THREE.Group(); scene.add(homeGroup);
+// The edge of each safe zone as a thin line on the ground, yours blue and theirs red. Without subs only while you place people.
+function drawHomes() {
+  for (const m of homeGroup.children) { m.geometry.dispose(); m.material.dispose(); } homeGroup.clear();
+  if (!started || !state.home || !(placing || benchOf(state, 'player').length || benchOf(state, 'enemy').length)) return;
+  for (const team of ['player', 'enemy']) {
+    const pos = [], h = TS / 2, w = 0.045;
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+      if (!inZoneTile(state, team, x, z) || terrainAt(state, x, z) === 'Void') continue;
+      const p = world(x, z), y = p.y + 0.085;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (inBounds(x + dx, z + dz) && inZoneTile(state, team, x + dx, z + dz)) continue;
+        const cx = p.x + dx * h, cz = p.z + dz * h, ax = dx ? w : h + w, az = dx ? h + w : w;
+        const a = [cx - ax, y, cz - az], b = [cx + ax, y, cz - az], c = [cx + ax, y, cz + az], d = [cx - ax, y, cz + az];
+        pos.push(...a, ...c, ...b, ...a, ...d, ...c);
+      }
+    }
+    if (!pos.length) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: team === 'player' ? 0x54b8ff : 0xff5a4a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    m.renderOrder = 2; homeGroup.add(m);
+  }
+}
+const fielding = (s, team) => [...s.units.filter((u) => u.team === team).map((u) => u.type), ...(s.field && s.field[team] ? [s.field[team].advisor] : [])];
+// Your bench: whoever you picked last, minus anybody who plays already; empty seats go to the next free character.
+function myBench(taken, n) {
+  const free = ROSTER.filter((t) => benchable(t, taken) && profile.isUnlocked(t)), out = (settings.bench || []).filter((t) => free.includes(t)).slice(0, n);
+  for (const t of free) { if (out.length >= n) break; if (!out.includes(t) && !CONFIG.monsters[t].roster) out.push(t); }
+  return out;
+}
+// createState, then once more with the benches (who is on the field decides who can sit there); same seed, same fight.
+function withHomes(setup, squad) {
+  const n = subCost() ? benchSize(squad) : 0; setup.subs = { cost: subCost(), bench: {} };
+  if (n) { const s = createState(setup); setup.subs.bench = { player: myBench(fielding(s, 'player'), n), enemy: randomBench(fielding(s, 'enemy'), n) }; }
+  const s = createState(setup); if (placeOn()) autoPlace(s, 'enemy');
+  return s;
+}
+function openPlacing(setup, begin) {
+  if (!placeOn() && !benchOf(state, 'player').length) { begin(); return; }
+  const from = {}; for (const u of state.units) from[u.id] = { x: u.x, z: u.z };
+  placing = { move: placeOn(), pick: null, from, note: '', setup, begin };
+  myLazyArt(benchOf(state, 'player').map((u) => u.type)).then(() => { if (placing) refreshUI(); });
+  placeNews(); drawHomes(); camPts = { list: zoneList(), cap: 1, bias: 0 }; camGo = null; fitCamera(true); refreshUI();
+}
+const zoneList = () => state.board.flatMap((row, z) => row.map((_, x) => ({ x, z }))).filter((t) => inZoneTile(state, 'player', t.x, t.z));
+const person = (u) => ({ name: nm(u), pic: tilePic(u.type) || monsterThumb(u.type, u.team, 96) });
+function placeNews() {
+  subsUI.place(placing && { move: placing.move, note: placing.note, picked: placing.pick ? nm(U(placing.pick)) : null, bench: benchOf(state, 'player').map(person), foe: benchOf(state, 'enemy').map(person) });
+}
+// Called from refreshUI while you place people: your zone, or the tiles the picked one may start on.
+function placeOverlays(map) {
+  const u = U(placing.pick);
+  if (placing.move && !u) for (const t of zoneList()) if (Number.isFinite(CONFIG.terrain[terrainAt(state, t.x, t.z)].move)) map.set(key(t.x, t.z), 'move');
+  if (u) { for (const t of placeTiles(state, u)) for (const q of tilesOf(u, t.x, t.z)) map.set(key(q.x, q.z), 'ability'); for (const q of tilesOf(u)) map.set(key(q.x, q.z), 'abilityPick'); }
+  placeNews();
+}
+function placePick(u) { placing.pick = u ? u.id : null; placing.note = ''; ringId = placing.pick; ringColor = 0xffe08a; (u ? sfx.select : sfx.deselect)(); refreshUI(); }
+function placeDrop() { if (placing.pick) placePick(null); }
+function placeTap(hit) {
+  if (!placing.move || !hit) { if (placing.pick) placePick(null); return; }
+  const o = hit.unitId ? U(hit.unitId) : seenAt(hit.x, hit.z), u = U(placing.pick), t = o || hit;
+  const mine = o && o.team === 'player' && canPlace(o) ? o : null;
+  if (!u || o === u) { if (o === u && u) placePick(null); else if (mine) placePick(mine); else if (o && o.team === 'player') { placing.note = nm(o) + ' stays at the base.'; sfx.error(); refreshUI(); } return; }
+  // a two-tile piece lands so that it covers the tapped tile
+  const spots = isGiant(u) && !o ? tilesOf(u, 0, 0).map((q) => ({ x: t.x - q.x, z: t.z - q.z })) : [{ x: t.x, z: t.z }];
+  if (!spots.some((q) => place(state, u, q.x, q.z))) {
+    if (mine) { placePick(mine); return; }
+    placing.note = nm(u) + ' can\'t start there. Pick a gold tile.'; sfx.error(); refreshUI(); return;
+  }
+  sfx.boot(0.7); syncViews(); const p = uPos(u).clone(); p.y += 0.1; fx.ring(p, 0x7fd0ff, { max: 1.1, life: 0.4 }); placePick(null);
+}
+function placeReset() { if (!placing.move) return; for (const u of state.units) if (u.team === 'player') Object.assign(u, placing.from[u.id]); syncViews(); sfx.undo(); placing.pick = null; placing.note = ''; ringId = null; refreshUI(); }
+function placeStart() {
+  if (!placing || menuOpen) return;
+  unlock(); const go = placing.begin; placing = null; ringId = null; subsUI.place(null); drawHomes();
+  camPts = camGo = null; camKey = ''; userMoved = false; fitCamera(true); refreshUI(); go();
+}
+function openSeat(i) {
+  if (!placing || !benchOf(state, 'player').length) return;
+  const bench = benchOf(state, 'player').map((u) => u.type), taken = fielding(state, 'player'); sfx.select();
+  subsUI.openPicker(i, ROSTER.filter((t) => benchable(t, taken) && profile.isUnlocked(t)).map((t) => { const c = CONFIG.monsters[t]; return { type: t, name: c.name, pic: tilePic(t) || monsterThumb(t, 'player', 128), sub: c.hp + ' HP · ' + c.atk + ' ATK', far: 'range ' + c.range, on: bench[i] === t }; }));
+}
+function takeSeat(i, type) {
+  if (!placing) return;
+  const list = benchOf(state, 'player').map((u) => u.type), j = list.indexOf(type);
+  if (j >= 0) [list[i], list[j]] = [list[j], list[i]]; else list[i] = type;
+  settings.bench = [...list, ...(settings.bench || []).filter((t) => !list.includes(t))].slice(0, 3); saveSettings(); sfx.select();
+  placing.setup.subs.bench.player = list; state.bench.player = createState(placing.setup).bench.player;
+  myLazyArt([type]).then(() => { if (placing) refreshUI(); }); refreshUI();
+}
+// The SUB button: there while the picked piece stands in your zone and the bench has somebody for it.
+const SUB_OFF = { ap: () => 'NEED ' + state.subs.cost, used: () => 'USED' };
+function syncSub(u) {
+  const why = u ? subBlocked(state, u) : 'off', off = SUB_OFF[why], show = !!u && !aim && !ultMode && (!why || !!off) && (!!off || subOptions(state, u).length > 0);
+  if (!show || why || subFor !== u.id) subFor = null;
+  subsUI.sub(!show ? null : { cost: state.subs.cost, off: off ? off() : null, open: !!subFor, name: nm(u), share: Math.max(1, Math.round(100 * u.hp / u.maxHp)),
+    rows: subFor ? subOptions(state, u).map((b) => { const c = cfgOf(b); return { id: b.id, ...person(b), sub: c.atk + ' ATK · ' + c.def + ' DEF · range ' + c.range, hp: subHp(u, b), max: b.maxHp }; }) : [] });
+  subsUI.canSub = () => show && !why;
+}
+let subFor = null;   // the piece whose sub list is open
+function toggleSub() { subFor = subFor ? null : sel; pendMove = null; target = null; if (cu && cu.isOpen()) cu.close(); (subFor ? sfx.select : sfx.deselect)(); refreshUI(); }
+async function playerSub(inId) {
+  const u = U(sel), snap = cloneState(state), tk = runToken; if (!playerCanAct() || !u) return;
+  const ev = performSub(state, u, inId); if (!ev) { sfx.error(); return; }
+  undoStack.push(snap); undoMarks.set(snap, blog.mark()); subFor = null; busy = true; sel = insp = target = ringId = null; refreshUI();
+  await playSub(ev); if (tk !== runToken) return;
+  busy = false; refreshUI(); checkAutoEnd();
+}
+// The old one goes back into the capsule, the new one comes out on the same tile.
+async function playSub(ev) {
+  const tk = runToken, u = U(ev.unitId), old = views.get(ev.outId), p = uPos(u), col = ev.team === 'player' ? 0x7fe0ff : 0xff8a7a, mid = p.clone(); mid.y += 0.7;
+  logLine((ev.team === 'player' ? 'SUB: <b>' : 'ENEMY SUB: <b>') + CONFIG.monsters[ev.outType].name + '</b> out, <b>' + nm(u) + '</b> in with ' + ev.hp + ' HP. They can act next turn.', ev.team === 'player' ? 'p' : 'e');
+  sfx.swoosh(); if (old) { old.hp.sprite.visible = false; await tween(240, (k) => old.root.scale.setScalar(Math.max(0.02, 1 - ease.out(k)))); }
+  if (tk !== runToken) return;
+  dropView(ev.outId); const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; v.root.position.copy(p); v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.dirty = true;
+  sfx.boot(1); fx.ring(p, col, { max: 1.6, life: 0.5 }); fx.burst(mid, col, { count: 18 });
+  await tween(260, (k) => v.root.scale.setScalar(Math.max(0.02, ease.out(k)))); if (tk !== runToken) return;
+  v.root.scale.setScalar(1); const top = p.clone(); top.y += 1.9; fx.text('SUB IN', top, { color: ev.team === 'player' ? '#9fe8ff' : '#ffb0a4', size: 0.8 });
+  await sleep(320);
+}
+const subsUI = createSubsUI({ sfx, onReset: () => placeReset(), onStart: () => placeStart(), onSeat: openSeat, onPick: takeSeat, onSubBtn: toggleSub, onSub: playerSub });
+subsUI.canSub = () => false;
+
 /* ------------------------------ TEAM jump menu ------------------------------ */
 // v2.28 (Justin: "easiest way to shuffle between your pieces without seeing them, especially in first person";
 // a quick pop-up is fine). One round TEAM button (right side, mirrors the ULT button) opens a strip of portraits:
@@ -3011,6 +3157,7 @@ let jumpOpen = false;
     '#jumpBar .jr{display:flex;gap:7px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}#jumpBar .jr+.jl{margin-top:7px}' +
     '#jumpBar .jl{font:900 9.5px system-ui,sans-serif;letter-spacing:.12em;color:#8ea3c0;margin:0 0 4px 2px}' +
     '#jumpBar .jc{flex:none;width:62px;padding:4px 3px 5px;border-radius:11px;border:1.5px solid #ffffff1c;background:#122036;color:#e8f1ff;text-align:center;touch-action:manipulation;min-height:0}' +
+    '#jumpBar .jb{display:flex;gap:10px;margin-top:7px}#jumpBar .jb>div{flex:1;min-width:0}#jumpBar .jc.wait{width:54px;opacity:.75;padding:2px 3px 3px}#jumpBar .jc.wait img{width:32px;height:32px}' +
     '#jumpBar .jc.e{background:#2a1420}#jumpBar .jc.cur{border-color:#ffe08a;box-shadow:0 0 10px #ffe08a66}' +
     '#jumpBar .jc img{display:block;width:44px;height:44px;margin:0 auto 2px;object-fit:contain;pointer-events:none}' +
     '#jumpBar .jc b{display:block;font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}' +
@@ -3029,7 +3176,8 @@ function paintJump() {
   const chip = (u) => '<button class="jc' + (u.team === 'enemy' ? ' e' : '') + (u.id === cur ? ' cur' : '') + '" data-id="' + u.id + '"><img alt="" src="' + monsterThumb(u.type, u.team, 96) + '"><b>' + nm(u) + '</b><s><i style="width:' + Math.round(100 * u.hp / u.maxHp) + '%"></i></s></button>';
   const foes = state.units.filter((u) => u.alive && u.team === 'enemy' && views.has(u.id) && !isProp(u) && !cfgOf(u).isSymbol && !unseen(u));
   $('jumpBar').innerHTML = '<div class="jl">YOUR MONSTERS</div><div class="jr">' + jumpList('player').map(chip).join('') + '</div>' +
-    (foes.length ? '<div class="jl">ENEMIES</div><div class="jr">' + foes.map(chip).join('') + '</div>' : '');
+    (foes.length ? '<div class="jl">ENEMIES</div><div class="jr">' + foes.map(chip).join('') + '</div>' : '') +
+    (state.bench ? '<div class="jb">' + ['player', 'enemy'].map((t) => (benchOf(state, t).length ? '<div><div class="jl">' + (t === 'player' ? 'YOUR BENCH' : 'THEIR BENCH') + '</div><div class="jr">' + benchOf(state, t).map((u) => chip(u).replace('class="jc', 'disabled class="jc wait')).join('') + '</div></div>' : '')).join('') + '</div>' : '');
 }
 function setJump(open) { jumpOpen = !!open; $('jumpBtn').classList.toggle('on', jumpOpen); if (jumpOpen) paintJump(); $('jumpBar').classList.toggle('hidden', !jumpOpen); }
 const syncDpad = () => {
@@ -3065,6 +3213,7 @@ function pick(cx, cy) {
 
 function onTap(cx, cy) {
   if (jumpOpen) { setJump(false); return; }   // a tap on the board just closes the TEAM strip
+  if (placing && !menuOpen) { placeTap(pick(cx, cy)); return; }
   if (!playerCanAct()) return;
   handleHit(pick(cx, cy));
 }
@@ -3099,6 +3248,7 @@ function handleHit(hit) {
   const s = U(sel);
   if (hit.unitId) {
     const u = U(hit.unitId);
+    if (gp.on && u.id === sel && subsUI.canSub()) { toggleSub(); return; }   // pad: A on the picked piece opens its sub list
     if (u.team === 'player') { if (sel === u.id) deselect(); else select(u.id); return; }
     if (s && canAttack(state, s, u)) {
       if (target === u.id) { playerAttack(s.id, u.id); return; }
@@ -3187,7 +3337,7 @@ const gp = createGamepad({
   onMove: () => sfx.tick()
 });
 const gpCur = { x: 0, z: 0, mesh: null, st: null, lastSel: null, looking: false };
-const GP_TAGS = { btnAttack: 'A', btnUndo: 'B', btnAbility: 'X', ultBtn: 'Y', btnView: 'RT', btnEnd: '☰', btnMenu: '⧉', jumpBtn: 'LB RB', btnDanger: 'LT', xAct: 'A', xCam: 'RT', xMenu: '☰' };
+const GP_TAGS = { btnAttack: 'A', btnUndo: 'B', btnAbility: 'X', ultBtn: 'Y', btnView: 'RT', btnEnd: '☰', btnMenu: '⧉', jumpBtn: 'LB RB', btnDanger: 'LT', subBtn: 'A', xAct: 'A', xCam: 'RT', xMenu: '☰' };
 function gpTag() {
   for (const [id, g] of Object.entries(GP_TAGS)) {
     const el = $(id); if (!el || el.dataset.gp) continue;
@@ -3271,6 +3421,10 @@ function gpBattle(f, dt) {
   }
   if (f.dir) gpMoveCur(f.dir);
   const P = f.pressed, act = playerCanAct();
+  if (placing) {
+    if (P.has('A')) placeTap(gpHit()); else if (P.has('B')) placeDrop(); else if (P.has('X')) openSeat(0); else if (P.has('Y')) placeReset(); else if (P.has('MENU')) placeStart(); else if (P.has('VIEW')) openMenu();
+    return;
+  }
   if (P.has('RT')) { cycleCam(); }
   if (P.has('VIEW')) {
     const o = seenAt(gpCur.x, gpCur.z) || U(insp);
@@ -3312,6 +3466,8 @@ function gpRoot() {
   if ((e = vis('menu'))) return { el: e, back: started && !state.winner ? () => { sfx.deselect(); closeMenu(); } : null };
   if (prUI && prUI.picking()) return { el: $('prPick'), back: prUI.closePicker };
   if ((e = vis('prPanel'))) return { el: e, back: () => prUI.setOpen(false) };
+  if (subsUI.picking()) return { el: $('plPick'), back: () => subsUI.closePicker() };
+  if (subsUI.subOpen()) return { el: $('subPanel'), back: toggleSub };
   if (jumpOpen) return { el: $('jumpBar'), back: () => setJump(false) };
   if ((e = vis('setPanel'))) return { el: e, back: () => $('btnGear').click() };
   if (cu && cu.isOpen() && !ultMode) return { el: $('ultPanel'), back: gpBack };
@@ -3375,7 +3531,7 @@ function rightClick(x, y) {
   if (!playerCanAct() || !(pracTool || (cu && cu.isOpen()) || aim || pendMove || target)) { if (u && pf) { sfx.select(); pf.openMonster(u); return; } }
   if (playerCanAct() && pcCanBack()) gpBack();
 }
-const pcModal = () => { const root = gpRoot(); return { root, loose: !!root && ['jumpBar', 'setPanel', 'prPanel', 'ultPanel'].includes(root.el.id) }; };   // loose = a small panel, the board stays usable
+const pcModal = () => { const root = gpRoot(); return { root, loose: !!root && ['jumpBar', 'setPanel', 'prPanel', 'ultPanel', 'subPanel'].includes(root.el.id) }; };   // loose = a small panel, the board stays usable
 function pcConfirm() {
   if (cu && cu.isOpen()) { if (!gpUseUlt()) sfx.error(); return; }
   if (aim) {
@@ -3402,6 +3558,7 @@ function pcAct(id, e) {
   if (r && id === 'back') { if (r.back) r.back(); return true; }
   if ((r && !loose) || !started || state.winner || menuOpen) return false;
   unlock();
+  if (placing) { if (id === 'confirm') placeStart(); else if (id === 'back') { if (placing.pick) placeDrop(); else openMenu(); } else if (id === 'help') pc.open(); return true; }
   if (id === 'cam') { cycleCam(); return true; }
   if (id === 'danger') { $('setDanger').click(); return true; }
   if (id === 'team') { sfx.select(); setJump(!jumpOpen); return true; }
@@ -3414,6 +3571,7 @@ function pcAct(id, e) {
   if (id === 'confirm') pcConfirm();
   else if (id === 'skill') { if (sel) startAim(); else sfx.error(); }
   else if (id === 'ult') { if (!(cu && cu.isOpen() && gpUseUlt())) { const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); } }
+  else if (id === 'sub') { if (subsUI.canSub()) toggleSub(); else sfx.error(); }
   else if (id === 'snap') { const b = $('btnSnap'); if (!b.classList.contains('hidden')) b.click(); }
   else if (id === 'undo') $('btnUndo').click();
   else if (id === 'end') $('btnEnd').click();
@@ -3453,7 +3611,7 @@ dom.addEventListener('pointermove', (e) => { hover.on = e.pointerType === 'mouse
 dom.addEventListener('pointerleave', () => { hover.on = false; });
 dom.addEventListener('pointerdown', () => { hover.on = false; });
 function pcHover() {
-  const show = hover.on && !gp.on && playerCanAct() && !cine && !document.body.classList.contains('tmOn');
+  const show = hover.on && !gp.on && (playerCanAct() || (placing && placing.move && !menuOpen)) && !cine && !document.body.classList.contains('tmOn');
   if (!show) { if (hover.mesh && hover.mesh.visible) hover.mesh.visible = false; if (dom.style.cursor) dom.style.cursor = ''; return; }
   const now = performance.now(); if (now - hover.at < 60) return; hover.at = now;
   if (!hover.mesh) {
@@ -3725,7 +3883,7 @@ cu = initCommanderUI({
     for (const u of state.units) {
       const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
       const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
-      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? no.toUpperCase() : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
+      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
     }
     const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
     return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
@@ -3894,6 +4052,8 @@ function pickMap() { const m = winMaps(); return m ? (m.includes(settings.quotaM
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v !== 'normal' && v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segSubs').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.subs = +v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segPlace').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.place = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
   const ids = readyModes(), seg = $('segWin'), on = winPick();
@@ -3925,6 +4085,9 @@ function paintMenu() {
   $('turnGroup').classList.toggle('hidden', !TESTER);
   for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick());
   $('turnNote').textContent = apNow(squadN()) + ' AP a turn' + (bigTurns() && bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + '.';
+  $('homeGroup').classList.toggle('hidden', !TESTER);
+  for (const b of $('segSubs').children) b.classList.toggle('on', +b.dataset.v === subCost()); for (const b of $('segPlace').children) b.classList.toggle('on', (b.dataset.v === 'on') === placeOn());
+  { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn, only inside your safe zone.' : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
@@ -3960,7 +4123,7 @@ function newGame() {
   const foe = !wild && onRanked() ? foeFor(profile.rank) : null, ladder = !wild && !foe && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const stage = ladder ? STAGES[stageIdx] : null;
-  let enemyCards, opts, sq = TEAM_SIZE;
+  let enemyCards, opts, sq = TEAM_SIZE, homes = false; placing = null; subsUI.place(null);
   if (wild) {
     match = { mode: 'wild', stage: null, ai: 'normal', style: null, enc: wild.id };
     enemyCards = wild.cards || [];
@@ -3976,7 +4139,7 @@ function newGame() {
     match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null };
     const nDeck = profile.deck.length, nEnemy = settings.difficulty === 'hard' ? nDeck : settings.difficulty === 'normal' ? Math.ceil(nDeck / 2) : 0;
     enemyCards = randomDeck(nEnemy, Math.random);
-    sq = squadN();
+    sq = squadN(); homes = subCost() > 0 || placeOn();
     opts = { map: pickMap(), squad: sq, win: winPick(), winOpts: winOpts(), bigTurns: bigTurns() };
   }
   if (!CARDS_ON) enemyCards = [];
@@ -3985,7 +4148,8 @@ function newGame() {
   // Story bosses (v2.22) lead like a ladder rival: their own sprite and names over a borrowed commander kit.
   const rs = foe && foe.rival >= 0 ? rivalSetup(foe.rival) : ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  state = createState({ ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, field: fieldOpt() });
+  const setup = { ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: profile.teamFor(sq), enemy: wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, field: fieldOpt() };
+  state = homes ? withHomes(setup, sq) : createState(setup);
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (wild && ex.zone.arenaTheme) state.theme = ex.zone.arenaTheme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
@@ -4005,9 +4169,12 @@ function newGame() {
   if (ladder || (foe && foe.rival >= 0)) { const rv = rivalOf(foe ? foe.rival : stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   blog.turn(1, state.turn);
   refreshUI();
-  const tk = runToken;
-  banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : foe ? (foe.gate ? 'RANK-UP FIGHT' : 'RANKED') : 'YOUR TURN', wild || (foe && foe.gate) || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : state.win ? winModeOf(state).banner : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : rs && foe ? portraitHTML(rivalOf(foe.rival), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
-  sfx.turn();
+  const begin = () => {
+    const tk = runToken;
+    banner(wild ? (wild.boss ? 'BOSS FIGHT' : 'WILD ENCOUNTER') : ladder ? 'STAGE ' + stage.id : foe ? (foe.gate ? 'RANK-UP FIGHT' : 'RANKED') : 'YOUR TURN', wild || (foe && foe.gate) || (ladder && stage.id === 5) ? 'e' : 'p', wild ? wild.name.toUpperCase() : ladder ? stage.name.toUpperCase() : state.win ? winModeOf(state).banner : 'DEFEAT ' + leaderOf('enemy').name.toUpperCase(), ladder ? portraitHTML(rivalOf(stageIdx), 96) : rs && foe ? portraitHTML(rivalOf(foe.rival), 96) : wild && wild.boss ? portraitHTML(bossView(wild.rival), 96) : '').then(() => { if (tk === runToken) { checkAutoEnd(); sayFor('start'); } });
+    sfx.turn();
+  };
+  if (homes && !autoOn) openPlacing(setup, begin); else begin();
 }
 $('btnStart').addEventListener('click', () => { unlock(); if (started && !state.winner) closeMenu(); else startFight(); });
 // v2.47 (Justin): Restart asks "are you sure?" first, with YES / NO buttons in place of the Restart button.
@@ -4068,7 +4235,7 @@ function refreshIdle() {
 }
 function resetToIdle() {
   runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
-  setFoeLooks(null); state = idleState();
+  placing = null; subsUI.place(null); setFoeLooks(null); state = idleState();
   started = false; busy = false; undoStack = []; sel = insp = target = ringId = null;
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = '';
   userMoved = false; syncTitle(); fitCamera(true);
@@ -4761,7 +4928,7 @@ window.__capsule = {
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
-  get aiming() { return aim; }, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
+  get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);

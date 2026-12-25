@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.149.0">
+<meta name="game-version" content="2.150.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -343,6 +343,10 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="turnGroup"><label>TURNS (TEST, ONLY YOU SEE THIS)</label>
       <div class="seg" id="segTurns"><button data-v="mix">MIXED</button><button data-v="big">DOUBLE AP</button><button data-v="mid">1.5x AP</button><button data-v="normal">NORMAL AP</button></div>
       <p id="turnNote"></p></div>
+    <div class="group hidden" id="homeGroup"><label>SAFE ZONE (TEST, ONLY YOU SEE THIS)</label>
+      <div class="seg" id="segPlace"><button data-v="on">PLACE CAPSULES</button><button data-v="off">FIXED START</button></div>
+      <div class="seg" id="segSubs" style="margin-top:6px"><button data-v="2">SUBS · 2 AP</button><button data-v="1">SUBS · 1 AP</button><button data-v="0">NO SUBS</button></div>
+      <p id="homeNote"></p></div>
     </div>
     <div id="ladderOpts" class="hidden">
       <div class="group" id="climbGroup"><label>COLISEUM LADDER</label>
@@ -411,7 +415,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.149.0</div>
+    <div id="ver">VERSION 2.150.0</div>
   </div>
 </div>
 

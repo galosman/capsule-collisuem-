@@ -14,6 +14,7 @@ import {
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood } from './ultSense.js';
+import { subOptions, subHp } from './safeZone.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
@@ -495,6 +496,34 @@ function abilityOptions(state, ctx, prof, u) {
   return out;
 }
 
+// A counter swap: how a piece on this tile would do against the people it is about to meet, next turn. What it can deal
+// (elements, armour and all) against what it has to take, as shares of a life. The bench is compared with who stands there.
+function matchup(state, ctx, u) {
+  const c = cfgOf(u), foes = ctx.foes.filter((f) => !isProp(f) && !cfgOf(f).isSymbol);
+  let give = 0, take = 0;
+  for (const f of foes) {
+    const fc = cfgOf(f), d = chebyshev(f, u);
+    if (c.atk > 0 && d <= c.move + c.range + 1) give = Math.max(give, Math.min(1, previewDamage(state, u, f).normal / f.hp) + 0.01);
+    if (fc.atk > 0 && !f.frozen && d <= fc.move + fc.range) take += previewDamage(state, f, u).normal;
+  }
+  return { give, take: Math.min(1.3, take / u.hp), busy: give > 0 || take > 0 };
+}
+const SUB = { give: 14, take: 16, cost: 1.6 };   // worth of a counter swap; cost = per AP
+function subChoices(state, ctx, prof) {
+  const out = [];
+  if (!state.subs) return out;
+  for (const u of livingUnits(state, ctx.team)) {
+    const list = subOptions(state, u); if (!list.length) continue;
+    const now = matchup(state, ctx, u); if (!now.busy) continue;   // nobody near: nothing to counter
+    const acts = swingsLeft(state, u) > 0 && attackTargets(state, u).length ? 5 : 0;   // whoever comes in can't act this turn
+    for (const b of list) {
+      const then = matchup(state, ctx, { ...b, x: u.x, z: u.z, hp: subHp(u, b) });
+      out.push({ score: (then.give - now.give) * SUB.give + (now.take - then.take) * SUB.take * (0.4 + prof.danger) - state.subs.cost * SUB.cost - acts, action: { type: 'sub', unitId: u.id, inId: b.id } });
+    }
+  }
+  return out;
+}
+
 // All sensible actions for `team` right now, best first (scores include the profile's noise).
 const SPREAD = 3;   // big turns: what a second walk by the same piece has to be worth on top
 function candidates(state, team, prof, rng) {
@@ -530,6 +559,7 @@ function candidates(state, team, prof, rng) {
       consider(there - here - 0.25 * cost - again, { type: 'move', unitId: u.id, x: m.x, z: m.z });
     }
   }
+  for (const o of subChoices(state, ctx, prof)) consider(o.score, o.action);
   return list.filter((c) => c.score >= 0.4).sort((a, b) => b.score - a.score);
 }
 

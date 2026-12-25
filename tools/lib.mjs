@@ -49,7 +49,8 @@ export async function installRoutes(page, root) {
 
 // v2.33: the game previews a move path on the first tap of a blue tile and moves on the second. Older tests
 // tap once to move, so they run with one-tap moves unless they pass { pathPreview: true }.
-export function watch(page, sink, { pathPreview = false, closeCam = false, cards = false, bigTurns = false, circle = false, ranked = false, newGame = false } = {}) {
+export function watch(page, sink, { pathPreview = false, closeCam = false, cards = false, bigTurns = false, circle = false, ranked = false, newGame = false, subs = false } = {}) {
+  if (!subs) page.addInitScript(() => { window.__e2eNoSubs = true; });   // the placement step + bench of Skirmish (testers), unless { subs: true }
   // v2.136 a new game starts in The Square with its prologue; older tests start in Slum Sector 3, like a save from before that
   if (!newGame) page.addInitScript(() => { try { for (const k of ['capsule.explore.v1', 'dev.capsule.explore.v1', 'demo.capsule.explore.v1']) if (!localStorage.getItem(k)) localStorage.setItem(k, '{"where":"ashford"}'); } catch { /* about:blank */ } });
   if (!ranked) page.addInitScript(() => { window.__e2eStages = true; });   // v2.128 the ladder opens on Ranked; older tests want the five stages

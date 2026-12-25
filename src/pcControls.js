@@ -12,6 +12,7 @@ export const KEYS = [
   { id: 'prevMine', keys: ['arrowleft'] }, { id: 'nextMine', keys: ['arrowright'] }, { id: 'prevFoe', keys: ['arrowup'] }, { id: 'nextFoe', keys: ['arrowdown'] },
   { id: 'skill', keys: ['f'], label: 'Skill', btn: 'btnAbility' },
   { id: 'ult', keys: ['r'], label: 'ULT', btn: 'ultBtn' },
+  { id: 'sub', keys: ['b'], label: 'Sub (piece in your safe zone)', btn: 'subBtn' },
   { id: 'snap', keys: ['g'], label: 'Snap early (London Beak)', btn: 'btnSnap' },
   { id: 'undo', keys: ['z'], label: 'Undo', btn: 'btnUndo' },
   { id: 'end', keys: ['n'], label: 'End turn', btn: 'btnEnd' },

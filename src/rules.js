@@ -14,6 +14,7 @@ import { nextTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
+import { SAFE, subBlocked } from './safeZone.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -457,7 +458,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -469,7 +470,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   const normalAp = { ...ap };
   if (big) for (const t of ['player', 'enemy']) ap[t] = Math.round(ap[t] * big.ap);
   if (grown) ap.player += grown.ap;   // v2.114 the leveled passive of Story mode (storyPassive.js)
-  const units = [], fielded = {};
+  const units = [], fielded = {}, home = {}, bench = {};
   for (const team of ['player', 'enemy']) {
     const cmd0 = commanders && COMMANDERS[commanders[team]] ? commanders[team] : null;
     const fTeam = story ? (field && field[team] && FIELD[cmd0] && ADVISORS[field[team].advisor] ? story.teams[team] : null)
@@ -479,7 +480,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     const picked = fld ? fTeam : teams && isValidTeam(teams[team], size) ? teams[team] : size === TEAM_SIZE ? null : defaultTeam(size);
     // v2.64 story fights bring their own squads (any size, repeats allowed) and spawn tiles.
     const spawns = story ? storySpawns(team, story, n, board) : spawnsFor(team, picked, n, board, (!mapRows && ar && ar.inset) || 0), dup = {};
-    for (const [type, x, z] of spawns) {
+    const waiting = subs ? ((subs.bench && subs.bench[team]) || []).filter((t, i, l) => squadCost(t) === 1 && ROSTER.includes(t) && l.indexOf(t) === i && !spawns.some(([q]) => q === t) && !(fld && fld.advisor === t)) : [];
+    for (const [type, x, z, sits] of [...spawns, ...waiting.map((t) => [t, -9, -9, true])]) {
       const c = CONFIG.monsters[type];
       const m = cards[team] && cards[team].length ? modFor(cards[team], type) : null;
       const mod = m && !isEmptyMod(m) ? m : null;
@@ -504,7 +506,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
         if (rival.element) unit.leadEl = rival.element;
         if (rival.pct) unit.leadPct = rival.pct;
       }
-      units.push(unit);
+      if (c.isSymbol) home[team] = { x, z };
+      if (sits) { delete unit.rush; (bench[team] = bench[team] || []).push(unit); } else units.push(unit);
     }
   }
   const st = { board, units, turn: 'player', ap: ap.player, apBy: ap, turnNumber: 1, winner: null, winReason: null, map: mapRows ? 'custom' : map, seed,
@@ -528,6 +531,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
+  if (subs) { st.home = home; st.bench = bench; st.subs = { cost: subs.cost === undefined ? SAFE.cost : subs.cost, at: {} }; }   // safe zones, placement and the bench (safeZone.js)
   if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
   return st;
 }
@@ -831,7 +835,7 @@ export function ultTargets(s, team) {
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
   if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
-  if (kind === 'ally') return livingUnits(s, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol).map((u) => ({ unitId: u.id, x: u.x, z: u.z }));
+  if (kind === 'ally') return livingUnits(s, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol && !justIn(s, u)).map((u) => ({ unitId: u.id, x: u.x, z: u.z }));
   if (kind === 'area') return s.board.flatMap((row, z) => row.map((_, x) => ({ x, z })));
   return [];
 }
@@ -1281,7 +1285,9 @@ const countAction = (s, u) => { if (s.actions) u.acted = { at: turnStamp(s), n: 
 const giveBack = (s, u) => { if (actionsUsed(s, u)) u.acted = { at: turnStamp(s), n: actionsUsed(s, u) - 1 }; };
 export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
-export const stunned = (s, u) => !!(u.status && u.status.stun) && u.status.stun === turnStamp(s);
+// Somebody who has just come in from the bench (safeZone.js) can't act this turn either.
+export const justIn = (s, u) => !!u.cameIn && u.cameIn === turnStamp(s);
+export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun === turnStamp(s)) || justIn(s, u);
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
 export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {
@@ -1722,6 +1728,7 @@ export function hasUsefulAction(state, team = state.turn) {
     if ((state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) && attackTargets(state, u).length) return true;
     if (movableTiles(state, u).length) return true;
     if (abilityTargets(state, u).length) return true;
+    if (state.subs && !subBlocked(state, u)) return true;
   }
   return false;
 }
@@ -1757,6 +1764,7 @@ export function abilityBlocked(state, u) {
   if (state.winner || state.turn !== u.team || !u.alive) return 'turn';
   if (u.status && u.status.charge) return 'charging';
   if (u.frozen) return 'frozen';
+  if (justIn(state, u)) return 'fresh';
   if (stunned(state, u)) return 'stunned';
   if (calmed(state, u)) return 'calm';
   if (jammed(u)) return 'jammed';
