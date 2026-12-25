@@ -42,16 +42,22 @@ test('the prologue: arrive, Lucien, the newspaper, the fight, the end', () => {
   const save = createCampaignSave(mem()), m = createMission('seraphina', save), order = [];
   assert.ok(originOpen('seraphina')); assert.equal(originList()[0].id, 'seraphina');
   assert.equal(m.party.length, 0, 'you start alone, the two of them stand at their doors');
-  for (let i = 0; i < 20 && m.step(); i++) {
-    const s = m.step(), z = m.zone(); order.push(s.k); assert.equal(m.save.where, z.id); assert.equal(z.id, i < 5 ? 'square' : 'seraHome', s.k + ' ' + (s.id || ''));
+  for (let i = 0; i < 30 && m.step(); i++) {
+    const s = m.step(), z = m.zone(); order.push(s.k); assert.equal(m.save.where, z.id); assert.equal(z.id, i < 10 ? 'square' : 'seraHome', s.k + ' ' + (s.id || ''));
     if (s.k === 'talk') { assert.ok(z.npcs.some((n) => n.id === s.npc), s.npc + ' is there'); assert.equal(m.goal().at.length, 1); assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
     else if (s.k === 'battle') { assert.ok(z.encounters.some((e) => e.id === s.fight)); assert.equal(m.party.length, z.id === 'square' ? 2 : 0, 'the friends in the Square, nobody at home'); m.set('won:' + s.fight); }
-    else if (s.k === 'search') { assert.equal(m.goal().at.length, 2); for (const [p, q] of Object.entries(s.spots)) { assert.equal(m.use(p).scene, q); m.set('seen:' + q); } }
+    else if (s.k === 'gather') { assert.equal(m.goal().at.length, 3); assert.ok(!z.spots.length, 'the studio waits for the colours'); for (const [p, q] of Object.entries(s.npcs)) { assert.ok(z.npcs.some((n) => n.id === p && !n.walk), p); assert.equal(m.talk(p), q); m.set('seen:' + q); } }
+    else if (s.k === 'search') { assert.equal(m.goal().at.length, 3); for (const [p, q] of Object.entries(s.spots)) { assert.equal(m.use(p).scene, q); m.set('seen:' + q); } }
     else if (s.k === 'spot') { assert.equal(m.goal().at.length, 1); assert.equal(m.use(s.spot).scene, s.scene); m.set('seen:' + s.scene); }
     else m.set('seen:' + s.id);
     if (order.length === 4) assert.ok(!m.zone().npcs.some((n) => n.id === 'lucien'), 'they walk with you now');
   }
-  assert.deepEqual(order, ['scene', 'talk', 'talk', 'battle', 'scene', 'scene', 'search', 'scene', 'spot', 'stills', 'battle', 'stills']); assert.ok(m.finished);
+  assert.deepEqual(order, ['scene', 'talk', 'gather', 'spot', 'stills', 'talk', 'stills', 'talk', 'battle', 'scene', 'scene', 'search', 'scene', 'spot', 'stills', 'battle', 'stills']); assert.ok(m.finished);
+});
+test('v2.143 a save that is further on skips the new part of the day', () => {
+  const save = createCampaignSave(mem()), m = createMission('seraphina', save); for (const f of ['seen:sera-arrive', 'seen:sera-lucien', 'seen:sera-news']) m.set(f);
+  assert.equal(m.step().fight, 'square'); for (const f of ['won:square', 'seen:sera-bye', 'seen:home-enter', 'seen:home-bottles', 'seen:home-easel', 'seen:home-noise']) m.set(f);
+  assert.equal(m.step().spot, 'bathDoor');
 });
 test('a save from the version before goes on at home; a place remembers only its own position', () => {
   const save = createCampaignSave(mem()); for (const f of ['seen:sera-arrive', 'seen:sera-lucien', 'seen:sera-news', 'won:square', 'seen:sera-end']) save.set('seraphina', f);

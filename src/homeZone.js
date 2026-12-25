@@ -20,6 +20,7 @@ export const SERA_HOME = {
   spots: [
     { id: 'bottles', x: 4, z: 5.4, r: 1.2, act: 'LOOK', sub: 'THE TABLE', glint: true, until: 'seen:home-bottles' },
     { id: 'easel', x: 2.4, z: 6.5, r: 1.2, act: 'LOOK', sub: 'HER EASEL', glint: true, until: 'seen:home-easel' },
+    { id: 'wall', x: 9.8, z: 6.8, r: 1.3, act: 'KNOCK', sub: 'LUCIEN\'S WALL', glint: true, until: 'seen:home-wall' },
     { id: 'bathDoor', x: 8.5, z: 5.5, r: 1.3, act: 'OPEN', sub: 'THE BATHROOM', glint: true, when: 'seen:home-noise', until: 'seen:home-door' }
   ]
 };

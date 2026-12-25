@@ -124,7 +124,7 @@ export const CAMPAIGN_ZONES = {
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
 
-const there = (e, has) => (!e.when || has(e.when)) && !(e.until && has(e.until));
+const there = (e, has) => (!e.when || [].concat(e.when).every(has)) && !(e.until && has(e.until));
 export function zoneView(zone, has) {
   const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells), zone.sink && has(zone.sink.when) ? sunkCells(zone) : []);
   return {

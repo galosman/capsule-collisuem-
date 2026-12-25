@@ -2,7 +2,8 @@
 // squareStory.js: shots = [{ src, video, sound, hold, music, lines: [[speaker, text], ...], playOut }]. `video` = a clip without sound
 // (tall 9:16), `src` its first picture (shown until it runs, or for good if the phone can't play it), `sound` = the clip's sound
 // as its own file (goes through the game's sound, so iPhones play it and the sound switch counts). `score` = { src, loop } on the first shot = one piece of music through all shots, whatever the pace of
-// the taps; it fades out after the last picture. `playOut` = the clip runs to
+// the taps; it fades out after the last picture. `pan` = [from, to, ms] slides an upright phone's view over a wide clip.
+// `playOut` = the clip runs to
 // its last picture before the next shot takes over: that is what the straight cut to a clip with the same framing needs.
 // Between two shots it switches straight over, no
 // fade: the slow push towards the picture keeps going across the cut, so two pictures with the same framing read as one move.
@@ -10,10 +11,12 @@
 const CSS = `#ssOv{position:fixed;inset:0;z-index:70;background:#000;opacity:0;transition:opacity .5s;overflow:hidden;touch-action:manipulation}#ssOv.on{opacity:1}
 #ssPush{position:absolute;inset:0;animation:ssPush 26s linear both}@keyframes ssPush{from{transform:scale(1.01)}to{transform:scale(1.13)}}#ssOv.calm #ssPush{animation:none}
 #ssPush img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;visibility:hidden}#ssPush img.on{visibility:visible}
-#ssOv.film #ssPush{animation:none;top:0;height:auto;bottom:0}#ssPush .f{position:absolute;inset:0;visibility:hidden}#ssPush .f.on{visibility:visible}#ssPush .f video,#ssPush .f img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;visibility:inherit;-webkit-mask-image:none;mask-image:none}
+#ssOv.film #ssPush{animation:none;top:0;height:auto;bottom:0}#ssPush .f{position:absolute;inset:0;visibility:hidden}#ssPush .f.on{visibility:visible}#ssPush .f video,#ssPush .f img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--px,50%) 50%;visibility:inherit;-webkit-mask-image:none;mask-image:none}
 #ssPush .f i{display:none}#ssOv.film::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34vh;background:linear-gradient(transparent,#000c);pointer-events:none}#ssOv.film #ssSay,#ssOv.film #ssTap{z-index:2}
 /* a wide window shows the whole tall clip, its first picture blurred behind it */
 @media (min-aspect-ratio:3/4){#ssPush .f video,#ssPush .f img{object-fit:contain}#ssPush .f i{display:block;position:absolute;inset:-60px;background-size:cover;background-position:50% 40%;filter:blur(34px) brightness(.42)}}
+/* a wide clip on an upright phone: a band across the middle, so two people fit into it */
+@media (max-aspect-ratio:3/4){#ssPush .f.wide video,#ssPush .f.wide img{top:21%;height:48%}#ssPush .f.wide i{display:block;position:absolute;inset:-60px;background-size:cover;background-position:50% 40%;filter:blur(34px) brightness(.42)}}
 @media (orientation:portrait){#ssPush{top:9vh;bottom:auto;height:58vh}#ssPush img{-webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}}
 #ssSay{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(9vh + env(safe-area-inset-bottom));width:min(88vw,640px);text-align:center;color:#f6f2ea;font:600 19px/1.45 Georgia,serif;text-shadow:0 2px 10px #000,0 0 3px #000;opacity:0;transition:opacity .3s}#ssSay.on{opacity:1}
 #ssSay b{display:block;font:800 12px system-ui,-apple-system,sans-serif;letter-spacing:.16em;color:var(--c,#ffd0a0);margin-bottom:5px}
@@ -42,7 +45,7 @@ export function playStills({ shots, who, name = '', calm = false, onShot = null,
   const vids = [], imgs = shots.map((s, k) => {
     const i = new Image(); i.alt = ''; i.src = s.src; if (!s.video) { push.appendChild(i); return i; }
     const f = document.createElement('div'), back = document.createElement('i'), v = document.createElement('video'); f.className = 'f'; back.style.backgroundImage = 'url(' + s.src + ')';
-    v.muted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; vids[k] = v; f.append(back, i, v); push.appendChild(f); ov.classList.add('film'); return i;
+    v.muted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; vids[k] = v; if (s.pan) { f.classList.add('wide'); f.style.setProperty('--px', s.pan[0] + '%'); } f.append(back, i, v); push.appendChild(f); ov.classList.add('film'); return i;
   }), layers = [...push.children];
   return (async () => {
     let go = null, over = false; const me = now = { shot: -1, line: -1, tap: () => go && go(), skip: () => { over = true; if (go) go(); if (me.leave) me.leave(); } };
@@ -60,7 +63,7 @@ export function playStills({ shots, who, name = '', calm = false, onShot = null,
     requestAnimationFrame(() => ov.classList.add('on'));
     for (let n = 0; n < shots.length && !over; n++) {
       say.classList.remove('on'); if (n) { hint.style.visibility = 'hidden'; await rest(shots[n - 1].after || 700); if (!over && shots[n - 1].playOut) await ran(vids[n - 1]); if (over) break; }
-      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (onShot) onShot(shots[n]); if (clip && score && !song) song = clip(score.src, score.loop); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
+      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (shots[n].pan && !calm) { const [a, b, ms] = shots[n].pan; for (const q of layers[n].querySelectorAll('img,video')) if (q.animate) q.animate([{ objectPosition: a + '% 50%' }, { objectPosition: b + '% 50%' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); } if (onShot) onShot(shots[n]); if (clip && score && !song) song = clip(score.src, score.loop); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
       hint.style.visibility = 'hidden'; await rest(shots[n].hold || 1200);
       for (const [id, text] of shots[n].lines) {
         if (over) break; me.line++; const w = who[id] || { name: id, color: '#ffd0a0' }, b = document.createElement('b'); b.textContent = w.name.toUpperCase(); say.style.setProperty('--c', w.color); say.replaceChildren(b, text.replace(/\{name\}/g, name)); say.classList.add('on'); hint.style.visibility = ''; await rest(0);

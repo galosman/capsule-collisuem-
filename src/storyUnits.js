@@ -112,7 +112,7 @@ export const STORY_UNITS = {
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 18, desc: 'Heals an adjacent ally 18 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
   squareMason: {
-    name: 'Stonemason', element: 'Neutral', human: true, hp: 132, atk: 21, def: 21, move: 2, range: 1, crit: 0.05, model: 'squareMason', skin: 'npc:sqMason', coat: 0x5a7ba0, hat: 0x3a3a3a, unitClass: 'defender',
+    name: 'Stonemason', element: 'Neutral', human: true, hp: 132, atk: 21, def: 21, move: 2, range: 1, crit: 0.05, model: 'squareMason', coat: 0x5a7ba0, hat: 0x3a3a3a, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). His family cut every column on this plaza. Slow, and very hard to move.',
     ability: { id: 'holdLine', name: 'Hold the Line', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
   },
