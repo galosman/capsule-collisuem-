@@ -1,4 +1,4 @@
-// Recorded songs (src/musicTrack.js): the walking music (Khemet, Ashford) starts, goes on where it was after a fight, stops with
+// Recorded songs (src/musicTrack.js): the song of The Square (Ashford's market) starts, goes on where it was after a fight, stops with
 // MUSIC off, falls back to the generated theme without the file, and plays without a gap or a jump over a whole round.
 // Usage: node tools/e2e-music-track.mjs 390 844 portrait   (URL env var to test the live site)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -8,7 +8,7 @@ const URL = process.env.URL || 'http://game.test/index.html';
 const browser = await launch(['--autoplay-policy=no-user-gesture-required']);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
-async function open(broken, where = 'khemet') {
+async function open(broken, where = 'square') {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage(), logs = []; watch(page, logs);
   if (!process.env.URL) await installRoutes(page, ROOT);
@@ -26,7 +26,7 @@ async function open(broken, where = 'khemet') {
   await page.goto(URL, { waitUntil: 'load' }); await page.waitForTimeout(1500);
   const ev = (f, a) => page.evaluate(f, a);
   const track = () => ev(() => window.__capsule.musicTrack());
-  const until = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f)) return true; await page.waitForTimeout(150); } return false; };
+  const until = async (f, ms = 15000, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f, a)) return true; await page.waitForTimeout(150); } return false; };
   return { page, ev, track, until, logs, ctx };
 }
 
@@ -35,7 +35,7 @@ async function open(broken, where = 'khemet') {
   console.log('version', await ev(() => window.__capsule.version));
   ok(await track() === null, 'the menu plays its own theme');
   await page.tap('#btnExplore');
-  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }), 'the song plays in Khemet ' + JSON.stringify(await track()));
+  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }), 'the song plays in The Square ' + JSON.stringify(await track()));
   await page.waitForTimeout(2500);
   const o = await ev(() => window.__oscs); const song = await ev(() => window.__level(20));
   ok(song > -50, 'audible, level ' + song + ' dB');
@@ -44,10 +44,10 @@ async function open(broken, where = 'khemet') {
   const at = (await track()).at;
   await ev(() => { const e = window.__capsule.explore(); e.stop(); });
   await ev(() => document.querySelector('#xMenu').click());
-  ok(await until(() => window.__capsule.musicTrack() === null), 'leaving Khemet ends it, theme ' + await ev(() => window.__capsule.musicTheme));
+  ok(await until(() => window.__capsule.musicTrack() === null), 'leaving The Square ends it, theme ' + await ev(() => window.__capsule.musicTheme));
   await page.waitForTimeout(2500); console.log('menu theme level', await ev(() => window.__level(12)));
   await ev(() => document.querySelector('#btnExplore').click());
-  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }), 'back in Khemet it plays again');
+  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }), 'back in The Square it plays again');
   const at2 = (await track()).at; ok(at2 >= at && at2 < at + 8, `it goes on where it was (${at.toFixed(1)} -> ${at2.toFixed(1)} s)`);
   await ev(() => { document.querySelector('#segMusic button[data-v=off]').click(); }); await page.waitForTimeout(1800);
   ok(await ev(() => window.__level(1.4)) < -60, 'MUSIC off is silent');
@@ -57,7 +57,7 @@ async function open(broken, where = 'khemet') {
   // one whole round and the start of the next, rendered faster than real time and compared with the file itself
   const r = await ev(async () => {
     const { startTrack } = await import('./src/musicTrack.js'), { THEMES } = await import('./src/music.js');
-    const track = { ...THEMES.exploreKhemet.track, src: THEMES.exploreKhemet.track.src + '?whole' }, sr = 48000, len = 192;
+    const track = { ...THEMES.exploreSquare.track, src: THEMES.exploreSquare.track.src + '?whole' }, sr = 48000, len = 192;
     const whole = await new OfflineAudioContext(2, sr, sr).decodeAudioData(await (await fetch(track.src)).arrayBuffer());
     const c = new OfflineAudioContext(2, sr * len, sr); let failed = false, t;
     const wait = (ms) => new Promise((r2) => setTimeout(r2, ms));
@@ -73,23 +73,22 @@ async function open(broken, where = 'khemet') {
   await ctx.close();
 }
 {
-  // Ashford shares the song: it plays there and simply goes on when you travel to Khemet
-  const { page, ev, track, until, logs, ctx } = await open(false, 'ashford');
-  await page.tap('#btnExplore');
-  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }) && await ev(() => window.__capsule.musicTheme) === 'explore', 'Ashford plays the song ' + JSON.stringify(await track()));
-  await page.waitForTimeout(2500); const l = await ev(() => window.__level(12)); ok(l > -50, 'audible in Ashford, level ' + l + ' dB');
-  const at = (await track()).at;
-  await ev(() => { const e = window.__capsule.explore(); e.travel(e.zone.exits.find((x) => x.to === 'khemet')); });
-  ok(await until(() => window.__capsule.musicTheme === 'exploreKhemet' && window.__capsule.musicTrack() && window.__capsule.musicTrack().playing > 0), 'on to Khemet');
-  const at2 = (await track()).at; ok(at2 >= at && at2 < at + 15, `the song goes on (${at.toFixed(1)} -> ${at2.toFixed(1)} s)`);
-  const errs = logs.filter((x) => /pageerror|\[error\]/.test(x)); ok(!errs.length, 'no errors in Ashford ' + errs.slice(0, 3).join(' | '));
+  // the song belongs to The Square only: Slum Sector 3 and Khemet keep their generated themes
+  const { page, ev, until, logs, ctx } = await open(false);
+  await page.tap('#btnExplore'); await until(() => window.__capsule.musicTrack());
+  for (const [to, theme] of [['ashford', 'explore'], ['khemet', 'exploreKhemet']]) {
+    await ev((to) => { const e = window.__capsule.explore(); e.travel(e.zone.exits.find((x) => x.to === to)); }, to);
+    ok(await until((t) => window.__capsule.musicTheme === t && !window.__capsule.musicTrack(), 15000, theme), to + ' has its own theme, no song');
+    await page.waitForTimeout(2500); const l = await ev(() => window.__level(6)); ok(l > -50, 'audible, level ' + l + ' dB');
+  }
+  const errs = logs.filter((x) => /pageerror|\[error\]/.test(x)); ok(!errs.length, 'no errors on the way ' + errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
 if (!process.env.URL) {
   const { page, ev, track, until, ctx } = await open(true);
   await page.tap('#btnExplore'); await page.waitForTimeout(2500);
   const o = await ev(() => window.__oscs);
-  ok(await until(() => window.__capsule.musicTrack() === null) && await ev(() => window.__capsule.musicTheme) === 'exploreKhemet', 'without the file the generated theme stays');
+  ok(await until(() => window.__capsule.musicTrack() === null) && await ev(() => window.__capsule.musicTheme) === 'exploreSquare', 'without the file the generated theme stays');
   await page.waitForTimeout(3000); ok(await ev(() => window.__oscs) > o, 'and plays its notes');
   console.log('generated theme level', await ev(() => window.__level(20)));
   await ctx.close();

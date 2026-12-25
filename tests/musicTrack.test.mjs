@@ -6,8 +6,9 @@ import { FRAME, PIECE, pieceAt, lastPiece, pieceOf } from '../src/musicTrack.js'
 
 const songs = Object.entries(THEMES).filter(([, t]) => t.track);
 
-test('walking around Khemet and Ashford plays the recorded song', () => {
-  for (const id of ['exploreKhemet', 'explore']) assert.equal(THEMES[id].track.src, 'assets/music/khemet-walk.mp3');
+test('only The Square, Ashford\'s market, plays the recorded song', () => {
+  assert.equal(THEMES.exploreSquare.track.src, 'assets/music/ashford-market.mp3');
+  for (const id of ['exploreKhemet', 'explore']) assert.equal(THEMES[id].track, undefined);
 });
 
 for (const [id, t] of songs) test(`${id}: the file can be cut at any frame and loops inside the song`, () => {
@@ -18,7 +19,7 @@ for (const [id, t] of songs) test(`${id}: the file can be cut at any frame and l
 });
 
 test('the pieces cover the whole song and overlap', () => {
-  const { loop } = THEMES.exploreKhemet.track, bytes = 7414 * FRAME.bytes, n = lastPiece(loop);
+  const { loop } = THEMES.exploreSquare.track, bytes = 7414 * FRAME.bytes, n = lastPiece(loop);
   assert.equal(pieceAt(0, bytes, loop).start, 0);
   assert.equal(pieceAt(n, bytes, loop).end, bytes);
   for (let k = 0; k < n; k++) assert.equal(pieceAt(k, bytes, loop).end - pieceAt(k + 1, bytes, loop).start, (PIECE.before + PIECE.blend + PIECE.after) * FRAME.bytes);
