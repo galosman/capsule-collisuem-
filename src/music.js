@@ -4,6 +4,9 @@
 
 import { startTrack } from './musicTrack.js';
 
+// Justin's walking around song: Khemet (v2.124) and Ashford (v2.152). One file, so it only loads once and plays on from city to city.
+const WALK_SONG = { src: 'assets/music/khemet-walk.mp3', loop: 176.8, gain: 0.55 };
+
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const MODES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
@@ -62,6 +65,7 @@ export const THEMES = {
     lead: { vol: 0.04, type: 'triangle', density: 0.4, oct: 2 }
   },
   explore: { // Ashford streets — slow, cold, a music box in the snow
+    track: WALK_SONG,
     name: 'Ashford Streets', bpm: 72, root: 50, mode: 'dorian', prog: [0, 3, 5, 4],
     pad: { type: 'triangle', vol: 0.05, cutoff: 1100 },
     bass: { p: '0.......2...1...', vol: 0.09, type: 'sine' },
@@ -70,7 +74,7 @@ export const THEMES = {
     lead: { vol: 0.025, type: 'sine', density: 0.2, oct: 2 }
   },
   exploreKhemet: { // Khemet border necropolis — hot, slow, a plucked oud over a hand drum
-    track: { src: 'assets/music/khemet-walk.mp3', loop: 176.8, gain: 0.55 },   // v2.124 Justin's song
+    track: WALK_SONG,
     name: 'Border Necropolis', bpm: 84, root: 50, mode: 'harmonic', prog: [0, 1, 0, 6],
     pad: { type: 'triangle', vol: 0.045, cutoff: 1000 },
     bass: { p: '0.....0...2.....', vol: 0.10, type: 'sine' },

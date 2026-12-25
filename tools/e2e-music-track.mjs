@@ -1,4 +1,4 @@
-// Recorded songs (src/musicTrack.js): Khemet's walking music starts, goes on where it was after a fight, stops with
+// Recorded songs (src/musicTrack.js): the walking music (Khemet, Ashford) starts, goes on where it was after a fight, stops with
 // MUSIC off, falls back to the generated theme without the file, and plays without a gap or a jump over a whole round.
 // Usage: node tools/e2e-music-track.mjs 390 844 portrait   (URL env var to test the live site)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -8,13 +8,13 @@ const URL = process.env.URL || 'http://game.test/index.html';
 const browser = await launch(['--autoplay-policy=no-user-gesture-required']);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
-async function open(broken) {
+async function open(broken, where = 'khemet') {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage(), logs = []; watch(page, logs);
   if (!process.env.URL) await installRoutes(page, ROOT);
   if (broken) await page.route('**/assets/music/**', (r) => r.fulfill({ status: 404, body: '' }));
-  await page.addInitScript(() => {
-    localStorage.setItem('capsule.explore.v1', JSON.stringify({ gold: 200, caches: [], cleared: ['ash-ember', 'ash-tide', 'ash-enforcer'], pos: {}, offers: {}, seen: ['ashford-gate', 'khemet-arrive'], where: 'khemet' }));
+  await page.addInitScript((where) => {
+    localStorage.setItem('capsule.explore.v1', JSON.stringify({ gold: 200, caches: [], cleared: ['ash-ember', 'ash-tide', 'ash-enforcer'], pos: {}, offers: {}, seen: ['ashford-gate', 'khemet-arrive'], where }));
     const orig = AudioNode.prototype.connect; window.__oscs = 0;
     const oc = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.__oscs++; return oc.call(this); };
     AudioNode.prototype.connect = function (dst, ...r) {
@@ -22,7 +22,7 @@ async function open(broken) {
       return orig.call(this, dst, ...r);
     };
     window.__level = async (sec) => { let s = 0, n = 0; const d = new Float32Array(32768); for (let i = 0; i < sec / 0.7; i++) { await new Promise((r) => setTimeout(r, 700)); window.__an.getFloatTimeDomainData(d); for (const v of d) { s += v * v; n++; } } return +(10 * Math.log10(s / n + 1e-12)).toFixed(1); };
-  });
+  }, where);
   await page.goto(URL, { waitUntil: 'load' }); await page.waitForTimeout(1500);
   const ev = (f, a) => page.evaluate(f, a);
   const track = () => ev(() => window.__capsule.musicTrack());
@@ -70,6 +70,19 @@ async function open(broken) {
   });
   ok(!r.failed && r.worst < 0.01, 'no gap or jump over a whole round and the start of the next ' + JSON.stringify(r));
   const errs = logs.filter((l) => /pageerror|\[error\]/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+{
+  // Ashford shares the song: it plays there and simply goes on when you travel to Khemet
+  const { page, ev, track, until, logs, ctx } = await open(false, 'ashford');
+  await page.tap('#btnExplore');
+  ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }) && await ev(() => window.__capsule.musicTheme) === 'explore', 'Ashford plays the song ' + JSON.stringify(await track()));
+  await page.waitForTimeout(2500); const l = await ev(() => window.__level(12)); ok(l > -50, 'audible in Ashford, level ' + l + ' dB');
+  const at = (await track()).at;
+  await ev(() => { const e = window.__capsule.explore(); e.travel(e.zone.exits.find((x) => x.to === 'khemet')); });
+  ok(await until(() => window.__capsule.musicTheme === 'exploreKhemet' && window.__capsule.musicTrack() && window.__capsule.musicTrack().playing > 0), 'on to Khemet');
+  const at2 = (await track()).at; ok(at2 >= at && at2 < at + 15, `the song goes on (${at.toFixed(1)} -> ${at2.toFixed(1)} s)`);
+  const errs = logs.filter((x) => /pageerror|\[error\]/.test(x)); ok(!errs.length, 'no errors in Ashford ' + errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
 if (!process.env.URL) {

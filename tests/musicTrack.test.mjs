@@ -6,8 +6,8 @@ import { FRAME, PIECE, pieceAt, lastPiece, pieceOf } from '../src/musicTrack.js'
 
 const songs = Object.entries(THEMES).filter(([, t]) => t.track);
 
-test('walking around Khemet plays the recorded song', () => {
-  assert.equal(THEMES.exploreKhemet.track.src, 'assets/music/khemet-walk.mp3');
+test('walking around Khemet and Ashford plays the recorded song', () => {
+  for (const id of ['exploreKhemet', 'explore']) assert.equal(THEMES[id].track.src, 'assets/music/khemet-walk.mp3');
 });
 
 for (const [id, t] of songs) test(`${id}: the file can be cut at any frame and loops inside the song`, () => {
