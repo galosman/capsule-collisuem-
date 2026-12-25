@@ -43,7 +43,7 @@ export function createKnockPlay(d) {
     const a = d.up(hv.root.position, 1.1), b = head(), mid = a.clone().lerp(b, 0.5); mid.y += 1.1; drop.visible = true;
     await d.tween(420, (k) => { drop.position.set(0, 0, 0).addScaledVector(a, (1 - k) ** 2).addScaledVector(mid, 2 * k * (1 - k)).addScaledVector(b, k * k); drop.material.rotation = k * 7; });
     if (!ok()) return stop();
-    drop.material.rotation = -0.3; d.sfx.crit(); d.voice(d.battle().yell && d.battle().yell.hurt); d.flash(v); d.fx.burst(b, 0x2fb8c6, { count: 34, speed: 3, size: 0.22, life: 0.8 }); d.fx.splash(b, 0x2fb8c6, { tier: 2 }); if (d.juice()) d.fx.kick(0.3); d.logLine(T.log, 'p');
+    drop.material.rotation = -0.3; d.sfx.crit(); { const y = d.battle().yell; if (y) d.voice(y.hurt, y.vol); } d.flash(v); d.fx.burst(b, 0x2fb8c6, { count: 34, speed: 3, size: 0.22, life: 0.8 }); d.fx.splash(b, 0x2fb8c6, { tier: 2 }); if (d.juice()) d.fx.kick(0.3); d.logLine(T.log, 'p');
     // 2. He stumbles back, sways, and goes down. He stays there.
     const art = v.ink && v.ink.has('down'), pose = (k) => { if (art && v.ink.state !== k) v.ink.setFrame(k); };   // v2.141 Justin's drawings: hit, on his knees, out cold
     const away = b0.clone().sub(a0).setY(0); if (away.length() < 0.01) away.set(1, 0, 0); away.normalize();

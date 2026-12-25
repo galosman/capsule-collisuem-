@@ -136,7 +136,7 @@ export const DAD_BATTLE = {
   // Every swing comes with this yell over his head (Justin). The voice is Justin's own, with
   // effects from tools/square-art/dad-yell.sh: one recording per swing, in turn; `at` = milliseconds after he starts to sway,
   // so the loud part meets the blow. `hurt` = the paint hits him.
-  yell: { text: 'AHHHHH!', sounds: [['assets/audio/dad_yell_1.mp3', 200], ['assets/audio/dad_yell_2.mp3', 0], ['assets/audio/dad_yell_3.mp3', 650]], hurt: 'assets/audio/dad_yell_3.mp3' },
+  yell: { text: 'AHHHHH!', sounds: [['assets/audio/dad_yell_1.mp3', 200], ['assets/audio/dad_yell_2.mp3', 0], ['assets/audio/dad_yell_3.mp3', 650]], hurt: 'assets/audio/dad_yell_3.mp3', vol: 0.4 },
   // What she says after his swings, one per swing; the last one comes when her ability opens.
   warn: [['Seraphina', 'Dad, stop! It\'s me!'], ['Seraphina', 'Stop. I\'m warning you!']],
   // after = what she says while she stands there, sigh = sitting next to him, before she lets herself drop (knockPlay.js)
@@ -161,9 +161,10 @@ const DOORWAY = [
   { ...film('sera_dad'), hold: 4300, music: null, lines: [['seraphina', 'Dad, your arm…'], ['dad', 'Ahhh, leave me alone!']] }   // Dad's line is Justin's
 ];
 // Straight from the one to the other, no fade: same position, years apart.
+// One piano piece runs through both (tools/square-art/piano.py): it opens with the sound of the floor clip and never stops.
 const LYING_DOWN = [
-  { ...film('sera_floor'), hold: 2400, after: 900, playOut: true, music: null, lines: [['seraphina', 'I\'m sorry, Dad.']] },
-  { ...film('sera_tree'), hold: 3600, after: 900, music: null, lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
+  { ...film('sera_floor'), sound: null, score: { src: 'assets/cutscenes/sera_piano.mp3', loop: [11.333, 64.667] }, hold: 2400, after: 900, playOut: true, music: null, lines: [['seraphina', 'I\'m sorry, Dad.']] },
+  { ...film('sera_tree'), sound: null, hold: 4600, after: 2600, music: null, lines: [['lucien', 'Sera, come on, north east isn\'t gonna wait.'], ['seraGrown', 'Right.']] }
 ];
 
 // `zone` on a step = where the story goes on from there, until another step says otherwise.

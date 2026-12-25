@@ -88,8 +88,9 @@ export const sfx = {
 const clipCache = new Map();
 // Have a clip ready before it is needed.
 export const loadClip = (url) => playClip(url, 0);
-export function playClip(url, vol = 1) {
-  let src = null, stopped = false;
+// loop = [from, to] in seconds: goes round and round between the two until it is stopped. stop(s) fades out over s seconds.
+export function playClip(url, vol = 1, { loop = null, keep = true } = {}) {
+  let src = null, g = null, stopped = false;
   if (!ctx || muted) return () => {};
   (async () => {
     try {
@@ -100,14 +101,14 @@ export function playClip(url, vol = 1) {
         if (!r.ok) { clipCache.set(url, null); return; }
         const data = await r.arrayBuffer();
         buf = await new Promise((ok, bad) => { const p = ctx.decodeAudioData(data, ok, bad); if (p && p.catch) p.catch(bad); });
-        clipCache.set(url, buf);
+        if (keep) clipCache.set(url, buf);
       }
       if (stopped || muted) return;
-      const g = ctx.createGain(); g.gain.value = vol;
-      src = ctx.createBufferSource(); src.buffer = buf; src.connect(g).connect(ctx.destination); src.start();
+      g = ctx.createGain(); g.gain.value = vol;
+      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(ctx.destination); src.start();
     } catch (e) { clipCache.set(url, null); }
   })();
-  return () => { stopped = true; try { if (src) src.stop(); } catch (e) { /* already stopped */ } };
+  return (fade = 0) => { stopped = true; try { if (src && fade) { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade); } else if (src) src.stop(); } catch (e) { /* already stopped */ } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

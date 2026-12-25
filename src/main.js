@@ -97,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.142.0';
+const VERSION = '2.142.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2357,7 +2357,7 @@ async function playStrike(ev) {
   await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip();
   const drawn = v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
   const B = match.mode === 'mission' && STORY_BATTLES[match.fight] || {}, slow = !!B.yell, tk = runToken;
-  if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); const S = B.yell.sounds; if (S) { const [src, at] = S[(state.swung || 0) % S.length]; setTimeout(() => { if (tk === runToken) playClip(src); }, at); } else sfx.lurch(); state.swung = (state.swung || 0) + 1; }
+  if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); const S = B.yell.sounds; if (S) { const [src, at] = S[(state.swung || 0) % S.length]; setTimeout(() => { if (tk === runToken) playClip(src, B.yell.vol); }, at); } else sfx.lurch(); state.swung = (state.swung || 0) + 1; }
   if (drawn) {
     const a = v.root.position.clone(), to = ev.tiles.reduce((p, t) => p.add(world(t.x, t.z)), new THREE.Vector3()).divideScalar(ev.tiles.length).setY(a.y), dir = to.clone().sub(a).setY(0), ring = ev.kind === 'ring' || dir.length() < 0.4;
     if (!ring) { dir.normalize(); await faceTo(v, a, to, 120); } else dir.set(0, 0, 0);
@@ -2462,7 +2462,7 @@ const storyPlay = {
     if (camEff() !== 'tac') return; camGo = null; camTween++; const t0 = controls.target.clone(), off = camera.position.clone().sub(t0), d0 = off.length(), d1 = d0 * k, tk = runToken; controls.minDistance = Math.min(controls.minDistance, d1);
     tween(ms, (q) => { if (tk !== runToken) return; const e = q * q * (3 - 2 * q); controls.target.lerpVectors(t0, p, e); camera.position.copy(controls.target).addScaledVector(off, (d0 + (d1 - d0) * e) / d0); });
   },
-  auto: () => autoOn, tileAt: (x, y) => { const h = pick(x, y); if (!h) return null; const u = h.unitId && U(h.unitId); return u ? { x: u.x, z: u.z } : h; }, voice: (src) => { if (src) playClip(src); }, toCam: (p) => camera.position.clone().sub(p).setY(0).normalize(), side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
+  auto: () => autoOn, tileAt: (x, y) => { const h = pick(x, y); if (!h) return null; const u = h.unitId && U(h.unitId); return u ? { x: u.x, z: u.z } : h; }, voice: (src, vol) => { if (src) playClip(src, vol); }, toCam: (p) => camera.position.clone().sub(p).setY(0).normalize(), side: (dir) => screenSide(dir), hush: () => { quietNow = true; updateMusic(); }
 };
 const escape = createEscapePlay(storyPlay);
 // v2.139 the fight with Sera's dad: her one move ends it, then the still pictures come up (squareStory.js).
@@ -4681,7 +4681,7 @@ ex = initExplore({
   },
   onMissionAhead: (shots) => { if (shots.length) loadShots(shots); },
   onMissionStills: async (s) => {
-    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u) => playClip(u), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
+    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop) => playClip(u, 1, { loop, keep: false }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
     stillsTheme = undefined;
   },
   onMissionDone: (m) => missionDone(m),

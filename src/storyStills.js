@@ -1,7 +1,8 @@
 // Pictures or short clips with a few words, full screen (v2.139): the end of Sera's prologue. The words and the shots are in
 // squareStory.js: shots = [{ src, video, sound, hold, music, lines: [[speaker, text], ...], playOut }]. `video` = a clip without sound
 // (tall 9:16), `src` its first picture (shown until it runs, or for good if the phone can't play it), `sound` = the clip's sound
-// as its own file (goes through the game's sound, so iPhones play it and the sound switch counts). `playOut` = the clip runs to
+// as its own file (goes through the game's sound, so iPhones play it and the sound switch counts). `score` = { src, loop } on the first shot = one piece of music through all shots, whatever the pace of
+// the taps; it fades out after the last picture. `playOut` = the clip runs to
 // its last picture before the next shot takes over: that is what the straight cut to a clip with the same framing needs.
 // Between two shots it switches straight over, no
 // fade: the slow push towards the picture keeps going across the cut, so two pictures with the same framing read as one move.
@@ -26,16 +27,18 @@ export const stillsState = () => (now ? { shot: now.shot, line: now.line, film: 
 // Clips are fetched whole beforehand (main.js calls this while you walk up to the scene), so nothing stalls half way.
 const got = new Map();
 export function loadShots(shots) {
+  for (const s of shots) if (s.score && !got.has(s.score.src)) got.set(s.score.src, fetch(s.score.src).then((r) => r.arrayBuffer()).catch(() => { got.delete(s.score.src); }));   // now in the browser's cache, so the first note comes with the first picture
   for (const s of shots) if (s.video && !got.has(s.video)) got.set(s.video, fetch(s.video).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))).catch(() => { got.delete(s.video); return null; }));
   return Promise.all(shots.map((s) => got.get(s.video)));
 }
-function dropShots(shots) { for (const s of shots) { const p = got.get(s.video); got.delete(s.video); if (p) p.then((u) => u && URL.revokeObjectURL(u)); } }
+function dropShots(shots) { for (const s of shots) { if (s.score) got.delete(s.score.src); const p = got.get(s.video); got.delete(s.video); if (p) p.then((u) => u && URL.revokeObjectURL(u)); } }
 
 export function playStills({ shots, who, name = '', calm = false, onShot = null, clip = null }) {
   if (now) return Promise.resolve();
   if (!document.getElementById('ssCss')) { const s = document.createElement('style'); s.id = 'ssCss'; s.textContent = CSS; document.head.appendChild(s); }
   const ov = document.createElement('div'), push = document.createElement('div'), say = document.createElement('div'), hint = document.createElement('div');
   ov.id = 'ssOv'; push.id = 'ssPush'; say.id = 'ssSay'; hint.id = 'ssTap'; hint.textContent = 'TAP'; if (calm) ov.classList.add('calm'); ov.append(push, say, hint); document.body.appendChild(ov);
+  const score = shots[0].score;
   const vids = [], imgs = shots.map((s, k) => {
     const i = new Image(); i.alt = ''; i.src = s.src; if (!s.video) { push.appendChild(i); return i; }
     const f = document.createElement('div'), back = document.createElement('i'), v = document.createElement('video'); f.className = 'f'; back.style.backgroundImage = 'url(' + s.src + ')';
@@ -52,12 +55,12 @@ export function playStills({ shots, who, name = '', calm = false, onShot = null,
     const roll = (v) => new Promise((res) => { if (!v || !v.src) return res(); const t = setTimeout(res, 900), ok = () => { clearTimeout(t); res(); }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ok); else v.addEventListener('timeupdate', ok, { once: true }); v.play().catch(ok); });
     // To the last picture; a clip that stands still (saving power, tab in the background) doesn't hold up the story.
     const ran = (v) => new Promise((res) => { if (!v || !v.src || v.ended || v.paused) return res(); const t = setTimeout(res, Math.max(0, (v.duration || 8) - v.currentTime) * 1000 + 1500); v.addEventListener('ended', () => { clearTimeout(t); res(); }, { once: true }); me.leave = () => { clearTimeout(t); res(); }; });
-    let hush = null;
+    let hush = null, song = null;
     me.film = () => { const v = vids[me.shot]; return v ? { t: v.currentTime, ended: v.ended, w: v.videoWidth } : null; };
     requestAnimationFrame(() => ov.classList.add('on'));
     for (let n = 0; n < shots.length && !over; n++) {
       say.classList.remove('on'); if (n) { hint.style.visibility = 'hidden'; await rest(shots[n - 1].after || 700); if (!over && shots[n - 1].playOut) await ran(vids[n - 1]); if (over) break; }
-      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (onShot) onShot(shots[n]); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
+      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (onShot) onShot(shots[n]); if (clip && score && !song) song = clip(score.src, score.loop); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
       hint.style.visibility = 'hidden'; await rest(shots[n].hold || 1200);
       for (const [id, text] of shots[n].lines) {
         if (over) break; me.line++; const w = who[id] || { name: id, color: '#ffd0a0' }, b = document.createElement('b'); b.textContent = w.name.toUpperCase(); say.style.setProperty('--c', w.color); say.replaceChildren(b, text.replace(/\{name\}/g, name)); say.classList.add('on'); hint.style.visibility = ''; await rest(0);
@@ -65,7 +68,7 @@ export function playStills({ shots, who, name = '', calm = false, onShot = null,
     }
     // Black first, then hand over: whatever comes next is set up behind it.
     push.style.transition = 'opacity .6s'; push.style.opacity = '0'; say.classList.remove('on'); hint.remove(); await new Promise((r) => setTimeout(r, over ? 60 : 640));
-    if (hush) hush(); for (const v of vids) if (v) { v.pause(); v.removeAttribute('src'); v.load(); } dropShots(shots);
+    if (hush) hush(); if (song) song(over ? 1.5 : 6); for (const v of vids) if (v) { v.pause(); v.removeAttribute('src'); v.load(); } dropShots(shots);
     now = null; ov.style.pointerEvents = 'none'; setTimeout(() => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 520); }, 380);
   })();
 }
