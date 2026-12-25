@@ -16,7 +16,7 @@ import {
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn,
 } from './rules.js';
-import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inZoneTile, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
+import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
 import { createSubsUI } from './subsUI.js';
 import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
@@ -101,7 +101,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.150.0';
+const VERSION = '2.151.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1135,7 +1135,7 @@ function refreshUI() {
     btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else btnX.classList.add('hidden');
-  syncSub(act ? s : null);
+  syncSub(act ? s : null); syncHomes();
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
   syncStatus();
 
@@ -3005,18 +3005,24 @@ function undo() {
 const homesOk = () => TESTER && settings.mode === 'skirmish' && !window.__e2eNoSubs;
 const subCost = () => (homesOk() ? ([0, 1, 2].includes(settings.subs) ? settings.subs : SAFE.cost) : 0);   // 0 = no subs
 const placeOn = () => homesOk() && settings.place !== false;
+const zoneWalks = () => settings.homeWalk !== false;   // the zone follows the commander, or stays where the base started
 const homeGroup = new THREE.Group(); scene.add(homeGroup);
 // The edge of each safe zone as a thin line on the ground, yours blue and theirs red. Without subs only while you place people.
+let homeKey = '';
+const homeNow = () => (state.home ? ['player', 'enemy'].map((t) => { const c = placing ? state.home[t] : zoneAt(state, t); return c ? c.x + ',' + c.z + ',' + (c.reach || 0) : ''; }).join('|') : '');
+// A walking zone: the line is drawn anew once the walk is over (and after an undo). Called from refreshUI.
+function syncHomes() { if (homeGroup.children.length && !busy && homeNow() !== homeKey) drawHomes(); }
 function drawHomes() {
+  homeKey = state ? homeNow() : ''; const inside = placing ? inStartZone : inZoneTile;
   for (const m of homeGroup.children) { m.geometry.dispose(); m.material.dispose(); } homeGroup.clear();
   if (!started || !state.home || !(placing || benchOf(state, 'player').length || benchOf(state, 'enemy').length)) return;
   for (const team of ['player', 'enemy']) {
     const pos = [], h = TS / 2, w = 0.045;
     for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-      if (!inZoneTile(state, team, x, z) || terrainAt(state, x, z) === 'Void') continue;
+      if (!inside(state, team, x, z) || terrainAt(state, x, z) === 'Void') continue;
       const p = world(x, z), y = p.y + 0.085;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (inBounds(x + dx, z + dz) && inZoneTile(state, team, x + dx, z + dz)) continue;
+        if (inBounds(x + dx, z + dz) && inside(state, team, x + dx, z + dz)) continue;
         const cx = p.x + dx * h, cz = p.z + dz * h, ax = dx ? w : h + w, az = dx ? h + w : w;
         const a = [cx - ax, y, cz - az], b = [cx + ax, y, cz - az], c = [cx + ax, y, cz + az], d = [cx - ax, y, cz + az];
         pos.push(...a, ...c, ...b, ...a, ...d, ...c);
@@ -3037,7 +3043,7 @@ function myBench(taken, n) {
 }
 // createState, then once more with the benches (who is on the field decides who can sit there); same seed, same fight.
 function withHomes(setup, squad) {
-  const n = subCost() ? benchSize(squad) : 0; setup.subs = { cost: subCost(), bench: {} };
+  const n = subCost() ? benchSize(squad) : 0; setup.subs = { cost: subCost(), walk: zoneWalks(), bench: {} };
   if (n) { const s = createState(setup); setup.subs.bench = { player: myBench(fielding(s, 'player'), n), enemy: randomBench(fielding(s, 'enemy'), n) }; }
   const s = createState(setup); if (placeOn()) autoPlace(s, 'enemy');
   return s;
@@ -3049,7 +3055,7 @@ function openPlacing(setup, begin) {
   myLazyArt(benchOf(state, 'player').map((u) => u.type)).then(() => { if (placing) refreshUI(); });
   placeNews(); drawHomes(); camPts = { list: zoneList(), cap: 1, bias: 0 }; camGo = null; fitCamera(true); refreshUI();
 }
-const zoneList = () => state.board.flatMap((row, z) => row.map((_, x) => ({ x, z }))).filter((t) => inZoneTile(state, 'player', t.x, t.z));
+const zoneList = () => state.board.flatMap((row, z) => row.map((_, x) => ({ x, z }))).filter((t) => inStartZone(state, 'player', t.x, t.z));
 const person = (u) => ({ name: nm(u), pic: tilePic(u.type) || monsterThumb(u.type, u.team, 96) });
 function placeNews() {
   subsUI.place(placing && { move: placing.move, note: placing.note, picked: placing.pick ? nm(U(placing.pick)) : null, bench: benchOf(state, 'player').map(person), foe: benchOf(state, 'enemy').map(person) });
@@ -4053,6 +4059,7 @@ $('segBig').addEventListener('click', (e) => { const v = e.target.closest('butto
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v !== 'normal' && v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segSubs').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.subs = +v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segZone').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.homeWalk = v.dataset.v === 'walk'; saveSettings(); sfx.select(); paintMenu(); });
 $('segPlace').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.place = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
 function paintWin() {
@@ -4086,8 +4093,8 @@ function paintMenu() {
   for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick());
   $('turnNote').textContent = apNow(squadN()) + ' AP a turn' + (bigTurns() && bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + '.';
   $('homeGroup').classList.toggle('hidden', !TESTER);
-  for (const b of $('segSubs').children) b.classList.toggle('on', +b.dataset.v === subCost()); for (const b of $('segPlace').children) b.classList.toggle('on', (b.dataset.v === 'on') === placeOn());
-  { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn, only inside your safe zone.' : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
+  for (const b of $('segSubs').children) b.classList.toggle('on', +b.dataset.v === subCost()); for (const b of $('segZone').children) b.classList.toggle('on', (b.dataset.v === 'walk') === zoneWalks()); $('segZone').classList.toggle('hidden', !subCost()); for (const b of $('segPlace').children) b.classList.toggle('on', (b.dataset.v === 'on') === placeOn());
+  { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn, only inside your safe zone' + (zoneWalks() ? ', which moves along with your commander.' : ', the corner where you start.') : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + ARENAS[pickMap()].note : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
@@ -4928,7 +4935,7 @@ window.__capsule = {
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
-  get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
+  get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);

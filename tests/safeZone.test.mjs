@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, cloneState, endTurn, symbolOf, unitAt, tilesOf, movableTiles, attackTargets, abilityTargets, abilityBlocked, canAttack, hasUsefulAction, cfgOf, ROSTER, squadCost, terrainAt, mulberry32, randomTeam } from '../src/rules.js';
-import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inZoneTile, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions, zoneTiles } from '../src/safeZone.js';
+import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inZoneTile, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions, zoneAt, zoneTiles } from '../src/safeZone.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
 
@@ -15,9 +15,19 @@ test('without the option nothing is there', () => {
   assert.ok(!s.subs && !s.bench && !s.home); assert.equal(subBlocked(s, one(s, 'ironKnight')), 'off');
 });
 test('bench seats: 1 up to 3v3, 2 up to 6v6, 3 above', () => assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(benchSize), [1, 1, 1, 2, 2, 2, 3, 3]));
-test('the zone belongs to the base\'s start tile, not to a commander who walked off', () => {
+test('the zone belongs to the base\'s start tile, not to a commander who walked off (ZONE STAYS)', () => {
   const s = make(), c = symbolOf(s, 'player'), n = zoneTiles(s, 'player').length, h = { x: c.x, z: c.z }; c.x += 1; c.z -= 1;
   assert.equal(zoneTiles(s, 'player').length, n); assert.ok(inZoneTile(s, 'player', h.x, h.z)); assert.ok(!inZoneTile(s, 'player', symbolOf(s, 'enemy').x, symbolOf(s, 'enemy').z));
+});
+test('walking zones: the zone goes with the base piece, or with the commander on the field and back to the base when they fall', () => {
+  const s = make({ subs: { cost: 2, walk: true, bench: { player: ['wraith'], enemy: [] } } }), c = symbolOf(s, 'player'), h = { ...s.home.player }, k = one(s, 'ironKnight');
+  c.x = 4; c.z = 4; k.x = 8; k.z = 4; assert.deepEqual(zoneAt(s, 'player'), { x: 4, z: 4, reach: SAFE.reach }); assert.equal(subBlocked(s, k), null);
+  assert.ok(placeTiles(s, k).every((t) => Math.abs(t.x - h.x) + Math.abs(t.z - h.z) <= SAFE.reach), 'placing still means the start corner');
+  c.x = h.x; c.z = h.z; assert.equal(subBlocked(s, k), 'zone');
+  const f = make({ commanders: { player: 'orphan', enemy: 'therma' }, field: { player: { advisor: 'kira' } }, subs: { cost: 2, walk: true, bench: { player: ['wraith'], enemy: [] } } });
+  const o = f.units.find((u) => u.type === 'fieldOrphan'), m = f.units.find((u) => u.team === 'player' && !u.cmd && !cfgOf(u).isSymbol && squadCost(u.type) === 1); o.x = 5; o.z = 4; m.x = 5; m.z = 1;
+  assert.deepEqual(zoneAt(f, 'player'), { x: 5, z: 4, reach: SAFE.field }); assert.ok(atHome(f, m)); assert.ok(zoneAt(cloneState(f), 'player').x === 5);
+  o.hp = 0; o.alive = false; assert.deepEqual(zoneAt(f, 'player'), { x: f.home.player.x, z: f.home.player.z, reach: SAFE.reach }); assert.ok(!atHome(f, m));
 });
 test('placing: free tile, trading places, never outside, on lava or onto the base', () => {
   const s = make(), k = one(s, 'ironKnight'), d = one(s, 'flameDragon'), c = symbolOf(s, 'player');

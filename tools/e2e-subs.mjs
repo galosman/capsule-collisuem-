@@ -52,6 +52,12 @@ ok(/just came in/.test(await page.textContent('#hint')) && !(await ev(() => wind
 await ev(() => document.getElementById('btnUndo').click()); await page.waitForTimeout(400);
 ok(await ev(([id, a]) => { const c = window.__capsule; return c.state.units.some((u) => u.id === id) && c.views.has(id) && c.state.ap === a && !c.state.subs.at.player; }, [mine[0].id, ap]), 'UNDO takes the sub back');
 await page.tap('#jumpBtn'); await page.waitForTimeout(400); ok(/YOUR BENCH/.test(await page.textContent('#jumpBar')) && /THEIR BENCH/.test(await page.textContent('#jumpBar')), 'the TEAM strip shows both benches'); await shot('team'); await page.tap('#jumpBtn');
+// the zone follows the commander
+{ const r = await ev(async () => { const c = window.__capsule, s = c.state, b = s.units.find((q) => q.team === 'player' && /symbol/.test(q.type)), was = c.zonesDrawn(), from = [b.x, b.z];
+    const n = s.units.find((q) => q.alive && Math.abs(q.x - b.x) + Math.abs(q.z - b.z) === 1); if (n) { n.x = n.z = 4; c.syncViews(); }   // the usual line-up fences the base in
+    c.select(b.id); await new Promise((q) => setTimeout(q, 300)); const t = c.overlayModes().filter(([, m]) => m === 'move').map(([k]) => k.split(',').map(Number))[0]; if (!t) return { t };
+    await c.playAction({ type: 'move', unitId: b.id, x: t[0], z: t[1] }); c.refresh(); await new Promise((q) => setTimeout(q, 300)); return { t, from, was, now: c.zonesDrawn(), at: [b.x, b.z] }; });
+  ok(r.t && r.now !== r.was && r.now.startsWith(r.at.join(',') + ','), 'the zone walks with the commander: ' + JSON.stringify(r)); await page.waitForTimeout(400); await shot('walk'); }
 // the computer's sub, then a whole enemy turn
 ok(await ev(async () => { const c = window.__capsule, s = c.state; s.turn = 'enemy'; s.ap = 6; const u = s.units.find((q) => q.team === 'enemy' && !q.cmd && !/symbol|enforcer|kira/.test(q.type)), id = s.bench.enemy[0].id; const r = await c.playAction({ type: 'sub', unitId: u.id, inId: id }); s.turn = 'player'; c.refresh(); return r && s.units.some((q) => q.id === id) && c.views.has(id) && !c.views.has(u.id); }), 'an enemy sub plays on screen');
 await ev(() => { const b = document.getElementById('btnEnd'); b.click(); if (window.__capsule.state.turn === 'player') b.click(); });
@@ -59,6 +65,7 @@ ok(await until(page, () => window.__capsule.state.winner || (window.__capsule.st
 if (!process.env.QUICK) { await ev(() => window.__capsule.quit()); await page.waitForTimeout(500); ok(await ev(() => !window.__capsule.started && !window.__capsule.placing() && !document.body.classList.contains('placing')), 'quit is clean');
   await page.locator('#segSubs button[data-v="0"]').tap(); await page.tap('#btnStart'); await until(page, () => !!window.__capsule.placing()); ok(!(await page.locator('#plSheet .bc').count()), 'NO SUBS: only the placement'); await ev(() => window.__capsule.quit()); await page.waitForTimeout(400);
   ok(!(await page.isVisible('#plSheet')), 'quitting while placing closes the sheet');
+  ok(await page.locator('#segZone').isHidden(), 'and no zone switch without subs'); await page.locator('#segSubs button[data-v="2"]').tap(); await page.locator('#segZone button[data-v=stay]').tap(); ok(/corner where you start/.test(await page.textContent('#homeNote')), 'ZONE STAYS: ' + await page.textContent('#homeNote')); await page.locator('#segSubs button[data-v="0"]').tap();
   await page.locator('#segPlace button[data-v=off]').tap(); await page.tap('#btnStart'); await until(page, () => window.__capsule.started && !window.__capsule.busy); ok(await ev(() => !window.__capsule.placing() && !window.__capsule.state.subs && !window.__capsule.homeLines()), 'both off: the fight as before'); }
 const errs = logs.filter((l) => /error/i.test(l) && !/404/.test(l)); ok(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 await browser.close();

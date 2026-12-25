@@ -3,35 +3,47 @@
 //   SUBS       during the fight a piece standing in its own zone can be swapped for somebody from the bench. The new one comes in
 //              on the same tile with the same share of health the old one had, and can't act until its side's next turn.
 // createState switches them on with `subs: {cost, bench: {player: [types], enemy: [types]}}`; without it nothing changes.
-// state.subs = {cost, at: {team: turn stamp of the last sub}}, state.bench = {team: [units waiting]}, u.cameIn = turn stamp.
+// `walk: true` (Justin 2026-12-25) lets the zone move along with the commander once the fight runs; placing always uses the start corner.
+// state.subs = {cost, walk, at: {team: turn stamp of the last sub}}, state.bench = {team: [units waiting]}, u.cameIn = turn stamp.
 // ALL the numbers are in SAFE.
 import {
-  CONFIG, ROSTER, RARE, cfgOf, enterCost, inBounds, isGiantType, isProp, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
+  CONFIG, ROSTER, RARE, cfgOf, enterCost, fieldLeader, inBounds, isGiantType, isProp, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
 } from './rules.js';
 import { distanceField } from './ai.js';
 
 export const SAFE = {
   reach: 4,      // steps from the base's start tile (no diagonals): nobody starts closer to the enemy than the old front row did
+  field: 3,      // the same around a commander who fights on the field: they walk far, so theirs is smaller
   cost: 2,       // AP for a sub
   bench: [1, 1, 1, 2, 2, 2, 3, 3]   // seats on the bench by squad size, 1v1 to 8v8. Both sides see each other's bench.
 };
 export const benchSize = (squad) => SAFE.bench[Math.min(squad, SAFE.bench.length) - 1];
 
-// The zone is where the base stood when the fight began, so a commander who walks doesn't take it along.
-export const inZoneTile = (s, team, x, z) => { const h = s.home && s.home[team]; return !!h && Math.abs(x - h.x) + Math.abs(z - h.z) <= SAFE.reach; };
-export function zoneTiles(s, team) {
+const within = (h, reach, x, z) => !!h && Math.abs(x - h.x) + Math.abs(z - h.z) <= reach;
+// The corner where the fight starts (placement).
+export const inStartZone = (s, team, x, z) => within(s.home && s.home[team], SAFE.reach, x, z);
+// The middle of the zone during the fight. Walking zones: the commander on the field, else the base piece (it can walk too, and it
+// is where the zone falls back to when the one on the field is down). Otherwise the tile where the base started.
+export function zoneAt(s, team) {
+  const h = s.home && s.home[team]; if (!h) return null;
+  const w = s.subs && s.subs.walk; if (!(w === true || (w && w[team]))) return { x: h.x, z: h.z, reach: SAFE.reach };
+  const f = fieldLeader(s, team), c = f || symbolOf(s, team) || h;
+  return { x: c.x, z: c.z, reach: f ? SAFE.field : SAFE.reach };
+}
+export const inZoneTile = (s, team, x, z) => { const c = zoneAt(s, team); return !!c && within(c, c.reach, x, z); };
+export function zoneTiles(s, team, inside = inZoneTile) {
   const out = [], n = s.board.length;
-  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (inZoneTile(s, team, x, z) && !['Void', 'Pillar', 'Crate'].includes(terrainAt(s, x, z))) out.push({ x, z });
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (inside(s, team, x, z) && !['Void', 'Pillar', 'Crate'].includes(terrainAt(s, x, z))) out.push({ x, z });
   return out;
 }
 export const atHome = (s, u) => tilesOf(u).every((t) => inZoneTile(s, u.team, t.x, t.z));
 
 /* ---------------- placement ---------------- */
-const fits = (s, u, x, z) => tilesOf(u, x, z).every((t) => inBounds(t.x, t.z) && inZoneTile(s, u.team, t.x, t.z) && terrainAt(s, t.x, t.z) !== 'Lava' && Number.isFinite(enterCost(u, terrainAt(s, t.x, t.z))));
+const fits = (s, u, x, z) => tilesOf(u, x, z).every((t) => inBounds(t.x, t.z) && inStartZone(s, u.team, t.x, t.z) && terrainAt(s, t.x, t.z) !== 'Lava' && Number.isFinite(enterCost(u, terrainAt(s, t.x, t.z))));
 // Tiles of its zone a piece may start on. A corner it could never walk (or hop) out of is left out.
 export function placeTiles(s, u) {
   useBoard(s);
-  const all = zoneTiles(s, u.team).filter((t) => fits(s, u, t.x, t.z)), foe = symbolOf(s, opposing(u.team));
+  const all = zoneTiles(s, u.team, inStartZone).filter((t) => fits(s, u, t.x, t.z)), foe = symbolOf(s, opposing(u.team));
   const way = foe ? distanceField(s, u.type, { x: foe.x, z: foe.z }) : null, out = way ? all.filter((t) => tilesOf(u, t.x, t.z).every((q) => way.has(q.x + ',' + q.z))) : all;
   return out.length ? out : all;
 }

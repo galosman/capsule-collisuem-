@@ -531,7 +531,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (st.field) { st.ap = apMaxOf(st, 'player'); }
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
-  if (subs) { st.home = home; st.bench = bench; st.subs = { cost: subs.cost === undefined ? SAFE.cost : subs.cost, at: {} }; }   // safe zones, placement and the bench (safeZone.js)
+  if (subs) { st.home = home; st.bench = bench; st.subs = { cost: subs.cost === undefined ? SAFE.cost : subs.cost, at: {}, ...(subs.walk ? { walk: subs.walk } : {}) }; }   // safe zones, placement and the bench (safeZone.js)
   if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
   return st;
 }
