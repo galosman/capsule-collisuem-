@@ -51,7 +51,7 @@ import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry } from './commanderPortraits.js';
-import { playTheme, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
+import { playTheme, setMusicNear, musicNear, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
@@ -97,7 +97,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.143.2';
+const VERSION = '2.144.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -110,7 +110,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', south: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -4691,6 +4691,7 @@ ex = initExplore({
   blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stillsOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
   passiveChip: (box) => passiveUI.chip(box),
   onTravel: () => { unlock(); travel.open(); },
+  onHear: setMusicNear, calm: () => !settings.juice || fx.reduced,
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
   getCam: () => camMode,
@@ -4705,7 +4706,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  travel, stills: stillsState, call: callState, passive: passiveUI,
+  musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
   syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),

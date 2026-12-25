@@ -761,6 +761,8 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xZone .cmp{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid #c9a96a;display:grid;place-items:center;font-size:13px;color:#ffd27a;font-weight:900;background:#0a0d14}
 #xZone small{display:block;font-size:9px;letter-spacing:.18em;color:#e9c37a;font-weight:900}
 #xZone b{display:block;font-size:13.5px;letter-spacing:.05em;font-weight:900;line-height:1.15}
+#xTrail{position:absolute;left:50%;bottom:calc(178px + var(--sab));transform:translateX(-50%);max-width:min(80vw,460px);padding:8px 16px;border-radius:12px;background:rgba(8,10,18,.78);color:#fff;text-align:center;font-size:16px;line-height:1.3;pointer-events:none}#xTrail b{display:block;font-size:11px;letter-spacing:.08em;color:#9fd4e8;text-transform:uppercase}#xTrail.hidden,#xDark.hidden{display:none}@media (max-height:540px){#xTrail{bottom:16px;max-width:44vw}}
+#xDark{position:fixed;inset:-6%;z-index:5;pointer-events:none;background:radial-gradient(58% 50% at 50% 50%,#0000 0 42%,#000000b8 74%,#000 100%)}
 #xGoal{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));max-width:min(62vw,340px);padding:7px 12px;border-color:#ffc860}
 #xGoal.hidden{display:none}#xGoal small{display:block;font-size:9px;letter-spacing:.18em;color:#ffc860;font-weight:900}#xGoal b{display:block;font-size:13.5px;line-height:1.25}#xGoal p{margin:4px 0 0;font-size:12px;line-height:1.3;color:#bfe6ff}
 body.mission #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal{display:none!important}
@@ -863,7 +865,7 @@ export function initExplore(deps) {
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
   const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
-  const openSig = () => (mission ? [mission.id, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
+  const openSig = () => (mission ? [mission.id, zone.walker, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
@@ -894,7 +896,7 @@ export function initExplore(deps) {
     if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
-    const pl = zone.walker ? hubModel(zone.walker, 'player', null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
+    const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
     pl.root.add(ringMesh(0x5fe0ff, 0.46, 0.05)); pl.root.add(blob(0.34)); scene.add(pl.root);
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
@@ -997,10 +999,11 @@ export function initExplore(deps) {
   const camTarget = new THREE.Vector3(), povPos = new THREE.Vector3(), povDir = new THREE.Vector3(), tmp = new THREE.Vector3();
   const tall = (wx, wz) => { const c = cellAt(grid, Math.floor(wx + W / 2), Math.floor(wz + H / 2)); return c === '#' || c === 'G' || c === 'K'; };
   let quake = 0;   // v2.85 how hard the ground shakes right now (0-1); it calms down by itself
+  const nearing = () => (zone.hear ? Math.max(0, Math.min(1, (me.z - zone.hear[0]) / (zone.hear[1] - zone.hear[0]))) : 0);   // 0 = far from the party, 1 = there
   function placeCamera(snap, dt = 0) {
     const f = scene && scene.focus;
     const goal = f ? _p.set(X(f.x), 0.6, Z(f.z)) : _p.set(X(me.x), 0.6, Z(me.z));
-    const zoom = scene ? 1.2 : 1, o = built.ortho;
+    const zoom = zone.zoom ? zone.zoom + nearing() * 0.35 : scene ? 1.2 : 1, o = built.ortho;
     if (Math.abs(o.zoom - zoom) > 0.001) { o.zoom += (zoom - o.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 3)); o.updateProjectionMatrix(); }
     if (snap || (!scene && camTarget.distanceTo(goal) > 8)) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * (scene ? 2.6 : 7)));
     if (!pov) { cam().position.copy(camTarget).addScaledVector(CAM_DIR, 60); cam().lookAt(camTarget); return; }
@@ -1228,6 +1231,7 @@ export function initExplore(deps) {
     if (deps.onMissionAhead) deps.onMissionAhead(mission.ahead());
     const m = mission, to = m.zone(); if (to.id === zone.id) { refreshMission(); return; }
     await fade(true); if (mission !== m || !active) { fade(false); return; }
+    const at = m.step() && m.step().stand; if (at) save.setPos(to.id, ...at);
     useZone(); goal = null; prepare(); refreshMission(); if (deps.onZone) deps.onZone(zone); await fade(false);
   }
   function refreshMission() {
@@ -1342,7 +1346,7 @@ export function initExplore(deps) {
     el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (flee ? '<p style="color:#ff8a8a;font-weight:900">THE GROUND IS FALLING BEHIND YOU</p>' : chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
   }
   function useSpot(s) {
-    const u = mission && mission.use(s.id); if (!u) { sfx.error(); toast('Not yet.'); return; }
+    const u = mission && (mission.use(s.id) || (s.look && { scene: s.look })); if (!u) { sfx.error(); toast('Not yet.'); return; }
     sfx.select();
     if (u.scene) return missionBeat(() => playScene(u.scene));
     return missionBeat(async () => { if (await deps.onMissionCode(mission, s, u)) { mission.solve(s.id); toast('🗝 <b>A KEY</b><br>It fits the cage.', 2200); } });
@@ -1495,7 +1499,7 @@ export function initExplore(deps) {
     const cands = [];
     for (const e of zone.encounters) if (stillThere(e, done)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
-    for (const n of zone.npcs) if (!n.still) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
+    for (const n of zone.npcs) if (!n.still && !n.far) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
     if (zone.travel) cands.push({ kind: 'travel', e: zone.travel, c: entityCentre(zone.travel), y: 1.1 });
     if (zone.trader) cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
@@ -1598,7 +1602,32 @@ export function initExplore(deps) {
 
   /* ---------- per-frame ---------- */
   const SPEED = 3.6, right = new THREE.Vector3(), fwd = new THREE.Vector3();
-  let T = 0, radarT = 0;
+  let T = 0, radarT = 0, stride = 0, thump = 0;
+  // A walk you do at your own pace: the party gets louder, words come up as you pass them, and at the line the story goes on.
+  const trailEl = document.createElement('div'); trailEl.id = 'xTrail'; trailEl.className = 'hidden'; hud.appendChild(trailEl);
+  let trailAt = -1, trailT = 0;
+  // Kael walks (Justin): every step lands loud and shakes the picture, the edges are black and close in as he gets nearer.
+  // Real vibration only where the browser has it (Android, most pads); an iPhone gets the shake and the sound.
+  const darkEl = document.createElement('div'); darkEl.id = 'xDark'; darkEl.className = 'hidden'; document.body.appendChild(darkEl);
+  function stomp(dt) {
+    const was = Math.floor(stride), k = nearing();
+    if (me.moving) stride += dt / zone.stomp; else stride = Math.ceil(stride - 0.02);
+    built.pl.body.position.y = me.moving ? Math.abs(Math.sin(stride * Math.PI)) * 0.1 : 0; built.pl.body.rotation.x = 0;
+    if (Math.floor(stride) > was && me.moving) {
+      sfx.stomp(0.75 + 0.45 * k); thump = 0.65 + 0.5 * k;
+      try { if (navigator.vibrate) navigator.vibrate(35 + 30 * k); for (const g of navigator.getGamepads ? navigator.getGamepads() : []) if (g && g.vibrationActuator && document.body.classList.contains('gp')) g.vibrationActuator.playEffect('dual-rumble', { duration: 130, strongMagnitude: 0.5 + 0.4 * k, weakMagnitude: 0.2 }).catch(() => {}); } catch { /* no motor */ }
+    }
+    darkEl.style.opacity = (0.86 + 0.14 * k).toFixed(3); darkEl.style.transform = 'scale(' + (1.16 - 0.16 * k - (deps.calm && deps.calm() ? 0 : 0.07 * thump)).toFixed(3) + ')';
+  }
+  function stepTrail() {
+    if (deps.onHear) deps.onHear(zone.hear ? 0.12 + 0.88 * nearing() ** 1.6 : 1);
+    if (!zone.trail) { if (trailAt >= 0) { trailAt = -1; trailEl.classList.add('hidden'); } return; }
+    if (scene || busy) { trailEl.classList.add('hidden'); return; }
+    let i = -1; zone.trail.forEach((l, k) => { if (me.z >= l.z) i = k; });
+    if (i > trailAt) { trailAt = i; trailT = T; const l = zone.trail[i]; trailEl.innerHTML = '<b></b><span></span>'; trailEl.firstChild.textContent = l.who; trailEl.lastChild.textContent = l.text; }
+    trailEl.classList.toggle('hidden', trailAt < 0 || T - trailT > 3.6);
+    const s = mission && mission.step(); if (s && s.k === 'walk' && me.z >= s.to[1]) { const m = mission; me.moving = false; missionBeat(() => { m.set('seen:' + s.id); }); }
+  }
   function frame(dt) {
     if (!built) return;
     T += dt;
@@ -1626,7 +1655,7 @@ export function initExplore(deps) {
     } else mag = 0;
     me.moving = mag > 0.15 && (mx || mz);
     if (me.moving) {
-      const step = SPEED * (chase ? RUN : flee ? FLEE_RUN : 1) * mag * dt, before = { x: me.x, z: me.z };
+      const step = SPEED * (zone.pace || 1) * (chase ? RUN : flee ? FLEE_RUN : 1) * mag * dt, before = { x: me.x, z: me.z };
       const p = moveCircle(flee ? flee.walk : grid, me, mx * step, mz * step, 0.28); me.x = p.x; me.z = p.z;
       if (path && Math.hypot(me.x - before.x, me.z - before.z) < step * 0.05) { path = null; built.marker.visible = false; }   // stuck on a corner
       let a = Math.atan2(mx, mz), d = a - me.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
@@ -1638,8 +1667,9 @@ export function initExplore(deps) {
     const pl = built.pl;
     pl.root.position.set(X(me.x), 0, Z(me.z)); pl.root.rotation.y = me.face;
     if (pl.ud.cmdAnim) pl.ud.cmdAnim(T, dt);
-    pl.body.position.y = me.moving ? Math.abs(Math.sin(T * 11)) * 0.06 : Math.sin(T * 2) * 0.015;
-    pl.body.rotation.x = me.moving ? 0.1 : 0;
+    pl.body.position.y = me.moving ? Math.abs(Math.sin(T * 11 * (zone.pace || 1))) * 0.06 : Math.sin(T * 2) * 0.015;
+    pl.body.rotation.x = me.moving && !zone.pace ? 0.1 : 0;
+    if (zone.stomp) stomp(dt);
     if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
     // Story companions keep a step behind you.
     for (const o of built.mates) {
@@ -1651,12 +1681,13 @@ export function initExplore(deps) {
         if (q === o) continue; const i = built.mates.indexOf(o), ax = o.x - q.x, az = o.z - q.z, a = Math.hypot(ax, az), gap = 0.95; if (a >= gap) continue;
         const an = a > 0.05 ? Math.atan2(ax, az) : i * 2.1 + 0.6, st = Math.min(gap - a, 2.2 * dt), p = moveCircle(flee ? flee.walk : grid, o, Math.sin(an) * st, Math.cos(an) * st, 0.2); o.x = p.x; o.z = p.z;
       }
-      o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face;
+      o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face; if (zone.party) o.v.root.visible = !pov;   // his men would fill the view from behind him
       o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
       if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
     }
     if (chase && !busy && !scene) runChase(dt);
     if (flee && !scene && (!busy || flee.done)) runFlee(dt);
+    stepTrail();
     stepPuffs(dt);
     for (const b of built.beacons) if (b.visible) { b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
     if (built.city.anim) built.city.anim(T, dt);
@@ -1709,6 +1740,8 @@ export function initExplore(deps) {
     if (scene) near = null;
     paintAct();
     placeCamera(false, dt);
+    darkEl.classList.toggle('hidden', !zone.stomp);
+    if (thump > 0.01) { if (!(deps.calm && deps.calm())) { const c = cam(), a = thump * (pov ? 0.07 : 0.16); c.position.y -= a * Math.cos(T * 38); c.position.x += Math.sin(T * 53) * a * 0.4; c.position.z -= Math.sin(T * 53) * a * 0.4; } thump *= Math.exp(-dt * 7); }
     if (quake > 0.01) { const c = cam(), a = quake * (pov ? 0.05 : 0.11); c.position.x += Math.sin(T * 61) * a; c.position.y += Math.sin(T * 47 + 1) * a; c.position.z -= Math.sin(T * 61) * a; quake *= Math.exp(-dt * 1.6); }
     updateBubbles(T);
     if ((radarT += dt) > 0.15) { radarT = 0; paintRadar(); }
@@ -1765,6 +1798,7 @@ export function initExplore(deps) {
     arrival.skip(true);
     endFlee(); quake = 0;
     if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
+    if (deps.onHear) deps.onHear(1); darkEl.classList.add('hidden');
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
     renderer.setClearColor(0x000000, prevClear);

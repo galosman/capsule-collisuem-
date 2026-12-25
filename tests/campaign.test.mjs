@@ -50,7 +50,7 @@ test('a mission walks from the first step to finished, and survives a reload', (
     const st = store(); let save = createCampaignSave(st), m = createMission(id, save), n = 0;
     while (!m.finished && n++ < 30) {
       const s = m.step();
-      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'stills') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
+      if (s.k === 'scene' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'stills') m.set('seen:' + s.id); else if (s.k === 'talk') { assert.equal(m.talk(s.npc), s.scene); m.set('seen:' + s.scene); }
       else if (s.k === 'search') Object.entries(s.spots).forEach(([p, q]) => { assert.equal(m.use(p).scene, q); m.set('seen:' + q); assert.equal(m.use(p), null, 'searched once'); })
       else if (s.k === 'gather') Object.values(s.npcs).forEach((q) => m.set('seen:' + q)); else if (s.k === 'code') m.solve(s.spot); else if (s.k === 'spot') m.set('seen:' + s.scene); else m.set('won:' + s.fight);
       save = createCampaignSave(st); m = createMission(id, save);

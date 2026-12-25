@@ -148,6 +148,10 @@ let pendingId = null, pendingTimer = null, timer = null;
 
 export function setMusicEnabled(on) { enabled = !!on; apply(); }
 export function setMusicVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); apply(); }
+// How well you can hear it from here (0-1): the party at the end of a lane.
+let nearBy = 1;
+export function setMusicNear(k) { k = Math.max(0, Math.min(1, k)); if (k !== nearBy) { nearBy = k; apply(); } }
+export function musicNear() { return nearBy; }
 export function musicEnabled() { return enabled; }
 export function musicVolume() { return volume; }
 export function currentTheme() { return cur ? cur.id : pendingId; }
@@ -173,7 +177,7 @@ export function attachMusic(audioCtx) {
 
 function apply() {
   if (!ctx) return;
-  const t = ctx.currentTime, g = enabled ? volume * volume * 0.9 : 0;
+  const t = ctx.currentTime, g = enabled ? volume * volume * 0.9 * nearBy : 0;
   bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(g, t, 0.15);
   if (enabled && cur && !timer) startTimer();
   if (!enabled && timer) { clearInterval(timer); timer = null; }

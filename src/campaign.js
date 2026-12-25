@@ -8,8 +8,10 @@
 //             steps { id, src, poster }         Kael's boots walk up: the video once it exists, else footsteps.js
 //             call { id, lines, callers }       a phone call on its own screen (phoneCall.js)
 //             stills { id, shots }              full-screen pictures with a few words (storyStills.js)
+//             walk { id, to: [x, z] }           get as far as that line (z), at your own pace
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `zone` on a step = the story moves to that place from there on (campaignZones.js).
+// `stand` on such a step = where you are when it starts: [x, z, face].
 // `goal` = the objective line. `off: true` = written but not played (flip it to add the beat).
 import { CAMPAIGN_ZONES, zoneView } from './campaignZones.js';
 import { ORIGIN_IDS } from './campaignSave.js';
@@ -98,7 +100,7 @@ export const MISSIONS = {
   level5: LEVEL5_MISSION
 };
 
-const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.
@@ -108,7 +110,7 @@ export function createMission(id, save) {
   // Where the story stands: the last place a step up to the current one has moved it to.
   const place = () => { let z = def.zone; for (const s of steps) { if (s.zone) z = s.zone; if (!stepDone(s, has)) break; } return CAMPAIGN_ZONES[z]; };
   const m = {
-    id, def, name: def.name, base: def.base, get party() { return place().alone ? [] : !def.partyFrom || has(def.partyFrom) ? def.party : []; }, save: save.adapter(id, () => place().id), has,
+    id, def, name: def.name, base: def.base, get party() { return place().alone ? [] : place().party || (!def.partyFrom || has(def.partyFrom) ? def.party : []); }, save: save.adapter(id, () => place().id), has,
     zone: () => zoneView(place(), has),
     sig: () => id + ':' + ((save.data.prologues[id] || { flags: [] }).flags.length),
     step: () => steps.find((s) => !stepDone(s, has)) || null,
@@ -125,6 +127,7 @@ export function createMission(id, save) {
       if (s.k === 'gather') { const left = Object.keys(s.npcs).filter((n) => !has('seen:' + s.npcs[n])), all = Object.keys(s.npcs).length; where = left.map((n) => at(z.npcs.find((q) => q.id === n), true)); text += ' ' + (all - left.length) + '/' + all; }
       if (s.k === 'search') { const all = Object.keys(s.spots), left = all.filter((n) => !has('seen:' + s.spots[n])); where = left.map((n) => at(z.spots.find((q) => q.id === n))); text += ' ' + (all.length - left.length) + '/' + all.length; }
       if (s.k === 'flee' && base.sink) where = [{ x: base.sink.to[0] + 0.5, z: base.sink.to[1] + 0.5 }];
+      if (s.k === 'walk') where = [{ x: s.to[0], z: s.to[1] }];
       if (s.k === 'spot' || s.k === 'code') where = [at(z.spots.find((q) => q.id === s.spot))];
       if (s.k === 'battle') where = [at(z.encounters.find((e) => e.id === s.fight))];
       return { text, at: (where || []).filter(Boolean) };

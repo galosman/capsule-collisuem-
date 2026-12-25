@@ -60,6 +60,7 @@ export const sfx = {
   ring: () => { for (const d of [0, 0.42]) { tone(96, 0.3, { type: 'square', vol: 0.05, delay: d }); tone(1244, 0.28, { vol: 0.03, delay: d }); } },   // v2.91 a phone buzzing on a desk
   hangup: () => { noise(0.1, { vol: 0.2, freq: 5000 }); tone(620, 0.16, { type: 'square', vol: 0.05, delay: 0.12, slide: -260 }); },
   lurch: () => { noise(0.75, { vol: 0.2, freq: 520 }); tone(150, 0.7, { type: 'triangle', vol: 0.12, slide: -90 }); noise(0.3, { vol: 0.16, freq: 240, delay: 0.55 }); },   // v2.141 a slow, heavy swing that misses its own balance
+  stomp: (v = 1) => { tone(46, 0.5, { vol: 0.5 * v, slide: -16 }); tone(92, 0.16, { type: 'triangle', vol: 0.34 * v, slide: -46 }); noise(0.16, { vol: 0.34 * v, freq: 380 }); noise(0.45, { vol: 0.06 * v, freq: 2400, delay: 0.04 }); },   // Kael's walk: heavier than boot
   rumble: () => { noise(0.9, { vol: 0.3, freq: 160 }); tone(58, 0.9, { type: 'triangle', vol: 0.22, slide: -22 }); noise(0.25, { vol: 0.1, freq: 900 }); },   // v2.85 the ground gives way
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },

@@ -13,6 +13,7 @@ export function levelFiveLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, PRISM,
   function build(zone, grid) {
     const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], W = zone.w, H = zone.h, hush = !!zone.hushed;
     const X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z);
+    const lane = zone.id === 'tramlane';
     const house = (x0, z0, w, d, h, k, face) => {
       const cx = X(x0 + w / 2), cz = Z(z0 + d / 2), n = Math.max(1, Math.floor((face === 'z' ? w : d) / 1.1));
       put(S, BOX, cx, h / 2, cz, w - 0.05, h, d, C.brick[k % 3]); put(S, BOX, cx, h + 0.1, cz, w + 0.1, 0.24, d + 0.12, C.roof);
@@ -22,22 +23,37 @@ export function levelFiveLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, PRISM,
         if (face === 'z') put(col ? G : S, BOX, cx + u * w, y, Z(z0 + d) + 0.02, 0.44, 0.66, 0.06, col || C.glass); else put(col ? G : S, BOX, X(x0 + w) + 0.02, y, cz + u * d, 0.06, 0.66, 0.44, col || C.glass);
       }
     };
+    if (lane) { for (let i = 0; i < 7; i++) house(0, 1 + i * 4.3, 3, 4.2, [5, 6.2, 4.4, 5.6, 6.6, 4.8, 5.2][i], i, 'x'); house(3, 0, 8, 2, 4.6, 1, 'z'); }
+    else {
     house(1, 0, 4, 2, 5.2, 0, 'z'); house(5, 0, 3, 2, 4.2, 1, 'z'); house(10, 0, 4, 2, 4.8, 2, 'z'); house(14, 0, 4, 2, 6, 3, 'z');
     house(0, 2, 2, 4, 4.4, 1, 'x'); house(0, 6, 2, 4, 5.4, 2, 'x'); house(0, 10, 2, 5, 4, 3, 'x');
+    }
     // two neon tubes on the walls
-    for (const [x, y, z, w, h, d, c] of [[X(12), 3.4, Z(2) + 0.08, 1.6, 0.1, 0.06, C.pink], [X(12), 3.0, Z(2) + 0.08, 1.2, 0.08, 0.06, C.cyan], [X(2) + 0.08, 3.4, Z(8), 0.06, 1.5, 0.12, C.cyan], [X(2) + 0.08, 3.4, Z(8.5), 0.06, 1.1, 0.1, C.pink]]) { put(G, BOX, x, y, z, w, h, d, c); lamps.push({ x, y, z, color: c, s: 1 }); }
-    pools.push({ x: X(12), z: Z(3), r: 2.2, color: C.pink }, { x: X(3), z: Z(8.4), r: 2, color: C.cyan });
+    if (lane) { const x = X(3) + 0.08, z = Z(12); put(G, BOX, x, 3, z, 0.06, 1.5, 0.12, C.cyan); lamps.push({ x, y: 3, z, color: C.cyan, s: 1 }); pools.push({ x: X(4.2), z, r: 2, color: C.cyan }); }
+    else for (const [x, y, z, w, h, d, c] of [[X(12), 3.4, Z(2) + 0.08, 1.6, 0.1, 0.06, C.pink], [X(12), 3.0, Z(2) + 0.08, 1.2, 0.08, 0.06, C.cyan], [X(2) + 0.08, 3.4, Z(8), 0.06, 1.5, 0.12, C.cyan], [X(2) + 0.08, 3.4, Z(8.5), 0.06, 1.1, 0.1, C.pink]]) { put(G, BOX, x, y, z, w, h, d, c); lamps.push({ x, y, z, color: c, s: 1 }); }
+    if (!lane) pools.push({ x: X(12), z: Z(3), r: 2.2, color: C.pink }, { x: X(3), z: Z(8.4), r: 2, color: C.cyan });
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const c = at(x, z), h = hash(x, z), px = X(x + 0.5), pz = Z(z + 0.5);
       if (c === '#') continue;
       put(S, BOX, px, -0.27, pz, 0.985, 0.54, 0.985, C.pave[Math.floor(h * 4)]);
       if (h < 0.16 && c === '.') put(S, BOX, px, 0.006, pz, 0.8, 0.008, 0.5, 0x7488a0);   // puddle
-      if (z === 4 || z === 5) { put(S, BOX, px, 0.03, pz + (z === 4 ? 0.12 : -0.12), 1, 0.06, 0.08, C.rail); if (x % 2) put(S, BOX, px, 0.004, Z(5), 0.22, 0.012, 1.5, C.wood[2]); }
+      if (!lane && (z === 4 || z === 5)) { put(S, BOX, px, 0.03, pz + (z === 4 ? 0.12 : -0.12), 1, 0.06, 0.08, C.rail); if (x % 2) put(S, BOX, px, 0.004, Z(5), 0.22, 0.012, 1.5, C.wood[2]); }
       if (c === 'W') { put(S, BOX, px, 0.22, pz, 1, 0.5, 1, 0x3a3e4a); put(S, BOX, px, 0.5, pz, 1.04, 0.08, 1.04, 0x565b68); }
       if (c === 'L') { put(S, CYL, px, 1.2, pz, 0.05, 2.4, 0.05, C.iron); put(S, CYL, px, 0.1, pz, 0.13, 0.2, 0.13, C.iron); put(G, BOX, px, 2.45, pz, 0.2, 0.28, 0.2, 0xe8f0ff); put(S, CONE, px, 2.7, pz, 0.2, 0.18, 0.2, C.iron); lamps.push({ x: px, y: 2.45, z: pz, color: 0xbcd4ff, s: 1 }); pools.push({ x: px, z: pz, r: 2.1, color: 0x9ab8f0 }); }
       if (c === 'x') { const s = 0.66 + h * 0.18; put(S, BOX, px, s / 2, pz, s, s, s, C.wood[(x + z) % 3], h); put(S, BOX, px, s / 2, pz, s + 0.03, 0.07, s + 0.03, 0x3e2c1e, h); }
       if (c === 'b') { put(S, CYL, px, 0.36, pz, 0.3, 0.72, 0.3, C.rust); for (const y of [0.2, 0.52]) put(S, CYL, px, y, pz, 0.32, 0.05, 0.32, 0x3a2a22); put(G, CONE, px, 0.86, pz, 0.2, 0.42, 0.2, 0xffa040); put(G, CONE, px + 0.06, 0.8, pz + 0.04, 0.1, 0.3, 0.1, 0xffe08a); lamps.push({ x: px, y: 0.9, z: pz, color: 0xff9040, s: 1.4 }); pools.push({ x: px, z: pz, r: 2.6, color: 0xff9a48 }); }
     }
+    // party bulbs strung across the yard; dark once he is here
+    const bulbs = [], line = (x0, z0, x1, z1, y, n) => { for (let i = 0; i <= n; i++) { const t = i / n, px = X(x0 + (x1 - x0) * t), pz = Z(z0 + (z1 - z0) * t), py = y - Math.sin(t * Math.PI) * 0.7; put(S, BOX, px, py + 0.08, pz, 0.05, 0.1, 0.05, C.iron); put(hush ? S : G, ROCK, px, py, pz, 0.09, 0.11, 0.09, hush ? 0x3a3a42 : C.bulbs[i % 4]); if (!hush && i % 4 === 0) bulbs.push({ x: px, y: py, z: pz, color: C.bulbs[i % 4], s: 1 }); } };
+    const done = () => { put(S, BOX, 0, -0.75, 0, 90, 0.3, 90, 0x12141c); return finishCity(group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }))), lamps, pools); };
+    if (lane) {   // the walk as Kael: dark, and the yard's bulbs at the end of it
+      line(3.4, 23.5, 9.8, 24.5, 2.7, 9); line(9.8, 24.5, 3.4, 27.5, 2.6, 10); line(3.4, 27.5, 9.8, 29.5, 2.6, 10); lamps.push(...bulbs);
+      pools.push({ x: X(6.5), z: Z(26.5), r: 4.6, color: 0xffa858 }, { x: X(5), z: Z(23), r: 2.4, color: 0xffa858 });
+      put(S, CYL, X(6.4), 0.07, Z(11.5), 0.035, 0.95, 0.035, 0x9a7448, 0.7, Math.PI / 2);   // the stick somebody's kid forgot
+      for (let i = 0; i < 6; i++) { const h = 0.7 + hash(i, 3) * 0.5, z = 3.6 + i * 3.3; put(S, BOX, X(9.6), h / 2, Z(z), 2.3, h, 2.7, C.brick[i % 3]); put(S, BOX, X(9.6), h + 0.06, Z(z), 2.5, 0.14, 2.9, C.roof); }   // sheds behind the wall, low so they never hide him
+      return done();
+    }
+    put(S, CYL, X(3.5), 0.86, Z(10.5), 0.2, 0.24, 0.2, 0xb0a48c); put(S, BOX, X(3.6), 1.0, Z(10.55), 0.5, 0.05, 0.07, 0x5a6470, 0.6);   // the pot and the wrench
     // the table: cups, a lantern, and the thing in the coat
     const tx = X(13), tz = Z(8.5);
     put(S, BOX, tx, 0.62, tz, 1.9, 0.08, 0.86, C.wood[1]); for (const s of [-0.82, 0.82]) put(S, BOX, tx + s, 0.3, tz, 0.08, 0.6, 0.7, C.wood[2]);
@@ -49,20 +65,16 @@ export function levelFiveLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, PRISM,
     put(S, BOX, cx, 0.3, cz, 4.5, 0.3, 1.1, C.iron); put(S, BOX, cx, 0.85, cz, 4.8, 0.85, 1.5, C.tram); put(S, BOX, cx, 1.32, cz, 4.84, 0.1, 1.54, C.cream); put(S, BOX, cx, 1.75, cz, 4.7, 0.8, 1.4, C.glass); put(S, BOX, cx, 2.25, cz, 5, 0.22, 1.6, C.cream); put(S, BOX, cx, 2.42, cz, 3.4, 0.16, 0.9, C.tram);
     for (let i = 0; i < 6; i++) put(S, BOX, cx - 2.3 + i * 0.92, 1.75, cz + 0.72, 0.1, 0.84, 0.05, C.cream); put(S, BOX, cx + 1.55, 1.2, cz + 0.76, 0.8, 1.7, 0.05, 0x3c7a74); put(G, BOX, cx + 2.42, 0.95, cz + 0.4, 0.04, 0.16, 0.16, hush ? 0x4a4030 : 0xffd890);
     for (const u of [-1.5, 1.5]) for (const v of [-0.5, 0.5]) put(S, CYL, cx + u, 0.16, cz + v, 0.2, 0.1, 0.2, 0x3a3e46, 0, Math.PI / 2);
-    // party bulbs strung across the yard; dark once he is here
-    const bulbs = [], line = (x0, z0, x1, z1, y, n) => { for (let i = 0; i <= n; i++) { const t = i / n, px = X(x0 + (x1 - x0) * t), pz = Z(z0 + (z1 - z0) * t), py = y - Math.sin(t * Math.PI) * 0.7; put(S, BOX, px, py + 0.08, pz, 0.05, 0.1, 0.05, C.iron); put(hush ? S : G, ROCK, px, py, pz, 0.09, 0.11, 0.09, hush ? 0x3a3a42 : C.bulbs[i % 4]); if (!hush && i % 4 === 0) bulbs.push({ x: px, y: py, z: pz, color: C.bulbs[i % 4], s: 1 }); } };
     line(4.5, 6, 15.5, 6.5, 2.9, 14); line(3.5, 7.5, 14.5, 13.5, 2.8, 16); line(15.5, 6.5, 4.5, 12.5, 2.8, 14); lamps.push(...bulbs);
     if (!hush) pools.push({ x: X(9.5), z: Z(9.5), r: 5, color: 0xffa858 }, { x: X(12.5), z: Z(9), r: 3.4, color: 0xffb060 });
     // the lane he comes out of: two dim lamps and nothing behind them
     put(S, BOX, X(9), -0.28, Z(-3), 2, 0.5, 6, 0x2a2d36); put(S, BOX, X(6.5), 2, Z(-3), 3, 4, 6, 0x2a2630); put(S, BOX, X(11.5), 2, Z(-3), 3, 4, 6, 0x2a2630);
-    put(S, BOX, 0, -0.75, 0, 90, 0.3, 90, 0x12141c);
-    return finishCity(group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }))), lamps, pools);
+    return done();
   }
-  return {
-    tramyard: { build, clear: 0x10131d, fog: 0x131722, hemi: [0xc0c4dc, 0x5a4038, 1.75], amb: [0x7a6c74, 1.0], sun: [0xffe0c0, 1.35], sunPos: [-6, 14, 8], isoFog: [58, 90],
+  const look = { build, clear: 0x10131d, fog: 0x131722, hemi: [0xc0c4dc, 0x5a4038, 1.75], amb: [0x7a6c74, 1.0], sun: [0xffe0c0, 1.35], sunPos: [-6, 14, 8], isoFog: [58, 90],
       particles: { color: 0x9ab0d0, fall: 6, opacity: 0.3, size: 0.035 },
-      radar: { '#': '#2a2630', W: '#3a3e4a', T: '#2f6a66', r: '#5a606c', L: '#bcd4ff', b: '#ff9040', k: '#8a6a48', x: '#6e5038', '.': '#343843' } }
-  };
+      radar: { '#': '#2a2630', W: '#3a3e4a', T: '#2f6a66', r: '#5a606c', L: '#bcd4ff', b: '#ff9040', k: '#8a6a48', x: '#6e5038', '.': '#343843' } };
+  return { tramyard: look, tramlane: { ...look, clear: 0x0a0c14, fog: 0x0c0e18, hemi: [0x98a4cc, 0x2e2830, 1.3], amb: [0x565468, 0.9], sun: [0xb8c8f0, 0.95] } };
 }
 
 /* ------------------------------ the yard as a battlefield ------------------------------ */

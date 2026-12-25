@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createState, endTurn, reachable, performMove, performAttack, attackTargets, canAttack, chebyshev, symbolOf, stunned, unitAt } from '../src/rules.js';
 import { holdTurn, holdLast, holdKids, holdFoe, holdGuard, holdShield, inFormation, blowCost, holdBreaks, HOLD } from '../src/holdGoal.js';
 import { STORY_BATTLES, storyBattle, fixSquad, freeSlots } from '../src/storyBattles.js';
-import { SAVED, FOOTSTEPS, CALL, CALLERS, LEVEL5_ZONE, LEVEL5_SCENES, LEVEL5_MISSION } from '../src/levelFive.js';
+import { SAVED, FOOTSTEPS, CALL, CALLERS, LEVEL5_ZONE, LANE_ZONE, LEVEL5_SCENES, LEVEL5_MISSION } from '../src/levelFive.js';
 import { createMission, originOpen, MISSIONS } from '../src/campaign.js';
 import { CAMPAIGN_SPEAKERS } from '../src/campaignScenes.js';
 import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
@@ -95,5 +95,14 @@ test('the phone call opens the chapter in Justin\'s words', () => {
 test('the video slot: empty, or both files exist', () => { if (FOOTSTEPS.src) for (const f of [FOOTSTEPS.src, FOOTSTEPS.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); else for (const f of ['l', 'r']) assert.ok(fs.existsSync(new URL('../assets/cutscenes/kael_boot_' + f + '.webp', import.meta.url))); });
 test('one mission step per beat, in order', () => {
   const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, q = createMission('level5', createCampaignSave(st)); assert.equal(q.step().id, 'lv-call'); q.set('seen:lv-call'); assert.equal(q.step().id, 'lv-arrive');
-  q.set('seen:lv-arrive'); for (const i of ['lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud']) q.set('seen:' + i); assert.equal(q.step().k, 'steps'); q.set('seen:lv-steps'); assert.equal(q.step().id, 'lv-kael'); assert.ok(q.zone().hushed);
+  q.set('seen:lv-arrive'); for (const i of ['lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud']) q.set('seen:' + i); assert.equal(q.step().scene, 'lv-lane', 'you end the party yourself'); assert.equal(q.zone().walker, 'cmd:orphan'); assert.equal(q.goal().at.length, 1);
+  q.set('seen:lv-lane'); assert.equal(q.zone().id, 'tramlane'); assert.equal(q.zone().walker, 'cmd:kael'); assert.equal(q.party.length, 2); q.set('seen:lv-other'); assert.equal(q.step().k, 'walk'); assert.deepEqual(q.goal().at, [{ x: 5.5, z: 21 }]);
+  q.set('seen:lv-walk'); assert.equal(q.step().k, 'steps'); assert.equal(q.zone().id, 'tramlane'); q.set('seen:lv-steps'); assert.equal(q.zone().id, 'tramyard'); assert.equal(q.party.length, 0); assert.equal(q.step().id, 'lv-kael'); assert.ok(q.zone().hushed);
+});
+test('the lane: a free way to the party, words in order, and a save from before it skips it', () => {
+  const g = buildGrid({ ...LANE_ZONE, npcs: [] }), walk = LEVEL5_MISSION.steps.find((s) => s.k === 'walk'); assert.ok(findPath(g, { x: 5, z: 3 }, { x: 5, z: walk.to[1] }));
+  LANE_ZONE.trail.forEach((l, i, a) => assert.ok(l.z < walk.to[1] && (!i || l.z > a[i - 1].z))); for (const n of LANE_ZONE.npcs) assert.ok(!isSolid(g, n.x, n.z) && n.z > walk.to[1] + 2, n.id);
+  for (const s of [...LANE_ZONE.spots, ...LEVEL5_ZONE.spots]) if (s.look) assert.ok(LEVEL5_SCENES[s.look], s.look);
+  const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }, q = createMission('level5', createCampaignSave(st));
+  for (const f of ['lv-call', 'lv-arrive', 'lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud', 'lv-steps', 'lv-kael']) q.set('seen:' + f); assert.equal(q.step().k, 'battle'); assert.equal(q.zone().id, 'tramyard');
 });

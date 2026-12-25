@@ -6,6 +6,8 @@
 // placeholders by Claude: rewrite the text freely. The phone call (CALL) is Justin's writing: only spelling and punctuation
 // were cleaned up, so change it only when Justin does.
 // The squad found Orin's watch in Aethel, and the Vice President of the Enforcer Corporation sends Kael after it.
+// v2.144 (Justin): nobody is forced through it. You walk around the party as Orphan Man, look down the lane when you are ready,
+// then you are Kael and walk up to the party yourself (LANE_ZONE). Phattra's and Seraphina's sides are only watched and wait for art.
 // Not decided by Justin, so never said here: the VP's name and face, who comes with Kael, why Aethel is guarded.
 //
 // The boy Orphan Man saves is Jude (Justin): the tech kid, calling for backup on Therma's radio.
@@ -51,12 +53,20 @@ const SQUAD = ['kira', 'talia', 'bram', 'ezra', 'jude'];
 // 'L' lamp  'x' crate  'r' tram rails (walkable)
 export const LEVEL5_ZONE = {
   id: 'tramyard', name: 'The Old Tram Stop', short: 'THE TRAM STOP', theme: 'tramyard', w: 18, h: 15, spawn: { x: 9, z: 12.4, face: Math.PI },
+  walker: 'cmd:orphan', walkerUntil: 'won:level5',   // you are Orphan Man until the fight
   rects: [[0, 0, 17, 1, '#'], [0, 0, 1, 14, '#'], [8, 0, 9, 1, '.'], [2, 14, 17, 14, 'W'], [17, 2, 17, 14, 'W'], [2, 4, 6, 5, 'T'], [7, 4, 16, 5, 'r']],
-  cells: [[12, 8, 'k'], [13, 8, 'k'], [6, 9, 'b'], [15, 11, 'b'], [3, 7, 'L'], [11, 3, 'L'], [15, 6, 'L'], [4, 12, 'L'], [14, 13, 'x'], [15, 13, 'x'], [2, 13, 'x'], [16, 3, 'x']],
+  cells: [[12, 8, 'k'], [13, 8, 'k'], [6, 9, 'b'], [15, 11, 'b'], [3, 7, 'L'], [11, 3, 'L'], [15, 6, 'L'], [4, 12, 'L'], [14, 13, 'x'], [15, 13, 'x'], [2, 13, 'x'], [16, 3, 'x'], [3, 10, 'x']],
   encounters: [{ id: 'level5', type: 'kaelArbiter', x: 9, z: 3.2, name: 'Kael', human: true, team: [], gold: 0, blurb: 'Formation. On me.', when: 'seen:lv-kael' }],
-  caches: [], trader: null, exits: [], labels: [], spots: [], signs: [{ text: 'OLD TRAM STOP · NORTHEAST', x: 4.5, z: 3.4, y: 3.3 }],
+  caches: [], trader: null, exits: [], labels: [],
+  // `look` = a scene you may play or walk past
+  spots: [
+    { id: 'watch', x: 13, z: 8.5, r: 1.9, act: '👁 LOOK', sub: 'The thing in the coat', look: 'lv-watch', until: ['seen:lv-watch', 'seen:lv-lane'] },
+    { id: 'pot', x: 3.5, z: 10.5, r: 1.7, act: '♪ BANG THE POT', sub: 'Nobody would expect it', look: 'lv-pot', until: ['seen:lv-pot', 'seen:lv-lane'] },
+    { id: 'lane', x: 9, z: 3.3, r: 1.5, act: '👁 LOOK', sub: 'Down the lane', when: 'seen:lv-proud', until: 'seen:lv-lane' }
+  ],
+  signs: [{ text: 'OLD TRAM STOP · NORTHEAST', x: 4.5, z: 3.4, y: 3.3 }],
   npcs: [
-    { id: 'orphanMan', art: 'cmd:orphan', x: 11, z: 9, lines: ['Eat something. All of you.', 'Loud. For once I don\'t mind.'], until: 'won:level5' },
+    { id: 'friend', art: 'cmd:hero', x: 12, z: 11, lines: ['I have never seen you smile before.', 'Go on. I\'ll watch the fire.'], until: 'won:level5' },
     { id: 'kira', art: 'kira', x: 10, z: 7, lines: ['I keep waiting for somebody to say I got it wrong.'], until: 'won:level5' },
     { id: 'talia', art: 'talia', x: 7, z: 10, lines: ['She said jump, I jumped. Easy.'], until: 'won:level5' },
     { id: 'bram', art: 'bram', x: 13, z: 10, lines: ['I\'m not putting it down again until somebody tells me where it goes.'], until: 'won:level5' },
@@ -80,7 +90,32 @@ export const LEVEL5_ZONE = {
 };
 
 const AT = { party: { x: 10.5, z: 9 }, table: { x: 13, z: 8.6 }, lane: { x: 9, z: 3 }, om: { x: 11.5, z: 9.5 }, down: { x: 9.5, z: 7.6 } };
+// The lane to the tram stop, walked as Kael (z runs toward the party). '#' brick house (W only)  '.' wet paving  'W' low wall
+// 'L' lamp  'x' crate  'b' oil drum with a fire.
+// `trail` = words that come up as he passes a line (z), without stopping him. `hear` = the party gets louder between the two.
+export const LANE_ZONE = {
+  id: 'tramlane', name: 'The Lane', short: 'THE LANE', theme: 'tramlane', w: 11, h: 31, spawn: { x: 5.5, z: 3, face: 0 },
+  walker: 'cmd:kael',   // stand-in: Justin is still working on grown Kael's look, new art in assets/sprites/kael* shows up here by itself
+  pace: 0.42, stomp: 0.62, zoom: 1.5,   // Justin: slow, loud steps that shake the picture, black edges. stomp = seconds per step
+  party: ['enforcerRecruit', 'enforcerRecruit'], hear: [3, 21], cheer: true,
+  rects: [[0, 0, 2, 30, '#'], [3, 0, 10, 1, '#'], [7, 2, 7, 22, 'W'], [8, 2, 10, 21, '#'], [8, 22, 10, 22, 'W'], [10, 23, 10, 30, 'W'], [3, 30, 10, 30, 'W']],
+  cells: [[3, 6, 'L'], [6, 14, 'x'], [3, 18, 'x'], [3, 22, 'L'], [8, 28, 'b']],
+  encounters: [], caches: [], trader: null, exits: [], labels: [], signs: [],
+  spots: [{ id: 'stick', x: 6.4, z: 11.5, r: 1.4, act: '👁 LOOK', sub: 'Something on the ground', look: 'lv-stick', until: 'seen:lv-stick' }],
+  trail: [
+    { z: 7, who: 'Kael', text: 'Laughing.' },
+    { z: 10, who: 'Enforcer', text: 'They\'re only kids, sir.' },
+    { z: 13.4, who: 'Kael', text: 'I know what they are.' },
+    { z: 16, who: 'From the yard', text: 'KI-RA! KI-RA! KI-RA!' },
+    { z: 18.6, who: 'Kael', text: 'Watch the exits. I\'ll do the talking.' }
+  ],
+  // small figures at the end of the lane, dancing; they don't notice him
+  npcs: [['kira', 6, 26], ['bram', 4, 27], ['talia', 8, 26], ['jude', 6, 28], ['cmd:orphan', 9, 25]].map(([art, x, z]) => ({ id: 'far-' + art, art, x, z, far: true, face: 0.8, lines: ['...'] })),
+  scenes: {}
+};
+
 export const LEVEL5_SPEAKERS = {
+  laneMan: { name: 'Enforcer', color: '#b8c4d8', img: 'assets/portraits/enforcerRecruit.jpg' },
   lvTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' }, lvSera: { name: 'Seraphina', color: '#ffe08a', img: 'assets/avatars/seraphina.webp' },
   arbiter: { name: 'Kael', color: '#ff9a9a', img: 'assets/avatars/kael.webp' } };
 export const LEVEL5_SCENES = {
@@ -90,33 +125,63 @@ export const LEVEL5_SCENES = {
     { who: 'bram', text: 'And we came back with that.', focus: AT.table },
     { who: 'narrator', text: 'On the table, wrapped in a coat, lies the watch they found. Everybody keeps looking at it.', show: 'watch' },
     { who: 'kira', text: CREDIT, focus: { x: 8.5, z: 11.5 } },
-    { who: 'hero', text: 'Does Orphan Man know yet?', focus: null },
-    { who: 'talia', text: 'He\'s about to. Come on, say hi to everybody first!' }
+    { who: 'talia', text: 'Come on, old man! Tonight you\'re allowed to enjoy it!', focus: AT.party }
   ],
   'lv-bram': [
     { who: 'bram', text: 'I carried it the whole way. Didn\'t even put it down to eat.', focus: { x: 13.5, z: 10.5 } },
-    { who: 'hero', text: 'You could have asked for help.', focus: null },
+    { who: 'orphanMan', text: 'You could have asked for help.' },
     { who: 'bram', text: 'Kira asked me twice. I said no both times. Then she just walked slower.' }
   ],
   'lv-ezra': [
     { who: 'ezra', text: 'I watched that road the whole time you were gone. Nobody followed you.', focus: { x: 5.5, z: 7.5 } },
+    { who: 'orphanMan', text: 'Then sit down, Ezra. One night.' },
     { who: 'ezra', text: '…I\'m pretty sure nobody followed you.' }
   ],
   'lv-jude': [
     { who: 'jude', text: 'Therma\'s radio picks up every Quota for a mile. It went quiet a minute ago. I\'ll fix it after the party.', focus: { x: 8.5, z: 11.5 } },
-    { who: 'jude', text: 'Hey, you know his threat levels? One is a stray dog. Two is a patrol. Three is a patrol with a dog. Four is Talia\'s cooking.', focus: { x: 8.5, z: 11.5 } },
-    { who: 'hero', text: 'What\'s level five?', focus: null },
-    { who: 'jude', text: 'I asked him that once.', focus: { x: 8.5, z: 11.5 } },
-    { who: 'jude', text: 'He didn\'t laugh.' }
+    { who: 'jude', text: 'I told everybody your threat levels. One is a stray dog. Two is a patrol. Three is a patrol with a dog. Four is Talia\'s cooking.', focus: { x: 8.5, z: 11.5 } },
+    { who: 'jude', text: 'You never say what five is.' },
+    { who: 'orphanMan', text: 'If you ever hear me say it, you get behind me. You don\'t ask.' },
+    { who: 'jude', text: '…So not Talia\'s cooking.' }
   ],
   'lv-proud': [
-    { who: 'orphanMan', text: 'You took them out there. You found it. And you brought them both back.', focus: AT.om },
+    { who: 'orphanMan', text: 'You took them out there. You found it. And you brought them both back.', focus: { x: 10.5, z: 7.8 } },
     { who: 'kira', text: 'I just kept talking. If I stopped, they\'d have noticed I was scared.' },
     { who: 'orphanMan', text: 'That\'s the whole job. It took me years to learn it.' },
     { who: 'kira', text: 'So… I did okay?' },
     { who: 'orphanMan', text: 'You did better than I would have.' },
     { who: 'narrator', text: 'The yard goes up. Bram lifts Jude onto his shoulders. Talia beats a pot with a wrench. Somebody starts singing, badly.', focus: AT.party },
     { who: 'bram', text: 'KI-RA! KI-RA! KI-RA!' }
+  ],
+  // Two small things to do at the party, if you like.
+  'lv-watch': [
+    { who: 'narrator', text: 'It stopped at midnight. The glass is still warm.', show: 'watch' },
+    { who: 'orphanMan', text: 'It\'s small. It was made for a small wrist.', show: 'watch' },
+    { who: 'narrator', text: 'He folds the coat back over it.' }
+  ],
+  'lv-pot': [
+    { who: 'narrator', text: 'Clang. Everybody turns around.', focus: AT.party },
+    { who: 'orphanMan', text: '…What? I can have fun.' },
+    { who: 'talia', text: 'HE DID A JOKE! Did everybody hear that? He did a JOKE!' }
+  ],
+  // The player ends the party, not the game.
+  'lv-lane': [
+    { who: 'narrator', text: 'The lane is dark. Water drips off the wires.', focus: { x: 9, z: 1.5 } },
+    { who: 'orphanMan', text: 'Jude\'s radio went quiet. I don\'t like quiet.' },
+    { who: 'talia', text: 'Old man! Come back! You\'re missing the good part!', focus: AT.party },
+    { who: 'orphanMan', text: '…Coming.' }
+  ],
+  // The other end of the lane: from here on you are Kael.
+  'lv-other': [
+    { who: 'narrator', text: 'At the other end of the lane, somebody else hears the song.', focus: { x: 5, z: 4.5 } },
+    { who: 'laneMan', text: 'That\'s them, sir. You can hear them from here.' },
+    { who: 'arbiter', text: 'I hear them.' }
+  ],
+  'lv-stick': [
+    { who: 'narrator', text: 'A stick. Some kid was playing here and forgot it.' },
+    { who: 'narrator', text: 'Kael looks at it longer than he wants to.' },
+    { who: 'laneMan', text: 'Sir?' },
+    { who: 'arbiter', text: 'Nothing. Walk.' }
   ],
   // Right after the footsteps.
   'lv-kael': [
@@ -178,9 +243,12 @@ export const LEVEL5_MISSION = {
     { k: 'call', id: 'lv-call', lines: CALL, callers: CALLERS },
     { k: 'scene', id: 'lv-arrive' },
     { k: 'gather', npcs: { bram: 'lv-bram', ezra: 'lv-ezra', jude: 'lv-jude' }, goal: 'Celebrate with the squad' },
-    { k: 'talk', npc: 'orphanMan', scene: 'lv-proud', goal: 'Go with Kira to tell Orphan Man' },
+    { k: 'talk', npc: 'kira', scene: 'lv-proud', goal: 'Tell Kira what you think' },
+    { k: 'spot', spot: 'lane', scene: 'lv-lane', goal: 'Enjoy the party. When you are ready, look down the lane', past: 'seen:lv-steps' },
+    { k: 'scene', id: 'lv-other', zone: 'tramlane', past: 'seen:lv-steps' },
+    { k: 'walk', id: 'lv-walk', to: [5.5, 21], goal: 'Walk up to the party', past: 'seen:lv-steps' },
     { k: 'steps', id: 'lv-steps', ...FOOTSTEPS },
-    { k: 'scene', id: 'lv-kael' },
+    { k: 'scene', id: 'lv-kael', zone: 'tramyard', stand: [10.9, 9.5, Math.PI] },
     { k: 'battle', fight: 'level5', auto: true, goal: 'Get behind Orphan Man' },
     { k: 'scene', id: 'lv-break' },
     { k: 'scene', id: 'lv-end' },

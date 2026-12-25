@@ -21,7 +21,7 @@ const useGoal = async () => { await ev(() => { const e = window.__capsule.explor
 const inFight = () => until(() => window.__capsule.started && window.__capsule.match.fight === 'level5' && !window.__capsule.explore().active);
 const open = async () => { await click('#segMode button[data-v=story]'); await wait(200); await click('#btnChapter-level5'); ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'the mission starts'); };
 const toFight = async () => {   // straight to the fight: the story flags before it are set by hand
-  await ev(() => { const m = window.__capsule.mission; for (const f of ['lv-arrive', 'lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud', 'lv-steps']) m.set('seen:' + f); });
+  await ev(() => { const m = window.__capsule.mission; for (const f of ['lv-arrive', 'lv-bram', 'lv-ezra', 'lv-jude', 'lv-proud', 'lv-lane', 'lv-other', 'lv-walk', 'lv-steps']) m.set('seen:' + f); });
 };
 
 if (PART === 'all') {
@@ -51,7 +51,19 @@ if (PART === 'win') { await skip(); await toFight(); await ev(() => window.__cap
 else {
   await wait(1200); await shot('party'); await skip(); await wait(900); await shot('yard'); console.log('yard', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal'), '| music', await ev(() => window.__capsule.musicTheme));
   for (let i = 1; i <= 3; i++) { await useGoal(); ok(await until(() => /^lv-(bram|ezra|jude)/.test(window.__capsule.explore().scene || '')), 'talk ' + i); await skip(); await wait(300); }
-  await useGoal(); ok(await scene('lv-proud'), 'Orphan Man is proud'); await wait(700); await shot('proud'); await skip();
+  const spotAt = async (x, z) => { await ev(([x, z]) => { const m = window.__capsule.explore().me; m.x = x; m.z = z; }, [x, z]); await wait(500); };
+  await spotAt(4.8, 10.6); await shot('pot0'); await click('#xAct'); ok(await scene('lv-pot', 6000), 'he bangs the pot'); await wait(600); await shot('pot'); await skip(); await wait(500);
+  await useGoal(); ok(await scene('lv-proud'), 'Kira hears it from him'); await wait(700); await shot('proud'); await skip(); await wait(500);
+  ok(!(await ev(() => window.__capsule.explore().scene)), 'nothing forces you on: ' + await page.textContent('#xGoal b')); await shot('free');
+  await spotAt(9, 3.6); await click('#xAct'); ok(await scene('lv-lane', 6000), 'he looks down the lane'); await wait(900); await shot('lookout'); await skip();
+  ok(await scene('lv-other', 9000), 'now you are Kael'); await wait(1200); await shot('other'); await skip(); await wait(500); await shot('lane0'); const m0 = await ev(() => window.__capsule.musicNear());
+  console.log('lane', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal b'));
+  await spotAt(5.4, 11.4); await click('#xAct'); ok(await scene('lv-stick', 6000), 'the stick'); await wait(700); await shot('stick'); await skip(); await wait(400);
+  await page.keyboard.press('c'); await wait(900); await shot('behind'); await page.keyboard.press('c'); await wait(500);
+  const heard = new Set(); await ev(() => { const m = window.__capsule.explore().me; m.x = 5.5; m.z = 12; }); await page.evaluate(() => { const e = window.__capsule.explore(); e.walkTo ? e.walkTo(5, 22) : 0; });
+  const box = await ev(() => { const r = window.__capsule.explore(); return !!r.walkTo; }); if (!box) await page.keyboard.down('s');
+  await page.keyboard.down('a'); for (let i = 0, t = Date.now(); Date.now() - t < 75000 && !(await ev(() => !!document.querySelector('#svOv video'))); i++) { heard.add(await page.textContent('#xTrail')); if (i % 12 === 6) await shot('walk' + i); await wait(150); } await page.keyboard.up('a'); await page.keyboard.up('s');
+  console.log('words:', [...heard].join(' | ')); ok([...heard].length >= 3, 'words on the way'); const m1 = await ev(() => window.__capsule.musicNear()); ok(m1 > m0 + 0.4, 'the party gets louder: ' + m0.toFixed(2) + ' to ' + m1.toFixed(2));
   ok(await until(() => !!document.querySelector('#svOv video')), 'the footsteps video starts by itself'); await wait(1500); ok((await ev(() => window.__capsule.musicTheme)) === 'exploreParty', 'the party music still plays'); await shot('steps1'); await until(() => { const v = document.querySelector('#svOv video'); return !v || v.currentTime > 5.4; }); await shot('steps2');
   ok((await ev(() => window.__capsule.musicTheme)) == null, 'music is cut');
   ok(await scene('lv-kael', 25000), 'Kael speaks'); ok(!(await ev(() => !!document.getElementById('svOv'))), 'footsteps gone'); await wait(1300); await shot('kael'); console.log('line:', await page.textContent('#xText'));

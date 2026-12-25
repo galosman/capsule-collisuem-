@@ -8,7 +8,7 @@
 //   'F' iron railing  'A' market stall  'L' gaslamp  'x' crate  'b' barrel  'k' clerk's desk  'm' mooring post  'B' the wheel bell  'j' pump house (solid)
 // The Cellar: '.' flagstones  '#' stone wall  'd' locked door 'O' open door (solid)  'S' stairs (walkable)  'b' barrel  'L' candle  'e' cot  'x' crate  'k' work table (solid)
 import { sunkCells } from './collapse.js';
-import { LEVEL5_ZONE } from './levelFive.js';
+import { LEVEL5_ZONE, LANE_ZONE } from './levelFive.js';
 import { SQUARE_STORY } from './squareZone.js';
 import { SERA_HOME } from './homeZone.js';
 
@@ -121,14 +121,15 @@ export const CAMPAIGN_ZONES = {
     scenes: {}
   },
   square: SQUARE_STORY,   // v2.136 Ashford's art quarter during Seraphina's prologue (squareZone.js)
+  tramlane: LANE_ZONE,
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
 
-const there = (e, has) => (!e.when || [].concat(e.when).every(has)) && !(e.until && has(e.until));
+const there = (e, has) => (!e.when || [].concat(e.when).every(has)) && !(e.until && [].concat(e.until).some(has));
 export function zoneView(zone, has) {
   const cells = zone.cells.concat(...(zone.doors || []).filter((d) => has(d.when)).map((d) => d.cells), zone.sink && has(zone.sink.when) ? sunkCells(zone) : []);
   return {
-    ...zone, cells, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)), hushed: !!(zone.hush && has(zone.hush)),
+    ...zone, cells, walker: zone.walkerUntil && has(zone.walkerUntil) ? null : zone.walker, crimson: !!(zone.crimson && has(zone.crimson)), dark: !!(zone.dusk && has(zone.dusk)), hushed: !!(zone.hush && has(zone.hush)),
     npcs: zone.npcs.filter((n) => there(n, has)), encounters: zone.encounters.filter((e) => there(e, has)),
     spots: (zone.spots || []).filter((s) => there(s, has)), labels: (zone.labels || []).filter((l) => there(l, has))
   };
