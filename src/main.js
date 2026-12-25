@@ -50,7 +50,7 @@ import { initChatter } from './chatter.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
-import { portraitEntry } from './commanderPortraits.js';
+import { portraitEntry, COMMANDER_PORTRAITS } from './commanderPortraits.js';
 import { playTheme, setMusicNear, musicNear, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
@@ -72,6 +72,7 @@ import { isEscape } from './escapeGoal.js';
 import { createEscapePlay, NAME_COL } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
+import { createCaughtPlay } from './caughtPlay.js';
 import { BATH_DARK } from './homeLook.js';
 import { CAMPAIGN_SPEAKERS } from './campaignScenes.js';
 import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState, loadShots } from './storyStills.js';
@@ -98,7 +99,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.148.0';
+const VERSION = '2.149.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1862,6 +1863,7 @@ function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor(
 async function deathAnim(v, color) {
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
+  if (fallen && CONFIG.monsters[fallen.type].caught) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(500); return; }   // v2.149 beaten, not dead: caughtPlay.js goes on from here
   if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
   if (v) await maybeFinish(v);
   sayDeath(v, by);
@@ -2501,6 +2503,16 @@ function lampTo(k) {
 }
 const lampAt = () => { const l = arena.group.userData.lamp; return l ? l.getWorldPosition(new THREE.Vector3()) : null; };
 const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { mission.set('won:' + match.fight); xpGiven = true; quietNow = false; backToMission(); } });
+// v2.149 caught alive: Seraphina ends the fight with her art ULT (caughtPlay.js), then the result screen comes up as usual.
+const caught = createCaughtPlay({
+  ...storyPlay, power: (v) => powerUp(v), burst: (v) => powerRelease(v), calm: (v) => { if (aura) aura.calmDown(v.id); unpress(); },
+  cutIn: async (ult, v) => { const u = U(v.id), id = CONFIG.monsters[u.type].cmdBody || u.type, src = COMMANDER_PORTRAITS[id]; await ui2.cutIn({ side: u.team, color: '#2fd0e0', src: typeof src === 'string' ? src : monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u), ult }); scareCrows(); },
+  finished: () => finishGame()
+});
+function caughtEnding(tk) {
+  const b = match.mode === 'mission' && mission && STORY_BATTLES[match.fight]; if (!b || !b.last || b.last.kind !== 'caught' || state.winner !== 'player' || state.caught) return false;
+  state.caught = true; busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.tell = null; refreshUI(); syncGoal(); caught.play(tk); return true;
+}
 // Story fights with their own way out: no result screen, whoever asks for the end (the rules, a test, the dev button).
 function storyEnding(tk) {
   if (match.mode !== 'mission' || !mission) return false;
@@ -2849,7 +2861,7 @@ function paintPassive(w, id, first) {
 
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
-  if (storyEnding(runToken)) return;
+  if (storyEnding(runToken) || caughtEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken;
   setTimeout(() => {
@@ -2876,7 +2888,7 @@ function finishGame() {
     if (!wild && !story) passiveUI.result(null);
     if (story) {
       paintPassive(w, story.id, w === 'player' && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id));
-      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first);
@@ -4417,7 +4429,7 @@ function syncRageFx(v, T) {
     v.rageFx = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); v.rageFx.renderOrder = 11; v.root.add(v.rageFx);
     v.zerkFx = fxSprite(0xff2030, 1.9, 2.3, 0.85); v.root.add(v.zerkFx);
   }
-  const on = u.alive && started && !titleLive, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
+  const on = u.alive && started && !titleLive && !state.caught, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
   v.rageFx.visible = on; v.zerkFx.visible = on && (zerk || rageFull(u)) && !(zerk && auraOn());
   if (!on) return;
   const map = zerk ? rageTexture('zerk', u.zerk > 9 ? 9 : u.zerk, u.zerk > 9 ? 'BERSERK' : 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);

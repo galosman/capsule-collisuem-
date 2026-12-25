@@ -32,7 +32,7 @@ test('every mission step points at something that exists', () => {
       for (const id of s.k === 'scene' ? [s.id] : s.scene ? [s.scene] : s.npcs ? Object.values(s.npcs) : []) assert.ok(CAMPAIGN_SCENES[id], id);
       for (const n of s.npc ? [s.npc] : s.npcs ? Object.keys(s.npcs) : []) assert.ok(z.npcs.some((q) => q.id === n), n);
       if (s.fight) assert.ok(STORY_BATTLES[s.fight] && z.encounters.some((e) => e.id === s.fight), s.fight);
-      if (s.k === 'video') for (const f of [s.src, s.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
+      if (s.k === 'video' && !s.off) for (const f of [s.src, s.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f);
     }
   }
 });

@@ -486,7 +486,7 @@
  },
   "ldnConstable": {"h": 2.38, "smooth": true, "lazy": true},
   "ldnBoss": {"h": 2.27, "smooth": true, "lazy": true},
-  "beakBoss": {"as": "londonBeak"}, "huntSeraphina": {"as": "seraphina"}, "huntLucien": {"as": "lucien"}, "huntCoalman": {"as": "ldnCoalman"}, "huntConstable": {"as": "ldnConstable"},
+  "beakBoss": {"as": "londonBeak"}, "huntSeraphina": {"as": "seraphina"}, "huntLucien": {"as": "lucien"}, "huntGuard": {"as": "mkBrute"}, "huntBrother": {"as": "slumLamplighter"},
   "ldnCoalman": {"h": 2.30, "smooth": true, "lazy": true},
   "ldnSweep": {"h": 1.87, "smooth": true, "lazy": true},
   "ldnDocker": {"h": 2.26, "smooth": true, "lazy": true},

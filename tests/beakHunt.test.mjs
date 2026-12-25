@@ -9,7 +9,7 @@ import { buildGrid, isSolid, findPath } from '../src/hubZones.js';
 import { CONFIG, createState, endTurn, performMove, stunned, symbolOf, unitAt } from '../src/rules.js';
 import { STORY_BATTLES, storyBattle, fixedSquad } from '../src/storyBattles.js';
 import { preyOf, wayOut } from '../src/bossTells.js';
-import { BEAK, DAY, GOOD_TRAPS, HUNT_ZONE, HUNT_SCENES, HUNT_MISSION, TRAP_SPOTS, layTraps } from '../src/beakHunt.js';
+import { BACKSTORY, BEAK, GOOD_TRAPS, HUNT_ZONE, HUNT_SCENES, HUNT_MISSION, TRAP_SPOTS, layTraps } from '../src/beakHunt.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 const fight = (seed = 1, ids = TRAP_SPOTS) => createState({ seed, ...layTraps(storyBattle('beak'), (f) => ids.some((t) => f === 'trap:' + t)) });
@@ -22,7 +22,7 @@ test('testers only; nobody in it is a child who fights, and nobody explains him'
   assert.ok(fixedSquad(b, () => true));
   assert.doesNotMatch(JSON.stringify(HUNT_SCENES), /kael|orphan|quota|father|mother|childhood|his name is/i);
   for (const l of Object.values(HUNT_SCENES).flat()) assert.ok(l.who === 'narrator' || CAMPAIGN_SPEAKERS[l.who], l.who);
-  assert.equal(HUNT_ZONE.npcs.some((n) => n.id === 'gent'), DAY.on);
+  assert.doesNotMatch(JSON.stringify([HUNT_ZONE.npcs, HUNT_SCENES]), /polite|ordinary face/i, 'nobody meets him by day');
 });
 test('everything in the town can be walked to, by day and by night', () => {
   for (const has of [() => false, (f) => f === 'seen:bh-dusk', (f) => ['seen:bh-dusk', 'seen:bh-bait'].includes(f)]) {
@@ -81,4 +81,9 @@ test('under half health the hat comes off for good, once', () => {
 test('the drawings he and the others wear exist', async () => {
   const fs = await import('node:fs'), man = JSON.parse(fs.readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url)));
   for (const id of HUNT_MISSION.art) assert.ok(man[id], id); assert.ok(CAMPAIGN_ZONES.southHunt); assert.ok(MISSIONS.beakHunt); assert.ok(CAMPAIGN_SCENES['bh-dawn']);
+});
+test('he is caught, not killed: her art ends it, then the place for the movie of his past', () => {
+  const b = STORY_BATTLES.beak, step = HUNT_MISSION.steps.find((q) => q.id === 'beak-past'), i = HUNT_MISSION.steps.indexOf(step);
+  assert.ok(CONFIG.monsters.beakBoss.caught); assert.equal(b.last.kind, 'caught'); assert.equal(b.last.hero, 'huntSeraphina'); assert.match(b.last.log, /alive/);
+  assert.equal(HUNT_MISSION.steps[i - 1].fight, 'beak'); assert.equal(HUNT_MISSION.steps[i + 1].id, 'bh-dawn'); assert.equal(!step.off, BACKSTORY.ready);
 });
