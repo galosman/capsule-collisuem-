@@ -5,7 +5,7 @@
 // VOICE: Justin records the line himself (no AI voices). Save the clip as assets/audio/londonBeak_snap.mp3 and it plays
 // by itself; until then the card runs silently. To match the lettering to the clip, change `at` (when a line starts)
 // and `ms` (how long it takes to write itself), both in milliseconds from the start of the card, and `end`.
-import { isMuted, playClip, cine as sfxCine } from './audio.js';
+import { playClip, cine as sfxCine } from './audio.js';
 
 export const SNAP_SCENE = {
   art: 'assets/cutscenes/londonBeak_finish.jpg',
@@ -97,7 +97,7 @@ export function createSnapScene() {
       const by = (k) => S.lines.filter((l) => l.kind === k).map((l) => '<span class="ln ' + k + '" data-at="' + l.at + '">' + letters(l) + '</span>').join('');
       ov.innerHTML = '<div class="face">' + (im.naturalWidth ? '<img alt="" src="' + S.art + '">' : '') + '</div><div class="shade"></div><div class="say">' + by('break') + by('big') + by('low') + '</div>';
       ov.className = 'show'; requestAnimationFrame(() => pad(null));
-      if (!isMuted()) stop = playClip(S.voice);
+      stop = playClip(S.voice);
       sfxCine.riser(0, S.end / 1000);
       const timers = [...ov.querySelectorAll('.ln')].map((el) => setTimeout(() => {
         el.classList.add('on'); if (el.classList.contains('break')) { ov.classList.add('broken'); sfxCine.glass(); }

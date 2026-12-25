@@ -49,9 +49,9 @@ async function open(broken, where = 'square') {
   await ev(() => document.querySelector('#btnExplore').click());
   ok(await until(() => { const t = window.__capsule.musicTrack(); return t && t.playing > 0; }), 'back in The Square it plays again');
   const at2 = (await track()).at; ok(at2 >= at && at2 < at + 8, `it goes on where it was (${at.toFixed(1)} -> ${at2.toFixed(1)} s)`);
-  await ev(() => { document.querySelector('#segMusic button[data-v=off]').click(); }); await page.waitForTimeout(1800);
+  await ev(() => { document.querySelector('#soundRows [data-snd=music] button').click(); }); await page.waitForTimeout(1800);
   ok(await ev(() => window.__level(1.4)) < -60, 'MUSIC off is silent');
-  await ev(() => { document.querySelector('#segMusic button[data-v=on]').click(); }); await page.waitForTimeout(1500);
+  await ev(() => { document.querySelector('#soundRows [data-snd=music] button').click(); }); await page.waitForTimeout(1500);
   ok(await ev(() => window.__level(3)) > -50, 'MUSIC on brings it back');
 
   // one whole round and the start of the next, rendered faster than real time and compared with the file itself

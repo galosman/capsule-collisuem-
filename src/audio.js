@@ -1,10 +1,35 @@
 // Capsule Coliseum — tiny synthesized sound effects (no audio files to download).
 import { attachMusic } from './music.js';
+import { gainOf } from './soundMix.js';
 let ctx = null;
-let muted = false;
 
-export function setMuted(m) { muted = !!m; }
-export function isMuted() { return muted; }
+// v2.156 loudness per kind of sound: effects and voices (+ movies) each have a channel, the music brings its own (music.js),
+// and all of them run through `main`. New sounds connect to out.fx or out.voice, never to ctx.destination.
+const lv = { all: 1, fx: 1, voice: 1 };
+let out = null;   // { main, fx, voice }
+export function setLevels(l) {
+  for (const k in lv) lv[k] = l[k];
+  if (out) for (const [k, g] of [['all', out.main], ['fx', out.fx], ['voice', out.voice]]) g.gain.setTargetAtTime(gainOf(lv[k]), ctx.currentTime, 0.03);
+}
+const fxOff = () => !ctx || !(lv.all && lv.fx);
+export const voiceOff = () => !(lv.all && lv.voice);
+export const voiceLevel = () => gainOf(lv.all) * gainOf(lv.voice);
+
+// A <video>'s own sound at the voices' loudness; call before play(). iPhones ignore video.volume, so a quieter one runs through
+// the voice channel. At full loudness the video stays on its own, the way it always played.
+const wired = new WeakSet();
+export function videoSound(v) {
+  v.muted = voiceOff();
+  if (v.muted || wired.has(v) || voiceLevel() > 0.99) return;
+  if (ctx && ctx.state === 'running') { try { ctx.createMediaElementSource(v).connect(out.voice); wired.add(v); return; } catch (e) { /* the plain volume below */ } }
+  v.volume = voiceLevel();
+}
+
+function wire() {
+  out = { main: ctx.createGain(), fx: ctx.createGain(), voice: ctx.createGain() };
+  out.main.gain.value = gainOf(lv.all); out.fx.gain.value = gainOf(lv.fx); out.voice.gain.value = gainOf(lv.voice);
+  out.fx.connect(out.main); out.voice.connect(out.main); out.main.connect(ctx.destination);
+}
 
 // Must be called from a user gesture (iOS requirement).
 // iPhone Safari: the context starts 'suspended' and can become 'interrupted' (calls, app switch, lock screen),
@@ -13,11 +38,11 @@ export function isMuted() { return muted; }
 let primed = false;
 export function unlock() {
   try {
-    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) ctx = new C(); }
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) { ctx = new C(); wire(); } }
     if (!ctx) return;
     if (ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {});
     if (!primed) { primed = true; const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); }
-    attachMusic(ctx);
+    attachMusic(ctx, out.main);
   } catch (e) { /* audio is optional */ }
 }
 // Coming back to the tab: try to resume straight away (works where the browser allows it; else the next tap does).
@@ -28,22 +53,22 @@ if (typeof document !== 'undefined') {
 }
 export const audioState = () => (ctx ? ctx.state : 'none');
 
-function tone(freq, dur, { type = 'sine', vol = 0.12, slide = 0, delay = 0 } = {}) {
-  if (!ctx || muted) return;
+function tone(freq, dur, { type = 'sine', vol = 0.12, slide = 0, delay = 0, to = 'fx' } = {}) {
+  if (!ctx || (to === 'fx' ? fxOff() : voiceOff())) return;
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(out[to]); o.start(t); o.stop(t + dur + 0.02);
 }
 
 function noise(dur, { vol = 0.15, freq = 1200, delay = 0 } = {}) {
-  if (!ctx || muted) return;
+  if (fxOff()) return;
   const t = ctx.currentTime + delay, n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-  s.connect(f).connect(g).connect(ctx.destination); s.start(t);
+  s.connect(f).connect(g).connect(out.fx); s.start(t);
 }
 
 export const sfx = {
@@ -91,8 +116,11 @@ export const sfx = {
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.34, { type: 'triangle', vol: 0.1, delay: i * 0.18 }))
 };
 
+// A short spoken-pitch "da-dum": how loud voices are right now (the sound settings play it).
+export const voiceSample = () => { for (const [f, d] of [[233, 0], [196, 0.16]]) { tone(f, 0.2, { type: 'triangle', vol: 0.3, delay: d, to: 'voice' }); tone(f * 3, 0.16, { vol: 0.07, delay: d, to: 'voice' }); } };
+
 // v2.37: play a voice-line file through the same (already unlocked) Web Audio context, so it works on iPhone
-// after the tap that started the ULT is long gone. Respects the sound toggle. Returns a stop() function;
+// after the tap that started the ULT is long gone. Runs on the voices' channel. Returns a stop() function;
 // a missing or broken file just stays silent.
 const clipCache = new Map();
 // Have a clip ready before it is needed.
@@ -100,7 +128,7 @@ export const loadClip = (url) => playClip(url, 0);
 // loop = [from, to] in seconds: goes round and round between the two until it is stopped. stop(s) fades out over s seconds.
 export function playClip(url, vol = 1, { loop = null, keep = true } = {}) {
   let src = null, g = null, stopped = false;
-  if (!ctx || muted) return () => {};
+  if (!ctx || voiceOff()) return () => {};
   (async () => {
     try {
       let buf = clipCache.get(url);
@@ -112,9 +140,9 @@ export function playClip(url, vol = 1, { loop = null, keep = true } = {}) {
         buf = await new Promise((ok, bad) => { const p = ctx.decodeAudioData(data, ok, bad); if (p && p.catch) p.catch(bad); });
         if (keep) clipCache.set(url, buf);
       }
-      if (stopped || muted) return;
+      if (stopped || voiceOff()) return;
       g = ctx.createGain(); g.gain.value = vol;
-      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(ctx.destination); src.start();
+      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(out.voice); src.start();
     } catch (e) { clipCache.set(url, null); }
   })();
   return (fade = 0) => { stopped = true; try { if (src && fade) { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade); } else if (src) src.stop(); } catch (e) { /* already stopped */ } };
@@ -131,7 +159,7 @@ function cineBus() {
   if (bus && bus.ctx === ctx) return bus;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
-  const out = ctx.createGain(); out.gain.value = 1.15; comp.connect(out).connect(ctx.destination);
+  const loud = ctx.createGain(); loud.gain.value = 1.15; comp.connect(loud).connect(out.fx);
   const dry = ctx.createGain(); dry.connect(comp);
   const verb = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
@@ -221,7 +249,7 @@ export const CINE_CUES = ['riser', 'whoosh', 'impact', 'braam', 'stinger', 'glas
 export function preloadCine() { for (const n of CINE_CUES) loadSfxFile(n); }
 export const cine = {};
 for (const name of CINE_CUES) cine[name] = (...args) => {
-  if (!ctx || muted) return;
+  if (fxOff()) return;
   try {
     const f = fileClips.get(name);
     if (f && !(f instanceof Promise)) { const b = cineBus(), s = ctx.createBufferSource(); s.buffer = f; s.connect(b.dry); s.start(ctx.currentTime + (args[0] && name !== 'riser' ? args[0] : 0)); return; }

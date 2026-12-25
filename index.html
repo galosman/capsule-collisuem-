@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.155.0">
+<meta name="game-version" content="2.156.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -135,9 +135,6 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 #topbar #btnSpeed{font-size:14px;font-weight:900;position:relative}#btnSpeed.on{color:#ffd75a;border-color:#ffd75a}
 @media (max-width:460px){#btnMusic{display:none}}/* phones: music on / off sits behind the gear, the speed takes its place */
 #btnMusic.off{opacity:.45;filter:grayscale(1)}
-.vol{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;letter-spacing:.08em;color:#9fb6d3}
-.vol input{flex:1;accent-color:#3fa2ff;height:32px}
-.vol b{min-width:40px;text-align:right;color:#e8f2ff}
 .seg button.on{background:linear-gradient(#1b7ac8,#125e9e);border-color:#5cb8ff}
 .group p{margin:6px 2px 0;font-size:11.5px;color:#8ea3c0;min-height:30px}
 .stack{display:flex;flex-direction:column;gap:8px;margin-top:14px}
@@ -295,7 +292,6 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     </div>
     <button id="btnSpeed" class="panel" aria-label="Battle speed">1×</button>
     <button id="btnMusic" class="panel" aria-label="Music" aria-pressed="true">🎵</button>
-    <button id="btnSound" class="panel" aria-label="Sound effects">♪</button>
   </div>
   <div id="ticker"></div>
   <div id="preview" class="panel hidden"></div>
@@ -401,10 +397,9 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
-    <div class="group"><label>MUSIC</label>
-      <div class="seg" id="segMusic"><button data-v="on">ON</button><button data-v="off">OFF</button></div>
-      <div class="vol"><span>VOLUME</span><input id="musicVol" type="range" min="0" max="100" step="5" value="60" aria-label="Music volume"><b id="musicVolNum">60%</b></div>
-      <p>Each arena has its own theme. Sound effects have their own button (♪) at the top.</p></div>
+    <div class="group"><label>SOUND</label>
+      <div id="soundRows"></div>
+      <p>How loud each kind is. Tap a speaker to switch it off and on. In a fight the same sliders are behind ⚙.</p></div>
     <div class="group"><label>ART STYLE</label>
       <div class="seg" id="segArt"><button data-v="ink">INK WASH</button><button data-v="classic">CLASSIC 3D</button></div>
       <p>Ink wash: hand-inked sprites on glowing team rings. Classic: the 3D models. Switching reloads the game.</p></div>
@@ -419,7 +414,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.155.0</div>
+    <div id="ver">VERSION 2.156.0</div>
   </div>
 </div>
 

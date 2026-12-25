@@ -108,7 +108,7 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function initUltFinish({ sfx, cineSfx, playClip, isMuted, base = 'assets/' }) {
+export function initUltFinish({ sfx, cineSfx, playClip, videoSound, base = 'assets/' }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ov = document.createElement('div'); ov.id = 'ufOv'; ov.setAttribute('aria-hidden', 'true');
   ov.innerHTML = '<div class="vig"></div><div class="spd"></div><div class="bar t"></div><div class="bar b"></div><div class="card"></div><div class="flash"></div><div class="skip">PRESS A / TAP TO SKIP</div>';
@@ -167,7 +167,7 @@ export function initUltFinish({ sfx, cineSfx, playClip, isMuted, base = 'assets/
 
   // --- video ---
   async function playVideo(url, skipP) {
-    vid.muted = isMuted(); vid.src = url;
+    videoSound(vid); vid.src = url;
     let started = false;
     try { await vid.play(); started = true; } catch (e) {
       try { vid.muted = true; await vid.play(); started = true; } catch (e2) { started = false; }   // iOS: no gesture → muted inline

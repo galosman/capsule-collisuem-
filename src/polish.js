@@ -1,5 +1,5 @@
 // Capsule Coliseum v2.33 — polish UI built from JS (no index.html markup needed):
-//  - the ⚙ battle settings panel (sound effects, danger zone, move path preview, impact effects),
+//  - the ⚙ battle settings panel (loudness of every kind of sound, danger zone, move path preview, impact effects),
 //  - the anime-style Commander ULT cut-in banner,
 //  - the "restoring graphics" note shown while iPhone Safari gives the WebGL context back.
 
@@ -9,14 +9,14 @@ const CSS = `
 #setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px;max-height:calc(100dvh - 74px - var(--sat,0px) - var(--sab,0px));overflow-y:auto}
 #setPanel.hidden{display:none}
 body:has(#setPanel:not(.hidden)) :is(#jumpBtn,#ultBtn,#btnDanger){visibility:hidden}
-#setPanel h4{margin:0 0 4px;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
+#setPanel h4{margin:0 0 4px;flex:none;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
+#setPanel #setSound{flex:none;margin-bottom:10px}
 #setPanel .srow{display:flex;flex:none;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
 #setPanel .srow:first-of-type{border-top:0}
 #setPanel .srow .tx{flex:1;min-width:0;font-size:13px;font-weight:800;color:#e8f2ff;line-height:1.2}
 #setPanel .srow .tx small{display:block;font-size:10.5px;font-weight:600;color:#9fb4cf;margin-top:2px}
 #setPanel .srow button{flex:none;width:62px;min-height:34px;padding:0;font-size:12px;font-weight:900;letter-spacing:.06em}
 #setPanel .srow button.on{background:linear-gradient(#1f7a4a,#125a34);border-color:#5df0a0;color:#dfffe9}
-#setPanel .srow button#btnSound{font-size:17px}
 #setPanel .srow.sub{border-top:0;padding-top:0;cursor:pointer;letter-spacing:normal;text-transform:none;margin:0}
 #setPanel .srow.sub .tx,#setPanel .srow.sub .tx small{letter-spacing:normal}
 #setPanel .srow.sub input{flex:none;width:22px;height:22px;margin:0 2px 0 4px;accent-color:#7fe3ff}
@@ -56,20 +56,16 @@ html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!importan
 #glNote button{margin-top:10px;min-height:40px;padding:0 16px}
 `;
 
-export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onKeys = null, onQuality = null, onMap = null, dev = null, auto = null, onMusic = null }) {
+export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null, onKeys = null, onQuality = null, onMap = null, dev = null, auto = null, soundRows }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
-  // The ⚙ takes the old ♪ slot in the top bar; the sound toggle (same #btnSound) moves into the panel.
-  const old = document.getElementById('btnSound');
   const gear = document.createElement('button');
   gear.id = 'btnGear'; gear.className = 'panel'; gear.setAttribute('aria-label', 'Battle settings'); gear.textContent = '⚙';
-  old.replaceWith(gear);
+  document.getElementById('btnMusic').after(gear);
   const panel = document.createElement('div');
   panel.id = 'setPanel'; panel.className = 'panel hidden';
   const row = (id, label, sub) => '<div class="srow"><div class="tx">' + label + '<small>' + sub + '</small></div><button id="' + id + '"></button></div>';
-  panel.innerHTML = '<h4>BATTLE SETTINGS</h4>' +
-    '<div class="srow"><div class="tx">Sound effects<small>Taps, steps, hits, ULTs</small></div></div>' +
-    (onMusic ? row('setMusic', 'Music', 'The songs of every place') : '') +
+  panel.innerHTML = '<h4>SOUND</h4><div id="setSound"></div><h4>BATTLE SETTINGS</h4>' +
     '<div class="srow"><div class="tx">Battle log<small>Everything that happened this fight</small></div><button id="setLog">OPEN</button></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
@@ -82,12 +78,11 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     (auto ? '<div class="srow"><div class="tx">Auto play<small>Dev: the computer plays your side, on or off any time</small></div><button id="setAuto"></button></div>' : '') +
     (onMap ? '<div class="srow"><div class="tx">Travel map<small>Dev: leave this fight and go anywhere</small></div><button id="setMap">OPEN</button></div>' : '') +
     (dev ? '<div class="srow"><div class="tx">Dev mode<small id="setDevS">Cheats and test buttons. Reloads the game</small></div><button id="setDev"></button></div>' : '');
-  panel.querySelector('.srow').appendChild(old);
   document.getElementById('hud').appendChild(panel);
+  soundRows.add(document.getElementById('setSound'));
 
   const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
   const paint = () => {
-    if (onMusic) { const b = document.getElementById('setMusic'), on = onMusic.on(); b.textContent = on ? 'ON' : 'OFF'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
     gear.classList.toggle('dz', !!settings.danger);
     const f = +settings.focusFade || 0, fi = document.getElementById('setFocus');
@@ -106,7 +101,6 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   for (const [id, k] of Object.entries(toggles)) document.getElementById(id).addEventListener('click', (e) => {
     e.stopPropagation(); settings[k] = !settings[k]; saveSettings(); sfx.select(); paint(); onChange(k);
   });
-  if (onMusic) document.getElementById('setMusic').addEventListener('click', (e) => { e.stopPropagation(); onMusic.set(); paint(); });
   const open = (on) => { if (on) paint(); panel.classList.toggle('hidden', !on); gear.classList.toggle('on', on); };
   gear.addEventListener('click', (e) => { e.stopPropagation(); open(panel.classList.contains('hidden')); sfx.tick(); });
   // Tapping anywhere else closes it (the tap still goes through to the board).

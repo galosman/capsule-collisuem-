@@ -1,5 +1,6 @@
 // Full-screen story video (v2.65). Loaded only when it plays. Always ends: it finishes, the player skips, or, when the
 // phone can't play it, the still picture stands in until a tap (or 6 s).
+import { videoSound } from './audio.js';
 const CSS = `#svOv{position:fixed;inset:0;z-index:70;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .35s}
 #svOv.on{opacity:1}#svOv video,#svOv img{width:100%;height:100%;object-fit:contain}
 /* tall: an upright phone shows the middle of the picture, much larger, fading into the black above and below */
@@ -11,12 +12,12 @@ export const skipVideo = () => { if (end) end(); };
 
 // `cut` = a moment in the video, in seconds: `onCut` runs once when it gets there, or at the end if it never does (skipped,
 // or the phone can't play it).
-export function playStoryVideo({ src, poster, muted = false, volume = 1, tall = false, cut = 0, onCut = null }) {
+export function playStoryVideo({ src, poster, tall = false, cut = 0, onCut = null }) {
   if (end) return Promise.resolve();
   if (!document.getElementById('svCss')) { const s = document.createElement('style'); s.id = 'svCss'; s.textContent = CSS; document.head.appendChild(s); }
   return new Promise((done) => {
     const ov = document.createElement('div'); ov.id = 'svOv'; if (tall) ov.className = 'tall';
-    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.poster = poster; v.muted = muted; v.volume = volume; v.src = src;
+    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.poster = poster; videoSound(v); v.src = src;
     const b = document.createElement('button'); b.id = 'svSkip'; b.className = 'primary'; b.textContent = 'SKIP';
     ov.append(v, b); document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
     let over = false, timer = 0, still = false, fired = !onCut;

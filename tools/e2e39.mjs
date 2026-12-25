@@ -27,9 +27,9 @@ ok(await ev(() => !!window.__capsule.started), 'fight started');
 ok(await P().then((p) => p.audio === 'running'), 'audio context running after the first tap');
 
 // settings panel
-ok(await page.isVisible('#btnGear') && !(await page.isVisible('#btnSound')), '⚙ in the top bar, sound toggle tucked away');
+ok(await page.isVisible('#btnGear') && !(await page.isVisible('#setSound')), '⚙ in the top bar, sound sliders tucked away');
 await page.tap('#btnGear'); await page.waitForTimeout(200);
-ok(await page.isVisible('#setPanel') && await page.isVisible('#btnSound'), 'panel opens with the sound toggle');
+ok(await page.isVisible('#setPanel') && await page.isVisible('#setSound'), 'panel opens with the sound sliders');
 ok((await page.textContent('#setDanger')) === 'OFF' && (await page.textContent('#setPath')) === 'ON' && (await page.textContent('#setJuice')) === 'ON', 'defaults: danger off, path on, impact on');
 await page.screenshot({ path: '/tmp/e2e39-panel-' + tag + '.png' });
 await page.tap('#setDanger'); await page.waitForTimeout(200);

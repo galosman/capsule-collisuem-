@@ -153,7 +153,7 @@ export function createGamepad(opts = {}) {
     const el = focusEl;
     if (f.dir && !fresh) {   // the first press only shows where the ring is
       if (el.type === 'range' && (f.dir === 'left' || f.dir === 'right')) {
-        el.value = String(+el.value + (f.dir === 'right' ? 1 : -1) * (+el.step || 1) * 5); el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.value = String(+el.value + (f.dir === 'right' ? 1 : -1) * (+el.step || 1) * (+el.dataset.pad || 5)); for (const k of ['input', 'change']) el.dispatchEvent(new Event(k, { bubbles: true }));
       } else {
         const c = pickDir(centre(el), els.filter((e) => e !== el).map(centre), f.dir);
         if (c) { setFocus(c.el); if (opts.onMove) opts.onMove(); }

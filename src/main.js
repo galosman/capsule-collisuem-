@@ -45,9 +45,10 @@ import { Fx, tween, sleep, ease } from './fx.js';
 import { setPace, pace, gameNow, after, steady } from './pace.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
-import { sfx, unlock, setMuted, isMuted, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
+import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
+import { readMix, levels, flip, initSoundRows } from './soundMix.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
 import { initPcControls } from './pcControls.js';
 import { initChatter } from './chatter.js';
@@ -108,7 +109,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.155.0';
+const VERSION = '2.156.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -133,7 +134,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', muted: false, mode: 'skirmish', stage: 0, music: true, musicVol: 0.6, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
+const settings = { difficulty: 'normal', map: 'classic', mode: 'skirmish', stage: 0, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -144,8 +145,11 @@ art.ink = settings.art !== 'classic';
 if (art.ink) { applyInkLooks(); document.documentElement.classList.add('ink'); initInkHud(); await loadSpriteManifest(); }   // v2.45: hand-drawn sprites listed in assets/sprites/manifest.json (v2.56: waits only for each main picture; poses stream in)
 const oneTapMove = !!window.__e2eOneTapMove;   // older browser tests tap once to move (see tools/lib.mjs)
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* ignore */ } };
-setMuted(settings.muted);
-setMusicEnabled(settings.music); setMusicVolume(settings.musicVol);
+readMix(settings);
+// Every loudness setting to where it is heard. Music nobody can hear is off, so its song isn't loaded either.
+let movieOn = false;   // a movie is running, it brings its own music
+function applySound() { const l = levels(settings); setLevels(l); setMusicEnabled(!movieOn && l.all > 0 && l.music > 0); setMusicVolume(settings.musicVol); }
+applySound();
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
 function updateMusic() {
   if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
@@ -1178,7 +1182,7 @@ function refreshUI() {
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
   if (!confirmEnd) $('btnEnd').textContent = prac() && !pracOpts().foe ? 'SKIP TURN' : 'END TURN';
   if (prac() && mine && pracOpts().free) { $('turnBadge').textContent = 'FREE ROAM'; $('apNum').textContent = '∞ AP'; dots.innerHTML = ''; }
-  $('btnUndo').disabled = !act || !undoStack.length; $('btnSound').textContent = isMuted() ? '🔇' : '🔊';
+  $('btnUndo').disabled = !act || !undoStack.length;
   $('btnMusic').classList.toggle('off', !musicEnabled()); $('btnMusic').setAttribute('aria-pressed', String(musicEnabled()));
   updateMusic();
 
@@ -3696,22 +3700,25 @@ $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
 $('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
 paintCam();
-uf = initUltFinish({ sfx, cineSfx, playClip, isMuted });
+uf = initUltFinish({ sfx, cineSfx, playClip, videoSound });
 $('btnLog').addEventListener('click', () => blog.open());
-ui2 = initPolish({ onMusic: { on: musicEnabled, set: () => setMusic(!musicEnabled()) }, settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
+const soundRows = initSoundRows({ settings, onChange: (id, done) => {
+  unlock(); applySound();
+  if (!done) return;
+  saveSettings(); refreshUI();
+  if (id === 'voice') voiceSample(); else if (id !== 'music') sfx.hit();   // hear how loud it is now
+} });
+soundRows.add($('soundRows'));
+ui2 = initPolish({ soundRows, settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
 setTimeout(() => applyQuality());
 initWideLayout({ settings });
-$('btnSound').addEventListener('click', () => { unlock(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); sfx.select(); refreshUI(); });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });
-function setMusic(on) { unlock(); settings.music = !!on; setMusicEnabled(on); saveSettings(); sfx.select(); paintMusic(); refreshUI(); }
-$('btnMusic').addEventListener('click', () => setMusic(!musicEnabled()));
-$('segMusic').addEventListener('click', (e) => { const v = e.target.closest('button'); if (v) setMusic(v.dataset.v === 'on'); });
-$('musicVol').addEventListener('input', (e) => { unlock(); settings.musicVol = (+e.target.value) / 100; setMusicVolume(settings.musicVol); saveSettings(); paintMusic(); });
-function paintMusic() {
-  for (const b of $('segMusic').children) b.classList.toggle('on', (b.dataset.v === 'on') === musicEnabled());
-  $('musicVol').value = Math.round(settings.musicVol * 100); $('musicVolNum').textContent = Math.round(settings.musicVol * 100) + '%';
-}
-paintMusic();
+$('btnMusic').addEventListener('click', () => {
+  unlock(); const on = !musicEnabled();
+  if (on && !levels(settings).all) flip(settings, 'all');   // everything was off: the note button should still bring the music back
+  if (on !== levels(settings).music > 0) flip(settings, 'music');
+  applySound(); saveSettings(); sfx.select(); soundRows.paint(); refreshUI();
+});
 $('btnHow').addEventListener('click', () => $('how').classList.toggle('hidden'));
 
 const NOTES = {
@@ -5063,10 +5070,10 @@ ex = initExplore({
     missionSquad = await cg.squad(e.id); return !!missionSquad;
   },
   onMissionCode: (m, s, u) => cg.lock({ code: u.code, hint: u.hint, title: s.sub }),
-  onMissionVideo: async (s) => { setMusicEnabled(false); await playStoryVideo({ src: s.src, poster: s.poster, muted: settings.muted }); setMusicEnabled(settings.music); updateMusic(); },
+  onMissionVideo: async (s) => { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster }); movieOn = false; applySound(); updateMusic(); },
   // v2.88 Kael walks up: Justin's video once levelFive.js FOOTSTEPS has one, until then the boots drawn in footsteps.js. The music dies on the first step.
   onMissionSteps: async (s) => {
-    if (s.src) await playStoryVideo({ src: s.src, poster: s.poster, muted: settings.muted, tall: true, cut: s.cut, onCut: () => { quietNow = true; updateMusic(); } });   // the party music stops with the laughing
+    if (s.src) await playStoryVideo({ src: s.src, poster: s.poster, tall: true, cut: s.cut, onCut: () => { quietNow = true; updateMusic(); } });   // the party music stops with the laughing
     else await playFootsteps({ onFirst: () => { quietNow = true; updateMusic(); }, thud: (v) => sfx.boot(v), calm: !settings.juice || fx.reduced });
     quietNow = false;
   },

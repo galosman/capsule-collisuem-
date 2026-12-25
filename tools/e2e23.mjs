@@ -35,19 +35,19 @@ await page.screenshot({ path: `${SCRATCH}/v23-${tag}-game.png` });
 await page.evaluate(() => document.getElementById('btnMusic').click()); await page.waitForTimeout(1500);
 ok(await ev(() => window.__capsule.settings.music) === false, 'top music button turns music off');
 const lOff = await loud(1200); ok(lOff < 0.002, 'silent when off rms=' + lOff);
-ok(await ev(() => document.getElementById('btnSound').textContent) === '🔊', 'sound effects still on (separate)');
+ok(await ev(() => document.querySelector('#soundRows [data-snd=fx] button').textContent) === '🔊', 'sound effects still on (separate)');
 await page.evaluate(() => document.getElementById('btnMusic').click()); await page.waitForTimeout(300);
 // menu: volume slider
 await page.tap('#btnMenu'); await page.waitForTimeout(300);
 ok(await ev(() => window.__capsule.musicTheme) === 'arena', 'opening menu mid-match keeps battle theme');
 await page.screenshot({ path: `${SCRATCH}/v23-${tag}-menu-audio.png` });
-await ev(() => { const r = document.getElementById('musicVol'); r.value = 20; r.dispatchEvent(new Event('input', { bubbles: true })); });
+await ev(() => { const r = document.querySelector('#soundRows [data-snd=music] input'); r.value = 20; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
 await page.waitForTimeout(800);
 const lLow = await loud(1500); ok(lLow > 0.0003 && lLow < lArena, 'volume 20% quieter rms=' + lLow);
-ok(await page.textContent('#musicVolNum') === '20%', 'volume label');
-await page.tap('#segMusic button[data-v=off]'); await page.waitForTimeout(200);
+ok(await page.textContent('#soundRows [data-snd=music] b') === '20%', 'volume label');
+await page.tap('#soundRows [data-snd=music] button'); await page.waitForTimeout(200);
 ok(await ev(() => document.getElementById('btnMusic').classList.contains('off')), 'menu OFF syncs top button');
-await page.tap('#segMusic button[data-v=on]'); await page.waitForTimeout(200);
+await page.tap('#soundRows [data-snd=music] button'); await page.waitForTimeout(200);
 // ladder stages each get their theme
 const prof = JSON.parse(await ev(() => localStorage.getItem('capsule.profile.v1')) || '{}');
 await ev(() => { const p = JSON.parse(localStorage.getItem('capsule.profile.v1') || '{}'); p.ladder = { cleared: 4 }; localStorage.setItem('capsule.profile.v1', JSON.stringify(p)); });
@@ -65,7 +65,7 @@ for (let i = 0; i < 5; i++) {
 }
 // win -> fades to menu theme after the stinger
 await ev(() => { const c = window.__capsule; c.state.winner = 'player'; });
-await ev(() => document.getElementById('btnSound').click()); await ev(() => document.getElementById('btnSound').click());
+for (let i = 0; i < 2; i++) await ev(() => document.querySelector('#soundRows [data-snd=fx] button').click());
 await page.waitForTimeout(4500);
 ok(await ev(() => window.__capsule.musicTheme) === 'menu', 'after match -> menu theme');
 console.log('oscillators created:', await ev(() => window.__oscs));

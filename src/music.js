@@ -159,12 +159,12 @@ export function currentTheme() { return cur ? cur.id : pendingId; }
 export function trackInfo() { return cur && cur.tape ? { src: cur.theme.track.src, at: cur.tape.where(), playing: cur.tape.playing() } : null; }
 
 // Call once with the shared AudioContext (after a user gesture).
-export function attachMusic(audioCtx) {
+export function attachMusic(audioCtx, out = audioCtx && audioCtx.destination) {
   if (!audioCtx || ctx) return;
   ctx = audioCtx;
   comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
   bus = ctx.createGain(); bus.gain.value = 0;
-  bus.connect(comp).connect(ctx.destination);
+  bus.connect(comp).connect(out);
   const n = ctx.sampleRate; noiseBuf = ctx.createBuffer(1, n, n);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   // simple feedback echo for arps
