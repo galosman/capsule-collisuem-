@@ -100,3 +100,13 @@ export function shotStyle(c) { return (c && c.shot && SHOT_STYLES[c.shot]) ? c.s
 export function shotPlan(style, atk, def, acc = 0.6, rng = Math.random) {
   return (SHOT_STYLES[style] || SHOT_STYLES.bar).plan(atk, def, acc, rng);
 }
+
+// v2.157 Timing setting "Relaxed" (casual batch 1): the green part lasts 150 ms longer (75 on each side), the gold one 40 ms,
+// Duck Shoot targets stay 150 ms longer and are a bit bigger. Same results, same bonuses. sweep = how long the bar runs (ms).
+export const RELAX = { green: 75, gold: 20, duck: 150, size: 1.15, spot: 1.4 };
+export function relaxPlan(style, plan, sweep = 900) {
+  if (style === 'duck') return { ...plan, life: plan.life + RELAX.duck, gap: plan.gap + Math.round(RELAX.duck / 2), size: Math.round(plan.size * RELAX.size) };
+  if (style === 'reticle') return { ...plan, green: plan.green * RELAX.spot, gold: plan.gold * RELAX.spot };
+  const ms = plan.ms || sweep, wide = ([a, b], t) => [Math.max(0, a - t / ms), Math.min(1, b + t / ms)];
+  return { ...plan, green: wide(plan.green, RELAX.green), gold: wide(plan.gold, RELAX.gold) };
+}

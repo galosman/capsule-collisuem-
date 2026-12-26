@@ -63,7 +63,7 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
-import { SHOTS, parryPrompt, forced as forcedTiming, clock as timingClock } from './timing.js';
+import { SHOTS, parryPrompt, setTiming, setCueSound, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
@@ -110,7 +110,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.156.0';
+const VERSION = '2.157.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -135,7 +135,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', mode: 'skirmish', stage: 0, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto' };
+const settings = { difficulty: 'normal', map: 'classic', mode: 'skirmish', stage: 0, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto', timing: 'standard' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -1128,7 +1128,8 @@ function refreshUI() {
   const btnA = $('btnAttack'), prev = $('preview');
   if (act && s && t && t.alive && canAttack(state, s, t)) {
     const p = previewDamage(state, s, t), tc = cfgOf(t);
-    fore = forecastAttack(state, s, t);
+    const steadyAim = cfgOf(s).aim && settings.timing === 'auto';
+    fore = forecastAttack(state, s, t, steadyAim ? 'green' : null);
     const life = lifeLeft(s, t), hit = fore && fore.list.find((c) => c.id === t.id), ko = !!(hit && hit.ko);
     const share = hit && !ko ? (hit.from - hit.to) / Math.max(1, p.normal) : 1, real = (n) => Math.round(n * share);   // shields and passives of the other side are in it
     const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">KO ON CRIT</span> ' : '') +
@@ -1154,7 +1155,7 @@ function refreshUI() {
     if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
     { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
-    const am = cfgOf(s).aim; if (am) txt += ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
+    const am = cfgOf(s).aim; if (am) txt += steadyAim ? ' · <span class="adv">auto aim +' + am.green + '</span>' : ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
     { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + Math.round(c * 100) + '%</span>'; }
     if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
@@ -1461,6 +1462,16 @@ const zoneTex = (() => { let t = null; return () => {
   const gr = g.createRadialGradient(32, 32, 6, 32, 32, 44); gr.addColorStop(0, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0.7)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(3, 3, 58, 58);
   t = new THREE.CanvasTexture(c); return t;
+}; })();
+// Boss attacks that land next turn: purple, with their own sign (a struck-out shield = nothing parries this), not only a colour
+const tellTex = (() => { let t = null; return () => {
+  if (t) return t;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 12, 64, 64, 88); gr.addColorStop(0, 'rgba(208,76,255,0.3)'); gr.addColorStop(1, 'rgba(208,76,255,0.75)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#d04cff'; g.lineWidth = 8; g.strokeRect(6, 6, 116, 116);
+  g.fillStyle = '#2a0638'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(64, 30); g.lineTo(90, 40); g.quadraticCurveTo(92, 78, 64, 98); g.quadraticCurveTo(36, 78, 38, 40); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#2a0638'; g.lineWidth = 17; g.beginPath(); g.moveTo(34, 96); g.lineTo(94, 32); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke();
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }; })();
 let zoneSig = '';
 function syncZones(force = false) {
@@ -2431,7 +2442,7 @@ async function playTell(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   await camWait([u], 150); if (v.ink && v.ink.has('flare')) v.ink.setFrame(tellPose(ev)); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
   fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
-  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn.', 'e'); await sleep(800);
+  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e'); await sleep(800);
 }
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
@@ -2632,7 +2643,7 @@ function syncGoal() {
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.055, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
   for (const t of (started && state.tell && state.units.some((u) => u.id === state.tell.by && u.alive) && state.tell.tiles) || []) {   // v2.89 a boss attack that lands when you end your turn
-    const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.06, TS - 0.06), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xd04cff, transparent: true, opacity: 0.95, depthWrite: false }));
+    const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.06, TS - 0.06), new THREE.MeshBasicMaterial({ map: tellTex(), transparent: true, opacity: 0.95, depthWrite: false }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.075, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
@@ -2825,7 +2836,9 @@ async function playAiAction(a, team, tk) {
       refreshUI(); await camWait([at, df], 300); await sleep(260); if (tk !== runToken) return false;
       const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
       const r = renderer.domElement.getBoundingClientRect();
-      timing = { parry: await parryPrompt((tmpV.x * 0.5 + 0.5) * r.width + r.left, (-tmpV.y * 0.5 + 0.5) * r.height + r.top) };
+      if (settings.timing === 'auto' && !timingForced()) timing = { parry: 'perfect' };
+      else timing = { parry: await parryPrompt((tmpV.x * 0.5 + 0.5) * r.width + r.left, (-tmpV.y * 0.5 + 0.5) * r.height + r.top) };
+      if (timing.parry === 'miss') tooFast();
       if (tk !== runToken) return false;
     }
     const evs = performAttack(state, at, df, Math.random, timing);
@@ -3021,6 +3034,14 @@ async function playerMove(unit, x, z) {
   busy = false; refreshUI(); checkAutoEnd();
 }
 
+// v2.157 ⚙ Timing (timing.js). Whoever keeps missing on Standard hears about the setting once (new players after the first miss).
+const timingForced = () => !!(forcedTiming.aim || forcedTiming.parry);
+setTiming(settings.timing); setCueSound(() => sfx.tick());
+let missed = 0;
+function tooFast() {
+  if (settings.timing !== 'standard' || settings.timeTip || ++missed < (campaign.hintsOn ? 1 : 3)) return;
+  settings.timeTip = 1; saveSettings(); logLine('Too fast? ⚙ <b>Timing</b> gives you more time, or taps for you.', 'p');
+}
 async function playerAttack(attackerId, defenderId) {
   const at = U(attackerId), df = U(defenderId), tk = runToken;
   let timing = {};
@@ -3034,7 +3055,8 @@ async function playerAttack(attackerId, defenderId) {
     const style = DEV && SHOT_STYLES[settings.devShot] ? settings.devShot : shotStyle(ac);
     const plan = shotPlan(style, ac.atk, dc.def, am.acc, Math.random);
     const sub = (SHOT_STYLES[style].tough ? 'DEF ' + dc.def + ' vs ATK ' + ac.atk + ' · ' : '') + aimSub(ac);
-    timing = { aim: await SHOTS[style](plan, sub) };
+    if (settings.timing === 'auto' && !devTry && !timingForced()) timing = { aim: 'green' };
+    else { timing = { aim: await SHOTS[style](plan, sub) }; if (timing.aim === 'miss') tooFast(); }
     if (tk !== runToken) return;
     busy = false;
   }
@@ -3732,7 +3754,7 @@ const soundRows = initSoundRows({ settings, onChange: (id, done) => {
   if (id === 'voice') voiceSample(); else if (id !== 'music') sfx.hit();   // hear how loud it is now
 } });
 soundRows.add($('soundRows'));
-ui2 = initPolish({ soundRows, settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; if (state) refreshUI(); } });
+ui2 = initPolish({ soundRows, settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; setTiming(settings.timing); if (state) refreshUI(); } });
 setTimeout(() => applyQuality());
 initWideLayout({ settings });
 $('btnMenu').addEventListener('click', () => { unlock(); openMenu(); });

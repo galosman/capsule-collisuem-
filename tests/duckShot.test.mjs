@@ -65,3 +65,14 @@ test('standby styles: plans + judges are fair and scale with toughness/accuracy'
     assert.ok(gold); assert.equal(S.reticleResult(p, p.ms + 10), 'miss');
   }
 });
+
+test('v2.157 Relaxed: every style gets more time, the results stay the same kind', async () => {
+  const { relaxPlan, shotPlan, SHOT_IDS, zoneResult } = await import('../src/shots.js'); let n = 1; const rng = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  for (const id of SHOT_IDS) for (let i = 0; i < 60; i++) {
+    const p = shotPlan(id, 25, 20, 0.35 + (i % 6) / 10, rng), before = JSON.stringify(p), q = relaxPlan(id, p, 900); assert.equal(JSON.stringify(p), before);
+    if (id === 'duck') { assert.equal(q.life, p.life + 150); assert.equal(q.n, p.n); assert.ok(q.size > p.size && q.gap > p.gap); continue; }
+    if (id === 'reticle') { assert.ok(q.green > p.green && q.gold > p.gold && q.spot === p.spot); continue; }
+    const ms = p.ms || 900, len = (z) => (z[1] - z[0]) * ms; assert.ok(len(q.green) > len(p.green) + 74 && len(q.green) < len(p.green) + 151);
+    assert.ok(q.green[0] >= 0 && q.green[1] <= 1 && q.gold[0] >= q.green[0] && q.gold[1] <= q.green[1]); assert.equal(zoneResult((p.gold[0] + p.gold[1]) / 2, q), 'gold');
+  }
+});

@@ -1,4 +1,4 @@
-import { duckResult, zoneResult, reticleAt, reticleResult } from './shots.js';
+import { duckResult, zoneResult, reticleAt, reticleResult, relaxPlan, RELAX } from './shots.js';
 // Capsule Coliseum v2.9 — action-timing overlays (DOM + CSS only, compositor-friendly transforms).
 // aimBar():      Ranger shot. A cursor sweeps the bar once (~0.9 s); tap anywhere to lock. → 'miss' | 'green' | 'gold'
 // parryPrompt(): Timed-parry defender. A ring shrinks onto the unit (~0.8 s); tap when it closes. → 'perfect' | 'miss'
@@ -12,10 +12,12 @@ export function aimResult(f, z = AIM) {
   if (f >= z.green[0] && f <= z.green[1]) return 'green';
   return 'miss';
 }
-export function parryResult(elapsedMs) {
-  const f = elapsedMs / PARRY_T.ms;
-  return f >= PARRY_T.window[0] && elapsedMs <= PARRY_T.ms + PARRY_T.grace ? 'perfect' : 'miss';
-}
+// v2.157 ⚙ Timing: 'standard' | 'relaxed' (150 ms more and a "!" when it's time) | 'auto' (main.js never opens a prompt then)
+export const TIMINGS = ['standard', 'relaxed', 'auto'];
+let easy = false;
+export const setTiming = (v) => { easy = v === 'relaxed'; };
+const parryFrom = () => PARRY_T.ms * PARRY_T.window[0] - (easy ? RELAX.green : 0), parryTo = () => PARRY_T.ms + PARRY_T.grace + (easy ? RELAX.green : 0);
+export function parryResult(elapsedMs) { return elapsedMs >= parryFrom() && elapsedMs <= parryTo() ? 'perfect' : 'miss'; }
 
 const CSS = `
 #tmOv{position:fixed;inset:0;z-index:40;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -31,6 +33,9 @@ body.tmOn #hint,body.tmOn #card,body.tmOn #ticker,body.tmOn #preview,body.tmOn #
 #tmOv .cur{position:absolute;top:-3px;bottom:-3px;left:0;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff;will-change:transform}
 #tmOv .cur.run{animation:tmSweep var(--ms) linear forwards}
 @keyframes tmSweep{from{transform:translateX(0)}to{transform:translateX(var(--w))}}
+#tmOv .cue{position:absolute;left:50%;top:34%;margin-left:-32px;width:64px;height:64px;border-radius:50%;background:#ffd75a;color:#1b1406;font:900 46px/62px system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 0 22px #ffd75a;opacity:0;pointer-events:none}
+#tmOv .cue.on{animation:tmCue .16s ease-out forwards}
+@keyframes tmCue{from{transform:scale(1.7);opacity:0}to{transform:scale(1);opacity:1}}
 #tmOv .res{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:900 34px system-ui,-apple-system,sans-serif;letter-spacing:.06em;text-shadow:0 3px 10px #000;pointer-events:none}
 #tmOv .pr{position:absolute;width:0;height:0;pointer-events:none}
 #tmOv .pr .ring{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;border:5px solid #7fd4ff;box-shadow:0 0 14px #7fd4ff;will-change:transform,opacity}
@@ -97,16 +102,20 @@ const padOn = () => document.body.classList.contains('gp');
 export const forced = { aim: null, parry: null, delay: 0 };
 export const clock = { t0: null };  // test hook: when the current prompt's clock started
 
-function run(build, durMs, decide, idle, show) {
+// Relaxed: a "!" pops up the moment a tap would count.
+const cueTop = (o, y) => { const c = document.createElement('div'); c.className = 'cue'; c.textContent = '!'; if (y) c.style.top = y; o.appendChild(c); return c; };
+let onCue = null; export const setCueSound = (f) => { onCue = f; };
+const cueOn = (c) => { if (c && c.isConnected && !c.classList.contains('on')) { c.classList.add('on'); if (onCue) onCue(); } };
+function run(build, durMs, decide, idle, show, cueAt = null, tail = 120) {
   const o = overlay();
   return new Promise((resolve) => {
-    o.innerHTML = ''; build(o); o.classList.remove('hidden'); document.body.classList.add('tmOn');
+    o.innerHTML = ''; build(o); const cue = easy && cueAt !== null ? cueTop(o) : null; let ct = null; o.classList.remove('hidden'); document.body.classList.add('tmOn');
     o.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); };  // between prompts: eat stray taps
     // The clock starts on the frame the animation starts, so the math matches what the player sees.
     let t0 = null, done = false, to = null;
     const finish = (r) => {
       if (done) return; done = true;
-      o.removeEventListener('pointerdown', tap); clearTimeout(to);
+      o.removeEventListener('pointerdown', tap); clearTimeout(to); clearTimeout(ct); if (cue) cue.remove();
       show(o, r);
       setTimeout(() => { o.innerHTML = ''; resolve(r); }, 380);
       setTimeout(() => { if (!o.firstChild) { document.body.classList.remove('tmOn'); o.classList.add('hidden'); } }, 900);
@@ -115,7 +124,8 @@ function run(build, durMs, decide, idle, show) {
     o.addEventListener('pointerdown', tap);
     requestAnimationFrame(() => {
       const el = o.querySelector('.anim'); if (el) el.classList.add('run');
-      t0 = clock.t0 = performance.now(); if (!forced[build.kind]) to = setTimeout(() => finish(idle), durMs + 120);
+      t0 = clock.t0 = performance.now(); if (!forced[build.kind]) to = setTimeout(() => finish(idle), durMs + tail);
+      if (cue) ct = setTimeout(() => cueOn(cue), cueAt);
     });
     const f = forced[build.kind];
     if (f) setTimeout(() => finish(f), forced.delay || Math.min(450, durMs * 0.6));
@@ -139,7 +149,7 @@ export function aimBar(zone = AIM, sub = '', label = 'TAP IN THE GREEN!') {
     t.textContent = r === 'gold' ? 'BULLSEYE!' : r === 'green' ? 'CRITICAL!' : 'MISS';
     t.style.color = r === 'gold' ? '#ffd75a' : r === 'green' ? '#5df0a0' : '#c9d6ea';
     o.appendChild(t);
-  });
+  }, zone.green[0] * AIM.ms);
 }
 
 // Duck Shoot: plan = rules.duckPlan() {n, life, gap, size}. Targets pop up one after another at random spots
@@ -233,12 +243,12 @@ export function lockOn(plan, sub = '') {
   return run(build, plan.ms, (ms) => zoneResult(ms / plan.ms, plan), 'miss', (o, r) => {
     const c = o.querySelector('.rg'); if (c) { const m = getComputedStyle(c).transform; c.classList.remove('run'); c.style.transform = m === 'none' ? '' : m; }
     banner(o, r);
-  });
+  }, plan.green[0] * plan.ms);
 }
 
 // Weak Spot (standby). plan = shots.reticlePlan(). The reticle is moved from the same clock the result uses.
 export function weakSpot(plan, sub = '') {
-  let box = null, ret = null, live = true;
+  let box = null, ret = null, live = true, cue = null;
   const build = (o) => {
     o.innerHTML = '<div class="shot"><div class="lab">TAP ON THE WEAK SPOT!</div><div class="ws"><i class="sp"></i><i class="ret"></i></div>' + subLine(sub) + '</div>';
     box = o.querySelector('.ws'); ret = o.querySelector('.ret');
@@ -253,12 +263,14 @@ export function weakSpot(plan, sub = '') {
       }
       const ms = clock.t0 && clock.t0 >= t0 ? performance.now() - clock.t0 : 0, q = reticleAt(plan, ms);
       ret.style.transform = 'translate(' + (W + q.x * W) + 'px,' + (W + q.y * W) + 'px)';
+      if (cue && reticleResult(plan, ms) !== 'miss') cueOn(cue); else if (cue) cue.classList.remove('on');
       requestAnimationFrame(place);
     };
+    if (easy) cue = cueTop(o, '16%');
     place();
   };
   build.kind = 'aim';
-  return run(build, plan.ms, (ms) => reticleResult(plan, ms), 'miss', (o, r) => { live = false; delete o.dataset.ret; banner(o, r); });
+  return run(build, plan.ms, (ms) => reticleResult(plan, ms), 'miss', (o, r) => { live = false; if (cue) cue.remove(); delete o.dataset.ret; banner(o, r); });
 }
 
 // Draw & Release (standby). plan = shots.holdPlan(). Press and hold to fill the meter, lift in the green.
@@ -275,9 +287,9 @@ export function drawRelease(plan, sub = '') {
     o.classList.remove('hidden'); document.body.classList.add('tmOn');
     o.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); };
     const fill = o.querySelector('.fill');
-    let t0 = null, done = false, to = null, idle = null;
+    let t0 = null, done = false, to = null, idle = null, ct = null; const cue = easy ? cueTop(o, '14%') : null;
     const finish = (r) => {
-      if (done) return; done = true; clearTimeout(to); clearTimeout(idle);
+      if (done) return; done = true; clearTimeout(to); clearTimeout(idle); clearTimeout(ct); if (cue) cue.remove();
       o.removeEventListener('pointerdown', down); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       const m = getComputedStyle(fill).transform; fill.classList.remove('run'); fill.style.transform = m === 'none' ? '' : m;
       banner(o, r);
@@ -286,7 +298,7 @@ export function drawRelease(plan, sub = '') {
     };
     const down = (e) => {
       e.preventDefault(); e.stopPropagation(); if (done || t0 !== null) return;
-      clearTimeout(idle); fill.classList.add('run'); t0 = clock.t0 = performance.now();
+      clearTimeout(idle); fill.classList.add('run'); t0 = clock.t0 = performance.now(); if (cue) ct = setTimeout(() => cueOn(cue), g[0] * plan.ms);
       to = setTimeout(() => { o.querySelector('.hd').classList.add('over'); finish('miss'); }, plan.ms);
     };
     const up = () => { if (done || t0 === null) return; finish(zoneResult((performance.now() - t0) / plan.ms, plan)); };
@@ -298,12 +310,13 @@ export function drawRelease(plan, sub = '') {
 }
 
 // Registry: style id (shots.js SHOT_STYLES) -> player (plan, sub) => Promise<'miss'|'green'|'gold'>.
+const fit = (style, plan) => (easy ? relaxPlan(style, plan, AIM.ms) : plan);
 export const SHOTS = {
-  bar: (plan, sub) => aimBar(plan, sub),
-  duck: (plan, sub) => duckShoot(plan, duckResult, sub),
-  ring: (plan, sub) => lockOn(plan, sub),
-  hold: (plan, sub) => drawRelease(plan, sub),
-  reticle: (plan, sub) => weakSpot(plan, sub)
+  bar: (plan, sub) => aimBar(fit('bar', plan), sub),
+  duck: (plan, sub) => duckShoot(fit('duck', plan), duckResult, sub),
+  ring: (plan, sub) => lockOn(fit('ring', plan), sub),
+  hold: (plan, sub) => drawRelease(fit('hold', plan), sub),
+  reticle: (plan, sub) => weakSpot(fit('reticle', plan), sub)
 };
 
 // x, y = screen position of the defending unit.
@@ -316,5 +329,5 @@ export function parryPrompt(x, y) {
   return run(build, PARRY_T.ms, parryResult, 'miss', (o, r) => {
     const t = o.querySelector('.tx'); if (t) { t.textContent = r === 'perfect' ? 'PARRY!' : 'MISSED'; t.style.color = r === 'perfect' ? '#7fd4ff' : '#c9d6ea'; }
     const ring = o.querySelector('.ring'); if (ring && r === 'perfect') { ring.style.borderColor = '#fff'; }
-  });
+  }, parryFrom(), easy ? 120 + RELAX.green : 120);
 }

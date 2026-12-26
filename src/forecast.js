@@ -16,10 +16,11 @@ function strike(state, a, d, timing) {
   const s = cloneState(state); if (!performAttack(s, unitById(s, a.id), unitById(s, d.id), plain, timing)) return null;
   return changes(state, s);
 }
-export function forecastAttack(state, a, d) {
-  const f = strike(state, a, d, {}); if (!f) return null;
-  const hit = f.list.find((c) => c.id === d.id), aim = cfgOf(a).aim, miss = aim && aim.miss < 1, parry = parryChance(state, a, d) > 0;
-  if (hit && hit.ko && (miss || parry)) { const w = strike(state, a, d, { ...(miss ? { aim: 'miss' } : {}), ...(parry ? { parry: 'perfect' } : {}) }), c = w && w.list.find((q) => q.id === d.id); hit.sure = !!(c && c.ko); }
+// aim: 'green' when the shot is always a good one (⚙ Timing: Auto)
+export function forecastAttack(state, a, d, aimed = null) {
+  const f = strike(state, a, d, aimed ? { aim: aimed } : {}); if (!f) return null;
+  const hit = f.list.find((c) => c.id === d.id), aim = cfgOf(a).aim, miss = !aimed && aim && aim.miss < 1, parry = parryChance(state, a, d) > 0;
+  if (hit && hit.ko && (miss || parry)) { const w = strike(state, a, d, { ...(miss ? { aim: 'miss' } : aimed ? { aim: aimed } : {}), ...(parry ? { parry: 'perfect' } : {}) }), c = w && w.list.find((q) => q.id === d.id); hit.sure = !!(c && c.ko); }
   return f;
 }
 export function forecastAbility(state, u, x, z) {

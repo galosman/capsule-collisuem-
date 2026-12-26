@@ -52,6 +52,7 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 #card .bar::before{content:'';position:absolute;z-index:1;left:var(--fa,0%);top:0;bottom:0;width:var(--fw,0%);background:repeating-linear-gradient(120deg,#fff3ee 0 4px,#e8213f 4px 8px)}#card .bar.heal::before{background:#43d17a}
 #preview .pvK{font-size:14.5px}#preview .pvT{font-size:11px;font-weight:700;opacity:.88;margin-top:2px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
+#setPanel #setTime{min-width:84px;font-size:11.5px;padding-left:6px;padding-right:6px}
 html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}
 #glNote.show{display:block}
@@ -69,6 +70,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   const row = (id, label, sub) => '<div class="srow"><div class="tx">' + label + '<small>' + sub + '</small></div><button id="' + id + '"></button></div>';
   panel.innerHTML = '<h4>SOUND</h4><div id="setSound"></div><h4>BATTLE SETTINGS</h4>' +
     '<div class="srow"><div class="tx">Battle log<small>Everything that happened this fight</small></div><button id="setLog">OPEN</button></div>' +
+    '<div class="srow"><div class="tx">Timing<small id="setTimeS"></small></div><button id="setTime"></button></div>' +
     row('setDanger', 'Danger zone', 'Red tiles: where enemies can hit you next turn') +
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Ink splashes, hit-stop, ULT cut-ins and finishes') +
@@ -84,7 +86,12 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   soundRows.add(document.getElementById('setSound'));
 
   const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
+  // v2.157 timed shots and parries: who wants them easier picks it here, bosses and Ranked included
+  const TIME_TXT = { standard: 'Timed shots and parries at full speed', relaxed: 'More time, and a ! when to tap', auto: 'No tapping: always a good hit or a parry, never the gold bonus' };
+  const paintTime = () => { const v = TIME_TXT[settings.timing] ? settings.timing : 'standard', b = document.getElementById('setTime'); b.textContent = v.toUpperCase(); b.classList.toggle('on', v !== 'standard'); document.getElementById('setTimeS').textContent = TIME_TXT[v]; };
+  document.getElementById('setTime').addEventListener('click', (e) => { e.stopPropagation(); const k = Object.keys(TIME_TXT); settings.timing = k[(k.indexOf(settings.timing) + 1) % k.length]; saveSettings(); sfx.select(); paintTime(); onChange('timing'); });
   const paint = () => {
+    paintTime();
     for (const [id, k] of Object.entries(toggles)) { const b = document.getElementById(id); b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); b.setAttribute('aria-pressed', String(!!settings[k])); }
     gear.classList.toggle('dz', !!settings.danger);
     const f = +settings.focusFade || 0, fi = document.getElementById('setFocus');
