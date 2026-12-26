@@ -221,7 +221,7 @@ export const HUNT_UNITS = {
   beakBoss: {
     name: 'London Beak', element: 'Neutral', human: true, hp: BEAK.hp, atk: BEAK.atk, def: BEAK.def, move: BEAK.move, range: 1, crit: BEAK.crit, movement: 'stride', model: 'londonBeak', modelAs: 'londonBeak',
     coat: 0x2c2a26, hat: 0x141210, unitClass: 'melee', rage: true, actions: Infinity, caught: true, role: 'Boss',
-    trait: `Human (Neutral). Every second round he picks whoever stands most alone and jumps on them: the ground lights up a whole turn before. He doesn't see your traps. Rage: full after ${RAGE.full} rounds without a knockout, then he snaps. Below half HP the hat comes off for good.`,
+    trait: `Human (Neutral). Every second round he picks whoever stands most alone and jumps on them: the ground lights up a whole turn before. He fights alone, so only his AP limits how often he strikes in a turn, not the usual two actions. He doesn't see your traps. Rage: full after ${RAGE.full} rounds without a knockout, then he snaps. Below half HP the hat comes off for good.`,
     ability: LAST_CALL, zerkAbility: RED_ARC
   },
   // Grown Seraphina as a piece on the board. Stand-in art: her commander picture.
