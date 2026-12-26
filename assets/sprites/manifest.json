@@ -535,5 +535,6 @@
   "bondCaptain": {"as": "mkRedCloak"},
   "bondBrute": {"as": "mkBrute"},
   "bondLookout": {"as": "mkLookout"},
+  "waterArcher": {"h": 2.0, "smooth": true, "lazy": true},
   "aethelSerpent": {"h": 4.33, "smooth": true, "flip": true, "lazy": true, "loops": {"idle": {"n": 4, "fps": 3}}}
 }

@@ -11,7 +11,8 @@ import { LEVEL5_UNIT } from './levelFive.js';
 import { COLD_UNITS } from './coldStory.js';
 import { HUNT_UNITS } from './beakHunt.js';
 
-import { SERPENT } from './serpentTuning.js';
+import { SERPENT, ARCHERS } from './serpentTuning.js';
+const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
 
 export const STORY_UNITS = {
   ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
@@ -100,8 +101,14 @@ export const STORY_UNITS = {
   // says why it is there (Justin is holding that back).
   aethelSerpent: {
     name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', actions: Infinity, escapes: true, waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
-    role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Her big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around herself. Below half HP she gets faster.',
+    role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Her big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around herself. Below half HP she gets faster. She dives away from a ULT, and when she is hurt badly in one turn; then she needs a few turns before she can do it again. Her water archers can only be hit by Kira.',
     ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', ...SERPENT.burst, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
+  },
+  // Her archers (v2.172, serpentTricks.js): water in the shape of a person. `onlyBy` = nobody else's hits, ULTs or skills touch
+  // them, `turret` = they never act on their own, they shoot as you end your turn.
+  waterArcher: {
+    name: 'Water Archer', element: 'Water', ...archerStats, move: 0, range: 2, crit: 0, model: 'waterArcher', onlyBy: 'kira', turret: true, waterWalk: true, coat: 0x3f9fc4, hat: 0x2a6f94, unitClass: 'ranger',
+    role: 'Summoned', trait: 'Made of water, out where only Kira can reach. As you end your turn it shoots whoever is nearest, up to 5 tiles away. Tall things stop the arrow. If Kira falls, the archers sink.'
   },
   // The Square (v2.136, Seraphina's prologue): the two friends before anything went wrong, and a stonemason who has had enough.
   seraphinaYoung: {

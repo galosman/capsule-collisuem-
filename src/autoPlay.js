@@ -3,7 +3,7 @@
 //  - a boss attack is shown for next turn (state.tell): the commander steps out of it first,
 //  - your own character's ULTs (HERO_ULTS): used on the biggest enemy once somebody is in reach,
 //  - "hold the formation" (holdGoal.js): everybody gets behind the shield and stays there.
-import { reachable, performMove, cloneState, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt } from './rules.js';
+import { reachable, performMove, cloneState, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt, ultDodged } from './rules.js';
 import { planAction } from './ai.js';
 import { wayOut } from './bossTells.js';
 import { isDodge, dodger, dodgeAuto } from './dodgeGoal.js';
@@ -25,6 +25,7 @@ function heroUlt(s, team) {
   if (!s.cmd || s.cmd[team] !== 'hero' || !ultReady(s, team) || !livingUnits(s, team).some((u) => attackTargets(s, u).length)) return null;
   const big = livingUnits(s, team === 'player' ? 'enemy' : 'player').sort((a, b) => b.hp - a.hp)[0], mid = (v) => Math.min(s.board.length - 2, Math.max(1, v)); if (!big) return null;
   const target = { x: mid(big.x), z: mid(big.z), size: 3 };
+  if (ultDodged(s, team, target)) return null;   // she would dive away from it: wait until she can't
   return performUlt(cloneState(s), team, target) ? { type: 'ult', target } : null;
 }
 function closeRanks(s) {

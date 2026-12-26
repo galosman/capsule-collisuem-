@@ -9,7 +9,9 @@ import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
-import { pickCracks } from './crumble.js';
+import { pickCracks, landFrom } from './crumble.js';
+import { diveIn, diveSpot, archerSpot, pickArcherSpot } from './serpentTricks.js';
+import { SERPENT, ARCHERS } from './serpentTuning.js';
 import { nextTell, follows, followTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
@@ -291,7 +293,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'escape', turns: 5 }                            escapeGoal.js: nobody can fall, at round 5 the story takes over
 //   { kind: 'dodge', who, swings: 2 }                       dodgeGoal.js: get out of the way, then one ability ends it
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
-// Extras for any goal: `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
+// Extras for any goal: `dive` + `archers` (serpentTricks.js), `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
 // `spread` [{ turn, tiles: [[x, z], ...] }] turn into Lava then (they burn from the next turn on).
 export const wavesLeft = (s) => ((s.goal && s.goal.waves) || []).some((w) => w.turn > s.turnNumber);
@@ -365,6 +367,76 @@ function tellTurn(s, rule, teller) {
   if (!t || !t.tiles.length) return [];
   s.tell = { ...t, by: teller.id }; return [{ type: 'tell', kind: t.kind, name: t.name, hint: t.hint, unitId: teller.id, tiles: t.tiles.slice() }];
 }
+// v2.172 Seaperiar's tricks (serpentTricks.js). Only `onlyBy` can hurt a piece that has it, whatever the attack is.
+export const beyond = (u, f) => { const by = CONFIG.monsters[f.type].onlyBy; return !!by && by !== (u && u.type); };
+const theBoss = (s) => s.goal && s.units.find((u) => u.alive && u.type === s.goal.who && u.team === 'enemy');
+// Which version of the archers she calls (ARCHERS in serpentTuning.js); dev mode switches between them.
+export function setArchers(id) { const v = ARCHERS[id] || ARCHERS[SERPENT.archers.version], { hp, atk, def } = v; Object.assign(CONFIG.monsters.waterArcher, { hp, atk, def }); return v; }
+const archersUp = (s) => s.units.filter((u) => u.alive && CONFIG.monsters[u.type].turret);
+export const canDive = (s) => { const b = s.goal && s.goal.dive && !s.winner && theBoss(s); return !!(b && !b.frozen && !diveIn(s)); };
+function dive(s, why, avoid) {
+  const b = canDive(s) && theBoss(s); if (!b) return null;
+  const to = diveSpot(s, tilesOf(b), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'),
+    (x, z) => tilesOf(b, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, b) && Number.isFinite(enterCost(b, terrainAt(s, t.x, t.z)))), avoid);
+  if (!to) return null;
+  const from = { x: b.x, z: b.z }; b.x = to.x; b.z = to.z; s.goal.diveAt = s.turnNumber + s.goal.dive.rest;
+  return { type: 'dive', why, unitId: b.id, from, to, ready: s.goal.diveAt };
+}
+// Ask after every action of yours: did that hurt her enough to go under? Returns the event or null.
+export function diveIfHurt(s) {
+  const b = s.turn === 'player' && canDive(s) && theBoss(s); if (!b) return null;
+  useBoard(s); const had = s.goal.hpAt === undefined ? b.maxHp : s.goal.hpAt;
+  return had - b.hp >= s.goal.dive.hurt ? dive(s, 'hurt') : null;
+}
+// The tiles a ULT of the player's side is about to hit (null = it aims at nothing).
+function ultTiles(s, team, t) {
+  const ult = COMMANDERS[s.cmd[team]].ult;
+  if (ult.kind === 'row') return s.board.map((_, x) => ({ x, z: t.z }));
+  return ult.kind === 'area' && Number.isInteger(t.x) && Number.isInteger(t.z) ? ultAreaTiles(s.cmd[team], { ...t, size: t.size || ult.size }) : null;
+}
+// Would she get out of this ULT?
+export function ultDodged(s, team, t = {}) {
+  const b = team === 'player' && canDive(s) && theBoss(s), tiles = b && ultTiles(s, team, t);
+  return !!tiles && tilesOf(b).some((q) => tiles.some((a) => a.x === q.x && a.z === q.z));
+}
+function sinkArchers(s) {
+  const up = archersUp(s); for (const u of up) { u.hp = 0; u.alive = false; u.downed = true; }
+  return up.length ? [{ type: 'archers', phase: 'gone', ids: up.map((u) => u.id) }] : [];
+}
+function archerTurn(s, rule) {
+  const kira = s.units.find((u) => u.alive && u.team === 'player' && u.type === rule.who); if (!kira) return sinkArchers(s);
+  const out = [], hero = symbolOf(s, 'player') || kira, land = landFrom(s.board, hero.x, hero.z, new Set()), ground = (x, z) => land.has(x + ',' + z), see = (a, b) => clearLine(s, a, b);
+  const spot = (u) => pickArcherSpot(s, archersUp(s).filter((a) => a !== u), kira, ground, see, (x, z) => !!unitAt(s, x, z));
+  const moved = [];
+  for (const u of archersUp(s)) {   // the ground in front of it fell: it drifts to where Kira can reach it again
+    if (archerSpot(s, u.x, u.z, ground, see)) continue;
+    const to = spot(u), from = { x: u.x, z: u.z };
+    if (to) { u.x = to.x; u.z = to.z; moved.push({ unitId: u.id, from, to }); } else { u.hp = 0; u.alive = false; u.downed = true; out.push({ type: 'archers', phase: 'gone', ids: [u.id] }); }
+  }
+  if (moved.length) out.push({ type: 'archers', phase: 'drift', moved });
+  if (s.turnNumber < rule.first || (s.turnNumber - rule.first) % rule.every) return out;
+  const ids = [], c = CONFIG.monsters.waterArcher;
+  while (archersUp(s).length < rule.n) {
+    const at = spot(null); if (!at) break;
+    const u = { id: 'enemy-wa' + s.turnNumber + '-' + ids.length, type: 'waterArcher', team: 'enemy', x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true };
+    s.units.push(u); ids.push(u.id);
+  }
+  if (ids.length) out.push({ type: 'archers', phase: 'rise', ids });
+  return out;
+}
+// Who an archer would shoot right now: the nearest of yours it can see (a tie: the weakest), never the commander.
+export function archerAim(s, a) {
+  const r = s.goal && s.goal.archers ? s.goal.archers.reach : 0;
+  return livingUnits(s, 'player').filter((u) => !isProp(u) && !cfgOf(u).isSymbol && chebyshev(u, a) <= r && canSee(s, a, u, r)).sort((p, q) => chebyshev(p, a) - chebyshev(q, a) || p.hp - q.hp)[0] || null;
+}
+function volley(s) {
+  const shots = [];
+  for (const a of archersUp(s)) {
+    const u = !s.winner && archerAim(s, a); if (!u) continue;
+    shots.push({ by: a.id, ...hit(s, a, u, previewDamage(s, a, u, { ability: true }).normal) });
+  }
+  return shots.length ? [{ type: 'archers', phase: 'shoot', shots }] : [];
+}
 const FOR_GOOD = 99;   // berserk turns of a boss whose hat never goes back on
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
@@ -374,8 +446,10 @@ function goalTurn(s) {
   if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
-  const boss = g.rage && !g.raged && s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive);
-  if (boss && boss.hp < boss.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: boss.id, ap: g.rage.ap }); if (g.rage.zerk && hasRage(boss)) out.push({ ...snap(s, boss), turns: boss.zerk = FOR_GOOD }); }
+  const b = g.rage && !g.raged && theBoss(s);
+  if (b && b.hp < b.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: b.id, ap: g.rage.ap }); if (g.rage.zerk && hasRage(b)) out.push({ ...snap(s, b), turns: b.zerk = FOR_GOOD }); }
+  if (g.archers) out.push(...archerTurn(s, g.archers));
+  if (g.dive && theBoss(s)) g.hpAt = theBoss(s).hp;
   const sp = (g.spread || []).find((e) => e.turn === s.turnNumber);
   if (sp) {
     const tiles = sp.tiles.filter(([x, z]) => SPAWN_OK.has(s.board[z][x]));
@@ -821,7 +895,7 @@ function syncDeaths(s) {
 }
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
 export function sandsVictims(s, team, z) {
-  return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && tilesOf(f).some((t) => t.z === z));
+  return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !beyond(null, f) && tilesOf(f).some((t) => t.z === z));
 }
 // Resurrection: a free tile within 2 of the Commander that the unit could stand on (nearest first).
 export function reviveSpot(s, u) {
@@ -855,7 +929,7 @@ export function rewriteArea(x, z, size) {
 }
 export function rewriteVictims(s, team, x, z, size) {
   const area = rewriteArea(x, z, size);
-  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && fogged(s, u)) &&
+  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && (fogged(s, u) || beyond(null, u))) &&
     tilesOf(u).some((t) => area.some((a) => a.x === t.x && a.z === t.z)));
 }
 // v2.39: the tiles and victims of an 'area' ULT for commander `id` (Cleo: square, Therma: 3x3 by mode,
@@ -874,7 +948,7 @@ export function ultAreaVictims(s, team, t) {
   if (id === 'cleo' || !id) return rewriteVictims(s, team, t.x, t.z, t.size);
   const area = ultAreaTiles(id, t), inA = (u) => tilesOf(u).some((q) => area.some((a) => a.x === q.x && a.z === q.z));
   const mine = t.effect === 'hype';
-  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u)) && inA(u));
+  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u) && !beyond(null, u)) && inA(u));
 }
 // v2.39 statuses from the reworked ULTs.
 export const calmed = (s, u) => !!(u.status && u.status.calm) && u.status.calm === turnStamp(s);
@@ -942,6 +1016,7 @@ export function performUlt(s, team, target = {}) {
   if (s.winner || s.turn !== team || !ultReady(s, team)) return null;
   const id = s.cmd[team], ult = COMMANDERS[id].ult;
   const ev = { type: 'ult', team, id: ult.id, cmd: id, name: ult.name, hits: [] };
+  if (ultDodged(s, team, target || {})) ev.dive = dive(s, 'ult', ultTiles(s, team, target));   // v2.172 she is gone before it lands
   if (ult.kind === 'row') {
     const z = target && Number.isInteger(target.z) ? target.z : -1;
     if (z < 0 || z >= s.board.length) return null;
@@ -1052,7 +1127,7 @@ function mUltPulse(s, id, team, src, ev) {
     const zn = id === 'maelstrom' ? src : { x: src.x, z: src.z, r: 1 };
     const caster = id === 'maelstrom' ? unitById(s, src.by) : src;
     const type = caster && caster.type !== 'symbol' ? caster.type : (id === 'maelstrom' ? 'seaSerpent' : 'flameDragon');
-    const foes = livingUnits(s, opposing(team)).filter((f) => (id === 'infernoAura' ? chebyshev(f, src) <= 1 : inZone(zn, f)));
+    const foes = livingUnits(s, opposing(team)).filter((f) => !beyond(null, f) && (id === 'infernoAura' ? chebyshev(f, src) <= 1 : inZone(zn, f)));
     for (const f of foes) {
       if (s.winner) break;
       const dmg = Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));
@@ -1315,9 +1390,9 @@ export function movableTiles(state, unit) {
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
   if (isDodge(state) && unit.team === 'player') return [];   // she won't hit him
-  if (c.isSymbol || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
+  if (c.isSymbol || c.turret || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
-  return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
+  return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && !beyond(unit, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
 
 // Line of sight (v2.11): a shot from tile a to tile b is blocked if the straight line between the tile centres
@@ -1703,6 +1778,7 @@ export function endTurn(state) {
   if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > ((winModeOf(state) || {}).rounds || CONFIG.turnLimit)) decideByHealth(state);
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
+  if (next === 'enemy' && state.goal && state.goal.archers && !state.winner) events.push(...volley(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
   if (next === 'player' && state.boss && state.boss.tell) events.push(...tellTurn(state, state.boss.tell, symbolOf(state, 'enemy')));
   syncDeaths(state);
@@ -1802,7 +1878,7 @@ export function abilityTargets(state, u) {
   useBoard(state);
   if (abilityBlocked(state, u)) return [];
   const ab = abilityOf(u), out = [];
-  const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f));
+  const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f) && !beyond(u, f));
   if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'regrowth') {
     if (allies.some((a) => a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });

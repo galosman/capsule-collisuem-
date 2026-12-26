@@ -7,7 +7,7 @@
 import { follows } from './bossTells.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
-  enterCost, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
+  enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately,
@@ -114,7 +114,13 @@ function buildContext(state, team, prof) {
   ctx.ults = readUlts(state, team, (u, x, z) => dangerAt(state, ctx, u, x, z));   // charged and running monster ULTs (ultSense.js)
   ctx.distTo = (unit, x, z) => {
     if (!foeSymbol) {   // a lone boss without a Symbol: walk up to it (it may be standing in the water)
-      let d = 99; for (const q of foes) if (!isProp(q)) d = Math.min(d, chebyshev(q, { type: unit.type, x, z }));
+      const only = foes.filter((q) => CONFIG.monsters[q.type].onlyBy === unit.type);   // v2.172 the water archers: only Kira can, so Kira goes
+      if (only.length) {
+        let f = ctx.fields.get('only');
+        if (!f) { const at = []; for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) if (only.some((q) => chebyshev(q, { x: i, z: j }) <= 2 && canSee(state, { type: unit.type, x: i, z: j }, q, 2)) && Number.isFinite(enterCost(unit, terrainAt(state, i, j)))) at.push({ x: i, z: j }); f = at.length ? distanceField(state, unit.type, null, at) : new Map(); ctx.fields.set('only', f); }
+        const w = f.get(key(x, z)); if (w !== undefined) return w + 1;
+      }
+      let d = 99; for (const q of foes) if (!isProp(q) && !beyond(unit, q)) d = Math.min(d, chebyshev(q, { type: unit.type, x, z }));
       return d === 99 ? 0 : d;
     }
     let f = ctx.fields.get(unit.type);
@@ -719,7 +725,7 @@ function lastOption(state, team) {
 
 // level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
 // This KO would end the fight: their last fighter, or the last one a KO mode asks for.
-const lastOne = (s, t) => monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
+const lastOne = (s, t) => (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));

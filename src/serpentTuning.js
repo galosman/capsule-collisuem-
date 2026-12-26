@@ -7,5 +7,13 @@ export const SERPENT = {
   ap: 7, rage: { below: 0.5, ap: 2 },                          // AP per turn, and the extra AP once it is hurt
   playerAp: 7,
   crumble: { first: 2, every: 2, n: 7, keep: 24, dmg: 12 },    // the quay: rounds 2, 4, 6...
-  tell: { first: 3, every: 2, order: ['wave', 'coil'], wave: 42, coil: 50 }   // the big attacks it shows a whole turn ahead: rounds 3, 5, 7...
+  tell: { first: 3, every: 2, order: ['wave', 'coil'], wave: 42, coil: 50 },  // the big attacks it shows a whole turn ahead: rounds 3, 5, 7...
+  dive: { hurt: 30, rest: 4, away: 3 },                        // serpentTricks.js: dives away from a ULT, or once she lost `hurt` HP in one turn; ready again `rest` rounds later
+  archers: { first: 4, every: 4, n: 2, reach: 5, who: 'kira', version: 'two' },   // water archers rise in rounds 4, 8, 12..., up to `n` at once
+};
+// How strong one archer is. Dev mode switches between them (WATER ARCHERS in the test tools), SERPENT.archers.version is the real one.
+export const ARCHERS = {
+  one: { name: 'ONE HIT', hp: 16, atk: 18, def: 6 },
+  two: { name: 'TWO HITS', hp: 34, atk: 22, def: 6 },
+  tough: { name: 'TOUGH', hp: 58, atk: 30, def: 8 }
 };

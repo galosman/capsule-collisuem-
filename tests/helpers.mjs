@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap
+  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, diveIfHurt, ultDodged
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { performSub } from '../src/safeZone.js';
@@ -54,6 +54,7 @@ export function applyAction(state, action, rng) {
   } else if (action.type === 'sub') {
     if (!performSub(state, unitById(state, action.unitId), action.inId)) throw new Error('AI proposed an illegal sub: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
+  diveIfHurt(state);   // the harbor serpent goes under once she is hurt badly in one turn
   return true;
 }
 
@@ -81,7 +82,8 @@ function leavePrey(s, again = true) {
 export function heroUlt(s) {
   if (s.turn !== 'player' || !s.cmd || s.cmd.player !== 'hero' || !ultReady(s, 'player')) return null;
   const foes = livingUnits(s, 'enemy'), big = foes.slice().sort((a, b) => b.hp - a.hp)[0]; if (!big) return null;
-  if (livingUnits(s, 'player').some((u) => reachOf(s, u).length)) return performUlt(s, 'player', { x: Math.min(s.board.length - 2, Math.max(1, big.x)), z: Math.min(s.board.length - 2, Math.max(1, big.z)), size: 3 });
+  const at = { x: Math.min(s.board.length - 2, Math.max(1, big.x)), z: Math.min(s.board.length - 2, Math.max(1, big.z)), size: 3 };
+  if (livingUnits(s, 'player').some((u) => reachOf(s, u).length) && !ultDodged(s, 'player', at)) return performUlt(s, 'player', at);   // a person waits until she can't dive
   return null;
 }
 export function playAiTurn(state, team, level, rng, style = null) {

@@ -7,7 +7,7 @@ const LAND = new Set(['Plains', 'Forest', 'Ice']);
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const noise = (x, z, k) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 
-const landFrom = (board, x, z, out) => {   // every solid tile connected to (x, z), leaving out the ones in `out`
+export const landFrom = (board, x, z, out) => {   // every solid tile connected to (x, z), leaving out the ones in `out`
   const n = board.length, seen = new Set(), q = [[x, z]], ok = (i, j) => i >= 0 && j >= 0 && i < n && j < n && LAND.has(board[j][i]) && !out.has(i + ',' + j);
   if (!ok(x, z)) return seen; seen.add(x + ',' + z);
   while (q.length) { const [a, b] = q.pop(); for (const [dx, dz] of DIR4) { const i = a + dx, j = b + dz, k = i + ',' + j; if (ok(i, j) && !seen.has(k)) { seen.add(k); q.push([i, j]); } } }

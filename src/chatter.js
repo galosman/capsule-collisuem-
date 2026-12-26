@@ -138,6 +138,8 @@ export function initChatter({ enabled, blocked, speaker, onLine = null, reduced 
       if (x) wait = { lines: x.lines.slice(), from: now + 450, until: now + 3500 };
       return !!x;
     },
+    // Lines that belong to one moment of a story fight: said for sure, as soon as nothing covers the board.
+    tell(lines) { if (!enabled()) return; stop(); const now = performance.now(); wait = { lines: lines.slice(), from: now + 450, until: now + 12000 }; },
     // Every frame. Costs nothing while nobody talks.
     update(dt) {
       if (!talk && !wait) return;

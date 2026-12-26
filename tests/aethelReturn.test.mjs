@@ -30,7 +30,7 @@ test('the serpent fight: no enemy Symbol, tiles crack a round before they fall, 
   for (let seed = 0; seed < 12; seed++) {
     const s = createState({ seed, ...storyBattle('serpent', SEARCH_PARTY.pick) }), rule = s.goal.crumble; assert.ok(!symbolOf(s, 'enemy')); assert.ok(symbolOf(s, 'player'));
     for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999;   // only the ground counts here
-    const before = s.units.filter((u) => u.alive).length; let falls = 0;
+    const people = () => s.units.filter((u) => u.alive && u.type !== 'waterArcher').length, before = people(); let falls = 0;
     for (let i = 0; i < 60 && !s.winner; i++) {
       const due = (s.doomed || []).slice(); endTurn(s);
       if (s.turn !== 'player') continue;
@@ -40,7 +40,7 @@ test('the serpent fight: no enemy Symbol, tiles crack a round before they fall, 
       for (const u of s.units.filter((q) => q.alive && q.team === 'player')) assert.notEqual(s.board[u.z][u.x], 'Water', 'nobody left swimming');
       const seen = new Set(); for (const u of s.units.filter((q) => q.alive)) for (const t of tilesOf(u)) { const k = t.join ? t.join() : t.x + ',' + t.z; assert.ok(!seen.has(k)); seen.add(k); }
     }
-    assert.ok(falls >= 14); assert.equal(s.units.filter((u) => u.alive).length, before);
+    assert.ok(falls >= 14); assert.equal(people(), before);
   }
 });
 test('the squad is fixed: Kira, Bram and Talia, whatever the player owns', () => {

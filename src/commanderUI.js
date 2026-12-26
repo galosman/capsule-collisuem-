@@ -136,7 +136,7 @@ export function initCommanderUI(ctx) {
     if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
     const c = COMMANDERS[s.cmd], u = c.ult;
     let pick = '', ok = true;
-    if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.'; ok = pickRow != null; }
+    if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.' + (ctx.ultWarn({ z: pickRow }) || ''); ok = pickRow != null; }
     if (u.kind === 'enemy') {
       const f = pickUnit && ctx.unitName(pickUnit);
       pick = f ? 'Target: ' + esc(f) + ' — frozen until your next turn.' : 'Tap a glowing enemy on the board to freeze it.';
@@ -155,7 +155,7 @@ export function initCommanderUI(ctx) {
         (u.modes ? '<div class="rwRow">' + u.modes.map((m) => '<button data-mode="' + m + '" class="' + (A.effect === m ? 'on' : '') + '">' + m.toUpperCase() + '</button>').join('') + '</div>' +
           '<p style="margin:4px 0">' + (A.effect === 'hype' ? 'Your units in the 3×3: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies in the 3×3 can\'t attack or use abilities on their next turn.') + '</p>'
           : u.fixed ? '<p style="margin:4px 0">' + esc(u.desc) + '</p>' : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
-        '<div class="pick">' + (caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' : 'Tap the board to place it.') + '</div>' +
+        '<div class="pick">' + (caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' + (ctx.ultWarn(A) || '') : 'Tap the board to place it.') + '</div>' +
         '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
       panel.classList.remove('hidden');
       bindBack();

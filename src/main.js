@@ -10,7 +10,7 @@ import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import { useBoard, canStillAct } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, setArchers, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -53,6 +53,8 @@ import { readMix, levels, flip, initSoundRows } from './soundMix.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
 import { initPcControls } from './pcControls.js';
 import { initChatter } from './chatter.js';
+import { diveIn } from './serpentTricks.js';
+import { ARCHERS, SERPENT } from './serpentTuning.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
@@ -120,7 +122,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.171.0';
+const VERSION = '2.172.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1401,6 +1403,7 @@ async function playerAbility(unitId, x, z) {
   if (isDodge(state)) { const d = dodgeFoe(state); if (d.status) delete d.status.mark; if (storyEnding(tk)) return; }   // v2.139 the one move that ends it
   undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
   for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
+  await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false;
@@ -1418,6 +1421,7 @@ async function playerUlt(target) {
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
   await playUlt(ev);
   if (tk !== runToken) return;
+  await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false; refreshUI(); checkAutoEnd();
@@ -1572,6 +1576,7 @@ async function ultScene(ev) {
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
   if (!cut) banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
   await sleep(cut ? 380 : 700);
+  if (ev.dive) await playDive(ev.dive);
   { const tg = [...(ev.area || []), ...(ev.units || []).map(U), ...(ev.hits || []).filter((h) => !h.fogged).map((h) => U(h.unitId)), ev.unitId && U(ev.unitId)].filter(Boolean); if (tg.length) await camWait(tg); }   // close view: from the caster to whoever it lands on
   if (ev.id === 'sands') {
     const [c1, c2] = F.row || [0xff7a1a, 0xffc04a];
@@ -1989,7 +1994,8 @@ async function deathAnim(v, color) {
   const p = v.root.position.clone();
   if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
     fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 40, speed: 3, size: 0.24, life: 1 }); fx.kick(0.3); sfx.rumble();
-    await tween(1300, (k) => { v.root.position.y = p.y - 4.2 * k * k; v.root.rotation.z = 0.22 * k; });
+    const low = state.units.filter((u) => u.alive && CONFIG.monsters[u.type].turret).map((u) => views.get(u.id)).filter(Boolean), y = low.map((o) => o.root.position.y); for (const o of low) o.hp.sprite.visible = false;   // her archers go with her
+    await tween(1300, (k) => { v.root.position.y = p.y - 4.2 * k * k; v.root.rotation.z = 0.22 * k; low.forEach((o, i) => { o.root.position.y = y[i] - 2.4 * k * k; }); }); for (const o of low) o.root.visible = false;
     v.root.visible = false; v.root.position.copy(p); v.root.rotation.z = 0; return;
   }
   if (v.ink) {   // the ink drawing flashes white, slumps and bleeds away into the page
@@ -2536,6 +2542,48 @@ async function playSnare(ev) {
   fx.text('TRAPPED!', up(uPos(u), 2.4), { color: '#7ffff0', size: 1.2, life: 1.6 }); fx.text('-' + h.damage, up(uPos(u), 1), { color: '#c8fff8', size: 1.1 }); flashUnit(v); setFrac(v, h.hpAfter / u.maxHp);
   logLine('The trap snaps shut on <b>' + nm(u) + '</b>: ' + h.damage + ' damage' + (h.killed ? '.' : ', and his turn is over.'), 'p'); await sleep(900); if (h.killed) await deathAnim(v, 0x4ff0e0);
 }
+// v2.172 Seaperiar goes under and comes up somewhere else (serpentTricks.js), and her water archers.
+async function playDive(ev) {
+  const u = ev && U(ev.unitId), v = u && views.get(ev.unitId); if (!v) return;
+  const tk = runToken, a = posAt(u.type, ev.from.x, ev.from.z), b = uPos(u), sink = 4.2, splash = (p) => { fx.ring(p, 0x8fd8e8, { max: 3.4, life: 0.8 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 34, speed: 3, size: 0.24, life: 0.9 }); };
+  busy = true; v.root.position.copy(a); await camWait([ev.from], 120); if (tk !== runToken) return;
+  fx.text(ev.why === 'ult' ? 'SHE SENSES IT' : 'SHE DIVES', up(a, 2.6), { color: '#8fe8ff', size: 1.1, life: 1.6 }); sfx.rumble(); fx.kick(0.3); splash(a); v.hp.sprite.visible = false;
+  await tween(520, (k) => { v.root.position.y = a.y - sink * k * k; }); if (tk !== runToken) return;
+  v.root.visible = false; await camWait([u], 200); if (tk !== runToken) return;
+  v.root.position.set(b.x, b.y - sink, b.z); v.root.visible = true; sfx.rumble(); splash(b);
+  await tween(560, (k) => { v.root.position.y = b.y - sink * (1 - ease.out(k)); }); if (tk !== runToken) return;
+  v.root.position.copy(b); v.hp.sprite.visible = true; syncGoal(); paintGoalChip();
+  logLine('<b>' + nm(u) + '</b> dives ' + (ev.why === 'ult' ? 'before it lands' : 'out of trouble') + ' and comes up somewhere else. She can\'t do that again until round ' + ev.ready + '.', 'e'); await sleep(260);
+}
+async function playArchers(ev, tk) {
+  const col = 0x7fdcf2, wet = (p) => { fx.ring(p, col, { max: 1.5, life: 0.6 }); fx.burst(up(p, 0.3), 0xcdf6ff, { count: 16, speed: 2, size: 0.2 }); };
+  if (ev.phase === 'rise') {
+    await camWait(ev.ids.map(U), 150); if (tk !== runToken) return; syncViews(); sfx.windup();
+    const vs = ev.ids.map((id) => views.get(id)), y = vs.map((v) => v.root.position.y); for (const v of vs) { v.facing = initialFacing(U(v.id)); v.root.rotation.y = v.facing; wet(v.root.position); }
+    await tween(620, (k) => vs.forEach((v, i) => { v.root.position.y = y[i] - 2.2 * (1 - ease.out(k)); })); if (tk !== runToken) return;
+    logLine('<b>' + ev.ids.length + ' Water Archer' + (ev.ids.length > 1 ? 's' : '') + '</b> rise from the harbor. Only Kira can hit them.', 'e');
+    const talk = (STORY_BATTLES[match.fight] || {}).archerTalk;
+    if (talk && !state.goal.told) { state.goal.told = true; chat.tell(talk.map(([who, text]) => ({ u: who.map((t) => state.units.find((u) => u.alive && u.team === 'player' && u.type === t)).find(Boolean), text })).filter((l) => l.u).map((l) => ({ id: l.u.id, text: l.text }))); }
+    await sleep(500); return;
+  }
+  if (ev.phase === 'drift') {
+    await camWait(ev.moved.map((m) => m.to), 100); if (tk !== runToken) return;
+    for (const m of ev.moved) { const v = views.get(m.unitId); if (v) { wet(v.root.position.clone()); v.root.position.copy(uPos(U(m.unitId))); wet(v.root.position); } }
+    await sleep(350); return;
+  }
+  if (ev.phase === 'gone') {
+    const vs = ev.ids.map((id) => views.get(id)).filter(Boolean); if (!vs.length) return;
+    await camWait(ev.ids.map(U), 100); if (tk !== runToken) return; const y = vs.map((v) => v.root.position.y); for (const v of vs) { v.hp.sprite.visible = false; wet(v.root.position); }
+    await tween(700, (k) => vs.forEach((v, i) => { v.root.position.y = y[i] - 2.4 * k * k; })); for (const v of vs) v.root.visible = false;
+    if (!state.units.some((u) => u.alive && u.team === 'player' && u.type === state.goal.archers.who)) logLine('Kira is down, and the <b>Water Archers</b> sink back into the harbor.', 'p'); return;
+  }
+  for (const h of ev.shots) {
+    const a = U(h.by), u = U(h.unitId), v = views.get(h.by), w = views.get(h.unitId); if (!v || !w) continue;
+    await camWait([a, u], 80); if (tk !== runToken) return; await faceTo(v, uPos(a), uPos(u), 120); sfx.shoot(); fx.projectile(up(uPos(a), 1), up(uPos(u), 0.8), col, 300); await sleep(310); if (tk !== runToken) return;
+    sfx.hit(); wet(uPos(u)); fx.text('-' + h.damage, up(uPos(u), 0.8), { color: '#8fe8ff' }); flashUnit(w); setFrac(w, h.hpAfter / u.maxHp); w.dirty = true;
+    logLine('<b>' + nm(a) + '</b> shoots <b>' + nm(u) + '</b>: ' + h.damage + '.', 'e'); await sleep(260); if (h.killed) await deathAnim(w, col); if (tk !== runToken) return;
+  }
+}
 async function playEnrage(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   await camWait([u], 150); sfx.rumble(); fx.kick(0.4); const p = up(uPos(u), 1.2);
@@ -2724,6 +2772,7 @@ function paintGoalChip() {
   }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? state.tell.chip || (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : (b.chip || 'WIN THE FIGHT') + (g && g.snares && g.snares.length ? ' · ' + g.snares.length + ' TRAP' + (g.snares.length > 1 ? 'S' : '') : '');
+  if (g && g.dive) el.textContent += canDive(state) ? ' · DIVE READY' : ' · NO DIVE FOR ' + diveIn(state);   // always there: it decides when to use the ULT
 }
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
@@ -2790,6 +2839,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
     else if (ev.type === 'tell') await playTell(ev);
+    else if (ev.type === 'archers') await playArchers(ev, tk);
     else if (ev.type === 'strike') { await playStrike(ev); if (ev.snare && tk === runToken) await playSnare(ev); }
     if (tk === runToken) blog.flush();
   }
@@ -2905,6 +2955,7 @@ async function playAiAction(a, team, tk) {
       logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
     }
   }
+  await playDive(diveIfHurt(state)); if (tk !== runToken) return false;   // auto play
   refreshUI();
   return true;
 }
@@ -3125,6 +3176,7 @@ async function playerAttack(attackerId, defenderId) {
     if (tk !== runToken) return;
     logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
   }
+  await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false;
@@ -4084,6 +4136,7 @@ cu = initCommanderUI({
   unitPic: (type) => portraitOf(type) || monsterThumb(type, 'player', 128),
   unitName: (id) => { const u = U(id); return u && u.alive ? nm(u) : null; },
   fallen: () => ultTargets(state, 'player').filter((t) => t.unitId).map((t) => { const u = U(t.unitId); return { id: u.id, type: u.type, name: nm(u) }; }),
+  ultWarn: (t) => (ultDodged(state, 'player', t) ? ' <b style="color:#ff9a8a">She will dive away from it. Hurt her first (' + state.goal.dive.hurt + ' HP in one turn), then she can\'t.</b>' : ''),
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
   field: () => fieldAdv(),
@@ -4228,10 +4281,18 @@ const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
 const beakBtn = document.createElement('button'); beakBtn.id = 'btnBeakFight'; beakBtn.className = 'hidden'; beakBtn.innerHTML = 'JUST THE FIGHT: LONDON BEAK<small>SKIPS THE HUNT · ALL 3 TRAPS LAID · DOESN\'T CHANGE THE CHAPTER</small>';
 chapterBtns.find(([id]) => id === 'beakHunt')[1].after(beakBtn);
 beakBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('beakHunt', 'beak'); });
+// v2.172 the same for Seaperiar, with the version of her archers (Justin wants to try different ones).
+const seaBtn = document.createElement('button'); seaBtn.id = 'btnSeaFight'; seaBtn.className = 'hidden'; seaBtn.innerHTML = 'JUST THE FIGHT: SEAPERIAR<small>SKIPS THE RUINS · DOESN\'T CHANGE THE CHAPTER</small>';
+const archBtn = document.createElement('button'); archBtn.id = 'btnArchers'; archBtn.className = 'hidden'; const archIds = Object.keys(ARCHERS), archNow = () => (TESTER && ARCHERS[settings.archers] ? settings.archers : SERPENT.archers.version);
+const paintArchers = () => { const v = setArchers(archNow()); archBtn.innerHTML = 'WATER ARCHERS: ' + v.name + '<small>' + v.hp + ' HEALTH · ' + v.atk + ' ATTACK · TAP TO CHANGE</small>'; };
+chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn, archBtn); paintArchers();
+seaBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('aethelReturn', 'serpent'); });
+archBtn.addEventListener('click', () => { settings.archers = archIds[(archIds.indexOf(archNow()) + 1) % archIds.length]; saveSettings(); sfx.select(); paintArchers(); });
 // All of them on one page of the menu; the front only shows how many there are.
 const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
   { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
+  for (const b of [seaBtn, archBtn]) b.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
   beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));

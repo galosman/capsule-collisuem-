@@ -94,7 +94,8 @@ export const STORY_BATTLES = {
     lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'stage5',
     enemy: ['aethelSerpent'], noSymbol: ['enemy'],
     goalText: 'Beat her. Watch the ground.', chip: 'BEAT THE SERPENT', win: 'The water closes over her.',
-    goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: SERPENT.crumble, rage: SERPENT.rage, tell: SERPENT.tell },
+    archerTalk: [[['talia', 'bram'], 'Kira, she spawned archers!'], [['kira'], 'Annoying witch.']],   // Justin's lines, the first time only; whoever of the list still stands says it
+    goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: SERPENT.crumble, rage: SERPENT.rage, tell: SERPENT.tell, dive: SERPENT.dive, archers: SERPENT.archers },
     rows: [
       '~~~~~~~~~~',
       '~~~~~~~~~~',
