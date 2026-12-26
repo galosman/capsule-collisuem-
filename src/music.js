@@ -94,7 +94,7 @@ export const THEMES = {
     lead: { vol: 0.02, type: 'sine', density: 0.18, oct: 1 }
   },
   darkTalk: { // people making deals in the dark: the VP's phone call and the scenes in sceneMusic.js
-    track: { src: 'assets/music/midnight-quota.mp3', loop: 57.6, gain: 0.38, restart: true },   // v2.161 Justin's song, 18 bars at 75 bpm; quieter than the walking song, people talk over it
+    track: { src: 'assets/music/midnight-quota.mp3', loop: 57.6, gain: 0.38, restart: true },   // v2.162 Justin's song, 18 bars at 75 bpm; quieter than the walking song, people talk over it
     name: 'Midnight Quota', bpm: 75, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
     pad: { type: 'triangle', vol: 0.05, cutoff: 700 },
     bass: { p: '0...0.......0...', vol: 0.12, type: 'sine' },
