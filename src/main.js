@@ -110,7 +110,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.158.0';
+const VERSION = '2.159.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -967,10 +967,19 @@ function logLine(html, cls = '', full = html) {
 const nm = (u) => cfgOf(u).name;
 let bannerTimer = null;
 /* 1x / 2x (v2.154): settings.battleSpeed, played by pace.js. The last blow of a fight and scripted story fights stay at 1x. */
-setPace(() => (settings.battleSpeed === 2 && started && !menuOpen && state && !state.winner && !(ex && ex.active) && !isHold(state) && !isDodge(state) && !isEscape(state) ? 2 : 1));
+const fastOk = () => started && !menuOpen && state && !state.winner && !(ex && ex.active) && !isHold(state) && !isDodge(state) && !isEscape(state);
+setPace(() => (!fastOk() ? 1 : rush && state.turn === 'enemy' ? RUSH : settings.battleSpeed === 2 ? 2 : 1));
+// v2.159 hold the screen (or RT / Space) during the enemy turn: 4x until you let go. It drops by itself before a parry prompt,
+// and ULTs, finishes and scripted fights keep their own time (pace.js `steady`).
+const RUSH = 4, canRush = () => !!fastOk() && state.turn === 'enemy';
+let rush = null, rushT = null;
+function rushOn(src) { if (rush || !canRush()) return; gameNow(); rush = src; document.body.classList.add('rush'); paintSpeed(); }
+function rushOff(src) { if (rushT && (!src || src === 'touch')) { clearTimeout(rushT); rushT = null; } if (!rush || (src && rush !== src)) return; gameNow(); rush = null; document.body.classList.remove('rush'); paintSpeed(); }
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => rushOff('touch'), true);
+addEventListener('blur', () => rushOff()); document.addEventListener('visibilitychange', () => rushOff());
 function paintSpeed() {
   const b = $('btnSpeed'), two = settings.battleSpeed === 2;
-  b.textContent = two ? '2×' : '1×'; b.classList.toggle('on', two); b.setAttribute('aria-pressed', String(two)); b.setAttribute('aria-label', 'Battle speed: ' + (two ? 'double' : 'normal'));
+  b.textContent = rush ? '4×' : two ? '2×' : '1×'; b.classList.toggle('on', two); b.setAttribute('aria-pressed', String(two)); b.setAttribute('aria-label', 'Battle speed: ' + (two ? 'double' : 'normal'));
 }
 function toggleSpeed() { unlock(); gameNow(); settings.battleSpeed = settings.battleSpeed === 2 ? 1 : 2; saveSettings(); sfx.select(); paintSpeed(); if (gp.on) gp.toast('Battle speed ' + settings.battleSpeed + 'x'); }
 $('btnSpeed').addEventListener('click', toggleSpeed); paintSpeed();
@@ -1198,7 +1207,7 @@ function refreshUI() {
   if (!started) h = 'Choose a difficulty and start the duel';
   else if (state.winner) h = 'Match over';
   else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
-  else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
+  else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
@@ -2790,7 +2799,7 @@ async function runEnemyTurn(tk) {
     if (tk !== runToken || !await playAiAction(a, 'enemy', tk)) break;
   }
   if (tk !== runToken) return;
-  ringId = null;
+  ringId = null; rushOff();
   if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
 }
@@ -2835,6 +2844,7 @@ async function playAiAction(a, team, tk) {
     const at = U(a.attackerId), df = U(a.defenderId);
     let timing = {};
     if (df && df.team === 'player' && !autoOn && parriesLeft(df) > 0 && canAttack(state, at, df)) {
+      if (settings.timing !== 'auto') rushOff();
       ringId = at.id; ringColor = col;
       refreshUI(); await camWait([at, df], 300); await sleep(260); if (tk !== runToken) return false;
       const v = views.get(df.id); tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
@@ -3386,9 +3396,11 @@ const HOLD_MS = 420;
 function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
 dom.addEventListener('pointerdown', (e) => {
   unlock(); pts.set(e.pointerId, 1); skyPts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancelHold();
+  if (pts.size > 1) rushOff('touch');
   if (pts.size === 1) {
     const ti = tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
-    if (started && !menuOpen && pf && !e.button) holdTimer = setTimeout(() => {
+    if (canRush() && !e.button) rushT = setTimeout(() => { rushT = null; if (tapInfo === ti && ti.ok) { ti.ok = false; ti.held = true; rushOn('touch'); } }, 200);   // the card waits for your own turn
+    else if (started && !menuOpen && pf && !e.button) holdTimer = setTimeout(() => {
       holdTimer = null;
       if (tapInfo !== ti || !ti.ok || (pf.isOpen && pf.isOpen())) return;
       const hit = pick(ti.x, ti.y), u = hit && hit.unitId && U(hit.unitId);
@@ -3530,7 +3542,7 @@ function gpBattle(f, dt) {
     if (P.has('A')) placeTap(gpHit()); else if (P.has('B')) placeDrop(); else if (P.has('X')) openSeat(0); else if (P.has('Y')) placeReset(); else if (P.has('MENU')) placeStart(); else if (P.has('VIEW')) openMenu();
     return;
   }
-  if (P.has('RT')) { cycleCam(); }
+  if (canRush()) { if (P.has('RT')) rushOn('pad'); } else if (P.has('RT')) { cycleCam(); }
   if (P.has('VIEW')) {
     const o = seenAt(gpCur.x, gpCur.z) || U(insp);
     if (o && pf && !isProp(o)) { sfx.select(); pf.openMonster(o); } else openMenu();
@@ -3581,7 +3593,8 @@ function gpRoot() {
   return null;
 }
 function gpFrame(raw) {
-  const f = gp.poll(); if (!f) return;
+  const f = gp.poll(); if (rush === 'pad' && !(f && f.held.has('RT'))) rushOff('pad');
+  if (!f) return;
   const dt = Math.min(0.05, raw);
   let cursor = false;
   const tm = $('tmOv');
@@ -3649,7 +3662,7 @@ function pcConfirm() {
   if (pendMove) { const p = pendMove, s = U(sel); pendMove = null; playerMove(s, p.x, p.z); }
 }
 function pcAct(id, e) {
-  const tm = $('tmOv');
+  const tm = $('tmOv'); if (id === 'confirmUp') rushOff('key');
   if (document.body.classList.contains('tmOn') && tm && !tm.classList.contains('hidden')) {   // timing prompts: Space is the tap (Duck Shoot needs the mouse)
     const fire = (to, type) => to.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, pointerId: 78, pointerType: 'mouse', isPrimary: true }));
     if (id === 'confirm' && !tm.dataset.duck) fire(tm, 'pointerdown'); else if (id === 'confirmUp' && tm.dataset.hold) fire(window, 'pointerup');
@@ -3675,6 +3688,7 @@ function pcAct(id, e) {
   if (id === 'prevMine' || id === 'nextMine') { jump('player', id === 'nextMine' ? 1 : -1); return true; }
   if (id === 'prevFoe' || id === 'nextFoe') { jump('enemy', id === 'nextFoe' ? 1 : -1); return true; }
   if (id === 'next') { jump('player', e.shiftKey ? -1 : 1); return true; }
+  if (id === 'confirm' && canRush()) { rushOn('key'); return true; }
   if (!playerCanAct()) return true;
   if (id === 'confirm') pcConfirm();
   else if (id === 'skill') { if (sel) startAim(); else sfx.error(); }
@@ -5179,6 +5193,7 @@ window.__capsule = {
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
+  get rush() { return rush && pace(); },
   get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),
   screenOf(x, z, yOff = 0.3) {

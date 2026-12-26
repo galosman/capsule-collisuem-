@@ -50,6 +50,7 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .brush,#cutIn .who{animation-duration:1ms!important}}
 #preview .kob{display:inline-block;background:#e8213f;color:#fff;font-weight:950;padding:1px 7px;border-radius:6px;letter-spacing:.1em;box-shadow:0 0 10px #ff2a4a99;margin-right:2px}
 #card .bar::before{content:'';position:absolute;z-index:1;left:var(--fa,0%);top:0;bottom:0;width:var(--fw,0%);background:repeating-linear-gradient(120deg,#fff3ee 0 4px,#e8213f 4px 8px)}#card .bar.heal::before{background:#43d17a}
+body.rush #btnSpeed{outline:3px solid #ffd75a;outline-offset:1px}
 #hint.next{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;border-color:#5df0a0;padding:5px 16px;display:flex;flex-direction:column;justify-content:center;gap:1px;touch-action:manipulation}#hint.next small{font-size:10.5px;opacity:.8}#hint.next b{font-size:13.5px;white-space:nowrap}#hint.next{width:max-content;padding:5px 12px}html.ink #hint.next{background:#3556e8;color:#fff}
 #preview .pvK{font-size:14.5px}#preview .pvT{font-size:11px;font-weight:700;opacity:.88;margin-top:2px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
