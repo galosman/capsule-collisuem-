@@ -122,7 +122,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.174.0';
+const VERSION = '2.174.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -790,7 +790,7 @@ function camFollow(map, act) {
   camLook(list, { bias: 0.6 });
 }
 // One focus call for every camera: the whole-board view keeps its small nudge (w), the close view frames the units / tiles.
-function focusOn(list, w) {
+function focusOn(list, w = 0.3) {   // v2.174.1 without a default the MAP camera went to NaN: nothing but fog
   list = list.filter((o) => !(o.type && o.team === 'enemy' && hiddenNow(state, o)));
   if (!list.length) return 0;
   let x = 0, z = 0; for (const o of list) { const p = world(o.x, o.z); x += p.x; z += p.z; }
@@ -4780,7 +4780,7 @@ function missionFight(id, squad, solo = false) {
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
   if (isHold(state) || isDodge(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
-  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if ((boss || isHold(state)) && state.turn === 'player' && !sel && !camUser) camSquad(); checkAutoEnd(); });
+  banner(b.name.toUpperCase(), 'p', b.goalText.toUpperCase()).then(() => { if (tk !== runToken) return; if ((boss || isHold(state)) && state.turn === 'player' && !sel && !camUser) { focusGoal.set(0, 0, 0); camSquad(); } checkAutoEnd(); });
   sfx.turn();
 }
 // v2.139 the fight with Dad is taught step by step, hints on or off: walk off the purple, then her ability.

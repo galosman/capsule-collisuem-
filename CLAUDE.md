@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.174.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.174.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -210,6 +210,7 @@ Current version: **2.174.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - v2.174 ALL HER DRAWINGS ARE IN (Justin's ten sheets, archer included): states idle, walk (slither), attack (claw), skill (Brine Burst), windup > wave (Tidal Wave held, then let go), flare > coil (Coil Whip), hit, ko (slumps, then sinks), dive (senses, crouches, leaps, tail). Archers: idle, windup, attack, hit. `python3 -I tools/seaperiar/build.py` cuts both and prints the manifest numbers. Redrawing one = same file name in the project folder, run it again.
     - For any character: a play-once loop named after a big attack's kind (`ownBlow` in main.js) plays when it lands; manifest loop `"i"` = playing order, so a repeated drawing is one file; manifest `"deep"` = a pose (or each drawing of it) with a waterline of its own.
     - Test `tools/e2e-seaperiar.mjs W H tag` (POSES=1 = a picture of every pose, ART=classic, URL env without a query for live).
+  - v2.174.1 (Justin saw only fog in JUST THE FIGHT): with CAM on MAP `focusOn(list)` had no default nudge, so the camera went to NaN. `tools/e2e-bosscam.mjs W H tag` starts the boss fights in every camera; run it after camera changes (URL env without a query for live).
   - v2.172 SHE GOT HARDER (Justin 2026-12-26: Sands caught her whole, she couldn't dodge). Her own numbers stay; ALL new ones in `src/serpentTuning.js` (`SERPENT.dive`, `SERPENT.archers`, `ARCHERS`), pure picks in `src/serpentTricks.js`, rules in rules.js, screen = `playDive` / `playArchers` in main.js.
     - Dive: she goes under right before a ULT that would catch her, or after losing 30 HP in one of your turns, then not again for 4 rounds (goal chip: DIVE READY / NO DIVE FOR n, warning in the ULT panel). That is the way to beat it: hurt her first, ULT after. `diveIfHurt(state)` has to be called AFTER an action has been shown (new kinds of player actions too).
     - Water archers (`waterArcher`): up to two rise in rounds 4, 8, 12... on water nobody can stand next to; only Kira can hit them (`onlyBy`, `beyond` in rules.js: nobody else, no ULT). They shoot as you end your turn, never the commander. Kira down = they sink for good, the fight stays winnable (Justin). First time: Talia "Kira, she spawned archers!", Kira "Annoying witch." (his lines, `archerTalk` in storyBattles.js, `chat.tell`).
