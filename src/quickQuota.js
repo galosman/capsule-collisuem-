@@ -9,13 +9,19 @@ export const QUICK = {
   squad: 3,
   base: 1.6,       // commander health compared with a duel: rushing the base is possible, KOs are the point
   turns: 8,        // after this many rounds whoever has more KOs wins, then whoever has more health left
+  // Whoever goes first walks into the first punch, so their fighters start with this shield where `shield` says so. The switch: true / false.
+  // City packs and the Daily Fight were picked and tuned WITH that disadvantage, the shield tips them over (see CLAUDE.md).
+  first: { hp: 30, turns: 4 }, shield: { skirmish: true, ranked: true, city: false, daily: false },
   ap: 2            // times the normal AP of a 3v3 (4), from the first round on: nobody just walks for two turns
 };
+
+// The AP rule of a Quick Quota in one of those places (createState bigTurns).
+export const quickRule = (where) => ({ ap: QUICK.ap, calm: false, ...(QUICK.shield[where] ? { first: QUICK.first } : {}) });
 
 WIN_MODES.quick = {
   name: 'Quick Quota', short: 'QUICK QUOTA', ready: true, squad: QUICK.squad, shuffle: true, quick: true,
   maps: ['quickKhemet', 'quickAshford', 'quickAzurea'],
-  turnRule: { ap: QUICK.ap, calm: false },
+  get turnRule() { return quickRule('skirmish'); },
   note: 'About two minutes. 3v3 on a tiny board, the first team with 2 KOs wins on the spot. ★ The best place to hunt Ink-Touched capsules.',
   banner: 'FIRST TO ' + QUICK.kos + ' KOS',
   wonText: QUICK.kos + ' KOs. Quota made.',
@@ -50,5 +56,5 @@ export function firstSlots(list, n = QUICK.squad) {
 }
 export function packFight(enc, zone) {
   const place = zone.arena || zone.theme, map = PIT[place] || 'quickAzurea', theme = zone.arenaTheme || (place === 'south' ? 'south' : null);
-  return { opts: { map, squad: QUICK.squad, win: 'quick', bigTurns: WIN_MODES.quick.turnRule, symbolHpMult: { enemy: enc.symbolHp || 1 } }, team: firstSlots(enc.trio || enc.team), theme };
+  return { opts: { map, squad: QUICK.squad, win: 'quick', bigTurns: quickRule('city'), symbolHpMult: { enemy: enc.symbolHp || 1 } }, team: firstSlots(enc.trio || enc.team), theme };
 }

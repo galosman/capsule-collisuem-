@@ -11,7 +11,7 @@ import { STAGES } from './ladder.js';
 import { RIVALS } from './ladderRivals.js';
 import { COMMANDER_IDS } from './commanders.js';
 import { WIN_MODES } from './objectives.js';
-import './quickQuota.js';
+import { quickRule } from './quickQuota.js';
 import './quotaMode.js';
 
 /* ---------------------------------- 1. the rank ---------------------------------- */
@@ -115,11 +115,8 @@ export const RATING = {
 };
 // One ladder, one rank, three kinds of fight (Justin 2026-12-26: "3 v 3 quick match, 5 v 5 regular, 6 v 6 circle"). The game picks, never
 // the player. Each kind is played by exactly the rules it has in Skirmish. A new kind = one entry here + its opponents in FOES.
-// In a 3v3 whoever goes first walks into the first punch and won only 40% of the computer fights; with this shield it is about 50%
-// (1450 fights, tools/quick-sim.mjs FIRST=30 TURNS=4).
-export const FIRST_SHIELD = { hp: 30, turns: 4 };
 export const KINDS = {
-  quick: { name: 'Quick Match', size: 3, win: 'quick', how: 'First to 2 KOs wins.', fields: WIN_MODES.quick.maps.map((map) => ({ map })), opts: () => ({ bigTurns: { ...WIN_MODES.quick.turnRule, first: FIRST_SHIELD } }) },
+  quick: { name: 'Quick Match', size: 3, win: 'quick', how: 'First to 2 KOs wins.', fields: WIN_MODES.quick.maps.map((map) => ({ map })), opts: () => ({ bigTurns: quickRule('ranked') }) },
   duel: { name: 'Duel', size: 5, win: null, how: 'Beat their commander or their whole squad.', fields: ['classic', 'khemet', 'ashford', 'azurea', 1, 3].map((m) => (typeof m === 'number' ? { stage: m } : { map: m })), opts: () => ({}) },   // numbers = the water and the forest map of the five rivals
   circle: { name: 'Make Your Quota', size: 6, win: 'quota', how: 'Hold the glowing circle. 100% wins.', fields: [{ map: WIN_MODES.quota.maps[0] }], opts: () => ({ bigTurns: bigTurnsFor(6), winOpts: { overtime: true } }) }
 };

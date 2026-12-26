@@ -3,11 +3,12 @@
 import { createState, endTurn, mulberry32, ORIGINAL_TEAM } from '../src/rules.js';
 import { ZONES } from '../src/hubZones.js';
 import { bossOptions } from '../src/bossTuning.js';
-import { packFight, firstSlots, isQuickPack } from '../src/quickQuota.js';
+import { QUICK, packFight, firstSlots, isQuickPack } from '../src/quickQuota.js';
 import { createForesight } from '../src/foresight.js';
 import { playAiTurn, playGame, applyAction } from '../tests/helpers.mjs';
 const N = +process.argv[2] || 40, ONLY = process.argv[3] || '', CMDS = (process.env.CMDS || 'cleo,therma,phattra').split(','), OVR = JSON.parse(process.env.ENEMY || '{}');
 
+QUICK.shield.city = !!process.env.SHIELD || QUICK.shield.city;   // SHIELD=1 = with the shield for going first
 function quickGame(e, z, cmd, g) {
   const f = packFight({ ...e, ...OVR }, z), rng = mulberry32(300 + g * 7);
   const s = createState({ ...f.opts, seed: g, teams: { player: ORIGINAL_TEAM.slice().sort(() => rng() - 0.5).slice(0, 3), enemy: f.team }, commanders: { player: cmd, enemy: null } });

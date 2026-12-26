@@ -8,9 +8,11 @@ import { createState, endTurn, mulberry32, ROSTER, RARE, squadCost, isValidTeam 
 import { STORY_UNITS } from '../src/storyUnits.js';
 import { createForesight } from '../src/foresight.js';
 import { BOARDS, dailySetup, dailyFight } from '../src/daily.js';
+import { QUICK } from '../src/quickQuota.js';
 import { GOALS, goalMet } from '../src/goals.js';
 import { applyAction } from '../tests/helpers.mjs';
 const WANT = +(process.argv[2] || 96), N = +(process.argv[3] || 24), CMDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'], maps = Object.keys(BOARDS), OUT = path.resolve(import.meta.dirname, '../src/dailyFights.js');
+QUICK.shield.daily = !!process.env.SHIELD || QUICK.shield.daily;   // SHIELD=1 = with the shield for going first
 const SKIP = ['enforcer', 'londonBeak'];   // the Enforcer may leave the game, London Beak's drawings are a big download
 const POOL = ROSTER.filter((t) => !RARE.includes(t) && !STORY_UNITS[t] && !SKIP.includes(t));
 

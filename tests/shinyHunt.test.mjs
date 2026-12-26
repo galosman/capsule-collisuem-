@@ -110,3 +110,11 @@ test('2x: the fight clock runs twice as fast, a cinematic keeps its time', async
   await steady(async () => { assert.equal(pace(), 1); await steady(async () => {})(); assert.equal(pace(), 1); })(); assert.equal(pace(), 2);
   await assert.rejects(steady(async () => { throw new Error('x'); })()); assert.equal(pace(), 2); setPace(() => 1);
 });
+test('the shield for going first: Skirmish yes, city packs and the Daily Fight no, one switch per place turns it off', async () => {
+  const { QUICK, quickRule, packFight } = await import('../src/quickQuota.js'), { dailySetup, dailyFight } = await import('../src/daily.js'), { ZONES } = await import('../src/hubZones.js');
+  const T = { player: ['ironKnight', 'flameDragon', 'forestGolem'], enemy: ['ironKnight', 'flameDragon', 'forestGolem'] };
+  const wards = (o) => { const s = createState({ seed: 3, teams: T, ...o }); return ['player', 'enemy'].map((t) => s.units.filter((u) => u.team === t && u.status && u.status.ward).length); };
+  assert.deepEqual(wards({ map: 'quickKhemet', squad: 3, win: 'quick', bigTurns: WIN_MODES.quick.turnRule }), [3, 0]);
+  assert.deepEqual(wards(packFight(ZONES.ashford.encounters[0], ZONES.ashford).opts), [0, 0]); assert.deepEqual(wards(dailySetup(dailyFight(3))), [0, 0]);
+  QUICK.shield.skirmish = false; try { assert.ok(!quickRule('skirmish').first && !WIN_MODES.quick.turnRule.first); } finally { QUICK.shield.skirmish = true; }
+});

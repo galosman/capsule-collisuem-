@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FIRST_SHIELD, FOES, RATING, RATING_OF, draft } from '../src/ranked.js';
+import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft } from '../src/ranked.js';
+import { QUICK } from '../src/quickQuota.js';
 import { ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
 import { createForesight } from '../src/foresight.js';
 import { createProfile } from '../src/profile.js';
@@ -76,7 +77,7 @@ test('each kind brings its own rules, the same for both; in a 3v3 whoever goes f
     const f = foeFor(at({ n })), rng = mulberry32(9), s = createState({ ...fieldOf(f), seed: 4, teams: { player: draft(1, rng, f.kind), enemy: f.team }, commanders: { player: 'cleo', enemy: 'cleo' } });
     assert.equal((s.win && s.win.mode) || null, KINDS[f.kind].win); assert.equal(s.apBy ? s.apBy.player : 1, s.apBy ? s.apBy.enemy : 1);
     const hp = (t) => s.units.find((u) => u.id === t + '-symbol').maxHp, ward = (t) => s.units.filter((u) => u.team === t && u.status && u.status.ward); assert.equal(hp('player'), hp('enemy'));
-    assert.equal(ward('enemy').length, 0); assert.equal(ward('player').length > 0, f.kind === 'quick'); if (f.kind === 'quick') assert.deepEqual(ward('player')[0].status.ward, FIRST_SHIELD);
+    assert.equal(ward('enemy').length, 0); assert.equal(ward('player').length > 0, f.kind === 'quick'); if (f.kind === 'quick') assert.deepEqual(ward('player')[0].status.ward, QUICK.first);
     if (f.kind === 'circle') assert.ok(s.win.clock, 'overtime');
   }
   for (let i = 0; i < RANKS.length; i++) for (const k of KIND_IDS) { const p = playOf(i, k); assert.ok(p.word && p.draft >= 1); if (k !== 'duel') assert.ok(p.think, 'double AP would think on its own otherwise'); }

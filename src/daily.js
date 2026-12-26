@@ -5,8 +5,7 @@
 //  - The first try of the day is your result. After it you can play it again for fun, that changes nothing.
 //  - The day turns at midnight on the player's own clock, like Wordle.
 import { mulberry32 } from './rules.js';
-import { WIN_MODES } from './objectives.js';
-import { QUICK } from './quickQuota.js';
+import { QUICK, quickRule } from './quickQuota.js';
 import { ARENAS } from './arenas.js';
 import { FIGHTS } from './dailyFights.js';
 
@@ -38,7 +37,7 @@ export function dailyFight(n, list = FIGHTS) {
   return { n, map, cmd, team: team.split(' '), foeCmd, foeTeam: foeTeam.split(' '), goal: { id: goal, n: turns || 0 }, seed: 7001 + n * 31 };
 }
 export const dailySetup = (f) => ({
-  map: f.map, seed: f.seed, squad: QUICK.squad, win: 'quick', bigTurns: WIN_MODES.quick.turnRule,
+  map: f.map, seed: f.seed, squad: QUICK.squad, win: 'quick', bigTurns: quickRule('daily'),
   teams: { player: f.team, enemy: f.foeTeam }, commanders: { player: f.cmd, enemy: f.foeCmd }
 });
 // The dice of one action: they depend on the day and on how the board looks, nothing else.
