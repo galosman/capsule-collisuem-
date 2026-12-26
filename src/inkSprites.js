@@ -126,7 +126,7 @@ function loadEntry([id, o]) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || (o && o.as)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
     im.onload = () => {
-      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip), reuse: (o && o.reuse) || null };   // y0 < 0: room under the feet for ground effects
+      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip), reuse: (o && o.reuse) || null, wade: (o && +o.wade) || 0 };   // y0 < 0: room under the feet for ground effects
       // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
@@ -299,7 +299,7 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
     const loops = {};   // v2.51: { state: { fps, tex: [..] } }; v2.56: a loop joins once all its frames have loaded
-    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, reuse: a.reuse, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, reuse: a.reuse, wade: a.wade || 0, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) if (l.imgs.every((x) => x !== null)) addLoop(e, n, l, a.pixel);
     const src = ALIAS[id] || id; (LIVE[src] = LIVE[src] || []).push(e);
     if (PEND.has(src)) { front = [src, ...front.filter((x) => x !== src)]; pump(); }
@@ -368,15 +368,22 @@ function planeGeo(e) {
 }
 // Unlit sprite material with a white hit-flash uniform (shares one shader program across every unit).
 // v2.62: plus the unit's recolour (skins.js), as uniforms, so every pose and loop frame is repainted on the GPU.
+// v2.173 whoever stands in the water ("wade" in the manifest) is cut off at a waterline that laps up and down, with a foam edge.
+const WADE_GLSL = `	if (uWade.x > 0.0) {
+		float wl = uWade.x + 0.006 * sin(vMapUv.x * 21.0 + uWade.y * 2.3) + 0.004 * sin(vMapUv.x * 47.0 - uWade.y * 3.1), up = vMapUv.y - wl;
+		if (up < 0.0) discard;
+		diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.36, 0.42), 0.55 * (1.0 - smoothstep(0.0, 0.085, up)));
+		diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.96, 0.97), 1.0 - smoothstep(0.007, 0.012, up));
+	}`;
 export function spriteMaterial(tex, skin = null) {
   const m = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
-  m.userData.flash = { value: 0 }; m.userData.skin = skin ? skin.name : '';
+  m.userData.flash = { value: 0 }; m.userData.wade = { value: new THREE.Vector2(0, 0) };   // wade: x = waterline (share of the picture under water, 0 = none), y = time m.userData.skin = skin ? skin.name : '';
   const uSkin = { value: skinUniforms(skin).map((a) => new THREE.Vector4(...a)) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uFlash = m.userData.flash; s.uniforms.uSkin = uSkin;
-    s.fragmentShader = 'uniform float uFlash;\n' + SKIN_GLSL + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(skinPaint(diffuseColor.rgb), vec3(1.0), uFlash);');
+    s.uniforms.uFlash = m.userData.flash; s.uniforms.uWade = m.userData.wade; s.uniforms.uSkin = uSkin;
+    s.fragmentShader = 'uniform float uFlash;\nuniform vec2 uWade;\n' + SKIN_GLSL + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(skinPaint(diffuseColor.rgb), vec3(1.0), uFlash);\n' + WADE_GLSL);
   };
-  m.customProgramCacheKey = () => 'inkSpriteFlash';
+  m.customProgramCacheKey = () => 'inkSpriteWade';
   return m;
 }
 

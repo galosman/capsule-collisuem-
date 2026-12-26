@@ -122,7 +122,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.172.0';
+const VERSION = '2.173.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -5242,6 +5242,19 @@ function seePt(v) {
   return p.set(v.root.position.x, v.root.position.y + (v.giant ? 0.9 : v.cmd ? 1.1 : 0.6), v.root.position.z);
 }
 
+// v2.173 (Justin: her lower body shouldn't show in the water) Seaperiar and her archers stand IN it: the picture sits lower and is
+// cut at the waterline, in every pose. How deep = "wade" in the sprite manifest. On the quay she shows her whole tail.
+const wakeGeo = new THREE.RingGeometry(0.9, 1, 40); wakeGeo.userData.shared = true;
+function wade(v) {
+  const u = U(v.id); if (!u) return;
+  const e = v.ink.entry, r = v.root, wet = u.alive ? tilesOf(u).every((t) => (state.board[t.z] || [])[t.x] === 'Water') : v.wade > 0.5, home = uPos(u).y, w = v.ink.mat.userData.wade.value;
+  if (v.wade === undefined) { v.wade = wet ? 1 : 0; v.hpY = v.hp.sprite.position.y; v.wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ color: 0xe6f6f8, transparent: true, depthWrite: false })); v.wake.rotation.x = -Math.PI / 2; r.add(v.wake); }
+  v.wade += ((wet ? 1 : 0) - v.wade) * 0.12; if (Math.abs((wet ? 1 : 0) - v.wade) < 0.004) v.wade = wet ? 1 : 0;
+  const deep = v.wade * e.wade * e.h, sunk = Math.max(0, home - r.position.y);   // sunk: she dives, or an archer goes under
+  v.ink.flip.position.y -= deep; v.hp.sprite.position.y = v.hpY - deep; w.set(deep || sunk ? (deep + sunk) / e.h : 0, T);
+  const k = (T * 0.45 + v.phase) % 1, s = (r.userData.giant ? 0.75 : 0.36) * (1 + 0.55 * k); v.wake.visible = v.wade > 0.5 && sunk < 0.1; v.wake.scale.set(s, s, 1); v.wake.position.y = 0.12; v.wake.material.opacity = 0.7 * (1 - k);
+  for (const o of r.userData.base.children) if (o !== r.userData.rim) o.visible = v.wade < 0.5;
+}
 function inkBillboards() {
   const cx = camera.position.x, cz = camera.position.z;
   for (const v of views.values()) {
@@ -5267,6 +5280,7 @@ function inkBillboards() {
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
     v.ink.flip.position.y = v.ink.baseY + 0.035 * b;   // v2.45 gentle idle bob
+    if (v.ink.entry.wade) wade(v);
     const hot = v.id === ringId || v.id === sel || v.id === target || v.id === insp || v.id === lockId;
     v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot && !v.fore ? 0 : 1;
   }

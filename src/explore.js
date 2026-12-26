@@ -721,6 +721,10 @@ function faceBillboard(m, camera) {
   if (side > 0.12) bb.sign = 1; else if (side < -0.12) bb.sign = -1;
   bb.setView(Math.cos(r.rotation.y - yaw));
   bb.flip.scale.x = bb.sign || 1;
+  if (bb.entry.wade) {   // v2.173 she stands in the water here too (main.js wade)
+    if (m.wadeY === undefined) m.wadeY = bb.flip.position.y;
+    const deep = bb.entry.wade * bb.entry.h, k = r.scale.y || 1; bb.flip.position.y = m.wadeY - deep; bb.mat.userData.wade.value.set((deep + Math.max(0, (-0.7 - r.position.y) / k)) / bb.entry.h, performance.now() / 1000);   // -0.7: where she comes to rest (riseIn)
+  }
 }
 
 /* ------------------------------ characters & props ------------------------------ */
