@@ -122,7 +122,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.173.0';
+const VERSION = '2.174.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1994,6 +1994,7 @@ async function deathAnim(v, color) {
   const p = v.root.position.clone();
   if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
     fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 40, speed: 3, size: 0.24, life: 1 }); fx.kick(0.3); sfx.rumble();
+    if (v.ink && v.ink.seq && v.ink.seq('ko')) { clearTimeout(v.flashTimer); v.flashing = null; v.ink.mat.userData.flash.value = 0; v.ink.lean = 0; await sleep(v.ink.play('ko') + 450); fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); }   // v2.174 she sinks down onto her own coils first
     const low = state.units.filter((u) => u.alive && CONFIG.monsters[u.type].turret).map((u) => views.get(u.id)).filter(Boolean), y = low.map((o) => o.root.position.y); for (const o of low) o.hp.sprite.visible = false;   // her archers go with her
     await tween(1300, (k) => { v.root.position.y = p.y - 4.2 * k * k; v.root.rotation.z = 0.22 * k; low.forEach((o, i) => { o.root.position.y = y[i] - 2.4 * k * k; }); }); for (const o of low) o.root.visible = false;
     v.root.visible = false; v.root.position.copy(p); v.root.rotation.z = 0; return;
@@ -2209,7 +2210,8 @@ async function showAbility(ev, fx, sfx) {
   ringId = u.id; ringColor = 0xffc23a;
   fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
   if (v.ink && v.ink.seq && v.ink.seq('skill')) {   // v2.55 drawn ability gesture (Orphan Man's Shield Projection), then the effect
-    const hitAt = ev.id === 'lastCall' ? 0.74 : 0.55;   // the thrust is late in his swing
+    const hitAt = ev.id === 'lastCall' ? 0.74 : ev.id === 'eruption' ? 0.3 : 0.55;   // the thrust is late in his swing; the burst still winds up below
+    if (ev.id === 'eruption') await faceTo(v, p, world(ev.at.x, ev.at.z), 140);
     if (ev.targetId && ev.id === 'lastCall') await faceTo(v, p, uPos(U(ev.targetId)), 120);
     const ms = v.ink.play('skill'); await sleep(ms * hitAt);
     after(ms * (1 - hitAt) + 200, () => { if (v.ink.state === 'skill') v.ink.setFrame(restFrame(v)); });
@@ -2479,10 +2481,15 @@ async function playCrumble(ev) {
   await sleep(300);
 }
 // v2.89 a boss shows its next big attack, then it lands as you end your turn (bossTells.js).
+// v2.174 a big attack with drawings of its own: a play-once sequence named after its kind (Seaperiar's 'wave' and 'coil').
+const ownBlow = (v, ev) => (ev.tiles && ev.tiles.length && v.ink && v.ink.seq ? v.ink.seq(ev.kind) : null);
+const midOf = (tiles) => tiles.reduce((p, t) => p.add(world(t.x, t.z)), new THREE.Vector3()).divideScalar(tiles.length);
 const tellName = (ev) => ev.name || TELL_NAMES[ev.kind];
 async function playTell(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
-  await camWait([u], 150); if (v.ink && v.ink.has('flare')) v.ink.setFrame(tellPose(ev)); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
+  await camWait([u], 150);
+  if (ownBlow(v, ev) && ev.kind !== 'coil') await faceTo(v, uPos(u), midOf(ev.tiles), 160);
+  if (v.ink && v.ink.has('flare')) v.ink.setFrame(tellPose(ev)); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
   fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
   logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e'); await sleep(800);
 }
@@ -2505,10 +2512,14 @@ async function playStrike(ev) {
     v.root.position.copy(b); v.root.visible = true; fx.smoke(b, col, { size: 2.2 }); if (v.ink) v.ink.setFrame('attack'); sfx.swoosh(); setTimeout(() => { if (tk0 === runToken && v.ink && u.alive && v.ink.state === 'attack') v.ink.setFrame(restFrame(v)); }, 700);
   }
   await camWait(ev.hits.length ? ev.hits.map((h) => h.at) : [u], 150); syncGoal(); paintGoalChip();
-  const drawn = v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
+  const own = ownBlow(v, ev), drawn = !own && v.ink && v.ink.has('flare') && ev.tiles.length;   // v2.141 he really swings: the drawn blow, a lurch forward and back
   const B = match.mode === 'mission' && STORY_BATTLES[match.fight] || {}, slow = !!B.yell, tk = runToken;
   if (slow) { fx.text(B.yell.text, up(uPos(u).lerp(ev.tiles.length ? world(ev.tiles[0].x, ev.tiles[0].z) : uPos(u), 0.45), 0.1), { color: '#ff8a6a', size: 1.5, life: 1.7 }); const S = B.yell.sounds; if (S) { const [src, at] = S[(state.swung || 0) % S.length]; setTimeout(() => { if (tk === runToken) playClip(src, B.yell.vol); }, at); } else sfx.lurch(); state.swung = (state.swung || 0) + 1; }
-  if (drawn) {
+  if (own) {
+    if (ev.kind !== 'coil') await faceTo(v, uPos(u), midOf(ev.tiles), 120); if (tk !== runToken) return;
+    const ms = v.ink.play(ev.kind); sfx.swoosh(); after(ms + 550, () => { if (tk === runToken && views.get(v.id) === v && v.ink.state === ev.kind) v.ink.setFrame(restFrame(v)); });
+    await tween(170, (k) => { v.body.scale.set(1 + 0.08 * Math.sin(k * Math.PI), 1 - 0.06 * Math.sin(k * Math.PI), 1); }); v.body.scale.set(1, 1, 1); if (tk !== runToken) return;
+  } else if (drawn) {
     const a = v.root.position.clone(), to = ev.tiles.reduce((p, t) => p.add(world(t.x, t.z)), new THREE.Vector3()).divideScalar(ev.tiles.length).setY(a.y), dir = to.clone().sub(a).setY(0), ring = ev.kind === 'ring' || dir.length() < 0.4;
     if (!ring) { dir.normalize(); await faceTo(v, a, to, 120); } else dir.set(0, 0, 0);
     // slow and sloppy (Justin): he sways back too far, throws himself into it, and has to catch himself afterwards
@@ -2547,10 +2558,20 @@ async function playDive(ev) {
   const u = ev && U(ev.unitId), v = u && views.get(ev.unitId); if (!v) return;
   const tk = runToken, a = posAt(u.type, ev.from.x, ev.from.z), b = uPos(u), sink = 4.2, splash = (p) => { fx.ring(p, 0x8fd8e8, { max: 3.4, life: 0.8 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 34, speed: 3, size: 0.24, life: 0.9 }); };
   busy = true; v.root.position.copy(a); await camWait([ev.from], 120); if (tk !== runToken) return;
-  fx.text(ev.why === 'ult' ? 'SHE SENSES IT' : 'SHE DIVES', up(a, 2.6), { color: '#8fe8ff', size: 1.1, life: 1.6 }); sfx.rumble(); fx.kick(0.3); splash(a); v.hp.sprite.visible = false;
-  await tween(520, (k) => { v.root.position.y = a.y - sink * k * k; }); if (tk !== runToken) return;
+  fx.text(ev.why === 'ult' ? 'SHE SENSES IT' : 'SHE DIVES', up(a, 2.6), { color: '#8fe8ff', size: 1.1, life: 1.6 }); v.hp.sprite.visible = false;
+  if (v.ink && v.ink.seq && v.ink.seq('dive')) {   // v2.174 drawn: she looks up, coils, leaps, and only her tail is left
+    const ms = v.ink.seq('dive').fps; clearTimeout(v.flashTimer); v.flashing = null; v.ink.mat.userData.flash.value = 0; v.ink.lean = 0;
+    await faceTo(v, a, b, 100); if (tk !== runToken) return;
+    v.ink.play('dive'); sfx.windup(); await sleep(2000 / ms); if (tk !== runToken) return;
+    const dir = b.clone().sub(a).setY(0); if (dir.length() > 0.1) dir.normalize(); sfx.swoosh(); splash(a);
+    await tween(1000 / ms, (k) => { v.root.position.copy(a).addScaledVector(dir, 0.5 * k).setY(a.y + 0.55 * Math.sin(k * Math.PI)); }); if (tk !== runToken) return;
+    const c = v.root.position.clone().setY(a.y); sfx.rumble(); fx.kick(0.3); splash(c);
+    await tween(620, (k) => { v.root.position.copy(c).setY(a.y - 2.9 * k * k); }); if (tk !== runToken) return;
+  } else {
+    sfx.rumble(); fx.kick(0.3); splash(a); await tween(520, (k) => { v.root.position.y = a.y - sink * k * k; }); if (tk !== runToken) return;
+  }
   v.root.visible = false; await camWait([u], 200); if (tk !== runToken) return;
-  v.root.position.set(b.x, b.y - sink, b.z); v.root.visible = true; sfx.rumble(); splash(b);
+  v.root.position.set(b.x, b.y - sink, b.z); if (v.ink) v.ink.setFrame(restFrame(v)); v.root.visible = true; sfx.rumble(); splash(b);
   await tween(560, (k) => { v.root.position.y = b.y - sink * (1 - ease.out(k)); }); if (tk !== runToken) return;
   v.root.position.copy(b); v.hp.sprite.visible = true; syncGoal(); paintGoalChip();
   logLine('<b>' + nm(u) + '</b> dives ' + (ev.why === 'ult' ? 'before it lands' : 'out of trouble') + ' and comes up somewhere else. She can\'t do that again until round ' + ev.ready + '.', 'e'); await sleep(260);
@@ -2579,7 +2600,9 @@ async function playArchers(ev, tk) {
   }
   for (const h of ev.shots) {
     const a = U(h.by), u = U(h.unitId), v = views.get(h.by), w = views.get(h.unitId); if (!v || !w) continue;
-    await camWait([a, u], 80); if (tk !== runToken) return; await faceTo(v, uPos(a), uPos(u), 120); sfx.shoot(); fx.projectile(up(uPos(a), 1), up(uPos(u), 0.8), col, 300); await sleep(310); if (tk !== runToken) return;
+    await camWait([a, u], 80); if (tk !== runToken) return; await faceTo(v, uPos(a), uPos(u), 120);
+    if (v.ink && v.ink.has('windup')) { v.ink.setFrame('windup'); sfx.windup(); await sleep(340); if (tk !== runToken) return; v.ink.setFrame('attack'); after(520, () => { if (v.ink.state === 'attack') v.ink.setFrame(restFrame(v)); }); }   // v2.174 draws the bow, lets go
+    sfx.shoot(); fx.projectile(up(uPos(a), 1), up(uPos(u), 0.8), col, 300); await sleep(310); if (tk !== runToken) return;
     sfx.hit(); wet(uPos(u)); fx.text('-' + h.damage, up(uPos(u), 0.8), { color: '#8fe8ff' }); flashUnit(w); setFrac(w, h.hpAfter / u.maxHp); w.dirty = true;
     logLine('<b>' + nm(a) + '</b> shoots <b>' + nm(u) + '</b>: ' + h.damage + '.', 'e'); await sleep(260); if (h.killed) await deathAnim(w, col); if (tk !== runToken) return;
   }
@@ -5250,7 +5273,9 @@ function wade(v) {
   const e = v.ink.entry, r = v.root, wet = u.alive ? tilesOf(u).every((t) => (state.board[t.z] || [])[t.x] === 'Water') : v.wade > 0.5, home = uPos(u).y, w = v.ink.mat.userData.wade.value;
   if (v.wade === undefined) { v.wade = wet ? 1 : 0; v.hpY = v.hp.sprite.position.y; v.wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ color: 0xe6f6f8, transparent: true, depthWrite: false })); v.wake.rotation.x = -Math.PI / 2; r.add(v.wake); }
   v.wade += ((wet ? 1 : 0) - v.wade) * 0.12; if (Math.abs((wet ? 1 : 0) - v.wade) < 0.004) v.wade = wet ? 1 : 0;
-  const deep = v.wade * e.wade * e.h, sunk = Math.max(0, home - r.position.y);   // sunk: she dives, or an archer goes under
+  const D = e.deep && e.deep[v.ink.state], line = Array.isArray(D) ? D[Math.min(v.ink.li, D.length - 1)] : D == null ? e.wade : D;   // v2.174 "deep" in the manifest: a pose (or each drawing of it) with a waterline of its own
+  v.line = v.line === undefined || Array.isArray(D) ? line : v.line + (line - v.line) * 0.14;
+  const deep = v.wade * v.line * e.h, sunk = Math.max(0, home - r.position.y);   // sunk: she dives, or an archer goes under
   v.ink.flip.position.y -= deep; v.hp.sprite.position.y = v.hpY - deep; w.set(deep || sunk ? (deep + sunk) / e.h : 0, T);
   const k = (T * 0.45 + v.phase) % 1, s = (r.userData.giant ? 0.75 : 0.36) * (1 + 0.55 * k); v.wake.visible = v.wade > 0.5 && sunk < 0.1; v.wake.scale.set(s, s, 1); v.wake.position.y = 0.12; v.wake.material.opacity = 0.7 * (1 - k);
   for (const o of r.userData.base.children) if (o !== r.userData.rim) o.visible = v.wade < 0.5;
@@ -5276,7 +5301,7 @@ function inkBillboards() {
     }
     if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
-    const b = v.ink.entry.loops && v.ink.entry.loops.idle ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
+    const b = v.ink.entry.loops && v.ink.entry.loops.idle && !(state.tell && state.tell.by === v.id) ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
     v.ink.flip.position.y = v.ink.baseY + 0.035 * b;   // v2.45 gentle idle bob
@@ -5288,7 +5313,7 @@ function inkBillboards() {
 // v2.50.2 (Justin): while a monster's aura ULT lasts (Inferno Aura, Blood Frenzy, its own Sanctuary Grove) its resting
 // pose is its ULT form, if the art has one; otherwise idle.
 const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
-const tellPose = (t) => (t.kind === 'ring' ? 'flare' : 'windup');
+const tellPose = (t) => (t.kind === 'ring' || t.kind === 'coil' ? 'flare' : 'windup');
 function restFrame(v) {
   if (!v.ink) return 'idle';
   const u = state && U(v.id);

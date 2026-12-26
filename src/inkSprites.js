@@ -67,7 +67,8 @@ function gotFrame(id, slot, f) {
     if (l.imgs.every((x) => x !== null)) for (const e of LIVE[id] || []) addLoop(e, slot[0], l, a.pixel);
   }
 }
-function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, hit: l.hit, tex: ok.map((f) => texOf(f, pixel)) }; reuseLoops(e, n); }
+function addLoop(e, n, l, pixel) { const ok = l.imgs.filter(Boolean); if (!e.loops[n] && ok.length > 1) e.loops[n] = { fps: l.fps, once: l.once, hit: l.hit, tex: inOrder(ok.map((f) => texOf(f, pixel)), l.i) }; reuseLoops(e, n); }
+const inOrder = (tex, i) => (i ? i.map((k) => tex[k]).filter(Boolean) : tex);   // v2.174 "i": [0, 1, 2, 1] = a drawing that comes back in a loop is one file
 // v2.71 "reuse": {"warn": {"from": "ult", "i": [1, 2, 2, 1], "fps": 5}} = a state made of frames another loop already
 // loaded (no extra files or textures). One frame = a pose.
 function reuseLoops(e, src) {
@@ -126,7 +127,7 @@ function loadEntry([id, o]) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || (o && o.as)) return ok();
     const im = new Image(); const t = setTimeout(ok, 4000);
     im.onload = () => {
-      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip), reuse: (o && o.reuse) || null, wade: (o && +o.wade) || 0 };   // y0 < 0: room under the feet for ground effects
+      clearTimeout(t); FLAT_IMG[id] = im; SPRITE_ART[id] = { flat: true, pixel: (o && o.smooth) ? false : true, h: ((o && o.h) || 1.6) * ((o && +o.scale) || 1), y0: ((o && +o.y0) || 0) * ((o && +o.scale) || 1), flip: !!(o && o.flip), reuse: (o && o.reuse) || null, wade: (o && +o.wade) || 0, deep: (o && o.deep) || null };   // y0 < 0: room under the feet for ground effects
       // v2.50.1 pose frames: "frames": ["attack", "hit", ...] = assets/sprites/<id>/<name>.png, drawn on the same canvas
       // as <id>.png (feet on the same line), swapped in by bb.setFrame. A frame that fails to load falls back to idle.
       const names = (o && Array.isArray(o.frames) ? o.frames : []).filter((n) => /^[a-z]+$/.test(n));
@@ -136,7 +137,7 @@ function loadEntry([id, o]) {
         .sort((x, y) => (x[0] === 'idle' ? -1 : 0) - (y[0] === 'idle' ? -1 : 0));
       const files = [];
       for (const [n, l] of loops) {
-        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, hit: +l.hit || 0, imgs: new Array(+l.n).fill(null) };
+        LOOP_IMG[id] = LOOP_IMG[id] || {}; LOOP_IMG[id][n] = { fps: Math.min(30, Math.max(1, +l.fps || 8)), once: !!l.once, hit: +l.hit || 0, i: Array.isArray(l.i) ? l.i : null, imgs: new Array(+l.n).fill(null) };
         for (let i = 0; i < +l.n; i++) files.push([n + '_' + String(i).padStart(2, '0'), [n, i]]);
       }
       for (const n of names) files.push([n, n]);
@@ -299,7 +300,7 @@ export function inkSprite(type, team = 'player', cmd = null, rival = null) {
     const frames = { idle: t, attack: t, hit: t };
     for (const [n, f] of Object.entries(FRAME_IMG[id] || {})) frames[n] = texOf(f, a.pixel);
     const loops = {};   // v2.51: { state: { fps, tex: [..] } }; v2.56: a loop joins once all its frames have loaded
-    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, reuse: a.reuse, wade: a.wade || 0, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
+    e = { w: h * im.width / im.height, h, y0: a.y0 || 0, canvas: im, frames, loops, reuse: a.reuse, wade: a.wade || 0, deep: a.deep, listeners: [], pixel: a.pixel, back: null, flip: a.flip };
     for (const [n, l] of Object.entries(LOOP_IMG[id] || {})) if (l.imgs.every((x) => x !== null)) addLoop(e, n, l, a.pixel);
     const src = ALIAS[id] || id; (LIVE[src] = LIVE[src] || []).push(e);
     if (PEND.has(src)) { front = [src, ...front.filter((x) => x !== src)]; pump(); }

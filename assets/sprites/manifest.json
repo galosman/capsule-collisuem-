@@ -535,6 +535,12 @@
   "bondCaptain": {"as": "mkRedCloak"},
   "bondBrute": {"as": "mkBrute"},
   "bondLookout": {"as": "mkLookout"},
-  "waterArcher": {"h": 2.0, "wade": 0.26, "smooth": true, "lazy": true},
-  "aethelSerpent": {"h": 4.33, "wade": 0.375, "smooth": true, "flip": true, "lazy": true, "loops": {"idle": {"n": 4, "fps": 3}}}
+  "waterArcher": {"h": 2.54, "wade": 0.31, "smooth": true, "flip": true, "lazy": true, "frames": ["windup", "attack", "hit"]},
+  "aethelSerpent": {"h": 4.62, "wade": 0.351, "smooth": true, "flip": true, "lazy": true, "loops": {
+    "idle": {"n": 3, "i": [0, 1, 2, 1], "fps": 3}, "walk": {"n": 3, "i": [0, 1, 2, 1], "fps": 6},
+    "attack": {"n": 4, "fps": 6, "once": true, "hit": 1}, "skill": {"n": 4, "i": [0, 1, 2, 2, 3], "fps": 6, "once": true},
+    "windup": {"n": 2, "fps": 4, "once": true}, "wave": {"n": 2, "i": [0, 0, 1], "fps": 6, "once": true},
+    "flare": {"n": 2, "fps": 4, "once": true}, "coil": {"n": 2, "i": [0, 0, 1], "fps": 6, "once": true},
+    "hit": {"n": 4, "fps": 8, "once": true}, "ko": {"n": 4, "fps": 5, "once": true}, "dive": {"n": 4, "fps": 4, "once": true}},
+    "deep": {"walk": 0.29, "ko": 0.22, "dive": [0.351, 0.33, 0, 0]}}
 }
