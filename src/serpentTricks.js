@@ -5,7 +5,7 @@
 //     again until `rest` rounds later. That is the way to beat it: hurt her first, she dives, now the ULT is safe to use.
 //   goal.archers = { first, every, n, reach, who }: from round `first`, every `every` rounds, archers made of water rise until
 //     `n` are up. They stand in the water, two tiles from the nearest ground, so only somebody who shoots two tiles (`who`,
-//     Kira) reaches them. As you end your turn each one shoots whoever is nearest, never the commander. Is Kira down, they all
+//     Kira) reaches them, and always where Kira can get to and shoot in the same turn; whoever is out of reach moves there. As you end your turn each one shoots whoever is nearest, never the commander. Is Kira down, they all
 //     sink and none come back (Justin: an army nobody can hit would be too much).
 const LAND = new Set(['Plains', 'Forest', 'Ice']);
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -27,22 +27,22 @@ export function diveSpot(s, body, foes, hero, fits, avoid = []) {
   }
   return best;
 }
-// A spot in the water that can only be reached from two tiles away. ground(x, z) = your people can get there; see(a, b).
-export function archerSpot(s, x, z, ground, see) {
+// A spot in the water that can only be reached from two tiles away. ground(x, z) = Kira can stand there this turn; see(a, b).
+export function archerSpot(s, x, z, ground, see, near = false) {   // near = right next to the quay is fine too
   if (!s.board[z] || s.board[z][x] !== 'Water') return false;
   let ok = false;
   for (let j = z - 2; j <= z + 2; j++) for (let i = x - 2; i <= x + 2; i++) {
     if (!s.board[j] || !LAND.has(s.board[j][i])) continue;
-    if (cheb({ x: i, z: j }, { x, z }) < 2) return false;
+    if (!near && cheb({ x: i, z: j }, { x, z }) < 2) return false;
     if (!ok && ground(i, j) && see({ x: i, z: j }, { x, z })) ok = true;
   }
   return ok;
 }
 // The best free spot: the first archer near Kira, every other one as far as it gets from those already there.
-export function pickArcherSpot(s, up, kira, ground, see, taken) {
+export function pickArcherSpot(s, up, kira, ground, see, taken, near = false) {
   let best = null, top = -Infinity;
   for (let z = 0; z < s.board.length; z++) for (let x = 0; x < s.board.length; x++) {
-    if (taken(x, z) || !archerSpot(s, x, z, ground, see)) continue;
+    if (taken(x, z) || !archerSpot(s, x, z, ground, see, near)) continue;
     const v = (up.length ? Math.min(...up.map((u) => cheb(u, { x, z }))) : -cheb(kira, { x, z })) + noise(x, z, s.turnNumber);
     if (v > top) { top = v; best = { x, z }; }
   }

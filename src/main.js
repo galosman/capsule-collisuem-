@@ -124,7 +124,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.175.0';
+const VERSION = '2.175.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2639,7 +2639,7 @@ async function playArchers(ev, tk) {
   if (ev.phase === 'drift') {
     await camWait(ev.moved.map((m) => m.to), 100); if (tk !== runToken) return;
     for (const m of ev.moved) { const v = views.get(m.unitId); if (v) { wet(v.root.position.clone()); v.root.position.copy(uPos(U(m.unitId))); wet(v.root.position); } }
-    await sleep(350); return;
+    logLine('The <b>Water Archer' + (ev.moved.length > 1 ? 's</b> move' : '</b> moves') + ' back into Kira\u2019s reach.', 'e'); await sleep(350); return;
   }
   if (ev.phase === 'gone') {
     const vs = ev.ids.map((id) => views.get(id)).filter(Boolean); if (!vs.length) return;

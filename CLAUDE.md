@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.175.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.175.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -214,6 +214,7 @@ Current version: **2.175.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - v2.172 SHE GOT HARDER (Justin 2026-12-26: Sands caught her whole, she couldn't dodge). Her own numbers stay; ALL new ones in `src/serpentTuning.js` (`SERPENT.dive`, `SERPENT.archers`, `ARCHERS`), pure picks in `src/serpentTricks.js`, rules in rules.js, screen = `playDive` / `playArchers` in main.js.
     - Dive: she goes under right before a ULT that would catch her, or after losing 30 HP in one of your turns, then not again for 4 rounds (goal chip: DIVE READY / NO DIVE FOR n, warning in the ULT panel). That is the way to beat it: hurt her first, ULT after. `diveIfHurt(state)` has to be called AFTER an action has been shown (new kinds of player actions too).
     - Water archers (`waterArcher`): up to two rise in rounds 4, 8, 12... on water nobody can stand next to; only Kira can hit them (`onlyBy`, `beyond` in rules.js: nobody else, no ULT). They shoot as you end your turn, never the commander. Kira down = they sink for good, the fight stays winnable (Justin). First time: Talia "Kira, she spawned archers!", Kira "Annoying witch." (his lines, `archerTalk` in storyBattles.js, `chat.tell`).
+    - v2.175.1 (Justin: "teleport into range"): at the start of your turn every archer Kira can't walk to and shoot this turn moves to where she can (one move, solid ground first; `kiraReach`, `archerTurn` in rules.js). Before, only 39% of them were in her reach, now all. The stand-in then wins less (TWO HITS 8 / 7 / 15%, was 17 / 14 / 32), because its Kira spends her turns on them; weaker arrows (12 to 18) don't change that. Numbers left alone.
     - Three versions (Justin: "try different Versions"): ONE HIT / TWO HITS (default) / TOUGH, tester button `#btnArchers`, next to `#btnSeaFight` = only this fight. Waiting for Justin's pick; then set `archers.version` and drop the button.
     - `node tools/boss-sim.mjs 300 serpent` (ARCHERS=one|two|tough, GOAL='{"dive":null}'), Maelstrom / Overclock / Sands: before 35 / 29 / 56%, ONE HIT 14 / 11 / 27, TWO HITS 14 / 13 / 30, TOUGH 8 / 3 / 22, about 11 rounds. All older serpent numbers in this file are from before. Tests `tests/serpentTricks.test.mjs`, `tools/e2e-serpent.mjs W H tag` (ART=classic, URL env without a query for live).
   - Sims (`node tools/story-sim.mjs 300 serpent`, the computer plays your side): 33% when its commander steps out of the shown attacks, 4% when it does not (`DODGE=0`), about 9 rounds. Tests `tests/aethelReturn.test.mjs`, `tools/e2e-return.mjs W H tag` (URL env without a query for live, ART=classic).

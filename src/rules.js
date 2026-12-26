@@ -404,13 +404,27 @@ function sinkArchers(s) {
   const up = archersUp(s); for (const u of up) { u.hp = 0; u.alive = false; u.downed = true; }
   return up.length ? [{ type: 'archers', phase: 'gone', ids: up.map((u) => u.id) }] : [];
 }
+// Every tile Kira could stand on after up to `moves` moves this turn.
+function kiraReach(s, kira, moves) {
+  const all = new Set([key(kira.x, kira.z)]); let edge = [...all];
+  for (let i = 0; i < moves; i++) {
+    const next = [];
+    for (const k of edge) { const [x, z] = k.split(',').map(Number); for (const q of reachable(s, { ...kira, x, z }).dist.keys()) if (!all.has(q)) { all.add(q); next.push(q); } }
+    edge = next;
+  }
+  return all;
+}
 function archerTurn(s, rule) {
   const kira = s.units.find((u) => u.alive && u.team === 'player' && u.type === rule.who); if (!kira) return sinkArchers(s);
-  const out = [], hero = symbolOf(s, 'player') || kira, land = landFrom(s.board, hero.x, hero.z, new Set()), ground = (x, z) => land.has(x + ',' + z), see = (a, b) => clearLine(s, a, b);
-  const spot = (u) => pickArcherSpot(s, archersUp(s).filter((a) => a !== u), kira, ground, see, (x, z) => !!unitAt(s, x, z));
+  // v2.175.1 (Justin: "teleport into range if they're out"): from where Kira stands, one move has to be enough to shoot it, from
+  // ground that doesn't fall next. Only if there is no such spot: two moves, then cracked ground,
+  // then water right next to the quay (still only Kira can hit it). They never just vanish while she stands.
+  const out = [], see = (a, b) => clearLine(s, a, b), one = kiraReach(s, kira, 1), two = kiraReach(s, kira, 2), doom = new Set((s.doomed || []).map((t) => key(t.x, t.z)));
+  const firm = (set) => (x, z) => set.has(key(x, z)) && !doom.has(key(x, z)), any = (set) => (x, z) => set.has(key(x, z)), steps = [firm(one), firm(two), any(two)];
+  const spot = (u) => { for (const near of [false, true]) for (const from of steps) { const at = pickArcherSpot(s, archersUp(s).filter((a) => a !== u), kira, from, see, (x, z) => !!unitAt(s, x, z), near); if (at) return at; } return null; };
   const moved = [];
-  for (const u of archersUp(s)) {   // the ground in front of it fell: it drifts to where Kira can reach it again
-    if (archerSpot(s, u.x, u.z, ground, see)) continue;
+  for (const u of archersUp(s)) {
+    if (archerSpot(s, u.x, u.z, steps[0], see)) continue;
     const to = spot(u), from = { x: u.x, z: u.z };
     if (to) { u.x = to.x; u.z = to.z; moved.push({ unitId: u.id, from, to }); } else { u.hp = 0; u.alive = false; u.downed = true; out.push({ type: 'archers', phase: 'gone', ids: [u.id] }); }
   }

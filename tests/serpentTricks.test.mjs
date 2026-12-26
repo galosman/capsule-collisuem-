@@ -1,7 +1,7 @@
 // v2.172 Seaperiar dives away from big damage, and calls archers only Kira can hit (serpentTricks.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, endTurn, mulberry32, tilesOf, attackTargets, performUlt, sandsVictims, diveIfHurt, canDive, ultDodged, setArchers, CONFIG, chebyshev } from '../src/rules.js';
+import { createState, endTurn, mulberry32, tilesOf, attackTargets, performUlt, sandsVictims, diveIfHurt, canDive, ultDodged, setArchers, CONFIG, chebyshev, reachable } from '../src/rules.js';
 import { storyBattle } from '../src/storyBattles.js';
 import { SERPENT, ARCHERS } from '../src/serpentTuning.js';
 import { setHeroUlt } from '../src/commanders.js';
@@ -33,7 +33,6 @@ test('archers rise on time, out of reach for everybody but Kira, whatever falls 
       const up = archers(s); assert.ok(up.length <= SERPENT.archers.n);
       if (s.turn === 'player') for (const a of up) {
         assert.equal(s.board[a.z][a.x], 'Water');
-        for (let z = 0; z < 10; z++) for (let x = 0; x < 10; x++) if (chebyshev(a, { x, z }) <= 1) assert.ok(!['Plains', 'Forest', 'Ice'].includes(s.board[z][x]), 'nobody can stand next to it');
         assert.ok(s.board.some((row, z) => row.some((t, x) => t === 'Plains' && attackTargets(s, of(s, 'kira'), { x, z }).includes(a))), 'Kira has a spot to shoot from');
         for (const t of ['bram', 'talia']) assert.ok(!attackTargets(s, of(s, t), { x: a.x, z: a.z }).includes(a));
         assert.ok(!sandsVictims(s, 'player', a.z).includes(a), 'a ULT runs right through it');
@@ -42,6 +41,22 @@ test('archers rise on time, out of reach for everybody but Kira, whatever falls 
     }
     assert.ok(seen >= 2);
   }
+});
+test('wherever Kira stands and whatever broke, every archer can be shot by her this turn (v2.175.1)', () => {
+  let n = 0; const one = (s, u) => [...reachable(s, u).dist.keys()].map((k) => k.split(',').map(Number));
+  for (let seed = 0; seed < 20; seed++) {
+    const s = fresh(seed), rng = mulberry32(seed);
+    for (let g = 0; g < 60 && !s.winner; g++) {
+      const k = of(s, 'kira');
+      if (g % 7 === 5 && k && s.turn === 'enemy') { k.hp = k.maxHp; const land = s.board.flatMap((row, z) => row.map((t, x) => [x, z, t])).filter(([x, z, t]) => t === 'Plains' && !s.units.some((u) => u.alive && tilesOf(u).some((q) => q.x === x && q.z === z))); [k.x, k.z] = land[Math.floor(rng() * land.length)]; }   // anywhere at all
+      if (s.turn === 'player' && k) for (const a of archers(s)) {
+        const spots = [[k.x, k.z], ...one(s, k)].flatMap(([x, z]) => [[x, z], ...one(s, { ...k, x, z })]); n++;
+        assert.ok(spots.some(([x, z]) => attackTargets(s, k, { x, z }).includes(a)), 'seed ' + seed + ' round ' + s.turnNumber);
+      }
+      playAiTurn(s, s.turn, 'normal', rng); const ev = s.winner ? [] : endTurn(s); assert.ok(!of(s, 'kira') || !ev.some((e) => e.type === 'archers' && e.phase === 'gone'), 'they move, they never just vanish');
+    }
+  }
+  assert.ok(n > 60);
 });
 test('they shoot as you end your turn, never the commander; Kira down = they sink and stay away, the fight goes on', () => {
   const s = strong(fresh(4)); while (!archers(s).length) endTurn(s); const hero = s.units.find((u) => u.type === 'symbol'), k = of(s, 'kira'), a = archers(s)[0]; k.x = a.x > 5 ? a.x - 2 : a.x + 2; k.z = 2;
