@@ -59,8 +59,8 @@ async function start(query) {
   const life = await ev((id) => window.__capsule.state.units.find((u) => u.id === id).hp, D.me); await page.tap('#ultUse'); await page.waitForTimeout(800); await own(); await page.waitForTimeout(500);
   ok(await ev(() => window.__capsule.state.units.some((u) => u.type === 'quotaDome' && u.alive)), 'the Quota Dome stands'); await shot('quota');
   await end(); await until(() => window.__capsule.state.turn === 'enemy', 8000); await own(); await page.waitForTimeout(500);
-  const q = await ev((id) => { const s = window.__capsule.state, u = s.units.find((o) => o.id === id), d = s.units.find((o) => o.type === 'quotaDome'); return { hp: u.hp, stack: u.stack, dome: d.hp, alive: d.alive }; }, D.me);
-  ok(q.alive && q.dome === 999 && q.hp === life - 9 && q.stack.atk >= 1 && q.stack.def >= 1, 'a turn later: unbroken, 9 health gone (from ' + life + '), attack + defense up ' + JSON.stringify(q)); if (process.env.LOG) console.log((await ev(() => window.__capsule.logText())).split('\n').slice(-1)[0].slice(-1800)); await shot('quota-tick');
+  const q = await ev((id) => { const s = window.__capsule.state, u = s.units.find((o) => o.id === id), d = s.units.find((o) => o.type === 'quotaDome'); return { hp: u.hp, stack: u.stack, dome: d.maxHp, alive: d.alive }; }, D.me);
+  ok(!q.alive && q.dome === 999 && q.hp === life - 9 && q.stack.atk >= 1 && q.stack.def >= 1, 'one enemy turn later: gone by itself, 9 health gone (from ' + life + '), attack + defense up ' + JSON.stringify(q)); if (process.env.LOG) console.log((await ev(() => window.__capsule.logText())).split('\n').slice(-1)[0].slice(-1800)); await shot('quota-tick');
   const bad = logs.filter((l) => /pageerror|\[error\]/.test(l) && !/404|favicon|ERR_/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 3).join(' | ')); await page.context().close();
 }
 {

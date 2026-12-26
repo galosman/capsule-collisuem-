@@ -1200,7 +1200,7 @@ function placeDome(s, team, kind, x, z) {
   if (!Number.isInteger(x) || !Number.isInteger(z) || domeBlocked(s, team, kind, x, z, true)) return null;
   s.domes = s.domes || {}; s.propSeq = (s.propSeq || 0) + 1;
   const c = DOMES_CONFIG[kind], at = domeSpot(s.board.length, x, z);
-  const d = { id: team + '-dome-' + s.propSeq, type: kind, team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, life: DOME.life };
+  const d = { id: team + '-dome-' + s.propSeq, type: kind, team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, life: c.life || DOME.life };
   s.units.push(d);
   return { type: 'dome', phase: 'cast', kind, name: c.name, unitId: d.id, team, at, tiles: domeTiles(at), inside: underDome(s, d).map((u) => u.id) };
 }

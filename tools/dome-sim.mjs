@@ -25,7 +25,8 @@ export const SETS = {
   'cost 2/3/4, every 3': D([2, 3, 4], 3), 'cost 2/3/4, every 4': D([2, 3, 4], 4),
   'no stacks, every 4': D([1, 2, 3], 4, { stacks: false }),
   'quota 60 x2': { ult: { charge: 60, uses: 2 } }, 'quota 80 x2': { ult: { charge: 80, uses: 2 } }, 'quota 100 x2': { ult: { charge: 100, uses: 2 } },
-  'quota 60 x1': { ult: { charge: 60, uses: 1 } }, 'quota 80 x1': { ult: { charge: 80, uses: 1 } }, 'quota 100 x1': { ult: { charge: 100, uses: 1 } }
+  'quota 60 x1': { ult: { charge: 60, uses: 1 } }, 'quota 80 x1': { ult: { charge: 80, uses: 1 } }, 'quota 100 x1': { ult: { charge: 100, uses: 1 } },
+  'one turn 60 x2': { ult: { charge: 60, uses: 2 }, life: 1 }, 'one turn 45 x2': { ult: { charge: 45, uses: 2 }, life: 1 }, 'one turn 60 x3': { ult: { charge: 60, uses: 3 }, life: 1 }, 'two turns 60 x2': { ult: { charge: 60, uses: 2 }, life: 2 }
 };
 const KINDS = ['woodDome', 'steelDome', 'iceDome'];
 const encs = Object.values(ZONES).flatMap((z) => z.encounters.map((e) => ({ ...e, z })));
@@ -33,6 +34,7 @@ const base = { ...DOME };
 function fight(id, name, seed) {
   const o = SETS[name], rng = mulberry32(seed * 7919 + 13);
   Object.assign(DOME, base, o.dome || {}); KINDS.forEach((k, i) => { DOMES_CONFIG[k].cost = (o.cost || [1, 2, 3])[i]; });
+  DOMES_CONFIG.quotaDome.life = o.life || 1;
   COMMANDERS.hero.ult = o.ult ? { ...QUOTA, ...o.ult } : NO_ULT;   // nobody has another ULT, so only the domes make the difference
   let opts, quick = false;
   if (id === 'serpent') opts = storyBattle(id);

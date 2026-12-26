@@ -47,7 +47,7 @@ test('Ice Dome: attack stacks, and breaking it chills', () => {
 test('Quota Dome: unbreakable, drains everybody inside, never your last point', () => {
   const { s, me, foe } = field({ ults: { player: 'quotaDome' } }); Object.assign(foe, { x: 5, z: 5 }); me.hp = 5; s.ult.player.meter = 999; const ap = s.ap; assert.ok(performUlt(s, 'player', { x: 4, z: 4 })); assert.equal(s.ap, ap); const d = dome(s);
   assert.equal(domeBlocked(s, 'player', 'woodDome', 4, 4), 'overlap'); endTurn(s); assert.ok(!attackTargets(s, unitById(s, foe.id)).some((t) => t.id === d.id)); endTurn(s);
-  assert.equal(me.hp, 1); assert.ok(foe.hp <= 201 - DOME.drain);   /* Kael's people take 10% less */ assert.deepEqual([me.stack.atk, me.stack.def], [1, 1]); assert.ok(d.alive); round(s); assert.ok(!d.alive && me.hp === 1);
+  assert.equal(me.hp, 1); assert.ok(foe.hp <= 201 - DOME.drain);   /* Kael's people take 10% less */ assert.deepEqual([me.stack.atk, me.stack.def], [1, 1]); assert.ok(!d.alive, 'it stands for one enemy turn'); assert.equal(me.stack.turns, DOME.keep); round(s); assert.ok(me.hp === 1 && me.stack); round(s); assert.ok(!me.stack);
 });
 test('an enemy whirlpool can\'t be opened under your dome', () => {
   const { s, foe } = field(); foe.type = 'seaSerpent'; performDome(s, 'player', 'steelDome', 4, 4); endTurn(s); const t = mUltTargets(s, foe); assert.ok(t.length && !t.some((q) => q.x >= 3 && q.x <= 5 && q.z >= 3 && q.z <= 5));
