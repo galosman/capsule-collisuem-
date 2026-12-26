@@ -10,8 +10,9 @@ export const QUICK = {
   base: 1.6,       // commander health compared with a duel: rushing the base is possible, KOs are the point
   turns: 8,        // after this many rounds whoever has more KOs wins, then whoever has more health left
   // Whoever goes first walks into the first punch, so their fighters start with this shield where `shield` says so. The switch: true / false.
-  // City packs and the Daily Fight were picked and tuned WITH that disadvantage, the shield tips them over (see CLAUDE.md).
-  first: { hp: 30, turns: 4 }, shield: { skirmish: true, ranked: true, city: false, daily: false },
+  // The Daily Fight was picked WITH that disadvantage, the shield tips it over (see CLAUDE.md). City packs have it because they should be easy.
+  first: { hp: 30, turns: 4 }, shield: { skirmish: true, ranked: true, city: true, daily: false },
+  pack: 0.7,       // health of the fighters in a story city pack: "short and easy" (Justin 2026-12-26). `foeHp` on a pack = its own number, 1 = full
   ap: 2            // times the normal AP of a 3v3 (4), from the first round on: nobody just walks for two turns
 };
 
@@ -27,7 +28,7 @@ WIN_MODES.quick = {
   wonText: QUICK.kos + ' KOs. Quota made.',
   lostText: 'They got ' + QUICK.kos + ' KOs first.',
   rounds: QUICK.turns,
-  setup(s) { for (const u of s.units) if (cfgOf(u).isSymbol) u.hp = u.maxHp = Math.round(u.maxHp * QUICK.base); return { need: QUICK.kos }; },
+  setup(s, { foeHp = 1 } = {}) { for (const u of s.units) { const k = cfgOf(u).isSymbol ? QUICK.base : u.team === 'enemy' ? foeHp : 1; if (k !== 1) u.hp = u.maxHp = Math.round(u.maxHp * k); } return { need: QUICK.kos }; },
   turn: () => [],
   goals: () => [],
   hunt: () => 0.4,
@@ -48,7 +49,7 @@ WIN_MODES.quick = {
 
 /* ---------------- the packs in the story cities (Justin 2026-12-25: "the courtyard fights in story should be quick quotas") ----------------
    Every pack you walk into is a Quick Quota; bosses, prologues and chapters stay full fights. The first 3 team slots go in on both
-   sides, so a pack's leader comes first in its list; `trio` on a pack = other people than those first three. `quick: false` = a full 5v5 again. */
+   sides, so a pack's leader comes first in its list. They are meant to be short and easy, the hard fights are the bosses and missions; `trio` on a pack = other people than those first three. `quick: false` = a full 5v5 again. */
 const PIT = { ashford: 'quickAshford', south: 'quickAshford', khemet: 'quickKhemet' };   // everywhere else: the rooftops
 export const isQuickPack = (enc) => !!enc && !enc.boss && enc.quick !== false;
 export function firstSlots(list, n = QUICK.squad) {
@@ -56,5 +57,5 @@ export function firstSlots(list, n = QUICK.squad) {
 }
 export function packFight(enc, zone) {
   const place = zone.arena || zone.theme, map = PIT[place] || 'quickAzurea', theme = zone.arenaTheme || (place === 'south' ? 'south' : null);
-  return { opts: { map, squad: QUICK.squad, win: 'quick', bigTurns: quickRule('city'), symbolHpMult: { enemy: enc.symbolHp || 1 } }, team: firstSlots(enc.trio || enc.team), theme };
+  return { opts: { map, squad: QUICK.squad, win: 'quick', winOpts: { foeHp: enc.foeHp || QUICK.pack }, bigTurns: quickRule('city'), symbolHpMult: { enemy: enc.symbolHp || 1 } }, team: firstSlots(enc.trio || enc.team), theme };
 }

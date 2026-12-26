@@ -8,6 +8,7 @@ import { createForesight } from '../src/foresight.js';
 import { playAiTurn, playGame, applyAction } from '../tests/helpers.mjs';
 const N = +process.argv[2] || 40, ONLY = process.argv[3] || '', CMDS = (process.env.CMDS || 'cleo,therma,phattra').split(','), OVR = JSON.parse(process.env.ENEMY || '{}');
 
+if (process.env.PACK) QUICK.pack = +process.env.PACK;   // PACK=0.8 = another health for all packs
 QUICK.shield.city = !!process.env.SHIELD || QUICK.shield.city;   // SHIELD=1 = with the shield for going first
 function quickGame(e, z, cmd, g) {
   const f = packFight({ ...e, ...OVR }, z), rng = mulberry32(300 + g * 7);
@@ -22,10 +23,12 @@ function oldGame(e, z, cmd, g) {
 }
 for (const z of Object.values(ZONES)) for (const e of z.encounters) {
   if (!isQuickPack(e) || (ONLY && !e.id.match(ONLY))) continue;
-  const out = [];
+  const out = [], whys = [];
   for (const [name, play] of [['quick', quickGame], ...(process.env.OLD ? [['5v5', oldGame]] : [])]) {
-    const per = CMDS.map((cmd) => { let w = 0, r = 0; const why = {}; for (let g = 0; g < N; g++) { const s = play(e, z, cmd, g); if (s.winner === 'player') w++; r += s.turnNumber; why[s.winReason] = (why[s.winReason] || 0) + 1; } return { w: Math.round(100 * w / N), r: r / N, why }; });
+    const per = CMDS.map((cmd) => { let w = 0, r = 0; const why = {}; for (let g = 0; g < N; g++) { const s = play(e, z, cmd, g); if (s.winner === 'player') w++; r += s.turnNumber; const y = (s.winner === 'player' ? 'won' : 'lost') + ' ' + s.winReason; why[y] = (why[y] || 0) + 1; } return { w: Math.round(100 * w / N), r: r / N, why }; });
+    per.forEach((q, i) => whys.push('    ' + name + ' ' + CMDS[i] + ' ' + JSON.stringify(q.why)));
     out.push(name + ' ' + per.map((q) => q.w + '%').join(' / ') + ' in ' + (per.reduce((n, q) => n + q.r, 0) / per.length).toFixed(1) + ' rounds');
   }
   console.log(e.id.padEnd(16), out.join('  |  '));
+  if (process.env.WHY) console.log(whys.join('\n'));
 }

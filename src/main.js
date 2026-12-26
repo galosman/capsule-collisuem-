@@ -119,7 +119,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.166.0';
+const VERSION = '2.167.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4399,7 +4399,7 @@ function newGame() {
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
   if (foe) logLine('Ranked, ' + rankName(profile.rank.div) + (foe.gate ? '. <b>Rank-up fight.</b> ' : '. <b>' + foe.size + 'v' + foe.size + ' ' + KINDS[foe.kind].name + ':</b> ' + KINDS[foe.kind].how + ' ') + foe.word + '.');
   else if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
-  if (!wild && opts.bigTurns && opts.bigTurns.first) logLine('You go first, so your fighters start with a shield of ' + opts.bigTurns.first.hp + '. It holds until the end of your turn ' + opts.bigTurns.first.turns + '.', 'p');
+  if (opts.bigTurns && opts.bigTurns.first) logLine('You go first, so your fighters start with a shield of ' + opts.bigTurns.first.hp + '. It holds until the end of your turn ' + opts.bigTurns.first.turns + '.', 'p');
   if (!wild && !foe && isQuick()) { match.goal = QUICK_GOALS[Math.floor(Math.random() * QUICK_GOALS.length)]; logLine('⭐ Bonus: ' + goalText(match.goal) + '.', 'p'); }
   if (pack) logLine('Quick Quota: your first three go in. Change the order in Edit Team.', 'p');
   if (camMode === 'close' && !settings.camTip) { settings.camTip = 1; saveSettings(); logLine('Drag to slide the map, pinch to zoom. <b>CAM</b> shows the whole board.'); }

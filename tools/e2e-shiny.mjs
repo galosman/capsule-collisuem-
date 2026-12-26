@@ -70,6 +70,8 @@ if (!PART || PART === 'story') {
   ok(await until(calm), 'a city pack attacks');
   const s = await ev(() => { const q = window.__capsule.state; return { win: q.win && q.win.mode, size: q.board.length, foes: q.units.filter((u) => u.team === 'enemy' && u.type !== 'symbol').length, me: q.units.filter((u) => u.team === 'player' && u.type !== 'symbol').length }; });
   ok(s.win === 'quick' && s.size === 6 && s.foes === 3 && s.me === 3, 'it is a Quick Quota: ' + JSON.stringify(s)); await shot('pack');
+  const soft = await ev(() => { const u = window.__capsule.state.units.filter((q) => q.type !== 'symbol'); return { foe: u.filter((q) => q.team === 'enemy').map((q) => q.maxHp), ward: u.filter((q) => q.team === 'player' && q.status && q.status.ward).length }; });
+  ok(soft.foe[0] === 63 && soft.ward === 3, 'a short, easy fight: a Flame Dragon with 63 of 90 health, a shield on all three of yours: ' + JSON.stringify(soft));
   await ev(win); await until(seenResult); await page.waitForTimeout(500); await shot('pack-result'); ok(await page.textContent('#resultTitle') === 'ENCOUNTER CLEARED' && !/Streak/.test(await page.textContent('#resultRun')), 'cleared, no streak');
   await click('#btnAgain'); ok(await until(() => window.__capsule.explore().active), 'back in the city');
   await ctx.close();
