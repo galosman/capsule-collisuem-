@@ -5,10 +5,10 @@
 // with noKo, to stop any hit at 1 HP. Nothing here is ever saved to the profile.
 import {
   CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, mUltUnits, livingUnits, useBoard,
-  apMaxOf, ORIGINAL_TEAM, fillRage
+  apMaxOf, ORIGINAL_TEAM, fillRage, ultDef
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
-import { COMMANDERS, ultCooldown, ultCharge } from './commanders.js';
+import { COMMANDERS } from './commanders.js';
 import { STORY_BATTLES } from './storyBattles.js';
 import { arenaOf } from './arenas.js';
 
@@ -91,17 +91,17 @@ export function restoreAll(s) {
 }
 
 // Points the team's slowest ULT needs (every ULT charges by itself, rules.js).
-const ultTop = (s, team) => Math.max(0, ultCooldown(s.cmd[team]) ? 0 : ultCharge(s.cmd[team]), ...mUltUnits(s, team).map((u) => MONSTER_ULTS[u.type].charge));
+const ultTop = (s, team) => Math.max(0, !s.cmd[team] ? 0 : ultDef(s, team).cooldown ? 0 : ultDef(s, team).charge || 100, ...mUltUnits(s, team).map((u) => MONSTER_ULTS[u.type].charge));
 // How far the team's ULTs are charged, 0..1 (1 = all of them ready).
 export function ultFill(s, team) {
   const g = s.ult && s.ult[team], id = s.cmd && s.cmd[team], top = ultTop(s, team); if (!g || !id) return 0;
-  return top ? Math.min(1, g.meter / top) : 1 - (g.cd || 0) / ultCooldown(id);
+  return top ? Math.min(1, g.meter / top) : 1 - (g.cd || 0) / ultDef(s, team).cooldown;
 }
 export function setUltFill(s, team, f) {
   const g = s.ult && s.ult[team]; if (!g) return;
   f = Math.max(0, Math.min(1, f)); g.used = 0; g.spent = {}; g.from = {}; delete g.at;
   const id = s.cmd && s.cmd[team]; if (!id) return;
-  const cd = ultCooldown(id);
+  const cd = ultDef(s, team).cooldown;
   if (cd) g.cd = Math.round(cd * (1 - f));
   g.meter = Math.round(ultTop(s, team) * f);
 }

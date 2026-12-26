@@ -47,8 +47,8 @@ export function readUlts(s, team, danger) {
   return {
     team, foes, mine, charged, danger,
     fires: foes.filter(flames),
-    pools: zonesOf(s).filter((zn) => byId[zn.id].play === 'pool' && zn.team !== team && zn.turns > 1),
-    groves: zonesOf(s).filter((zn) => byId[zn.id].play === 'grove' && zn.team === team && zn.turns > 1),
+    pools: zonesOf(s).filter((zn) => (byId[zn.id] || {}).play === 'pool' && zn.team !== team && zn.turns > 1),
+    groves: zonesOf(s).filter((zn) => (byId[zn.id] || {}).play === 'grove' && zn.team === team && zn.turns > 1),
     healer: charged.find((u) => monsterUltOf(u.type).play === 'grove') || null   // about to open a grove
   };
 }

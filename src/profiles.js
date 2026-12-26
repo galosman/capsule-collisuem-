@@ -246,14 +246,14 @@ export function initProfiles(ctx) {
     const rv = cfgOf(u).rival && rivalById(cfgOf(u).rival);
     if (rv) return openRivalLeader(u, rv);
     const cm = COMMANDERS[cfgOf(u).commander], st = ctx.ultInfo ? ctx.ultInfo(u.team) : null;
-    const ph = portraitEntry(cm.id);
+    const ph = portraitEntry(cm.id), ult = (st && st.def) || cm.ult;
     show((ph ? '<img class="pfBig" alt="' + esc(cm.name) + '" src="' + esc(ph.src) + '" style="margin-top:12px;border-color:' + cm.colors.primary + (ph.pixel ? ';image-rendering:pixelated' : '') + '">'
       : '<img class="pfMon" alt="' + esc(cm.name) + '" src="' + thumb('symbol', u.team, 256, cm.id) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(cm.name.toUpperCase()) + '</div><div class="pfSub" style="color:' + cm.colors.primary + '">' + esc(cm.district.toUpperCase()) + ' · COMMANDER · ' + (u.team === 'player' ? 'YOURS' : 'ENEMY') + '</div>' +
       '<div class="pfStats"><div><b>' + u.hp + '/' + u.maxHp + '</b><span>HP</span></div><div><b>' + (st ? (st.used ? 'USED' : st.cooldown ? (st.cd ? 'CD ' + st.cd : 'READY') : st.pct + '%') : '—') + '</b><span>' + (st && st.cooldown ? 'ACTIVE' : 'ULT CHARGE') + '</span></div><div><b>' + (u.alive ? 'YES' : 'NO') + '</b><span>STANDING</span></div></div>' +
       '<div class="pfBox"><b>Passive · ' + esc(cm.passive.name) + ':</b> ' + esc(cm.passive.desc) + '</div>' +
       (isFieldType(u.type) ? '<div class="pfBox sp"><b style="color:#9fd8ff">ON THE FIELD</b> · Move ' + cfgOf(u).move + ' · DEF ' + cfgOf(u).def + ' · ATK ' + cfgOf(u).atk + ' · Range ' + cfgOf(u).range + '<br>' + esc(cfgOf(u).trait) + '<br><b style="color:#f4c66a">✦ ' + esc(cfgOf(u).ability.name) + '</b> · ' + cfgOf(u).ability.cost + ' AP: ' + esc(cfgOf(u).ability.desc) + ' The ULT is weaker on the field.</div>' : '') +
-      '<div class="pfBox ab"><b style="color:#f4c66a">' + (cm.ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(cm.ult.name) + '</b> · 0 AP, ' + (cm.ult.cooldown ? cm.ult.cooldown + '-turn cooldown' : usesText(cm.ult.uses) + ', ' + ultSpeed(cm.ult.charge)) + '<br>' + esc(cm.ult.desc) + '</div>' +
+      '<div class="pfBox ab"><b style="color:#f4c66a">' + (ult.cooldown ? 'ACTIVE' : 'ULT') + ' · ' + esc(ult.name) + '</b> · 0 AP, ' + (ult.cooldown ? ult.cooldown + '-turn cooldown' : usesText(ult.uses) + ', ' + ultSpeed(ult.charge)) + '<br>' + esc(ult.desc) + '</div>' +
       (cm.title ? '<div class="pfSub" style="margin-top:8px">' + esc(cm.title) + '</div>' : '') +
       (cm.bio ? '<div class="pfQuote">' + esc(cm.bio) + '</div>' : '') +
       (u.frozen ? '<div class="pfBox">❄ Frozen by Life-Break: no ULT this turn.</div>' : '') +

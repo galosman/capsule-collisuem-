@@ -1,6 +1,7 @@
 // Capsule Coliseum — exploration progress (v2.13): gold, opened caches, cleared wild encounters, the spot you stand on,
 // and the trader's current offers. Own storage key, so the main profile save is never touched. Pure (storage injected).
 import { CARDS, CARD_IDS } from './cards.js';
+import { isDrop, PACK, CITY_NAMES } from './ultDrops.js';
 import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, levelAt, levelInfo, spent } from './storyPassive.js';
 
 const KEY = 'capsule.explore.v1';
@@ -8,7 +9,7 @@ export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1) });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [] });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -24,7 +25,10 @@ export function createExploreSave(storage) {
     const cleared = strs(d.cleared);
     // Saves from before the leveled passive (v2.114) get the XP of what they have already beaten.
     const xp = Number.isFinite(d.xp) ? Math.max(0, Math.floor(d.xp)) : cleared.reduce((n, id) => n + (FIGHTS[id] ? FIGHTS[id].xp : 0), 0);
-    return { gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
+    // Found ULTs (ultDrops.js): which ones, the one you carry (null = the commander's own), wins per city without its ULT.
+    const ults = [...new Set(strs(d.ults).filter(isDrop))], dry = {};
+    for (const c of Object.keys(CITY_NAMES)) { const n = Math.floor(d.dry && d.dry[c]); if (n > 0) dry[c] = Math.min(n, PACK.sure - 1); }
+    return { ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -52,6 +56,14 @@ export function createExploreSave(storage) {
       if (!TRACK_IDS.includes(t) || (d > 0 ? api.freePoints < 1 || data.pts[t] >= TRACK_MAX : data.pts[t] < 1)) return false;
       data.pts[t] += d > 0 ? 1 : -1; write(); return true;
     },
+    // Found ULTs. addUlt says whether it was new.
+    get ults() { return data.ults.slice(); }, get ult() { return data.ult; }, get newUlts() { return data.newUlts.slice(); },
+    addUlt(id) { if (!isDrop(id) || data.ults.includes(id)) return false; data.ults.push(id); data.newUlts.push(id); write(); return true; },
+    setUlt(id) { data.ult = data.ults.includes(id) ? id : null; write(); return data.ult; },
+    seeUlts() { if (data.newUlts.length) { data.newUlts = []; write(); } },
+    dryOf: (city) => data.dry[city] || 0,
+    setDry(city, n) { if (n > 0) data.dry[city] = n; else delete data.dry[city]; write(); },
+    dropUlts() { data.ults = []; data.newUlts = []; data.ult = null; data.dry = {}; write(); },   // dev
     pos: (zone) => data.pos[zone] || null,
     // Story (v2.22): cut scenes already watched, and the zone you were last in.
     seen: (id) => data.seen.includes(id),

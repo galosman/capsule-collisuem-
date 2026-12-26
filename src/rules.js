@@ -4,7 +4,8 @@ import { NEW_MONSTERS, NEW_MONSTERS_CONFIG, NEW_SPECIAL_KINDS, RARE_MONSTERS } f
 import { ENFORCER, slamTargetTiles, resolveLockdownSlam, setGridSize as setGiantGrid } from './giantMonstersData.js';
 import { setGridSize as setNewGrid } from './newMonstersData.js';
 import { ARENAS } from './arenas.js';
-import { COMMANDERS, CMD, ULT_GAIN, ultCharge, ultUses, ultCooldown } from './commanders.js';
+import { COMMANDERS, CMD, ULT_GAIN } from './commanders.js';
+import { isDrop, dropUlt } from './ultDrops.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
@@ -336,7 +337,7 @@ function crumbleTurn(s, rule) {
 // v2.89 the attack a boss showed at the start of your turn (bossTells.js) lands as you end it.
 // Story mode's leveled passive (storyPassive.js): your side deals and takes this much more or less.
 const grownMult = (s, by, d) => (!s.grown || by === d.team ? 1 : by === 'player' ? s.grown.deal : s.grown.take);
-const grow = (s, by, d, dmg) => (s.grown ? Math.max(1, Math.round(dmg * grownMult(s, by, d))) : dmg);   // flat hits: ULTs, Nova, a boss's big attacks
+const grow = (s, by, d, dmg) => (s.grown || (s.zones && s.zones.length) ? Math.max(1, Math.round(dmg * grownMult(s, by, d) * (by === d.team ? 1 : treeCut(s, d)))) : dmg);   // flat hits: ULTs, Nova, a boss's big attacks
 function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
@@ -390,9 +391,9 @@ export function diveIfHurt(s) {
 }
 // The tiles a ULT of the player's side is about to hit (null = it aims at nothing).
 function ultTiles(s, team, t) {
-  const ult = COMMANDERS[s.cmd[team]].ult;
-  if (ult.kind === 'row') return s.board.map((_, x) => ({ x, z: t.z }));
-  return ult.kind === 'area' && Number.isInteger(t.x) && Number.isInteger(t.z) ? ultAreaTiles(s.cmd[team], { ...t, size: t.size || ult.size }) : null;
+  const ult = ultDef(s, team);
+  if (ult.kind === 'row') return rowsOf(s, t.z, ult.rows).flatMap((z) => s.board.map((_, x) => ({ x, z })));
+  return ult.kind === 'area' && Number.isInteger(t.x) && Number.isInteger(t.z) ? ultAreaTiles(ult, { ...t, size: t.size || ult.size }) : null;
 }
 // Would she get out of this ULT?
 export function ultDodged(s, team, t = {}) {
@@ -533,7 +534,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null, ults = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -593,7 +594,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     // One meter per team for everybody's ULT: the commander's and the monsters' (spent = who has used theirs).
     // A cooldown active (Phattra's Life-Break) has its own clock `cd`, starts ready and never touches the meter.
     st.cmd = cm; st.ult = { player: { meter: 0, used: 0, spent: {}, from: {} }, enemy: { meter: 0, used: 0, spent: {}, from: {} } }; st.fog = {}; st.zones = [];
-    for (const t of ['player', 'enemy']) if (cm[t] && ultCooldown(cm[t])) st.ult[t].cd = 0;
+    if (ults) for (const t of ['player', 'enemy']) if (cm[t] && isDrop(ults[t])) (st.swap = st.swap || {})[t] = ults[t];   // v2.174 a found ULT instead of the commander's own (ultDrops.js)
+    for (const t of ['player', 'enemy']) if (cm[t] && ultDef(st, t).cooldown) st.ult[t].cd = 0;
   }
   if (size !== TEAM_SIZE) st.squad = size;
   if (actions) st.actions = actions;
@@ -619,7 +621,7 @@ export const apMaxOf = (s, team) => ((s.apBy && s.apBy[team]) || CONFIG.starting
 export const fieldLeader = (s, team) => (s.field && s.field[team] ? s.units.find((u) => u.alive && u.team === team && u.cmd && !CONFIG.monsters[u.type].isSymbol) || null : null);
 // Advisor team-up boost of `kind` ('dmg' | 'guard') for unit u standing at pos: the fraction, or 0.
 // v2.56 a field commander's area ULT can be smaller (Cleo's Rewrite: 2x2 on the field).
-export const ultMaxSize = (s, team) => (s.field && s.field[team] && FIELD[s.field[team].cmd].ultMaxSize) || (s.cmd && s.cmd[team] && COMMANDERS[s.cmd[team]].ult.maxSize) || 3;
+export const ultMaxSize = (s, team) => (s.field && s.field[team] && FIELD[s.field[team].cmd].ultMaxSize) || (s.cmd && s.cmd[team] && ultDef(s, team).maxSize) || 3;
 export function teamUp(s, u, kind, pos = u) {
   const f = s.field && s.field[u.team]; if (!f || u.cmd || u.isProp || CONFIG.monsters[u.type].isSymbol || CONFIG.monsters[u.type].isProp) return 0;
   const b = ADVISORS[f.advisor].boost; if (b.kind !== kind) return 0;
@@ -662,11 +664,12 @@ function leadCfg(u) {
   if (!u.lead) return jammed(u) ? jamCfg(modCfg(u)) : modCfg(u);
   // Commander passives on top of the card modifiers (Cleo: Fire +10% ATK, Therma: Stride +1 move,
   // Orphan Man: +ATK per fallen ally kept in u.rage). The Commander itself takes the Symbol's stats.
-  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (jammed(u) ? 1 : 0) + '|' + (u.leadAway ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
+  const k = 'L|' + u.type + '|' + u.lead + '|' + (u.cmd || '') + '|' + (u.alias || '') + '|' + (u.leadEl || '') + '|' + (u.leadPct || '') + '|' + (u.rage || 0) + '|' + (u.rush ? 1 : 0) + '|' + (u.hype ? 1 : 0) + '|' + (jammed(u) ? 1 : 0) + '|' + (u.solo ? u.solo.atk + ',' + u.solo.def : '') + '|' + (u.leadAway ? 1 : 0) + '|' + (u.mod ? JSON.stringify(u.mod) : '');
   let c = cfgCache.get(k);
   if (c) return c;
   const b = modCfg(u);
   c = { ...b };
+  if (u.solo) { c.atk = b.atk + u.solo.atk; c.def = Math.max(0, b.def + u.solo.def); c.range = Math.max(1, b.range); c.move = Math.max(2, b.move); }   // Fire Aura
   if (u.cmd) { c.name = u.alias || COMMANDERS[u.cmd].name; c.commander = u.cmd; if (u.rival) c.rival = u.rival; }
   else if (u.adv) { c.name = u.alias; c.advisor = u.adv; }
   else {
@@ -761,15 +764,20 @@ export const symbolOf = (s, team) => s.units.find((u) => u.team === team && cfgO
 // g.meter = all points of this fight, g.from[key] = its value when that ULT last went off (key 'cmd' or the unit id),
 // g.used / g.spent[unit id] = how often the commander's / that monster's has gone off.
 export const commanderOfTeam = (s, team) => (s.cmd && s.cmd[team]) || null;
+// The ULT this team's commander really has in this fight: a found one (s.swap, ultDrops.js) or their own. Always ask this,
+// never COMMANDERS[..].ult: both sides can be led by the same commander.
+export const swapped = (s, team) => (s.swap && s.swap[team]) || null;
+export const ultDef = (s, team) => dropUlt(swapped(s, team)) || (COMMANDERS[commanderOfTeam(s, team)] || {}).ult || null;
+const chargeOf = (s, team) => ultDef(s, team).charge || 100, usesOf = (s, team) => ultDef(s, team).uses || 1, cooldownOf = (s, team) => (ultDef(s, team) || {}).cooldown || 0;
 export const ultMeter = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? s.ult[team].meter : 0);
 export const ultPoints = (s, team, key = 'cmd') => ultMeter(s, team) - ((s.ult && s.ult[team] && s.ult[team].from && s.ult[team].from[key]) || 0);
 const pctOf = (have, need) => Math.max(0, Math.min(100, Math.floor(100 * have / need)));
-export const ultPct = (s, team) => (commanderOfTeam(s, team) ? pctOf(ultPoints(s, team), ultCharge(s.cmd[team])) : 0);
+export const ultPct = (s, team) => (commanderOfTeam(s, team) ? pctOf(ultPoints(s, team), chargeOf(s, team)) : 0);
 export const ultThisTurn = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].at === turnStamp(s));
 function spendUlt(s, team, key) { const g = s.ult[team]; g.at = turnStamp(s); g.from = { ...g.from, [key]: g.meter }; }
-export const ultLeft = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? Math.max(0, ultUses(s.cmd[team]) - Number(s.ult[team].used || 0)) : 0);
+export const ultLeft = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? Math.max(0, usesOf(s, team) - Number(s.ult[team].used || 0)) : 0);
 export const ultUsed = (s, team) => !!commanderOfTeam(s, team) && !ultLeft(s, team);
-export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && !ultThisTurn(s, team) && (ultCooldown(s.cmd[team]) ? !ultCd(s, team) : ultPoints(s, team) >= ultCharge(s.cmd[team])) && !cmdFrozen(s, team);
+export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && !ultThisTurn(s, team) && (cooldownOf(s, team) ? !ultCd(s, team) : ultPoints(s, team) >= chargeOf(s, team)) && !cmdFrozen(s, team);
 // Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
 // next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
 export const isFrozen = (u) => !!(u && u.frozen);
@@ -894,8 +902,9 @@ function syncDeaths(s) {
   const wm = fell.length ? winModeOf(s) : null; if (wm && wm.deaths) wm.deaths(s, fell);   // a mode that counts KOs (quickQuota.js)
 }
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
-export function sandsVictims(s, team, z) {
-  return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !beyond(null, f) && tilesOf(f).some((t) => t.z === z));
+export const rowsOf = (s, z, rows = 1) => [...Array(rows || 1).keys()].map((i) => z - ((rows || 1) >> 1) + i).filter((k) => k >= 0 && k < s.board.length);
+export function sandsVictims(s, team, z, rows = (ultDef(s, team) || {}).rows) {
+  const zs = rowsOf(s, z, rows); return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !beyond(null, f) && tilesOf(f).some((t) => zs.includes(t.z)));
 }
 // Resurrection: a free tile within 2 of the Commander that the unit could stand on (nearest first).
 export function reviveSpot(s, u) {
@@ -908,13 +917,15 @@ export function reviveSpot(s, u) {
   }
   return best;
 }
+// The boss of a story chapter (Seaperiar, London Beak): found ULTs can hurt it, but never freeze, calm or fell it outright.
+export const isBoss = (s, u) => !!(s.goal && s.goal.who === u.type && u.team === 'enemy') || !!CONFIG.monsters[u.type].caught;
 // Targets for the ULT: rows ({z}) for Sands, fallen monsters ({unitId}) for Resurrection, [] = no target needed.
 export function ultTargets(s, team) {
   const id = commanderOfTeam(s, team); if (!id) return [];
-  const kind = COMMANDERS[id].ult.kind;
+  const kind = ultDef(s, team).kind;
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
-  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd && !isBoss(s, f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
   if (kind === 'ally') return livingUnits(s, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol && !justIn(s, u)).map((u) => ({ unitId: u.id, x: u.x, z: u.z }));
   if (kind === 'area') return s.board.flatMap((row, z) => row.map((_, x) => ({ x, z })));
   return [];
@@ -922,8 +933,8 @@ export function ultTargets(s, team) {
 // v2.33 Rewrite the Quota: the square of `size` tiles at (x, z) (odd sizes centred, 2x2 = x..x+1, z..z+1),
 // clipped to the board, and the units it catches (monsters + humans of both teams; no Symbols/Commanders, no props,
 // no fogged foes).
-export function rewriteArea(x, z, size) {
-  const n = Math.max(1, Math.min(3, size | 0)), x0 = x - Math.floor((n - 1) / 2), z0 = z - Math.floor((n - 1) / 2), out = [];
+export function rewriteArea(x, z, size, most = 3) {
+  const n = Math.max(1, Math.min(most, size | 0)), x0 = x - Math.floor((n - 1) / 2), z0 = z - Math.floor((n - 1) / 2), out = [];
   for (let dz = 0; dz < n; dz++) for (let dx = 0; dx < n; dx++) if (inBounds(x0 + dx, z0 + dz)) out.push({ x: x0 + dx, z: z0 + dz });
   return out;
 }
@@ -934,21 +945,21 @@ export function rewriteVictims(s, team, x, z, size) {
 }
 // v2.39: the tiles and victims of an 'area' ULT for commander `id` (Cleo: square, Therma: 3x3 by mode,
 // Kael: + cross of reach 2). t = {x, z, size, effect}.
-export function ultAreaTiles(id, t) {
-  const u = COMMANDERS[id] && COMMANDERS[id].ult;
+export function ultAreaTiles(id, t) {   // id = a commander, or the ULT itself (ultDef)
+  const u = typeof id === 'string' ? COMMANDERS[id] && COMMANDERS[id].ult : id;
   if (u && u.shape === 'cross') {
     const out = [{ x: t.x, z: t.z }], r = CMD.waveReach;
     for (let i = 1; i <= r; i++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inBounds(t.x + dx * i, t.z + dz * i)) out.push({ x: t.x + dx * i, z: t.z + dz * i });
     return out;
   }
-  return rewriteArea(t.x, t.z, u && u.size ? u.size : t.size);
+  return rewriteArea(t.x, t.z, u && u.size ? u.size : t.size, u && u.size ? 5 : 3);
 }
 export function ultAreaVictims(s, team, t) {
-  const id = commanderOfTeam(s, team);
-  if (id === 'cleo' || !id) return rewriteVictims(s, team, t.x, t.z, t.size);
-  const area = ultAreaTiles(id, t), inA = (u) => tilesOf(u).some((q) => area.some((a) => a.x === q.x && a.z === q.z));
-  const mine = t.effect === 'hype';
-  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u) && !beyond(null, u)) && inA(u));
+  const def = ultDef(s, team);
+  if (!def || def.id === 'rewrite') return rewriteVictims(s, team, t.x, t.z, t.size);
+  const area = ultAreaTiles(def, t), inA = (u) => tilesOf(u).some((q) => area.some((a) => a.x === q.x && a.z === q.z));
+  const mine = t.effect === 'hype', firm = swapped(s, team) && def.effect === 'calm';
+  return s.units.filter((u) => u.alive && !isProp(u) && !(firm && isBoss(s, u)) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u) && !beyond(null, u)) && inA(u));
 }
 // v2.39 statuses from the reworked ULTs.
 export const calmed = (s, u) => !!(u.status && u.status.calm) && u.status.calm === turnStamp(s);
@@ -1010,11 +1021,27 @@ function redirect(s, d, damage, byTeam, ev) {
   return damage;
 }
 
+// Fire Aura: extra health goes first when it ends.
+function endSolo(s, u) { u.maxHp -= u.solo.hp; u.hp = Math.min(u.hp, u.maxHp); delete u.solo; if (s.alone) delete s.alone[u.team]; }
+// Closing Time: who falls at once.
+export const doomedBy = (s, team, f, under) => f.alive && f.team !== team && f.hp <= f.maxHp * under && !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !isBoss(s, f) && !fogged(s, f) && !beyond(null, f);
+// White Aura, the field medic (Justin 2026-12-26: "everyone in your circle heals", "your commander gets two movements"): the commander's own
+// piece, on the field or on the back line, carries the circle (zone 'whiteAura' follows them) and walks two tiles per AP.
+export const medicPiece = (s, team) => fieldLeader(s, team) || symbolOf(s, team);
+const AURAS = new Set(['whiteAura', 'treeAura']);
+// The circle on the ground is a real circle: a tile is in it when its centre is (radius r + half a tile).
+export const inRing = (zn, x, z) => (x - zn.x) ** 2 + (z - zn.z) ** 2 <= (zn.r + 0.5) ** 2;
+export const inAura = (zn, u) => tilesOf(u).some((t) => inRing(zn, t.x, t.z));
+// Tree Aura: what still gets through to somebody in the circle; the one who carries it can't move.
+export const treeCut = (s, u) => zonesOf(s).reduce((m, zn) => (zn.cut && zn.team === u.team && inAura(zn, u) ? 1 - zn.cut : m), 1);
+export const treeRooted = (s, u) => zonesOf(s).some((zn) => zn.cut && zn.by === u.id);
+export const medicOf = (s, u) => zonesOf(s).find((zn) => zn.id === 'whiteAura' && zn.by === u.id) || null;
+
 // Fires the team's ULT. Returns an event or null (not ready, not its turn, bad target).
 export function performUlt(s, team, target = {}) {
   useBoard(s);
   if (s.winner || s.turn !== team || !ultReady(s, team)) return null;
-  const id = s.cmd[team], ult = COMMANDERS[id].ult;
+  const id = s.cmd[team], ult = ultDef(s, team);
   const ev = { type: 'ult', team, id: ult.id, cmd: id, name: ult.name, hits: [] };
   if (ultDodged(s, team, target || {})) ev.dive = dive(s, 'ult', ultTiles(s, team, target));   // v2.172 she is gone before it lands
   if (ult.kind === 'row') {
@@ -1022,9 +1049,9 @@ export function performUlt(s, team, target = {}) {
     if (z < 0 || z >= s.board.length) return null;
     ev.z = z;
     for (const f of sandsVictims(s, team, z)) {
-      const r = hit(s, { team }, f, grow(s, team, f, CMD.sandsHit)); if (!r) continue;
+      const r = hit(s, { team }, f, grow(s, team, f, ult.dmg || CMD.sandsHit)); if (!r) continue;
       ev.hits.push(r);
-      if (f.alive) f.burn = { turns: CMD.sandsTurns, dmg: CMD.sandsBurn, by: team };
+      if (f.alive && ult.id === 'sands') f.burn = { turns: CMD.sandsTurns, dmg: CMD.sandsBurn, by: team };
       if (s.winner) break;
     }
   } else if (ult.kind === 'fallen') {
@@ -1050,12 +1077,17 @@ export function performUlt(s, team, target = {}) {
     const t = target || {};
     if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z)) return null;
     if (ult.modes && !ult.modes.includes(t.effect)) return null;
-    const tt = { x: t.x, z: t.z, size: ult.size || 1, effect: ult.modes ? t.effect : 'wave' };
-    ev.x = t.x; ev.z = t.z; ev.effect = tt.effect; ev.area = ultAreaTiles(id, tt); ev.units = [];
+    const tt = { x: t.x, z: t.z, size: ult.size || 1, effect: ult.modes ? t.effect : ult.effect || 'wave' };
+    ev.x = t.x; ev.z = t.z; ev.effect = tt.effect; ev.area = ultAreaTiles(ult, tt); ev.units = [];
     const victims = ultAreaVictims(s, team, tt);
     if (ult.id === 'crimsonWave') {
       ev.damage = waveDamage(s, team); s.ult[team].pen = 0;
       for (const f of victims) { const r = hit(s, { team }, f, grow(s, team, f, ev.damage)); if (r) ev.hits.push(r); if (s.winner) break; }
+    } else if (ult.id === 'inkStorm') {
+      for (const f of victims) {
+        const r = hit(s, { team }, f, grow(s, team, f, ult.dmg)); if (r) ev.hits.push(r); if (s.winner) break;
+        if (f.alive) { setStatus(f, 'mark', { by: team, turns: 2 }); ev.units.push(f.id); }
+      }
     } else if (ult.id === 'maelstrom') {   // v2.64 the player's character opens the Serpent's whirlpool anywhere
       const sym = symbolOf(s, team), zn = { id: 'maelstrom', team, by: sym && sym.id, x: t.x, z: t.z, r: 1, turns: MONSTER_ULTS.seaSerpent.turns };
       s.zones = zonesOf(s).concat([zn]); ev.zone = zn; ev.heals = [];
@@ -1081,8 +1113,20 @@ export function performUlt(s, team, target = {}) {
     }
   } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
-  else if (ult.id === 'fogfall') { s.fog[team] = true; }
-  if (ultCooldown(id)) s.ult[team].cd = Math.max(2, Math.round(ultCooldown(id) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0);   // v2.56 field: slower Life-Break
+  else if (ult.id === 'fogfall' || ult.id === 'steamCurtain') { s.fog[team] = true; }
+  else if (ult.id === 'fireAura') {
+    const m = medicPiece(s, team); m.solo = { atk: ult.atk, def: ult.def, hp: ult.hp, turns: ult.turns }; m.hp += ult.hp; m.maxHp += ult.hp;
+    (s.alone = s.alone || {})[team] = ult.weak; ev.unitId = m.id; ev.hpAfter = m.hp;
+  } else if (ult.id === 'rally') {
+    ev.units = []; for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) { u.hype = { by: team, turns: CMD.hypeTurns }; ev.units.push(u.id); }
+  } else if (ult.id === 'closingTime') {
+    for (const f of livingUnits(s, opposing(team))) if (doomedBy(s, team, f, ult.under)) { const r = hit(s, { team }, f, 999); if (r) ev.hits.push(r); if (s.winner) break; }
+  } else if (ult.id === 'stolenMinute') { (s.late = s.late || {})[opposing(team)] = ult.ap; ev.ap = ult.ap; }
+  else if (AURAS.has(ult.id)) {   // White Aura / Tree Aura: a circle around the commander
+    const m = medicPiece(s, team), zn = { id: ult.id, team, by: m.id, x: m.x, z: m.z, r: ult.r, turns: ult.turns, heal: ult.heal, cut: ult.cut };
+    s.zones = zonesOf(s).concat([zn]); ev.zone = zn; ev.heals = []; if (zn.heal) mUltPulse(s, zn.id, team, zn, ev);
+  }
+  if (cooldownOf(s, team)) s.ult[team].cd = Math.max(2, Math.round(cooldownOf(s, team) / (s.grown && team === 'player' ? s.grown.ult : 1))) + ((s.field && s.field[team] && FIELD[s.field[team].cmd].ultCdPlus) || 0);   // v2.56 field: slower Life-Break
   else s.ult[team].used = Number(s.ult[team].used || 0) + 1;
   spendUlt(s, team, 'cmd');
   syncDeaths(s);
@@ -1138,6 +1182,11 @@ function mUltPulse(s, id, team, src, ev) {
       if (isProp(a) || cfgOf(a).isSymbol || !inZone(src, a) || a.hp >= a.maxHp) continue;
       const h = Math.min(m.heal, a.maxHp - a.hp); a.hp += h; ev.heals.push({ unitId: a.id, heal: h, hpAfter: a.hp, at: { x: a.x, z: a.z } });
     }
+  } else if (id === 'whiteAura') {
+    for (const a of livingUnits(s, team)) {
+      if (isProp(a) || !inAura(src, a) || a.hp >= a.maxHp) continue;
+      const h = Math.min(src.heal, a.maxHp - a.hp); a.hp += h; ev.heals.push({ unitId: a.id, heal: h, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+    }
   } else if (id === 'bloodFrenzy') {
     const d = Math.min(m.drain, src.hp - 1);
     if (d > 0) { src.hp -= d; ev.drains = (ev.drains || []).concat([{ unitId: src.id, damage: d, hpAfter: src.hp }]); }
@@ -1170,6 +1219,7 @@ function mUltTurnStart(s, team) {
   }
   for (const zn of zonesOf(s).slice()) {
     if (zn.team !== team || s.winner) continue;
+    if (AURAS.has(zn.id) && !(unitById(s, zn.by) || {}).alive) { s.zones = s.zones.filter((q) => q !== zn); continue; }
     if (--zn.turns <= 0) { s.zones = s.zones.filter((q) => q !== zn); events.push({ type: 'mtick', id: zn.id, team, unitId: zn.by, ended: true, zone: zn, hits: [], heals: [] }); }
     else tick(zn.id, zn, zn.by);
   }
@@ -1200,6 +1250,7 @@ export function enterCost(unit, terrain) {
 export const movementOf = (u) => cfgOf(u).movement || 'walk';
 export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   useBoard(state);
+  const medic = medicOf(state, unit); if (medic && cfgOf(unit).isSymbol) maxTiles = 2;   // White Aura: two tiles for 1 AP
   const mode = cfgOf(unit).isSymbol ? 'walk' : movementOf(unit);
   const apMult = (unit.status && unit.status.charge) || inMaelstrom(state, unit) ? 2 : 1;
   const start = key(unit.x, unit.z);
@@ -1258,7 +1309,7 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
       open.push({ x: st.x, z: st.z, used: u2, ap, path });
       const k = key(st.x, st.z);
       if (!land(st.x, st.z)) continue;   // a flyer passing over water / trees-free / crates / a gap
-      const cost = Math.min(ap, CONFIG.moveApCap * apMult);
+      const cost = Math.min(medic ? Math.ceil(ap / 2) : ap, CONFIG.moveApCap * apMult);
       if (!dist.has(k) || cost < dist.get(k) || (cost === dist.get(k) && u2 < used.get(k))) {
         dist.set(k, cost); used.set(k, u2); paths.set(k, flying ? path.map((p) => ({ ...p, fly: true })) : path);
         prev.set(k, path.length > 1 ? key(path[path.length - 2].x, path[path.length - 2].z) : start);
@@ -1372,7 +1423,7 @@ export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
 export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {
-  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return [];
+  if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || treeRooted(state, unit) || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return [];
   const r = reachable(state, unit);
   const out = [];
   const budget = unit.free && unit.free.move ? Infinity : state.ap;   // Last March: one free move
@@ -1390,7 +1441,7 @@ export function movableTiles(state, unit) {
 export function attackTargets(state, unit, from = unit) {
   const c = cfgOf(unit);
   if (isDodge(state) && unit.team === 'player') return [];   // she won't hit him
-  if (c.isSymbol || c.turret || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
+  if ((c.isSymbol && !unit.solo) || c.turret || c.atk === 0 || (unit.status && unit.status.charge) || unit.frozen || attackedOut(state, unit) || stunned(state, unit) || calmed(state, unit)) return [];
   const at = from === unit ? unit : { type: unit.type, x: from.x, z: from.z };
   return state.units.filter((v) => v.alive && v.team !== unit.team && !fogged(state, v) && !beyond(unit, v) && chebyshev(v, at) <= c.range && canSee(state, at, v, c.range));
 }
@@ -1486,6 +1537,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (dagger) raw *= ac.hiddenDagger;                                 // Tray Servant's first attack
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
   if (vessel) raw *= 1 + CMD.phattraDash;
+  if (state.alone && state.alone[attacker.team] && !attacker.solo) raw *= 1 - state.alone[attacker.team];   // Fire Aura: everybody else steps back
   if (!o.counter && attacker.hype) raw *= 1 + CMD.hypeDmg;                                   // v2.39 Glasses Off: HYPE
   const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
   if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
@@ -1498,7 +1550,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   raw *= line;                                                                               // Hold the Line
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   raw *= grownMult(state, attacker.team, defender);
-  if (state.zones) raw *= sanctuaryCut(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender);   // Sanctuary Grove
+  if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
   const basic = !o.counter && !o.ability;
@@ -1511,7 +1563,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, led, close, line: line < 1, squad: sqd > 0,
+    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, tree: !!(state.zones && defender.team !== attacker.team && treeCut(state, defender) < 1), weak: !!(state.alone && state.alone[attacker.team] && !attacker.solo), led, close, line: line < 1, squad: sqd > 0,
     critChance: ac.crit + (state.field && !o.counter ? teamUp(state, attacker, 'crit', aPos) : 0)
   };
 }
@@ -1626,7 +1678,7 @@ function pileHit(state, n, a) {
 
 export function performMove(state, unit, x, z) {
   useBoard(state);
-  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || unit.frozen || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return null;
+  if (state.winner || state.turn !== unit.team || !unit.alive || !inBounds(x, z) || isRooted(unit) || unit.frozen || treeRooted(state, unit) || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return null;
   const r = reachable(state, unit);
   const cost = r.dist.get(key(x, z));
   const freeMove = !!(unit.free && unit.free.move);
@@ -1636,6 +1688,7 @@ export function performMove(state, unit, x, z) {
   const from = { x: unit.x, z: unit.z };
   if (freeMove) unit.free.move = false; else state.ap -= cost;
   unit.x = x; unit.z = z; unit.movedAt = turnStamp(state);
+  const mz = medicOf(state, unit); if (mz) { mz.x = x; mz.z = z; }
   // Tiles travelled this turn (Phattra's No One's Vessel counts them).
   let n = 0, px = from.x, pz = from.z;
   for (const st of path || []) { n += Math.max(Math.abs(st.x - px), Math.abs(st.z - pz)); px = st.x; pz = st.z; }
@@ -1685,10 +1738,12 @@ export function endTurn(state) {
   for (const u of state.units) if (u.alive && u.team === state.turn && stealthy(u)) { if (!u.loud) u.quiet = (u.quiet || 0) + 1; u.loud = false; }
   const calmed0 = [];   // v2.71 berserk counts down on his own turns
   for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
+  for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;
   state.ap = apMaxOf(state, next);
+  if (state.late && state.late[next]) { state.ap = Math.max(1, state.ap - state.late[next]); delete state.late[next]; }   // Stolen Minute
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
   for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; delete u.cut; }
@@ -1699,7 +1754,7 @@ export function endTurn(state) {
   if (state.fog) delete state.fog[next];
   // Life-Break thaws when the freezer's turn comes round; a cooldown active ticks down.
   for (const u of state.units) if (u.frozen && u.frozen.by === next) delete u.frozen;
-  const cdLead = commanderOfTeam(state, next), cdMax = cdLead ? ultCooldown(cdLead) : 0;
+  const cdLead = commanderOfTeam(state, next), cdMax = cdLead ? cooldownOf(state, next) : 0;
   if (cdMax && state.ult[next].cd > 0) {
     const g = state.ult[next]; g.cd--;
     if (!g.cd) events.push({ type: 'passive', id: 'lifeBreakReady', team: next });
@@ -1809,7 +1864,7 @@ export function decideByHealth(state) {
 // Any action left for the active team? (Used to hint that the turn can be ended.)
 export function hasUsefulAction(state, team = state.turn) {
   if (state.winner || state.turn !== team) return false;
-  if (ultReady(state, team) && !ultCooldown(state.cmd[team])) return true;
+  if (ultReady(state, team) && !cooldownOf(state, team)) return true;
   if (mUltReady(state, team) && mUltUnits(state, team).some((u) => !mUltBlocked(state, u))) return true;   // a ready monster ULT (0 AP)   // an unused, charged ULT is always an option (0 AP)
   return livingUnits(state, team).some((u) => canStillAct(state, u));
 }
@@ -2045,11 +2100,12 @@ export function performAbility(state, u, x, z) {
     const view = { board: state.board, units: state.units.map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk, hp: Infinity, alive: v.alive })) };
     const plan = resolveLockdownSlam(view, view.units.find((v) => v.id === u.id), t.dirName, { ability: { ...ENFORCER.ability, power: ab.power, crashBonus: ab.crashBonus } });
     for (const h of plan.hits) {
-      const f = unitById(state, h.unitId);
+      const f = unitById(state, h.unitId), firm = treeCut(state, f) < 1;   // Tree Aura: nobody in the circle can be pushed
+      if (firm) { h.crashed = false; h.crashDamage = 0; h.to = null; }
       const r = hit(state, u, f, abilityDamage(state, u, f, ab.power) + h.crashDamage);
       r.crashed = h.crashed; r.crash = h.crashDamage;
       ev.hits.push(r);
-      if (f.alive && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
+      if (f.alive && h.to && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
       // Azurea (v2.11): knocked into a gap or off the edge = falls and is out. The Symbol and Colossi never fall.
       if (state.fall && !noKo(state) && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
         const tx = f.x + t.dir[0], tz = f.z + t.dir[1];

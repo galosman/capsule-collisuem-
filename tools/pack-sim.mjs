@@ -1,5 +1,5 @@
 // The packs in the story cities: how often the stand-in wins the old 5v5 and today's Quick Quota (quickQuota.js packFight).
-// node tools/pack-sim.mjs [fights] [regex]   CMDS=cleo,therma,phattra  ENEMY='{"symbolHp":1.2}' tries other values  OLD=1 runs the 5v5 too
+// node tools/pack-sim.mjs [fights] [regex]   CMDS=cleo,therma,phattra  ENEMY='{"symbolHp":1.2}' tries other values  OLD=1 runs the 5v5 too  ULT=<id> = with a found ULT (ultDrops.js)
 import { createState, endTurn, mulberry32, ORIGINAL_TEAM } from '../src/rules.js';
 import { ZONES } from '../src/hubZones.js';
 import { bossOptions } from '../src/bossTuning.js';
@@ -12,7 +12,7 @@ if (process.env.PACK) QUICK.pack = +process.env.PACK;   // PACK=0.8 = another he
 QUICK.shield.city = !!process.env.SHIELD || QUICK.shield.city;   // SHIELD=1 = with the shield for going first
 function quickGame(e, z, cmd, g) {
   const f = packFight({ ...e, ...OVR }, z), rng = mulberry32(300 + g * 7);
-  const s = createState({ ...f.opts, seed: g, teams: { player: ORIGINAL_TEAM.slice().sort(() => rng() - 0.5).slice(0, 3), enemy: f.team }, commanders: { player: cmd, enemy: null } });
+  const s = createState({ ...f.opts, seed: g, ults: process.env.ULT ? { player: process.env.ULT } : null, teams: { player: ORIGINAL_TEAM.slice().sort(() => rng() - 0.5).slice(0, 3), enemy: f.team }, commanders: { player: cmd, enemy: null } });
   const minds = { player: createForesight(), enemy: createForesight() }; let k = 0;
   while (!s.winner && k++ < 40) { const t = s.turn; let n = 0; minds[t].forget(); while (!s.winner && n++ < 60) { const a = minds[t].next(s, t, 'normal', rng); if (a.type === 'end' || !applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
   return s;

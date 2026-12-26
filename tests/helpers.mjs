@@ -80,7 +80,7 @@ function leavePrey(s, again = true) {
 }
 // The AI never plays the ULTs of the player's own character (hero): use them the simple way a person would.
 export function heroUlt(s) {
-  if (s.turn !== 'player' || !s.cmd || s.cmd.player !== 'hero' || !ultReady(s, 'player')) return null;
+  if (s.turn !== 'player' || !s.cmd || s.cmd.player !== 'hero' || (s.swap && s.swap.player) || !ultReady(s, 'player')) return null;
   const foes = livingUnits(s, 'enemy'), big = foes.slice().sort((a, b) => b.hp - a.hp)[0]; if (!big) return null;
   const at = { x: Math.min(s.board.length - 2, Math.max(1, big.x)), z: Math.min(s.board.length - 2, Math.max(1, big.z)), size: 3 };
   if (livingUnits(s, 'player').some((u) => reachOf(s, u).length) && !ultDodged(s, 'player', at)) return performUlt(s, 'player', at);   // a person waits until she can't dive

@@ -12,7 +12,7 @@ import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, setArchers, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
-  symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
+  ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn,
@@ -23,6 +23,8 @@ import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
 import { QUOTA } from './quotaMode.js';
+import { DROPS, DROP_IDS, cityOfFight, cityDrop, owedDrops, rollDrops } from './ultDrops.js';
+import { createAuraRing } from './auraRing.js';
 import { COMMANDERS, COMMANDER_IDS, ultCooldown, ultUses, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
@@ -122,7 +124,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.174.1';
+const VERSION = '2.175.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1050,7 +1052,7 @@ function updateCard() {
   $('cBar').parentNode.style.setProperty('--cut', u.cut ? (u.cut.hp / u.maxHp * 100) + '%' : '0%');
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
-  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)'].filter(Boolean);
+  const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)', u.solo && '◉ Fire Aura (' + u.solo.turns + ' turn' + (u.solo.turns > 1 ? 's' : '') + ')', medicOf(state, u) && '◉ White Aura', treeCut(state, u) < 1 && '◉ In the Tree Aura (takes less, can\'t be pushed)'].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
   if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
@@ -1084,13 +1086,16 @@ function refreshUI() {
   } else if (act && ultMode === 'row') {
     // Sands of the Dead: the picked row glows; enemies caught in it are marked red.
     const z = cu ? cu.row() : null;
-    if (z != null) { for (let x = 0; x < SIZE; x++) map.set(key(x, z), 'abilityPick'); for (const f of sandsVictims(state, 'player', z)) for (const q of tilesOf(f)) map.set(key(q.x, q.z), 'attack'); }
+    if (z != null) { for (const k of rowsOf(state, z, ultDef(state, 'player').rows)) for (let x = 0; x < SIZE; x++) map.set(key(x, k), 'abilityPick'); for (const f of sandsVictims(state, 'player', z)) for (const q of tilesOf(f)) map.set(key(q.x, q.z), 'attack'); }
+  } else if (act && ultMode === 'aura') {   // White / Fire / Tree Aura: the circle it will draw
+    const m = medicPiece(state, 'player'), zn = { x: m.x, z: m.z, r: ultDef(state, 'player').r || 1 };
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (inRing(zn, x, z)) map.set(key(x, z), x === m.x && z === m.z ? 'abilityPick' : 'ability');
   } else if (act && ultMode === 'area') {
     // Rewrite the Quota: the square glows; caught enemies red, caught allies gold.
     const a = cu ? cu.area() : null;
     if (a && a.x != null) {
       const at = { x: a.x, z: a.z, size: a.size, effect: a.effect };
-      for (const t of ultAreaTiles(state.cmd.player, at)) map.set(key(t.x, t.z), 'ability');
+      for (const t of ultAreaTiles(ultDef(state, 'player'), at)) map.set(key(t.x, t.z), 'ability');
       for (const u of ultAreaVictims(state, 'player', at)) for (const q of tilesOf(u)) map.set(key(q.x, q.z), u.team === 'enemy' ? 'attack' : 'abilityPick');
     }
   } else if (act && ultMode === 'unit') {
@@ -1142,7 +1147,7 @@ function refreshUI() {
   // Once every time somebody's ULT is charged up (Phattra's Life-Break has its own clock: only at the start).
   if (state.cmd && started) for (const t of ['player', 'enemy']) {
     if (!state.cmd[t] || ultAnnounced[t] === true) continue;
-    const said = ultAnnounced[t] = ultAnnounced[t] || {}, cool = ultCooldown(state.cmd[t]);
+    const said = ultAnnounced[t] = ultAnnounced[t] || {}, cool = ultDef(state, t).cooldown || 0;
     const tell = (key, ready, who, what) => {
       if (!ready) { if (!(key === 'cmd' && cool)) said[key] = false; return; }
       if (said[key]) return; said[key] = true;
@@ -1168,6 +1173,8 @@ function refreshUI() {
     koTarget = ko && hit.sure ? t.id : null;
     if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
     if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
+    if (p.tree) txt += ' · <span class="dis">TREE AURA −' + Math.round(100 * (1 - treeCut(state, t))) + '%</span>';
+    if (p.weak) txt += ' · <span class="dis">FIRE AURA: SQUAD WEAKER</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
     if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
@@ -1232,12 +1239,12 @@ function refreshUI() {
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
-  else if (ultMode === 'mself') h = 'Press USE in the ULT panel to unleash it';
+  else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
-  else if (ultMode === 'row') h = 'Tap any tile to choose a row for Sands of the Dead';
+  else if (ultMode === 'row') h = 'Tap any tile to choose ' + (ultDef(state, 'player').rows ? 'the middle row' : 'a row') + ' for ' + ultDef(state, 'player').name;
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
-  else if (ultMode === 'unit') { const un = COMMANDERS[state.cmd.player].ult; h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
+  else if (ultMode === 'unit') { const un = ultDef(state, 'player'); h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
@@ -1485,7 +1492,8 @@ async function playMultHits(ev, col) {
   if (hits.length) await finishHits(hits, col);
 }
 async function playMTick(ev) {
-  const m = Object.values(MONSTER_ULTS).find((x) => x.id === ev.id), u = U(ev.unitId), mine = ev.team === 'player';
+  const m = Object.values(MONSTER_ULTS).find((x) => x.id === ev.id) || { name: DROPS[ev.id].ult.name, color: DROPS[ev.id].color }, u = U(ev.unitId), mine = ev.team === 'player';
+  if (ev.ended && ev.id === 'fireAura' && u) { const v = views.get(u.id); if (v) { setFrac(v, u.hp / u.maxHp); v.dirty = true; } }
   if (ev.ended) { syncZones(); if (u && u.alive) logLine(m.name + ' fades.', mine ? 'p' : 'e'); return; }
   if (u) { const p = uPos(u); if (ev.id === 'infernoAura') { sfx.lava(); fx.ring(p, m.color, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.4), m.color, { count: 30, speed: 2.6, size: 0.26 }); } }
   await playMultHits(ev, m.color);
@@ -1518,7 +1526,7 @@ function syncZones(force = false) {
   for (const c of zoneGroup.children) { c.geometry.dispose(); c.material.dispose(); }
   zoneGroup.clear();
   for (const zn of zs) {
-    const m = Object.values(MONSTER_ULTS).find((x) => x.id === zn.id);
+    const m = Object.values(MONSTER_ULTS).find((x) => x.id === zn.id); if (!m) continue;   // the commander's auras have their own circle (syncRings)
     const mat = new THREE.MeshBasicMaterial({ map: zoneTex(), color: m.color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending });
     const geo = new THREE.PlaneGeometry(TS - 0.04, TS - 0.04);
     for (let z = zn.z - zn.r; z <= zn.z + zn.r; z++) for (let x = zn.x - zn.r; x <= zn.x + zn.r; x++) {
@@ -1527,6 +1535,21 @@ function syncZones(force = false) {
       q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.06, p.z); q.renderOrder = 2; q.userData.zone = zn.id; zoneGroup.add(q);
     }
     geo.dispose(); mat.dispose();
+  }
+}
+// White / Tree / Fire Aura: a glowing circle on the ground around whoever carries it, walking along with the piece (auraRing.js).
+const rings = new Map();
+function syncRings(T, dt) {
+  const want = new Map();
+  if (state && started) {
+    for (const zn of state.zones || []) if (DROPS[zn.id] && (U(zn.by) || {}).alive) want.set(zn.by + zn.id, [zn.id, zn.by, zn.r]);
+    for (const u of state.units) if (u.solo && u.alive) want.set(u.id + 'fireAura', ['fireAura', u.id, 1]);
+  }
+  for (const [k, [id, by, r]] of want) if (!rings.has(k)) { const ring = createAuraRing(DROPS[id].color, (r + 0.5) * TS); scene.add(ring.group); rings.set(k, { ring, by, k: 0 }); }
+  for (const [k, o] of rings) {
+    o.k = Math.max(0, Math.min(1, o.k + dt * (want.has(k) ? 2.5 : -2.5))); const v = views.get(o.by);
+    if ((!want.has(k) && o.k <= 0) || !v) { o.ring.dispose(); rings.delete(k); continue; }
+    o.ring.group.position.set(v.root.position.x, uPos(U(o.by) || v).y + 0.09, v.root.position.z); o.ring.tick(T, o.k);
   }
 }
 // Inferno Aura / Blood Frenzy: a glow on the unit while it lasts.
@@ -1552,6 +1575,31 @@ function castUlt(sv, extra = 0, from = 0) {   // from = the drawing a sequence s
   sv.castUntil = gameNow() + hold; after(hold + 50, () => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); });
 }
 const playUlt = steady(ultScene);
+// What the found ULTs look like. Returns false for the ones that look like the ULT they come from.
+async function dropScene(ev, name, sp, mine) {
+  const d = swapped(state, ev.team) && DROPS[swapped(state, ev.team)]; if (!d) return false;
+  const c = d.color, hex = '#' + c.toString(16).padStart(6, '0'), side = mine ? 'p' : 'e', id = ev.id, some = (n) => n + ' enem' + (n === 1 ? 'y' : 'ies');
+  const say = up(sp.clone().lerp(world((SIZE - 1) / 2, (SIZE - 1) / 2), 0.3), 1.7);   // words about the commander lean toward the middle, or a corner cuts them off
+  const over = async (ids, text, size = 0.6) => { for (const q of ids) { const u = U(q), v = views.get(q); if (!u || unseen(u)) continue; const p = uPos(u); fx.ring(p, c, { max: 1.4, life: 0.6 }); fx.burst(up(p, 0.7), c, { count: 14, speed: 1.4, size: 0.2, life: 0.6 }); if (v) v.flashT = 0.3; fx.text(text, up(p, 1.2), { color: hex, size, life: 1.3 }); await sleep(60); } syncStatus(); };
+  const tiles = (list) => { for (const t of list) { const p = world(t.x, t.z); if (fx.inked) fx.dab(p, c); else fx.ring(p, c, { max: 1.15, life: 0.58 }); fx.burst(up(p, 0.15), c, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); } };
+  const land = async (hits) => { for (const h of hits) if (!h.fogged) { await abilityHitFx(h, c, true); await sleep(80); } await finishHits(hits.filter((h) => !h.fogged), c); };
+  if (id === 'curfew') { tiles(ev.area); sfx.bright(); await sleep(200); await over(ev.units, 'CURFEW', 0.75); logLine(name + ': ' + some(ev.units.length) + ' can\'t attack or use abilities next turn.', side); return true; }
+  if (id === 'inkStorm') { tiles(ev.area); sfx.lava(); await sleep(220); await land(ev.hits); await over(ev.units, 'MARKED'); logLine(name + ': ' + some(ev.hits.length) + ' hit and marked (+25% from your next hits).', side); return true; }
+  if (id === 'tidalWave') {
+    const rows = rowsOf(state, ev.z, d.ult.rows); sfx.lava();
+    for (const z of rows) { fx.wave(world(Math.floor(SIZE / 2), z), c, { size: 4.6 }); for (let x = 0; x < SIZE; x++) { fx.burst(up(world(x, z), 0.2), x % 2 ? c : 0xe8fbff, { count: 7, speed: 2.2, size: 0.22, life: 0.7 }); if (x % 4 === 3) await sleep(30); } }
+    await land(ev.hits); logLine(name + ' rolls over ' + rows.length + ' rows: ' + some(ev.hits.length) + ' hit.', side); return true;
+  }
+  if (id === 'closingTime') { sfx.crit(); await land(ev.hits); logLine(name + ': ' + some(ev.hits.length) + ' fall' + (ev.hits.length === 1 ? 's' : '') + '.', side); return true; }
+  if (id === 'rally') { sfx.bright(); await over(ev.units, 'RALLIED'); logLine(name + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move for your whole squad, this turn and the next.', side); return true; }
+  if (id === 'tombSeal') { const u = U(ev.unitId), p = uPos(u); for (let i = 1; i <= 8; i++) { fx.burst(up(sp.clone().lerp(p, i / 8), 0.9), i % 2 ? c : 0xe2b84a, { count: 6, speed: 0.8, size: 0.2, life: 0.5 }); await sleep(25); } sfx.parry(); await over([u.id], 'SEALED', 0.9); logLine(name + ' freezes <b>' + nm(u) + '</b> until your next turn.', side); return true; }
+  if (id === 'stolenMinute') { const s2 = symbolOf(state, mine ? 'enemy' : 'player') || livingUnits(state, mine ? 'enemy' : 'player')[0]; sfx.tick(); if (s2) await over([s2.id], '−' + ev.ap + ' AP', 1.1); logLine(name + ': they start their next turn with ' + ev.ap + ' AP less.', side); return true; }
+  if (id === 'steamCurtain') { for (const u of livingUnits(state, ev.team)) { fx.burst(up(uPos(u), 0.5), c, { count: 20, speed: 1.4, size: 0.4, life: 1.2 }); } logLine(name + ': nobody of yours can be targeted until your next turn.', side); return true; }
+  if (id === 'whiteAura') { fx.text(d.ult.shout, say, { color: '#ffffff', size: 1.1, life: 1.6 }); sfx.bright(); await playMultHits(ev, c); logLine(name + ': 2 tiles for 1 AP, and everybody in the circle heals ' + d.ult.heal + ' a turn.', side); return true; }
+  if (id === 'treeAura') { fx.text('ROOTED', say, { color: hex, size: 0.9, life: 1.5 }); sfx.block(); logLine(name + ': everybody in the circle takes ' + Math.round(d.ult.cut * 100) + '% less. The commander stands still for ' + d.ult.turns + ' turns.', side); return true; }
+  if (id === 'fireAura') { const v = views.get(ev.unitId), u = U(ev.unitId); if (v) { setFrac(v, u.hp / u.maxHp); v.dirty = true; } fx.text('+' + d.ult.atk + ' ATK', say, { color: hex, size: 1.1, life: 1.5 }); sfx.lava(); logLine(name + ': <b>' + nm(u) + '</b> fights in person for ' + d.ult.turns + ' turns. The squad deals ' + Math.round(d.ult.weak * 100) + '% less.', side); return true; }
+  return false;
+}
 async function ultScene(ev) {
   armFinish(ev.team, { kind: 'cmd' });
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
@@ -1561,9 +1609,10 @@ async function ultScene(ev) {
   // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
   // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
   const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv;
+  const calm = !!(ultDef(state, ev.team) || {}).aura;   // White / Fire / Tree Aura: a glowing circle, never the flame (Justin)
   const cut = settings.juice && ui2 && !fx.reduced, close = cut && ev.id === 'glassesOff' && (!L.rival || L.rival.id === 'mayor');
-  if (!close) castUlt(cv, auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
-  await powerUp(cv); if (!cut) scareCrows();
+  if (!close) castUlt(cv, !calm && auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
+  if (!calm) await powerUp(cv); if (!cut) scareCrows();
   if (cut) {   // v2.33: anime cut-in first, then the board effect
     sfx.ultDrop();
     const pic = leaderPortrait(L, ev.team);
@@ -1572,13 +1621,13 @@ async function ultScene(ev) {
     if (close) castUlt(cv, 0, 2);
     if (!shown) await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName }); scareCrows();
   }
-  powerRelease(cv); fx.splashCast(sp, col);
+  if (!calm) powerRelease(cv); fx.splashCast(sp, col);
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
   if (!cut) banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
   await sleep(cut ? 380 : 700);
   if (ev.dive) await playDive(ev.dive);
   { const tg = [...(ev.area || []), ...(ev.units || []).map(U), ...(ev.hits || []).filter((h) => !h.fogged).map((h) => U(h.unitId)), ev.unitId && U(ev.unitId)].filter(Boolean); if (tg.length) await camWait(tg); }   // close view: from the caster to whoever it lands on
-  if (ev.id === 'sands') {
+  if (await dropScene(ev, ultName, sp, mine)) { /* a found ULT (ultDrops.js) */ } else if (ev.id === 'sands') {
     const [c1, c2] = F.row || [0xff7a1a, 0xffc04a];
     for (let x = 0; x < SIZE; x++) { const p = world(x, ev.z); fx.burst(up(p, 0.2), x % 2 ? c1 : c2, { count: 14, speed: 2.4, size: 0.24, life: 0.8 }); fx.ring(p, c1, { max: 1.1, life: 0.5 }); if (x % 3 === 2) await sleep(40); }
     if (F.row) sfx.hit(); else sfx.lava();
@@ -3072,6 +3121,20 @@ function paintRetry(w) {
 $('btnRetry').addEventListener('click', () => { unlock(); $('result').classList.add('hidden'); newGame(); updateMusic(); });
 // v2.114 the leveled passive (storyPassive.js): XP for a story win. Losing pays nothing, but says what to do about it.
 const grownNow = (id) => grownFor(ex.save.points, id);
+// v2.174 the found ULTs (ultDrops.js). TESTERS ONLY until Justin has played it: set ULT_DROPS to true to open it to everybody.
+const ULT_DROPS = TESTER;
+// The one you carry, for a fight that has a level (never prologues, Level 5 or free modes).
+const foundUlt = (id) => (ULT_DROPS && FIGHTS[id] && ex.save.ult ? { player: ex.save.ult } : null);
+const beaten = (id) => ex.save.cleared(id) || ex.save.seen('xp-' + id);
+function grantOwed() { return ULT_DROPS && ex ? owedDrops(ex.save.ults, beaten, ex.save.level).filter((id) => ex.save.addUlt(id)) : []; }
+function paintDrops(w, id) {
+  if (!ULT_DROPS || !FIGHTS[id] || match.solo || w !== 'player') { passiveUI.drops(null); return; }
+  const city = cityOfFight(id), own = ex.save.ults, r = rollDrops({ fight: id, rounds: state.turnNumber, ink: inkGot.length > 0 }, own, ex.save.dryOf(city));
+  if (r.dry !== null) ex.save.setDry(city, r.dry);
+  const got = [...r.got.filter((q) => ex.save.addUlt(q)), ...grantOwed()], c = cityDrop(id);
+  for (const q of got) logLine('★ New ULT: <b>' + DROPS[q].ult.name + '</b>.', 'p');
+  passiveUI.drops(got, !got.includes(c) && c && !ex.save.ults.includes(c) ? c : null);
+}
 function paintPassive(w, id, first) {
   const f = FIGHTS[id]; if (!f) { passiveUI.result(null); return; }
   if (w === 'player') { passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
@@ -3108,13 +3171,13 @@ function finishGame() {
     { const d = match.mode === 'daily' ? match.day : null, met = !!d && goalMet(d.goal, state), r = d && dailyResult(state, met); dailyUI.result(d && { n: d.n, r, first: settleDaily(r) }); paintBonus(d ? d.goal : match.goal, !match.free); }
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
-    if (!wild && !story) passiveUI.result(null);
+    if (!wild && !story) { passiveUI.result(null); passiveUI.drops(null); }
     if (story) {
-      paintPassive(w, story.id, w === 'player' && !match.solo && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id));
+      paintPassive(w, story.id, w === 'player' && !match.solo && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id)); paintDrops(w, story.id);
       if (w === 'player') { if (!match.solo) mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' && story.lose ? story.lose : state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
-      const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first);
+      const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first); paintDrops(w, wild.id);
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
       if (w === 'player') { res.classList.add('win'); sfx.win(); $('resultTitle').textContent = wild.boss ? 'BOSS DEFEATED' : 'ENCOUNTER CLEARED'; $('resultText').textContent = (wild.boss ? (wild.winText || who + ' falls. The Seal of Khemet is broken.') : who + ' scatters into ' + into + '.') + (r.gold ? ' +' + r.gold + ' GOLD.' : '') + (r.recruit ? ' ⚙ RECRUITED: ' + CONFIG.monsters[r.recruit].name + ' joins your roster — add them to your Story team in Edit Team!' : ''); }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'DRIVEN BACK'; $('resultText').textContent = who + (wild.boss ? (wild.cmd ? ' still runs this city.' : ' still holds the seal.') : ' is still out there.') + ' Regroup and try again.'; }
@@ -3457,7 +3520,7 @@ function handleHit(hit) {
     if (t && pu && mUltTargets(state, pu).some((p) => p.x === t.x && p.z === t.z)) cu.setTile(t); else sfx.error();
     return;
   }
-  if (ultMode === 'mself') return;
+  if (ultMode === 'mself' || ultMode === 'aura') return;
   if (ultMode === 'area') {   // placing Rewrite the Quota's square: tap any tile (a unit counts as its tile)
     if (hit && cu) { const t = hit.unitId ? U(hit.unitId) : hit; cu.setArea(t.x, t.z); }
     return;
@@ -4124,7 +4187,7 @@ pf = initProfiles({
   profile, sfx, CONFIG, cfgOf, STAGES, ROSTER, thumb: monsterThumb, portraitOf, foeLook,
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
-  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: ultPct(state, team), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
+  ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: ultPct(state, team), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultDef(state, team).cooldown || 0, def: swapped(state, team) ? ultDef(state, team) : null } : null,
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
 });
 const paintExtras = initResultExtras();
@@ -4141,21 +4204,22 @@ cu = initCommanderUI({
   status: () => {
     if (!started || menuOpen) return null;
     if (!state.cmd || !state.cmd.player) return null;
-    const id = state.cmd.player, c = COMMANDERS[id], cool = ultCooldown(id), turnUsed = ultThisTurn(state, 'player');
+    const id = state.cmd.player, c = COMMANDERS[id], def = ultDef(state, 'player'), cool = def.cooldown || 0, turnUsed = ultThisTurn(state, 'player');
     const me = symbolOf(state, 'player'), cd = ultCd(state, 'player'), used = ultUsed(state, 'player'), frozen = !!(me && isFrozen(me)), down = !!(state.field && state.field.player && !fieldLeader(state, 'player'));   // v2.63 fallen field commander = his ULT is gone
     // Everybody on the team who has a ULT, commander first; why = what keeps it from being used right now.
-    const options = [{ key: 'cmd', cmd: id, name: c.ult.name, who: c.name, short: c.ult.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : ultUses(id), left: ultLeft(state, 'player') }];
+    const options = [{ key: 'cmd', cmd: id, ult: def, name: def.name, who: c.name, short: def.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : def.uses || 1, left: ultLeft(state, 'player') }];
     for (const u of state.units) {
       const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
       const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
       options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
     }
     const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
-    return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, maxSize: ultMaxSize(state, 'player'), pen: id === 'kael' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
+    return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, maxSize: ultMaxSize(state, 'player'), pen: def.id === 'crimsonWave' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
   onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
   areaCaught: (x, z, size, effect) => { const v = ultAreaVictims(state, 'player', { x, z, size, effect }); return { foes: v.filter((u) => u.team === 'enemy').length, mine: v.filter((u) => u.team === 'player').length }; },
+  doomed: (under) => livingUnits(state, 'enemy').filter((f) => doomedBy(state, 'player', f, under)).length,
   unitPic: (type) => portraitOf(type) || monsterThumb(type, 'player', 128),
   unitName: (id) => { const u = U(id); return u && u.alive ? nm(u) : null; },
   fallen: () => ultTargets(state, 'player').filter((t) => t.unitId).map((t) => { const u = U(t.unitId); return { id: u.id, type: u.type, name: nm(u) }; }),
@@ -4260,7 +4324,9 @@ function placeCard(id) {
   if (!DEV && ex.active && ex.zone.id === id) return { html: zoneHTML(id), go: 'YOU ARE HERE', off: true };
   return { html: zoneHTML(id), go: started && !state.winner && !DEV ? 'GO HERE NEXT' : 'EXPLORE ' + ZONES[id].short };
 }
-const passiveUI = createPassiveUI({ save: () => ex.save, sfx, dev: DEV, onChange: () => { if (ex.active) ex.paintSquad(); if (menuOpen) paintMenu(); passiveUI.repaintResult(); } });
+const passiveUI = createPassiveUI({ save: () => ex.save, sfx, dev: DEV, ults: ULT_DROPS, own: () => COMMANDERS[profile.commander], grant: grantOwed,
+  reached: (id) => { const f = DROPS[id].from; return f.pack ? storyReached({ ash: 'ashford', khe: 'khemet', the: 'therma', mar: 'market', sou: 'south' }[f.pack]) : !f.boss || (f.boss === 'serpent' ? campaign.started('aethelReturn') : f.boss === 'beak' ? campaign.started('beakHunt') : storyReached({ 'khe-boss': 'khemet', 'the-mayor': 'therma', 'mar-boss': 'market' }[f.boss])); },
+  onChange: () => { if (ex.active) ex.paintSquad(); if (menuOpen) paintMenu(); passiveUI.repaintResult(); } });
 const travel = createTravelMap({
   ids: DEV ? Object.keys(SPOTS).filter((id) => SPOTS[id].origin || STORY_ZONES.includes(id)) : STORY_ZONES, instant: DEV, sfx, look: placeLook, card: placeCard,
   current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || cityOf(ex.save.where), rooms: TESTER ? ROOM_IDS.map((id) => ({ id, name: PLACE_NAMES[id] })) : [],
@@ -4281,10 +4347,10 @@ function travelTo(id) {
 function paintStory() {
   if (!ex) return;
   if (!storyReached(ex.save.where)) ex.save.setWhere('square');
-  travel.preview($('storyBar'));
+  travel.preview($('storyBar')); grantOwed();
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button><div class="meta xtra"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
-  $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); }); pages.fold($('storyInfo'), 'story');
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button>' + (ULT_DROPS ? '<button id="btnStoryUlt" style="width:100%;margin-top:8px">YOUR ULT · ' + (ex.save.ult ? DROPS[ex.save.ult].ult.name.toUpperCase() : 'YOUR OWN') + (ex.save.newUlts.length ? ' · ' + ex.save.newUlts.length + ' NEW' : '') + '</button>' : '') + '<div class="meta xtra"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
+  $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); }); if (ULT_DROPS) $('btnStoryUlt').addEventListener('click', () => { unlock(); passiveUI.open('ult'); }); pages.fold($('storyInfo'), 'story');
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
@@ -4473,7 +4539,7 @@ function newGame() {
     pack = isQuickPack(wild) ? packFight(wild, ex.zone) : null;   // the packs in the cities are Quick Quotas, bosses full fights
     if (pack) sq = QUICK.squad;
     opts = pack ? pack.opts : { arena: ex.zone.arena || ex.zone.theme, ...bossOptions(wild.id, wild.symbolHp || 1) };
-    opts.grown = grownNow(wild.id);
+    opts.grown = grownNow(wild.id); opts.ults = foundUlt(wild.id);
   } else if (foe) {   // v2.129 ranked: the same AP and health for both, the opponent only plays better
     match = { mode: 'ranked', stage: null, ai: foe.ai, style: foe.style, think: foe.think, foe }; enemyCards = []; opts = fieldOf(foe); sq = foe.size; rankNote = '';
   } else if (ladder) {
@@ -4768,7 +4834,7 @@ function missionFight(id, squad, solo = false) {
   if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
   if (so.story.goal && so.story.goal.snares && mission) layTraps(so, solo ? () => true : mission.has);   // v2.147 only the traps you laid well
-  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id) });
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id), ults: foundUlt(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -4946,7 +5012,7 @@ const commanderGlow = (id) => (COMMANDERS[id] && COMMANDERS[id].colors.glow) || 
 function leaderOf(team) {
   const id = state && state.cmd && state.cmd[team]; if (!id) return null;
   const c = COMMANDERS[id], r = state.rival && state.rival.team === team ? rivalById(state.rival.id) : null;
-  if (!r) return { cmd: id, name: c.name, passive: c.passive.name, ult: c.ult.name, glow: c.colors.glow, fx: {} };
+  if (!r) return { cmd: id, name: c.name, passive: c.passive.name, ult: ultDef(state, team).name, glow: swapped(state, team) ? DROPS[swapped(state, team)].color : c.colors.glow, fx: {} };
   return { cmd: id, rival: r, name: r.name, passive: r.passive.name, ult: r.ult.name, glow: r.glow, fx: r.fx || {} };
 }
 const burnColor = (unitId) => { const u = U(unitId), by = u && u.burn ? u.burn.by : (u && u.team === 'player' ? 'enemy' : 'player'); const L = leaderOf(by); return (L && L.fx.burn) || 0xff7a1a; };
@@ -5161,6 +5227,7 @@ function frame() {
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
+  syncRings(T, dt);
   for (const o of arena.group.children) if (o.userData.farSide) { const [fx, fz] = o.userData.farSide; o.visible = fx * camera.position.x + fz * camera.position.z < 0; }   // signs that would only show their backs
   for (const v of views.values()) {
     if (!v.root.visible) continue;
@@ -5404,7 +5471,7 @@ window.__capsuleReady = true;
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
-  syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
+  rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   boardInk: () => { const r = { blocked: state.board.flat().filter((t) => t === 'Pillar' || t === 'Crate').length, woods: state.board.flat().filter((t) => t === 'Forest').length, lines: 0, feet: 0, trees: 0, shown: false }; board.group.traverse((o) => { if (o.userData.brushLine) r.lines++; r.feet += o.userData.feet || 0; if (o.userData.trees) { r.trees += o.userData.trees; r.shown = o.visible; } }); return r; },

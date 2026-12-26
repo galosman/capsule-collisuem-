@@ -9,7 +9,7 @@ import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
-  ultReady, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
+  ultReady, ultDef, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
@@ -540,7 +540,8 @@ function candidates(state, team, prof, rng) {
   const list = [];
   const consider = (score, action) => list.push({ ...action, score: score + (rng() - 0.5) * 2 * prof.noise });
   const ult = ultOption(state, team);
-  if (ult && !(prof.danger > 0 && outranked(state, ctx.ults, commanderOfTeam(state, team)))) consider(ult.score, ult.action);
+  if (ult && !(prof.danger > 0 && !swapped(state, team) && outranked(state, ctx.ults, commanderOfTeam(state, team)))) consider(ult.score, ult.action);
+  for (const m of auraMoves(state, ctx, prof, team)) consider(m.score, m.action);
   const mu = setUp(state, ctx.ults, prof.danger > 0);
   if (mu) consider(mu.score, mu.action);
   for (const u of livingUnits(state, team)) {
@@ -585,6 +586,7 @@ const turnStart = (state, team) => state.ap >= apMaxOf(state, team);
 // Score for using the ULT now, or null. Fogfall is handled separately, at the end of the turn.
 function ultOption(state, team) {
   if (!ultReady(state, team)) return null;
+  if (swapped(state, team)) return dropOption(state, team);
   const id = commanderOfTeam(state, team), mine = monsters(state, team), foes = monsters(state, opposing(team));
   if (id === 'therma') return glassesBest(state, team);
   if (id === 'kael') return waveBest(state, team);
@@ -649,6 +651,49 @@ function ultOption(state, team) {
     }
   }
   return null;
+}
+// Found ULTs (ultDrops.js): when a computer that plays your side (auto play, sims) goes for it. A person will do better.
+function dropOption(state, team) {
+  const def = ultDef(state, team), opp = opposing(team), mine = monsters(state, team), foes = livingUnits(state, opp).filter((f) => !isProp(f) && !fogged(state, f));
+  const fighters = foes.filter((f) => !cfgOf(f).isSymbol), start = turnStart(state, team), inReach = (u, f) => chebyshev(f, u) <= cfgOf(u).move + cfgOf(u).range;
+  const swingers = mine.filter((u) => fighters.some((f) => inReach(u, f))), scared = mine.filter((u) => threatened(state, team, u)), me = medicPiece(state, team);
+  const go = (score, target) => ({ score, action: { type: 'ult', ...(target ? { target } : {}) } });
+  const big = (f) => cfgOf(f).atk * f.maxHp, need = Math.min(2, mine.length);
+  if (def.kind === 'row' || def.effect === 'ink') {
+    let best = null;
+    for (const t of ultTargets(state, team)) {
+      if (ultDodged(state, team, t)) continue;
+      const v = def.kind === 'row' ? sandsVictims(state, team, t.z) : ultAreaVictims(state, team, t), sc = v.reduce((n, f) => n + Math.min(f.hp, def.dmg) + (f.hp <= def.dmg ? 25 : 0) + (def.effect === 'ink' ? 8 : 0), 0);
+      if (v.length && (!best || sc > best.sc)) best = { sc, t };
+    }
+    return best && best.sc >= Math.min(30, fighters.length * 14) ? go(20 + best.sc / 2, best.t) : null;
+  }
+  if (def.id === 'closingTime') { const v = fighters.filter((f) => doomedBy(state, team, f, def.under)); return v.length >= 2 || (v.length && v[0].hp > 12) ? go(60 + v.length * 10) : null; }
+  if (!start) return null;
+  if (def.id === 'curfew') {
+    let best = null;
+    for (const t of ultTargets(state, team)) { const v = ultAreaVictims(state, team, { ...t, size: def.size, effect: 'calm' }).reduce((n, f) => n + (mine.some((m) => chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range + 1) ? cfgOf(f).atk : 0), 0); if (!best || v > best.v) best = { v, t }; }
+    return best && best.v >= 38 ? go(30 + best.v / 3, best.t) : null;
+  }
+  if (def.id === 'tombSeal') {
+    const list = ultTargets(state, team).map((t) => unitById(state, t.unitId)).filter((f) => mine.some((m) => chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range + 1)).sort((a, b) => big(b) - big(a));
+    return list.length ? go(50, { unitId: list[0].id }) : null;
+  }
+  if (def.id === 'resurrection') { const list = ultTargets(state, team).map((t) => unitById(state, t.unitId)).sort((a, b) => big(b) - big(a)); return list.length ? go(60, { unitId: list[0].id }) : null; }
+  if (def.id === 'lastMarch' || def.id === 'rally') return swingers.length >= need ? go(60) : null;
+  if (def.id === 'stolenMinute' || def.id === 'treeAura') return scared.length >= need && (def.id !== 'treeAura' || mine.filter((u) => chebyshev(u, me) <= def.r + 1).length >= need) ? go(50) : null;
+  if (def.id === 'whiteAura') return mine.filter((u) => u.hp < u.maxHp * 0.75).length >= need || (mine.length === 1 && mine[0].hp < mine[0].maxHp * 0.6) ? go(50) : null;
+  if (def.id === 'fireAura') return fighters.some((f) => chebyshev(f, me) <= 5) ? go(45) : null;
+  return null;
+}
+// White / Fire Aura: the commander's own piece walks. White goes to the hurt, Fire goes for somebody to hit.
+function auraMoves(state, ctx, prof, team) {
+  if (!swapped(state, team)) return [];
+  const me = medicPiece(state, team), white = me && medicOf(state, me); if (!me || !me.alive || !cfgOf(me).isSymbol || !(white || me.solo)) return [];
+  const heals = (p) => livingUnits(state, team).reduce((n, u) => n + (u !== me && !isProp(u) && chebyshev(u, p) <= white.r ? Math.min(white.heal, u.maxHp - u.hp) : 0), 0) * 0.3;
+  const swing = (p) => Math.max(0, ...attackTargets(state, me, p).map((t) => attackScore(state, ctx, prof, me, p, t))), worth = (p) => (white ? heals(p) : swing(p) * 0.8) - dangerAt(state, ctx, me, p.x, p.z) * prof.danger * 0.06;
+  const here = worth(me);
+  return movableTiles(state, me).filter((m) => white || state.ap - m.cost >= CONFIG.attackCost).map((m) => ({ score: worth(m) - here - 0.25 * m.cost, action: { type: 'move', unitId: me.id, x: m.x, z: m.z } }));
 }
 // Rewrite the Quota (v2.33): try every square, size and element at the start of a turn; value = how much the
 // element matchups between nearby units swing our way (weighted by ATK). Wings are left to the player.
@@ -716,7 +761,7 @@ function waveBest(state, team) {
 // the old Fogfall, when the Commander or 2+ monsters are in reach.
 function lastOption(state, team) {
   if (mUltReady(state, team)) { const ctx = buildContext(state, team, DIFFICULTY.normal), grove = lastCast(state, ctx.ults); if (grove) return grove; }
-  if (commanderOfTeam(state, team) !== 'mist' || !ultReady(state, team)) return null;
+  if ((swapped(state, team) ? swapped(state, team) !== 'steamCurtain' : commanderOfTeam(state, team) !== 'mist') || !ultReady(state, team)) return null;
   const sym = symbolOf(state, team), mine = monsters(state, team);
   const atRisk = mine.filter((u) => threatened(state, team, u) && u.hp < u.maxHp * 0.7).length;
   if ((sym && threatened(state, team, sym) && sym.hp < sym.maxHp * 0.75) || atRisk >= 2 || (mine.length && mine.every((u) => threatened(state, team, u)) && mine.length <= 2)) return { type: 'ult' };

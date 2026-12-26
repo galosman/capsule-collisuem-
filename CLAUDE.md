@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.174.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.175.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -431,6 +431,12 @@ Current version: **2.174.1** (marker: `<meta name="game-version">`, "VERSION x.y
   - A NEW MENU OPTION goes on its page, never on the front. The front has one spot for something special: `#menuFront` under the big button (the Daily Fight). Small extras are tiles in `.mTiles`.
   - The gap (`.mGap`) takes the free height and the arena behind the menu is framed into it (`paintHero`, `menuFramed`). Paused = `#menu.paused`: resume, restart, quit first, the rest behind CHANGE THE NEXT FIGHT.
   - Older browser tests see every page on one long page (`window.__e2eFlatMenu`; `watch(.., {menuPages: true})` = the real menu). Test `tools/e2e-menu.mjs W H tag` (DEV=1, URL env without a query for live).
+- ULTs you find in Story mode (v2.175, Justin 2026-12-26: "the ult drop system for your main story commander"): TESTERS ONLY until Justin has played it (`ULT_DROPS` in main.js = TESTER; set it to true to open it). `src/ultDrops.js` = ALL of it as data, the header says how to add one: 13 `DROPS` {from: pack | boss | level | secret, color, ult}, chances (`PACK` 10% per won city fight, for sure on the 10th; bosses for sure the first time, beaten ones count), `QUICK_WIN`. All ULTs, numbers and sources are Claude's picks, except the three auras.
+  - Whoever leads in Story mode carries ONE of them instead of their own ULT: city fights, serpent, London Beak (everything in FIGHTS), never prologues, Level 5 or free modes. Save: exploreSave `ults`, `ult`, `dry`, `newUlts`. Screen = second tab of `#plOv` (YOUR ULT, `passiveUI.open('ult')`, `#btnStoryUlt` in the Story menu), win screen box `#resultUlt`. ?dev: DEV: ALL ULTS / NONE.
+  - Rules: createState `ults: {player: id}` → `state.swap`. ALWAYS ask `ultDef(state, team)`, never `COMMANDERS[..].ult`. Effects = performUlt by id, on screen `dropScene` in main.js. Bosses are immune to freeze, calm and Closing Time (`isBoss`).
+  - Auras (Justin: white = medic, fire = attack, tree = defense, "instead of super sayne line should be a glowing circle going in and out", every one has a price, 3 turns): White = commander walks 2 tiles per AP + heals the circle (r 1), Fire = commander fights (+28 ATK, +40 HP, -8 DEF), squad -25% damage, Tree = circle (r 2) takes 35% less, commander can't move. White + Tree are zones that follow the commander (`inRing` = a real circle), Fire = `u.solo` + `state.alone`. Drawn by `src/auraRing.js` / `syncRings`: steady edge at the true size, only the glow breathes; no flame when they are cast.
+  - Sims: every found ULT leaves city packs and bosses about as hard as before (Ankhara 40% without, 34 to 48% with; Sands stays the best against Seaperiar). White Aura with 3 or 4 turns makes no difference. `ULT=<id> node tools/boss-sim.mjs 30 khe-boss`, `DROPS=1 .. serpent`, `ULT=<id> node tools/pack-sim.mjs`, `node tools/ult-sim.mjs 40 drops`. City fights last about 5 rounds, so slow ULTs rarely fire there.
+  - Tests `tests/ultDrops.test.mjs`, `tools/e2e-ultdrops.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -102,11 +102,11 @@ export function initCommanderUI(ctx) {
   function choose(o) {
     drop(); pickKey = o.key;
     if (o.key !== 'cmd') { pickUnit = o.key; ctx.onMode(MONSTER_ULTS[o.type].kind === 'tile' ? 'mtile' : 'mself'); paint(); return; }
-    const U0 = COMMANDERS[o.cmd].ult, kind = U0.kind;
+    const U0 = o.ult, kind = U0.kind;
     if (U0.modes) { pickArea.effect = U0.modes.includes(pickArea.effect) ? pickArea.effect : U0.modes[0]; pickArea.size = U0.size || 3; }
     else if (U0.shape || U0.fixed) { pickArea.effect = 'wave'; pickArea.size = U0.size || pickArea.size; }
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
-    ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : null); paint();
+    ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : U0.aura ? 'aura' : null); paint();
   }
   const look = (s) => JSON.stringify(s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left]));
   function paintList(s) {
@@ -134,7 +134,7 @@ export function initCommanderUI(ctx) {
     const mine = s.options.find((o) => o.key === pickKey);
     if (!mine || !mine.ready) { if (s.options.length > 1) toList(); else close(); return; }
     if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
-    const c = COMMANDERS[s.cmd], u = c.ult;
+    const c = COMMANDERS[s.cmd], u = mine.ult;
     let pick = '', ok = true;
     if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.' + (ctx.ultWarn({ z: pickRow }) || ''); ok = pickRow != null; }
     if (u.kind === 'enemy') {
@@ -142,6 +142,7 @@ export function initCommanderUI(ctx) {
       pick = f ? 'Target: ' + esc(f) + ' — frozen until your next turn.' : 'Tap a glowing enemy on the board to freeze it.';
       ok = !!f;
     }
+    if (u.id === 'closingTime') { const n = ctx.doomed(u.under); pick = n ? '<b>' + n + '</b> enem' + (n === 1 ? 'y falls' : 'ies fall') + ' right now.' : 'Nobody is that weak yet.'; ok = n > 0; }
     if (u.kind === 'ally') {   // v2.39 Masterstroke
       const f = pickUnit && ctx.unitName(pickUnit);
       pick = f ? 'Chosen: ' + esc(f) + ' — cleansed, free move + free attack, next hit ignores DEF.' : 'Tap one of your glowing monsters.';
@@ -190,7 +191,7 @@ export function initCommanderUI(ctx) {
       pick = list.length ? '<div class="fallen">' + list.map((f) => '<button data-id="' + esc(f.id) + '" class="' + (pickUnit === f.id ? 'on' : '') + '"><img alt="" src="' + thumb(f.type, 'player', 128) + '">' + esc(f.name) + '</button>').join('') + '</div>' : 'No fallen monster can return yet.';
       ok = !!pickUnit;
     }
-    panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + (ultCooldown(s.cmd) ? ' · ACTIVE · 0 AP · ' + ultCooldown(s.cmd) + '-TURN COOLDOWN' : ' · ULTIMATE · 0 AP') + '</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
+    panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + (u.cooldown ? ' · ACTIVE · 0 AP · ' + u.cooldown + '-TURN COOLDOWN' : ' · ULTIMATE · 0 AP') + '</div><h4>' + esc(u.name.toUpperCase()) + '</h4><p>' + esc(u.desc) + '</p>' +
       (pick ? '<div class="pick">' + pick + '</div>' : '') + '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (ok ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
     panel.classList.remove('hidden');
     bindBack();
