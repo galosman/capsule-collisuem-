@@ -120,7 +120,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.170.1';
+const VERSION = '2.171.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -597,7 +597,7 @@ function createView(u) {
   root.add(hp.sprite);
   const v = { id: u.id, root, body: root.userData.body, spin: root.userData.spin, hp, phase: Math.random() * 6, frac: 1, shown: 1, ghost: 1, dirty: true, facing: 0, giant: isGiant(u) };
   if (u.cmd) { v.cmd = u.cmd; v.glow = leaderOf(u.team).glow; v.cmdAnim = root.userData.cmdAnim; v.aura = root.userData.aura; v.flash = root.userData.flash; v.flashT = 0; hp.sprite.position.y = root.userData.rival && !(rivalById(root.userData.rival) || {}).photo ? (root.userData.ink && isDrawn(rivalById(root.userData.rival)) ? 2.75 : 3.2) : 2.05; }   // a rival billboard looks taller from above
-  if (v.giant) { v.turns = fpC.cols === fpC.rows; hp.sprite.position.y = (CONFIG.monsters[u.type].tall || 2.03) + 0.32; hp.sprite.scale.set(1.5, 0.26, 1); }
+  if (v.giant) { v.turns = fpC.cols === fpC.rows; hp.sprite.position.y = (root.userData.ink ? root.userData.ink.h : CONFIG.monsters[u.type].tall || 2.03) + 0.32; hp.sprite.scale.set(1.5, 0.26, 1); }
   if (root.userData.ink) { v.ink = root.userData.ink; v.sign = 1; hp.sprite.position.y = v.ink.h + (v.ink.entry.y0 || 0) + 0.42; }
   root.userData.hit.userData.unitId = u.id;
   hitboxes.push(root.userData.hit);
@@ -720,7 +720,7 @@ function camPoints(list) {
     for (const t of o.type ? tilesOf(o) : [o]) {
       const p = world(t.x, t.z);
       for (const [a, b] of [[-h, -h], [h, -h], [-h, h], [h, h]]) out.push({ x: p.x + a, y: 0, z: p.z + b });
-      if (o.type) out.push({ x: p.x, y: 2.1, z: p.z });
+      if (o.type) { const v = !CONFIG.monsters[o.type] || !CONFIG.monsters[o.type].tall ? null : views.get(o.id); out.push({ x: p.x, y: v && v.ink ? v.ink.h : 2.1, z: p.z }); }   // a towering boss: her head too
     }
   }
   return out;

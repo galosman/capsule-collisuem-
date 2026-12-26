@@ -1226,7 +1226,7 @@ export function initExplore(deps) {
       if (s.k === 'steps') { built.beacons.forEach((b) => { b.visible = false; }); await deps.onMissionSteps(s); m.set('seen:' + s.id); fresh = true; }
       else if (s.k === 'call') { await deps.onMissionCall(s); if (mission !== m) break; m.set('seen:' + s.id); if (deps.onZone) deps.onZone(zone); fresh = true; }
       else if (s.k === 'stills') { await deps.onMissionStills(s); if (mission !== m) break; m.set('seen:' + s.id); if (deps.onZone) deps.onZone(zone); fresh = true; }
-      else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) fresh = true; else break;
+      else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) { fresh = true; if (s.card && mission === m) await arrival.picture(s.card.src, s.card.text, 3000, ''); } else break;
       await moveOn();
     }
     busy = false;

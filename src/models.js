@@ -119,7 +119,7 @@ function inkAura(color) {
 function createInkModel(type, team, cmd, rival) {
   const fp = CONFIG.monsters[type] && CONFIG.monsters[type].footprint;
   const root = new THREE.Group(), bb = buildBillboard(type, team, cmd, rival, rival ? null : wornSkin(cmd || type, team));
-  root.add(bb.body);
+  root.add(bb.body); if (fp) { bb.plane.position.z = 0.35 * fp.rows; bb.mat.fog = false; }   // a wide body is drawn from its front coil up, so it stands on the front half of its ring; the far haze doesn't grey a boss
   const base = buildTeamBase(team, fp, cmd ? 1.08 : 1); root.add(base.group);
   const hitH = fp ? 1.9 : cmd ? 1.7 : 1.3;   // same tap targets as the 3D pieces (taller ones would swallow tile taps in the shoulder view)
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(fp ? fp.cols * 0.6 : 0.5, fp ? fp.cols * 0.6 : 0.5, hitH, 10), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));

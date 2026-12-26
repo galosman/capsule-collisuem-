@@ -90,7 +90,7 @@ test('the phone call opens the chapter in Justin\'s words', () => {
   assert.equal(LEVEL5_MISSION.steps[0].k, 'call'); const said = CALL.map((l) => l.text).join(' ');
   for (const w of ['I got a new mission for you', 'Seaperiar', 'Get to it.', 'Orin\'s watch', '4-eyes Therma', 'Detain them. We need them alive.', 'Only 3 people', '3 day vacation', 'What would these boys do without me?']) assert.ok(said.includes(w), w);
   const cut = CALL.findIndex((l) => l.cut); assert.ok(cut > 0); assert.equal(CALL.filter((l) => l.cut).length, 1);
-  CALL.forEach((l, i) => { assert.ok(l.view === 'vp' || l.view === 'kael'); assert.ok(l.cut || CALLERS[l.who]); assert.equal(!!l.alone, i > cut, 'he only talks to himself once the line is dead'); });
+  CALL.forEach((l, i) => { assert.ok(l.view === 'vp' || l.view === 'kael' || (l.view === 'photo' && fs.existsSync(new URL('../' + l.photo, import.meta.url)))); assert.ok(l.cut || CALLERS[l.who]); assert.equal(!!l.alone, i > cut, 'he only talks to himself once the line is dead'); });
 });
 test('the video slot: empty, or both files exist', () => { if (FOOTSTEPS.src) for (const f of [FOOTSTEPS.src, FOOTSTEPS.poster]) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); else for (const f of ['l', 'r']) assert.ok(fs.existsSync(new URL('../assets/cutscenes/kael_boot_' + f + '.webp', import.meta.url))); });
 test('one mission step per beat, in order', () => {

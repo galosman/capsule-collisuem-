@@ -90,10 +90,10 @@ export const STORY_BATTLES = {
   // Return to Aethel (v2.85): one serpent, no Symbol on its side, and a quay that keeps breaking off (crumble.js). Who
   // fights = searchParty.js, how hard it is = serpentTuning.js.
   serpent: {
-    id: 'serpent', name: 'Him or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 4, ap: { player: SERPENT.playerAp, enemy: SERPENT.ap }, lead: SEARCH_PARTY.lead,
+    id: 'serpent', name: 'Her or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 4, ap: { player: SERPENT.playerAp, enemy: SERPENT.ap }, lead: SEARCH_PARTY.lead,
     lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'stage5',
     enemy: ['aethelSerpent'], noSymbol: ['enemy'],
-    goalText: 'Beat it. Watch the ground.', chip: 'BEAT THE SERPENT', win: 'The water closes over it.',
+    goalText: 'Beat her. Watch the ground.', chip: 'BEAT THE SERPENT', win: 'The water closes over her.',
     goal: { kind: 'beat', who: 'aethelSerpent', key: false, crumble: SERPENT.crumble, rage: SERPENT.rage, tell: SERPENT.tell },
     rows: [
       '~~~~~~~~~~',

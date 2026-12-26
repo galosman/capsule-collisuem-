@@ -100,7 +100,7 @@ export const STORY_UNITS = {
   // says why it is there (Justin is holding that back).
   aethelSerpent: {
     name: 'Harbor Serpent', element: 'Water', hp: SERPENT.hp, atk: SERPENT.atk, def: SERPENT.def, move: SERPENT.move, range: 1, crit: SERPENT.crit, model: 'aethelSerpent', actions: Infinity, escapes: true, waterWalk: true, footprint: { rows: 2, cols: 2 }, unitClass: 'melee', tall: 3.1,
-    role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Its big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around itself. Below half HP it gets faster.',
+    role: 'Boss', trait: 'Fills four tiles and moves through water and over the broken quay alike. Her big attacks light up the ground a whole turn before they land: a wave that tall things stop, then a whip around herself. Below half HP she gets faster.',
     ability: { id: 'eruption', name: 'Brine Burst', kind: 'enemy', ...SERPENT.burst, color: 0x5fd0e8, desc: 'Spits seawater at someone up to 4 tiles away for 0.9× damage and splashes 50% onto everyone next to them. Spread out. No counter.' }
   },
   // The Square (v2.136, Seraphina's prologue): the two friends before anything went wrong, and a stonemason who has had enough.

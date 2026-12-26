@@ -38,7 +38,7 @@ const call = () => ev(() => window.__capsule.call());
 await open(); await until(() => !!window.__capsule.call());
 ok(!!(await call()), 'the phone call comes first');
 if (PART === 'all') {
-  const seen = []; await wait(700); await shot('call0'); ok((await ev(() => window.__capsule.musicTheme)) === 'exploreCrimson', 'low music during the call');
+  const seen = []; await wait(700); await shot('call0'); ok((await ev(() => window.__capsule.musicTheme)) === 'darkTalk', 'low music during the call');
   for (let n = 0, was = -1, t = Date.now(); Date.now() - t < 90000; n++) {
     const c = await call(); if (!c) break;
     if (c.i !== was) { was = c.i; seen.push(c.text); await wait([2, 5, 7, 9, 14, 17].includes(c.i) ? 1100 : 250); await shot('call' + c.i); const r = await ev(() => { const b = document.getElementById('pcBox'); if (!b) return null; const q = b.getBoundingClientRect(); return [q.left >= 0, q.right <= innerWidth, q.top >= 0, q.bottom <= innerHeight]; }); if (r && r.includes(false)) ok(false, 'text box on screen at line ' + c.i); }

@@ -23,13 +23,13 @@ export const FOOTSTEPS = { src: 'assets/cutscenes/kael_footsteps.mp4', poster: '
 
 // The opening (v2.91): how Kael finds out. Played by phoneCall.js. view = who you see (vp / kael), mute = that person only
 // thinks it, auto = goes on by itself after that many ms, cut = the line goes dead, alone = the VP talks to himself (feet on
-// the desk), fade = slow fade to black during the line.
+// the desk), photo = a picture from the files instead of a face (view 'photo'), fade = slow fade to black during the line.
 export const CALL = [
   { who: 'vp', view: 'vp', text: 'I got a new mission for you.' },
   { who: 'vp', view: 'vp', text: 'These kids and their overripe, middle-aged caveman are making real momentum, with the reports I\'m getting.' },
   { who: 'vp', view: 'vp', text: 'And that blue hair girl? She\'s dangerous. Took out Seaperiar. She joined the same time around me…', auto: 500 },
   { who: 'kael', view: 'kael', text: 'Get to it.' },
-  { who: 'kael', view: 'kael', mute: true, text: 'Seaperiar guards Aethel. A place Enforcers have been trying to guard for years. For some reason.' },
+  { who: 'kael', view: 'photo', photo: 'assets/cutscenes/seaperiar_human.webp', mute: true, text: 'Seaperiar guards Aethel. A place Enforcers have been trying to guard for years. For some reason.' },
   { who: 'vp', view: 'kael', text: 'They found Orin\'s watch.' },
   { who: 'vp', view: 'vp', text: 'It was built to withstand anything, with all that pent-up Quota energy in it. We couldn\'t find it for years…' },
   { who: 'vp', view: 'vp', text: 'Must\'ve had something to do with 4-eyes Therma.' },

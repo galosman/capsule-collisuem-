@@ -81,7 +81,7 @@ export const CAMPAIGN_ZONES = {
       [6, 20, 'm'], [8, 23, 'm'], [17, 19, 'm'], [4, 11, 'L'], [15, 11, 'L'], [18, 7, 'L'], [10, 17, 'L'], [24, 7, 'L'], [31, 7, 'L'], [31, 15, 'L'],
       [28, 7, 'B'], [32, 12, 'x'], [8, 7, 'q']
     ],
-    encounters: [{ id: 'serpent', type: 'aethelSerpent', x: 7.5, z: 25.4, name: 'The Harbor Serpent', human: true, team: [], gold: 0, blurb: 'It\'s him or you.', when: 'seen:ret-run', riseIn: 'ret-serpent' }],
+    encounters: [{ id: 'serpent', type: 'aethelSerpent', x: 7.5, z: 25.4, name: 'The Harbor Serpent', human: true, team: [], gold: 0, blurb: 'It\'s her or you.', when: 'seen:ret-run', riseIn: 'ret-serpent' }],
     // Three traces of somebody digging here, then the watch under the wheel (campaignScenes.js ret-*).
     spots: [
       { id: 'clue1', x: 4.5, z: 6.5, r: 1.5, act: 'SEARCH', sub: 'IN THE ASH', glint: true, until: 'seen:ret-clue1' },

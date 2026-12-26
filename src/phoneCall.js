@@ -8,6 +8,8 @@ const CSS = `#pcOv{position:fixed;inset:0;z-index:70;background:#000;color:#fff;
 #pcKael div{position:absolute;left:50%;top:38%;width:min(94vw,64vh);aspect-ratio:1;transform:translate(-50%,-50%);background-size:cover;filter:brightness(.72) contrast(1.12) saturate(.8);-webkit-mask-image:radial-gradient(circle at 50% 46%,#000 42%,transparent 70%);mask-image:radial-gradient(circle at 50% 46%,#000 42%,transparent 70%)}
 #pcKael.on div{animation:pcPush 9s ease-out both}@keyframes pcPush{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.09)}}
 #pcKael::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 3px,#0004 3px 4px)}
+#pcPhoto{background:radial-gradient(circle at 50% 38%,#1a1512,#050403 75%)}
+#pcPhoto div{position:absolute;left:50%;top:calc(50% - 74px);height:min(68vh,112vw);aspect-ratio:1150/1450;transform:translate(-50%,-50%) rotate(-2deg);background-size:cover;border:8px solid #d9cbaa;box-shadow:0 18px 60px #000;filter:brightness(.86) sepia(.18)}
 #pcOv.calm .pcView,#pcOv.calm #pcKael.on div{animation:none;transition:none}
 #pcBox{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));width:min(700px,calc(100vw - 32px));transform:translateX(-50%);padding:14px 18px 18px;box-sizing:border-box;border-radius:14px;background:#06080ed9;border:1px solid #ffffff24;min-height:132px}
 #pcWho{display:flex;align-items:center;gap:10px;font-weight:900;font-size:13px;letter-spacing:.08em}#pcWho span,#pcWho small{white-space:nowrap}#pcWho small{opacity:.6;font-size:9px;font-weight:700;letter-spacing:.04em}#pcWave{position:static!important;width:60px!important;height:20px!important;margin-left:auto;flex:none}
@@ -15,7 +17,7 @@ const CSS = `#pcOv{position:fixed;inset:0;z-index:70;background:#000;color:#fff;
 #pcBox.dead{text-align:center;color:#ff5a50;border-color:#ff5a5066}#pcBox.dead #pcWho{display:none}#pcBox.dead #pcText{margin:28px 0;letter-spacing:.16em;font-weight:900;font-size:17px}
 #pcSkip{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));padding:10px 16px;border-radius:12px;border:1px solid #ffffff66;background:#000a;color:#fff;font-weight:800;font-size:13px}
 #pcBlack{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 3.4s ease-in}#pcBlack.on{opacity:1}
-@media (max-height:540px){#pcBox{bottom:10px;min-height:0;padding:9px 14px 11px}#pcText{font-size:15px;margin-top:4px}#pcBox.dead #pcText{margin:12px 0}#pcKael div{width:min(60vw,92vh)}}
+@media (max-height:540px){#pcPhoto div{height:58vh;top:33%;border-width:5px}#pcBox{bottom:10px;min-height:0;padding:9px 14px 11px}#pcText{font-size:15px;margin-top:4px}#pcBox.dead #pcText{margin:12px 0}#pcKael div{width:min(60vw,92vh)}}
 @media (min-width:1600px) and (min-height:900px){#pcBox{width:960px;bottom:44px}#pcText{font-size:27px}#pcWho{font-size:18px}#pcWho small{font-size:13px}}`;
 const SPEED = 38;   // letters per second
 let cur = null;
@@ -78,16 +80,17 @@ export function playPhoneCall({ lines, callers, sfx = null, calm = false, onCut 
   if (!document.getElementById('pcCss')) { const s = document.createElement('style'); s.id = 'pcCss'; s.textContent = CSS; document.head.appendChild(s); }
   return new Promise((done) => {
     const ov = document.createElement('div'); ov.id = 'pcOv'; if (calm) ov.className = 'calm';
-    ov.innerHTML = '<div class="pcView" id="pcVp"><canvas></canvas></div><div class="pcView" id="pcKael"><div></div></div><div id="pcBlack"></div><div id="pcBox"><div id="pcWho"><span></span><small></small><canvas id="pcWave" width="148" height="40"></canvas></div><p id="pcText"></p></div><button id="pcSkip" class="primary">SKIP</button>';
+    ov.innerHTML = '<div class="pcView" id="pcVp"><canvas></canvas></div><div class="pcView" id="pcKael"><div></div></div><div class="pcView" id="pcPhoto"><div></div></div><div id="pcBlack"></div><div id="pcBox"><div id="pcWho"><span></span><small></small><canvas id="pcWave" width="148" height="40"></canvas></div><p id="pcText"></p></div><button id="pcSkip" class="primary">SKIP</button>';
     document.body.appendChild(ov);
     const q = (s) => ov.querySelector(s), cv = q('#pcVp canvas'), g = cv.getContext('2d'), wv = q('#pcWave').getContext('2d'), text = q('#pcText'), box = q('#pcBox');
     q('#pcKael div').style.backgroundImage = 'url(' + callers.kael.img + ')';
+    const pic = lines.find((l) => l.photo); if (pic) q('#pcPhoto div').style.backgroundImage = 'url(' + pic.photo + ')';   // one picture per call, loaded while it rings
     let i = -1, at = 0, over = false, raf = 0, dead = false, lean = 0, zoom = 1.12, last = performance.now(), city = null, w = 0, h = 0, shown = -1, full = 0;
     const cutNow = () => { if (!dead) { dead = true; onCut(); } };
     const size = () => { const d = Math.min(1.5, window.devicePixelRatio || 1); w = cv.width = Math.round(innerWidth * d); h = cv.height = Math.round(innerHeight * d); city = paintCity(w, h); };
     const show = () => {
       const l = lines[i], who = callers[l.who]; at = performance.now(); shown = -1; full = 0;
-      q('#pcVp').classList.toggle('on', l.view === 'vp'); q('#pcKael').classList.toggle('on', l.view === 'kael'); box.classList.toggle('dead', !!l.cut); text.classList.toggle('think', !!l.mute);
+      q('#pcVp').classList.toggle('on', l.view === 'vp'); q('#pcKael').classList.toggle('on', l.view === 'kael'); q('#pcPhoto').classList.toggle('on', l.view === 'photo'); box.classList.toggle('dead', !!l.cut); text.classList.toggle('think', !!l.mute);
       if (who) { q('#pcWho span').textContent = who.name; q('#pcWho small').textContent = l.mute ? '' : who.sub; q('#pcWho').style.color = who.color; }
       if (l.cut) { if (sfx) sfx.hangup(); cutNow(); }
       if (l.fade) q('#pcBlack').classList.add('on');

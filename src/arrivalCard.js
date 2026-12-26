@@ -38,7 +38,7 @@ export function createArrival() {
       return run(src, zone.name.split(' – ')[0].split(',')[0]);
     },
     // One wide picture in the story, a little longer. Same skipping, same rule: no picture = it is left out.
-    picture(src, text, hold = 4400) { return window.__e2eNoCards ? null : run(src, text, hold, 'wide'); },
+    picture(src, text, hold = 4400, cls = 'wide') { return window.__e2eNoCards ? null : run(src, text, hold, cls); },   // cls '' = an upright picture
     skip(now = false) { if (!el) return; const e = el; el = null; e.classList.add('out'); setTimeout(() => e.remove(), OUT); if (now) finish(); else setTimeout(finish, 120); }
   };
   function run(src, text, hold = HOLD, cls = '') {

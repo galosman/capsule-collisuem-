@@ -216,12 +216,12 @@ export const CAMPAIGN_SCENES = {
     { who: 'radio', text: 'It\'s right under you! Get out of th... kssshhh', quake: 0.5 },
     { who: 'narrator', text: 'The water in front of you stands up.', focus: { x: 7.5, z: 24.6 }, rise: 'serpent', quake: 1 },
     { who: 'lead', text: 'It\'s between us and the way out.' },
-    { who: 'hero', text: 'Then it\'s him or us.', focus: null }
+    { who: 'hero', text: 'Then it\'s her or us.', focus: null }
   ],
   'ret-end': [
     { who: 'narrator', text: 'The serpent lets go of the quay and sinks out of sight. Slowly, the water goes still.', focus: { x: 7.5, z: 24.6 }, quake: 0.4 },
-    { who: 'second', text: 'Is it dead?', focus: null },
-    { who: 'third', text: 'It\'s gone. I\'m not waiting around to ask.' },
+    { who: 'second', text: 'Is she dead?', focus: null },
+    { who: 'third', text: 'She\'s gone. I\'m not waiting around to ask.' },
     { who: 'lead', text: 'Still warm. Still not a scratch.', show: 'watch' },
     { who: 'third', text: 'Years of digging, and you got it in one afternoon.' },
     { who: 'lead', text: 'Jude heard it. We just had to get it out.', focus: null },

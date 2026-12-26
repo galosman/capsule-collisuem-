@@ -27,6 +27,7 @@ export const PORTRAITS = {
   bram: 'assets/portraits/bram.jpg',
   ezra: 'assets/portraits/ezra.jpg',
   jude: 'assets/portraits/jude.jpg',
+  aethelSerpent: 'assets/portraits/aethelSerpent.jpg',   // v2.171 Seaperiar, from the close-up on Justin's turnaround
   // v2.41 Orphan Man on the field (fieldCommanders.js): his photo.
   fieldOrphan: 'assets/avatars/orphan.webp'
 };

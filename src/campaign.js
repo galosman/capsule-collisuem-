@@ -100,7 +100,7 @@ export const MISSIONS = {
       { k: 'search', spots: { clue1: 'ret-clue1', clue2: 'ret-clue2', clue3: 'ret-clue3' }, goal: 'Search the ruins for clues' },
       { k: 'spot', spot: 'clue4', scene: 'ret-last', goal: 'Look under the broken wheel' },
       { k: 'flee', id: 'ret-run', goal: 'RUN! Back to the boat!', shouts: [[36, 'lead', 'Don\'t stop! Don\'t look back!'], [29, 'second', 'The bridge is going!'], [19, 'third', 'Around the crack! Left side!'], [9, 'lead', 'The pier! Get on the pier!']] },
-      { k: 'scene', id: 'ret-serpent' },
+      { k: 'scene', id: 'ret-serpent', card: { src: 'assets/ink/card-serpent.webp', text: 'The Harbor Serpent' } },
       { k: 'battle', fight: 'serpent', auto: true, goal: 'Face the serpent' },
       { k: 'scene', id: 'ret-end' }
     ]
