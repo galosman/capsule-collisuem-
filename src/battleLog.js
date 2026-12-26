@@ -14,7 +14,7 @@ body.tmOn #logOv{display:none}
 #logOv .lh h2{flex:1;margin:0;font-size:15px;letter-spacing:.16em;font-weight:900;color:#e8f2ff}
 #logOv .lh button{flex:none;width:44px;min-height:44px;padding:0;font-size:18px}
 #logOv .lf{display:flex;gap:6px;margin-bottom:8px}
-#logOv .lf button{flex:1;min-height:36px;padding:0 4px;font-size:11px;font-weight:900;letter-spacing:.08em;opacity:.65}
+#logOv .lf button{flex:1;min-height:44px;padding:0 4px;font-size:11px;font-weight:900;letter-spacing:.08em;opacity:.65}
 #logOv .lf button.on{opacity:1;border-color:#7fcaff;color:#fff}
 #logList{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding-right:4px}
 #logList .lt{position:sticky;top:0;z-index:1;margin:8px 0 4px;padding:5px 8px;border-radius:5px;background:#1c2a40;color:#cfe3ff;font-size:10.5px;font-weight:900;letter-spacing:.14em}

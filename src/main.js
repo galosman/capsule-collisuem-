@@ -110,7 +110,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.159.0';
+const VERSION = '2.160.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3548,6 +3548,7 @@ function gpBattle(f, dt) {
     if (o && pf && !isProp(o)) { sfx.select(); pf.openMonster(o); } else openMenu();
     return;
   }
+  if (P.has('RS') && started) { sfx.select(); openMenu(); return; }   // a second way to pause: Edge on Xbox keeps a held ☰ for itself
   if (P.has('LS') && started) toggleSpeed();
   if (P.has('LT') && started) { const b = $('setDanger'); if (b) { b.click(); gp.toast('Danger zone ' + (settings.danger ? 'ON' : 'OFF')); } }
   if (!act) return;

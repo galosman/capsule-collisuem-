@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.159.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.160.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -386,6 +386,7 @@ Current version: **2.159.0** (marker: `<meta name="game-version">`, "VERSION x.y
 - Timing setting (v2.157): ⚙ Timing = `settings.timing` standard (default) | relaxed | auto, everywhere, bosses and Ranked included. Relaxed = `RELAX` / `relaxPlan` in shots.js (green part 150 ms longer, bigger Duck Shoot targets) + a "!" (`.cue` in timing.js) the moment a tap counts. Auto = no prompt, always green / a parry, never gold; the forecast knows it. Somebody who keeps missing on Standard hears about it once (`tooFast`). A new shot style: add it to `relaxPlan` (tested) and give `run()` its cue time. Boss attacks shown on the board (`tellTex`) carry a struck-out shield: nothing parries them. Test `tools/e2e-timing.mjs W H tag` (ART=classic, URL env without a query for live).
 - NEXT (v2.158): once the picked piece has nothing left (`canStillAct(state, u)` in rules.js), the hint line itself becomes the button NEXT: NAME (`nextReady` in main.js, `#hint.next`); no extra HUD button. LB / RB, arrows and Tab skip finished pieces too. Test `tools/e2e-next.mjs W H tag` (ART=classic, URL env without a query for live).
 - Hold for 4x (v2.159): holding the screen (200 ms), Space or RT during the ENEMY turn plays it at `RUSH` 4x until released (`rushOn` / `rushOff` in main.js on top of pace.js). It drops by itself before a parry prompt; ULTs, finishes and scripted fights keep their time. The press-and-hold info card therefore only works on your own turn, and RT only turns the camera on your own turn. Test `tools/e2e-rush.mjs W H tag` (URL env without a query for live).
+- Touch sizes + Xbox hint (v2.160): everything a thumb has to hit in the menu, a fight and ⚙ is at least 44 px (`tools/e2e-touch.mjs W H tag` measures every button and fails on a smaller one; new buttons = 44 too; 1280 720 runs it as an Xbox; ART=classic, URL env without a query for live). `#xbHint` (gamepad.js `onXbox`): Edge on an Xbox hides the controller from the page until "Use game controls" is picked in its ☰ menu, so the menu says so until the pad shows up. Right stick click = pause menu, because Edge keeps a held ☰ for itself. The speech bubble and the circle arrow hide while ⚙ is open.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

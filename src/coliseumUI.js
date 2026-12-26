@@ -7,7 +7,7 @@ import { dialSVG } from './watchDial.js';
 const css = `
 .stkPill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:99px;background:#0b1527;border:1px solid #2a4468;color:#eaf2ff;font-size:13px;font-weight:900;white-space:nowrap}
 .stkPill.hot{border-color:#ff9d3c;box-shadow:0 0 12px #ff9d3c44}.stkPill small{font-weight:700;color:#9fb4d0;font-size:11px}
-#stkRow{display:flex;gap:8px;align-items:center;margin:0 0 4px}#stkRow button{flex:1;min-height:38px;font-size:12px;letter-spacing:.08em}
+#stkRow{display:flex;gap:8px;align-items:center;margin:0 0 4px}#stkRow button{flex:1;min-height:44px;font-size:12px;letter-spacing:.08em}
 #stkNote{margin:0 0 12px;min-height:0;font-size:11.5px;color:#9fb4d0;line-height:1.35}
 #resultRun{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 12px;max-width:380px}
 #resultRun.hidden{display:none}
@@ -22,7 +22,7 @@ const css = `
 #flex .fxB small{font-size:10px;font-weight:700;color:#8ea3c0}#flex .fxB.on{border-color:#e5b85b;box-shadow:inset 0 0 0 1px #e5b85b}#flex .fxB.no{color:#5d7190;background:#0a111d;border-style:dashed}
 #flex .fxB.t{min-height:52px}
 #flex .fxV{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1b2c45;text-align:left}#flex .fxV img{width:58px;height:58px;object-fit:contain;flex:none}#flex .fxV .n{font-size:13px;font-weight:800;margin-bottom:5px}
-#flex .fxV .seg{flex-wrap:wrap}#flex .fxV .seg button{font-size:11px;min-height:34px;padding:0 9px}
+#flex .fxV .seg{flex-wrap:wrap}#flex .fxV .seg button{font-size:11px;min-height:44px;padding:0 9px}
 #flex p{font-size:12px;color:#9fb4d0;line-height:1.4;text-align:left;margin:6px 0}
 .wdial{flex:none;display:block}.wdial .num{animation:none}.wdial.shift .num{animation:dShift 5s linear infinite}.wdial.ember .crack{animation:dEmber 1.8s ease-in-out infinite}.wdial.cyan .rimglow{animation:dEmber 2.4s ease-in-out infinite}
 @keyframes dShift{0%,100%{fill:#38e8ff}35%{fill:#2fb8c9}50%{fill:#7ff7e4}75%{fill:#38a4ff}}@keyframes dEmber{50%{opacity:.45}}

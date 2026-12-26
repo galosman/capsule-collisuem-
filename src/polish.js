@@ -8,19 +8,19 @@ const CSS = `
 #btnGear.dz::after{content:'';position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 6px #ff4d5e}
 #setPanel{position:absolute;right:calc(8px + var(--sar,0px));top:calc(62px + var(--sat,0px));z-index:12;width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;gap:2px;max-height:calc(100dvh - 74px - var(--sat,0px) - var(--sab,0px));overflow-y:auto}
 #setPanel.hidden{display:none}
-body:has(#setPanel:not(.hidden)) :is(#jumpBtn,#ultBtn,#btnDanger){visibility:hidden}
+body:has(#setPanel:not(.hidden)) :is(#jumpBtn,#ultBtn,#btnDanger,#circleArrow,#say){visibility:hidden!important}
 #setPanel h4{margin:0 0 4px;flex:none;font-size:11px;letter-spacing:.22em;color:#a9c4e6;font-weight:900}
 #setPanel #setSound{flex:none;margin-bottom:10px}
-#setPanel .srow{display:flex;flex:none;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
+#setPanel .srow{display:flex;flex:none;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #ffffff14}
 #setPanel .srow:first-of-type{border-top:0}
 #setPanel .srow .tx{flex:1;min-width:0;font-size:13px;font-weight:800;color:#e8f2ff;line-height:1.2}
 #setPanel .srow .tx small{display:block;font-size:10.5px;font-weight:600;color:#9fb4cf;margin-top:2px}
-#setPanel .srow button{flex:none;width:62px;min-height:34px;padding:0;font-size:12px;font-weight:900;letter-spacing:.06em}
+#setPanel .srow button{flex:none;width:62px;min-height:44px;padding:0;font-size:12px;font-weight:900;letter-spacing:.06em}
 #setPanel .srow button.on{background:linear-gradient(#1f7a4a,#125a34);border-color:#5df0a0;color:#dfffe9}
 #setPanel .srow.sub{border-top:0;padding-top:0;cursor:pointer;letter-spacing:normal;text-transform:none;margin:0}
 #setPanel .srow.sub .tx,#setPanel .srow.sub .tx small{letter-spacing:normal}
 #setPanel .srow.sub input{flex:none;width:22px;height:22px;margin:0 2px 0 4px;accent-color:#7fe3ff}
-#setPanel .srow input#setFocus{flex:none;width:96px;accent-color:#7fe3ff}
+#setPanel .srow input#setFocus{flex:none;width:96px;height:44px;margin:0;accent-color:#7fe3ff}
 #setPanel .srow .fv{flex:none;width:52px;text-align:right;font-size:11px;font-weight:900;letter-spacing:.06em;color:#bfe3ff}
 #cutIn{position:fixed;left:0;right:0;top:30%;height:min(150px,24vh);z-index:16;pointer-events:none;display:none;overflow:hidden}
 #cutIn.show{display:block}

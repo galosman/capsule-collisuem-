@@ -32,7 +32,7 @@ const CSS = `
 #subBtn small{display:block;font-size:9.5px;font-weight:800;opacity:.85;letter-spacing:0}
 #subBtn:disabled{opacity:.55}#subBtn.on{background:#7fe0ff;color:#06202c}
 #subPanel{left:8px;right:8px;bottom:calc(var(--ultB,96px) + 72px);max-width:420px;margin:0 auto;padding:11px 12px;text-align:left}
-#subPanel .tp{display:flex;align-items:center;justify-content:space-between;gap:8px}#subPanel .tp button{width:44px;min-height:40px;padding:0}
+#subPanel .tp{display:flex;align-items:center;justify-content:space-between;gap:8px}#subPanel .tp button{width:44px;min-height:44px;padding:0}
 #subPanel .rw{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin-top:6px;padding:4px 10px 4px 5px;text-align:left;border-radius:12px;border:1.5px solid #7fe0ff66;background:#11304a;color:#eef8ff;letter-spacing:0}
 #subPanel .rw img{flex:none;width:44px;height:44px;border-radius:9px;object-fit:cover}#subPanel .rw span{flex:1;min-width:0;font-size:13px;font-weight:900}
 #subPanel .rw small{display:block;letter-spacing:0;font-size:11px;font-weight:600;opacity:.85}#subPanel .rw em{flex:none;font-style:normal;font-weight:900;font-size:12.5px;color:#9ff0b8;text-align:right}

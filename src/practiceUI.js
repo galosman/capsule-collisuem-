@@ -3,14 +3,14 @@
 import { WIDE_MQ } from './wideLayout.js';
 
 const CSS = `
-#prBtn{position:fixed;right:calc(10px + var(--sar,0px));top:calc(64px + var(--sat,0px));z-index:7;min-height:38px;padding:0 13px;border-radius:19px;border:1.5px solid #ffc23a;background:#2a1d08f0;color:#ffe2a0;font:900 11.5px system-ui,-apple-system,sans-serif;letter-spacing:.08em;box-shadow:0 4px 14px #0008;touch-action:manipulation}
+#prBtn{position:fixed;right:calc(10px + var(--sar,0px));top:calc(64px + var(--sat,0px));z-index:7;min-height:44px;padding:0 13px;border-radius:19px;border:1.5px solid #ffc23a;background:#2a1d08f0;color:#ffe2a0;font:900 11.5px system-ui,-apple-system,sans-serif;letter-spacing:.08em;box-shadow:0 4px 14px #0008;touch-action:manipulation}
 #prBtn.done{background:#1f7a4a;border-color:#5df0a0;color:#eafff2}
 #prPanel{position:fixed;left:calc(8px + var(--sal,0px));right:calc(8px + var(--sar,0px));bottom:calc(8px + var(--sab,0px));z-index:13;max-height:50dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;border-radius:16px;background:#0b1424;border:1.5px solid #ffc23a88;box-shadow:0 -6px 34px #000b;color:#e8f2ff;font-family:system-ui,-apple-system,sans-serif}
 #prPanel .ph{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #ffffff1c}
 #prPanel .ph b{flex:1;font-size:13px;letter-spacing:.16em;color:#ffd36b}
 #prPanel .pb{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 12px 12px}
 #prPanel h4{margin:13px 0 6px;font-size:10.5px;letter-spacing:.18em;color:#9fb4cf;font-weight:900}
-#prPanel button,#prPick button{min-height:42px;padding:0 10px;font-size:12px;border:1px solid #34557c;background:#12233c;color:#e8f2ff;border-radius:11px;box-shadow:none}
+#prPanel button,#prPick button{min-height:44px;padding:0 10px;font-size:12px;border:1px solid #34557c;background:#12233c;color:#e8f2ff;border-radius:11px;box-shadow:none}
 #prPanel button:disabled{opacity:.4}
 #prPanel .g2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #prPanel .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
@@ -25,11 +25,11 @@ const CSS = `
 #prPanel .ln>span{flex:none;width:86px;line-height:1.2}
 #prPanel .ln input[type=range]{flex:1;min-width:0;height:34px;accent-color:#ffc23a}
 #prPanel .ln output{flex:none;width:62px;text-align:right;font-variant-numeric:tabular-nums;color:#ffe2a0}
-#prPanel .ln select{flex:1;min-width:0;min-height:42px;font:800 16px system-ui,-apple-system,sans-serif;border-radius:11px;border:1px solid #34557c;background:#12233c;color:#e8f2ff;padding:0 8px}
+#prPanel .ln select{flex:1;min-width:0;min-height:44px;font:800 16px system-ui,-apple-system,sans-serif;border-radius:11px;border:1px solid #34557c;background:#12233c;color:#e8f2ff;padding:0 8px}
 #prPick{position:fixed;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:#05070cdd;padding:calc(12px + var(--sat,0px)) 12px calc(12px + var(--sab,0px))}
 #prPick .box{width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:16px;background:#0d1626;border:1.5px solid #ffc23a88;color:#e8f2ff;font-family:system-ui,-apple-system,sans-serif}
 #prPick .ph{display:flex;gap:8px;align-items:center;padding:10px 12px}
-#prPick input{flex:1;min-width:0;min-height:42px;border-radius:11px;border:1px solid #34557c;background:#07101e;color:#fff;font-size:16px;padding:0 12px}
+#prPick input{flex:1;min-width:0;min-height:44px;border-radius:11px;border:1px solid #34557c;background:#07101e;color:#fff;font-size:16px;padding:0 12px}
 #prPick .gr{overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding:2px 12px 14px}
 #prPick .gr button{padding:6px 4px;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;font-size:11px;line-height:1.15;letter-spacing:0}
 #prPick .gr img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#07101e;pointer-events:none}

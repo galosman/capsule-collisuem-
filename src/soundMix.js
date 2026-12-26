@@ -31,11 +31,11 @@ export function setLevel(settings, id, v) { const k = KINDS.find((q) => q.id ===
 // The speaker: off keeps the slider where it is; on after a slider at zero goes back to the usual loudness.
 export function flip(settings, id) { const k = KINDS.find((q) => q.id === id); const on = !(settings[k.on] && settings[k.vol] > 0); settings[k.on] = on; if (on && settings[k.vol] <= 0) settings[k.vol] = k.start; }
 
-const CSS = `.sndRow{display:flex;align-items:center;gap:8px;min-height:40px}
-.sndRow button{flex:none;width:38px!important;min-height:34px!important;padding:0!important;font-size:17px!important;line-height:1}
+const CSS = `.sndRow{display:flex;align-items:center;gap:8px;min-height:46px}
+.sndRow button{flex:none;width:44px!important;min-height:44px!important;padding:0!important;font-size:17px!important;line-height:1}
 .sndRow span{flex:none;width:76px;font-size:12px;font-weight:800;line-height:1.15;letter-spacing:0;text-transform:none;text-align:left}
-.sndRow input{flex:1;min-width:0;height:32px;margin:0;accent-color:#3fa2ff}
-.sndRow b{flex:none;width:38px;text-align:right;font-size:12px}
+.sndRow input{flex:1;min-width:0;height:44px;margin:0;accent-color:#3fa2ff}
+.sndRow b{flex:none;width:34px;text-align:right;font-size:12px}
 .sndRow.off input,.sndRow.off b{opacity:.45}
 #setPanel .sndRow{flex:none;color:#e8f2ff}
 html.ink #setPanel .sndRow{color:var(--ink)}`;

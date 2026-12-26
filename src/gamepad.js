@@ -61,6 +61,7 @@ body.gp .gpRel{position:relative}
 body.gp #xStick{display:none}
 .gpF{outline:3px solid #7fe3ff !important;outline-offset:2px !important;box-shadow:0 0 0 5px #7fe3ff33,0 0 18px #7fe3ffaa !important;border-radius:10px}
 #gpToast{position:fixed;left:50%;top:calc(64px + var(--sat,0px));transform:translate(-50%,-8px);z-index:60;padding:8px 14px;border-radius:12px;background:#0b1424ee;border:1px solid #7fe3ff66;color:#dff6ff;font:800 12px system-ui,-apple-system,sans-serif;letter-spacing:.05em;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
+#xbHint{margin:8px auto 12px;padding:10px 14px;max-width:560px;border-radius:12px;background:#0b1424;border:1.5px solid #7fe3ff;color:#dff6ff;font:600 15px/1.4 system-ui,-apple-system,sans-serif;text-align:center;letter-spacing:0;text-transform:none}
 #gpToast.on{opacity:1;transform:translate(-50%,0)}
 #gpCross{position:fixed;left:0;top:0;z-index:41;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;display:none}
 #gpCross::before,#gpCross::after{content:'';position:absolute;background:#fff;box-shadow:0 0 6px #000}
@@ -69,6 +70,8 @@ body.gp #xStick{display:none}
 `;
 // What can take focus in a menu. Disabled / hidden ones are filtered out at run time.
 const FOCUSABLE = 'button, input, select, .ctile:not(.empty), .cmCard, .node';
+
+export const onXbox = (ua = navigator.userAgent) => /xbox/i.test(ua);
 
 export function createGamepad(opts = {}) {
   let connected = false, on = false, styled = false;
@@ -87,8 +90,18 @@ export function createGamepad(opts = {}) {
     t.textContent = text; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
   }
   const anyPad = () => { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of l) if (p && p.connected !== false) return p; return null; };
-  addEventListener('gamepadconnected', (e) => { connected = true; style(); toast('🎮 Controller connected'); if (opts.onConnect) opts.onConnect(e.gamepad); });
-  addEventListener('gamepaddisconnected', () => { connected = !!anyPad(); if (!connected) { setMode(false); toast('Controller disconnected'); } });
+  // Edge on an Xbox moves a mouse pointer with the controller until "Use game controls" is picked, and until then a
+  // page can't see the controller at all. So the menu says how, and the line goes away as soon as it works.
+  const xbHint = () => {
+    const tag = document.querySelector('#menu .tag'); let e = document.getElementById('xbHint');
+    if (!onXbox() || connected || !tag) { if (e) e.remove(); return; }
+    if (e) return;
+    style(); e = document.createElement('p'); e.id = 'xbHint'; tag.after(e);
+    e.innerHTML = '🎮 <b>Play with the controller:</b> hold ☰, pick <b>Use game controls</b>, then press A.';
+  };
+  xbHint();
+  addEventListener('gamepadconnected', (e) => { connected = true; xbHint(); style(); toast('🎮 Controller connected'); if (opts.onConnect) opts.onConnect(e.gamepad); });
+  addEventListener('gamepaddisconnected', () => { connected = !!anyPad(); xbHint(); if (!connected) { setMode(false); toast('Controller disconnected'); } });
 
   function setMode(v) {
     if (v === on) return; on = v;

@@ -66,7 +66,7 @@ body:not(.pc) .pcOnly{display:none!important}
 #kcOv .kr{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-top:1px solid #ffffff12;break-inside:avoid}
 #kcOv .kr span:first-child{flex:none;width:112px;display:flex;flex-wrap:wrap;gap:3px}
 #kcOv kbd{display:inline-block;min-width:20px;padding:1px 6px;box-sizing:border-box;border-radius:5px;background:#f4ead2;color:#17130e;font:800 11px/17px system-ui,-apple-system,sans-serif;text-align:center}
-#kcOv button{display:block;margin:12px 0 0 auto;min-height:42px;padding:0 24px}
+#kcOv button{display:block;margin:12px 0 0 auto;min-height:44px;padding:0 24px}
 @media (max-width:640px){#kcOv .kcCols{columns:1}}
 `;
 

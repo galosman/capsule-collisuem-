@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.159.0">
+<meta name="game-version" content="2.160.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Crect x='20' y='10' width='24' height='44' rx='12' fill='%2339a7ff'/%3E%3Crect x='26' y='18' width='6' height='16' rx='3' fill='%23ffffff88'/%3E%3C/svg%3E">
 <style>
@@ -48,7 +48,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 #turnChip #apDots.lots{display:none}/* big turns: the number says it, 14 dots would only be clutter */
 .apdot{width:9px;height:9px;border-radius:50%;background:#29415e;border:1px solid #537294;transition:all .2s}
 @media (max-width:460px){#turnNo{display:none}#apDots{gap:3px}.apdot{width:8px;height:8px}#turnChip{gap:8px;padding:6px 10px}#apNum{font-size:14px}}
-@media (max-width:460px){#topbar{gap:6px}#topbar button{width:40px}#turnChip{gap:6px;padding:6px 8px}#turnBadge{padding:7px 7px;letter-spacing:.05em}#apWrap{gap:6px}}
+@media (max-width:460px){#topbar{gap:5px}#topbar button{width:44px}#turnChip{gap:5px;padding:6px 7px}#turnBadge{padding:7px 7px;letter-spacing:.05em}#apWrap{gap:6px}}
 @media (max-width:380px){#apDots{gap:2px}.apdot{width:6px;height:6px}#turnBadge{font-size:11px}}
 @media (max-width:360px){#apDots{display:none}}
 .apdot.on{background:#58baff;box-shadow:0 0 9px #39a7ff}
@@ -128,8 +128,8 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 .group{margin:12px 0;text-align:left}
 .group label{display:block;font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fa7c5;margin-bottom:6px}
 .seg{display:flex;gap:6px}
-.seg button{flex:1;min-height:42px;font-size:12px;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
-.seg.wrap{flex-wrap:wrap}.seg.wrap button{flex:1 1 28%;min-height:38px;font-size:11px;letter-spacing:.04em}
+.seg button{flex:1;min-height:44px;font-size:12px;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
+.seg.wrap{flex-wrap:wrap}.seg.wrap button{flex:1 1 28%;min-height:44px;font-size:11px;letter-spacing:.04em}
 .seg.sq button{flex:1 1 20%}
 .seg button.ar.kh{border-color:#9a4a2a}.seg button.ar.as{border-color:#5a7a9a}.seg button.ar.az{border-color:#6a5aaa}
 #topbar #btnSpeed{font-size:14px;font-weight:900;position:relative}#btnSpeed.on{color:#ffd75a;border-color:#ffd75a}
@@ -261,7 +261,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 /* Phone landscape: dock on the right, unit card on the left, everything slimmer. */
 @media (orientation:landscape) and (max-height:540px){
   #topbar{top:calc(6px + var(--sat))}
-  #topbar button,#turnChip{min-height:40px}#topbar button{width:40px}
+  #topbar button,#turnChip{min-height:44px}#topbar button{width:44px}
   #turnChip{padding:4px 10px}
   #ticker{top:calc(54px + var(--sat));width:250px}
   #card{right:auto;width:272px;bottom:calc(8px + var(--sab));padding:7px 11px}
@@ -414,7 +414,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.159.0</div>
+    <div id="ver">VERSION 2.160.0</div>
   </div>
 </div>
 
