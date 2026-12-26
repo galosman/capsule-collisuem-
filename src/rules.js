@@ -374,7 +374,7 @@ function tellTurn(s, rule, teller) {
 // v2.172 Seaperiar's tricks (serpentTricks.js). Only `onlyBy` can hurt a piece that has it, whatever the attack is.
 export const beyond = (u, f) => { const by = CONFIG.monsters[f.type].onlyBy; return !!by && by !== (u && u.type); };
 const theBoss = (s) => s.goal && s.units.find((u) => u.alive && u.type === s.goal.who && u.team === 'enemy');
-// Which version of the archers she calls (ARCHERS in serpentTuning.js); dev mode switches between them.
+// Which version of the archers she calls (ARCHERS in serpentTuning.js); only the sims switch between them.
 export function setArchers(id) { const v = ARCHERS[id] || ARCHERS[SERPENT.archers.version], { hp, atk, def } = v; Object.assign(CONFIG.monsters.waterArcher, { hp, atk, def }); return v; }
 const archersUp = (s) => s.units.filter((u) => u.alive && CONFIG.monsters[u.type].turret);
 export const canDive = (s) => { const b = s.goal && s.goal.dive && !s.winner && theBoss(s); return !!(b && !b.frozen && !diveIn(s)); };

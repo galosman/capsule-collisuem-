@@ -11,7 +11,7 @@ export const SERPENT = {
   dive: { hurt: 30, rest: 4, away: 3 },                        // serpentTricks.js: dives away from a ULT, or once she lost `hurt` HP in one turn; ready again `rest` rounds later
   archers: { first: 4, every: 4, n: 2, reach: 5, who: 'kira', version: 'two' },   // water archers rise in rounds 4, 8, 12..., up to `n` at once
 };
-// How strong one archer is. Dev mode switches between them (WATER ARCHERS in the test tools), SERPENT.archers.version is the real one.
+// How strong one archer is. Justin picked TWO HITS (2026-12-26); the others stay for tools/boss-sim.mjs. SERPENT.archers.version is the one in the game.
 export const ARCHERS = {
   one: { name: 'ONE HIT', hp: 16, atk: 18, def: 6 },
   two: { name: 'TWO HITS', hp: 34, atk: 22, def: 6 },

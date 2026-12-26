@@ -10,7 +10,7 @@ import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import { useBoard, canStillAct } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, setArchers, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
@@ -59,7 +59,6 @@ import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.
 import { initPcControls } from './pcControls.js';
 import { initChatter } from './chatter.js';
 import { diveIn } from './serpentTricks.js';
-import { ARCHERS, SERPENT } from './serpentTuning.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
@@ -127,7 +126,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.176.0';
+const VERSION = '2.176.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4422,18 +4421,15 @@ const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
 const beakBtn = document.createElement('button'); beakBtn.id = 'btnBeakFight'; beakBtn.className = 'hidden'; beakBtn.innerHTML = 'JUST THE FIGHT: LONDON BEAK<small>SKIPS THE HUNT · ALL 3 TRAPS LAID · DOESN\'T CHANGE THE CHAPTER</small>';
 chapterBtns.find(([id]) => id === 'beakHunt')[1].after(beakBtn);
 beakBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('beakHunt', 'beak'); });
-// v2.172 the same for Seaperiar, with the version of her archers (Justin wants to try different ones).
+// v2.172 the same for Seaperiar.
 const seaBtn = document.createElement('button'); seaBtn.id = 'btnSeaFight'; seaBtn.className = 'hidden'; seaBtn.innerHTML = 'JUST THE FIGHT: SEAPERIAR<small>SKIPS THE RUINS · DOESN\'T CHANGE THE CHAPTER</small>';
-const archBtn = document.createElement('button'); archBtn.id = 'btnArchers'; archBtn.className = 'hidden'; const archIds = Object.keys(ARCHERS), archNow = () => (TESTER && ARCHERS[settings.archers] ? settings.archers : SERPENT.archers.version);
-const paintArchers = () => { const v = setArchers(archNow()); archBtn.innerHTML = 'WATER ARCHERS: ' + v.name + '<small>' + v.hp + ' HEALTH · ' + v.atk + ' ATTACK · TAP TO CHANGE</small>'; };
-chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn, archBtn); paintArchers();
+chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn);
 seaBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('aethelReturn', 'serpent'); });
-archBtn.addEventListener('click', () => { settings.archers = archIds[(archIds.indexOf(archNow()) + 1) % archIds.length]; saveSettings(); sfx.select(); paintArchers(); });
 // All of them on one page of the menu; the front only shows how many there are.
 const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
   { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
-  for (const b of [seaBtn, archBtn]) b.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
+  seaBtn.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
   beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
