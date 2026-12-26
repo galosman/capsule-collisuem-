@@ -14,6 +14,7 @@ const ids = await ev(() => window.__capsule.state.units.filter((u) => u.team ===
 await ev((q) => window.__capsule.select(q), ids[0]); ok(!(await ev(() => document.getElementById('hint').classList.contains('next'))), 'fresh piece: the normal hint');
 // the first two have used both actions
 await ev(([a, b]) => { const C = window.__capsule, s = C.state; for (const u of s.units) if (u.id === a || u.id === b) u.acted = { at: s.turnNumber + ':' + s.turn, n: 2 }; C.refresh(); }, ids); await page.waitForTimeout(700);
+await until(() => document.getElementById('hint').classList.contains('next'), 6000);   // a start animation may still be running
 const t = await page.textContent('#hint'), r = await page.locator('#hint').boundingBox(); ok(/is done.*NEXT: /.test(t) && r.height >= 44 && r.x >= 0 && r.x + r.width <= w, 'NEXT: ' + t + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); await page.screenshot({ path: `${SCRATCH}/next-${tag}.png` });
 await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await page.waitForTimeout(300); ok(await ev(() => window.__capsule.selected) === ids[2], 'a tap picks the third, the finished second is skipped');
 await ev(() => window.__capsule.jump('player', -1)); ok(await ev(() => window.__capsule.selected) === ids[ids.length - 1], 'LB goes past both finished ones');
