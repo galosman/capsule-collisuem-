@@ -6,7 +6,7 @@
 //   -reservoir 0 -write_xing 0 -id3v2_version 0 assets/music/NAME.mp3
 // (48 kHz, 96k, every frame stands on its own: exactly 288 bytes = 24 ms, so any run of frames can be decoded alone),
 // then give a theme in music.js `track: { src, loop, gain }`. loop = the second at which the song starts over
-// (whatever is left of the ending rings out underneath).
+// (whatever is left of the ending rings out underneath). `restart: true` = every time from the first bar, not from where it was left.
 
 export const FRAME = { bytes: 288, sec: 0.024 };
 export const PIECE = { frames: 625, before: 4, blend: 4, after: 4 };   // 15 s of music + the overlap around it
@@ -35,7 +35,7 @@ export function startTrack(ctx, out, track, onFail) {
   const live = new Set(), loop = track.loop;
   let data = null, stopped = false, busy = false;
   let zero = null;                           // context time at which second 0 of this round of the song falls
-  let next = 0, fresh = true, from = places.get(track.src) || 0;
+  let next = 0, fresh = true, from = track.restart ? 0 : places.get(track.src) || 0;
   const fail = () => { if (!stopped) { stopped = true; onFail(); } };
   let asked = false;                         // the file is only fetched once the music is really on
 

@@ -1484,7 +1484,7 @@ export function initExplore(deps) {
       path = null; pending = null; if (built) built.marker.visible = false;
       if (pov) { pov = false; applyView(); }
       document.body.classList.add('xScene'); sceneEl.classList.remove('hidden');
-      showLine();
+      showLine(); if (deps.onScene) deps.onScene(id);
     });
   }
   function endScene() {
@@ -1492,7 +1492,7 @@ export function initExplore(deps) {
     save.see(s.id); scene = null;
     document.body.classList.remove('xScene'); sceneEl.classList.add('hidden');
     if (s.pov) { pov = true; camYaw = me.face; applyView(); }
-    paintCounts(); paintRadar();
+    paintCounts(); paintRadar(); if (deps.onScene) deps.onScene(null);
     s.resolve(true);
   }
   function advance() {
@@ -1830,7 +1830,7 @@ export function initExplore(deps) {
   function leave(keep = false) {
     arrival.skip(true);
     endFlee(); haul.end(); quake = 0;
-    if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
+    if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); if (deps.onScene) deps.onScene(null); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
     if (deps.onHear) deps.onHear(1); darkEl.classList.add('hidden');
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };

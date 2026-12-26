@@ -22,7 +22,7 @@ ok(!(await page.isVisible('#btnChapter-kaelWalk')), 'a regular player sees nothi
 await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(800); console.log('version', await ev(() => window.__capsule.version));
 await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnChapter-kaelWalk'), 'button: ' + await page.textContent('#btnChapter-kaelWalk'));
 await ev(() => document.getElementById('btnChapter-kaelWalk').scrollIntoView({ block: 'center' })); await shot('menu');
-await click('#btnChapter-kaelWalk'); ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'the mission starts'); ok(await until(() => !!window.__capsule.call()), 'the phone call comes first'); await click('#pcSkip');
+await click('#btnChapter-kaelWalk'); ok(await until(() => window.__capsule.explore().active && window.__capsule.mission), 'the mission starts'); ok(await until(() => !!window.__capsule.call()), 'the phone call comes first'); ok(await until(() => window.__capsule.musicTheme === 'darkTalk' && (window.__capsule.musicTrack() || {}).playing > 0, null, 15000), 'Midnight Quota plays under it'); await click('#pcSkip');
 const spotAt = async (x, z) => { await ev(([x, z]) => { const m = window.__capsule.explore().me; m.x = x; m.z = z; }, [x, z]); await wait(500); };
 ok(await scene('lv-other', 9000), 'now you are Kael'); await wait(1200); await shot('other'); await skip(); await wait(500); await shot('lane0'); const m0 = await ev(() => window.__capsule.musicNear());
 console.log('lane', JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())), await page.textContent('#xGoal b'));

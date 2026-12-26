@@ -1,5 +1,6 @@
 // Recorded songs (src/musicTrack.js): the song of The Square (Ashford's market) starts, goes on where it was after a fight, stops with
 // MUSIC off, falls back to the generated theme without the file, and plays without a gap or a jump over a whole round.
+// Midnight Quota (the dark talking song) goes through the same loop check.
 // Usage: node tools/e2e-music-track.mjs 390 844 portrait   (URL env var to test the live site)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import { launch, installRoutes, watch } from './lib.mjs';
@@ -55,9 +56,9 @@ async function open(broken, where = 'square') {
   ok(await ev(() => window.__level(3)) > -50, 'MUSIC on brings it back');
 
   // one whole round and the start of the next, rendered faster than real time and compared with the file itself
-  const r = await ev(async () => {
+  const round = (id, len) => ev(async ([id, len]) => {
     const { startTrack } = await import('./src/musicTrack.js'), { THEMES } = await import('./src/music.js');
-    const track = { ...THEMES.exploreSquare.track, src: THEMES.exploreSquare.track.src + '?whole' }, sr = 48000, len = 192;
+    const track = { ...THEMES[id].track, src: THEMES[id].track.src + '?whole' }, sr = 48000;
     const whole = await new OfflineAudioContext(2, sr, sr).decodeAudioData(await (await fetch(track.src)).arrayBuffer());
     const c = new OfflineAudioContext(2, sr * len, sr); let failed = false, t;
     const wait = (ms) => new Promise((r2) => setTimeout(r2, ms));
@@ -67,8 +68,8 @@ async function open(broken, where = 'square') {
     for (let i = sr / 10; i < a.length - off; i++) { const want = (b[i] || 0) + (i >= L ? b[i - L] : 0), d = Math.abs(a[i + off] - want); if (d > worst) { worst = d; at = i / sr; } }
     const bad = []; for (let k = 0; k < len; k++) { let m = 0; for (let i = Math.max(sr / 10, k * sr); i < Math.min(a.length - off, (k + 1) * sr); i++) m = Math.max(m, Math.abs(a[i + off] - ((b[i] || 0) + (i >= L ? b[i - L] : 0)))); if (m > 0.01) bad.push([k, +m.toFixed(3)]); }
     return { failed, bad, worst: +worst.toFixed(5), at };
-  });
-  ok(!r.failed && r.worst < 0.01, 'no gap or jump over a whole round and the start of the next ' + JSON.stringify(r));
+  }, [id, len]);
+  for (const [id, len] of [['exploreSquare', 192], ['darkTalk', 72]]) { const r = await round(id, len); ok(!r.failed && r.worst < 0.01, id + ': no gap or jump over a whole round and the start of the next ' + JSON.stringify(r)); }
   const errs = logs.filter((l) => /pageerror|\[error\]/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

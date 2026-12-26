@@ -35,7 +35,7 @@ if (process.env.PART === '2') { await ev(() => { const m = window.__capsule.miss
   await ev(() => window.__capsule.explore().tapGround(24, 6)); await read('cold-bridge', { 0: 'bridge', 6: 'proud' });
 }
 const s2 = await go(28, 20, 'walkD'); console.log('said', s2.join(' | '));
-await read('cold-office', { 0: 'teller', 2: 'sits' }); const j = await read('cold-table', { 0: 'cleo', 4: 'orb', 11: 'safe' }); console.log(j.join('\n')); ok(j.length === 12, 'Justin\'s scene, ' + j.length + ' lines'); await read('cold-guards', { 0: 'guards', 6: 'stands' });
+ok(await scene('cold-office') && await ev(() => window.__capsule.musicTheme) === 'darkTalk', 'Midnight Quota at the Bond Table'); await read('cold-office', { 0: 'teller', 2: 'sits' }); const j = await read('cold-table', { 0: 'cleo', 4: 'orb', 11: 'safe' }); console.log(j.join('\n')); ok(j.length === 12, 'Justin\'s scene, ' + j.length + ' lines'); ok(await ev(() => window.__capsule.musicTheme) === 'darkTalk', 'still the same song'); await read('cold-guards', { 0: 'guards', 6: 'stands' });
 ok(await until(() => window.__capsule.match.mode === 'mission' && window.__capsule.state.units.length === 5, null, 15000), 'the fight'); await wait(3200); await shot('fight');
 await click('#btnDevWin'); await until(() => !document.getElementById('result').classList.contains('hidden'), null, 20000); await wait(900); await shot('won'); await ev(() => { const b = [...document.querySelectorAll('#result button')].filter((q) => q.offsetParent && !q.disabled); (b.find((q) => /CONTINUE|BACK|STORY/i.test(q.textContent)) || b[0]).click(); });
 await read('cold-bond', { 3: 'bond', 7: 'look' });

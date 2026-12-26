@@ -81,6 +81,7 @@ import { createCaughtPlay } from './caughtPlay.js';
 import { BATH_DARK } from './homeLook.js';
 import { CAMPAIGN_SPEAKERS } from './campaignScenes.js';
 import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState, loadShots } from './storyStills.js';
+import { SCENE_MUSIC } from './sceneMusic.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
@@ -161,8 +162,8 @@ applySound();
 function updateMusic() {
   if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
   if (quietNow) { playTheme(null); return; }
-  if (callNow) { playTheme('exploreCrimson'); return; }
-  if (ex && ex.active) { playTheme(hubTheme()); return; }
+  if (callNow) { playTheme('darkTalk'); return; }
+  if (ex && ex.active) { playTheme(SCENE_MUSIC[ex.scene] || hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
   if (state && state.winner) { playTheme('menu', 3.5); return; }
   playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((STORY_BATTLES[match.fight] || {}).music || 'stage3') : 'arena');
@@ -5228,6 +5229,7 @@ ex = initExplore({
   onHear: setMusicNear, calm: () => !settings.juice || fx.reduced,
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { updateMusic(); paintMenu(); },
+  onScene: (id) => { if (id) updateMusic(); else setTimeout(updateMusic, 600); },   // the end waits a moment, so scenes in a row share one song
   getCam: () => camMode,
   setCam: (m) => { camMode = m === 'pov' ? 'pov' : camMode === 'pov' ? 'close' : camMode; settings.cam = camMode; saveSettings(); paintCam(); }
 });

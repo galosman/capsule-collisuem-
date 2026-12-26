@@ -93,6 +93,15 @@ export const THEMES = {
     drums: { k: 'x.......x.......', w: '....w.......w...', n: 'n.......n.......', h: '', vol: 0.4 },
     lead: { vol: 0.02, type: 'sine', density: 0.18, oct: 1 }
   },
+  darkTalk: { // people making deals in the dark: the VP's phone call and the scenes in sceneMusic.js
+    track: { src: 'assets/music/midnight-quota.mp3', loop: 57.6, gain: 0.38, restart: true },   // v2.161 Justin's song, 18 bars at 75 bpm; quieter than the walking song, people talk over it
+    name: 'Midnight Quota', bpm: 75, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
+    pad: { type: 'triangle', vol: 0.05, cutoff: 700 },
+    bass: { p: '0...0.......0...', vol: 0.12, type: 'sine' },
+    arp: { p: '0.......3.......', vol: 0.025, type: 'sine', oct: 1, echo: true },
+    drums: { k: 'x...x...........', h: '', vol: 0.45 },
+    lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
+  },
   exploreCrimson: { // after the bell doesn't ring, and the Cellar — low, close, a pulse under the floor
     name: 'Blank Page', bpm: 66, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
     pad: { type: 'triangle', vol: 0.05, cutoff: 700 },
