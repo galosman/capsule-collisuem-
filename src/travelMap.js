@@ -81,6 +81,7 @@ const CSS = `#storyBar{display:block;position:relative;width:100%;min-height:0;m
 #atCard{box-sizing:border-box;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-top:2px solid #d8a94a;background:#1c1914;max-height:46%;overflow-y:auto}
 #atCard h3{margin:0;font-size:19px}#atCard p{margin:5px 0 0;font-size:13.5px;line-height:1.4;color:#e4dccb}#atCard .meta{margin-top:7px;font-size:12px;line-height:1.5;color:#b7ab95}
 #atGo{display:block;width:100%;margin-top:12px}#atGo:disabled{opacity:.55}
+#atRooms{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#atRooms:empty{display:none}#atRooms:before{content:"ROOMS";grid-column:1/-1;font:900 11px/1 system-ui,sans-serif;letter-spacing:.14em;color:#d8a94a}#atRooms button{min-height:44px;padding:6px 8px;font-size:13px}
 @media (orientation:landscape){#atOv{flex-direction:row}#atCard{width:clamp(250px,30%,420px);max-height:none;border-top:0;border-left:2px solid #d8a94a;padding:18px calc(16px + env(safe-area-inset-right)) 16px 16px}}
 @media (min-width:900px) and (min-height:600px){.atP s{font-size:15px}.atL{font-size:17px}#atCard h3{font-size:26px}#atCard p{font-size:17px}#atCard .meta{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.atP.sel u{animation:none}}`;
@@ -92,6 +93,7 @@ const MARK = { cleared: '✓', open: '★', locked: '🔒' };
          card(id)      { html, go: button text, off: true when it can't be pressed }
          pick(id)      an unlocked place was tapped
          go(id)        the button was pressed
+         rooms         [{ id, name }] small places inside the cities (storyRooms.js): a row of buttons, one tap goes there
          instant       dev: a tap on a place goes there at once */
 export function createTravelMap(deps) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -104,7 +106,7 @@ export function createTravelMap(deps) {
     ov = document.createElement('div'); ov.id = 'atOv'; ov.className = 'hidden';
     ov.innerHTML = `<div id="atStage"><div id="atMap"><img src="${ATLAS_SMALL}" alt="" draggable="false"><img id="atBig" alt="" draggable="false"><b></b></div>
       <button id="atX" class="rb" aria-label="Close the map">✕</button><button id="atIn" class="rb" aria-label="Zoom in">+</button><button id="atOut" class="rb" aria-label="Zoom out">−</button></div>
-      <div id="atCard"><div></div><button id="atGo" class="primary"></button></div>`;
+      <div id="atCard"><div></div><button id="atGo" class="primary"></button><div id="atRooms"></div></div>`;
     const q = (s) => ov.querySelector(s); stage = q('#atStage'); map = q('#atMap'); card = q('#atCard').firstChild; go = q('#atGo'); q('#atMap b').textContent = ATLAS_TITLE;
     const big = q('#atBig'); big.onload = () => big.classList.add('on'); big.src = ATLAS_IMG;
     for (const [id, p] of Object.entries(LANDMARKS)) { if (ids.includes(id)) continue; const e = document.createElement('div'); e.className = 'atL'; e.textContent = PLACE_NAMES[id]; stage.insertBefore(e, q('#atX')); marks.push({ e, p }); }
@@ -114,6 +116,7 @@ export function createTravelMap(deps) {
     }
     q('#atX').addEventListener('click', close); go.addEventListener('click', press);
     q('#atIn').addEventListener('click', () => zoom(1.5)); q('#atOut').addEventListener('click', () => zoom(1 / 1.5));
+    for (const r of deps.rooms || []) { const b = document.createElement('button'); b.dataset.room = r.id; b.textContent = r.name; b.addEventListener('click', () => { close(true); sfx.select(); deps.go(r.id); }); q('#atRooms').appendChild(b); }
     gestures(); document.body.appendChild(ov);
     addEventListener('resize', () => { if (isOpen()) { stop(); view = clampView(view, ...size()); paint(); } });
     addEventListener('keydown', key, true);

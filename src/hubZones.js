@@ -17,6 +17,7 @@
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
 import { PLACE_NAMES } from './placeNames.js';
+import { ROOMS, withRooms } from './storyRooms.js';
 import { SQUARE } from './squareZone.js';
 import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
@@ -214,7 +215,9 @@ const THERMA = {
   preview: THERMA_SUBWAY
 };
 
-export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: KHEMET, therma: THERMA, market: MARKET, south: SOUTH };
+// `ZONES` = the cities (each has a pin on the travel map); ROOMS (storyRooms.js) hang on a city. placeAt finds either.
+export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: withRooms(KHEMET), therma: withRooms(THERMA), market: MARKET, south: withRooms(SOUTH) };
+export const placeAt = (id) => ZONES[id] || ROOMS[id];
 // Unreleased places: a zone marked `tester` and the `preview` parts of another zone only exist for testers.
 const previewed = new Map();
 export function withPreview(zone, tester) {
@@ -222,7 +225,7 @@ export function withPreview(zone, tester) {
   if (!previewed.has(zone.id)) previewed.set(zone.id, { ...zone, rects: [...zone.rects, ...zone.preview.rects], exits: [...zone.exits, ...zone.preview.exits] });
   return previewed.get(zone.id);
 }
-export const zoneOf = (id, tester = false) => { const z = ZONES[id]; return withPreview(z && (tester || !z.tester) ? z : ASHFORD, tester); };
+export const zoneOf = (id, tester = false) => { const z = placeAt(id); return withPreview(z && (tester || !z.tester) ? z : ASHFORD, tester); };
 
 // Grid of single-character strings, rows indexed by z. Entities that block (caches, NPCs) are stamped in.
 export function buildGrid(zone) {

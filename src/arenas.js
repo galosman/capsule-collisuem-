@@ -6,7 +6,10 @@
 
 export const ARENA_ORDER = ['classic', 'random', 'khemet', 'ashford', 'azurea'];
 
+import { ROOM_ARENAS } from './storyRooms.js';
+
 export const ARENAS = {
+  ...ROOM_ARENAS,   // v2.163 the four story rooms (storyRooms.js): testers only, not in ARENA_ORDER
   classic: { name: 'Classic', short: 'CLASSIC', size: 8, theme: 'coliseum', note: 'The handcrafted symmetric arena.' },
   random: { name: 'Random', short: 'RANDOM', size: 8, theme: 'coliseum', note: 'A fresh mirrored battlefield every match.' },
   khemet: {

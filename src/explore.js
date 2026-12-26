@@ -12,7 +12,7 @@ import { zoneLife } from './inkLife.js';
 import { createArrival } from './arrivalCard.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
-import { ZONES, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
+import { ZONES, placeAt, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
 import { fightLevel } from './storyPassive.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { PROPS } from './storyProps.js';
@@ -23,6 +23,7 @@ import { ruinsLook } from './ruinsLook.js';
 import { levelFiveLooks } from './levelFiveLook.js';
 import { createCollapse } from './collapse.js';
 import { squareLooks } from './squareLook.js';
+import { roomLooks } from './storyRoomsLook.js';
 import { homeLooks } from './homeLook.js';
 import { createWagonPlay } from './wagonPlay.js';
 import { hasSpriteArt, loadLazyArt } from './inkSprites.js';
@@ -708,7 +709,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -766,7 +767,7 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xDark{position:fixed;inset:-6%;z-index:5;pointer-events:none;background:radial-gradient(58% 50% at 50% 50%,#0000 0 42%,#000000b8 74%,#000 100%)}
 #xGoal{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));max-width:min(62vw,340px);padding:7px 12px;border-color:#ffc860}
 #xGoal.hidden{display:none}#xGoal small{display:block;font-size:9px;letter-spacing:.18em;color:#ffc860;font-weight:900}#xGoal b{display:block;font-size:13.5px;line-height:1.25}#xGoal p{margin:4px 0 0;font-size:12px;line-height:1.3;color:#bfe6ff}
-body.mission #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal{display:none!important}
+body.mission #xSquad,body.xRoom #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal{display:none!important}
 #xWho.photo,#xWho.full{image-rendering:auto}#xWho.photo{object-position:50% 18%}#xWho.full{width:64px;height:92px;border-radius:10px;object-fit:cover;object-position:50% 0;background:#2a3040}
 #xSquad{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));display:flex;gap:4px;pointer-events:auto;cursor:pointer;align-items:center;-webkit-tap-highlight-color:transparent}
 #xSquad .ed{position:absolute;left:0;top:46px;height:26px;padding:0 8px;border-radius:13px;border:1.5px solid #c9a96a;background:#0a0d14d9;color:#ffd27a;font-size:10px;font-weight:900;letter-spacing:.08em;display:grid;place-items:center;white-space:nowrap}
@@ -1037,7 +1038,7 @@ export function initExplore(deps) {
   function paintCounts() {
     const c = zone.caches.filter((x) => save.cache(x.id)).length, w = zone.encounters.filter((x) => !x.boss && !save.cleared(x.id)).length;
     const boss = zone.encounters.find((x) => x.boss);
-    $('xCount').textContent = 'CACHES ' + c + '/' + zone.caches.length + ' · WILD ' + w + (boss ? (save.cleared(boss.id) ? ' · BOSS ✓' : ' · BOSS') : '');
+    $('xCount').textContent = zone.room ? zone.short : 'CACHES ' + c + '/' + zone.caches.length + ' · WILD ' + w + (boss ? (save.cleared(boss.id) ? ' · BOSS ✓' : ' · BOSS') : '');
     $('xGold').textContent = '◆ ' + save.gold + ' GOLD';
   }
   let radarBase = null;
@@ -1810,6 +1811,7 @@ export function initExplore(deps) {
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
     aggroBlock = new Set(zone.encounters.filter((e) => Math.hypot(me.x - e.x, me.z - e.z) <= RANGE.aggro + 0.4).map((e) => e.id));
     path = null; pending = null; built.marker.visible = false; near = null;
+    document.body.classList.toggle('xRoom', !!zone.room);
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
     renderer.setClearColor(look.clear, 1);
     camYaw = me.face; lookPitch = 0; haul.reset();
@@ -1854,7 +1856,7 @@ export function initExplore(deps) {
       return { gold, first, recruit };
     },
     // v2.155 the place itself, without walking into it (a fight from before a reload goes on there)
-    goTo(id) { if (!active && !mission) { if (ZONES[id] && worldSave.where !== id) worldSave.setWhere(id); if (zone.id !== worldSave.where) useZone(worldSave.where); } return zone; },
+    goTo(id) { if (!active && !mission) { if (placeAt(id) && worldSave.where !== id) worldSave.setWhere(id); if (zone.id !== worldSave.where) useZone(worldSave.where); } return zone; },
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
     get life() { const l = built && built.scene.getObjectByName('inkLife'); return l ? l.userData.life : []; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },

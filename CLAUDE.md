@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.162.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.163.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -397,6 +397,11 @@ Current version: **2.162.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/bestPlay.js`: one plain line on the result screen of any fight except prologues and chapters, only if something stood out (about one fight in five). `match.tale` = who knocked out whom (`noteKo` in deathAnim).
   - Not built: a calendar of past days (all results are kept in `capsule.daily.v1`), an opening puzzle turn for new players (the prologues teach the game).
   - Tests `tests/daily.test.mjs`, `tests/bestPlay.test.mjs`, `tools/e2e-daily.mjs W H tag` (URL env without a query for live).
+- Story rooms (v2.163, Justin 2026-12-25: "make some rooms and maps though, phattra tech boyfriend room, phattra hideout room; Khemet palace for Cleo, maybe a chair in the middle, thermas war room"): `techroom`, `hideout`, `palace`, `warroom`, each a small place to walk in AND a battle map. PLACES ONLY, TESTERS ONLY: no people, no fights, no scenes, and nothing in a room may explain Phattra's story (Justin: "let me sit on it").
+  - `src/storyRooms.js` = data: `ROOMS` (zones with `room: true`, who you walk as = `walker`, the way out = `exits`, the way in from the city = `door`), `ROOM_ARENAS` (8x8 tech room + hideout, 10x10 palace with the throne on the middle four tiles + war room with the map table; not in ARENA_ORDER). Change a map = `node tools/arena-check.mjs palace` must say OK. `src/storyRoomsLook.js` = the drawing, walkable + battle, windows painted by `viewTexture`.
+  - Ways in: MAP in any city with ?dev (ROOMS buttons under the card, `#atRooms`), the doors in the cities (Therma City: tech room + war room in the Command HQ, Khemet: palace, the South: hideout; the hideout's city is Claude's pick), and Practice (map list). `withRooms(zone)` puts the doors into `preview` exits, `placeAt(id)` (hubZones.js) = city or room, main.js `placeNow()` / `cityOf`.
+  - To use one in a mission: step `zone`, plus `arena` / `state.theme` = the same id for its fight. To open one to everybody: move its door from `preview` into the city's `exits` and drop `tester`.
+  - Tests `tests/storyRooms.test.mjs`, `tools/e2e-rooms.mjs W H tag` (PART=player | walk | fight, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

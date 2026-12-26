@@ -6,10 +6,12 @@ import * as THREE from '../vendor/three.module.min.js';
 import { MARKET_LOOK, marketTile, marketObstacle, marketSurroundings } from './blackMarketLook.js';
 import { SQUARE_LOOK, squareTile, squareObstacle, squareSurroundings } from './squareLook.js';
 import { BATH_LOOK, bathTile, bathObstacle, bathSurroundings } from './homeLook.js';
+import { ROOM_LOOKS, isRoom, roomTiles, roomObstacle, roomSurroundings } from './storyRoomsLook.js';
 import { TRAMYARD_LOOK, tramTile, tramObstacle, tramSurroundings } from './levelFiveLook.js';
 
 const AETHEL_TILES = { Plains: 0x9c9080, Water: 0x4d7078, Forest: 0x6f7a58, Lava: 0x5c0f1e, Ice: 0x9cc8e6 };
 export const STORY_LOOKS = {
+  ...ROOM_LOOKS,   // v2.163 tech room, hideout, palace, war room (storyRoomsLook.js)
   aethel: {   // overcast noon, wet stone, warm lamps (Justin's harbor pictures)
     bg: 'linear-gradient(180deg,#8fa0a8 0%,#c9cfc9 45%,#a9aca4 100%)',
     hemi: [0xdfe8ee, 0x5a5348, 1.75], key: [0xfff0d8, 2.7], fill: [0xffc078, 20], fillY: 2.6, rim: [0xcfe0ea, 0.6], fog: [0xc4cac6, 22, 60], fogExp: [0xc4cac6, 0.009],
@@ -61,7 +63,7 @@ export const storyPaint = (T) => {
     blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
   };
   return {
-    'market.Plains': marketTile(T), 'tramyard.Plains': tramTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
+    ...roomTiles(T), 'market.Plains': marketTile(T), 'tramyard.Plains': tramTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
     'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
     'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
@@ -70,6 +72,7 @@ export const storyPaint = (T) => {
 };
 
 export function storyObstacle(kit, kind, theme, x, z) {
+  if (isRoom(theme)) return roomObstacle(kit, kind, theme, x, z);
   if (theme === 'market') return marketObstacle(kit, kind, x, z);
   if (theme === 'square') return squareObstacle(kit, kind, x, z);
   if (theme === 'bathroom') return bathObstacle(kit, kind, x, z);
@@ -108,6 +111,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
 }
 
 export function storySurroundings(kit, theme, size, ts, look, rnd) {
+  if (isRoom(theme)) return roomSurroundings(kit, theme, size, ts, look);
   if (theme === 'market') return marketSurroundings(kit, size, ts, look, rnd);
   if (theme === 'square') return squareSurroundings(kit, size, ts, look, rnd);
   if (theme === 'bathroom') return bathSurroundings(kit, size, ts);

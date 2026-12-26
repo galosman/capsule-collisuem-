@@ -6,7 +6,7 @@ import { createSeeThrough, GHOST } from '../src/seeThrough.js';
 
 test('every painted skin a map asks for is on the sheet', () => {
   assert.ok(fs.existsSync('assets/ink/surfaces.webp'));
-  const src = ['arenaLook', 'storyArenas', 'blackMarketLook', 'levelFiveLook', 'southLook', 'ruinsLook'].map((f) => fs.readFileSync(`src/${f}.js`, 'utf8')).join('\n');
+  const src = ['arenaLook', 'storyArenas', 'blackMarketLook', 'levelFiveLook', 'southLook', 'ruinsLook', 'storyRoomsLook'].map((f) => fs.readFileSync(`src/${f}.js`, 'utf8')).join('\n');
   for (const [, k] of src.matchAll(/\bMT\('(\w+)'/g)) assert.ok(SURFACES.includes(k), k);
   const painter = fs.readFileSync('tools/ink-art/surfaces.js', 'utf8'), order = [...painter.matchAll(/^  (\w+)\(g\) \{/gm)].map((m) => m[1]);
   assert.deepEqual(order, SURFACES, 'sheet order');

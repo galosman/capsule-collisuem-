@@ -105,7 +105,8 @@ import { createCoach } from './coach.js';
 import { playStoryVideo, videoOpen, skipVideo } from './storyVideo.js';
 import { SPOTS, createTravelMap } from './travelMap.js';
 import { showYouAreHere, preloadMap, mapOpen, mapTap } from './worldMap.js';
-import { ZONES, zoneOf, exitOpen } from './hubZones.js';
+import { ZONES, placeAt, zoneOf, exitOpen } from './hubZones.js';
+import { ROOMS, ROOM_IDS } from './storyRooms.js';
 import { readDevMode, setDevMode } from './devMode.js';
 import * as PR from './practice.js';
 import { initPracticeUI } from './practiceUI.js';
@@ -117,7 +118,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.162.0';
+const VERSION = '2.163.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -130,7 +131,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', southHunt: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -4120,7 +4121,10 @@ const STORY_BLURB = {
   south: 'Smoke, coal and long shifts. Help the families of the South, and keep an eye on the arches.'
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
+const cityOf = (id) => (ROOMS[id] ? ROOMS[id].city : id);   // v2.163 a room (storyRooms.js) hangs on its city's pin
+const placeNow = () => (TESTER ? placeAt(ex.save.where) : ZONES[ex.save.where]) || ZONES.ashford;
 function storyReached(id) {
+  if (ROOMS[id]) return TESTER;
   if (id === 'square' || DEV) return true;
   if (id === 'ashford') return ex.save.slums || campaign.done(PROLOGUE);
   const done = storyDone();
@@ -4137,7 +4141,7 @@ const placeLook = (id) => {
   const st = storyStats(id); if (id === PROLOGUE_AT) return campaign.done(PROLOGUE) ? 'cleared' : 'open';
   return st.bossWon || (!st.boss && st.won === st.fights) ? 'cleared' : 'open';
 };
-const zoneHTML = (id) => { const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">' + (id === PROLOGUE_AT ? 'Prologue ' + (campaign.done(PROLOGUE) ? '✓' : 'open') : 'Fights won ' + st.won + '/' + st.fights) +
+const zoneHTML = (id) => { if (ROOMS[id]) return '<h3>' + ROOMS[id].name + '</h3><p>' + ROOMS[id].blurb + '</p><div class="meta">A room in ' + PLACE_NAMES[ROOMS[id].city] + ' · Testers only</div>'; const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">' + (id === PROLOGUE_AT ? 'Prologue ' + (campaign.done(PROLOGUE) ? '✓' : 'open') : 'Fights won ' + st.won + '/' + st.fights) +
   (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold</div>'; };
 // The card beside the map. A locked place only says how to get there.
 function placeCard(id) {
@@ -4149,7 +4153,7 @@ function placeCard(id) {
 const passiveUI = createPassiveUI({ save: () => ex.save, sfx, dev: DEV, onChange: () => { if (ex.active) ex.paintSquad(); if (menuOpen) paintMenu(); passiveUI.repaintResult(); } });
 const travel = createTravelMap({
   ids: DEV ? Object.keys(SPOTS).filter((id) => SPOTS[id].origin || STORY_ZONES.includes(id)) : STORY_ZONES, instant: DEV, sfx, look: placeLook, card: placeCard,
-  current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || ex.save.where,
+  current: () => (mission && ex.mission ? Object.keys(SPOTS).find((id) => SPOTS[id].origin === mission.id) : null) || cityOf(ex.save.where), rooms: TESTER ? ROOM_IDS.map((id) => ({ id, name: PLACE_NAMES[id] })) : [],
   pick: (id) => { if (!DEV && !ex.active) { ex.save.setWhere(id); paintMenu(); } },
   go: travelTo
 });
@@ -4159,10 +4163,10 @@ function travelTo(id) {
   if (!DEV && started && !state.winner) { paintMenu(); return; }   // a paused fight goes on; the pick counts afterwards
   if (started) resetToIdle();
   const inCity = ex.active; ex.stepOut(); if (mission) closeMission();
-  if (SPOTS[id].origin) { startMission(SPOTS[id].origin, campaign.done(SPOTS[id].origin)); return; }
+  if (SPOTS[id] && SPOTS[id].origin) { startMission(SPOTS[id].origin, campaign.done(SPOTS[id].origin)); return; }
   if (newStory()) { beginStory(); return; }
-  ex.save.setWhere(id); { const p = ZONES[id].travel; if (inCity && p) ex.save.setPos(id, p.x, p.z + 0.9, 0); }   // from a city you arrive at the other travel point
-  backToHub(); ex.toast('<b>' + ZONES[id].name.toUpperCase() + '</b>', 1800);
+  ex.save.setWhere(id); { const p = placeAt(id).travel; if (inCity && p) ex.save.setPos(id, p.x, p.z + 0.9, 0); }   // from a city you arrive at the other travel point
+  backToHub(); ex.toast('<b>' + placeAt(id).name.toUpperCase() + '</b>', 1800);
 }
 function paintStory() {
   if (!ex) return;
@@ -4253,13 +4257,13 @@ function paintMenu() {
   const inGame = started && !state.winner;
   if (col) col.paintMenu(settings.mode === 'skirmish' ? (quickPick() ? 'quick' : 'skirmish') : lad ? 'ladder' : null, inGame && !!runKind());
   paintWaiting(); if (dailyUI) dailyUI.paintMenu(inGame); paintOrigins(inGame, story); paintChapter(inGame, story);
-  $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : quickPick() ? 'QUICK FIGHT' : winPick() ? 'START FIGHT' : 'START DUEL';
+  $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + placeNow().short : quickPick() ? 'QUICK FIGHT' : winPick() ? 'START FIGHT' : 'START DUEL';
   $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || (match.mode === 'daily' && !match.free) || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
-  if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
+  if (ex) { const w = ex.save.where, z = placeNow(); $('btnExplore').firstChild.textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
   if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -4537,7 +4541,7 @@ function idleSpec() {
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
-function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); const z = ZONES[ex.save.where] || ZONES.ashford; return z.arena || (ARENAS[z.theme] ? z.theme : 'classic'); }
+function idleMap() { if (settings.mode !== 'story' || !ex) return pickMap(); const z = placeNow(); return z.arena || (ARENAS[z.theme] ? z.theme : 'classic'); }
 // The field version may be a level reward (profile.fieldOpen; open to all since v2.86), so a saved choice only counts once it is open.
 function fieldAdv(cmd = profile.commander) { return (profile.fieldOpen(cmd) && settings.field && settings.field[cmd]) || null; }
 function fieldOpt(cmd) { const a = fieldAdv(cmd); return a ? { player: { advisor: a } } : null; }
@@ -4667,7 +4671,7 @@ function coachTip() {
 // Only the switches are remembered (settings.practice).
 const prac = () => started && match.mode === 'practice';
 const pracOpts = () => (settings.practice = { ...PR.PRACTICE_DEFAULTS, ...settings.practice });
-const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? ['south', ...PR.storyMaps()] : [])];   // the prologue battlefields aren't public yet
+const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? ['south', ...ROOM_IDS, ...PR.storyMaps()] : [])];   // the prologue battlefields aren't public yet
 const pracCmds = () => COMMANDER_IDS.filter((id) => TESTER || profile.isCommanderUnlocked(id));
 const pracSeed = () => (Math.random() * 1e9) | 0;
 function startPractice() {
