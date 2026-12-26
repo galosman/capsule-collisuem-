@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.163.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.164.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -402,6 +402,11 @@ Current version: **2.163.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Ways in: MAP in any city with ?dev (ROOMS buttons under the card, `#atRooms`), the doors in the cities (Therma City: tech room + war room in the Command HQ, Khemet: palace, the South: hideout; the hideout's city is Claude's pick), and Practice (map list). `withRooms(zone)` puts the doors into `preview` exits, `placeAt(id)` (hubZones.js) = city or room, main.js `placeNow()` / `cityOf`.
   - To use one in a mission: step `zone`, plus `arena` / `state.theme` = the same id for its fight. To open one to everybody: move its door from `preview` into the city's `exits` and drop `tester`.
   - Tests `tests/storyRooms.test.mjs`, `tools/e2e-rooms.mjs W H tag` (PART=player | walk | fight, ART=classic, URL env without a query for live).
+- The menu in pages (v2.164, Justin 2026-12-25: "less cluttered, just a smoother menu"): the front page fits one phone screen, everything else is one tap behind it, nothing was removed. This replaces older notes about where a menu option sits.
+  - Markup = `.mpg[data-page]` in index.html: main, setup (how to win, battlefield, squad size, difficulty, folded TEST OPTIONS), settings (sound, graphics, art style, keys), how, chapters (testers), dev (TEST TOOLS: all DEV buttons + the dev mode switch, `#devTools`). `src/menuPages.js` opens them (`data-open="page"` on any button), back = arrow, double tap on an empty spot, B, Esc. `pages.fold(box, id)` = MORE / LESS on the rank, rival and story cards (small print has class `xtra`). Styles are in index.html ("the menu in pages").
+  - A NEW MENU OPTION goes on its page, never on the front. The front has one spot for something special: `#menuFront` under the big button (the Daily Fight). Small extras are tiles in `.mTiles`.
+  - The gap (`.mGap`) takes the free height and the arena behind the menu is framed into it (`paintHero`, `menuFramed`). Paused = `#menu.paused`: resume, restart, quit first, the rest behind CHANGE THE NEXT FIGHT.
+  - Older browser tests see every page on one long page (`window.__e2eFlatMenu`; `watch(.., {menuPages: true})` = the real menu). Test `tools/e2e-menu.mjs W H tag` (DEV=1, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

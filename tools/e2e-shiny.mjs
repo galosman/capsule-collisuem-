@@ -21,7 +21,7 @@ const calm = () => { const s = window.__capsule.state; return s && s.turn === 'p
 
 if (!PART || PART === 'play') {   // a regular player, a streak of 4: the next win is the fifth
   const { page, ev, until, shot, click, ctx } = await open('', { 'capsule.profile.v1': { coliseumStreak: { current: 4, best: 4 }, unlockedTitles: ['on_quota'], equippedTitle: 'on_quota' } });
-  ok(/Streak: 4/.test(await page.textContent('#stkPill')) && /1 in 25/.test(await page.textContent('#stkNote')), 'the pill shows the streak, the odds are doubled');
+  ok(/🔥 4/.test(await page.textContent('#stkPill')) && /1 in 25/.test(await page.textContent('#stkNote')), 'the pill shows the streak, the odds are doubled');
   ok(!(await page.$('#btnDevInk')), 'no dev button for players');
   await click('#segWin button[data-v=quick]'); ok(/1 in 10/.test(await page.textContent('#stkNote')) && /2 KOs/.test(await page.textContent('#winNote')) && !(await page.isVisible('#segBig')), 'Quick Quota in the menu');
   await shot('menu'); await click('#btnStart'); ok(await until(calm), 'the fight starts');
@@ -64,7 +64,7 @@ if (!PART || PART === 'wear') {   // dev: everything open
 }
 if (!PART || PART === 'story') {
   const { page, ev, until, shot, click, ctx } = await open('dev');
-  await ev(() => { document.querySelector('#segMode button[data-v=story]').click(); }); ok(!(await page.isVisible('#stkRow')), 'no streak in Story mode');
+  await ev(() => { document.querySelector('#segMode button[data-v=story]').click(); }); ok(!(await page.isVisible('#stkNote')), 'no streak line in Story mode');
   await click('#btnStart'); ok(await until(() => window.__capsule.explore().active), 'in the city'); await page.waitForTimeout(1200);
   await ev(() => { const e = window.__capsule.explore(); e.stop(); e.me.x = 25.5; e.me.z = 5.4; });
   ok(await until(calm), 'a city pack attacks');

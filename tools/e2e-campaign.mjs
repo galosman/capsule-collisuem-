@@ -117,7 +117,7 @@ if (PART !== 'orphan') {
   ok(await page.isVisible('[data-kind=outfit]'), 'outfit row under Kael'); await ev(() => document.querySelector('[data-kind=outfit]').scrollIntoView({ block: 'center' })); await click('[data-kind=outfit] button'); await wait(500); await shot('outfit');
   ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && window.__capsule.profile.setAvatar('npc:orin')), 'outfit worn, Orin picture set');
   await page.reload({ waitUntil: 'load' }); await until(() => !!window.__capsule, null, 40000); await wait(1500);
-  ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && document.getElementById('pfMenuPic').src.includes('orin.webp')), 'both kept after a reload'); await ev(() => document.getElementById('youGroup').scrollIntoView()); await shot('orin-pic');
+  ok(await ev(() => window.__capsule.profile.skinOn('kaelYoung') && document.getElementById('pfMenuPic').src.includes('orin.webp')), 'both kept after a reload'); await ev(() => document.getElementById('btnProfile').scrollIntoView()); await shot('orin-pic');
 }
 if (PART !== 'kael') {
   await begin('orphan', true);

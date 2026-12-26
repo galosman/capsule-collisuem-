@@ -53,7 +53,7 @@ const player = (style, mode) => ev(([style, mode]) => new Promise((res) => {
 await page.goto(URL ? URL + '?dev' : 'http://game.test/index.html?dev', { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version:', await page.textContent('#ver'));
 const btn = await page.$('#btnDevShot'); ok(!!btn, 'DEV SHOT button on the dev menu');
-ok(await ev(() => { const r = document.getElementById('btnDevShot').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'DEV SHOT button visible without scrolling');
+ok(await ev(() => { return document.getElementById('btnDevShot').getClientRects().length > 0; }), 'DEV SHOT button is there (TEST TOOLS page)');
 const seen = [];
 for (let i = 0; i < 6; i++) { seen.push(await page.textContent('#btnDevShot')); await page.tap('#btnDevShot'); await page.waitForTimeout(80); }
 ok(seen[0].includes('AUTO') && seen.some((s) => s.includes('LOCK-ON · standby')) && seen.some((s) => s.includes('WEAK SPOT')) && seen.some((s) => s.includes('DRAW & RELEASE')), 'button cycles AUTO + every style: ' + seen.join(' | '));

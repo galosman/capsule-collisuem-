@@ -4,8 +4,8 @@ import { BOARDS, dayNumber, untilNext, waitText, dailyFight, resultLine, shareTe
 import { goalText } from './goals.js';
 
 const css = `
-#btnDaily{width:100%;margin:0 0 14px;text-align:left;display:flex;align-items:center;gap:12px;padding:10px 14px;border:2px solid #e5b85b;background:linear-gradient(100deg,#3a2508,#14100b);color:#ffe7a6;letter-spacing:.06em}
-#btnDaily .dyN{flex:none;font-size:20px;line-height:1;font-weight:900;color:#ffd36b}#btnDaily b{display:block;font-size:15px}#btnDaily small{display:block;margin-top:2px;font-size:11.5px;letter-spacing:0;font-weight:700;color:#e6cfa0;text-transform:none}
+#btnDaily{width:100%;min-height:50px;text-align:left;display:flex;align-items:center;gap:12px;padding:5px 12px;border:2px solid #e5b85b;background:linear-gradient(100deg,#3a2508,#14100b);color:#ffe7a6;letter-spacing:.06em}
+#btnDaily .dyN{flex:none;font-size:20px;line-height:1;font-weight:900;color:#ffd36b}#btnDaily b{display:block;font-size:13.5px}#btnDaily small{display:block;margin-top:1px;font-size:11px;letter-spacing:0;font-weight:700;color:#e6cfa0;text-transform:none}
 #btnDaily.done{border-color:#4d6b52;background:#0d1a14;color:#cfe9d6}#btnDaily.done small{color:#9fc2aa}
 #daily .sheet{text-align:center}#daily p{font-size:13px;line-height:1.4;min-height:0;margin:8px 0}
 .dyVs{display:flex;flex-direction:column;gap:8px;margin:12px 0}.dySide{padding:9px 10px;border-radius:12px;background:#0b1a30;border:1px solid #2f6db5;text-align:left}.dySide.e{background:#210f18;border-color:#a23a50}
@@ -29,7 +29,7 @@ export async function copyText(text) {
 export function initDailyUI(ctx) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const { save, sfx } = ctx, $ = (id) => document.getElementById(id), url = shareUrl(location.href);
-  const btn = document.createElement('button'); btn.id = 'btnDaily'; $('btnOrigins').after(btn);   // new players see their prologue first
+  const btn = document.createElement('button'); btn.id = 'btnDaily'; $('menuFront').appendChild(btn);   // the menu's front spot, right under the big button
   const box = document.createElement('div'); box.id = 'daily'; box.className = 'overlay hidden'; box.innerHTML = '<div class="sheet panel"><div id="dyIn"></div></div>'; $('team').after(box);
   const res = document.createElement('div'); res.id = 'resultDaily'; res.className = 'hidden'; $('resultXp').before(res);
   let day = dayNumber(), shown = null;
@@ -47,7 +47,7 @@ export function initDailyUI(ctx) {
   function paintMenu(hide) {
     btn.classList.toggle('hidden', hide); if (hide) return;
     const n = dayNumber(), r = save.get(n); btn.classList.toggle('done', !!r);
-    btn.innerHTML = '<span class="dyN">#' + n + '</span><span><b>DAILY FIGHT</b><small>' + esc(r ? resultLine(r) + '. Tap to share.' : 'Everybody in the world gets the same one today.') + '</small></span>';
+    btn.innerHTML = '<span class="dyN">#' + n + '</span><span><b>DAILY FIGHT</b><small>' + esc(r ? resultLine(r) + '. Tap to share.' : 'The same fight for the whole world today.') + '</small></span>';
   }
   const side = (cls, title, cmd, team) => '<div class="dySide ' + cls + '"><h4>' + title + '</h4><div class="dyRow"><span class="c"><img alt="" src="' + esc(ctx.face(cmd)) + '">' + esc(ctx.cmdName(cmd)) + '</span>' + team.map((t) => '<span><img alt="" src="' + esc(ctx.pic(t)) + '">' + esc(ctx.nameOf(t)) + '</span>').join('') + '</div></div>';
   function paint() {

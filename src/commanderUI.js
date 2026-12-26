@@ -62,8 +62,6 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #resultXp .up{margin-top:9px;font-weight:900;letter-spacing:.1em;color:#ffd75a}#resultXp .nx{margin-top:7px;font-size:11px;color:#9fb4d0}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
 #ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}
-.cmSum{display:flex;align-items:center;gap:10px;margin-top:8px;text-align:left}.cmSum img{width:42px;height:42px;border-radius:10px;background:#08111d;object-fit:contain}
-.cmSum b{display:block;font-size:13px}.cmSum span{font-size:10.5px;color:#a9c4e6}.cmSum button{margin-left:auto}
 `;
 
 export function initCommanderUI(ctx) {
@@ -325,10 +323,7 @@ export function initCommanderUI(ctx) {
       click(); openChooser();
     }));
   }
-  // Menu: a line under EDIT TEAM showing the current commander, with a COMMANDER button.
-  const sum = document.createElement('div'); sum.className = 'cmSum'; sum.id = 'cmSum';
-  sum.innerHTML = '<img id="cmSumPic" alt=""><div><b id="cmSumName"></b><span id="cmSumSub"></span></div><button id="btnCommander">COMMANDER</button>';
-  const tb = $('btnTeam'); if (tb) tb.parentNode.insertBefore(sum, tb.nextSibling);
+  // Menu: the commander card on the front page (index.html).
   $('btnCommander').addEventListener('click', () => { click(); openChooser(); });
   function paintMenu() {
     const id = profile.commander, c = COMMANDERS[id], p = portrait(id, 128);

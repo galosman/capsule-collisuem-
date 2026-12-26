@@ -7,8 +7,7 @@ import { dialSVG } from './watchDial.js';
 const css = `
 .stkPill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:99px;background:#0b1527;border:1px solid #2a4468;color:#eaf2ff;font-size:13px;font-weight:900;white-space:nowrap}
 .stkPill.hot{border-color:#ff9d3c;box-shadow:0 0 12px #ff9d3c44}.stkPill small{font-weight:700;color:#9fb4d0;font-size:11px}
-#stkRow{display:flex;gap:8px;align-items:center;margin:0 0 4px}#stkRow button{flex:1;min-height:44px;font-size:12px;letter-spacing:.08em}
-#stkNote{margin:0 0 12px;min-height:0;font-size:11.5px;color:#9fb4d0;line-height:1.35}
+#stkNote{margin:0;text-align:center;min-height:0;font-size:11.5px;color:#9fb4d0;line-height:1.35}
 #resultRun{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 12px;max-width:380px}
 #resultRun.hidden{display:none}
 .inkGot{width:100%;box-sizing:border-box;display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:14px;background:radial-gradient(circle at 15% 50%,color-mix(in srgb,var(--v) 30%,#090c14),#090c14 70%);border:2px solid var(--v);box-shadow:0 0 26px color-mix(in srgb,var(--v) 45%,transparent);animation:inkPop .5s cubic-bezier(.2,1.6,.4,1) both}
@@ -39,8 +38,8 @@ export function initColiseumUI(ctx) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; return e; };
   const { profile, sfx } = ctx, $ = (id) => document.getElementById(id);
-  const row = el('div', 'stkRow', '<span class="stkPill" id="stkPill"></span><button id="btnFlex">★ CUSTOMIZE</button>'), note = el('p', 'stkNote');
-  $('skirmishOpts').before(row, note);
+  const flexBtn = el('button', 'btnFlex', '<span class="stkPill" id="stkPill"></span>CUSTOMIZE'), note = el('p', 'stkNote');
+  $('btnRivals').after(flexBtn); document.querySelector('.mGo').before(note);   // a tile on the menu's front page; the note only when it matters
   const run = el('div', 'resultRun'); run.className = 'hidden'; $('resultText').after(run);
   const toast = el('div', 'stkToast'); toast.setAttribute('role', 'status'); document.body.appendChild(toast);
   const dial = el('span', 'turnDial'); $('turnChip').insertBefore(dial, $('turnChip').firstChild);
@@ -49,9 +48,9 @@ export function initColiseumUI(ctx) {
   const pill = (s, extra = '') => '🔥 Streak: ' + s.current + extra;
 
   function paintMenu(mode, inGame) {   // mode: 'quick' | 'skirmish' | 'ladder' | 'ranked' | null (no streaks here)
-    row.classList.toggle('hidden', !mode); note.classList.toggle('hidden', !mode); if (!mode) return;
-    const s = profile.streak, n = nextMilestone(s.best); $('stkPill').innerHTML = pill(s, s.best ? ' <small>best ' + s.best + '</small>' : ''); $('stkPill').classList.toggle('hot', s.current >= INK.hot);
-    note.textContent = (inkSure(mode, s.current) ? '★ Your next fight has an Ink-Touched enemy for sure.' : '★ Ink-Touched: ' + oddsText(mode, s.current) + ' for each enemy' + (s.current >= INK.hot ? ', doubled by your streak.' : '.')) +
+    const s = profile.streak, n = nextMilestone(s.best), sure = !!mode && inkSure(mode, s.current); $('stkPill').textContent = '🔥 ' + s.current; $('stkPill').classList.toggle('hot', s.current >= INK.hot); flexBtn.setAttribute('aria-label', 'Customize. Win streak: ' + s.current);
+    note.classList.toggle('hidden', !sure && !(mode && inGame && s.current)); if (!mode) { note.textContent = ''; return; }
+    note.textContent = (sure ? '★ Your next fight has an Ink-Touched enemy for sure.' : '★ Ink-Touched: ' + oddsText(mode, s.current) + ' for each enemy' + (s.current >= INK.hot ? ', doubled by your streak.' : '.')) +
       (n ? ' ' + n.wins + ' wins in a row: ' + rewardText(n) + '.' : '') + (inGame && s.current ? ' Quitting or restarting ends the streak.' : '');
   }
   function paintHud(turn, on) { const id = on ? profile.dial : ''; $('turnChip').classList.toggle('dial', !!id); const k = id + turn; if (dial.dataset.k !== k) { dial.dataset.k = k; dial.innerHTML = id ? dialSVG(id, 34, turn) : ''; } }
@@ -61,7 +60,7 @@ export function initColiseumUI(ctx) {
   function paintFlex() {
     const s = profile.streak, got = {}; for (const u of ctx.roster) { const v = VARIANT_IDS.filter((id) => profile.variantOpen(u, id)); if (v.length) got[u] = v; }
     const owned = Object.keys(got), n = profile.unlockedVariants.length;
-    $('fxIn').innerHTML = '<p style="text-align:center"><span class="stkPill' + (s.current >= INK.hot ? ' hot' : '') + '">' + pill(s, ' <small>best ' + s.best + '</small>') + '</span> <span class="stkPill">⭐ ' + profile.stars + '</span></p>' +
+    $('fxIn').innerHTML = '<p style="text-align:center"><span class="stkPill' + (s.current >= INK.hot ? ' hot' : '') + '">' + pill(s, ' <small>best ' + s.best + '</small>') + '</span> <span class="stkPill">⭐ ' + profile.stars + '</span></p>' + (note.textContent ? '<p style="text-align:center">' + esc(note.textContent) + '</p>' : '') +
       '<div class="fxS">WATCH DIAL</div><div class="fxG">' + tile({ k: 'dial', t: 'No dial', open: true, on: !profile.dial }) + Object.keys(DIALS).map((id) => tile({ k: 'dial', v: id, t: profile.dialOpen(id) ? DIALS[id].short : '???', open: profile.dialOpen(id), on: profile.dial === id, need: winsFor('dial', id), pic: dialSVG(id, 44, 2, !profile.dialOpen(id)) })).join('') + '</div>' +
       '<div class="fxS">TITLE</div><div class="fxG">' + tile({ k: 'title', cls: ' t', t: profile.ladderTitle, open: true, on: !profile.wornTitle }) + Object.keys(STREAK_TITLES).map((id) => tile({ k: 'title', cls: ' t', v: id, t: STREAK_TITLES[id], open: profile.titleOpen(id), on: profile.wornTitle === id, need: winsFor('title', id), stars: (STAR_TITLES[id] || {}).stars })).join('') + '</div>' +
       '<div class="fxS">ALLY RING</div><div class="fxG">' + tile({ k: 'ring', cls: ' t', t: 'Off', open: true, on: !profile.ringOn }) + tile({ k: 'ring', cls: ' t', v: '1', t: RING.name, open: profile.ringOpen, on: profile.ringOn, need: winsFor('ring') }) + '</div>' +

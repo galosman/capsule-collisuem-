@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.163.0">
+<meta name="game-version" content="2.164.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <meta name="description" content="Short tactical fights in your browser. A new Daily Fight every day, the same for everybody. No download.">
 <meta property="og:type" content="website">
@@ -111,9 +111,45 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 .logo-kicker{font-size:11px;font-weight:900;letter-spacing:.3em;color:#8dbfff}
 .logo{font-size:34px;font-weight:950;letter-spacing:.03em;line-height:1.05;margin:4px 0 6px;background:linear-gradient(#fff,#9cd0ff 70%,#4aa0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tag{color:var(--dim);font-size:13px;margin:0 0 16px}
-#btnOrigins{width:100%;margin-bottom:12px;padding:12px 10px;background:linear-gradient(#7a2028,#3d1219);border-color:#ffb08a;color:#fff0e6}#btnOrigins small{display:block;color:#f3c4b0}
+#btnOrigins{width:100%;padding:6px 10px;background:linear-gradient(#7a2028,#3d1219);border-color:#ffb08a;color:#fff0e6}#btnOrigins small{display:block;color:#f3c4b0}
 /* v2.34 live title screen: the arena plays behind the menu (menuLive.js). No backdrop blur here: blurring a moving
    WebGL canvas every frame is costly on iPhone. Portrait leaves a clear gap under the logo; landscape puts the menu on the right. */
+/* v2.162 the menu in pages (menuPages.js): the front page fits one phone screen, everything else is one tap behind it */
+.mpg{display:flex;flex-direction:column;gap:8px;flex:1 0 auto}
+.mpg.in{animation:mIn .2s ease-out}@keyframes mIn{from{opacity:0;transform:translateX(18px)}}.mpg.in.out{animation-name:mOut}@keyframes mOut{from{opacity:0;transform:translateX(-18px)}}
+@media (prefers-reduced-motion:reduce){.mpg.in{animation:none}}
+#menu .mGap{display:none;flex:1 0 clamp(96px,20vh,220px)}#menu.tall .mGap{flex-basis:clamp(48px,9vh,110px)}#menu .mpg:not([data-page=main]) .mGap{flex-basis:clamp(60px,17vh,200px)}
+#menu.title.tall .tag{display:none}#menu #climbGroup>label{display:none}#btnOrigins small{letter-spacing:.03em}
+#menu .group{margin:0}#menu .group p{min-height:0}#menu .stack{margin-top:0}#menu .tag{margin:0;font-size:12.5px;line-height:1.3}
+#menu .mMode{display:flex;flex-direction:column;gap:8px}
+.mRow{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 12px;text-align:left;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
+.mRow span{flex:1;min-width:0}.mRow b{display:block;font-size:13px;letter-spacing:.03em}.mRow small{font-size:10.5px;letter-spacing:.02em;font-weight:650;line-height:1.3}.mRow i{flex:none;font-style:normal;font-size:10.5px;font-weight:900;letter-spacing:.08em;color:#8dbfff}
+.mRow[aria-expanded=true] i{transform:rotate(90deg)}
+#btnStart{min-height:52px;font-size:16px;letter-spacing:.08em}
+#menuFront{display:contents}#menuFront>*{width:100%;margin:0}
+.mSquad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}.mSquad button{min-height:58px;padding:6px 9px;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
+#btnCommander{display:flex;align-items:center;gap:9px;text-align:left}#btnCommander img{flex:none;width:42px;height:42px;border-radius:10px;background:#08111d}#btnCommander span{min-width:0}#btnCommander b{display:block;font-size:12px;line-height:1.2;letter-spacing:0}#btnCommander em{display:none}
+#teamFaces{display:flex;justify-content:center;height:32px}#teamFaces img{flex:0 1 32px;min-width:0;width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:top;background:#12233c;border:1.5px solid #45678f}#teamFaces img+img{margin-left:-7px}
+.mTiles{display:flex;flex-wrap:wrap;gap:8px}
+.mTiles>button{flex:1 1 calc(100%/var(--cols,4) - 8px);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;padding:7px 3px;font-size:9.5px;line-height:1.15;letter-spacing:.03em;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
+.mTiles .mi{height:24px;width:24px;flex:none;fill:none;stroke:#bcd9ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.mTiles img.mi{border-radius:50%;object-fit:cover;border:1.5px solid #8dbfff}.mTiles #stkPill{height:24px;padding:0 9px;font-size:12px}
+#menu #ver{margin:2px 0 0;text-align:center}
+.mBack{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;width:calc(100% + 36px);margin:0 -18px;padding:0 16px;min-height:48px;text-align:left;font-size:17px;font-weight:950;letter-spacing:.08em;background:#0b1526;border:0;border-radius:14px 14px 0 0;box-shadow:none}.mBack i{font-style:normal;font-size:30px;line-height:1;width:26px;margin-top:-5px}
+html.ink .mBack{background:#1b1814}
+#menu #testOpts,#menu #skirmishOpts{display:flex;flex-direction:column;gap:14px}#menu .mpg:not([data-page=main]) .group .seg+.seg{margin-top:6px}[data-page=settings] .group{margin-bottom:8px!important}
+/* long explanations: two lines, a tap shows the rest */
+#skirmishOpts p.more{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* the ladder and story cards: the small print sits behind MORE */
+.mFold:not(.open) .rkRoad,.mFold:not(.open) .rkFoot,.mFold:not(.open) .rkFoe .meta,.mFold:not(.open) .rkTeam,.mFold:not(.open) .xtra{display:none}
+.mFold{position:relative}.mMore{position:absolute;top:0;right:0;min-height:44px;padding:0 13px;font-size:10px;letter-spacing:.1em;background:none;border:0;box-shadow:none;color:#8dbfff}
+#menu #rankCard .rkFoe{margin-top:9px}#menu #rankCard .rkRow .rkBadge[width="78"]{width:60px;height:60px}#menu #storyInfo #btnStoryLv{min-height:44px;font-size:12px;margin-top:8px!important}#menu #storyInfo h3{padding-right:52px}#menu #storyInfo,#menu #stageInfo{margin-top:8px;padding:10px 12px}
+/* paused: resume, restart, quit first; the next fight's options stay folded */
+#menu.paused .mMode,#menu.paused .mSquad{order:6}#menu.paused #btnNextFight{order:5}#menu.paused .mTiles{order:4}#menu.paused #ver{order:9}
+#menu.paused:not(.next) .mMode,#menu.paused:not(.next) .mSquad{display:none}
+@media (max-width:899px) and (orientation:portrait) and (max-height:760px){#menu .tag{display:none}#menu .logo{font-size:27px}#menu .logo br{display:none}#menu .mGap{flex-basis:84px}#menu.tall .mGap{flex-basis:30px}}
+@media (orientation:landscape) and (max-height:540px){#menu .logo{font-size:24px}#menu .logo br{display:none}#menu .tag{display:none}}
+/* old browser tests want every option on one long page */
+#menu.flat .mpg{display:flex!important;flex:none;margin-bottom:12px}#menu.flat .mpg:not([data-page=main]) .mGap{display:none}#menu.flat .mBack{position:static}
 #rsAsk{border:1px solid #ff6a6a88;border-radius:12px;padding:10px;background:#2a0d1288;text-align:center}
 #rsAsk p{margin:0 0 8px;font-weight:800;font-size:13px}
 #rsAsk .row{display:flex;gap:8px}#rsAsk .row button{flex:1;margin:0}
@@ -126,9 +162,9 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jumpBtn,body.titleOn #jumpBar,body.titleOn #rivalChip{display:none}
 @media (orientation:portrait) and (max-width:899px){
   #menu.title{align-items:stretch;padding-top:0;padding-bottom:0}
-  #menu.title .sheet{max-height:none;border:none;box-shadow:none;border-radius:0 0 14px 14px;padding-top:calc(14px + var(--sat));
+  #menu.title .sheet{max-height:none;border:none;box-shadow:none;border-radius:0 0 14px 14px;padding:calc(12px + var(--sat)) 18px 10px;min-height:100%;display:flex;flex-direction:column;
     background:linear-gradient(180deg,#0000 0,#0000 var(--heroEnd,300px),#0b1526ee calc(var(--heroEnd,300px) + 46px));background-attachment:local}
-  #menu.title .tag{margin-bottom:30vh}
+  #menu.title .mGap{display:block}
 }
 @media (orientation:landscape),(min-width:900px){
   #menu.title{justify-content:flex-end;background:linear-gradient(90deg,#04070d00 0,#04070d00 35%,#04070daa 75%,#04070dd8)}
@@ -325,37 +361,16 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 
 <div id="menu" class="overlay">
   <div class="sheet panel">
-    <div class="logo-kicker">TACTICAL DUEL</div>
-    <div class="logo">CAPSULE<br>COLISEUM</div>
-    <p class="tag">Command your squad. Make your Quota, or bring down their commander.</p>
+    <!-- The front page. Everything you don't need for every fight has its own page below (menuPages.js opens them). -->
+    <div class="mpg" data-page="main">
+    <div class="mHero"><div class="logo-kicker">TACTICAL DUEL</div>
+    <div class="logo">CAPSULE <br>COLISEUM</div>
+    <p class="tag">Command your squad. Make your Quota, or bring down their commander.</p></div>
+    <div class="mGap"></div>
     <button id="btnOrigins" class="hidden"></button>
-    <div class="group"><label>MODE</label>
-      <div class="seg" id="segMode"><button data-v="skirmish">SKIRMISH</button><button data-v="ladder">COLISEUM LADDER</button><button data-v="story">STORY</button></div></div>
-    <div id="skirmishOpts">
-    <div class="group"><label>DIFFICULTY</label>
-      <div class="seg" id="segDiff"><button data-v="easy">EASY</button><button data-v="normal">NORMAL</button><button data-v="hard">HARD</button></div>
-      <p id="diffNote"></p></div>
-    <div class="group hidden" id="winGroup"><label>HOW TO WIN</label>
-      <div class="seg wrap" id="segWin"></div>
-      <p id="winNote"></p></div>
-    <div class="group"><label>BATTLEFIELD</label>
-      <div class="seg wrap" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button><button data-v="khemet" class="ar kh">KHEMET</button><button data-v="ashford" class="ar as">ASHFORD</button><button data-v="azurea" class="ar az">AZUREA</button></div>
-      <div class="seg wrap hidden" id="segBig"></div>
-      <div class="seg hidden" id="segClock"><button data-v="on">OVERTIME</button><button data-v="off">NO OVERTIME</button></div>
-      <div class="seg hidden" id="segCircle"><button data-v="move">CIRCLE MOVES</button><button data-v="stay">CIRCLE STAYS</button></div>
-      <p id="mapNote"></p></div>
-    <div class="group"><label>SQUAD SIZE</label>
-      <div class="seg wrap sq" id="segSquad"><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button><button data-v="5">5v5</button><button data-v="6">6v6</button><button data-v="7">7v7</button><button data-v="8">8v8</button></div>
-      <p id="squadNote"></p></div>
-    <div class="group hidden" id="turnGroup"><label>TURNS (TEST, ONLY YOU SEE THIS)</label>
-      <div class="seg" id="segTurns"><button data-v="mix">MIXED</button><button data-v="big">DOUBLE AP</button><button data-v="mid">1.5x AP</button><button data-v="normal">NORMAL AP</button></div>
-      <p id="turnNote"></p></div>
-    <div class="group hidden" id="homeGroup"><label>SAFE ZONE (TEST, ONLY YOU SEE THIS)</label>
-      <div class="seg" id="segPlace"><button data-v="on">PLACE CAPSULES</button><button data-v="off">FIXED START</button></div>
-      <div class="seg" id="segSubs" style="margin-top:6px"><button data-v="2">SUBS · 2 AP</button><button data-v="1">SUBS · 1 AP</button><button data-v="0">NO SUBS</button></div>
-      <div class="seg" id="segZone" style="margin-top:6px"><button data-v="walk">ZONE FOLLOWS COMMANDER</button><button data-v="stay">ZONE STAYS</button></div>
-      <p id="homeNote"></p></div>
-    </div>
+    <div class="mMode">
+      <div class="seg" id="segMode"><button data-v="skirmish">SKIRMISH</button><button data-v="ladder">COLISEUM</button><button data-v="story">STORY</button></div>
+      <button id="btnSetup" class="mRow" data-open="setup"><span><b id="setupName"></b><small id="setupSub"></small></span><i>CHANGE ›</i></button>
     <div id="ladderOpts" class="hidden">
       <div class="group" id="climbGroup"><label>COLISEUM LADDER</label>
         <div class="seg" id="segClimb"><button data-v="ranked">RANKED</button><button data-v="stages">THE FIVE RIVALS</button></div>
@@ -369,17 +384,96 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
         <button id="storyBar"></button>
         <div id="storyInfo"></div></div>
     </div>
-    <div class="stack">
+    </div>
+    <div class="stack mGo">
       <button id="btnStart" class="primary">START DUEL</button>
       <p id="resumeHint" class="hidden">DOUBLE TAP ANYWHERE TO RESUME</p>
-      <button id="btnExplore" style="background:linear-gradient(#5a4310,#3a2a08);border-color:#ffc23a;color:#ffe7a6">EXPLORE ASHFORD<small style="color:#e6c98a">STORY MODE · WALK THE SLUMS</small></button>
-      <button id="btnPractice">PRACTICE<small>FREE ROAM · NO TURNS · TRY ANYTHING</small></button>
       <button id="btnRestart" class="hidden">RESTART MATCH</button>
       <div id="rsAsk" class="hidden"><p>Restart this fight? Your progress in it is lost.</p><div class="row"><button id="rsYes" class="danger">YES, RESTART</button><button id="rsNo">NO</button></div></div>
       <button id="btnQuit" class="danger hidden">QUIT FIGHT</button>
-      <button id="btnHow">HOW TO PLAY</button>
+      <div id="menuFront"></div>
     </div>
-    <div id="how" class="hidden">
+    <div class="mSquad">
+      <button id="btnCommander" aria-label="Choose your commander"><img id="cmSumPic" alt=""><span><b id="cmSumName"></b><small>COMMANDER</small><em id="cmSumSub"></em></span></button>
+      <button id="btnTeam" aria-label="Edit your team"><span id="teamFaces"></span><small id="teamLabel">EDIT TEAM</small></button>
+      <p id="teamSum" class="hidden"></p>
+    </div>
+    <button id="btnNextFight" class="mRow hidden"><span><b>CHANGE THE NEXT FIGHT</b><small>MODE, BATTLEFIELD, COMMANDER, TEAM</small></span><i>›</i></button>
+    <div class="mTiles">
+      <button id="btnPractice"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6"/></svg>PRACTICE</button>
+      <button id="btnExplore"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></svg><span>EXPLORE ASHFORD</span></button>
+      <button id="btnProfile"><img id="pfMenuPic" class="mi" alt="">PROFILE<span class="hidden"><b id="pfMenuName"></b><i id="pfMenuTitle"></i></span></button>
+      <button id="btnRivals"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l11 11M20 4 9 15M13 17l4-4M7 13l4 4M16 16l4 4M8 16l-4 4"/></svg>RIVALS</button>
+      <button id="btnHow" data-open="how"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 3.900 2.600c-.8.400-1.200.9-1.200 1.800M12 17v.2"/></svg>HOW TO PLAY</button>
+      <button id="btnSettings" data-open="settings"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>SETTINGS</button>
+      <button id="btnDevPage" class="hidden" data-open="dev"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400A2 2 0 0 0 19 18l-5-9V3M7.500 15h9"/></svg>TEST TOOLS</button>
+    </div>
+    <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
+      <p id="deckSum"></p>
+      <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
+    <div id="ver">VERSION 2.164.0</div>
+    </div>
+
+    <div class="mpg hidden" data-page="setup">
+    <div class="mGap"></div>
+    <button class="mBack" aria-label="Back to the menu"><i>‹</i>FIGHT SETUP</button>
+    <div id="skirmishOpts">
+    <div class="group hidden" id="winGroup"><label>HOW TO WIN</label>
+      <div class="seg wrap" id="segWin"></div>
+      <p id="winNote"></p></div>
+    <div class="group"><label>BATTLEFIELD</label>
+      <div class="seg wrap" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button><button data-v="khemet" class="ar kh">KHEMET</button><button data-v="ashford" class="ar as">ASHFORD</button><button data-v="azurea" class="ar az">AZUREA</button></div>
+      <div class="seg wrap hidden" id="segBig"></div>
+      <p id="mapNote"></p></div>
+    <div class="group" id="squadGroup"><label>SQUAD SIZE</label>
+      <div class="seg wrap sq" id="segSquad"><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button><button data-v="5">5v5</button><button data-v="6">6v6</button><button data-v="7">7v7</button><button data-v="8">8v8</button></div>
+      <p id="squadNote"></p></div>
+    <div class="group"><label>DIFFICULTY</label>
+      <div class="seg" id="segDiff"><button data-v="easy">EASY</button><button data-v="normal">NORMAL</button><button data-v="hard">HARD</button></div>
+      <p id="diffNote"></p></div>
+    <button id="btnTests" class="mRow hidden"><span><b>TEST OPTIONS</b><small id="testSum">ONLY YOU SEE THESE</small></span><i>›</i></button>
+    <div id="testOpts" class="hidden">
+    <div class="group" id="circleGroup"><label>CIRCLE MODE</label>
+      <div class="seg hidden" id="segClock"><button data-v="on">OVERTIME</button><button data-v="off">NO OVERTIME</button></div>
+      <div class="seg hidden" id="segCircle"><button data-v="move">CIRCLE MOVES</button><button data-v="stay">CIRCLE STAYS</button></div></div>
+    <div class="group hidden" id="turnGroup"><label>TURNS</label>
+      <div class="seg" id="segTurns"><button data-v="mix">MIXED</button><button data-v="big">DOUBLE AP</button><button data-v="mid">1.5x AP</button><button data-v="normal">NORMAL AP</button></div>
+      <p id="turnNote"></p></div>
+    <div class="group hidden" id="homeGroup"><label>SAFE ZONE</label>
+      <div class="seg" id="segPlace"><button data-v="on">PLACE CAPSULES</button><button data-v="off">FIXED START</button></div>
+      <div class="seg" id="segSubs"><button data-v="2">SUBS · 2 AP</button><button data-v="1">SUBS · 1 AP</button><button data-v="0">NO SUBS</button></div>
+      <div class="seg" id="segZone"><button data-v="walk">ZONE FOLLOWS COMMANDER</button><button data-v="stay">ZONE STAYS</button></div>
+      <p id="homeNote"></p></div>
+    </div>
+    </div>
+    </div>
+
+    <div class="mpg hidden" data-page="settings">
+    <div class="mGap"></div>
+    <button class="mBack" aria-label="Back to the menu"><i>‹</i>SETTINGS</button>
+    <div class="group"><label>SOUND</label>
+      <div id="soundRows"></div>
+      <p>How loud each kind is. Tap a speaker to switch it off and on. In a fight the same sliders are behind ⚙.</p></div>
+    <div class="group"><label>GRAPHICS</label>
+      <div class="seg" id="segQual"><button data-v="auto">AUTO</button><button data-v="high">HIGH</button><button data-v="low">LOW</button></div>
+      <p>Auto shows the full picture and lowers it only when the game runs slow. Low is for older computers.</p></div>
+    <div class="group"><label>ART STYLE</label>
+      <div class="seg" id="segArt"><button data-v="ink">INK WASH</button><button data-v="classic">CLASSIC 3D</button></div>
+      <p>Ink wash: hand-inked sprites on glowing team rings. Classic: the 3D models. Switching reloads the game.</p></div>
+    <div class="group pcOnly"><label>MOUSE + KEYBOARD</label>
+      <button id="btnKeys" style="width:100%">SHOW CONTROLS</button></div>
+    </div>
+
+    <div class="mpg hidden" data-page="chapters">
+    <div class="mGap"></div>
+    <button class="mBack" aria-label="Back to the menu"><i>‹</i>TEST CHAPTERS</button>
+    <div class="stack" id="chapterList"></div>
+    </div>
+
+    <div class="mpg hidden" data-page="how">
+    <div class="mGap"></div>
+    <button class="mBack" aria-label="Back to the menu"><i>‹</i>HOW TO PLAY</button>
+    <div id="how">
       <ul>
         <li><b>Drag</b> to slide the map, <b>pinch</b> to zoom. <b>CAM</b> switches between the close view, the whole map and behind your piece.</li>
         <li><b>Tap</b> a blue capsule to select it. <b>Blue tiles</b> are where it can walk, <b>red</b> enemies are in attack range.</li>
@@ -405,24 +499,14 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
         <li><b>Drag</b> to orbit the camera, <b>pinch</b> to zoom. Misplaced a move? Use Undo (before you attack).</li>
       </ul>
     </div>
-    <div class="group"><label>SOUND</label>
-      <div id="soundRows"></div>
-      <p>How loud each kind is. Tap a speaker to switch it off and on. In a fight the same sliders are behind ⚙.</p></div>
-    <div class="group"><label>ART STYLE</label>
-      <div class="seg" id="segArt"><button data-v="ink">INK WASH</button><button data-v="classic">CLASSIC 3D</button></div>
-      <p>Ink wash: hand-inked sprites on glowing team rings. Classic: the 3D models. Switching reloads the game.</p></div>
-    <div class="group"><label>GRAPHICS</label>
-      <div class="seg" id="segQual"><button data-v="auto">AUTO</button><button data-v="high">HIGH</button><button data-v="low">LOW</button></div>
-      <p>Auto shows the full picture and lowers it only when the game runs slow. Low is for older computers.</p></div>
-    <div class="group pcOnly"><label>MOUSE + KEYBOARD</label>
-      <button id="btnKeys" style="width:100%">SHOW CONTROLS</button></div>
-    <div class="group"><label>YOUR TEAM</label>
-      <p id="teamSum"></p>
-      <button id="btnTeam" style="width:100%">EDIT TEAM</button></div>
-    <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
-      <p id="deckSum"></p>
-      <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.163.0</div>
+    </div>
+
+    <div class="mpg hidden" data-page="dev">
+    <div class="mGap"></div>
+    <button class="mBack" aria-label="Back to the menu"><i>‹</i>TEST TOOLS</button>
+    <div class="stack" id="devTools"></div>
+    </div>
+
   </div>
 </div>
 

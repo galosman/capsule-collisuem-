@@ -48,6 +48,7 @@ import { QuotaAura, powerOf, auraColor } from './aura.js';
 import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
+import { initMenuPages } from './menuPages.js';
 import { readMix, levels, flip, initSoundRows } from './soundMix.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
 import { initPcControls } from './pcControls.js';
@@ -118,7 +119,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.163.0';
+const VERSION = '2.164.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -368,13 +369,20 @@ selGlow.rotation.x = -Math.PI / 2; selGlow.visible = false; selGlow.renderOrder 
 let state = createState({ map: 'classic', seed: 1 });
 let titleLive = false, idleKey = '';   // v2.34: title menu with the live arena behind it
 const hero = { top: 0, end: 0 };   // portrait title: the clear gap under the logo where the arena shows
-function paintHero() {
-  const m = document.getElementById('menu'), sh = m && m.querySelector('.sheet'), tag = m && m.querySelector('.tag');
-  if (!sh || !tag) return;
-  const gap = parseFloat(getComputedStyle(tag).marginBottom) || 0, top = tag.offsetTop + tag.offsetHeight;
-  sh.style.setProperty('--heroEnd', Math.round(top + gap - 8) + 'px');
-  const r = sh.getBoundingClientRect();
-  hero.top = Math.max(0, r.top + top - sh.scrollTop - 30); hero.end = r.top + top + gap - sh.scrollTop;
+function paintHero() {   // also after every menu change: the gap (.mGap) takes whatever the open menu page leaves free
+  const m = document.getElementById('menu'), sh = m && m.querySelector('.sheet'), gap = m && m.querySelector('.mpg:not(.hidden) .mGap');
+  if (!sh || !gap || !gap.offsetHeight) return;
+  const r = sh.getBoundingClientRect(), g = gap.getBoundingClientRect(), top = g.top - r.top + sh.scrollTop;
+  sh.style.setProperty('--heroEnd', Math.round(top + g.height - 8) + 'px');
+  hero.top = Math.max(0, r.top + top - 30); hero.end = r.top + top + g.height;
+}
+const pages = initMenuPages({ sfx, onPage: () => menuFramed() });
+// The menu's page or content changed: the arena behind it moves into the new gap.
+let heroKey = '';
+function menuFramed() {
+  if (!titleLive) return;
+  paintHero(); const k = Math.round(hero.top / 6) + '|' + Math.round(hero.end / 6); if (k === heroKey) return;
+  heroKey = k; applyViewOffset(); if (!userMoved) fitCamera(true);
 }
 let started = false, menuOpen = true, busy = false, runToken = 0;
 let sel = null, insp = null, target = null, ringId = null, ringColor = 0xffe08a;
@@ -3597,7 +3605,7 @@ function gpRoot() {
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
   if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
   if ((e = vis('result'))) return { el: e, back: null };
-  if ((e = vis('menu'))) return { el: e, back: started && !state.winner ? () => { sfx.deselect(); closeMenu(); } : null };
+  if ((e = vis('menu'))) return { el: e, back: pages.at !== 'main' ? pages.back : started && !state.winner ? () => { sfx.deselect(); closeMenu(); } : null };
   if (prUI && prUI.picking()) return { el: $('prPick'), back: prUI.closePicker };
   if ((e = vis('prPanel'))) return { el: e, back: () => prUI.setOpen(false) };
   if (subsUI.picking()) return { el: $('plPick'), back: () => subsUI.closePicker() };
@@ -3805,7 +3813,6 @@ $('btnMusic').addEventListener('click', () => {
   if (on !== levels(settings).music > 0) flip(settings, 'music');
   applySound(); saveSettings(); sfx.select(); soundRows.paint(); refreshUI();
 });
-$('btnHow').addEventListener('click', () => $('how').classList.toggle('hidden'));
 
 const NOTES = {
   easy: 'A forgiving enemy that misses good moves and ignores danger.',
@@ -3890,6 +3897,8 @@ const myTeam = () => profile.teamFor(squadN());
 function teamSummaryText(list) { return list.map((t) => CONFIG.monsters[t].name).join(' · '); }
 function paintTeamSummary() {
   const all = ROSTER, n = all.filter((t) => profile.isUnlocked(t)).length, locked = all.length - n, sq = squadN();
+  $('teamFaces').innerHTML = myTeam().map((t) => '<img alt="' + CONFIG.monsters[t].name + '" src="' + (tilePic(t) || monsterThumb(t, 'player')) + '">').join('');
+  $('teamLabel').textContent = 'EDIT TEAM · ' + sq + 'v' + sq;
   $('teamSum').innerHTML = (sq !== TEAM_SIZE ? '<b>' + sq + 'v' + sq + ' squad:</b> ' : '') + teamSummaryText(myTeam()) + '<br><span style="color:#8ea3c0">' + n + ' monsters available' + (locked ? ' · ' + locked + (DEMO_ON ? ' in the full game' : ' still to meet in the story') : '') + ' · tap Edit Team to see stats</span>';
 }
 // A capsule with big art that isn't loaded yet (nobody on your teams): its tile shows the one still picture.
@@ -4075,7 +4084,8 @@ function foeCard(f) {
 let rankNote = '';   // why points went missing outside of a fight's end
 function paintRanked() {
   const rec = profile.rank;
-  $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote) + (DEV ? '<div class="seg" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button></div>' : '');
+  $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote) + (DEV ? '<div class="seg xtra" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button></div>' : '');
+  pages.fold($('rankCard'), 'rank');
   if (!DEV) return;
   const jump = (div, pts, gate) => { profile.setRank({ ...rec, div, pts, gate, streak: 0 }); idleKey = null; sfx.select(); paintMenu(); }, i = rankIndex(rec.div);
   $('btnDevRank').addEventListener('click', () => { const n = (i + 1) % RANKS.length; jump(n * DIVS, 0, n); });
@@ -4107,7 +4117,8 @@ function paintLadder() {
   });
   $('ladderCount').textContent = Math.min(cl, STAGES.length) + '/' + STAGES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
   const st = STAGES[settings.stage], r = st.reward;
-  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p>' + st.blurb + '</p><div class="meta">' + st.rules + (settings.stage < cl ? '' : '<br><b>Prize:</b> ' + rivalOf(settings.stage).name + '\'s picture for your profile') + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
+  $('stageInfo').innerHTML = rivalCardHTML(rivalOf(settings.stage)) + '<h3>Stage ' + st.id + ' · ' + st.name + '</h3><div class="th">' + st.theme.toUpperCase() + '</div><p class="xtra">' + st.blurb + '</p><div class="meta xtra">' + st.rules + (settings.stage < cl ? '' : '<br><b>Prize:</b> ' + rivalOf(settings.stage).name + '\'s picture for your profile') + (!CARDS_ON ? '' : '<br><b>Reward:</b> pick 1 of 3 cards' + (r.guaranteeUncommon ? ', at least one uncommon or better' : '') + (r.bonusLevelChance ? ' · ' + Math.round(r.bonusLevelChance * 100) + '% chance of bonus levels' : '') + '<br><b>Enemy deck:</b> ' + st.cards.map((c) => CARDS[c.id].icon + ' ' + CARDS[c.id].name + (CARDS[c.id].max > 1 ? ' ' + c.level : '')).join(' · ')) + '</div>';
+  pages.fold($('stageInfo'), 'stage');
 }
 // v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
 // when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
@@ -4141,7 +4152,7 @@ const placeLook = (id) => {
   const st = storyStats(id); if (id === PROLOGUE_AT) return campaign.done(PROLOGUE) ? 'cleared' : 'open';
   return st.bossWon || (!st.boss && st.won === st.fights) ? 'cleared' : 'open';
 };
-const zoneHTML = (id) => { if (ROOMS[id]) return '<h3>' + ROOMS[id].name + '</h3><p>' + ROOMS[id].blurb + '</p><div class="meta">A room in ' + PLACE_NAMES[ROOMS[id].city] + ' · Testers only</div>'; const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p>' + (STORY_BLURB[id] || '') + '</p><div class="meta">' + (id === PROLOGUE_AT ? 'Prologue ' + (campaign.done(PROLOGUE) ? '✓' : 'open') : 'Fights won ' + st.won + '/' + st.fights) +
+const zoneHTML = (id) => { if (ROOMS[id]) return '<h3>' + ROOMS[id].name + '</h3><p>' + ROOMS[id].blurb + '</p><div class="meta">A room in ' + PLACE_NAMES[ROOMS[id].city] + ' · Testers only</div>'; const z = ZONES[id], st = storyStats(id); return '<h3>' + z.name + '</h3><p class="xtra">' + (STORY_BLURB[id] || '') + '</p><div class="meta">' + (id === PROLOGUE_AT ? 'Prologue ' + (campaign.done(PROLOGUE) ? '✓' : 'open') : 'Fights won ' + st.won + '/' + st.fights) +
   (st.boss ? ' · Boss ' + (st.bossWon ? '✓' : st.boss.name.split(',')[0]) : '') + ' · Caches ' + st.caches + '/' + st.cacheN + ' · ◆ ' + ex.save.gold + ' gold</div>'; };
 // The card beside the map. A locked place only says how to get there.
 function placeCard(id) {
@@ -4173,8 +4184,8 @@ function paintStory() {
   if (!storyReached(ex.save.where)) ex.save.setWhere('square');
   travel.preview($('storyBar'));
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button><div class="meta"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM below, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
-  $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); });
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button><div class="meta xtra"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
+  $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); }); pages.fold($('storyInfo'), 'story');
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
 // until you have finished the ones you can play, then it stays in Story mode for replays.
@@ -4187,13 +4198,16 @@ function paintOrigins(inGame, story) {
 }
 // v2.85 later chapters: one button each in Story mode, for whoever may play them (testers for now). `#btnChapter` = the first.
 const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
-  const b = document.createElement('button'); b.id = i ? 'btnChapter-' + id : 'btnChapter'; b.className = 'hidden'; b.style.cssText = 'width:100%;margin-top:8px'; $('storyOpts').appendChild(b);
+  const b = document.createElement('button'); b.id = i ? 'btnChapter-' + id : 'btnChapter'; b.className = 'hidden'; $('chapterList').appendChild(b);
   b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission(id, campaign.done(id)); }); return [id, b];
 });
+// All of them on one page of the menu; the front only shows how many there are.
+const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
+  { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
-    b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small style="display:block;font-size:10.5px;opacity:.8;letter-spacing:.06em">TEST VERSION · ONLY YOU CAN SEE THIS</small>';
+    b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small>TEST VERSION · ONLY YOU CAN SEE THIS</small>';
   }
 }
 // Other ways to win (objectives.js), Skirmish only. The picker stays away while the classic duel is the only one.
@@ -4231,6 +4245,7 @@ function paintMenu() {
   paintDeckSummary(); paintTeamSummary(); if (pf) pf.paintMenuChip(); if (cu) cu.paintMenu();
   const lad = settings.mode === 'ladder', story = settings.mode === 'story';
   for (const b of $('segMode').children) b.classList.toggle('on', b.dataset.v === settings.mode);
+  $('menu').classList.toggle('tall', lad || story); $('btnSetup').classList.toggle('hidden', lad || story);
   $('skirmishOpts').classList.toggle('hidden', lad || story); $('ladderOpts').classList.toggle('hidden', !lad); $('storyOpts').classList.toggle('hidden', !story);
   if (lad) { const rk = onRanked(); for (const b of $('segClimb').children) b.classList.toggle('on', (b.dataset.v === 'ranked') === rk); $('rankCard').classList.toggle('hidden', !rk); $('stageGroup').classList.toggle('hidden', rk); if (rk) paintRanked(); else paintLadder(); }
   if (story) paintStory();
@@ -4244,7 +4259,7 @@ function paintMenu() {
   $('diffNote').textContent = NOTES[settings.difficulty];
   { const big = winMaps(); $('segMap').classList.toggle('hidden', !!big); $('segBig').classList.toggle('hidden', !big || big.length < 2 || quickPick());
     if (big) $('segBig').innerHTML = big.map((id) => '<button data-v="' + id + '"' + (id === pickMap() ? ' class="on"' : '') + '>' + ARENAS[id].short + '</button>').join(''); }
-  $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
+  $('squadGroup').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad)); $('segSquad').classList.toggle('hidden', !!(winPick() && WIN_MODES[winPick()].squad));
   $('turnGroup').classList.toggle('hidden', !TESTER || quickPick());
   for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick());
   $('turnNote').textContent = apNow(squadN()) + ' AP a turn' + (bigTurns() && bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + '.';
@@ -4255,6 +4270,10 @@ function paintMenu() {
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + (quickPick() ? 'Another little board and another ⭐ bonus goal every fight.' : ARENAS[pickMap()].note) : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
+  $('menu').classList.toggle('paused', inGame); $('btnNextFight').classList.toggle('hidden', !inGame);
+  $('setupName').textContent = (winPick() ? WIN_MODES[winPick()].name : 'Duel') + ' · ' + squadN() + 'v' + squadN();
+  $('setupSub').textContent = [quickPick() ? 'Another board every fight' : ARENAS[pickMap()] ? ARENAS[pickMap()].name : pickMap() === 'random' ? 'Random board' : 'Classic board', settings.difficulty[0].toUpperCase() + settings.difficulty.slice(1) + ' computer'].join(' · ') + (inGame ? ' · after a restart' : '');
+  $('btnTests').classList.toggle('hidden', !TESTER || quickPick()); $('circleGroup').classList.toggle('hidden', !(TESTER && winPick() === 'quota'));
   if (col) col.paintMenu(settings.mode === 'skirmish' ? (quickPick() ? 'quick' : 'skirmish') : lad ? 'ladder' : null, inGame && !!runKind());
   paintWaiting(); if (dailyUI) dailyUI.paintMenu(inGame); paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + placeNow().short : quickPick() ? 'QUICK FIGHT' : winPick() ? 'START FIGHT' : 'START DUEL';
@@ -4263,8 +4282,10 @@ function paintMenu() {
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
-  if (ex) { const w = ex.save.where, z = placeNow(); $('btnExplore').firstChild.textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
+  if (ex) $('btnExplore').querySelector('span').textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + placeNow().short;
   if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
+  { const n = document.querySelectorAll('.mTiles>button:not(.hidden)').length; document.querySelector('.mTiles').style.setProperty('--cols', n === 6 || n === 5 ? 3 : 4); }   // no lonely tile in a row
+  menuFramed();
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -4276,8 +4297,8 @@ $('segSquad').addEventListener('click', (e) => {
   settings.squad = n; if (n >= 6 && was < 6 && !winMaps() && ['classic', 'random'].includes(settings.map)) settings.map = 'khemet';
   saveSettings(); sfx.select(); paintMenu();
 });
-function openMenu() { $('rsAsk').classList.add('hidden'); menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
-function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
+function openMenu() { pages.reset(); $('rsAsk').classList.add('hidden'); menuOpen = true; $('menu').classList.remove('hidden'); paintMenu(); refreshUI(); }
+function closeMenu() { pages.reset(); menuOpen = false; $('menu').classList.add('hidden'); refreshUI(); checkAutoEnd(); }
 
 /* ------------------------------ win streak + Ink-Touched (v2.154) ------------------------------ */
 // Rules: streak.js, inkTouched.js. Looks: inkGlow.js. Screens: coliseumUI.js.
@@ -4509,7 +4530,7 @@ $('rsNo').addEventListener('click', () => { sfx.undo(); askRestart(false); });
 {
   let last = null;
   $('menu').addEventListener('pointerup', (e) => {
-    if (!started || state.winner || $('menu').classList.contains('hidden') || e.target.closest('button,input,select,textarea,a,label,#ladderBar')) { last = null; return; }
+    if (!started || state.winner || pages.at !== 'main' || $('menu').classList.contains('hidden') || e.target.closest('button,input,select,textarea,a,label,#ladderBar')) { last = null; return; }
     const now = performance.now();
     if (last && now - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) { last = null; unlock(); askRestart(false); closeMenu(); return; }
     last = { t: now, x: e.clientX, y: e.clientY };
@@ -5298,20 +5319,17 @@ if (DEV_TOOLS) {   // v2.69 the same switch as in ⚙, at the end of the menu's 
   const g = document.createElement('div'); g.className = 'group'; g.id = 'devGroup';
   g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button><button data-v="demo">DEMO</button></div>' +
     '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the unfinished prologues either way. Demo: what a new demo player would see, with its own save. Only you see this. Switching reloads the game.</p>';
-  $('ver').before(g);
+  $('devTools').appendChild(g); $('btnDevPage').classList.remove('hidden');
   for (const b of g.querySelectorAll('button')) { const now = DEV ? 'on' : DEMO_ON ? 'demo' : 'off'; b.classList.toggle('on', b.dataset.v === now); b.addEventListener('click', () => { if (b.dataset.v !== now) switchDev(b.dataset.v); }); }
 }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
 if (DEV) {
-  const v = $('ver'), b = document.createElement('button'), ids = ['auto', ...Object.keys(SHOT_STYLES)];
+  const b = document.createElement('button'), ids = ['auto', ...Object.keys(SHOT_STYLES)];
   b.id = 'btnDevShot';
-  b.style.cssText = 'display:block;margin:6px auto 0;padding:6px 12px;border-radius:10px;border:1px solid #ffb347;background:#2a1d08;color:#ffd9a0;font:800 11px system-ui,-apple-system,sans-serif;letter-spacing:.08em';
+  b.style.cssText = 'border-color:#ffb347;background:#2a1d08;color:#ffd9a0;font-size:12px';
   const paint = () => { const id = SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'; b.textContent = 'DEV SHOT: ' + (id === 'auto' ? 'AUTO (each monster)' : SHOT_STYLES[id].name + (SHOT_STYLES[id].status === 'standby' ? ' · standby' : '')); };
   b.onclick = (e) => { e.stopPropagation(); const i = ids.indexOf(SHOT_STYLES[settings.devShot] ? settings.devShot : 'auto'); settings.devShot = ids[(i + 1) % ids.length]; saveSettings(); paint(); };
-  // Near the top of the menu (under the tagline) so it is on screen without scrolling.
-  const tagP = document.querySelector('#menu .tag'), at = tagP || v;
-  b.style.margin = '4px auto 10px'; b.style.padding = '10px 14px'; b.style.fontSize = '12px';
-  paint(); if (at && at.parentNode) at.parentNode.insertBefore(b, at.nextSibling);
+  paint(); $('devTools').prepend(b);
 }
 // Dev mode (v2.82, Justin: "an instant win button to skim through story runs"): a WIN pill top right in story fights
 // (wild packs, bosses, prologues). One tap ends the fight as a normal win, so rewards, scenes and gates follow as usual.

@@ -14,7 +14,7 @@ const body = () => page.textContent('#pfBody');
 const shot = (n) => page.screenshot({ path: `${SCRATCH}/v28-${tag}-${n}.png` });
 
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
-ok(await page.isVisible('#youGroup'), 'YOU group in menu');
+ok(await page.isVisible('#btnProfile') && await page.isVisible('#btnRivals'), 'PROFILE + RIVALS in the menu');
 ok((await page.textContent('#pfMenuName')) === 'Challenger' && (await page.textContent('#pfMenuTitle')).startsWith('Rookie'), 'default name + Rookie title');
 
 // Player profile

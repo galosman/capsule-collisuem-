@@ -287,11 +287,6 @@ export function initProfiles(ctx) {
   }
 
   /* ---------------- menu entry ---------------- */
-  const teamGroup = $('btnTeam') && $('btnTeam').closest('.group');
-  const g = document.createElement('div'); g.className = 'group'; g.id = 'youGroup';
-  g.innerHTML = '<label>YOU</label><div class="pfMenu"><img id="pfMenuPic" alt=""><div><b id="pfMenuName"></b><span id="pfMenuTitle"></span></div></div>' +
-    '<div class="pfRow" style="margin-top:0"><button id="btnProfile">PROFILE</button><button id="btnRivals">RIVALS</button></div>';
-  if (teamGroup) teamGroup.parentNode.insertBefore(g, teamGroup); else ($('menu').querySelector('.sheet') || document.body).appendChild(g);
   $('btnProfile').addEventListener('click', () => { click(); openProfile(); });
   $('btnRivals').addEventListener('click', () => { click(); openRivals(); });
   function paintMenuChip() {
