@@ -22,7 +22,13 @@ test('testers only; nobody in it is a child who fights, and nobody explains him'
   assert.ok(fixedSquad(b, () => true));
   assert.doesNotMatch(JSON.stringify(HUNT_SCENES), /kael|orphan|quota|father|mother|childhood|his name is/i);
   for (const l of Object.values(HUNT_SCENES).flat()) assert.ok(l.who === 'narrator' || CAMPAIGN_SPEAKERS[l.who], l.who);
-  assert.doesNotMatch(JSON.stringify([HUNT_ZONE.npcs, HUNT_SCENES]), /polite|ordinary face/i, 'nobody meets him by day');
+});
+test('by day he is the vegetable seller you have to ask, nothing gives him away, and nobody fights him by day', () => {
+  const him = HUNT_ZONE.npcs.find((n) => n.id === 's-seller'), ask = HUNT_MISSION.steps.find((s) => s.k === 'gather'), said = HUNT_SCENES['bh-seller'], b = STORY_BATTLES.beak;
+  assert.equal(ask.npcs['s-seller'], 'bh-seller'); assert.equal(him.until, 'seen:bh-dusk', 'gone at night'); assert.ok(HUNT_MISSION.art.includes(him.art));
+  assert.doesNotMatch(JSON.stringify([him.lines, said, CAMPAIGN_SPEAKERS.huntSeller.name]), /beak|perfect|alone|mask|kill/i);
+  for (const t of [...b.lend, ...b.enemy, b.lead]) assert.notEqual(CONFIG.monsters[t].model, him.art);
+  assert.ok(said.some((l) => l.point && l.point[0] === him.id), 'he points down the alley');
 });
 test('everything in the town can be walked to, by day and by night', () => {
   for (const has of [() => false, (f) => f === 'seen:bh-dusk', (f) => ['seen:bh-dusk', 'seen:bh-bait'].includes(f)]) {

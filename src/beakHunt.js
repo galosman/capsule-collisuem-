@@ -2,8 +2,9 @@
 // squad, the fight and ALL its difficulty numbers are in this file.
 //
 // Justin's design: search for clues, lay traps until you find him, then the boss fight, "Elden Ring hard", no help. He is
-// "literally just a maniac by night". The fight is too important to run into a harmless daytime version of him first, so he
-// is never seen by day. Sera doesn't kill: she ends the fight with her art ULT (caughtPlay.js) and he is caught alive. Then
+// "literally just a maniac by night". By day he blends in (Justin, 2026-12-26): he is the vegetable seller, one of the people
+// you have to ask, and NOTHING may give him away before he is caught (no hint in his lines, his name or a comment on screen).
+// You never fight him by day. Sera doesn't kill: she ends the fight with her art ULT (caughtPlay.js) and he is caught alive. Then
 // a cutscene tells his past (Justin makes it, see BACKSTORY). Until then nothing here gives him a name, a reason or a past.
 // Beside Sera: one of Therma's people, and the brother of a woman he killed, who has been doing the job of the lousy police
 // here since before Sera came. Justin introduces the brother himself: no name for him or his sister in here.
@@ -57,6 +58,8 @@ export const HUNT_ZONE = {
     by('s-cart', { until: NIGHT, lines: ['Coal for the mill, sacks for the market.', 'The horse won’t go down that alley. Smart horse.'] }),
     by('s-boss', { until: NIGHT }),
     by('s-matchgirl', { until: NIGHT, lines: ['Matches, a penny a box!', 'I’m going straight home after this. Promise.'] }),
+    // Him, by day (his look = Justin's clips, cut by the scripts in /mnt/project-files/london-beak/seller/). Gone once it gets dark.
+    { id: 's-seller', art: 'vegSeller', scale: 0.92, coat: 0x4a3a2a, hat: 0x5a4a38, x: 5, z: 13, until: NIGHT, lines: ['Carrots, onions, all fresh this morning!', 'Take an onion. Go on, it’s on the house.', 'I pack up before dark. Everybody does.'] },
     { id: 's-brother', art: 'slumLamplighter', scale: 0.92, x: 15, z: 13, until: NIGHT, lines: ['I walk this street every night. Somebody has to.', 'Don’t bother with the police. I did.'] },
     { id: 'n-guard', art: 'huntGuard', scale: 0.92, x: 9, z: 20, when: NIGHT, lines: ['Therma said: bring them all home. So I’m bringing you all home.', 'I’ll be in the doorway. Shout and I’m there.'] },
     { id: 'n-brother', art: 'huntBrother', scale: 0.92, x: 12, z: 20, when: NIGHT, lines: ['Three traps. Put them where he walks, not where it’s handy.', 'She had this lantern with her. I keep it lit.'] }
@@ -67,6 +70,7 @@ const FACE = 'assets/sprites/';
 export const HUNT_SPEAKERS = {
   huntSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' },
   huntWasher: { name: 'Washerwoman', color: '#d8d0c0', img: FACE + 'ldnWasher.png' },
+  huntSeller: { name: 'Vegetable Seller', color: '#b8d890', img: FACE + 'vegSeller.png' },
   huntCoalman: { name: 'Coalman', color: '#d8b890', img: FACE + 'ldnCoalman.png' },
   huntConstable: { name: 'Constable', color: '#a8c0e8', img: FACE + 'ldnConstable.png' },
   huntBrother: { name: 'The Brother', color: '#ffd890', img: FACE + 'slumLamplighter.png' },
@@ -96,6 +100,16 @@ export const HUNT_SCENES = {
     { who: 'huntCoalman', text: 'My mate Tom cut through the dark way to save five minutes. That was a Tuesday.' },
     { who: 'huntCoalman', text: 'Told the police on the Wednesday. They asked me if Tom drank.' },
     S('Thank you for telling us. We’re listening.')
+  ],
+  'bh-seller': [
+    { who: 'huntSeller', text: 'Carrots, onions, all fresh this morning. You’re not from here, are you, miss?', focus: { x: 5, z: 13.6 }, zoom: 1.8, at: [4.3, 14.9, 2.2] },
+    S('I’m looking for somebody. Tall hat. Comes out at night.'),
+    { who: 'huntSeller', text: 'Oh, him. I’ve got a wall and a bolt on my door, me. I’m packed up before dark.' },
+    { who: 'huntSeller', text: 'But people say it’s down that alley, past the arch. If I was looking, that’s where I’d look.', point: ['s-seller', ARCH.x, ARCH.z] },
+    { who: 'huntSeller', text: 'You’re not going on your own, are you?' },
+    S('No. I brought friends.'),
+    { who: 'huntSeller', text: 'Good. That’s good. Here, take an onion.' },
+    L('Finally, somebody nice.')
   ],
   'bh-brother': [
     { who: 'huntBrother', text: 'You’re asking about him. Nobody asks about him.' },
@@ -139,6 +153,7 @@ export const HUNT_SCENES = {
   ],
   'bh-dawn': [
     N('Morning. The sun comes up behind the smoke, and one by one the doors open.', { focus: { x: 12, z: 14 } }),
+    N('On the market corner stands a crate of vegetables. Nobody has come to sell them.', { focus: { x: 5.5, z: 13.5 } }),
     { who: 'huntConstable', text: 'Right. Well. We’ll take it from here.', focus: ARCH },
     { who: 'huntBrother', text: 'No. We walk him there together. And this time you write it down.' },
     { who: 'huntGuard', text: 'You heard him. Get your pencil.' },
@@ -150,11 +165,11 @@ export const HUNT_SCENES = {
 
 export const HUNT_MISSION = {
   id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
+  art: ['lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
   coda: 'That evening the lamps in the South are lit early. For once nobody walks home alone.',
   steps: [
     { k: 'scene', id: 'bh-arrive' },
-    { k: 'gather', npcs: { 's-washer': 'bh-washer', 's-coalman': 'bh-coalman', 's-brother': 'bh-brother' }, goal: 'Ask who has seen him' },
+    { k: 'gather', npcs: { 's-washer': 'bh-washer', 's-coalman': 'bh-coalman', 's-seller': 'bh-seller', 's-brother': 'bh-brother' }, goal: 'Ask who has seen him' },
     { k: 'search', spots: { 'clue-lamp': 'bh-lamp', 'clue-prints': 'bh-prints', 'clue-coal': 'bh-coal' }, goal: 'Find out where he walks' },
     { k: 'scene', id: 'bh-dusk' },
     { k: 'traps', id: 'bh-traps', n: 3, spots: TRAP_SPOTS, goal: 'Lay traps where he walks' },

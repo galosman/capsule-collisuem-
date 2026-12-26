@@ -28,7 +28,14 @@ ok(!(await page.isVisible('#btnChapter-beakHunt')), 'a regular player does not s
 await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(800); console.log('version', await ev(() => window.__capsule.version));
 await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnChapter-beakHunt'), 'button: ' + await page.textContent('#btnChapter-beakHunt')); await click('#btnChapter-beakHunt');
 ok(await scene('bh-arrive'), 'arrival scene'); await wait(1500); await shot('arrive'); await skip(); await wait(900); await shot('day'); console.log(await page.textContent('#xGoal'), JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
-for (let i = 0; i < 3; i++) { await use(...await goalAt()); ok(await until(() => /^bh-(washer|coalman|brother)$/.test(window.__capsule.explore().scene || '')), 'witness ' + (i + 1)); if (!i) { await wait(900); await shot('witness'); } await skip(); await wait(300); }
+for (let i = 0; i < 4; i++) {
+  await use(...await goalAt()); ok(await until(() => /^bh-(washer|coalman|brother|seller)$/.test(window.__capsule.explore().scene || '')), 'witness ' + (i + 1));
+  if (await ev(() => window.__capsule.explore().scene === 'bh-seller')) {   // the vegetable seller points down the alley
+    await wait(1500); await shot('seller'); for (let k = 0; k < 12 && !(await ev(() => /that alley/.test(document.getElementById('xText').textContent))); k++) { await click('#xLine'); await wait(250); }
+    await wait(1800); if (!ART) ok(await ev(() => window.__capsule.explore().pose('s-seller').startsWith('point')), 'the seller points: ' + await page.textContent('#xText')); await shot('points');
+  }
+  await skip(); await wait(300); if (i === 3) await wait(600);
+}
 await shot('clues'); for (let i = 0; i < 3; i++) { await use(...await goalAt()); ok(await until(() => /^bh-(lamp|prints|coal)$/.test(window.__capsule.explore().scene || '')), 'clue ' + (i + 1)); if (i === 1) { await wait(900); await shot('clue'); } if (i < 2) { await skip(); await wait(300); } else { await ev(() => window.__capsule.explore().skipScene()); } }
 ok(await scene('bh-dusk'), 'night falls'); await skip(); await wait(1500); await shot('night'); ok(await ev(() => window.__capsule.explore().zone.dark), 'the town is dark'); console.log(await page.textContent('#xGoal'));
 const flags = () => ev(() => (window.__capsule.campaign.data.prologues.beakHunt.flags || []).filter((f) => f.startsWith('trap:')).join());

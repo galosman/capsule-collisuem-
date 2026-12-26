@@ -491,6 +491,7 @@
   "ldnSweep": {"h": 1.87, "smooth": true, "lazy": true},
   "ldnDocker": {"h": 2.26, "smooth": true, "lazy": true},
   "ldnMatchgirl": {"h": 1.96, "smooth": true, "lazy": true},
+  "vegSeller": {"h": 2.4, "smooth": true, "lazy": true, "frames": ["point"]},
   "ldnWasher": {"h": 2.17, "smooth": true, "lazy": true},
   "ldnThief": {"h": 2.17, "smooth": true, "lazy": true},
   "southCart": {"h": 3.0, "smooth": true, "lazy": true},

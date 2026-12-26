@@ -1009,7 +1009,7 @@ export function initExplore(deps) {
   function placeCamera(snap, dt = 0) {
     const f = scene && scene.focus;
     const goal = f ? _p.set(X(f.x), 0.6, Z(f.z)) : _p.set(X(me.x), 0.6, Z(me.z));
-    const zoom = zone.zoom ? zone.zoom + nearing() * 0.35 : scene ? 1.2 : 1, o = built.ortho;
+    const zoom = zone.zoom ? zone.zoom + nearing() * 0.35 : scene ? scene.zoom || 1.2 : 1, o = built.ortho;
     if (Math.abs(o.zoom - zoom) > 0.001) { o.zoom += (zoom - o.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 3)); o.updateProjectionMatrix(); }
     if (snap || (!scene && camTarget.distanceTo(goal) > 8)) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * (scene ? 2.6 : 7)));
     if (!pov) { cam().position.copy(camTarget).addScaledVector(CAM_DIR, 60); cam().lookAt(camTarget); return; }
@@ -1462,12 +1462,15 @@ export function initExplore(deps) {
   function showLine() {
     const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
     if (l.focus !== undefined) scene.focus = l.focus;
+    if (l.zoom) scene.zoom = l.zoom;   // v2.168 closer, for the rest of the talk
+    if (l.at) { me.x = l.at[0]; me.z = l.at[1]; me.face = l.at[2]; }   // [x, z, turn] = the player steps over there
     const img = $('xWho'), src = speakerImg(l.who);
     img.style.display = src ? '' : 'none'; if (src) img.src = src;
     img.className = src.startsWith('assets/sprites/') ? 'full' : src.startsWith('assets/') ? 'photo' : '';
     $('xName').textContent = named(sp.name).toUpperCase(); $('xName').style.color = sp.color;
     $('xLine').classList.toggle('narr', l.who === 'narrator');
     if (l.play) { const o = built && built.npcs.find((q) => q.n.id === l.play[0]), bb = o && o.p.ud && o.p.ud.ink, ms = bb ? bb.play(l.play[1]) : 0; if (ms) { o.act = T + ms / 1000 + 0.35; sfx.windup(); } }   // then back to standing
+    if (built) for (const o of built.npcs) { const p = l.point && l.point[0] === o.n.id ? { x: l.point[1], z: l.point[2] } : null, bb = o.p.ud && o.p.ud.ink; if (o.aim && !p && bb) bb.setFrame('idle'); o.aim = p; }   // v2.168 [who, x, z] = points that way while this line is up (drawing 'point')
     if (l.show !== propUp) { propUp = l.show; $('xProp').innerHTML = PROPS[l.show] || ''; $('xProp').classList.toggle('hidden', !PROPS[l.show]); if (PROPS[l.show]) sfx.select(); }   // a close-up (storyProps.js)
     memEl.classList.toggle('hidden', !l.mem); memEl.innerHTML = l.mem ? l.mem.map((s) => '<i style="background-image:url(' + s + ')"></i>').join('') : ''; if (l.mem) sfx.ultDrop();
     if (l.run) { const o = built && built.npcs.find((q) => q.n.id === l.run[0]); if (o) { o.run = { t: T, x: o.p.root.position.x, z: o.p.root.position.z, tx: X(l.run[1]), tz: Z(l.run[2]) }; for (let i = 0; i < 6; i++) setTimeout(() => sfx.boot(0.5 - i * 0.07), i * 190); } }   // [who, x, z] = they run there
@@ -1750,6 +1753,8 @@ export function initExplore(deps) {
       if (o.n.still) continue;   // a sink, someone who doesn't notice you
       o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * (o.going ? 7 : 1.6) + o.phase)) * (o.going ? 0.07 : 0.02);
       if (o.n.frame && bb && bb.has && bb.has(o.n.frame) && bb.state !== o.n.frame) bb.setFrame(o.n.frame);   // he stands there in this drawing
+      if (o.aim && scene) { if (bb && bb.has && bb.has('point') && bb.state !== 'point') bb.setFrame('point'); o.p.root.rotation.y = Math.atan2(o.aim.x - o.n.x, o.aim.z - o.n.z); continue; }
+      if (o.aim) { o.aim = null; if (bb) bb.setFrame('idle'); }   // the talk was skipped
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
