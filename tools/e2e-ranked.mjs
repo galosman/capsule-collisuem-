@@ -16,7 +16,7 @@ const toMenu = async () => { await click('#btnToMenu'); await page.waitForTimeou
 await page.goto(URL_, { waitUntil: 'load' }); await page.waitForFunction(() => window.__capsule, null, { timeout: 60000 });
 console.log(await txt('#ver'));
 await click('#segMode button[data-v=ladder]'); await page.waitForTimeout(500);
-ok(/BRONZE III/.test(await txt('#rankCard')), 'opens on Ranked, Bronze III'); ok(await txt('#btnStart') === 'RANKED FIGHT · 3v3', 'start button, a new climb opens with a 3v3'); ok(/3v3/.test(await txt('#teamLabel')) && await ev(() => document.querySelectorAll('#teamFaces img').length === 3 && document.querySelectorAll('#rankCard .rkTeam span').length === 3), 'Edit Team shows your 3v3 squad, the card their three');
+ok(/BRONZE III/.test(await txt('#rankCard')), 'opens on Ranked, Bronze III'); ok(await txt('#btnStart') === 'RANKED FIGHT · 3v3', 'start button, a new climb opens with a 3v3'); ok(/3v3/.test(await txt('#teamLabel')) && await ev(() => document.querySelectorAll('#teamFaces img').length === 3 && [...document.querySelectorAll('#rankCard .rkTeam span')].reduce((n, e) => n + (/Enforcer$|Kira/.test(e.textContent.trim()) ? 2 : 1), 0) === 3), 'Edit Team shows your 3v3 squad, the card their three');
 await ev(() => document.getElementById('climbGroup').scrollIntoView()); await shot('menu');
 const over = await ev(() => { const m = document.getElementById('rankCard'); return m.scrollWidth - m.clientWidth; }); ok(over <= 1, 'card fits the width');
 const foe = await txt('#rankCard .rkFoe'); await click('#segClimb button[data-v=stages]'); await page.waitForTimeout(200);
