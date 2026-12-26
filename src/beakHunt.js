@@ -171,7 +171,7 @@ export const HUNT_MISSION = {
   art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
   coda: 'That evening the lamps in the South are lit early. For once nobody walks home alone.',
   steps: [
-    { ...MOTHER_STEP, past: 'seen:bh-arrive' },   // who is already past the arrival doesn't get it any more
+    MOTHER_STEP,   // a save that was already under way before v2.170 gets it once, on coming back
     { k: 'scene', id: 'bh-arrive' },
     { k: 'gather', npcs: { 's-washer': 'bh-washer', 's-coalman': 'bh-coalman', 's-seller': 'bh-seller', 's-brother': 'bh-brother' }, goal: 'Ask who has seen him' },
     { k: 'search', spots: { 'clue-lamp': 'bh-lamp', 'clue-prints': 'bh-prints', 'clue-coal': 'bh-coal' }, goal: 'Find out where he walks' },
