@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome } from '../src/domes.js';
 import { mUltTargets, createState, performDome, performUlt, performAttack, performMove, domeBlocked, movableTiles, attackTargets, previewDamage, endTurn, livingUnits, unitById, symbolOf, cfgOf, cloneState, checkWipeout } from '../src/rules.js';
-import { createDomeMind } from '../src/domePlan.js'; import { planAction } from '../src/ai.js'; import { act } from '../src/foresight.js'; import { autoAction } from '../src/autoPlay.js';
+import { createDomeMind } from '../src/domePlan.js'; import { planAction } from '../src/ai.js'; import { setUp, readUlts } from '../src/ultSense.js'; import { act } from '../src/foresight.js'; import { autoAction } from '../src/autoPlay.js';
 
 const people = (s, t) => livingUnits(s, t).filter((u) => !cfgOf(u).isSymbol && !cfgOf(u).isProp);
 // An open field: one of yours at (4, 4), one of theirs at (6, 4), a second one of theirs far away.
@@ -57,9 +57,24 @@ test('no domes unless the fight has them, and the state stays plain data', () =>
   const { s } = field(); performDome(s, 'player', 'iceDome', 4, 4); assert.deepEqual(JSON.parse(JSON.stringify(s)), cloneState(s));
 });
 test('the computer plays whole fights with domes and only makes legal moves', () => {
-  let n = 0; for (const [seed, ults] of [[11, null], [12, { player: 'quotaDome' }], [13, null]]) {
+  let n = 0, q = 0; const dice = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };   // the same fights every time
+  for (let seed = 11; seed < 19; seed++) {
+    const ults = seed % 2 ? null : { player: 'quotaDome' }; q = seed;
     const s = createState({ seed, arena: 'khemet', commanders: { player: 'cleo', enemy: 'kael' }, domes: { player: true }, ults }), mind = createDomeMind(planAction);
-    for (let g = 0; g < 400 && !s.winner; g++) { const a = s.turn === 'player' ? mind.next(s, 'player') : planAction(s, 'enemy', 'normal', Math.random); if (a.type === 'dome' || (a.type === 'ult' && ults)) n++; if (a.type === 'end') endTurn(s); else assert.ok(act(s, a, Math.random), JSON.stringify(a)); }
+    for (let g = 0; g < 400 && !s.winner; g++) { const a = s.turn === 'player' ? mind.next(s, 'player') : planAction(s, 'enemy', 'normal', dice); if (a.type === 'dome' || (a.type === 'ult' && ults)) n++; if (a.type === 'end') endTurn(s); else assert.ok(act(s, a, dice), JSON.stringify(a)); }
   }
   assert.ok(n > 0); const { s } = field(); for (let i = 0; i < 12 && s.turn === 'player'; i++) { const a = autoAction(s); if (a.type === 'end') break; assert.ok(act(s, a, () => 0.5), JSON.stringify(a)); }
+});
+
+// v2.176.2: it kept asking for a whirlpool behind a dome, and its turn ended right there.
+test('the computer never opens a Maelstrom through a dome', () => {
+  const foe = { id: 'p', type: 'ironKnight', x: 4, z: 3 }, s = createState({ seed: 3, arena: 'classic', commanders: { player: 'cleo', enemy: 'kael' }, domes: { player: true } });
+  s.board = s.board.map((r) => r.map(() => 'Plains')); s.turn = 'enemy'; s.ap = 1;
+  const snake = s.units.find((u) => u.team === 'enemy' && u.type === 'seaSerpent'), men = s.units.filter((u) => u.team === 'player' && !cfgOf(u).isSymbol);
+  for (const u of s.units) if (u !== snake && !cfgOf(u).isSymbol && !men.slice(0, 3).includes(u)) u.alive = false;
+  Object.assign(snake, { x: 3, z: 0 }); men.slice(0, 3).forEach((u, i) => Object.assign(u, { x: foe.x - 1 + i, z: foe.z, hp: 5 })); s.ult.enemy.meter = 999;
+  const cast = () => setUp(s, readUlts(s, 'enemy', () => 0), false);
+  assert.equal(cast().action.type, 'mult', 'without a dome it goes for the three of them');
+  s.turn = 'player'; s.ap = 9; assert.ok(performDome(s, 'player', 'steelDome', foe.x, foe.z)); s.turn = 'enemy'; s.ap = 1;
+  const c = cast(); assert.ok(!c, JSON.stringify(c));
 });

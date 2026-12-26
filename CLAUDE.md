@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.176.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.176.2** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -438,6 +438,7 @@ Current version: **2.176.1** (marker: `<meta name="game-version">`, "VERSION x.y
   - Never locked in: commanders, bosses, 2-deep giants, water archers (`undomeable`); nobody two rounds in a row (`rest`).
   - Rules: a dome is a prop unit (`isDome`) that occupies NO tile (`unitAt` skips it). Only the player has them. New effects that reach across the board: ask `sealed(s, a, b)` (between two pieces) or `roofed` (from above). `src/domePlan.js` = the computer placing them for YOUR side (auto play, sims). Looks `domeLook.js` / `domePlay.js`, buttons in commanderUI.js (`openDomes`: ULT list, DOMES row, or the gold button on your commander).
   - Sims `node tools/dome-sim.mjs 100` (100 fights each, 4 bosses + 2 packs, win rate): no domes 35%; every 3 / 4 / 5 turns 52 / 49 / 47%; at 2 / 3 / 4 AP the same; without stacks 47%; only Quota Dome at 60 / 80 / 100 charge, twice: 43 / 40 / 40%. Nothing was made harder for it. Placing it is dear: the sims look a turn ahead.
+  - v2.176.2: the computer's Maelstrom (`setUp` in ultSense.js) ignored domes, was refused by the rules, and its turn ended right there. A new thing the AI places on the board has to ask `sealed` too.
   - Tests `tests/domes.test.mjs`, `tools/e2e-domes.mjs W H tag` (ART=classic, URL env without a query for live).
 - ULTs you find in Story mode (v2.175, Justin 2026-12-26: "the ult drop system for your main story commander"): TESTERS ONLY until Justin has played it (`ULT_DROPS` in main.js = TESTER; set it to true to open it). `src/ultDrops.js` = ALL of it as data, the header says how to add one: 13 `DROPS` {from: pack | boss | level | secret, color, ult}, chances (`PACK` 10% per won city fight, for sure on the 10th; bosses for sure the first time, beaten ones count), `QUICK_WIN`. All ULTs, numbers and sources are Claude's picks, except the three auras.
   - Whoever leads in Story mode carries ONE of them instead of their own ULT: city fights, serpent, London Beak (everything in FIGHTS), never prologues, Level 5 or free modes. Save: exploreSave `ults`, `ult`, `dry`, `newUlts`. Screen = second tab of `#plOv` (YOUR ULT, `passiveUI.open('ult')`, `#btnStoryUlt` in the Story menu), win screen box `#resultUlt`. ?dev: DEV: ALL ULTS / NONE.

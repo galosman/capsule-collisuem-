@@ -15,6 +15,7 @@ import {
   mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
+import { sealed } from './domes.js';
 
 export const SENSE = {
   need: { flames: 24, grove: 26, pool: 30 },   // what a cast has to be worth
@@ -90,15 +91,15 @@ export function setUp(s, R, patient = true) {
       if (m.play === 'pool') {
         pools = [];
         for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-          let v = 0; for (const f of R.foes) if (inZone({ x, z, r: m.radius }, f.x, f.z)) v += caught(m, u.type, f) + (cfgOf(f).isSymbol ? 0 : 3);   // walking out costs them double
+          let v = 0; for (const f of R.foes) if (inZone({ x, z, r: m.radius }, f.x, f.z) && !sealed(s, { x, z }, f)) v += caught(m, u.type, f) + (cfgOf(f).isSymbol ? 0 : 3);   // walking out costs them double
           if (v) pools.push({ x, z, v });
         }
         pools.sort((a, b) => b.v - a.v);
       }
       const home = R.danger(u, u.x, u.z); let top = null;
       for (const p of spots) {
-        const at = pools && pools.find((q) => chebyshev(q, p) <= m.range);
-        const gain = pools ? (at ? at.v : 0) : R.foes.reduce((n, f) => n + (chebyshev(f, { ...u, x: p.x, z: p.z }) <= 1 ? caught(m, u.type, f) : 0), 0);
+        const here = { ...u, x: p.x, z: p.z }, at = pools && pools.find((q) => chebyshev(q, p) <= m.range && !sealed(s, here, q));   // a dome in between: no whirlpool there
+        const gain = pools ? (at ? at.v : 0) : R.foes.reduce((n, f) => n + (chebyshev(f, here) <= 1 && !sealed(s, here, f) ? caught(m, u.type, f) : 0), 0);
         if (gain < bar(s, u)) continue;
         const risk = R.danger(u, p.x, p.z);
         const v = gain - SENSE.walk * p.cost - (p.cost ? SENSE.risk * (risk - home) + (risk >= u.hp * 1.5 ? 10 : 0) + SENSE.better : 0);
