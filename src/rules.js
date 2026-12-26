@@ -18,6 +18,7 @@ import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
+import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, monsterUltOf };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -85,6 +86,8 @@ Object.assign(CONFIG.monsters, WALL_CONFIG);
 Object.assign(CONFIG.monsters, DEVOTEES);
 // v2.41 Orphan Man's cellar squad (humansData.js ORPHANS).
 Object.assign(CONFIG.monsters, ORPHANS);
+// The commander's domes: props of 3x3 tiles that people stand under (domes.js).
+Object.assign(CONFIG.monsters, DOMES_CONFIG);
 // v2.9 classes. Skill lives on the monster, not in a setting: Golem guards on its own, Tidewarden and the
 // Enforcer parry on a tap (enemy turn), Rangers time a green bar (player turn). Melee attacks stay instant.
 export const CLASS_INFO = {
@@ -308,7 +311,7 @@ function freeNear(s, x, z) {
   let best = null, bd = 99;
   for (let j = 0; j < s.board.length; j++) for (let i = 0; i < s.board.length; i++) {
     const d = Math.max(Math.abs(i - x), Math.abs(j - z));
-    if (d < bd && SPAWN_OK.has(s.board[j][i]) && !unitAt(s, i, j)) { best = [i, j]; bd = d; }
+    if (d < bd && SPAWN_OK.has(s.board[j][i]) && !unitAt(s, i, j) && !domeAt(s, i, j)) { best = [i, j]; bd = d; }
   }
   return best;
 }
@@ -341,7 +344,7 @@ const grow = (s, by, d, dmg) => (s.grown || (s.zones && s.zones.length) ? Math.m
 function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
-  for (const u of livingUnits(s, 'player').filter(on)) { hits.push(hit(s, by, u, grow(s, 'enemy', u, t.dmg))); if (s.winner) break; }
+  for (const u of livingUnits(s, 'player').filter((q) => on(q) && !shut(s, by, q))) { hits.push(hit(s, by, u, grow(s, 'enemy', u, t.dmg))); if (s.winner) break; }
   if (isDodge(s) && !hits.length) s.goal.dodged = (s.goal.dodged || 0) + 1;
   const ev = { type: 'strike', kind: t.kind, name: t.name, unitId: by.id, tiles: t.tiles, hits };
   if (t.at && !s.winner) {   // v2.147 London Beak lands where his prey stood (or right next to it), and in any trap laid there
@@ -378,7 +381,7 @@ export const canDive = (s) => { const b = s.goal && s.goal.dive && !s.winner && 
 function dive(s, why, avoid) {
   const b = canDive(s) && theBoss(s); if (!b) return null;
   const to = diveSpot(s, tilesOf(b), livingUnits(s, 'player').filter((u) => !isProp(u)), symbolOf(s, 'player'),
-    (x, z) => tilesOf(b, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, b) && Number.isFinite(enterCost(b, terrainAt(s, t.x, t.z)))), avoid);
+    (x, z) => tilesOf(b, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, b) && !domeAt(s, t.x, t.z) && Number.isFinite(enterCost(b, terrainAt(s, t.x, t.z)))), avoid);
   if (!to) return null;
   const from = { x: b.x, z: b.z }; b.x = to.x; b.z = to.z; s.goal.diveAt = s.turnNumber + s.goal.dive.rest;
   return { type: 'dive', why, unitId: b.id, from, to, ready: s.goal.diveAt };
@@ -391,7 +394,7 @@ export function diveIfHurt(s) {
 }
 // The tiles a ULT of the player's side is about to hit (null = it aims at nothing).
 function ultTiles(s, team, t) {
-  const ult = ultDef(s, team);
+  const ult = ultDef(s, team); if (ult.id === 'quotaDome') return null;
   if (ult.kind === 'row') return rowsOf(s, t.z, ult.rows).flatMap((z) => s.board.map((_, x) => ({ x, z })));
   return ult.kind === 'area' && Number.isInteger(t.x) && Number.isInteger(t.z) ? ultAreaTiles(ult, { ...t, size: t.size || ult.size }) : null;
 }
@@ -421,10 +424,10 @@ function archerTurn(s, rule) {
   // then water right next to the quay (still only Kira can hit it). They never just vanish while she stands.
   const out = [], see = (a, b) => clearLine(s, a, b), one = kiraReach(s, kira, 1), two = kiraReach(s, kira, 2), doom = new Set((s.doomed || []).map((t) => key(t.x, t.z)));
   const firm = (set) => (x, z) => set.has(key(x, z)) && !doom.has(key(x, z)), any = (set) => (x, z) => set.has(key(x, z)), steps = [firm(one), firm(two), any(two)];
-  const spot = (u) => { for (const near of [false, true]) for (const from of steps) { const at = pickArcherSpot(s, archersUp(s).filter((a) => a !== u), kira, from, see, (x, z) => !!unitAt(s, x, z), near); if (at) return at; } return null; };
+  const spot = (u) => { for (const near of [false, true]) for (const from of steps) { const at = pickArcherSpot(s, archersUp(s).filter((a) => a !== u), kira, from, see, (x, z) => !!unitAt(s, x, z) || !!domeAt(s, x, z), near); if (at) return at; } return null; };
   const moved = [];
   for (const u of archersUp(s)) {
-    if (archerSpot(s, u.x, u.z, steps[0], see)) continue;
+    if (archerSpot(s, u.x, u.z, steps[0], see) || domeAt(s, kira.x, kira.z)) continue;   // Kira under a dome: they wait
     const to = spot(u), from = { x: u.x, z: u.z };
     if (to) { u.x = to.x; u.z = to.z; moved.push({ unitId: u.id, from, to }); } else { u.hp = 0; u.alive = false; u.downed = true; out.push({ type: 'archers', phase: 'gone', ids: [u.id] }); }
   }
@@ -548,7 +551,7 @@ export function randomTeam(size, rng = Math.random) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null, ults = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null, ults = null, domes = null } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -626,6 +629,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
   if (subs) { st.home = home; st.bench = bench; st.subs = { cost: subs.cost === undefined ? SAFE.cost : subs.cost, at: {}, ...(subs.walk ? { walk: subs.walk } : {}) }; }   // safe zones, placement and the bench (safeZone.js)
   if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
+  if (domes) { st.domes = {}; for (const t of ['player', 'enemy']) if (domes[t] && cm[t]) st.domes[t] = { cd: 0, n: 0 }; }   // the commander's domes (domes.js)
+  if (st.swap && Object.values(st.swap).includes('quotaDome')) st.domes = st.domes || {};   // found as an ULT: no Wood / Steel / Ice Dome needed
   return st;
 }
 
@@ -755,7 +760,8 @@ export function tilesOf(u, x = u.x, z = u.z) {
   return out;
 }
 export const covers = (u, x, z) => (isGiant(u) ? tilesOf(u).some((t) => t.x === x && t.z === z) : u.x === x && u.z === z);
-export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && covers(u, x, z)) || null;
+// A dome stands over its tiles, it doesn't take them: unitAt finds whoever is under it.
+export const unitAt = (s, x, z, except = null) => s.units.find((u) => u.alive && u !== except && !isDome(u) && covers(u, x, z)) || null;
 // Distance between the nearest tiles of two units (plain {x, z} positions count as 1 tile).
 export const chebyshev = (a, b) => {
   if (!isGiant(a) && !isGiant(b)) return Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -889,10 +895,10 @@ export function lastCallKills(s, f) {
 }
 // Red Arc: the landings that touch at least one foe. The swing stops at tall obstacles and the board's edge.
 export function arcOptions(s, u) {
-  const foes = livingUnits(s, opposing(u.team)).filter((f) => !fogged(s, f)), out = [];
+  const out = [];
   for (const l of arcLanes(u.x, u.z, ARC.shape)) {
     const lane = l.tiles.filter((t) => inBounds(t.x, t.z) && !CONFIG.terrain[terrainAt(s, t.x, t.z)].tall && (chebyshev(t, u) <= 1 || clearLine(s, u, t)));
-    const hits = foes.filter((f) => lane.some((t) => covers(f, t.x, t.z)));
+    const hits = [...new Set(foesOn(s, u, lane))].filter((f) => !fogged(s, f));
     if (hits.length) out.push({ dir: l.dir, lane, foes: hits });
   }
   return out.sort((a, b) => b.foes.filter((f) => !isProp(f)).length - a.foes.filter((f) => !isProp(f)).length);
@@ -907,6 +913,7 @@ function syncDeaths(s) {
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (s.goal && s.goal.keep === u.type && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
+    if (isDome(u)) domeBroke(s, u);
     if (cfgOf(u).isSymbol || isProp(u)) continue;
     fell.push(u); calmRage(s);
     if (!s.ult) continue;
@@ -918,7 +925,7 @@ function syncDeaths(s) {
 // Sands of the Dead: living, unfogged enemies (Commander included) with a tile on row z.
 export const rowsOf = (s, z, rows = 1) => [...Array(rows || 1).keys()].map((i) => z - ((rows || 1) >> 1) + i).filter((k) => k >= 0 && k < s.board.length);
 export function sandsVictims(s, team, z, rows = (ultDef(s, team) || {}).rows) {
-  const zs = rowsOf(s, z, rows); return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !beyond(null, f) && tilesOf(f).some((t) => zs.includes(t.z)));
+  const zs = rowsOf(s, z, rows); return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !beyond(null, f) && !roofed(s, f) && tilesOf(f).some((t) => zs.includes(t.z)));
 }
 // Resurrection: a free tile within 2 of the Commander that the unit could stand on (nearest first).
 export function reviveSpot(s, u) {
@@ -939,7 +946,7 @@ export function ultTargets(s, team) {
   const kind = ultDef(s, team).kind;
   if (kind === 'row') return s.board.map((_, z) => ({ z }));
   if (kind === 'fallen') return s.units.filter((u) => u.team === team && !u.alive && !cfgOf(u).isSymbol && !isProp(u) && reviveSpot(s, u)).map((u) => ({ unitId: u.id }));
-  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd && !isBoss(s, f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
+  if (kind === 'enemy') return livingUnits(s, opposing(team)).filter((f) => !fogged(s, f) && !f.frozen && !isProp(f) && !f.cmd && !roofed(s, f) && !isBoss(s, f)).map((f) => ({ unitId: f.id, x: f.x, z: f.z }));
   if (kind === 'ally') return livingUnits(s, team).filter((u) => !isProp(u) && !cfgOf(u).isSymbol && !justIn(s, u)).map((u) => ({ unitId: u.id, x: u.x, z: u.z }));
   if (kind === 'area') return s.board.flatMap((row, z) => row.map((_, x) => ({ x, z })));
   return [];
@@ -954,7 +961,7 @@ export function rewriteArea(x, z, size, most = 3) {
 }
 export function rewriteVictims(s, team, x, z, size) {
   const area = rewriteArea(x, z, size);
-  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && (fogged(s, u) || beyond(null, u))) &&
+  return s.units.filter((u) => u.alive && !isProp(u) && !cfgOf(u).isSymbol && !(u.team !== team && (fogged(s, u) || beyond(null, u) || roofed(s, u))) &&
     tilesOf(u).some((t) => area.some((a) => a.x === t.x && a.z === t.z)));
 }
 // v2.39: the tiles and victims of an 'area' ULT for commander `id` (Cleo: square, Therma: 3x3 by mode,
@@ -973,7 +980,8 @@ export function ultAreaVictims(s, team, t) {
   if (!def || def.id === 'rewrite') return rewriteVictims(s, team, t.x, t.z, t.size);
   const area = ultAreaTiles(def, t), inA = (u) => tilesOf(u).some((q) => area.some((a) => a.x === q.x && a.z === q.z));
   const mine = t.effect === 'hype', firm = swapped(s, team) && def.effect === 'calm';
-  return s.units.filter((u) => u.alive && !isProp(u) && !(firm && isBoss(s, u)) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u) && !beyond(null, u)) && inA(u));
+  const breaks = def.id === 'crimsonWave' ? s.units.filter((u) => u.alive && isDome(u) && u.team !== team && inA(u)) : [];   // the wave hits a dome in its way instead of who is under it
+  return s.units.filter((u) => u.alive && !isProp(u) && !(firm && isBoss(s, u)) && !cfgOf(u).isSymbol && (mine ? u.team === team : u.team !== team && !fogged(s, u) && !beyond(null, u) && !roofed(s, u)) && inA(u)).concat(breaks);
 }
 // v2.39 statuses from the reworked ULTs.
 export const calmed = (s, u) => !!(u.status && u.status.calm) && u.status.calm === turnStamp(s);
@@ -981,7 +989,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.jam; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.jam; delete u.status.chill; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -997,6 +1005,7 @@ function syncPost(s, c) {
   return away;
 }
 function redirect(s, d, damage, byTeam, ev) {
+  if (cfgOf(d).solid) return 0;   // Quota Dome
   if (noKo(s) && !isProp(d)) damage = Math.min(damage, Math.max(0, d.hp - 1));   // v2.69 practice
   if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
   const st = d.status && d.status.ward;
@@ -1087,6 +1096,9 @@ export function performUlt(s, team, target = {}) {
     u.free = { move: true, attack: true };
     setStatus(u, 'masterstroke', true);
     ev.unitId = u.id; ev.at = { x: u.x, z: u.z };
+  } else if (ult.id === 'quotaDome') {
+    const put = placeDome(s, team, 'quotaDome', target.x, target.z); if (!put) return null;
+    Object.assign(ev, put, { type: 'ult', id: 'quotaDome', area: put.tiles, units: put.inside });
   } else if (ult.kind === 'area' && ult.id !== 'rewrite') {   // v2.39 Glasses Off / Crimson Wave
     const t = target || {};
     if (!Number.isInteger(t.x) || !Number.isInteger(t.z) || !inBounds(t.x, t.z)) return null;
@@ -1147,6 +1159,87 @@ export function performUlt(s, team, target = {}) {
   return ev;
 }
 
+/* ------------------------------ the commander's domes (domes.js) ------------------------------ */
+export { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeAt, sealed, underDome, domeSpot, domeTiles, stackBonus };
+// Can't get from a to unit u because of a dome. A dome itself is only out of reach from under another dome.
+const shut = (s, a, u) => { if (!s.domes) return false; if (!isDome(u)) return sealed(s, a, u); const r = domeAt(s, a.x, a.z); return !!r && r !== u; };
+const roofed = (s, u) => !isDome(u) && !!domeAt(s, u.x, u.z);   // whatever comes from above (ULTs) stops at the dome
+// Everybody of the other team that a blow by u over these tiles hits: people on u's side of the walls, and a dome in the way (once).
+export function foesOn(s, u, tiles) {
+  const out = [];
+  for (const t of tiles) {
+    const wall = domeBetween(s, u, t), f = wall ? (cfgOf(wall).solid ? null : wall) : unitAt(s, t.x, t.z);
+    if (f && f.team !== u.team && !(wall && out.includes(f))) out.push(f);
+  }
+  return out;
+}
+// Too strong to lock up: commanders, the boss of a fight, anything 2 tiles deep, the serpent's archers.
+export const undomeable = (s, u) => { const c = CONFIG.monsters[u.type]; return !!(c.isSymbol || u.cmd || c.turret || (c.footprint && c.footprint.rows > 1) || (s.goal && s.goal.who === u.type)); };
+// Why this dome can't be used now, or (with a tile) not there. null = go ahead.
+export function domeBlocked(s, team, kind, x = null, z = null, asUlt = false) {
+  const g = s.domes && s.domes[team], c = DOMES_CONFIG[kind];
+  if (!c || (!g && !asUlt)) return 'off';
+  if (s.winner || s.turn !== team) return 'turn';
+  if (cmdFrozen(s, team)) return 'down';
+  if (!asUlt && g.cd > 0) return 'cd';
+  if (!asUlt && s.ap < c.cost) return 'ap';
+  if (x === null) return null;
+  if (!inBounds(x, z)) return 'out';
+  const at = domeSpot(s.board.length, x, z), area = domeTiles(at), inA = (t) => area.some((a) => a.x === t.x && a.z === t.z);
+  if (domesOf(s).some((d) => area.some((t) => domeIn([d], t.x, t.z)))) return 'overlap';
+  for (const u of s.units) {
+    if (!u.alive || isDome(u)) continue;
+    const n = tilesOf(u).filter(inA).length; if (!n) continue;
+    if (u.team !== team && undomeable(s, u)) return 'strong';
+    if (n < tilesOf(u).length) return 'half';
+    if (u.team !== team && u.domed !== undefined && s.turnNumber - u.domed <= DOME.rest) return 'again';
+  }
+  return null;
+}
+function placeDome(s, team, kind, x, z) {
+  if (!Number.isInteger(x) || !Number.isInteger(z) || domeBlocked(s, team, kind, x, z, true)) return null;
+  s.domes = s.domes || {}; s.propSeq = (s.propSeq || 0) + 1;
+  const c = DOMES_CONFIG[kind], at = domeSpot(s.board.length, x, z);
+  const d = { id: team + '-dome-' + s.propSeq, type: kind, team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, life: DOME.life };
+  s.units.push(d);
+  return { type: 'dome', phase: 'cast', kind, name: c.name, unitId: d.id, team, at, tiles: domeTiles(at), inside: underDome(s, d).map((u) => u.id) };
+}
+// Wood, Steel or Ice Dome around (x, z). Returns the event or null.
+export function performDome(s, team, kind, x, z) {
+  useBoard(s);
+  if (!DOME_KINDS.includes(kind) || domeBlocked(s, team, kind, x, z)) return null;
+  const ev = placeDome(s, team, kind, x, z); if (!ev) return null;
+  s.ap -= DOMES_CONFIG[kind].cost; s.domes[team].cd = DOME.cooldown; s.domes[team].n++; ev.cost = DOMES_CONFIG[kind].cost;
+  return ev;
+}
+// The dome is gone: from now on the stacks of the people who were inside run out.
+function dropStacks(s, d) { for (const u of underDome(s, d)) if (u.stack && u.team === d.team) u.stack.turns = DOME.keep + (s.turn === d.team ? 0 : 1); }
+function domeBroke(s, d) {
+  dropStacks(s, d);
+  if (d.type !== 'iceDome') return;
+  for (const u of livingUnits(s, opposing(d.team))) if (!isProp(u) && !undomeable(s, u) && chebyshev(u, d) <= 1) setStatus(u, 'chill', { turns: s.turn === u.team ? 2 : 1 });
+}
+// Start of `team`'s turn: stacks run out or grow, Quota Dome drains, old domes vanish, the clock ticks.
+function domeTurn(s, team) {
+  const out = [], g = s.domes[team], mine = domesOf(s).filter((d) => d.team === team);
+  if (g && g.cd > 0) g.cd--;
+  for (const u of livingUnits(s, team)) if (u.stack && u.stack.turns > 0 && --u.stack.turns <= 0) delete u.stack;
+  for (const d of mine) {
+    const c = DOMES_CONFIG[d.type], ev = { type: 'dome', phase: 'tick', kind: d.type, name: c.name, unitId: d.id, team, stacked: [], hits: [] };
+    for (const u of underDome(s, d)) {
+      if (isProp(u)) continue;
+      if (u.team === team && DOME.stacks) { addStack(u, c.stack); ev.stacked.push({ unitId: u.id, atk: u.stack.atk, def: u.stack.def }); }
+      if (d.type !== 'quotaDome' || s.winner) continue;
+      if (u.team !== team) { ev.hits.push(hit(s, { team }, u, grow(s, team, u, DOME.drain))); continue; }
+      const n = Math.min(DOME.drain, u.hp - 1); u.hp -= n;
+      if (n > 0) ev.hits.push({ unitId: u.id, damage: n, killed: false, hpAfter: u.hp, at: { x: u.x, z: u.z } });
+    }
+    if (ev.stacked.length || ev.hits.length) out.push(ev);
+    if (--d.life <= 0) { dropStacks(s, d); d.alive = false; d.hp = 0; d.downed = true; out.push({ type: 'dome', phase: 'gone', kind: d.type, name: c.name, unitId: d.id, team }); }
+  }
+  return out;
+}
+
 /* ------------------------------ monster ULTs (v2.30) ------------------------------ */
 // Charged like the commander's: own speed, own number of uses (0 AP). A monster whose ULT is
 // still running has to wait until it is over. Effects last a few of the owner's turns: auras/frenzy live in u.status,
@@ -1170,12 +1263,12 @@ export const zonesOf = (s) => s.zones || [];
 // Sanctuary Grove: share of damage that still gets through for a unit standing in its own team's grove.
 const sanctuaryCut = (s, u) => (zonesOf(s).some((zn) => zn.id === 'sanctuary' && zn.team === u.team && inZone(zn, u)) ? 1 - MONSTER_ULTS.forestGolem.cut : 1);
 // Maelstrom: an enemy whirlpool under the unit doubles the AP cost of its moves.
-export const inMaelstrom = (s, u) => zonesOf(s).some((zn) => zn.id === 'maelstrom' && zn.team !== u.team && inZone(zn, u));
+export const inMaelstrom = (s, u) => zonesOf(s).some((zn) => zn.id === 'maelstrom' && zn.team !== u.team && inZone(zn, u) && !shut(s, zn, u));
 export function mUltTargets(s, u) {
   const m = monsterUltOf(u.type); if (!m) return [];
   if (m.kind !== 'tile') return [{ x: u.x, z: u.z }];
   const out = [];
-  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (chebyshev(u, { x, z }) <= m.range) out.push({ x, z });
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (chebyshev(u, { x, z }) <= m.range && !sealed(s, u, { x, z })) out.push({ x, z });
   return out;
 }
 // One pulse of a lasting effect (on cast and at the start of each later owner turn). Adds hits/heals to ev.
@@ -1185,7 +1278,7 @@ function mUltPulse(s, id, team, src, ev) {
     const zn = id === 'maelstrom' ? src : { x: src.x, z: src.z, r: 1 };
     const caster = id === 'maelstrom' ? unitById(s, src.by) : src;
     const type = caster && caster.type !== 'symbol' ? caster.type : (id === 'maelstrom' ? 'seaSerpent' : 'flameDragon');
-    const foes = livingUnits(s, opposing(team)).filter((f) => !beyond(null, f) && (id === 'infernoAura' ? chebyshev(f, src) <= 1 : inZone(zn, f)));
+    const foes = livingUnits(s, opposing(team)).filter((f) => !beyond(null, f) && !shut(s, zn, f) && (id === 'infernoAura' ? chebyshev(f, src) <= 1 : inZone(zn, f)));
     for (const f of foes) {
       if (s.winner) break;
       const dmg = Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));
@@ -1266,13 +1359,14 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
   useBoard(state);
   const medic = medicOf(state, unit); if (medic && cfgOf(unit).isSymbol) maxTiles = 2;   // White Aura: two tiles for 1 AP
   const mode = cfgOf(unit).isSymbol ? 'walk' : movementOf(unit);
-  const apMult = (unit.status && unit.status.charge) || inMaelstrom(state, unit) ? 2 : 1;
+  const apMult = (unit.status && (unit.status.charge || unit.status.chill)) || inMaelstrom(state, unit) ? 2 : 1;
+  const domes = domesOf(state), roof = domeIn(domes, unit.x, unit.z), side = (x, z) => domeIn(domes, x, z) === roof;   // nobody walks through a dome
   const start = key(unit.x, unit.z);
   const dist = new Map([[start, 0]]), prev = new Map(), paths = new Map([[start, []]]), used = new Map([[start, 0]]);
   const giant = isGiant(unit);
   // A Colossus moves its whole body: every tile must be clear, and a step costs the dearest tile it newly enters.
-  const free = giant ? (x, z) => tilesOf(unit, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(state, t.x, t.z, unit))
-    : (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit);
+  const free = giant ? (x, z) => tilesOf(unit, x, z).every((t) => inBounds(t.x, t.z) && side(t.x, t.z) && !unitAt(state, t.x, t.z, unit))
+    : (x, z) => inBounds(x, z) && side(x, z) && !unitAt(state, x, z, unit);
   const flying = !!cfgOf(unit).flying && !giant;
   // Flyers: water/forest/crates/gaps cost 1 to pass over; `land` says where the move may end.
   const overCost = (x, z) => {
@@ -1374,7 +1468,8 @@ export function specialMoves(state, unit) {
   const sp = cfgOf(unit).special;
   if (!sp) return [];
   const out = [];
-  const land = (x, z) => inBounds(x, z) && !unitAt(state, x, z, unit) && Number.isFinite(enterCost(unit, terrainAt(state, x, z)));
+  const domes = domesOf(state), roof = domeIn(domes, unit.x, unit.z), side = (x, z) => domeIn(domes, x, z) === roof;
+  const land = (x, z) => inBounds(x, z) && side(x, z) && !unitAt(state, x, z, unit) && Number.isFinite(enterCost(unit, terrainAt(state, x, z)));
   if (sp.kind === 'leap') {
     for (const [dx, dz] of sp.offsets) {
       const x = unit.x + dx, z = unit.z + dz;
@@ -1383,7 +1478,7 @@ export function specialMoves(state, unit) {
   } else if (NEW_SPECIAL_KINDS.includes(sp.kind)) {
     const style = NEW_MOVE_STYLE[sp.kind];
     for (const t of NEW_MONSTERS[unit.type].purpleMoveTiles(unit, { board: state.board, units: state.units })) {
-      if (!land(t.x, t.z)) continue;
+      if (!land(t.x, t.z) || (t.path || []).some((q) => !side(q.x, q.z))) continue;
       out.push({ x: t.x, z: t.z, cost: sp.cost, style, name: sp.name, path: t.path });
     }
   } else if (sp.kind === 'slide') {
@@ -1391,7 +1486,7 @@ export function specialMoves(state, unit) {
       const path = [];
       for (let i = 1; i <= sp.max; i++) {
         const x = unit.x + dx * i, z = unit.z + dz * i;
-        if (!inBounds(x, z)) break;
+        if (!inBounds(x, z) || !side(x, z)) break;
         const blocked = unitAt(state, x, z, unit) || !Number.isFinite(enterCost(unit, terrainAt(state, x, z)));
         if (blocked && !sp.fly) break;
         path.push({ x, z });
@@ -1462,24 +1557,30 @@ export function attackTargets(state, unit, from = unit) {
 
 // Line of sight (v2.11): a shot from tile a to tile b is blocked if the straight line between the tile centres
 // passes through the inside of a tall obstacle. Adjacent tiles always see each other.
-export function clearLine(state, a, b) {
+// `skip` = the dome being shot at, it doesn't hide itself.
+export function clearLine(state, a, b, skip = null) {
   const dx = b.x - a.x, dz = b.z - a.z, steps = Math.max(Math.abs(dx), Math.abs(dz)) * 6;
   if (steps <= 6) return true;
+  const domes = domesOf(state).filter((d) => d !== skip), roof = domeIn(domes, a.x, a.z);
   for (let i = 1; i < steps; i++) {
     const px = a.x + dx * i / steps, pz = a.z + dz * i / steps;
     const tx = Math.round(px), tz = Math.round(pz);
     if ((tx === a.x && tz === a.z) || (tx === b.x && tz === b.z)) continue;
     if (Math.abs(px - tx) > 0.42 || Math.abs(pz - tz) > 0.42) continue;   // only the tile's inside, not its corners
     if (inBounds(tx, tz) && CONFIG.terrain[terrainAt(state, tx, tz)].tall) return false;
-    if (state.units && state.units.some((u) => u.alive && u.x === tx && u.z === tz && isProp(u))) return false;   // barricades soak shots
+    if (domes.length && domeIn(domes, tx, tz) !== roof) return false;
+    if (state.units && state.units.some((u) => u.alive && u.x === tx && u.z === tz && isProp(u) && !isDome(u))) return false;   // barricades soak shots
   }
   return true;
 }
 // Can unit/position A hit B within `range`? Multi-tile units use any pair of tiles in range with a clear line.
 export function canSee(state, A, B, range) {
+  const dome = isDome(B) ? B : null;
+  if (dome ? cfgOf(dome).solid : sealed(state, A, B)) return false;
+  if (dome) { const roof = domeAt(state, A.x, A.z); if (roof) return roof === dome; }   // from the inside: always in reach
   for (const p of tilesOf(A)) for (const q of tilesOf(B)) {
     const d = Math.max(Math.abs(p.x - q.x), Math.abs(p.z - q.z));
-    if (d <= range && (d <= 1 || clearLine(state, p, q))) return true;
+    if (d <= range && (d <= 1 || clearLine(state, p, q, dome))) return true;
   }
   return false;
 }
@@ -1563,6 +1664,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const line = lineCut(state, defender, dPos);
   raw *= line;                                                                               // Hold the Line
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
+  if (state.domes) raw *= (1 + (o.counter ? 0 : stackBonus(attacker).atk)) * (1 - stackBonus(defender).def);   // stacks from a dome
   raw *= grownMult(state, attacker.team, defender);
   if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
@@ -1672,7 +1774,7 @@ export function pileOnFoes(state, attacker, defender, at = attacker) {
   if (attacker.zerk) return [];   // nobody wants to be near him
   const pos = at === attacker ? attacker : { type: attacker.type, x: at.x, z: at.z };
   return state.units.filter((n) => n.alive && n.team !== attacker.team && n !== defender && !isProp(n) && !n.frozen &&
-    !(n.status && (n.status.stun || n.status.charge)) && !cfgOf(n).isSymbol && cfgOf(n).atk > 0 && chebyshev(n, pos) === 1);
+    !(n.status && (n.status.stun || n.status.charge)) && !cfgOf(n).isSymbol && cfgOf(n).atk > 0 && chebyshev(n, pos) === 1 && !sealed(state, n, pos));
 }
 // Damage of one Pile-On swing (no crit, no guard, no counter).
 export const pileDamage = (state, n, attacker, at = null) =>
@@ -1740,6 +1842,7 @@ export function endTurn(state) {
     if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
     if (st.calm && st.calm === ending) delete st.calm;
     if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
+    if (st.chill && u.team === state.turn && --st.chill.turns <= 0) delete st.chill;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
   }
   // v2.33 Rewrite the Quota: element shifts and wings count down on the caster's turns; Cleo's opening rush ends.
@@ -1752,6 +1855,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.alive && u.team === state.turn && stealthy(u)) { if (!u.loud) u.quiet = (u.quiet || 0) + 1; u.loud = false; }
   const calmed0 = [];   // v2.71 berserk counts down on his own turns
   for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
+  if (state.domes) for (const d of domesOf(state)) if (d.team !== state.turn) for (const u of underDome(state, d)) if (u.team === state.turn) u.domed = state.turnNumber;   // spent this turn locked in
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
   const next = opposing(state.turn);
   state.turn = next;
@@ -1763,8 +1867,9 @@ export function endTurn(state) {
   for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; delete u.cut; }
   // Glacier Walls melt when their builder's turn comes round for the last time.
   const melted = [];
-  for (const w of state.units) if (w.alive && w.life && w.team === next && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
+  for (const w of state.units) if (w.alive && w.life && w.team === next && !isDome(w) && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
   if (melted.length) events.push({ type: 'melt', team: next, ids: melted });
+  if (state.domes) { events.push(...domeTurn(state, next)); if (state.winner) { syncDeaths(state); return events; } }
   if (state.fog) delete state.fog[next];
   // Life-Break thaws when the freezer's turn comes round; a cooldown active ticks down.
   for (const u of state.units) if (u.frozen && u.frozen.by === next) delete u.frozen;
@@ -1880,6 +1985,7 @@ export function hasUsefulAction(state, team = state.turn) {
   if (state.winner || state.turn !== team) return false;
   if (ultReady(state, team) && !cooldownOf(state, team)) return true;
   if (mUltReady(state, team) && mUltUnits(state, team).some((u) => !mUltBlocked(state, u))) return true;   // a ready monster ULT (0 AP)   // an unused, charged ULT is always an option (0 AP)
+  if (state.domes && state.domes[team] && DOME_KINDS.some((k) => !domeBlocked(state, team, k))) return true;
   return livingUnits(state, team).some((u) => canStillAct(state, u));
 }
 // Anything left for this one piece: a hit, a step, a skill, a swap (v2.158: NEXT skips everybody else)
@@ -1899,13 +2005,15 @@ export const stimCost = (u) => Math.max(1, Math.round(u.maxHp * ((cfgOf(u).abili
 
 // Tiles of a straight lane from the unit (exclusive) in direction d, up to `len` tiles (or the board edge).
 // Tiles in a straight line from `from`. With a board, the line stops at a tall obstacle (it soaks the shot).
-export function laneTiles(from, d, len = SIZE, board = null) {
+// With the fight's state it also ends on the first tile behind a dome's wall (that is where it hits the dome).
+export function laneTiles(from, d, len = SIZE, board = null, state = null) {
   const out = [];
   for (let i = 1; i <= len; i++) {
     const x = from.x + d[0] * i, z = from.z + d[1] * i;
     if (!inBounds(x, z)) break;
     if (board && CONFIG.terrain[board[z][x]].tall) break;
     out.push({ x, z });
+    if (state && sealed(state, from, { x, z })) break;
   }
   return out;
 }
@@ -1935,6 +2043,7 @@ export function abilityBlocked(state, u) {
 // The builder's own old ice shatters first, so it is no obstacle: that is how a broken cage gets repaired.
 const canFreeze = (state, u, t) => {
   if (!inBounds(t.x, t.z)) return false;
+  if (sealed(state, u, t)) return false;
   const o = unitAt(state, t.x, t.z);
   return (!o || (isProp(o) && o.owner === u.id)) && Number.isFinite(CONFIG.terrain[terrainAt(state, t.x, t.z)].move);
 };
@@ -1947,7 +2056,7 @@ export function abilityTargets(state, u) {
   useBoard(state);
   if (abilityBlocked(state, u)) return [];
   const ab = abilityOf(u), out = [];
-  const allies = livingUnits(state, u.team), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f) && !beyond(u, f));
+  const allies = livingUnits(state, u.team).filter((a) => !shut(state, u, a)), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f) && !beyond(u, f) && !shut(state, u, f));
   if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'regrowth') {
     if (allies.some((a) => a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
@@ -1955,7 +2064,7 @@ export function abilityTargets(state, u) {
     // Any empty neighbouring tile a person could stand on (no water, obstacle or gap).
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const x = u.x + dx, z = u.z + dz;
-      if ((!dx && !dz) || !inBounds(x, z) || unitAt(state, x, z)) continue;
+      if ((!dx && !dz) || !inBounds(x, z) || unitAt(state, x, z) || sealed(state, u, { x, z })) continue;
       const t = terrainAt(state, x, z);
       if (t === 'Water' || !Number.isFinite(CONFIG.terrain[t].move)) continue;
       out.push({ x, z });
@@ -1991,11 +2100,11 @@ export function abilityTargets(state, u) {
   } else if (ab.kind === 'ally') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.kind === 'enemy') {
-    for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
+    for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ ...(isDome(f) ? domeTiles(f).find((t) => !unitAt(state, t.x, t.z)) || domeTiles(f)[4] : { x: f.x, z: f.z }), unitId: f.id });
   } else if (ab.kind === 'slam') {
     for (const [name, d] of Object.entries(SLAM_DIRS)) {
       const tiles = slamTargetTiles(u, name).map(([r, c]) => ({ x: c, z: r }));
-      if (!tiles.some((t) => foes.some((f) => covers(f, t.x, t.z)))) continue;
+      if (!foesOn(state, u, tiles).some((f) => !fogged(state, f) && !beyond(u, f))) continue;
       for (const t of tiles) out.push({ x: t.x, z: t.z, dir: d, dirName: name, lane: tiles });
     }
   } else if (ab.kind === 'arc') {
@@ -2003,9 +2112,9 @@ export function abilityTargets(state, u) {
     for (const o of arcOptions(state, u)) for (const t of o.lane) if (!out.some((p) => p.x === t.x && p.z === t.z)) out.push({ x: t.x, z: t.z, dir: o.dir, lane: o.lane });
   } else if (ab.kind === 'line') {
     for (const d of DIRS) {
-      const lane = laneTiles(u, d, ab.length || SIZE, state.board);
+      const lane = laneTiles(u, d, ab.length || SIZE, state.board, state);
       if (!lane.length) continue;
-      if (ab.id === 'volley' && !lane.some((t) => foes.some((f) => f.x === t.x && f.z === t.z))) continue;
+      if (ab.id === 'volley' && !foesOn(state, u, lane).some((f) => !fogged(state, f) && !beyond(u, f))) continue;
       for (const t of lane) out.push({ x: t.x, z: t.z, dir: d, lane });
     }
   }
@@ -2025,14 +2134,15 @@ export function formationAllies(state, k) {
 }
 export function canSwap(state, u, a, range) {
   if (a === u || !a.alive || a.team !== u.team || isProp(a) || cfgOf(a).isSymbol || isGiant(a) || a.frozen || isRooted(a) || (a.status && a.status.charge)) return false;
-  if (chebyshev(a, u) > range) return false;
+  if (chebyshev(a, u) > range || sealed(state, u, a)) return false;
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.jam)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.jam || a.status.chill)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
+  if (cfgOf(d).solid) damage = 0;   // Quota Dome
   const cuts = cutsWith(abilityId) && !d.cut && canCut(source, d);   // before the shield is used up
   const shielded = consumeAegis(d);
   const rd = {}, dealt = redirect(state, d, damage, source.team, rd);
@@ -2064,10 +2174,10 @@ export function novaDamage(source, target) {
 function fireNova(state, u) {
   const { dir } = u.status.charge;
   delete u.status.charge;
-  const lane = laneTiles(u, dir, SIZE, state.board);
+  const lane = laneTiles(u, dir, SIZE, state.board, state);
   const hits = [];
   for (const t of lane) {
-    const v = unitAt(state, t.x, t.z);
+    const wall = domeBetween(state, u, t), v = wall || unitAt(state, t.x, t.z);   // a dome stops the beam, whoever's it is
     if (!v) continue;
     hits.push(hit(state, u, v, grow(state, u.team, v, novaDamage(u, v))));
     if (state.winner) break;
@@ -2096,22 +2206,21 @@ export function performAbility(state, u, x, z) {
     const a = unitById(state, t.unitId); setStatus(a, 'aegis', true); ev.targetId = a.id;
   } else if (ab.id === 'eruption') {
     const target = unitById(state, t.unitId), main = abilityDamage(state, u, target, ab.mult);
-    const near = livingUnits(state, opposing(u.team)).filter((f) => f !== target && chebyshev(f, target) === 1);
+    const near = livingUnits(state, opposing(u.team)).filter((f) => f !== target && chebyshev(f, target) === 1 && !shut(state, u, f) && !cfgOf(f).solid);
     const splash = near.map((f) => [f, Math.max(1, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash))]);
     ev.hits.push(hit(state, u, target, main));
     for (const [f, dmg] of splash) { if (state.winner) break; ev.hits.push(hit(state, u, f, dmg)); }
   } else if (ab.id === 'volley') {
     ev.dir = t.dir; ev.lane = t.lane;
-    for (const p of t.lane) {
-      const f = unitAt(state, p.x, p.z);
-      if (!f || f.team === u.team) continue;
+    for (const f of foesOn(state, u, t.lane)) {
       ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
       if (state.winner) break;
     }
   } else if (ab.id === 'slam') {
     // Knockback geometry from giantMonstersData (farthest target first); damage uses the normal formula.
     ev.dir = t.dir; ev.lane = t.lane; ev.pushes = [];
-    const view = { board: state.board, units: state.units.map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk, hp: Infinity, alive: v.alive })) };
+    // Tiles on the other side of a dome's wall count as rock: nobody there is hit, nobody is pushed through.
+    const view = { board: state.board.map((row, z) => row.map((q, x) => (sealed(state, u, { x, z }) ? 'Pillar' : q))), units: state.units.filter((v) => !isDome(v) && !sealed(state, u, v)).map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk, hp: Infinity, alive: v.alive })) };
     const plan = resolveLockdownSlam(view, view.units.find((v) => v.id === u.id), t.dirName, { ability: { ...ENFORCER.ability, power: ab.power, crashBonus: ab.crashBonus } });
     for (const h of plan.hits) {
       const f = unitById(state, h.unitId), firm = treeCut(state, f) < 1;   // Tree Aura: nobody in the circle can be pushed
@@ -2130,6 +2239,7 @@ export function performAbility(state, u, x, z) {
       }
       if (state.winner) break;
     }
+    for (const d of foesOn(state, u, t.lane).filter(isDome)) if (!state.winner) ev.hits.push(hit(state, u, d, abilityDamage(state, u, d, ab.power)));
   } else if (ab.id === 'barricade') {
     // Max 1 per Scrapper: an older barricade of his crumbles when he builds a new one.
     const old = state.units.find((w) => w.alive && isProp(w) && w.owner === u.id);
@@ -2169,7 +2279,7 @@ export function performAbility(state, u, x, z) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.jam; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.jam; delete a.status.chill; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
@@ -2192,11 +2302,7 @@ export function performAbility(state, u, x, z) {
     if (!f.alive && !isProp(f) && u.alive && !state.winner && (u.chain || 0) < RAGE.chain) { u.chain = (u.chain || 0) + 1; u.encore = true; u.abilityUsed = null; ev.again = true; }
   } else if (ab.id === 'redArc') {
     ev.dir = t.dir; ev.lane = t.lane;
-    const seen = new Set();
-    for (const p of t.lane) {
-      const f = unitAt(state, p.x, p.z);
-      if (!f || f.team === u.team || seen.has(f.id)) continue;
-      seen.add(f.id);
+    for (const f of new Set(foesOn(state, u, t.lane))) {
       ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult), ab.id));
       if (state.winner) break;
     }
@@ -2211,7 +2317,7 @@ export function performAbility(state, u, x, z) {
     if (f.alive && !r.fogged && !cfgOf(f).isSymbol) { setStatus(f, 'stun', (state.turnNumber + (f.team === 'player' && state.turn === 'enemy' ? 1 : 0)) + ':' + f.team); f.stunTurn = state.turnNumber; r.stunned = true; }
   } else if (ab.id === 'nova') {
     setStatus(u, 'charge', { dir: t.dir, turns: ab.charge });
-    ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir, SIZE, state.board);
+    ev.phase = 'charge'; ev.dir = t.dir; ev.lane = laneTiles(u, t.dir, SIZE, state.board, state);
   }
   syncDeaths(state);
   return [ev];

@@ -1,5 +1,7 @@
 // Capsule Coliseum — 3D models and board visuals (Three.js).
 import * as THREE from '../vendor/three.module.min.js';
+import { isDome } from './domes.js';
+import { buildDome } from './domeLook.js';
 import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
@@ -140,6 +142,10 @@ export function createModel3D(type, team, cmd = null, rival = null) {
   const town = CONFIG.monsters[type] && CONFIG.monsters[type].coat ? CONFIG.monsters[type] : null;
   { const st = CONFIG.monsters[type]; if (st && (st.modelAs || st.look)) type = st.modelAs || st.look; }   // v2.64 story units borrow a body when they have no sprite
   if (CONFIG.monsters[type] && CONFIG.monsters[type].cmdBody) return createCommanderModel(CONFIG.monsters[type].cmdBody, team);   // v2.88 a commander as a plain enemy piece
+  if (isDome({ type })) {   // the commander's domes: no base and no tap target, taps go to whoever is inside
+    const root = new THREE.Group(), body = buildDome(type, TS); root.add(body);
+    root.userData = { body, spin: [], hit: null, giant: true }; return root;
+  }
   if (CONFIG.monsters[type] && CONFIG.monsters[type].footprint) return createGiantModel(type, team);
   if ((type === 'symbol' || (CONFIG.monsters[type] && CONFIG.monsters[type].fieldCmd)) && cmd) return createCommanderModel(cmd, team, rival);
   const root = new THREE.Group(), body = new THREE.Group();

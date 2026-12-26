@@ -1,8 +1,9 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, diveIfHurt, ultDodged
+  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, diveIfHurt, ultDodged
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { isDome } from '../src/domes.js';
 import { performSub } from '../src/safeZone.js';
 import { wayOut, follows } from '../src/bossTells.js';
 
@@ -14,6 +15,7 @@ export function assertInvariants(state) {
     if (u.alive !== (u.hp > 0)) throw new Error('alive flag mismatch for ' + u.id);
     if (!u.alive) continue;
     for (const t of tilesOf(u)) {
+      if (isDome(u)) break;   // stands over its tiles, doesn't take them
       if (t.x < 0 || t.z < 0 || t.x >= SIZE || t.z >= SIZE) throw new Error('out of bounds ' + u.id);
       const k = t.x + ',' + t.z;
       if (seen.has(k)) throw new Error('two units on ' + k);
@@ -53,6 +55,8 @@ export function applyAction(state, action, rng) {
     if (!performSnap(state, unitById(state, action.unitId))) throw new Error('AI proposed an illegal snap');
   } else if (action.type === 'sub') {
     if (!performSub(state, unitById(state, action.unitId), action.inId)) throw new Error('AI proposed an illegal sub: ' + JSON.stringify(action));
+  } else if (action.type === 'dome') {
+    if (!performDome(state, state.turn, action.kind, action.x, action.z)) throw new Error('AI proposed an illegal dome: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
   diveIfHurt(state);   // the harbor serpent goes under once she is hurt badly in one turn
   return true;

@@ -5,6 +5,7 @@
 //  - "hold the formation" (holdGoal.js): everybody gets behind the shield and stays there.
 import { reachable, performMove, cloneState, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt, ultDodged, swapped } from './rules.js';
 import { planAction } from './ai.js';
+import { createDomeMind } from './domePlan.js';
 import { wayOut } from './bossTells.js';
 import { isDodge, dodger, dodgeAuto } from './dodgeGoal.js';
 import { isHold, holdGuard, holdKids, inFormation, HOLD } from './holdGoal.js';
@@ -41,11 +42,12 @@ function breaksRanks(s, a) {
   return !performMove(c, unitById(c, u.id), a.x, a.z) || outside(c) > outside(s);
 }
 
+const domes = createDomeMind(planAction);   // the commander's domes + Quota Dome
 export function autoAction(state, team = 'player', level = 'normal', rng = Math.random) {
   if (state.winner || state.turn !== team) return { type: 'end' };
   if (isDodge(state)) return dodgeAuto(state, tilesFor(state, dodger(state)));
   const first = dodge(state, team) || heroUlt(state, team); if (first) return first;
-  if (!isHold(state) || team !== 'player') return planAction(state, team, level, rng);
+  if (!isHold(state) || team !== 'player') return (state.domes && team === 'player' ? domes.next : planAction)(state, team, level, rng);
   const close = closeRanks(state); if (close) return close;
   const a = planAction(state, team, level, rng); if (!breaksRanks(state, a)) return a;
   for (const u of livingUnits(state, team)) for (const d of attackTargets(state, u)) if (canAttack(state, u, d)) return { type: 'attack', attackerId: u.id, defenderId: d.id };

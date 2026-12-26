@@ -122,7 +122,7 @@ export function fillPractice(s, o) {
     if (u.hp < to) { u.hp = to; healed.push(u.id); }
   }
   if (o.free && s.turn === 'player') {
-    s.ap = FREE_AP;
+    s.ap = FREE_AP; if (s.domes && s.domes.player) s.domes.player.cd = 0;
     for (const u of s.units) if (u.team === 'player') { delete u.abilityUsed; delete u.movedAt; delete u.attackedAt; delete u.acted; }
   } else if (s.turn === 'player' && s.ap > apMaxOf(s, 'player') + 5) s.ap = apMaxOf(s, 'player');   // free roam was switched off
   if (o.ult) { setUltFill(s, 'player', 1); fillRage(s, 'player'); }

@@ -3,6 +3,7 @@
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, ultUses, ultSpeed, usesText, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
+import { DOMES_CONFIG } from './domes.js';
 import { DEMO_LOCK } from './demo.js';
 import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
@@ -61,6 +62,8 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #resultXp .xpBar{display:block;flex:none;margin-top:8px;height:9px}#resultXp .xpBar i{transition:width .9s ease-out}
 #resultXp .up{margin-top:9px;font-weight:900;letter-spacing:.1em;color:#ffd75a}#resultXp .nx{margin-top:7px;font-size:11px;color:#9fb4d0}
 .cmSrc .mu{display:block;margin-top:4px}.cmSrc .mu em{font-style:normal;font-weight:900;color:#ffd75a}
+#ultPanel .domeRow{display:flex;gap:6px;margin:8px 0}#ultPanel .domeRow button{flex:1 1 0;min-width:0;min-height:52px;padding:5px 2px;font-size:11px;font-weight:900;border-bottom:4px solid var(--dc)}#ultPanel .domeRow button small{display:block;font-size:10px;font-weight:700;opacity:.9}
+#ultPanel .domeRow button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}#ultPanel .domeRow button[disabled]{opacity:.45}#ultPanel .ultRow svg{width:36px;height:36px;flex:none}
 #ultPanel .fallen button small{display:block;color:#ffd75a;font-weight:900;font-size:8px;letter-spacing:-.02em;overflow-wrap:anywhere}
 `;
 
@@ -85,18 +88,18 @@ export function initCommanderUI(ctx) {
   const close = () => { open = false; drop(); panel.classList.add('hidden'); ctx.onMode(null); };
   const toList = () => { drop(); ctx.onMode(null); paint(); };
   // The left button of a ULT's own panel: back to the list, or out when there is no list.
-  const backBtn = (s) => (s.options.length > 1 ? '<button id="ultBack">◀ ALL ULTS</button>' : '<button id="ultCancel">CANCEL</button>');
+  const backBtn = (s) => (s.options.length > 1 || s.domes ? '<button id="ultBack">◀ BACK</button>' : '<button id="ultCancel">CANCEL</button>');
   const bindBack = () => { const b = $('ultBack'), c = $('ultCancel'); if (b) b.addEventListener('click', () => { click(); toList(); }); if (c) c.addEventListener('click', () => { click(); close(); }); };
   btn.addEventListener('click', () => {
     const s = ctx.status(); if (!s || !s.canAct) return;
     if (open) { click(); close(); return; }
-    if (!s.left || (s.options.length === 1 && !s.ready)) {
+    if (!s.domes && (!s.left || (s.options.length === 1 && !s.ready))) {
       try { sfx.error(); } catch (e) { /* */ }
       ctx.log(s.down ? 'Your field commander has fallen — no ULT left for the rest of this fight.' : s.frozen ? 'Your Commander is frozen — no ULT this turn.' : !s.left ? 'Every ULT of your team has been used.' : s.cd ? s.options[0].name + ' is ready again in ' + s.cd + ' turn' + (s.cd > 1 ? 's' : '') + '.' : s.turnUsed ? 'One ULT per turn. The next one can go off on your next turn.' : 'ULT ' + s.pct + '% — it builds up as your monsters deal and take damage.');
       return;
     }
     click(); open = true; drop();
-    if (s.options.length === 1) choose(s.options[0]); else toList();
+    if (s.options.length === 1 && !s.domes) choose(s.options[0]); else toList();
   });
   // Somebody's ULT was picked: open its own panel and the way to aim it.
   function choose(o) {
@@ -108,14 +111,32 @@ export function initCommanderUI(ctx) {
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
     ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : U0.aura ? 'aura' : null); paint();
   }
-  const look = (s) => JSON.stringify(s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left]));
+  const look = (s) => JSON.stringify([s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left]), s.domes]);
+  // The commander's domes (domes.js): one row in the list, then pick a dome, tap the board, put it up.
+  const DOME_PIC = '<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 29a14 16 0 0 1 28 0z" fill="#7cc8ff88" stroke="#1b1814" stroke-width="2.6"/><path d="M18 13v16M10 16.5c2 3 3 8 3 12.5M26 16.5c-2 3-3 8-3 12.5" stroke="#1b1814" stroke-width="1.8" fill="none"/></svg>';
+  const domeRow = (d) => '<button id="domeOpen" class="ultRow' + (d.ready ? ' on' : '') + '"' + (d.ready ? '' : ' disabled') + '>' + DOME_PIC + '<span><b>DOMES</b><small>Lock somebody in or keep them safe</small></span><em>' + (d.why || '1 TO 3 AP') + '</em></button>';
+  let domeKind = 'steelDome';
+  function openDomes() {
+    const s = ctx.status(); if (!s || !s.canAct || !s.domes || !s.domes.ready) return false;
+    open = true; drop(); pickKey = 'dome'; const fits = s.domes.list.filter((d) => !d.why).map((d) => d.kind); if (!fits.includes(domeKind)) domeKind = fits[fits.length - 1];
+    ctx.onMode('dome'); paint(); return true;
+  }
+  function paintDome(s) {
+    const A = pickArea, c = DOMES_CONFIG[domeKind], at = A.x != null ? ctx.domeInfo(domeKind, A.x, A.z) : null;
+    panel.innerHTML = '<div class="who">' + esc(COMMANDERS[s.cmd].name.toUpperCase()) + ' · ONE DOME EVERY ' + s.domes.every + ' TURNS</div><div class="domeRow">' + s.domes.list.map((d) => '<button data-dome="' + d.kind + '" style="--dc:#' + d.color.toString(16).padStart(6, '0') + '" class="' + (d.kind === domeKind ? 'on' : '') + '"' + (d.why ? ' disabled' : '') + '>' + esc(d.name.toUpperCase()) + '<small>' + d.cost + ' AP</small></button>').join('') + '</div>' +
+      '<div class="pick">' + (at ? at.text : esc(c.short) + '. Tap the board to place it.') + '</div><div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (at && !at.why ? '' : ' disabled') + '>PUT IT UP · ' + c.cost + ' AP</button></div>';
+    panel.classList.remove('hidden'); bindBack();
+    $('ultUse').addEventListener('click', () => { const k = domeKind, x = A.x, z = A.z; close(); ctx.useDome(k, x, z); });
+    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); domeKind = b.dataset.dome; paint(); ctx.refresh(); }));
+  }
   function paintList(s) {
     seen = look(s);
     const pic = (o) => (o.key === 'cmd' ? portrait(o.cmd, 128).src : ctx.unitPic(o.type));
     panel.innerHTML = '<div class="ultTop"><div><h4>' + (s.ready ? 'PICK ONE ULT' : 'YOUR ULTS') + '</h4><div class="who">' + (s.ready ? '0 AP · ONE PER TURN' : s.turnUsed ? 'ONE PER TURN · BACK NEXT TURN' : 'THEY BUILD UP AS YOU FIGHT') + '</div></div><button id="ultCancel" aria-label="Close">✕</button></div>' +
-      '<div class="ultList">' + s.options.map((o) => '<button data-key="' + esc(o.key) + '" class="ultRow' + (o.ready ? ' on' : '') + '"' + (o.ready ? '' : ' disabled') + '><img alt="" src="' + esc(pic(o)) + '"><span><b>' + esc(o.name.toUpperCase()) + '<i>' + esc(o.who) + '</i></b><small>' + esc(o.short) + '</small>' + (o.gone ? '' : '<u><s style="width:' + o.pct + '%"></s></u>') + '</span><em>' + (o.uses > 1 && !o.gone ? o.left + '× LEFT<br>' : '') + esc(o.why || 'READY ▶') + '</em></button>').join('') + '</div>';
+      '<div class="ultList">' + (s.domes ? domeRow(s.domes) : '') + s.options.map((o) => '<button data-key="' + esc(o.key) + '" class="ultRow' + (o.ready ? ' on' : '') + '"' + (o.ready ? '' : ' disabled') + '><img alt="" src="' + esc(pic(o)) + '"><span><b>' + esc(o.name.toUpperCase()) + '<i>' + esc(o.who) + '</i></b><small>' + esc(o.short) + '</small>' + (o.gone ? '' : '<u><s style="width:' + o.pct + '%"></s></u>') + '</span><em>' + (o.uses > 1 && !o.gone ? o.left + '× LEFT<br>' : '') + esc(o.why || 'READY ▶') + '</em></button>').join('') + '</div>';
     panel.classList.remove('hidden'); bindBack();
-    panel.querySelectorAll('.ultRow').forEach((b) => b.addEventListener('click', () => { const o = ctx.status().options.find((q) => q.key === b.dataset.key); if (o && o.ready) { click(); choose(o); } }));
+    if ($('domeOpen')) $('domeOpen').addEventListener('click', () => { click(); openDomes(); });
+    panel.querySelectorAll('.ultRow[data-key]').forEach((b) => b.addEventListener('click', () => { const o = ctx.status().options.find((q) => q.key === b.dataset.key); if (o && o.ready) { click(); choose(o); } }));
   }
   // A monster's ULT: Maelstrom wants a tile on the board, the others just USE.
   function paintMonster(s, o) {
@@ -131,6 +152,7 @@ export function initCommanderUI(ctx) {
     const s = ctx.status();
     if (!open || !s || !s.canAct) { if (open) close(); return; }
     if (!pickKey) { paintList(s); return; }
+    if (pickKey === 'dome') { if (s.domes && s.domes.ready) paintDome(s); else toList(); return; }
     const mine = s.options.find((o) => o.key === pickKey);
     if (!mine || !mine.ready) { if (s.options.length > 1) toList(); else close(); return; }
     if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
@@ -149,15 +171,15 @@ export function initCommanderUI(ctx) {
       ok = !!f;
     }
     if (u.kind === 'area' && (u.modes || u.shape || u.fixed)) {   // v2.39 Glasses Off (CALM / HYPE) and Crimson Wave (+ cross)
-      const A = pickArea, caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size, A.effect) : null;
+      const A = pickArea, dome = u.id === 'quotaDome' && A.x != null ? ctx.domeInfo(u.id, A.x, A.z) : null, caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size, A.effect) : null;
       const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + (u.fixed ? ' caught' : ' hit for <b>' + s.pen + '</b>');
       const n = caught ? (A.effect === 'hype' ? caught.mine : caught.foes) : 0;
       panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4>' +
         (u.modes ? '<div class="rwRow">' + u.modes.map((m) => '<button data-mode="' + m + '" class="' + (A.effect === m ? 'on' : '') + '">' + m.toUpperCase() + '</button>').join('') + '</div>' +
           '<p style="margin:4px 0">' + (A.effect === 'hype' ? 'Your units in the 3×3: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies in the 3×3 can\'t attack or use abilities on their next turn.') + '</p>'
           : u.fixed ? '<p style="margin:4px 0">' + esc(u.desc) + '</p>' : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
-        '<div class="pick">' + (caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' + (ctx.ultWarn(A) || '') : 'Tap the board to place it.') + '</div>' +
-        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
+        '<div class="pick">' + (dome ? dome.text : caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' + (ctx.ultWarn(A) || '') : 'Tap the board to place it.') + '</div>' +
+        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught && !(dome && dome.why) ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
       panel.classList.remove('hidden');
       bindBack();
       $('ultUse').addEventListener('click', () => { const t = { x: A.x, z: A.z, effect: A.effect }; close(); ctx.use(t); });
@@ -217,12 +239,12 @@ export function initCommanderUI(ctx) {
     if (!s) { btn.classList.add('hidden'); if (open) close(); return; }
     btn.classList.remove('hidden');
     btn.style.setProperty('--m', s.left ? s.pct : 0);
-    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', !s.left);
+    btn.classList.toggle('ready', s.ready && s.canAct); btn.classList.toggle('used', !s.left && !(s.domes && s.domes.ready));
     // The ring shows the ULT that is closest to ready.
     const hot = s.options.filter((o) => o.ready);
     btn.querySelector('small').textContent = s.ready ? (hot.length > 1 ? hot.length + ' READY' : s.pen && hot[0].key === 'cmd' ? 'READY ' + s.pen : 'READY') : !s.left ? (s.down ? 'DOWN' : 'USED') : s.cd ? 'CD ' + s.cd : s.frozen && s.options.length === 1 ? 'FROZEN' : s.pct + '%';
     if (!open) return;
-    if (!s.canAct) close(); else if (pickKey ? !s.options.some((o) => o.key === pickKey && o.ready) : look(s) !== seen) paint();
+    if (!s.canAct) close(); else if (pickKey ? (pickKey === 'dome' ? !(s.domes && s.domes.ready) : !s.options.some((o) => o.key === pickKey && o.ready)) : look(s) !== seen) paint();
   }
 
   /* ---------- Choose Commander screen ---------- */
@@ -334,5 +356,5 @@ export function initCommanderUI(ctx) {
     const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
     $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + c.ult.name;
   }
-  return { paintResult, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
+  return { paintResult, openDomes, dome: () => domeKind, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

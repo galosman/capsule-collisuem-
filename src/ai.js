@@ -16,6 +16,7 @@ import {
 import { COMMANDERS, CMD } from './commanders.js';
 import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood } from './ultSense.js';
 import { subOptions, subHp } from './safeZone.js';
+import { domesOf, domeAt, isDome, sealed, underDome } from './domes.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
@@ -97,7 +98,8 @@ function buildContext(state, team, prof) {
       return d !== undefined ? d : 12 + Math.min(...tiles.map((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z))));   // no way there: at least stay near
     };
   }
-  // Where can each enemy hit next turn? (move + range)
+  // Where can each enemy hit next turn? (move + range, not through a dome)
+  const domes = domesOf(state).length > 0;
   for (const f of foes) {
     const c = cfgOf(f);
     if (c.isSymbol || c.atk === 0) continue;
@@ -106,7 +108,7 @@ function buildContext(state, team, prof) {
     for (const k of r.dist.keys()) {
       const [fx, fz] = k.split(',').map(Number);
       for (let x = Math.max(0, fx - c.range); x <= Math.min(SIZE - 1, fx + c.range); x++) {
-        for (let z = Math.max(0, fz - c.range); z <= Math.min(SIZE - 1, fz + c.range); z++) tiles.add(key(x, z));
+        for (let z = Math.max(0, fz - c.range); z <= Math.min(SIZE - 1, fz + c.range); z++) if (!domes || !sealed(state, { x: fx, z: fz }, { x, z })) tiles.add(key(x, z));
       }
     }
     ctx.threats.push({ unit: f, tiles });
@@ -158,10 +160,24 @@ function cageBreak(state, ctx, attacker, block) {
   return Math.max(1, 5 - 0.5 * Math.max(0, ctx.distTo(attacker, block.x, block.z) - ctx.distTo(attacker, attacker.x, attacker.z) + 1));
 }
 
+// A dome (domes.js) in the way. Locked in with nobody to hit: break out. From outside: worth it to free a friend or to get at
+// somebody weak, the more so when the team can finish the job this turn. Otherwise walking past it is the better plan, it is gone soon.
+function domeBreak(state, attacker, dome, dmg) {
+  const roof = domeAt(state, attacker.x, attacker.z), inside = underDome(state, dome), left = Math.ceil(dome.hp / Math.max(1, dmg));
+  const swings = Math.floor(state.ap / CONFIG.attackCost), now = left <= swings;
+  const friends = inside.filter((u) => u.team === attacker.team), foes = inside.filter((u) => u.team !== attacker.team && !isProp(u));
+  const lasts = dome.life > 1 ? 1 : 0.55;   // it falls by itself next round
+  if (roof === dome) return foes.length && !now ? 1.5 : (now ? 6 : 3.2) * lasts;
+  let v = friends.length * 2.2;
+  for (const f of foes) v += cfgOf(f).isSymbol ? 2.5 : 1 + 4 * (1 - f.hp / f.maxHp);
+  return v * lasts * (now ? 1 : 0.45) / Math.sqrt(left);
+}
+
 function attackScore(state, ctx, prof, attacker, at, target) {
   const p = previewDamage(state, attacker, target, { attackerAt: at });
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
   const tc = cfgOf(target);
+  if (isDome(target)) return domeBreak(state, attacker, target, p.normal);
   if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0) + cageBreak(state, ctx, attacker, target);   // a barricade: only worth it with nothing better to do
   const life = lifeLeft(attacker, target);   // a health cut brings the end closer (London Beak)
   const certainKill = p.normal >= life;
@@ -249,6 +265,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
 // Value of dealing `dmg` to `target` with an ability (no crit, no counter).
 // by + ab: only for an ability that may cut health (London Beak): the kill comes sooner, and the rest of the team can finish.
 function hitValue(state, target, dmg, by = null, ab = null) {
+  if (isDome(target)) return Math.min(dmg, target.hp) * 0.1;
   const tc = cfgOf(target), life = by ? lifeLeft(by, target, ab.id) : lifeLeft(null, target), kill = dmg >= life;
   let s = Math.min(dmg, target.hp) * 0.3;
   if (!kill && !target.cut && life < target.hp && state.ap - ab.cost >= CONFIG.attackCost) s += (target.hp - life) * 0.12;
@@ -669,7 +686,7 @@ function dropOption(state, team) {
     return best && best.sc >= Math.min(30, fighters.length * 14) ? go(20 + best.sc / 2, best.t) : null;
   }
   if (def.id === 'closingTime') { const v = fighters.filter((f) => doomedBy(state, team, f, def.under)); return v.length >= 2 || (v.length && v[0].hp > 12) ? go(60 + v.length * 10) : null; }
-  if (!start) return null;
+  if (!start || def.id === 'quotaDome') return null;   // where a dome goes: domePlan.js
   if (def.id === 'curfew') {
     let best = null;
     for (const t of ultTargets(state, team)) { const v = ultAreaVictims(state, team, { ...t, size: def.size, effect: 'calm' }).reduce((n, f) => n + (mine.some((m) => chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range + 1) ? cfgOf(f).atk : 0), 0); if (!best || v > best.v) best = { v, t }; }

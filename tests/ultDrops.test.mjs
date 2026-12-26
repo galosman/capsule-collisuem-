@@ -50,7 +50,7 @@ test('a found ULT replaces the commander\'s own, only on that side', () => {
 test('every found ULT can be used, and the fight goes on', () => {
   for (const id of DROP_IDS) {
     const s = fight(id), foe = people(s, 'enemy')[0], mine = people(s, 'player')[0]; foe.hp = 5; if (id === 'resurrection') { mine.alive = false; mine.hp = 0; }
-    const k = ultDef(s, 'player').kind, t = k === 'row' ? { z: foe.z } : k === 'area' ? { x: foe.x, z: foe.z } : k === 'enemy' ? { unitId: foe.id } : k === 'fallen' ? { unitId: mine.id } : {};
+    const k = ultDef(s, 'player').kind, t = k === 'row' ? { z: foe.z } : id === 'quotaDome' ? { x: mine.x, z: mine.z } /* theirs stand next to their commander */ : k === 'area' ? { x: foe.x, z: foe.z } : k === 'enemy' ? { unitId: foe.id } : k === 'fallen' ? { unitId: mine.id } : {};
     assert.ok(performUlt(s, 'player', t), id); JSON.parse(JSON.stringify(s)); for (let i = 0; i < 8 && !s.winner; i++) endTurn(s);
     for (const u of s.units) assert.ok(u.hp <= u.maxHp && !u.solo, id + ' leaves something behind'); assert.ok(!(s.zones || []).length, id);
   }
