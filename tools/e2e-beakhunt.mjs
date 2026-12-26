@@ -1,5 +1,5 @@
 // v2.147 Seraphina hunts London Beak: people, clues, night, traps (one laid wrong and moved), the lamp, the fight, the morning.
-// Usage: node tools/e2e-beakhunt.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2, SOLO=1 = only the boss fight button)
+// Usage: node tools/e2e-beakhunt.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2, SOLO=1 = only the boss fight button, WATCH=1 = lets the movie at the start run to its end)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
@@ -8,7 +8,7 @@ const BASE = process.env.URL || 'http://game.test/index.html', ART = process.env
 fs.mkdirSync(SCRATCH, { recursive: true });
 const browser = await launch(), ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: true });
 const page = await ctx.newPage(), logs = []; watch(page, logs, { closeCam: true, pathPreview: true });
-page.on('response', (r) => { if (r.status() === 404) missing.add(new URL(r.url()).pathname.replace(/^.*assets/, 'assets')); }); const missing = new Set();
+page.on('response', (r) => { if (r.status() === 404) missing.add(new URL(r.url()).pathname.replace(/^.*assets/, 'assets')); }); const missing = new Set(); const asked = []; page.on('request', (r) => { if (/south_mother/.test(r.url())) asked.push(r.url()); });
 if (!process.env.URL) await installRoutes(page, ROOT);
 const ev = (f, a) => page.evaluate(f, a), wait = (n) => page.waitForTimeout(n);
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
@@ -29,8 +29,12 @@ ok(!(await page.isVisible('#btnChapter-beakHunt')), 'a regular player does not s
 await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(800); console.log('version', await ev(() => window.__capsule.version));
 await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnChapter-beakHunt'), 'button: ' + await page.textContent('#btnChapter-beakHunt')); await wait(1);
 if (!process.env.SOLO) {
+ok(!asked.length, 'the movie is not loaded in the menu');
 await click('#btnChapter-beakHunt');
-ok(await scene('bh-arrive'), 'arrival scene'); await wait(1500); await shot('arrive'); await skip(); await wait(900); await shot('day'); console.log(await page.textContent('#xGoal'), JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
+ok(await until(() => !!document.querySelector('#svOv #svSkip')), 'the mother and child come first');
+const film = await until(() => { const v = document.querySelector('#svOv video'); return v && v.currentTime > 2.8; }, null, 14000); console.log(film ? 'the movie runs' : 'NOTE this browser shows the still picture'); if (!film) await until(() => { const i = document.querySelector('#svOv img'); return i && i.complete && i.naturalWidth; }, null, 9000); await shot('mother'); ok(await ev(() => { const r = document.querySelector('#svSkip').getBoundingClientRect(); return r.height >= 40 && r.right <= innerWidth && r.top >= 0; }), 'SKIP is on screen');
+ok(asked.length > 0, 'loaded now'); if (process.env.WATCH) ok(await until(() => !document.querySelector('#svOv'), null, 40000), 'it ends by itself'); else await click('#svSkip');
+ok(await scene('bh-arrive'), 'arrival scene'); ok(!(await page.$('#svOv')), 'the movie is gone'); await wait(1500); await shot('arrive'); await skip(); await wait(900); await shot('day'); console.log(await page.textContent('#xGoal'), JSON.stringify(await ev(() => window.__capsule.explore().renderInfo())));
 for (let i = 0; i < 4; i++) {
   await use(...await goalAt()); ok(await until(() => /^bh-(washer|coalman|brother|seller)$/.test(window.__capsule.explore().scene || '')), 'witness ' + (i + 1));
   if (await ev(() => window.__capsule.explore().scene === 'bh-seller')) {   // the vegetable seller points down the alley

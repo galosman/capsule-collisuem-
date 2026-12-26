@@ -10,14 +10,15 @@ let end = null;
 export const videoOpen = () => !!end;
 export const skipVideo = () => { if (end) end(); };
 
+// `dark` = the video fades in from black: its still picture isn't shown while it loads.
 // `cut` = a moment in the video, in seconds: `onCut` runs once when it gets there, or at the end if it never does (skipped,
 // or the phone can't play it).
-export function playStoryVideo({ src, poster, tall = false, cut = 0, onCut = null }) {
+export function playStoryVideo({ src, poster, tall = false, dark = false, cut = 0, onCut = null }) {
   if (end) return Promise.resolve();
   if (!document.getElementById('svCss')) { const s = document.createElement('style'); s.id = 'svCss'; s.textContent = CSS; document.head.appendChild(s); }
   return new Promise((done) => {
     const ov = document.createElement('div'); ov.id = 'svOv'; if (tall) ov.className = 'tall';
-    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.poster = poster; videoSound(v); v.src = src;
+    const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; if (!dark) v.poster = poster; videoSound(v); v.src = src;
     const b = document.createElement('button'); b.id = 'svSkip'; b.className = 'primary'; b.textContent = 'SKIP';
     ov.append(v, b); document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
     let over = false, timer = 0, still = false, fired = !onCut;

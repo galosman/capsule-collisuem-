@@ -14,6 +14,7 @@
 // How a trap spot works: the three clues each name one place he walks (GOOD_TRAPS). A trap laid there is a snare on the
 // board; one laid anywhere else catches nothing. Traps can be moved until he is beaten.
 import { SOUTH } from './southZone.js';
+import { MOTHER_STEP } from './motherScene.js';
 import { LAST_CALL, RED_ARC, RAGE } from './rage.js';
 
 // The cutscene of his past, right after he is caught. When Justin's movie is there: put the two files in place and set `ready`.
@@ -170,6 +171,7 @@ export const HUNT_MISSION = {
   art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
   coda: 'That evening the lamps in the South are lit early. For once nobody walks home alone.',
   steps: [
+    { ...MOTHER_STEP, past: 'seen:bh-arrive' },   // who is already past the arrival doesn't get it any more
     { k: 'scene', id: 'bh-arrive' },
     { k: 'gather', npcs: { 's-washer': 'bh-washer', 's-coalman': 'bh-coalman', 's-seller': 'bh-seller', 's-brother': 'bh-brother' }, goal: 'Ask who has seen him' },
     { k: 'search', spots: { 'clue-lamp': 'bh-lamp', 'clue-prints': 'bh-prints', 'clue-coal': 'bh-coal' }, goal: 'Find out where he walks' },

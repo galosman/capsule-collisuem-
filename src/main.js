@@ -120,7 +120,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.169.0';
+const VERSION = '2.170.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -5261,7 +5261,7 @@ ex = initExplore({
     missionSquad = await cg.squad(e.id); return !!missionSquad;
   },
   onMissionCode: (m, s, u) => cg.lock({ code: u.code, hint: u.hint, title: s.sub }),
-  onMissionVideo: async (s) => { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster }); movieOn = false; applySound(); updateMusic(); },
+  onMissionVideo: async (s) => { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); },
   // v2.88 Kael walks up: Justin's video once levelFive.js FOOTSTEPS has one, until then the boots drawn in footsteps.js. The music dies on the first step.
   onMissionSteps: async (s) => {
     if (s.src) await playStoryVideo({ src: s.src, poster: s.poster, tall: true, cut: s.cut, onCut: () => { quietNow = true; updateMusic(); } });   // the party music stops with the laughing
