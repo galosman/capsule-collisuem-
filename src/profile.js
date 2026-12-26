@@ -9,7 +9,7 @@ import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInf
 import { isOutfit, skinUnit } from './skins.js';
 import { cleanRank, freshRank, settle } from './ranked.js';
 import { VARIANTS, cleanUnlocked, cleanWorn } from './inkTouched.js';
-import { DIALS, STREAK_TITLES, cleanStreak, settleStreak } from './streak.js';
+import { DIALS, STREAK_TITLES, cleanStreak, settleStreak, starTitles } from './streak.js';
 
 const KEY = 'capsule.profile.v1';
 const LADDER_STAGES = 5;
@@ -76,7 +76,7 @@ export function createProfile(storage, opts = {}) {
   const variantOpen = (unit, v, d = data) => isUnit(unit) && !!VARIANTS[v] && (!!opts.unlockAll || d.unlockedVariants.some((e) => e.unitId === unit && e.variantId === v));
   const cleanColiseum = (d) => {
     const ids = (list, of) => (Array.isArray(list) ? list : []).filter((id, i, a) => of[id] && a.indexOf(id) === i);
-    const out = { coliseumStreak: cleanStreak(d.coliseumStreak), unlockedWatchDials: ids(d.unlockedWatchDials, DIALS), unlockedTitles: ids(d.unlockedTitles, STREAK_TITLES), allyRing: !!d.allyRing, unlockedVariants: cleanUnlocked(d.unlockedVariants, isUnit) };
+    const out = { coliseumStreak: cleanStreak(d.coliseumStreak), unlockedWatchDials: ids(d.unlockedWatchDials, DIALS), unlockedTitles: ids(d.unlockedTitles, STREAK_TITLES), allyRing: !!d.allyRing, stars: Math.max(0, Math.min(9999, Math.floor(d.stars) || 0)), unlockedVariants: cleanUnlocked(d.unlockedVariants, isUnit) };
     out.equippedWatchDial = DIALS[d.equippedWatchDial] && has(out.unlockedWatchDials, d.equippedWatchDial) ? d.equippedWatchDial : '';
     out.equippedTitle = STREAK_TITLES[d.equippedTitle] && has(out.unlockedTitles, d.equippedTitle) ? d.equippedTitle : '';
     out.allyRingOn = !!d.allyRingOn && (out.allyRing || !!opts.unlockAll);
@@ -202,6 +202,13 @@ export function createProfile(storage, opts = {}) {
     // --- the Coliseum win streak (v2.154) ---
     get streak() { return { ...data.coliseumStreak }; },
     // A finished fight. Opens what it reached; the first dial / title you ever earn is put on for you.
+    // ⭐ bonus goals done. Returns { stars, titles: ids opened by this one }.
+    get stars() { return data.stars; },
+    addStar() {
+      const titles = starTitles(data.stars, ++data.stars).filter((id) => !data.unlockedTitles.includes(id));
+      for (const id of titles) { data.unlockedTitles.push(id); if (data.unlockedTitles.length === 1) data.equippedTitle = id; }
+      write(); return { stars: data.stars, titles };
+    },
     settleStreak(result) {
       const s = settleStreak(data.coliseumStreak, result); data.coliseumStreak = s.rec;
       for (const m of s.reached) {

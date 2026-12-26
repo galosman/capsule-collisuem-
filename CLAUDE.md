@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.160.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.161.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -387,6 +387,15 @@ Current version: **2.160.0** (marker: `<meta name="game-version">`, "VERSION x.y
 - NEXT (v2.158): once the picked piece has nothing left (`canStillAct(state, u)` in rules.js), the hint line itself becomes the button NEXT: NAME (`nextReady` in main.js, `#hint.next`); no extra HUD button. LB / RB, arrows and Tab skip finished pieces too. Test `tools/e2e-next.mjs W H tag` (ART=classic, URL env without a query for live).
 - Hold for 4x (v2.159): holding the screen (200 ms), Space or RT during the ENEMY turn plays it at `RUSH` 4x until released (`rushOn` / `rushOff` in main.js on top of pace.js). It drops by itself before a parry prompt; ULTs, finishes and scripted fights keep their time. The press-and-hold info card therefore only works on your own turn, and RT only turns the camera on your own turn. Test `tools/e2e-rush.mjs W H tag` (URL env without a query for live).
 - Touch sizes + Xbox hint (v2.160): everything a thumb has to hit in the menu, a fight and ⚙ is at least 44 px (`tools/e2e-touch.mjs W H tag` measures every button and fails on a smaller one; new buttons = 44 too; 1280 720 runs it as an Xbox; ART=classic, URL env without a query for live). `#xbHint` (gamepad.js `onXbox`): Edge on an Xbox hides the controller from the page until "Use game controls" is picked in its ☰ menu, so the menu says so until the pad shows up. Right stick click = pause menu, because Edge keeps a held ☰ for itself. The speech bubble and the circle arrow hide while ⚙ is open.
+- Daily Fight, bonus goals, best play (v2.161, Justin 2026-12-25: "Ok build what you want" to a list of ideas; how it works = Claude's picks). For everybody.
+  - `src/daily.js` (pure) + `src/dailyUI.js`: one Quick Quota a day (`match.mode` 'daily', button `#btnDaily`, page `#daily`), the same for everybody, YOUR squad and commander included, so scores compare. #1 = 2026-12-25, a new one at midnight on the player's own clock. The first try is the result of the day (quitting or dropping it uses it up), playing again changes nothing. Commander XP and a win count once; no streak, no Ink-Touched.
+  - `src/dailyFights.js` = 96 fights, then it starts over. WRITTEN by `node tools/daily-make.mjs 96 24` (several minutes): random squads on 8 own 6x6 boards (`BOARDS`), only close and short ones stay. It is a fixed list on purpose: new capsules can't change a day. Running it again changes the days that are already out; `CHECK=1` only reports how the list does. If a character leaves the ROSTER, run it again (tested).
+  - Same dice for everybody: `dice()` in main.js replaces Math.random for blows, shots and the computer's thinking (`dailyDice` = the day + how the board looks). New random things in a fight must use it.
+  - SHARE = the phone's own share sheet with `shareText` (no names, no board) and the link `?daily`, which opens the page; COPY always next to it. `assets/share.jpg` + the og: lines in index.html = the picture friends see in the chat. The game's name in both is still a placeholder (`GAME_NAME`).
+  - `src/goals.js`: optional bonus goals, a ⭐ each (daily: from the list; Quick Quota in Skirmish: `QUICK_GOALS`, a random one). Only looks: `STAR_TITLES` in streak.js (5 and 20 ⭐). `profile.stars`.
+  - `src/bestPlay.js`: one plain line on the result screen of any fight except prologues and chapters, only if something stood out (about one fight in five). `match.tale` = who knocked out whom (`noteKo` in deathAnim).
+  - Not built: a calendar of past days (all results are kept in `capsule.daily.v1`), an opening puzzle turn for new players (the prologues teach the game).
+  - Tests `tests/daily.test.mjs`, `tests/bestPlay.test.mjs`, `tools/e2e-daily.mjs W H tag` (URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

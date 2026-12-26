@@ -1,6 +1,6 @@
 // Capsule Coliseum: the win streak on screen (v2.154): the pill in the menu, the CUSTOMIZE drawer (watch dial, title, ally ring,
 // Ink-Touched looks), the lines on the result screen, the unlock toast. Rules: streak.js, inkTouched.js. Dials: watchDial.js.
-import { DIALS, STREAK_TITLES, RING, winsFor, nextMilestone, rewardText, unlockToast } from './streak.js';
+import { DIALS, STREAK_TITLES, STAR_TITLES, RING, winsFor, nextMilestone, rewardText, unlockToast } from './streak.js';
 import { VARIANTS, VARIANT_IDS, INK, oddsText, inkSure } from './inkTouched.js';
 import { dialSVG } from './watchDial.js';
 
@@ -44,7 +44,7 @@ export function initColiseumUI(ctx) {
   const run = el('div', 'resultRun'); run.className = 'hidden'; $('resultText').after(run);
   const toast = el('div', 'stkToast'); toast.setAttribute('role', 'status'); document.body.appendChild(toast);
   const dial = el('span', 'turnDial'); $('turnChip').insertBefore(dial, $('turnChip').firstChild);
-  const box = el('div', 'flex', '<div class="sheet panel"><div class="logo-kicker">WIN STREAK REWARDS</div><div class="logo">CUSTOMIZE</div><div id="fxIn"></div><div class="stack"><button id="btnFlexDone" class="primary">DONE</button></div></div>');
+  const box = el('div', 'flex', '<div class="sheet panel"><div class="logo-kicker">REWARDS</div><div class="logo">CUSTOMIZE</div><div id="fxIn"></div><div class="stack"><button id="btnFlexDone" class="primary">DONE</button></div></div>');
   box.className = 'overlay hidden'; $('team').after(box);
   const pill = (s, extra = '') => '🔥 Streak: ' + s.current + extra;
 
@@ -57,13 +57,13 @@ export function initColiseumUI(ctx) {
   function paintHud(turn, on) { const id = on ? profile.dial : ''; $('turnChip').classList.toggle('dial', !!id); const k = id + turn; if (dial.dataset.k !== k) { dial.dataset.k = k; dial.innerHTML = id ? dialSVG(id, 34, turn) : ''; } }
 
   /* ---------------- the drawer ---------------- */
-  const tile = (o) => '<button class="fxB' + (o.cls || '') + (o.on ? ' on' : '') + (o.open ? '' : ' no') + '" data-k="' + o.k + '" data-v="' + (o.v || '') + '" aria-pressed="' + !!o.on + '">' + (o.pic || '') + '<span>' + esc(o.t) + '</span>' + (o.open ? '' : '<small>🔒 ' + o.need + ' wins in a row</small>') + '</button>';
+  const tile = (o) => '<button class="fxB' + (o.cls || '') + (o.on ? ' on' : '') + (o.open ? '' : ' no') + '" data-k="' + o.k + '" data-v="' + (o.v || '') + '" aria-pressed="' + !!o.on + '">' + (o.pic || '') + '<span>' + esc(o.t) + '</span>' + (o.open ? '' : '<small>🔒 ' + (o.stars ? o.stars + ' ⭐ bonus goals' : o.need + ' wins in a row') + '</small>') + '</button>';
   function paintFlex() {
     const s = profile.streak, got = {}; for (const u of ctx.roster) { const v = VARIANT_IDS.filter((id) => profile.variantOpen(u, id)); if (v.length) got[u] = v; }
     const owned = Object.keys(got), n = profile.unlockedVariants.length;
-    $('fxIn').innerHTML = '<p style="text-align:center"><span class="stkPill' + (s.current >= INK.hot ? ' hot' : '') + '">' + pill(s, ' <small>best ' + s.best + '</small>') + '</span></p>' +
+    $('fxIn').innerHTML = '<p style="text-align:center"><span class="stkPill' + (s.current >= INK.hot ? ' hot' : '') + '">' + pill(s, ' <small>best ' + s.best + '</small>') + '</span> <span class="stkPill">⭐ ' + profile.stars + '</span></p>' +
       '<div class="fxS">WATCH DIAL</div><div class="fxG">' + tile({ k: 'dial', t: 'No dial', open: true, on: !profile.dial }) + Object.keys(DIALS).map((id) => tile({ k: 'dial', v: id, t: profile.dialOpen(id) ? DIALS[id].short : '???', open: profile.dialOpen(id), on: profile.dial === id, need: winsFor('dial', id), pic: dialSVG(id, 44, 2, !profile.dialOpen(id)) })).join('') + '</div>' +
-      '<div class="fxS">TITLE</div><div class="fxG">' + tile({ k: 'title', cls: ' t', t: profile.ladderTitle, open: true, on: !profile.wornTitle }) + Object.keys(STREAK_TITLES).map((id) => tile({ k: 'title', cls: ' t', v: id, t: STREAK_TITLES[id], open: profile.titleOpen(id), on: profile.wornTitle === id, need: winsFor('title', id) })).join('') + '</div>' +
+      '<div class="fxS">TITLE</div><div class="fxG">' + tile({ k: 'title', cls: ' t', t: profile.ladderTitle, open: true, on: !profile.wornTitle }) + Object.keys(STREAK_TITLES).map((id) => tile({ k: 'title', cls: ' t', v: id, t: STREAK_TITLES[id], open: profile.titleOpen(id), on: profile.wornTitle === id, need: winsFor('title', id), stars: (STAR_TITLES[id] || {}).stars })).join('') + '</div>' +
       '<div class="fxS">ALLY RING</div><div class="fxG">' + tile({ k: 'ring', cls: ' t', t: 'Off', open: true, on: !profile.ringOn }) + tile({ k: 'ring', cls: ' t', v: '1', t: RING.name, open: profile.ringOpen, on: profile.ringOn, need: winsFor('ring') }) + '</div>' +
       '<div class="fxS">INK-TOUCHED · ' + n + ' / ' + ctx.roster.length * VARIANT_IDS.length + '</div>' +
       (owned.length ? owned.map((u) => { const w = profile.variantOf(u); return '<div class="fxV"><img alt="" loading="lazy" src="' + ctx.thumb(u, w) + '"><div><div class="n">' + esc(ctx.nameOf(u)) + '</div><div class="seg">' + ['', ...got[u]].map((v) => '<button data-k="ink" data-u="' + u + '" data-v="' + v + '"' + (v === w ? ' class="on"' : '') + '>' + (v ? VARIANTS[v].short : 'Normal') + '</button>').join('') + '</div></div></div>'; }).join('')

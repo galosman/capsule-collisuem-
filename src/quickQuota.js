@@ -34,6 +34,7 @@ WIN_MODES.quick = {
   // `fallen` = everybody who was just knocked out (fighters only). Both teams there at once: the team whose turn it is wins.
   deaths(s, fallen) {
     for (const u of fallen) s.win.score[opposing(u.team)]++;
+    s.win.falls = [...(s.win.falls || []), ...fallen.map((u) => [s.turnNumber, u.team])];   // for the Daily Fight's result (daily.js)
     const there = ['player', 'enemy'].filter((t) => s.win.score[t] >= s.win.need);
     if (there.length) winNow(s, there.length > 1 ? s.turn : there[0]);
   }

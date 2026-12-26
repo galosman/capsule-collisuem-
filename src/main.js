@@ -88,6 +88,12 @@ import { bossOptions } from './bossTuning.js';
 import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
 import { forecastAttack, forecastAbility } from './forecast.js';
 import { createBattleSave, dropCost } from './battleSave.js';
+import { dayNumber, dailyFight, dailySetup, dailyDice, dailyResult, createDailySave, BOARDS, GAVE_UP } from './daily.js';
+import { initDailyUI } from './dailyUI.js';
+import { goalText, goalMet, QUICK_GOALS } from './goals.js';
+import { bestPlay, noteKo } from './bestPlay.js';
+import { initResultExtras } from './resultExtras.js';
+import { STREAK_TITLES } from './streak.js';
 import { QUICK, isQuickPack, packFight, firstSlots } from './quickQuota.js';
 import { VARIANTS, VARIANT_IDS, MODES as STREAK_MODES, rollVariants, inkImage } from './inkTouched.js';
 import { dressVariant, tickInk, inkRing, allyRing } from './inkGlow.js';
@@ -110,7 +116,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.160.0';
+const VERSION = '2.161.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -167,9 +173,11 @@ let store = null; try { store = localStorage; } catch (e) { /* private mode */ }
 if ((DEV || DEMO_ON) && store) { const ls = store, pre = DEV ? 'dev.' : 'demo.'; store = { getItem: (k) => ls.getItem(pre + k), setItem: (k, v) => ls.setItem(pre + k, v) }; }
 // v2.86: in Story mode (picked in the menu, walking a city, a wild fight, a prologue) you play with who you have earned;
 // everywhere else everybody is open. profile.js answers for the mode you are in.
-const inStory = () => !(started && match.mode === 'practice') && (settings.mode === 'story' || !!(ex && ex.active) || !!wildEnc || !!mission);
+const inStory = () => !(started && (match.mode === 'practice' || match.mode === 'daily')) && (settings.mode === 'story' || !!(ex && ex.active) || !!wildEnc || !!mission);
 let runPaid = false, inkGot = [], col = null;   // runPaid: this fight has been counted; inkGot: looks caught in it
 let shuffled = Math.floor(Math.random() * 9);   // a mode with little boards deals another one every fight
+const daily = createDailySave(store);   // the results of the Daily Fights
+let dailyUI = null;
 const profile = createProfile(store, { unlockAll: DEV, demo: DEMO_ON ? DEMO : null, story: inStory });
 const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen when they can join your Story team
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
@@ -1954,11 +1962,13 @@ function cutFx(v, ev, p) {
 }
 function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor('hurt', v.id); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
+let koHow = '';   // 'strike' while a Counter-Strike lands (bestPlay.js)
 async function deathAnim(v, color) {
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
   if (fallen && CONFIG.monsters[fallen.type].caught) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(500); return; }   // v2.149 beaten, not dead: caughtPlay.js goes on from here
   if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
+  if (fallen && started) noteKo(match.tale || (match.tale = []), state, fallen.id, by, koHow);
   if (v) await maybeFinish(v);
   sayDeath(v, by);
   v.hp.sprite.visible = false; sfx.death();
@@ -2114,7 +2124,7 @@ async function playAttack(ev) {
     D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
   });
   D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0;
-  if (ev.killed) await deathAnim(D, color);
+  koHow = ev.strike ? 'strike' : ''; if (ev.killed) await deathAnim(D, color); koHow = '';
   A.root.position.copy(pa);
   await sleep(120);
 }
@@ -2795,7 +2805,7 @@ async function runEnemyTurn(tk) {
     keepFight();
     await sleep(320);
     if (tk !== runToken) return;
-    const a = thinksAhead(state, match.ai, match.think) ? await mind.nextSoon(state, 'enemy', match.ai, Math.random, match.style, () => nextPicture(tk), match.think) : planAction(state, 'enemy', match.ai, Math.random, match.style);
+    const a = thinksAhead(state, match.ai, match.think) ? await mind.nextSoon(state, 'enemy', match.ai, dice(), match.style, () => nextPicture(tk), match.think) : planAction(state, 'enemy', match.ai, dice(), match.style);
     if (tk !== runToken || !await playAiAction(a, 'enemy', tk)) break;
   }
   if (tk !== runToken) return;
@@ -2854,7 +2864,7 @@ async function playAiAction(a, team, tk) {
       if (timing.parry === 'miss') tooFast();
       if (tk !== runToken) return false;
     }
-    const evs = performAttack(state, at, df, Math.random, timing);
+    const evs = performAttack(state, at, df, dice(), timing);
     if (!evs) return false;
     ringId = at.id; ringColor = col;
     refreshUI(); await camWait([at, df]); if (tk !== runToken) return false;
@@ -2924,7 +2934,7 @@ function showReward(w) {
   const ladder = match.mode === 'ladder' ? STAGES[match.stage] : null;
   const won = w === 'player';
   const firstClear = ladder && won ? profile.clearStage(match.stage) : false;
-  const { slotUnlocked } = profile.recordResult(won, state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type));
+  const { slotUnlocked } = profile.recordResult(won, match.mode === 'daily' ? [] : state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type));
   if (!CARDS_ON) { box.classList.add('hidden'); btns.classList.remove('hidden'); return firstClear; }   // v2.60: no post-fight rewards
   const rw = ladder && won ? ladder.reward : null;
   const picks = rewardChoices(won ? 3 : 2, Math.random, profile.collection, rw ? { boost: rw.boost, guaranteeUncommon: rw.guaranteeUncommon } : {});
@@ -2990,6 +3000,7 @@ function finishGame() {
     const bv = match.mode === 'wild' && wildEnc && wildEnc.boss ? bossView(wildEnc.rival) : null;
     const qv = rv || bv;
     rvBox.innerHTML = qv && w === 'player' ? rivalQuoteHTML(qv, qv.defeatLine) : qv && w === 'enemy' ? rivalQuoteHTML(qv, qv.victoryLine) : '';
+    { const d = match.mode === 'daily' ? match.day : null, met = !!d && goalMet(d.goal, state), r = d && dailyResult(state, met); dailyUI.result(d && { n: d.n, r, first: settleDaily(r) }); paintBonus(d ? d.goal : match.goal, !match.free); }
     const nxt = stage && w === 'player' ? nextStage(match.stage) : null;
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
     if (!wild && !story) passiveUI.result(null);
@@ -3025,7 +3036,7 @@ function finishGame() {
     const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
     if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
     $('btnNext').classList.toggle('hidden', nxt === null); paintRetry(w);
-    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : ranked ? 'NEXT FIGHT' : 'PLAY AGAIN';
+    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : ranked ? 'NEXT FIGHT' : match.mode === 'daily' ? 'PLAY IT AGAIN' : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing'
       : 'Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing · ' + (ranked ? 'RANKED' : settings.difficulty.toUpperCase()) + ' · ' + arenaOf(state.arena).name.toUpperCase();
@@ -3066,7 +3077,7 @@ async function playerAttack(attackerId, defenderId) {
     // Shot style: the monster's own (shots.js), or the DEV SHOT override in dev mode.
     const ac = cfgOf(at), dc = cfgOf(df);
     const style = DEV && SHOT_STYLES[settings.devShot] ? settings.devShot : shotStyle(ac);
-    const plan = shotPlan(style, ac.atk, dc.def, am.acc, Math.random);
+    const plan = shotPlan(style, ac.atk, dc.def, am.acc, dice());
     const sub = (SHOT_STYLES[style].tough ? 'DEF ' + dc.def + ' vs ATK ' + ac.atk + ' · ' : '') + aimSub(ac);
     if (settings.timing === 'auto' && !devTry && !timingForced()) timing = { aim: 'green' };
     else { timing = { aim: await SHOTS[style](plan, sub) }; if (timing.aim === 'miss') tooFast(); }
@@ -3074,7 +3085,7 @@ async function playerAttack(attackerId, defenderId) {
     busy = false;
   }
   coach.note('attack');
-  const evs = performAttack(state, at, df, Math.random, timing);
+  const evs = performAttack(state, at, df, dice(), timing);
   if (!evs) { sfx.error(); return; }
   undoStack = []; target = null; busy = true; refreshUI();
   focusOn([at, df], 0.148);
@@ -3579,6 +3590,7 @@ function gpRoot() {
   if ((e = $('wmOv'))) return { el: e, back: mapTap };
   if ((e = vis('cgOv'))) return { el: e, back: x(e) };
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
+  if ((e = vis('daily'))) return { el: e, back: () => $('dyBack').click() };
   if ((e = vis('flex'))) return { el: e, back: () => col.closeFlex() };
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
   if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
@@ -4006,6 +4018,11 @@ pf = initProfiles({
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: ultPct(state, team), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultCooldown(state.cmd[team]) } : null,
   onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
 });
+const paintExtras = initResultExtras();
+dailyUI = initDailyUI({
+  save: daily, sfx, unlock, dev: DEV, start: startDaily, nameOf: (t) => CONFIG.monsters[t].name, cmdName: (id) => COMMANDERS[id].name,
+  pic: (t) => tilePic(t) || monsterThumb(t), face: (id) => { const p = portraitEntry(id); return p ? p.src : monsterThumb('symbol', 'player', 128, id); }, blocked: () => started && !state.winner
+});
 col = initColiseumUI({
   profile, sfx, roster: ROSTER, nameOf: (t) => CONFIG.monsters[t].name, thumb: (t, v) => (v ? inkPic(t, v) : tilePic(t) || monsterThumb(t)),
   changed: () => { idleKey = null; paintMenu(); }
@@ -4231,18 +4248,18 @@ function paintMenu() {
   { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn, only inside your safe zone' + (zoneWalks() ? ', which moves along with your commander.' : ', the corner where you start.') : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
-  $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + (quickPick() ? 'Another little board every fight.' : ARENAS[pickMap()].note) : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
+  $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + (quickPick() ? 'Another little board and another ⭐ bonus goal every fight.' : ARENAS[pickMap()].note) : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');
   const inGame = started && !state.winner;
   if (col) col.paintMenu(settings.mode === 'skirmish' ? (quickPick() ? 'quick' : 'skirmish') : lad ? 'ladder' : null, inGame && !!runKind());
-  paintWaiting(); paintOrigins(inGame, story); paintChapter(inGame, story);
+  paintWaiting(); if (dailyUI) dailyUI.paintMenu(inGame); paintOrigins(inGame, story); paintChapter(inGame, story);
   $('btnStart').textContent = inGame ? 'RESUME' : onRanked() ? (atGate(profile.rank) ? 'RANK-UP FIGHT' : 'RANKED FIGHT') : lad ? 'FIGHT: ' + STAGES[settings.stage].name.toUpperCase() : story && newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : story && ex ? 'EXPLORE ' + (ZONES[ex.save.where] || ZONES.ashford).short : quickPick() ? 'QUICK FIGHT' : winPick() ? 'START FIGHT' : 'START DUEL';
-  $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || !$('rsAsk').classList.contains('hidden'));
+  $('btnRestart').classList.toggle('hidden', !inGame || match.mode === 'ranked' || (match.mode === 'daily' && !match.free) || !$('rsAsk').classList.contains('hidden'));
   if (!inGame) $('rsAsk').classList.add('hidden');
   $('resumeHint').classList.toggle('hidden', !inGame);
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
   if (ex) { const w = ex.save.where, z = ZONES[w] || ZONES.ashford; $('btnExplore').firstChild.textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + z.short; $('btnExplore').querySelector('small').textContent = z.menuSub || (w === 'khemet' ? 'STORY MODE · THE BORDER NECROPOLIS' : 'STORY MODE · WALK THE SLUMS'); }
-  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : 'QUIT FIGHT';
+  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -4268,6 +4285,7 @@ function endRun(result) {
   runPaid = true; return { s: profile.settleStreak(result) };
 }
 function rollInk() {
+  if (match.mode === 'daily') return;   // the same fight for everybody
   const foes = state.units.filter((u) => u.team === 'enemy' && u.alive && !u.cmd && !u.adv && !isProp(u) && !cfgOf(u).isSymbol && ROSTER.includes(u.type));
   const got = rollVariants(foes, { mode: inkKind(), streak: match.mode === 'wild' ? 0 : profile.streak.current, owned: (t, v) => profile.unlockedVariants.some((e) => e.unitId === t && e.variantId === v), force: DEV && settings.devInk });
   for (const u of foes) if (got[u.id]) u.variant = got[u.id];
@@ -4305,6 +4323,7 @@ function newGame() {
   if (match.mode === 'mission' && mission) { missionFight(match.fight, match.squad); return; }   // RESTART inside a story fight
   if (match.mode === 'practice') { startPractice(); return; }
   dropWaiting(true);
+  if (match.mode === 'daily') { dailyFightNow(match.day.n); return; }   // again, just for fun
   const wild = wildEnc; setFoeLooks(wild && wild.looks);
   const foe = !wild && onRanked() ? foeFor(profile.rank) : null, ladder = !wild && !foe && settings.mode === 'ladder';
   const stageIdx = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
@@ -4354,6 +4373,7 @@ function newGame() {
   else logLine('Your commander: <b>' + COMMANDERS[profile.commander].name + '</b>' + (state.field && state.field.player ? ' (on the field)' : '') + ' vs <b>' + leaderOf('enemy').name + '</b>' + (rs ? ' (' + leaderOf('enemy').passive + ' · ULT ' + leaderOf('enemy').ult + ')' : '') + '. ' + (state.field && state.field.player ? 'If your advisor <b>' + ADVISORS[state.field.player.advisor].name + '</b> falls, you lose.' : 'Their fall ends the match.'));
   if (foe) logLine('Ranked, ' + rankName(profile.rank.div) + (foe.gate ? '. <b>Rank-up fight.</b>' : '.') + ' ' + foe.word + '.');
   else if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
+  if (!wild && isQuick()) { match.goal = QUICK_GOALS[Math.floor(Math.random() * QUICK_GOALS.length)]; logLine('⭐ Bonus: ' + goalText(match.goal) + '.', 'p'); }
   if (pack) logLine('Quick Quota: your first three go in. Change the order in Edit Team.', 'p');
   if (camMode === 'close' && !settings.camTip) { settings.camTip = 1; saveSettings(); logLine('Drag to slide the map, pinch to zoom. <b>CAM</b> shows the whole board.'); }
   if (ladder || (foe && foe.rival >= 0)) { const rv = rivalOf(foe ? foe.rival : stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
@@ -4365,6 +4385,40 @@ function newGame() {
     sfx.turn();
   };
   if (homes && !autoOn) openPlacing(setup, begin); else begin();
+}
+/* ------------------------------ the Daily Fight (v2.161, daily.js + dailyUI.js) ------------------------------ */
+// The same Quick Quota for everybody that day, squad included. match.day = the fight; match.free = the day's result was in already.
+// The dice of a fight. In the Daily Fight the same moves have the same luck for everybody.
+function dice() { return match.mode === 'daily' ? dailyDice(match.day.seed, state) : Math.random; }
+function settleDaily(r) { return match.mode === 'daily' && !match.free && daily.settle(match.day.n, r); }
+// ⭐ the bonus goal of a Quick Quota or a Daily Fight, and the best play of any fight. paid = a goal done here earns a star.
+function paintBonus(goal, paid) {
+  const met = goalMet(goal, state), got = met && paid ? profile.addStar() : null, b = match.mode === 'mission' ? null : bestPlay(match.tale, state);
+  paintExtras(goal && state.winner === 'player' ? { goal, met, paid, stars: profile.stars } : null, b && { ...b, img: sayFace(U(b.unitId)) });
+  if (got && got.titles.length) col.say('★ UNLOCKED: ' + got.titles.map((id) => '"' + STREAK_TITLES[id] + '" Title').join(' & '));
+  if (b) blog.add('Best play: <b>' + b.name + '</b>. ' + b.text, 'p');
+}
+async function startDaily(n) {
+  if (started && !state.winner) return;
+  unlock(); wildEnc = null; const f = dailyFight(n);
+  if (art.ink) await loadLazyArt([...f.team, ...f.foeTeam]);
+  dailyFightNow(n);
+}
+function dailyFightNow(n) {
+  runToken++; cancelAuto(); dropWaiting(true); placing = null; subsUI.place(null); setFoeLooks(null);
+  const day = dailyFight(n), B = BOARDS[day.map];
+  match = { mode: 'daily', stage: null, ai: 'normal', style: null, day, free: !!daily.get(n) };
+  state = createState({ ...dailySetup(day), cpu: { enemy: match.ai } });
+  ultMode = null; ultAnnounced = {}; if (cu) cu.close();
+  rewardGiven = xpGiven = match.free; runPaid = false; inkGot = [];
+  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
+  menuOpen = false; $('menu').classList.add('hidden'); userMoved = false; syncTitle(); fitCamera(true);
+  logLine('Daily Fight #' + n + ': <b>' + B.name + '</b>. ' + B.twist);
+  logLine('⭐ Bonus: ' + goalText(day.goal) + '.' + (match.free ? ' Your result of the day stays as it is.' : ' This try counts.'), 'p');
+  blog.turn(1, state.turn); refreshUI(); updateMusic(); sfx.turn();
+  const tk = runToken;
+  banner('DAILY FIGHT #' + n, 'p', winModeOf(state).banner).then(() => { if (tk !== runToken) return; checkAutoEnd(); sayFor('start'); });
 }
 /* ------------------------------ a fight survives a reload (v2.155, battleSave.js) ------------------------------ */
 // Kept after every action, at every turn and when the page is hidden. The menu then offers RESUME BATTLE. Not kept: practice,
@@ -4389,6 +4443,7 @@ addEventListener('pagehide', () => keepFight());
 function dropWaiting(pay) {
   const f = waiting; waiting = null; waitingOld = false; if (!f) return;
   fights.clear(); if (!pay) return;
+  if (f.match.mode === 'daily' && !f.match.free && !f.state.winner) daily.settle(f.match.day.n, GAVE_UP);
   const c = dropCost(f, STREAK_MODES);
   if (c.rank) { const s = profile.settleRank('loss'); rankNote = 'You left a fight: ' + (s.delta ? '−' + Math.abs(s.delta) + ' points.' : 'counted as a loss.'); }
   if (c.streak) profile.settleStreak('loss');
@@ -4397,6 +4452,7 @@ const waitingName = (f) => {
   const st = f.state;
   if (f.wild) { const e = ((ZONES[f.wild.zone] || {}).encounters || []).find((q) => q.id === f.wild.id); return e ? e.name : 'City fight'; }
   if (f.mission) return (STORY_BATTLES[f.match.fight] || {}).name || 'Story fight';
+  if (f.match.mode === 'daily') return 'Daily Fight #' + f.match.day.n;
   if (f.match.mode === 'ranked') return 'Ranked fight'; if (f.match.mode === 'ladder') return 'Stage ' + (f.match.stage + 1) + ': ' + STAGES[f.match.stage].name;
   return (st.win && WIN_MODES[st.win.mode] ? WIN_MODES[st.win.mode].name : 'Duel') + (ARENAS[st.arena] ? ' · ' + ARENAS[st.arena].name : '');
 };
@@ -4406,7 +4462,7 @@ let dropSure = null;
 function paintWaiting() {
   const f = waiting, show = !started && !!(f || waitingOld); waitBox.classList.toggle('hidden', !show); if (!show) return;
   if (!f) { waitBox.innerHTML = '<p>The game was updated, so the fight you left can\'t be continued. It doesn\'t count as a loss.</p><button id="resumeOk" class="drop">OK</button>'; return; }
-  const c = dropCost(f, STREAK_MODES), cost = f.state.winner ? '' : c.rank ? ' Leaving it counts as a loss.' : c.streak && profile.streak.current > 0 ? ' Leaving it ends your win streak.' : '';
+  const c = dropCost(f, STREAK_MODES), cost = f.state.winner ? '' : f.match.mode === 'daily' && !f.match.free ? ' Leaving it uses up your try of the day.' : c.rank ? ' Leaving it counts as a loss.' : c.streak && profile.streak.current > 0 ? ' Leaving it ends your win streak.' : '';
   waitBox.innerHTML = '<p><b></b><span></span></p><button id="btnResume" class="primary">RESUME BATTLE</button><button id="btnDrop" class="drop">' + (dropSure ? 'TAP AGAIN TO DROP IT' : 'DROP IT') + '</button>';
   waitBox.querySelector('b').textContent = waitingName(f); waitBox.querySelector('span').textContent = 'Turn ' + f.state.turnNumber + '.' + cost;
 }
@@ -4464,6 +4520,7 @@ $('btnQuit').addEventListener('click', () => {
 function quitFight() {
   if (match.mode === 'mission' && mission) { sfx.undo(); backToMission(); return; }
   if (match.mode === 'practice') { match = IDLE_MATCH(); pracTool = null; }
+  if (match.mode === 'daily') { if (!state.winner) settleDaily(GAVE_UP); match = IDLE_MATCH(); }
   if (match.mode === 'ranked' && started && !state.winner) { const r = settleRanked('loss'); if (r) rankNote = 'You walked out of a fight: ' + (r.s.delta ? '−' + Math.abs(r.s.delta) + ' points.' : 'counted as a loss.'); }
   const toHub = match.mode === 'wild' && wildEnc;
   if (!state.winner) endRun('loss'); resetToIdle(); sfx.undo();
@@ -4734,7 +4791,7 @@ function backToHub() {
 }
 $('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
-$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
+$('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission' || match.mode === 'daily') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); });
 
 /* ------------------------------ commanders: fog / burn visuals ------------------------------ */
@@ -5372,3 +5429,5 @@ function devUltFill() {
   if (!DEV || !settings.devUlt || prac() || !started || !state.ult || !state.ult.player || state.winner) return;
   PR.setUltFill(state, 'player', 1);
 }
+// A friend's link opens the page of today's fight (daily.js shareUrl).
+if (new URLSearchParams(location.search).has('daily')) dailyUI.open();
