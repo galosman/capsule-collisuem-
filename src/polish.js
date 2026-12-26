@@ -49,6 +49,8 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ciLines{from{background-position:0 0}to{background-position:260px 0}}
 @media (prefers-reduced-motion:reduce){#cutIn .band,#cutIn .brush,#cutIn .who{animation-duration:1ms!important}}
 #preview .kob{display:inline-block;background:#e8213f;color:#fff;font-weight:950;padding:1px 7px;border-radius:6px;letter-spacing:.1em;box-shadow:0 0 10px #ff2a4a99;margin-right:2px}
+#card .bar::before{content:'';position:absolute;z-index:1;left:var(--fa,0%);top:0;bottom:0;width:var(--fw,0%);background:repeating-linear-gradient(120deg,#fff3ee 0 4px,#e8213f 4px 8px)}#card .bar.heal::before{background:#43d17a}
+#preview .pvK{font-size:14.5px}#preview .pvT{font-size:11px;font-weight:700;opacity:.88;margin-top:2px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
 html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}

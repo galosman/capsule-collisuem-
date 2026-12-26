@@ -231,7 +231,19 @@ export function makeHpBar(team, elementColor, gear = false) {
     g.strokeStyle = '#8a1a24'; g.lineWidth = 2; g.save(); g.beginPath(); g.rect(x, 10, w * cut, 12); g.clip(); g.beginPath(); for (let i = x - 10; i < e; i += 8) { g.moveTo(i, 24); g.lineTo(i + 12, 8); } g.stroke(); g.restore();
     g.fillStyle = '#ff2030'; g.fillRect(e - 2, 4, 4.5, 24);
   };
-  const draw = (frac, ghost, cut) => {
+  // v2.156 fore = { to (0-1), ko }: what the picked action takes off (hatched red on white) or adds (green); a skull = a sure KO
+  const drawFore = (x, w, frac, f) => {
+    const a = x + w * Math.min(frac, f.to), b = x + w * Math.max(frac, f.to), heal = f.to > frac; if (b - a > 0.5) {
+      g.save(); g.beginPath(); g.rect(a, 10, b - a, 12); g.clip(); g.fillStyle = heal ? '#43d17a' : '#fff3ee'; g.fillRect(a, 10, b - a, 12);
+      if (!heal) { g.strokeStyle = '#e8213f'; g.lineWidth = 4; g.beginPath(); for (let i = a - 14; i < b + 2; i += 9) { g.moveTo(i, 24); g.lineTo(i + 14, 8); } g.stroke(); }
+      g.restore(); g.fillStyle = '#fff'; g.fillRect((heal ? b : a) - 1.5, 7, 3, 18);
+    }
+    if (!f.ko) return;
+    g.fillStyle = '#c4122e'; g.beginPath(); g.arc(16, 16, 15.5, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 13.5, 9, 0, 7); g.fill(); g.fillRect(11.5, 19, 9, 7);
+    g.fillStyle = '#c4122e'; for (const s of [-1, 1]) { g.beginPath(); g.arc(16 + s * 3.8, 13.5, 2.7, 0, 7); g.fill(); } g.fillRect(15.3, 17, 1.5, 3); for (const q of [13.6, 17.1]) g.fillRect(q, 22, 1.3, 4);
+  };
+  const draw = (frac, ghost, cut, fore) => {
     g.clearRect(0, 0, 160, 32);
     if (art.ink) {   // v2.39 parchment bar, black ink frame, indigo / vermilion fill
       g.fillStyle = '#f3ead8'; rr(17, 7, 138, 18, 4); g.fill();
@@ -242,6 +254,7 @@ export function makeHpBar(team, elementColor, gear = false) {
       if (gear) { g.fillStyle = '#1b1814'; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.fillStyle = '#f3ead8'; g.font = '900 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚙', 14, 17); }
       else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 10, 0, 7); g.fill(); g.strokeStyle = '#1b1814'; g.lineWidth = 3; g.stroke(); }
       if (cut) drawCut(21, 130, cut);
+      if (fore) drawFore(21, 130, frac, fore);
       tex.needsUpdate = true; return;
     }
     g.fillStyle = '#0b1220e6'; rr(16, 6, 140, 20, 8); g.fill();
@@ -257,6 +270,7 @@ export function makeHpBar(team, elementColor, gear = false) {
       g.fillStyle = '#0b1220'; g.beginPath(); g.arc(14, 16, 3.5, 0, 7); g.fill();
     } else { g.fillStyle = hex; g.beginPath(); g.arc(14, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#0b1220'; g.lineWidth = 3; g.stroke(); }
     if (cut) drawCut(20, 132, cut);
+    if (fore) drawFore(20, 132, frac, fore);
     tex.needsUpdate = true;
   };
   return { sprite, draw, tex };

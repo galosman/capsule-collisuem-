@@ -86,6 +86,7 @@ import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES } from './bossTells.js';
 import { bossOptions } from './bossTuning.js';
 import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
+import { forecastAttack, forecastAbility } from './forecast.js';
 import { createBattleSave, dropCost } from './battleSave.js';
 import { QUICK, isQuickPack, packFight, firstSlots } from './quickQuota.js';
 import { VARIANTS, VARIANT_IDS, MODES as STREAK_MODES, rollVariants, inkImage } from './inkTouched.js';
@@ -1123,14 +1124,17 @@ function refreshUI() {
   if (pf) pf.syncChip(started && !menuOpen && match && match.mode === 'ladder' && !state.winner ? match.stage : -1);
 
   // action bar
-  const t = U(target);
+  const t = U(target); let fore = null;
   const btnA = $('btnAttack'), prev = $('preview');
   if (act && s && t && t.alive && canAttack(state, s, t)) {
     const p = previewDamage(state, s, t), tc = cfgOf(t);
-    let txt = '<b>' + p.normal + '–' + p.crit + '</b> damage';
-    const life = lifeLeft(s, t);
-    koTarget = p.normal >= life ? t.id : null;
-    if (p.normal >= life) txt = '<span class="kob">KO</span> ' + txt; else if (p.crit >= life) txt = '<span class="kob maybe">KO ON CRIT</span> ' + txt;
+    fore = forecastAttack(state, s, t);
+    const life = lifeLeft(s, t), hit = fore && fore.list.find((c) => c.id === t.id), ko = !!(hit && hit.ko);
+    const share = hit && !ko ? (hit.from - hit.to) / Math.max(1, p.normal) : 1, real = (n) => Math.round(n * share);   // shields and passives of the other side are in it
+    const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">KO ON CRIT</span> ' : '') +
+      '<b>' + real(p.normal) + '–' + real(p.crit) + '</b> damage' + (ko ? '' : ' · ' + t.hp + ' → <b>' + (hit ? hit.to : t.hp) + '</b> HP') + apLeft(fore);
+    let txt = '';
+    koTarget = ko && hit.sure ? t.id : null;
     if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
     if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
@@ -1154,12 +1158,14 @@ function refreshUI() {
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
     { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + Math.round(c * 100) + '%</span>'; }
     if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
-    prev.innerHTML = txt; prev.classList.remove('hidden');
+    prev.innerHTML = '<div class="pvK">' + head + '</div>' + (txt ? '<div class="pvT">' + txt.replace(/^ · /, '') + '</div>' : ''); prev.classList.remove('hidden');
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
-    prev.innerHTML = abilityPreview(s); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
+    fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z) : null;
+    prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
   if (!target) koTarget = null;
+  showFore(fore);
   const btnX = $('btnAbility'), ab = act && s && s.alive && s.team === 'player' ? abilityOf(s) : null;
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
@@ -1271,6 +1277,23 @@ function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.desel
 
 /* ------------------------------ abilities (player side) ------------------------------ */
 // What the picked target will do, for the preview pill above the dock.
+// v2.156 what the picked action will do: a line with the numbers, and the same thing on the health bars (hatched part = goes, green = comes, skull = sure KO)
+const apLeft = (f) => (f && f.ap < state.ap ? ' · ' + f.ap + ' AP left' : '');
+function foreLine(f) {
+  if (!f) return '';
+  const l = f.list.filter((c) => !unseen(U(c.id))), row = l.slice(0, 3).map((c) => nm(U(c.id)) + ' ' + c.from + ' → ' + (c.ko ? '<span class="kob">KO</span>' : '<b>' + c.to + '</b>')).join(' · ') + (l.length > 3 ? ' · +' + (l.length - 3) + ' more' : '');
+  const ap = apLeft(f); return row || ap ? '<div class="pvK">' + (row + ap).replace(/^ · /, '') + '</div>' : '';
+}
+function showFore(f) {
+  const by = new Map((f ? f.list : []).map((c) => [c.id, c]));
+  for (const v of views.values()) {
+    const c = by.get(v.id), k = c ? c.to + (c.ko && c.sure ? '!' : '') : ''; if (k === (v.foreKey || '')) continue;
+    v.foreKey = k; v.fore = c ? { to: c.to / c.max, ko: c.ko && c.sure } : null; v.dirty = true;
+    const sp = v.hp.sprite, k0 = v.hpScale || (v.hpScale = sp.scale.clone()); sp.scale.copy(k0).multiplyScalar(c ? 1.55 : 1); sp.renderOrder = c ? 20 : 10;
+  }
+  const u = by.size && !$('card').classList.contains('hidden') && by.get(insp), el = $('cBar').parentNode;   // the info card's own bar
+  el.style.setProperty('--fa', u ? Math.min(u.from, u.to) / u.max * 100 + '%' : '0%'); el.style.setProperty('--fw', u ? Math.abs(u.from - u.to) / u.max * 100 + '%' : '0%'); el.classList.toggle('heal', !!u && u.to > u.from);
+}
 function abilityPreview(s) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
@@ -4912,7 +4935,7 @@ function frame() {
       v.shown += (v.frac - v.shown) * Math.min(1, dq * 14);
       v.ghost = v.ghost > v.frac ? Math.max(v.frac, v.ghost - dq * 0.45) : v.frac;
       if (v.ghost < v.shown) v.ghost = v.shown;
-      v.hp.draw(v.shown, v.ghost, v.cut); v.dirty = false;
+      v.hp.draw(v.shown, v.ghost, v.cut, v.fore); v.dirty = false;
     }
   }
   const pulse = 0.5 + 0.5 * Math.sin(T * 5);
@@ -4993,7 +5016,7 @@ function seePt(v) {
 function inkBillboards() {
   const cx = camera.position.x, cz = camera.position.z;
   for (const v of views.values()) {
-    if (!v.ink) { if ((U(v.id) || {}).type === 'iceWall') v.hp.sprite.material.opacity = v.frac >= 0.999 && v.id !== target && v.id !== insp ? 0 : 1; continue; }   // a ring of 8 blocks: no bars until one is hit
+    if (!v.ink) { if ((U(v.id) || {}).type === 'iceWall') v.hp.sprite.material.opacity = v.frac >= 0.999 && v.id !== target && v.id !== insp && !v.fore ? 0 : 1; continue; }   // a ring of 8 blocks: no bars until one is hit
     if (!v.root.visible) continue;
     const r = v.root, yaw = Math.atan2(cx - r.position.x, cz - r.position.z);
     v.body.rotation.y = yaw - r.rotation.y;
@@ -5016,7 +5039,7 @@ function inkBillboards() {
     if (v.ink.baseY === undefined) v.ink.baseY = v.ink.flip.position.y;
     v.ink.flip.position.y = v.ink.baseY + 0.035 * b;   // v2.45 gentle idle bob
     const hot = v.id === ringId || v.id === sel || v.id === target || v.id === insp || v.id === lockId;
-    v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot ? 0 : 1;
+    v.hp.sprite.material.opacity = v.frac >= 0.999 && !hot && !v.fore ? 0 : 1;
   }
 }
 // v2.50.2 (Justin): while a monster's aura ULT lasts (Inferno Aura, Blood Frenzy, its own Sanctuary Grove) its resting
