@@ -79,13 +79,14 @@ import { createEscapePlay, NAME_COL } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
 import { createCaughtPlay } from './caughtPlay.js';
+import { createFallPlay } from './fallPlay.js';
 import { BATH_DARK } from './homeLook.js';
 import { CAMPAIGN_SPEAKERS } from './campaignScenes.js';
 import { playStills, stillsOpen, stillsTap, stillsSkip, stillsState, loadShots } from './storyStills.js';
 import { SCENE_MUSIC } from './sceneMusic.js';
 import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneCall.js';
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
-import { TELL_NAMES } from './bossTells.js';
+import { TELL_NAMES, follows } from './bossTells.js';
 import { bossOptions } from './bossTuning.js';
 import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
 import { forecastAttack, forecastAbility } from './forecast.js';
@@ -119,7 +120,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.168.1';
+const VERSION = '2.169.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1230,6 +1231,7 @@ function refreshUI() {
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
   else if (ultMode === 'mself') h = 'Press USE in the ULT panel to unleash it';
+  else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose a row for Sands of the Dead';
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
@@ -1840,6 +1842,7 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
   v.walk = true; await walkPath(ev, v, onlySeen(fx, U(ev.unitId)), onlySeen(sfx, U(ev.unitId))); v.walk = false;
+  if (ev.follow) await playFollow(ev);
 }
 async function walkPath(ev, v, fx, sfx) {
   const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
@@ -1979,6 +1982,7 @@ async function deathAnim(v, color) {
   if (fallen && CONFIG.monsters[fallen.type].caught) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(500); return; }   // v2.149 beaten, not dead: caughtPlay.js goes on from here
   if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
   if (fallen && started) noteKo(match.tale || (match.tale = []), state, fallen.id, by, koHow);
+  { const T = fallen && fallOf(); if (T && T.hero === fallen.type) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(400); return; } }   // she doesn't fade away: fallPlay.js goes on from here
   if (v) await maybeFinish(v);
   sayDeath(v, by);
   v.hp.sprite.visible = false; sfx.death();
@@ -2476,6 +2480,16 @@ async function playTell(ev) {
   fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
   logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e'); await sleep(800);
 }
+// v2.169 somebody only just got off the purple: he turns, and it moves onto them. Still your turn, so they can go on.
+async function playFollow(ev) {
+  const b = U(ev.follow.by), v = b && views.get(b.id), u = U(ev.unitId), tk = runToken; if (!v || !b.alive) return;
+  await camWait([b, u], 120); if (tk !== runToken) return;
+  await faceTo(v, uPos(b), uPos(u), 160); if (tk !== runToken) return;
+  sfx.windup(); fx.flash(up(uPos(b), 2), 0xd04cff, { size: 2.4 }); fx.text('NOT FAR ENOUGH', up(uPos(b), 2.6), { color: '#ecb0ff', size: 0.95, life: 1.7 });
+  syncGoal(); paintGoalChip(); for (const t of ev.follow.tiles) fx.ring(world(t.x, t.z), 0xd04cff, { max: 0.7, life: 0.45 });
+  logLine('<b>' + nm(b) + '</b> turns after <b>' + nm(u) + '</b>: the purple moves with them. He does that only once per jump.', 'e'); await sleep(450);
+}
+const tooClose = (s, p) => !!(s && p && follows(state.tell, s, p.x, p.z));
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   if (ev.leap) {   // v2.147 gone in the smoke, and out of it again on top of his prey
@@ -2620,12 +2634,19 @@ const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { 
 // v2.149 caught alive: Seraphina ends the fight with her art ULT (caughtPlay.js), then the result screen comes up as usual.
 const caught = createCaughtPlay({
   ...storyPlay, power: (v) => powerUp(v), burst: (v) => powerRelease(v), calm: (v) => { if (aura) aura.calmDown(v.id); unpress(); },
-  cutIn: async (ult, v) => { const u = U(v.id), id = CONFIG.monsters[u.type].cmdBody || u.type, src = COMMANDER_PORTRAITS[id]; await ui2.cutIn({ side: u.team, color: '#2fd0e0', src: typeof src === 'string' ? src : monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u), ult }); scareCrows(); },
+  cutIn: async (ult, v) => { const u = U(v.id), id = CONFIG.monsters[u.type].cmdBody || u.type, src = COMMANDER_PORTRAITS[id]; await ui2.cutIn({ side: u.team, color: '#2fd0e0', src: STORY_BATTLES[match.fight].last.face || (typeof src === 'string' ? src : monsterThumb(u.type, u.team, 128)), pixel: false, name: nm(u), ult }); scareCrows(); },
   finished: () => finishGame()
 });
 function caughtEnding(tk) {
   const b = match.mode === 'mission' && mission && STORY_BATTLES[match.fight]; if (!b || !b.last || b.last.kind !== 'caught' || state.winner !== 'player' || state.caught) return false;
   state.caught = true; busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.tell = null; refreshUI(); syncGoal(); caught.play(tk); return true;
+}
+// v2.169 the one you had to keep standing is down: last words, then the result screen (fallPlay.js).
+const fall = createFallPlay({ ...storyPlay, finished: () => { quietNow = false; finishGame(); } });
+const fallOf = () => (match.mode === 'mission' && mission && state.goal && state.goal.keep ? (STORY_BATTLES[match.fight] || {}).fall : null);
+function fallEnding(tk) {
+  const T = fallOf(); if (!T || state.winner !== 'enemy' || state.fallen || !state.units.some((u) => u.type === T.hero && u.hp <= 0)) return false;
+  state.fallen = true; busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.tell = null; refreshUI(); syncGoal(); fall.play(tk); return true;
 }
 // Story fights with their own way out: no result screen, whoever asks for the end (the rules, a test, the dev button).
 function storyEnding(tk) {
@@ -2985,7 +3006,7 @@ function paintPassive(w, id, first) {
 
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
-  if (storyEnding(runToken) || caughtEnding(runToken)) return;
+  if (storyEnding(runToken) || caughtEnding(runToken) || fallEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken; catchInk(w === 'player'); const run = endRun(w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw'); shuffled += 1 + Math.floor(Math.random() * 2);
   keepFight();
@@ -3015,9 +3036,9 @@ function finishGame() {
     const wild = match.mode === 'wild' ? wildEnc : null, story = match.mode === 'mission' && mission ? STORY_BATTLES[match.fight] : null;
     if (!wild && !story) passiveUI.result(null);
     if (story) {
-      paintPassive(w, story.id, w === 'player' && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id));
-      if (w === 'player') { mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
-      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
+      paintPassive(w, story.id, w === 'player' && !match.solo && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id));
+      if (w === 'player') { if (!match.solo) mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' && story.lose ? story.lose : state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first);
       const into = ex.zone.scatter || (ex.zone.id === 'khemet' ? 'the sand' : 'the snow'), who = wild.boss ? wild.name.split(',')[0] : 'The ' + wild.name;
@@ -3046,7 +3067,7 @@ function finishGame() {
     const joins = [...newCmds.map((id) => COMMANDERS[id].name), ...newHumans.map((id) => CONFIG.monsters[id].name)];
     if (joins.length) $('resultText').textContent += ' ★ JOINS YOU IN STORY MODE: ' + joins.join(', ') + '.';
     $('btnNext').classList.toggle('hidden', nxt === null); paintRetry(w);
-    $('btnAgain').textContent = story ? (w === 'player' ? 'CONTINUE' : 'TRY AGAIN') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : ranked ? 'NEXT FIGHT · ' + (atGate(profile.rank) ? 'RANK-UP' : KINDS[kindFor(profile.rank)].size + 'v' + KINDS[kindFor(profile.rank)].size) : match.mode === 'daily' ? 'PLAY IT AGAIN' : 'PLAY AGAIN';
+    $('btnAgain').textContent = story ? (w !== 'player' ? 'TRY AGAIN' : match.solo ? 'FIGHT AGAIN' : 'CONTINUE') : wild ? 'BACK TO ' + ex.zone.short : stage ? 'REPLAY STAGE ' + (match.stage + 1) : ranked ? 'NEXT FIGHT · ' + (atGate(profile.rank) ? 'RANK-UP' : KINDS[kindFor(profile.rank)].size + 'v' + KINDS[kindFor(profile.rank)].size) : match.mode === 'daily' ? 'PLAY IT AGAIN' : 'PLAY AGAIN';
     $('resultStats').textContent = story ? story.arenaName + ' · Turn ' + state.turnNumber : wild ? (wild.boss ? 'Boss fight · ' : 'Wild encounter · ') + ex.zone.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing' : stage
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing'
       : 'Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing · ' + (ranked ? 'RANKED' : settings.difficulty.toUpperCase()) + ' · ' + arenaOf(state.arena).name.toUpperCase();
@@ -3115,7 +3136,7 @@ async function playerAttack(attackerId, defenderId) {
 function undo() {
   if (!playerCanAct() || !undoStack.length) return;
   state = undoStack.pop(); if (undoMarks.has(state)) blog.rewind(undoMarks.get(state)); sfx.undo(); cancelAuto(); target = null; aim = aimPick = null;
-  syncViews();
+  syncViews(); if (state.tell) syncGoal();   // an undone step also takes back a purple that moved along
   if (sel && !(U(sel) && U(sel).alive)) sel = null;
   refreshUI();
 }
@@ -3627,6 +3648,7 @@ function gpFrame(raw) {
     gp.timingOff();
     const sh = ex && ex.active && $('xShop');
     if (knock.phase) { gp.clearFocus(); knock.pad(f); }   // v2.142 walking over to Dad, SIT, LIE DOWN
+    else if (fall.on) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) fall.skip(); }
     else if (callOpen()) { gp.clearFocus(); if (f.pressed.has('A')) callNext(); else if (f.pressed.has('B') || f.pressed.has('MENU')) skipCall(); }
     else if (stillsOpen()) { gp.clearFocus(); if (f.pressed.has('A')) stillsTap(); else if (f.pressed.has('B')) stillsSkip(); }
     else if (stepsOpen()) { gp.clearFocus(); if (f.pressed.has('A') || f.pressed.has('B')) skipSteps(); }
@@ -3657,6 +3679,7 @@ function gpHint(h) {
   if (ultMode) return 'Ⓐ pick · Ⓐ again or Ⓨ to use · right stick zoom · Ⓑ cancel';
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
+  if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (sel) return 'Ⓐ move / attack · Ⓧ skill · Ⓑ back · LB RB squad · ☰ end turn';
   return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
@@ -4201,10 +4224,15 @@ const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
   const b = document.createElement('button'); b.id = i ? 'btnChapter-' + id : 'btnChapter'; b.className = 'hidden'; $('chapterList').appendChild(b);
   b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission(id, campaign.done(id)); }); return [id, b];
 });
+// v2.169 (Justin) straight to the London Beak fight, no clue hunt, all three traps laid where they belong.
+const beakBtn = document.createElement('button'); beakBtn.id = 'btnBeakFight'; beakBtn.className = 'hidden'; beakBtn.innerHTML = 'JUST THE FIGHT: LONDON BEAK<small>SKIPS THE HUNT · ALL 3 TRAPS LAID · DOESN\'T CHANGE THE CHAPTER</small>';
+chapterBtns.find(([id]) => id === 'beakHunt')[1].after(beakBtn);
+beakBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('beakHunt', 'beak'); });
 // All of them on one page of the menu; the front only shows how many there are.
 const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
   { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
+  beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
     b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small>TEST VERSION · ONLY YOU CAN SEE THIS</small>';
@@ -4452,7 +4480,7 @@ function dailyFightNow(n) {
 // placing your people before the start, and the scripted story fights (they start again from their beginning).
 const fights = createBattleSave(store, VERSION);
 let { fight: waiting = null, old: waitingOld = false } = fights.load(), keepT = null;
-const scripted = () => isHold(state) || isDodge(state) || isEscape(state) || !!state.caught;
+const scripted = () => isHold(state) || isDodge(state) || isEscape(state) || !!state.caught || !!state.fallen;
 function keepFight() {
   if (keepT) { clearTimeout(keepT); keepT = null; }
   if (!started || placing || !state || !state.units || prac() || scripted() || waiting) return;
@@ -4614,8 +4642,15 @@ function walkMission() {
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enterMission(mission); updateMusic();
 }
-function backToMission() { if (started) resetToIdle(); walkMission(); }
-async function retryMission() { const f = match.fight; const s = await cg.squad(f); if (s) missionFight(f, s); else backToMission(); }
+// v2.169 (Justin) `match.solo` = only this one fight, picked from the menu: the chapter's own progress is never touched.
+function soloOver() { closeMission(); match = IDLE_MATCH(); if (started) resetToIdle(); openMenu(); updateMusic(); }
+async function startSolo(id, fight) {
+  await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites()); if (started) resetToIdle();
+  mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
+  const s = await cg.squad(fight); if (s) missionFight(fight, s, true); else { mission = null; openMenu(); }
+}
+function backToMission() { if (match.solo) { soloOver(); return; } if (started) resetToIdle(); walkMission(); }
+async function retryMission() { const f = match.fight, solo = !!match.solo; const s = await cg.squad(f); if (s) missionFight(f, s, solo); else backToMission(); }
 function closeMission() { mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
@@ -4640,15 +4675,15 @@ async function beginStory() {
   if (campaign.started(PROLOGUE)) { startMission(PROLOGUE); return; }
   const go = await cg.origins(PROLOGUE); if (go) startMission(PROLOGUE); else paintMenu();
 }
-function missionFight(id, squad) {
+function missionFight(id, squad, solo = false) {
   dropWaiting(true);
   preloadMap();
   unlock(); runToken++; cancelAuto(); if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   const b = STORY_BATTLES[id];
-  match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad };
+  match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad, ...(solo ? { solo: true } : {}) };
   if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
-  if (so.story.goal && so.story.goal.snares && mission) layTraps(so, mission.has);   // v2.147 only the traps you laid well
+  if (so.story.goal && so.story.goal.snares && mission) layTraps(so, solo ? () => true : mission.has);   // v2.147 only the traps you laid well
   state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id) });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
@@ -4816,7 +4851,7 @@ function backToHub() {
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enter(); updateMusic();
 }
-$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player'; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player' && !match.solo; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission' || match.mode === 'daily') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); });
@@ -4944,7 +4979,7 @@ function syncRageFx(v, T) {
     v.rageFx = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); v.rageFx.renderOrder = 11; v.root.add(v.rageFx);
     v.zerkFx = fxSprite(0xff2030, 1.9, 2.3, 0.85); v.root.add(v.zerkFx);
   }
-  const on = u.alive && started && !titleLive && !state.caught, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
+  const on = u.alive && started && !titleLive && !state.caught && !state.fallen, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
   v.rageFx.visible = on; v.zerkFx.visible = on && (zerk || rageFull(u)) && !(zerk && auraOn());
   if (!on) return;
   const map = zerk ? rageTexture('zerk', u.zerk > 9 ? 9 : u.zerk, u.zerk > 9 ? 'BERSERK' : 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);

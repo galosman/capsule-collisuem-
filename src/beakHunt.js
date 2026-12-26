@@ -25,7 +25,7 @@ export const BEAK = {
   hp: 430, atk: 30, def: 15, move: 4, crit: 0.1,
   ap: 7, playerAp: 7,
   rage: { below: 0.5, ap: 2, zerk: true },        // under half health the hat comes off for good
-  tell: { first: 2, every: 2, dmg: 58 },           // "Just Perfect": rounds 2, 4, 6...
+  tell: { first: 2, every: 2, dmg: 58, follow: 1 },   // follow = how often he turns after a weak escape (bossTells.js); "Just Perfect": rounds 2, 4, 6...
   snare: { dmg: 40 }                               // and his turn is over
 };
 
@@ -38,7 +38,8 @@ export const TRAP_SPOTS = TRAPS.map(([id]) => id);
 
 const NIGHT = 'seen:bh-dusk', WON = 'won:beak', by = (id, more) => ({ ...SOUTH.npcs.find((n) => n.id === id), ...more });
 export const HUNT_ZONE = {
-  ...SOUTH, id: 'southHunt', tester: false, name: 'The South', dusk: NIGHT, walker: 'cmd:seraphina',
+  ...SOUTH, id: 'southHunt', tester: false, name: 'The South', dusk: NIGHT, walker: 'seraphinaYoung',   // her everyday clothes (Justin) until the new drawings are there: also in the manifest (huntSeraphina), huntSera's picture and `last.face`
+ 
   travel: undefined, trader: null, exits: [], caches: [], scenes: {}, labels: [],
   // At night he is out there: always near one of the three places the clues name.
   watcher: { ...SOUTH.watcher, spots: [[5, 6.1], [23, 12.5], [16.6, 12.6]], when: NIGHT, until: 'seen:bh-bait' },
@@ -68,7 +69,7 @@ export const HUNT_ZONE = {
 
 const FACE = 'assets/sprites/';
 export const HUNT_SPEAKERS = {
-  huntSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' },
+  huntSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/portraits/seraphinaYoung.jpg' },
   huntWasher: { name: 'Washerwoman', color: '#d8d0c0', img: FACE + 'ldnWasher.png' },
   huntSeller: { name: 'Vegetable Seller', color: '#b8d890', img: FACE + 'vegSeller.png' },
   huntCoalman: { name: 'Coalman', color: '#d8b890', img: FACE + 'ldnCoalman.png' },
@@ -149,7 +150,8 @@ export const HUNT_SCENES = {
     { who: 'huntBeak', text: 'All alone.', focus: ARCH, quake: 0.3 },
     { who: 'huntBeak', text: 'You’re perfect… just perfect.' },
     S('Look again.', { focus: ARCH }),
-    L('Sera! He goes for whoever stands alone! Stay close together, or make him jump where WE want him!')
+    L('Sera! He goes for whoever stands alone! Stay close together, or make him jump where WE want him!'),
+    { who: 'huntBrother', text: 'And you stay on your feet, Seraphina. If you go down, he’s gone, and we never see him again.' }
   ],
   'bh-dawn': [
     N('Morning. The sun comes up behind the smoke, and one by one the doors open.', { focus: { x: 12, z: 14 } }),
@@ -165,7 +167,7 @@ export const HUNT_SCENES = {
 
 export const HUNT_MISSION = {
   id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
+  art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
   coda: 'That evening the lamps in the South are lit early. For once nobody walks home alone.',
   steps: [
     { k: 'scene', id: 'bh-arrive' },
@@ -184,17 +186,19 @@ export const HUNT_BATTLE = {
   id: 'beak', name: 'Just Perfect', theme: 'south', arenaName: 'Under the Arch', night: true, cmd: 'hero', slots: 5, ap: { player: BEAK.playerAp, enemy: BEAK.ap }, lead: 'huntSeraphina',
   lend: ['huntLucien', 'huntGuard', 'huntBrother'], fit: [], pick: ['huntLucien', 'huntGuard', 'huntBrother'], music: 'stage5',
   enemy: ['beakBoss'], noSymbol: ['enemy'],
-  goalText: 'Beat him. He jumps on whoever stands alone.', chip: 'BEAT LONDON BEAK', winTitle: 'CAUGHT', win: 'He is breathing, and he won’t hurt anybody else.',
+  goalText: 'Beat him. If Seraphina falls, the fight is lost.', chip: 'BEAT HIM · KEEP SERA STANDING', lose: 'Seraphina is down, and he is gone in the smoke. Try again.', winTitle: 'CAUGHT', win: 'He is breathing, and he won’t hurt anybody else.',
   // The last blow never kills him: Sera ends it with her art (caughtPlay.js). Each line is [name, text].
   last: {
-    kind: 'caught', who: 'beakBoss', hero: 'huntSeraphina', ult: 'Masterstroke',
+    kind: 'caught', who: 'beakBoss', hero: 'huntSeraphina', ult: 'Masterstroke', face: 'assets/portraits/seraphinaYoung.jpg',
     before: [['London Beak', 'Perfect… one more… just one more…'], ['Seraphina', 'No. No more.']],
     after: [['The Brother', 'Finish it.'], ['Seraphina', 'It is finished. He lives, and he answers for every one of them.'], ['Seraphina', 'Take the mask off.']],
     log: 'Seraphina paints <b>London Beak</b> to the ground. He is caught, alive.'
   },
+  // She falls (fallPlay.js). Justin's words, as Justin wrote them; each piece is added to the one before.
+  fall: { hero: 'huntSeraphina', name: 'Seraphina', words: ['luc…', 'mayor…', 'dad….', ' Im sorr..'], log: '<b>Seraphina</b> goes down. The fight is lost.' },
   goal: {
-    kind: 'beat', who: 'beakBoss', key: false, rage: BEAK.rage, snare: BEAK.snare, snares: Object.values(GOOD_TRAPS),
-    tell: { first: BEAK.tell.first, every: BEAK.tell.every, attacks: [{ kind: 'prey', name: 'Just Perfect', dmg: BEAK.tell.dmg, hint: 'He jumps on whoever stands most alone. Step off the purple, and leave him a trap', chip: 'JUST PERFECT · OFF THE PURPLE' }] }
+    kind: 'beat', who: 'beakBoss', keep: 'huntSeraphina', key: false, rage: BEAK.rage, snare: BEAK.snare, snares: Object.values(GOOD_TRAPS),
+    tell: { first: BEAK.tell.first, every: BEAK.tell.every, attacks: [{ kind: 'prey', name: 'Just Perfect', dmg: BEAK.tell.dmg, follow: BEAK.tell.follow, hint: 'He jumps on whoever stands most alone. Get well clear of the purple: right beside it he turns after you, once. Or lead him into a trap', chip: 'JUST PERFECT · OFF THE PURPLE' }] }
   },
   rows: [
     'P..C..C..P',
@@ -221,13 +225,13 @@ export const HUNT_UNITS = {
   beakBoss: {
     name: 'London Beak', element: 'Neutral', human: true, hp: BEAK.hp, atk: BEAK.atk, def: BEAK.def, move: BEAK.move, range: 1, crit: BEAK.crit, movement: 'stride', model: 'londonBeak', modelAs: 'londonBeak',
     coat: 0x2c2a26, hat: 0x141210, unitClass: 'melee', rage: true, actions: Infinity, caught: true, role: 'Boss',
-    trait: `Human (Neutral). Every second round he picks whoever stands most alone and jumps on them: the ground lights up a whole turn before. He fights alone, so only his AP limits how often he strikes in a turn, not the usual two actions. He doesn't see your traps. Rage: full after ${RAGE.full} rounds without a knockout, then he snaps. Below half HP the hat comes off for good.`,
+    trait: `Human (Neutral). Every second round he picks whoever stands most alone and jumps on them: the ground lights up a whole turn before. Whoever steps off it but stops right beside it, he turns after once. He fights alone, so only his AP limits how often he strikes in a turn, not the usual two actions. He doesn't see your traps. Rage: full after ${RAGE.full} rounds without a knockout, then he snaps. Below half HP the hat comes off for good.`,
     ability: LAST_CALL, zerkAbility: RED_ARC
   },
   // Grown Seraphina as a piece on the board. Stand-in art: her commander picture.
   huntSeraphina: {
     name: 'Seraphina', element: 'Neutral', human: true, squadCost: 2, hp: 128, atk: 30, def: 18, move: 4, range: 1, crit: 0.14, movement: 'stride', model: 'huntSeraphina', cmdBody: 'seraphina', coat: 0xe8e0d0, hat: 0xe8c04a, unitClass: 'melee',
-    role: 'Assassin', trait: 'Human (Neutral). A world freer now, with Therma\'s gadgets in her case. In and out before he turns around.',
+    role: 'Assassin', trait: 'Human (Neutral). A world freer now, with Therma\'s gadgets in her case. In and out before he turns around. If she falls, the fight is lost.',
     ability: { id: 'hitRun', name: 'One Clean Stroke', kind: 'enemy', cost: 3, range: 1, mult: 1.15, desc: 'Cuts an adjacent enemy for 1.15× damage (no counter, no Pile-On), then her next move this turn is free.' }
   },
   huntLucien: {

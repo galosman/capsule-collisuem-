@@ -10,7 +10,7 @@ import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
 import { pickCracks } from './crumble.js';
-import { nextTell } from './bossTells.js';
+import { nextTell, follows, followTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
@@ -809,6 +809,7 @@ function syncDeaths(s) {
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
     u.downed = true; if (hasRage(u)) { delete u.zerk; delete u.fury; }
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
+    if (s.goal && s.goal.keep === u.type && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (cfgOf(u).isSymbol || isProp(u)) continue;
     fell.push(u); calmRage(s);
@@ -1573,8 +1574,13 @@ export function performMove(state, unit, x, z) {
   const away = syncPost(state, unit);
   checkReach(state, unit);
   const snare = unit.team === 'enemy' && state.goal && state.goal.snares ? springSnare(state, unit, tilesOf(unit)) : undefined;
+  let follow;   // v2.169 a weak escape from a boss that hunts one person: he turns after them (bossTells.js)
+  if (unit.team === 'player' && !c.isSymbol && !state.winner && follows(state.tell, from, x, z)) {
+    state.tell = followTell(state.tell, state.board, unit, symbolOf(state, 'player'), (i, j) => !!unitAt(state, i, j));
+    follow = { by: state.tell.by, tiles: state.tell.tiles.slice() };
+  }
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.

@@ -4,7 +4,7 @@ import {
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { performSub } from '../src/safeZone.js';
-import { wayOut } from '../src/bossTells.js';
+import { wayOut, follows } from '../src/bossTells.js';
 
 // Check invariants that must hold after every action.
 export function assertInvariants(state) {
@@ -68,12 +68,13 @@ export function stepOut(s) {
   }
 }
 // Whoever a leaping boss has picked (tell.at) steps off the purple too, the shortest way.
-function leavePrey(s) {
+function leavePrey(s, again = true) {
   const on = (q) => s.tell.tiles.some((t) => t.x === q.x && t.z === q.z);
   for (const u of livingUnits(s, 'player')) {
     if (!on(u) || u.type === 'symbol') continue;
-    const t = [...reachable(s, u).dist].map(([k, c]) => { const [x, z] = k.split(',').map(Number); return { x, z, c }; }).filter((q) => q.c > 0 && q.c <= s.ap && !on(q)).sort((a, b) => a.c - b.c)[0];
-    if (t) performMove(s, u, t.x, t.z);
+    const t = [...reachable(s, u).dist].map(([k, c]) => { const [x, z] = k.split(',').map(Number); return { x, z, c }; }).filter((q) => q.c > 0 && q.c <= s.ap && !on(q)).sort((a, b) => follows(s.tell, u, a.x, a.z) - follows(s.tell, u, b.x, b.z) || a.c - b.c)[0];   // well clear if it can be
+    const ev = t && performMove(s, u, t.x, t.z);
+    if (ev && ev.follow && again) return leavePrey(s, false);   // he turned after them: everybody on the new purple goes
   }
 }
 // The AI never plays the ULTs of the player's own character (hero): use them the simple way a person would.
