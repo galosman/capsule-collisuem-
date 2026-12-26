@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, FOES, RATING, draft } from '../src/ranked.js';
+import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FIRST_SHIELD, FOES, RATING, RATING_OF, draft } from '../src/ranked.js';
 import { ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
 import { createForesight } from '../src/foresight.js';
 import { createProfile } from '../src/profile.js';
@@ -47,15 +47,37 @@ test('opponents: always legal, the same one until the fight is over, never extra
   assert.equal(FOES.length, RANKS.length);
   for (let div = 0; div <= LEGEND; div++) for (let n = 0; n < 12; n++) {
     const rec = at({ div, n, gate: Math.floor(div / DIVS), seed: 31 + n }), f = foeFor(rec);
-    assert.deepEqual(foeFor(rec), f); if (f.team) assert.ok(isValidTeam(f.team)); else assert.ok(f.rival >= 0);
+    assert.deepEqual(foeFor(rec), f); if (f.team) assert.ok(isValidTeam(f.team, f.size)); else assert.ok(f.rival >= 0);
     assert.ok(!('enemyAP' in f) && !('symbolHp' in f)); assert.ok(f.stage >= 0 || f.map);
   }
   assert.ok(new Set(Array.from({ length: 30 }, (_, n) => foeFor(at({ n })).cmd)).size >= 5);
-  for (const id of Object.keys(RATING)) assert.ok(ROSTER.includes(id), id);
+  for (const by of Object.values(RATING_OF)) for (const id of Object.keys(by)) assert.ok(ROSTER.includes(id), id);
   const sum = (k) => { const rng = mulberry32(3); let t = 0; for (let i = 0; i < 60; i++) t += draft(k, rng).reduce((a, x) => a + (RATING[x] || 50), 0); return t; }; assert.ok(sum(12) > sum(1));
 });
 test('the deep thinker plays legal turns with normal AP, on its own and between pictures', async () => {
   const s = createState({ map: 'classic', seed: 3 }), mind = createForesight(), rng = mulberry32(4), t = { ...FOES[3].think, plans: 3, again: 2 }; let g = 0, pauses = 0;
   while (s.turn === 'player' && g++ < 40) { const a = g % 2 ? mind.next(s, 'player', 'hard', rng, null, t) : await mind.nextSoon(s, 'player', 'hard', rng, null, async () => { pauses++; }, t); if (!applyAction(s, a, rng)) break; }
   assert.ok(g > 1);
+});
+
+test('one ladder, three kinds of fight: every three fights bring each once, never the same twice in a row, rank-up fights are 5v5', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const run = Array.from({ length: 60 }, (_, n) => kindFor(at({ seed, n })));
+    assert.deepEqual(run.slice(0, 3), ['quick', 'duel', 'circle']);
+    for (let i = 0; i < 60; i += 3) assert.equal(new Set(run.slice(i, i + 3)).size, 3);
+    for (let i = 1; i < 60; i++) assert.notEqual(run[i], run[i - 1]);
+  }
+  for (let n = 0; n < 9; n++) { const f = foeFor(at({ div: 5, pts: 100, gate: 1, n })); assert.ok(f.gate && f.kind === 'duel' && f.rival >= 0); }
+  assert.ok(new Set(Array.from({ length: 30 }, (_, s) => kindFor(at({ seed: s + 1, n: 4 })))).size === 3, 'the order differs from player to player');
+});
+test('each kind brings its own rules, the same for both; in a 3v3 whoever goes first starts with a shield', () => {
+  assert.deepEqual(KIND_IDS.map((k) => KINDS[k].size), [3, 5, 6]);
+  for (let n = 0; n < 3; n++) {
+    const f = foeFor(at({ n })), rng = mulberry32(9), s = createState({ ...fieldOf(f), seed: 4, teams: { player: draft(1, rng, f.kind), enemy: f.team }, commanders: { player: 'cleo', enemy: 'cleo' } });
+    assert.equal((s.win && s.win.mode) || null, KINDS[f.kind].win); assert.equal(s.apBy ? s.apBy.player : 1, s.apBy ? s.apBy.enemy : 1);
+    const hp = (t) => s.units.find((u) => u.id === t + '-symbol').maxHp, ward = (t) => s.units.filter((u) => u.team === t && u.status && u.status.ward); assert.equal(hp('player'), hp('enemy'));
+    assert.equal(ward('enemy').length, 0); assert.equal(ward('player').length > 0, f.kind === 'quick'); if (f.kind === 'quick') assert.deepEqual(ward('player')[0].status.ward, FIRST_SHIELD);
+    if (f.kind === 'circle') assert.ok(s.win.clock, 'overtime');
+  }
+  for (let i = 0; i < RANKS.length; i++) for (const k of KIND_IDS) { const p = playOf(i, k); assert.ok(p.word && p.draft >= 1); if (k !== 'duel') assert.ok(p.think, 'double AP would think on its own otherwise'); }
 });

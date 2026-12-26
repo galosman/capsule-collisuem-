@@ -16,7 +16,7 @@ const toMenu = async () => { await click('#btnToMenu'); await page.waitForTimeou
 await page.goto(URL_, { waitUntil: 'load' }); await page.waitForFunction(() => window.__capsule, null, { timeout: 60000 });
 console.log(await txt('#ver'));
 await click('#segMode button[data-v=ladder]'); await page.waitForTimeout(500);
-ok(/BRONZE III/.test(await txt('#rankCard')), 'opens on Ranked, Bronze III'); ok(await txt('#btnStart') === 'RANKED FIGHT', 'start button');
+ok(/BRONZE III/.test(await txt('#rankCard')), 'opens on Ranked, Bronze III'); ok(await txt('#btnStart') === 'RANKED FIGHT · 3v3', 'start button, a new climb opens with a 3v3'); ok(/3v3/.test(await txt('#teamLabel')) && await ev(() => document.querySelectorAll('#teamFaces img').length === 3 && document.querySelectorAll('#rankCard .rkTeam span').length === 3), 'Edit Team shows your 3v3 squad, the card their three');
 await ev(() => document.getElementById('climbGroup').scrollIntoView()); await shot('menu');
 const over = await ev(() => { const m = document.getElementById('rankCard'); return m.scrollWidth - m.clientWidth; }); ok(over <= 1, 'card fits the width');
 const foe = await txt('#rankCard .rkFoe'); await click('#segClimb button[data-v=stages]'); await page.waitForTimeout(200);
@@ -25,11 +25,16 @@ await click('#segClimb button[data-v=ranked]'); ok(await txt('#rankCard .rkFoe')
 await fight();
 const { COMMANDERS } = await import('../src/commanders.js');
 const st = await ev(() => { const s = window.__capsule.state, sy = (t) => s.units.find((u) => u.id === t + '-symbol'); return { ap: s.apBy, me: sy('player').maxHp, foe: sy('enemy').maxHp, cmd: s.cmd }; });
-ok(st.ap.player === st.ap.enemy && st.me === COMMANDERS[st.cmd.player].hp && st.foe === COMMANDERS[st.cmd.enemy].hp, 'fair: same AP, each commander their usual health ' + JSON.stringify(st));
+ok(st.ap.player === st.ap.enemy && Math.abs(st.me / COMMANDERS[st.cmd.player].hp - st.foe / COMMANDERS[st.cmd.enemy].hp) < 0.02, 'fair: same AP, each commander their usual health ' + JSON.stringify(st));
+// what is on the board: squad sizes, the way to win, the shield for going first
+const board = () => ev(() => { const s = window.__capsule.state, n = (t) => s.units.filter((u) => u.team === t && !u.id.endsWith('symbol')).reduce((a, u) => a + (u.type === 'enforcer' || u.type === 'kira' ? 2 : 1), 0); return { me: n('player'), foe: n('enemy'), win: s.win && s.win.mode, tiles: s.board.length, ward: s.units.filter((u) => u.status && u.status.ward).map((u) => u.team), clock: !!(s.win && s.win.clock), big: !!s.big }; });
+let b = await board(); ok(b.win === 'quick' && b.me === 3 && b.foe === 3 && b.tiles === 6 && b.ward.length && b.ward.every((t) => t === 'player'), '3v3: Quick Quota rules, a shield for going first ' + JSON.stringify(b)); await shot('3v3');
 await end('player'); let r = await rec(); ok(r.pts === 30 && r.wins === 1, 'win = +30'); ok(/\+30/.test(await txt('#resultRank')), 'result box'); await shot('win');
-ok(await txt('#btnAgain') === 'NEXT FIGHT', 'next fight button'); await click('#btnAgain'); await page.waitForTimeout(900); ok(await ev(() => window.__capsule.match.mode === 'ranked' && !window.__capsule.state.winner), 'next fight starts');
+ok(await txt('#btnAgain') === 'NEXT FIGHT · 5v5' && /5v5 Duel/.test(await txt('#resultRank')), 'the result says what comes next: 5v5'); await click('#btnAgain'); await page.waitForTimeout(900); ok(await ev(() => window.__capsule.match.mode === 'ranked' && !window.__capsule.state.winner), 'next fight starts');
+b = await board(); ok(!b.win && b.me === 5 && b.foe === 5 && !b.ward.length && !b.big, '5v5: the regular duel ' + JSON.stringify(b));
 await end('enemy'); r = await rec(); ok(r.pts === 18 && r.losses === 1, 'loss = -12'); await toMenu();
-await fight(); await ev(() => document.getElementById('btnMenu').click()); await page.waitForTimeout(300);
+ok(await txt('#btnStart') === 'RANKED FIGHT · 6v6' && /6v6/.test(await txt('#teamLabel')), 'then 6v6'); await ev(() => document.getElementById('rankCard').scrollIntoView()); await shot('menu6');
+await fight(); b = await board(); ok(b.win === 'quota' && b.me === 6 && b.foe === 6 && b.tiles === 14 && b.clock && b.big, '6v6: the circle with overtime ' + JSON.stringify(b)); await shot('6v6'); await ev(() => document.getElementById('btnMenu').click()); await page.waitForTimeout(300);
 ok(await ev(() => document.getElementById('btnRestart').classList.contains('hidden')), 'no restart in ranked'); ok(/LOSS/.test(await txt('#btnQuit')), 'quit says what it costs');
 await click('#btnQuit'); await click('#btnQuit'); await page.waitForTimeout(500); r = await rec(); ok(r.pts === 6 && r.losses === 2, 'quitting = a loss'); ok(/walked out/.test(await txt('#rankCard')), 'and says so');
 const set = (o) => ev((x) => { const p = window.__capsule.profile; p.setRank({ ...p.rank, ...x }); }, o);
@@ -37,7 +42,7 @@ await set({ div: 2, pts: 100, gate: 0, streak: 0 }); await click('#segMode butto
 ok(await txt('#btnStart') === 'RANK-UP FIGHT' && /BRAKKA/.test(await txt('#rankCard')), 'Brakka guards Silver'); await shot('gate');
 await fight(); await end('player'); r = await rec(); ok(r.div === 3 && r.gate === 1, 'Silver III'); ok(/RANK UP/.test(await txt('#resultRank')), 'RANK UP!'); await shot('rankup');
 await toMenu(); await set({ div: 6, pts: -20, gate: 2, shield: 0, streak: 0 }); await fight(); await end('enemy'); r = await rec(); ok(r.div === 5 && r.pts === 62, 'demoted to Silver I ' + r.pts); ok(/DEMOTED/.test(await txt('#resultRank')), 'DEMOTED'); await shot('demoted');
-await toMenu(); await set({ div: 18, pts: 340, gate: 6, streak: 4 }); await click('#segClimb button[data-v=ranked]'); await page.waitForTimeout(400); await ev(() => document.getElementById('climbGroup').scrollIntoView()); await shot('legend');
+await toMenu(); await set({ div: 18, pts: 340, gate: 6, streak: 4, n: 1 }); await click('#segClimb button[data-v=ranked]'); await page.waitForTimeout(400); await ev(() => document.getElementById('climbGroup').scrollIntoView()); await shot('legend');
 await fight(); ok(await ev(() => window.__capsule.match.think.plans >= 10), 'Legend thinks deep');
 const t0 = Date.now(); await ev(() => { document.getElementById('btnEnd').click(); setTimeout(() => document.getElementById('btnEnd').click(), 250); });
 const back = await page.waitForFunction(() => window.__capsule.state.turn === 'player' && window.__capsule.state.turnNumber > 1, null, { timeout: 90000 }).then(() => 1, () => 0); ok(back, 'a whole Legend turn is played on screen, ' + Math.round((Date.now() - t0) / 1000) + ' s (software graphics)');

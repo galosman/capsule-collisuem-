@@ -176,7 +176,8 @@ export const SQUAD_MIN = 1, SQUAD_MAX = 8;
 // What a skill or a ULT hands out for free still works (Hit & Run's walk, Last Call after a KO, Masterstroke).
 // createState `actions: 0` switches the rule off (only to compare in simulations).
 export const ACTIONS = 2;
-// Big turns: more AP for both sides. ap = times the normal AP, calm = round 1 still has the normal AP (`state.calm`).
+// Big turns: more AP for both sides. ap = times the normal AP, calm = round 1 still has the normal AP (`state.calm`),
+// first = a shield for whoever goes first.
 // createState `bigTurns` (true or an object) sets `state.big`; the Normal and Hard computer then think a whole turn ahead (foresight.js).
 export const BIG_TURNS = { ap: 2, calm: false };
 // What the circle mode plays with: double AP, 1.5x from 7v7 on (too many people fell before their first turn), a normal first round.
@@ -523,6 +524,8 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (size !== TEAM_SIZE) st.squad = size;
   if (actions) st.actions = actions;
   if (big) { st.big = true; if (big.calm) { st.calm = { player: ap.player - normalAp.player, enemy: ap.enemy - normalAp.enemy }; st.ap = apMaxOf(st, 'player'); } }
+  // The side that walks up first gets hit first: `first` = {hp, turns}, a shield (like Orphan Man's ward) on its fighters (ranked 3v3).
+  if (big && big.first) for (const u of units) if (u.team === 'player' && !cfgOf(u).isSymbol && !isProp(u)) u.status = { ...u.status, ward: { ...big.first } };
   if (grown) st.grown = { ...grown };
   if (boss) st.boss = JSON.parse(JSON.stringify(boss));   // v2.112 a story boss that shows its big attacks (bossTuning.js)
   if (story) { st.story = true; if (story.goal) st.goal = JSON.parse(JSON.stringify(story.goal)); }

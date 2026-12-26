@@ -6,10 +6,13 @@
 // Like Marvel Rivals: divisions III, II, I of 100 points each, a 30 point cushion under zero before you drop a division, a shield
 // that charges with losses and saves you from one drop (Gold and below), and a top rank that only counts points, without an end.
 // Ours: a rival of the Coliseum guards the door to every new rank. Once beaten, the door stays open, also after a drop.
-import { mulberry32, randomTeam, CONFIG } from './rules.js';
+import { mulberry32, randomTeam, bigTurnsFor, CONFIG } from './rules.js';
 import { STAGES } from './ladder.js';
 import { RIVALS } from './ladderRivals.js';
 import { COMMANDER_IDS } from './commanders.js';
+import { WIN_MODES } from './objectives.js';
+import './quickQuota.js';
+import './quotaMode.js';
 
 /* ---------------------------------- 1. the rank ---------------------------------- */
 // win / loss = points for an even fight in that rank.
@@ -95,24 +98,68 @@ export const FOES = [
   { ai: 'hard', think: T(14, 3), draft: 8, word: 'Hardly makes mistakes' },
   { ai: 'hard', think: T(18, 3), draft: 12, word: 'The best there is' }
 ];
+// The other two kinds of fight need their own numbers to be as hard as the duel of the same rank (tools/rank-sim.mjs).
+// A 3v3 is over in five rounds, so there they look nearly to its end and care less about the base; the 14x14 circle takes much longer to
+// think through, so there they try fewer turns (a phone has to do it). T(1, 1) = one plain turn, no second thoughts.
+const Q = (plans, look) => ({ think: { ...T(plans, look), worth: { alive: 30, life: 15, base: 80, score: 0.5 } } });
+const KIND_PLAY = {
+  quick: [{ think: T(1, 1) }, Q(3, 2), Q(6, 4), Q(10, 5), Q(18, 5), Q(24, 5), Q(30, 6)],
+  circle: [{ think: T(1, 1) }, { think: T(2, 1) }, { think: T(2, 1) }, { think: T(3, 2) }, { think: T(3, 2) }, { think: T(4, 2) }, { think: T(5, 2) }]
+};
+export const playOf = (rank, kind) => ({ ...FOES[rank], ...((KIND_PLAY[kind] || {})[rank] || {}) });
 // Win % of squads with this fighter in them (tools/monster-sim.mjs). Anybody not listed counts as 50, so new people just work.
 export const RATING = {
   pyroclast: 66, flameDragon: 60, kira: 59, ezra: 58, horusBlade: 58, kaelYoung: 58, tidewarden: 55, wraith: 54, briarbow: 53, thug: 52, forestGolem: 51,
   shadowFiend: 48, veiledSpy: 48, londonBeak: 47, ironKnight: 47, trayServant: 47, jude: 46, compassScout: 46, talia: 45, rimeback: 45, bountyHunter: 43, bram: 43,
   scrapper: 41, enforcerRecruit: 40, enforcer: 35
 };
-const rate = (team) => team.reduce((n, t) => n + (RATING[t] || 50) * (CONFIG.monsters[t].squadCost || 1), 0);
-export function draft(tries, rng) {
-  let best = null; for (let i = 0; i < tries; i++) { const t = randomTeam(5, rng); if (!best || rate(t) > rate(best)) best = t; } return best;
+// One ladder, one rank, three kinds of fight (Justin 2026-12-26: "3 v 3 quick match, 5 v 5 regular, 6 v 6 circle"). The game picks, never
+// the player. Each kind is played by exactly the rules it has in Skirmish. A new kind = one entry here + its opponents in FOES.
+// In a 3v3 whoever goes first walks into the first punch and won only 40% of the computer fights; with this shield it is about 50%
+// (1450 fights, tools/quick-sim.mjs FIRST=30 TURNS=4).
+export const FIRST_SHIELD = { hp: 30, turns: 4 };
+export const KINDS = {
+  quick: { name: 'Quick Match', size: 3, win: 'quick', how: 'First to 2 KOs wins.', fields: WIN_MODES.quick.maps.map((map) => ({ map })), opts: () => ({ bigTurns: { ...WIN_MODES.quick.turnRule, first: FIRST_SHIELD } }) },
+  duel: { name: 'Duel', size: 5, win: null, how: 'Beat their commander or their whole squad.', fields: ['classic', 'khemet', 'ashford', 'azurea', 1, 3].map((m) => (typeof m === 'number' ? { stage: m } : { map: m })), opts: () => ({}) },   // numbers = the water and the forest map of the five rivals
+  circle: { name: 'Make Your Quota', size: 6, win: 'quota', how: 'Hold the glowing circle. 100% wins.', fields: [{ map: WIN_MODES.quota.maps[0] }], opts: () => ({ bigTurns: bigTurnsFor(6), winOpts: { overtime: true } }) }
+};
+export const KIND_IDS = Object.keys(KINDS);
+// Every three fights bring each kind once, in a new order, and never the same kind twice in a row. Rank-up fights are always 5v5 duels.
+function bag(seed, no) {
+  const rng = mulberry32((seed + Math.imul(no + 1, 104729)) >>> 0), b = [...KIND_IDS];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
 }
-const FIELDS = ['classic', 'khemet', 'ashford', 'azurea', 1, 3].map((m) => (typeof m === 'number' ? { stage: m } : { map: m }));   // numbers = the water and the forest map of the five rivals
+export function kindFor(rec) {
+  if (atGate(rec)) return 'duel';
+  const no = Math.floor(rec.n / 3); let b = KIND_IDS, last = KIND_IDS[2];   // the first three ever: small, regular, big
+  for (let i = 1; i <= no; i++) { b = bag(rec.seed, i); if (b[0] === last) b.reverse(); last = b[2]; }
+  return b[rec.n % 3];
+}
+// The same for the other two kinds (tools/rank-rating.mjs, 5000 and 2400 fights).
+export const RATING_OF = {
+  duel: RATING,
+  quick: { pyroclast: 70, flameDragon: 58, enforcer: 58, kira: 58, forestGolem: 57, seaSerpent: 56, tidewarden: 56, briarbow: 56, horusBlade: 55, bram: 53, veiledSpy: 53, thug: 52, rimeback: 50, ezra: 49, valkyrie: 48, bountyHunter: 47, enforcerRecruit: 46, wraith: 45, ironKnight: 45, shadowFiend: 43, jude: 39, talia: 39, compassScout: 38, scrapper: 37, trayServant: 36 },
+  circle: { forestGolem: 69, seaSerpent: 62, pyroclast: 61, kira: 56, tidewarden: 56, flameDragon: 55, ironKnight: 53, bram: 52, valkyrie: 52, horusBlade: 52, ezra: 52, briarbow: 51, enforcerRecruit: 51, rimeback: 51, shadowFiend: 48, thug: 47, veiledSpy: 47, wraith: 46, trayServant: 46, talia: 45, compassScout: 44, jude: 44, scrapper: 43, bountyHunter: 43, enforcer: 32 }
+};
+const rate = (team, by) => team.reduce((n, t) => n + (by[t] || 50) * (CONFIG.monsters[t].squadCost || 1), 0);
+export function draft(tries, rng, kind = 'duel') {
+  const by = RATING_OF[kind], size = KINDS[kind].size;
+  let best = null; for (let i = 0; i < tries; i++) { const t = randomTeam(size, rng); if (!best || rate(t, by) > rate(best, by)) best = t; } return best;
+}
 // Who guards the door to rank i + 1: the five rivals in their order, the champion twice.
 export const gateRival = (rank) => Math.min(rank, RIVALS.length - 1);
 // The opponent waiting at this record. Always the same one until the fight is over, so backing out doesn't reroll it.
 export function foeFor(rec) {
-  const rng = mulberry32((rec.seed + Math.imul(rec.n + 1, 7919)) >>> 0), i = rankIndex(rec.div), door = atGate(rec), visit = rec.div === LEGEND && rec.n % 5 === 4;
-  const play = FOES[door ? i + 1 : i], cmd = COMMANDER_IDS[Math.floor(rng() * COMMANDER_IDS.length)], field = FIELDS[Math.floor(rng() * FIELDS.length)];
-  const base = { ...play, gate: door, seed: Math.floor(rng() * 1e9) };
+  const rng = mulberry32((rec.seed + Math.imul(rec.n + 1, 7919)) >>> 0), i = rankIndex(rec.div), door = atGate(rec), kind = kindFor(rec), K = KINDS[kind];
+  const visit = rec.div === LEGEND && kind === 'duel' && Math.floor(rec.n / 3) % 2 === 1;   // in Legend a rival drops by in every second duel
+  const play = playOf(door ? i + 1 : i, kind), cmd = COMMANDER_IDS[Math.floor(rng() * COMMANDER_IDS.length)], field = K.fields[Math.floor(rng() * K.fields.length)];
+  const base = { ...play, kind, size: K.size, gate: door, seed: Math.floor(rng() * 1e9) };
   if (door || visit) { const r = door ? gateRival(i) : Math.floor(rng() * RIVALS.length); return { ...base, rival: r, name: RIVALS[r].name, stage: r, team: null, style: STAGES[r].style }; }   // rivals keep their own squad for now
-  return { ...base, cmd, ...field, team: draft(play.draft, rng), style: null };
+  return { ...base, cmd, ...field, team: draft(play.draft, rng, kind), style: null };
+}
+// What createState needs for this fight's board and rules (game, title board and sims all use it).
+export function fieldOf(f) {
+  const K = KINDS[f.kind], place = f.stage >= 0 ? { mapRows: STAGES[f.stage].map, arena: STAGES[f.stage].arena || null } : { map: f.map };
+  return { ...place, ...(K.size === 5 ? {} : { squad: K.size }), ...(K.win ? { win: K.win } : {}), ...K.opts() };
 }

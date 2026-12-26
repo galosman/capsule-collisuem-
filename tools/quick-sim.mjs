@@ -1,12 +1,12 @@
 // "Quick Quota" (quickQuota.js), computer against computer: how long it takes, who wins, how it ends.
-// node tools/quick-sim.mjs [games=60]   env: BASE=1.6 (commander health), AP=1|1.5|2 (times the normal 4), CALM=1 (normal first round), THINK=1 (both think ahead, as in the game), SIZE=3, SEED=first game
+// node tools/quick-sim.mjs [games=60]   env: BASE=1.6 (commander health), AP=1|1.5|2 (times the normal 4), CALM=1 (normal first round), FIRST=20 TURNS=2 (a shield for whoever goes first), THINK=1 (both think ahead, as in the game), SIZE=3, SEED=first game
 import { createState, endTurn, mulberry32, randomTeam } from '../src/rules.js';
 import { QUICK } from '../src/quickQuota.js';
 import { createForesight } from '../src/foresight.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from '../tests/helpers.mjs';
 const N = +(process.argv[2] || 60), E = process.env, size = +(E.SIZE || QUICK.squad), maps = ['quickKhemet', 'quickAshford', 'quickAzurea'], CMDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
-const ap = +(E.AP || QUICK.ap), big = ap === 1 ? false : { ap, calm: !!E.CALM };
+const ap = +(E.AP || QUICK.ap), big = ap === 1 ? false : { ap, calm: !!E.CALM, first: E.FIRST ? { hp: +E.FIRST, turns: +(E.TURNS || 2) } : null };
 if (E.BASE) QUICK.base = +E.BASE;
 const won = { player: 0, enemy: 0, draw: 0 }, why = {}, per = {}; let rounds = 0, first = 0, acts = 0, ko1 = 0, longest = 0, lead = 0, led = 0;
 for (let i = +(E.SEED || 0), n = 0; n < N; i++, n++) {
