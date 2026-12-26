@@ -1726,14 +1726,11 @@ export function hasUsefulAction(state, team = state.turn) {
   if (state.winner || state.turn !== team) return false;
   if (ultReady(state, team) && !ultCooldown(state.cmd[team])) return true;
   if (mUltReady(state, team) && mUltUnits(state, team).some((u) => !mUltBlocked(state, u))) return true;   // a ready monster ULT (0 AP)   // an unused, charged ULT is always an option (0 AP)
-  for (const u of livingUnits(state, team)) {
-    if ((state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) && attackTargets(state, u).length) return true;
-    if (movableTiles(state, u).length) return true;
-    if (abilityTargets(state, u).length) return true;
-    if (state.subs && !subBlocked(state, u)) return true;
-  }
-  return false;
+  return livingUnits(state, team).some((u) => canStillAct(state, u));
 }
+// Anything left for this one piece: a hit, a step, a skill, a swap (v2.158: NEXT skips everybody else)
+export const canStillAct = (state, u) => ((state.ap >= CONFIG.attackCost || !!(u.free && u.free.attack)) && attackTargets(state, u).length > 0) ||
+  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || !!(state.subs && !subBlocked(state, u));
 
 /* ------------------------------ abilities ------------------------------ */
 // ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).

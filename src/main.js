@@ -7,7 +7,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
-import { useBoard } from './rules.js';
+import { useBoard, canStillAct } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, endTurn, hasUsefulAction, canAttack,
@@ -110,7 +110,7 @@ import { foeFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './rank
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.157.0';
+const VERSION = '2.158.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1219,10 +1219,13 @@ function refreshUI() {
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
-  const tip = coachTip();
+  const tip = coachTip(), nx = act && !stuck && !tip ? nextReady(s) : null;
+  $('hint').classList.toggle('next', !!nx);
   $('hint').classList.toggle('coach', !!tip);
   if (ultMode && birdEye && !(cu && cu.area && cu.area() && cu.area().x != null)) h += matchMedia('(pointer: coarse)').matches ? ' · pinch to zoom' : ' · scroll to zoom';
-  if (tip) $('hint').innerHTML = '<i>TIP</i> ' + pc.words(tip); else $('hint').textContent = gp.on ? gpHint(h) : pc.words(h);
+  if (tip) $('hint').innerHTML = '<i>TIP</i> ' + pc.words(tip);
+  else if (nx) $('hint').innerHTML = '<small>' + (isFrozen(s) || stunned(state, s) || justIn(state, s) ? h : cfgOf(s).name + (doneFor(state, s) || attackedOut(state, s) ? ' is done' : ' has nothing to do right now')) + '</small><b data-gp="RB">NEXT: ' + nm(nx).toUpperCase() + ' ▶</b>';
+  else $('hint').textContent = gp.on ? gpHint(h) : pc.words(h);
   paintGoalChip(); paintWinBtn(); paintAuto(); if (prUI) prUI.sync();
   layout();
 }
@@ -3235,12 +3238,21 @@ function jumpTo(u) {
 }
 function jump(team, step) {
   if (!started || menuOpen || state.winner || (ex && ex.active)) return;
-  const list = jumpList(team); if (!list.length) return;
+  let list = jumpList(team); if (!list.length) return;
+  if (team === 'player' && playerCanAct()) { const ready = list.filter((u) => u.id === sel || canStillAct(state, u)); if (ready.some((u) => u.id !== sel)) list = ready; }   // v2.158 pieces that are finished are skipped
   const cur = team === 'player' ? (sel || lockId) : (lockId || insp);
   let i = list.findIndex((u) => u.id === cur);
   i = i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
   jumpTo(list[i]);
 }
+// v2.158 the picked piece has nothing left: who comes next in line? (the hint turns into a button)
+function nextReady(s) {
+  if (!s || s.team !== 'player' || aim || ultMode || target || pendMove || canStillAct(state, s)) return null;
+  const list = jumpList('player'), i = list.findIndex((u) => u.id === s.id);
+  for (let k = 1; k <= list.length; k++) { const u = list[(i + k + list.length) % list.length]; if (u.id !== s.id && canStillAct(state, u)) return u; }
+  return null;
+}
+$('hint').addEventListener('click', () => { const u = $('hint').classList.contains('next') && playerCanAct() && nextReady(U(sel)); if (u) jumpTo(u); });
 let jumpOpen = false;
 (function buildJump() {
   const st = document.createElement('style');

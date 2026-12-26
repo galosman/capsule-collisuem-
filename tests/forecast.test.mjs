@@ -29,3 +29,9 @@ test('a KO is only sure when a missed shot would still do it', () => {
   const n = forecastAttack(s, a, d).list.find((c) => c.id === d.id), dmg = n.from - n.to; d.hp = dmg; let q = forecastAttack(s, a, d).list.find((c) => c.id === d.id); assert.deepEqual([q.ko, q.sure], [true, false]);
   d.hp = 1; q = forecastAttack(s, a, d).list.find((c) => c.id === d.id); assert.deepEqual([q.ko, q.sure], [true, true]);
 });
+test('v2.158 canStillAct: per piece, and hasUsefulAction is still "anybody"', async () => {
+  const { canStillAct, hasUsefulAction } = await import('../src/rules.js');
+  const s = createState({ seed: 5, map: 'classic' }), mine = livingUnits(s, 'player').filter((u) => u.type !== 'symbol'); assert.ok(mine.some((u) => canStillAct(s, u)) && hasUsefulAction(s));
+  const before = JSON.stringify(s); mine.forEach((u) => canStillAct(s, u)); assert.equal(JSON.stringify(s), before);
+  s.ap = 0; assert.ok(!mine.some((u) => canStillAct(s, u)) && !hasUsefulAction(s));
+});
