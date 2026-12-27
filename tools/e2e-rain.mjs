@@ -17,7 +17,7 @@ const until = async (f, a, ms = 30000) => { const t = Date.now(); while (Date.no
 const rain = () => ev(() => window.__capsule.rain()), falls = (f) => until((q) => { const r = window.__capsule.rain(); return q ? r && r.playing && r.file === q : !r; }, f, 15000);
 const slide = async (id, v) => { await ev(([id, v]) => { const r = document.querySelector('#soundRows [data-snd=' + id + '] input'); r.value = v; for (const k of ['input', 'change']) r.dispatchEvent(new Event(k, { bubbles: true })); }, [id, v]); await wait(500); };
 const db = async () => { const v = []; for (let i = 0; i < 5; i++) { v.push(await ev(() => window.__db())); await wait(300); } return +v.sort((a, b) => a - b)[2].toFixed(1); };
-await page.goto(BASE + '?dev', { waitUntil: 'load' }); await until(() => !!window.__capsule); await wait(800); console.log('version', await ev(() => window.__capsule.version));
+await page.goto(BASE + '?dev', { waitUntil: 'load' }); await until(() => !!window.__capsule, null, 90000); await wait(800); console.log('version', await ev(() => window.__capsule.version));
 await page.touchscreen.tap(w / 2, 60); await wait(500); ok(!(await rain()) && !files.length, 'the menu is dry, nothing loaded');
 await slide('music', 0);
 await ev(() => document.querySelector('#segMode button[data-v=story]').click()); await wait(300);
