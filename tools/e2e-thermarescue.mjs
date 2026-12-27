@@ -37,7 +37,7 @@ ok(await until(() => window.__sv.length > 0, null, 180000), 'somebody is out'); 
 if (await until(() => window.__capsule.state.turnNumber >= 3 && window.__capsule.state.turn === 'player', null, 180000)) { await wait(1500); await shot('13-fire'); }
 ok(await until(() => !document.getElementById('result').classList.contains('hidden'), null, 400000), 'over'); await wait(900); await shot('14-result'); console.log(await page.textContent('#resultTitle'), await page.textContent('#resultText'), await ev(() => window.__capsule.logRows('all').length)); 
 if (!/EVERYBODY/.test(await page.textContent('#resultTitle'))) console.log('NOTE lost with auto play'); else { await click('#btnAgain');
-  ok(await scene('th-after'), 'afterwards'); await wait(2200); await shot('15-after'); ok(await read('Kwame. And my radio'), 'Kwame has a name'); ok(await read('Are you hiring'), 'hiring?'); await wait(1500); await shot('16-hiring'); await skip();
+  ok(await scene('th-after'), 'afterwards'); await wait(2200); await shot('15-after'); ok(await read('Kwame. And my radio'), 'Kwame has a name'); ok(await read('Are you hiring'), 'hiring?'); ok(await read('side gig'), 'side gig'); await wait(1500); await shot('16-hiring'); await skip();
   for (let i = 0; i < 30 && !(await ev(() => !!document.querySelector('#cgDone'))); i++) { await page.mouse.click(w / 2, h * 0.3); await wait(350); } ok(/TO BE CONTINUED/.test(await page.textContent('#cgDone')), await page.textContent('#cgDone')); await wait(300); await shot('17-done'); }
 ok(!missing.size, 'no missing files ' + [...missing].join()); const bad = logs.filter((l) => /error/i.test(String(l))); ok(!bad.length, 'no errors ' + bad.slice(0, 4).join(' | '));
 await browser.close();

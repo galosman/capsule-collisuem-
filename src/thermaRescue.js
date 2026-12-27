@@ -80,7 +80,7 @@ export const RESCUE_SCENES = {
     T('But they’ll wake up scared again tomorrow. And so will the next street.'),
     K('Then somebody should be there.'),
     S('Are you hiring?'),
-    T('I’m a therapist.'),
+    T('I’m a therapist. Saving the city is my side gig.'),
     K('That’s not a no.'),
     T('…Eleventh floor. Nine o’clock. Next patient isn’t until ten.')
   ]
