@@ -17,13 +17,13 @@ const TOWN = [
   { id: 'sqErrand', hours: 'day', art: 'sqErrand', x: 14, z: 19, coat: 0x2f7a78, hat: 0x5a4632, scale: 0.86, pace: 1.5, walk: [[14, 19], [23, 19], [23, 12], [23, 19]], lines: SAY.errand },
   { id: 'sqLamp', art: 'sqLamp', x: 6, z: 13, coat: 0x4f6a3c, hat: 0x33402a, walk: [[6, 13], [6, 17], [10, 17], [10, 10], [10, 17], [6, 17]], lines: SAY.lamp },
   { id: 'sqMason', art: 'sqMason', x: 24, z: 8, coat: 0x5a7ba0, hat: 0x3a3a3a, walk: [[24, 8], [32, 8], [32, 12], [24, 12]], lines: SAY.mason },
-  { id: 'sqCloth', art: 'sqCloth', x: 28, z: 10, coat: 0x8a6aa0, hat: 0xe8dcc0, lines: SAY.cloth },
-  // Justin's townspeople sheet (v2.143, cut by tools/square-art/cut-people.py).
-  { id: 'sqBaker', art: 'baker', x: 26, z: 11, coat: 0xc8843a, hat: 0xe4c878, lines: SAY.bread },
-  { id: 'sqPainter', art: 'oldPainter', x: 18, z: 20, coat: 0xd8ccb0, hat: 0x9a9a94, lines: SAY.painter },
-  { id: 'sqGrandma', hours: 'day', art: 'grandmother', x: 13, z: 16, scale: 0.92, coat: 0x6a3448, hat: 0xe8dcc0, lines: SAY.grandma },
-  { id: 'sqLute', art: 'lutePlayer', x: 20, z: 11, coat: 0x9a6a34, hat: 0x8a8070, lines: SAY.lute },
-  { id: 'sqCollector', art: 'artCollector', x: 18, z: 5, coat: 0x5a2030, hat: 0x4a2018, lines: SAY.collector },
+  { id: 'sqCloth', art: 'sqCloth', x: 28, z: 10, coat: 0x8a6aa0, hat: 0xe8dcc0, pace: 1.2, walk: [[28, 10], [28, 8], [24, 8], [28, 8]], lines: SAY.cloth },
+  // Justin's townspeople sheet (v2.143, cut by tools/square-art/cut-people.py; their walks v2.181, cut-walks-white.py).
+  { id: 'sqBaker', art: 'baker', x: 26, z: 11, coat: 0xc8843a, hat: 0xe4c878, pace: 1.2, walk: [[26, 11], [26, 12], [31, 12], [26, 12]], lines: SAY.bread },
+  { id: 'sqPainter', art: 'oldPainter', x: 18, z: 20, coat: 0xd8ccb0, hat: 0x9a9a94, pace: 1, walk: [[18, 20], [22, 20], [12, 20]], lines: SAY.painter },
+  { id: 'sqGrandma', hours: 'day', art: 'grandmother', x: 13, z: 16, scale: 0.92, coat: 0x6a3448, hat: 0xe8dcc0, pace: 0.65, walk: [[13, 16], [20, 16], [20, 17], [13, 17]], lines: SAY.grandma },
+  { id: 'sqLute', art: 'lutePlayer', x: 20, z: 11, coat: 0x9a6a34, hat: 0x8a8070, pace: 1.2, walk: [[20, 11], [20, 15], [14, 15], [20, 15]], lines: SAY.lute },
+  { id: 'sqCollector', art: 'artCollector', x: 18, z: 5, coat: 0x5a2030, hat: 0x4a2018, pace: 1, walk: [[18, 5], [21, 5], [15, 5]], lines: SAY.collector },
   { id: 'sqNews', hours: 'day', art: 'sqNews', x: 13, z: 12, coat: 0x7a4632, hat: 0x3a2a20, lines: SAY.news }
 ];
 
@@ -69,8 +69,8 @@ export const SQUARE = {
 const at = (flag) => 'seen:' + flag, TALKED = at('sera-lucien'), NEWS = at('sera-news');
 export const SQUARE_STORY = {
   ...SQUARE, travel: undefined, scenes: undefined, dusk: 'won:square',   // the lamps come on after the fight
-  // The people with the three colours stay where they are, so you find them.
-  npcs: [...TOWN.map((n) => (n.id === 'sqNews' ? { ...n, x: 14, z: 10 } : n.id === 'sqBasket' || n.id === 'sqMason' ? { ...n, walk: undefined } : n)),
+  // The people with the three colours and the collector stay where they are, so you find them.
+  npcs: [...TOWN.map((n) => (n.id === 'sqNews' ? { ...n, x: 14, z: 10 } : ['sqBasket', 'sqMason', 'sqCloth', 'sqCollector'].includes(n.id) ? { ...n, walk: undefined } : n)),
     { id: 'seraphina', art: 'seraHappy', face: 2.3, x: 4, z: 7, lines: SAY.seraphina, until: TALKED, coat: 0xb4483c, hat: 0xe8c04a },   // after this they walk with you
     { id: 'lucien', art: 'lucien', x: 8, z: 6, lines: SAY.lucien, until: TALKED, coat: 0xf0ece0, hat: 0x17171c }
   ],

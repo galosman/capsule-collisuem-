@@ -140,3 +140,12 @@ test('Justin\'s lines at home and under the tree; nobody says that Dad is dead o
   assert.ok(!said.some((t) => /\b(dead|died|dies|killed|curse)/i.test(t)));
   assert.deepEqual(SQUARE_MISSION.steps.at(-1).shots.map((p) => p.src.replace(/.*sera_|\..*/g, '')), ['floor', 'tree'], 'one step, so it cuts straight from one to the other');
 });
+test('v2.181 a drawn walk shares the canvas of the standing picture, and those people have a route', async () => {
+  const { readFileSync } = await import('node:fs'), dir = new URL('../assets/sprites/', import.meta.url), man = JSON.parse(readFileSync(new URL('manifest.json', dir)));
+  const size = (f) => { const b = readFileSync(new URL(f, dir)); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+  const folk = ['orangeSeller', 'grandmother', 'lutePlayer', 'baker', 'oldPainter', 'clothSeller', 'stonemason', 'artCollector'];
+  for (const id of folk) {
+    assert.equal(man[id].loops.walk.n, 4, id); for (let i = 0; i < 4; i++) assert.equal(size(`${id}/walk_0${i}.png`), size(id + '.png'), id + ' ' + i);
+    assert.ok(SQUARE.npcs.some((n) => n.walk && (n.art === id || (man[n.art] || {}).as === id)), id + ' has somewhere to go');
+  }
+});
