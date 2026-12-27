@@ -73,10 +73,10 @@ const ASHFORD = {
     { id: 'n1', art: 'slumWorker', x: 7, z: 8, coat: 0x5b4636, hat: 0x2a2420, walk: [[7, 8], [7, 12], [18, 12], [7, 12]], lines: ['Enforcers at the gate…', 'They say Khemet shut its border for good.'] },
     { id: 'n2', art: 'slumOldMan', x: 17, z: 22, coat: 0x3d4a5c, hat: 0x6b2a2a, lines: ['Canal froze solid again.', 'Mind the ice by the bridge.'] },
     { id: 'n3', art: 'slumScrapper', x: 25, z: 12, coat: 0x4a5236, hat: 0x26302a, lines: ['Wild capsules got loose in the yard.', 'Don’t go in that yard without a full squad.'] },
-    { id: 'slMother', art: 'slumMother', x: 4, z: 10, coat: 0x2c3a4c, hat: 0x4a4440, walk: [[4, 10], [13, 10], [13, 14], [4, 14]], lines: ['Washing never dries down here. It just freezes.', 'Stay out of the smoke if you can.'] },
+    { id: 'slMother', hours: 'day', art: 'slumMother', x: 4, z: 10, coat: 0x2c3a4c, hat: 0x4a4440, walk: [[4, 10], [13, 10], [13, 14], [4, 14]], lines: ['Washing never dries down here. It just freezes.', 'Stay out of the smoke if you can.'] },
     { id: 'slCoal', art: 'slumCoalman', x: 8, z: 20, coat: 0x2e2c2a, hat: 0x1c1a18, pace: 0.8, walk: [[8, 20], [27, 20]], lines: ['One more sack. It\'s always one more sack.', 'The rich quarter burns twice what we do.'] },
     { id: 'slLamp', art: 'slumLamplighter', x: 14, z: 15, coat: 0x33363a, hat: 0x202224, walk: [[14, 15], [29, 15]], lines: ['I start at noon now. It gets dark that early.', 'Every lamp I light, somebody gets home.'] },
-    { id: 'slPaper', art: 'slumPaperboy', x: 18, z: 9, scale: 0.8, coat: 0x343a44, hat: 0x5a4a34, lines: ['Paper! Quota numbers on page one!', 'I can read it to you. Costs extra.'] },
+    { id: 'slPaper', hours: 'day', art: 'slumPaperboy', x: 18, z: 9, scale: 0.8, coat: 0x343a44, hat: 0x5a4a34, lines: ['Paper! Quota numbers on page one!', 'I can read it to you. Costs extra.'] },
     { id: 'slCook', art: 'slumCook', x: 9, z: 6, coat: 0x4a342c, hat: 0xb8a888, lines: ['Soup\'s thin, but it\'s hot. Sit.', 'Nobody pays here. Bring the bowl back.'] }
   ],
   exits: [
@@ -235,7 +235,7 @@ export function buildGrid(zone) {
   for (const [x0, z0, x1, z1, ch] of zone.rects) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) g[z][x] = ch;
   for (const [x, z, ch] of zone.cells) g[z][x] = ch;
   for (const c of zone.caches) g[c.z][c.x] = 'c';
-  for (const n of zone.npcs) if (!n.walk && !n.still) g[n.z][n.x] = 'n';   // people who stroll about (`walk`) never block the way
+  for (const n of zone.npcs) if (!n.walk && !n.still && !n.hours) g[n.z][n.x] = 'n';   // people who stroll about (`walk`) never block the way
   return g.map((r) => r.join(''));
 }
 
@@ -341,7 +341,7 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   for (const e of zone.encounters) if (!done.cleared(e.id)) consider('encounter', e, centre(e), RANGE.encounter);
   for (const c of zone.caches) if (!done.cache(c.id)) consider('cache', c, centre(c, true), RANGE.cache);
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);
-  for (const n of zone.npcs) if (!n.still && !n.far) consider('npc', n, centre(n, true), n.r || RANGE.npc);   // r = somebody behind a counter
+  for (const n of zone.npcs) if (!n.still && !n.far && !n.away) consider('npc', n, centre(n, true), n.r || RANGE.npc);   // r = somebody behind a counter
   if (zone.travel) consider('travel', zone.travel, centre(zone.travel), RANGE.travel);   // v2.84: the signpost that opens the travel map
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions

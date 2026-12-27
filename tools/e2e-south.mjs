@@ -48,6 +48,7 @@ for (const [n, x, z] of [['market', 11, 13], ['room', 12.5, 9.6], ['canal', 22.6
 const ri = await ev(() => window.__capsule.explore().renderInfo()); console.log('render', JSON.stringify(ri)); ok(ri.calls < 160, 'draw calls ' + ri.calls);
 await page.tap('#xAct').catch(() => {});
 // The man in the hat: there from afar, gone up close.
+await ev(() => window.__capsule.explore().setHour(1));   // v2.180: only after dark
 await tp(8.5, 15, 200); ok(await until(() => { const v = window.__capsule.explore().watcher; return v && v.a > 0.9; }, 20000), 'someone in a top hat is watching'); await shot('watcher');
 await ev(() => { const e = window.__capsule.explore(), s = e.zone.watcher.spots[e.watcher.i % e.zone.watcher.spots.length]; e.stop(); e.me.x = s[0] + 1.5; e.me.z = s[1] + 1; });
 ok(await until(() => { const v = window.__capsule.explore().watcher; return v.a < 0.05; }, 9000), 'gone when you come close');

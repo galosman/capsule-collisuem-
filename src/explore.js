@@ -26,6 +26,8 @@ import { createCollapse } from './collapse.js';
 import { squareLooks } from './squareLook.js';
 import { outskirtsLooks } from './outskirtsLook.js';
 import { errandSpots, errandGoal, errandTalk, errandUse, offers, finished } from './errands.js';
+import { SKIES, CLOCK, skyAt, plainSky, isNight, isOut, phaseName, hourFor } from './dayNight.js';
+import { skyPaint } from './inkScenery.js';
 import { roomLooks } from './storyRoomsLook.js';
 import { homeLooks } from './homeLook.js';
 import { createWagonPlay } from './wagonPlay.js';
@@ -284,7 +286,7 @@ function finishCity(group, lamps, pools) {
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
   const glow = new THREE.Points(lg, new THREE.PointsMaterial({ map: tex, size: 60, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.renderOrder = 3; group.add(glow);
-  return { group, glow };
+  return { group, glow, pool: poolMesh };
 }
 
 /* ------------------------------ the Khemet look (v2.22) ------------------------------ */
@@ -846,7 +848,7 @@ body.xScene #xHud{display:none}
 }`;
 
 const HUD_HTML = `
-<div id="xZone" class="xp"><span class="cmp">N</span><div><small>EXPLORING:</small><b id="xZoneName"></b></div></div>
+<div id="xZone" class="xp"><span class="cmp">N</span><div><small id="xWhen">EXPLORING:</small><b id="xZoneName"></b></div></div>
 <div id="xGoal" class="xp hidden"></div>
 <div id="xSquad" role="button" aria-label="Edit team"></div>
 <div id="xMap" class="xp"><div id="xRadar"><canvas width="102" height="78"></canvas></div><div id="xCount"></div><div id="xGold"></div></div>
@@ -904,13 +906,13 @@ export function initExplore(deps) {
   }
   function build(open) {
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(look.hemi[0], look.hemi[1], look.hemi[2]));
-    scene.add(new THREE.AmbientLight(look.amb[0], look.amb[1]));
+    const hemi = new THREE.HemisphereLight(look.hemi[0], look.hemi[1], look.hemi[2]), amb = new THREE.AmbientLight(look.amb[0], look.amb[1]); scene.add(hemi, amb);
     const moon = new THREE.DirectionalLight(look.sun[0], look.sun[1]); moon.position.set(...look.sunPos); scene.add(moon);
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
     if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
+    const shines = []; city.group.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.vertexColors && o.material.blending === THREE.NormalBlending && o !== city.roof && o !== city.evening) shines.push(o.material); });   // windows, signs, fire
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
@@ -975,7 +977,40 @@ export function initExplore(deps) {
     const cart = haul.build(zone, pl);
     for (const k of ['wagon', 'wreck', 'rug']) if (cart[k]) { if (art.ink) inkifyTree(cart[k].root, { convert: false }); scene.add(cart[k].root); }
     if (cart.roll && art.ink) inkifyTree(cart.roll, { convert: false });
-    built = { ...cart, post, watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
+    built = { sky: { hemi, amb, sun: moon, shines }, ...cart, post, watcher, mates, beacons, labels, scene, ortho: camera, persp, city, pl, encs, caches, npcs, trader, marker, snow, viewH: 20, zone: zone.id };
+  }
+  /* ---------- day and night (v2.180, dayNight.js) ---------- */
+  let skyT = 9, phase = '';
+  const skyOn = () => !mission && !!SKIES[zone.theme];
+  const hourNow = () => hourFor(deps.sky ? deps.sky() : 'moves', worldSave.hour);
+  const dark = () => skyOn() && isNight(hourNow());
+  function paintSky() {
+    const on = skyOn(), h = hourNow(), s = on ? skyAt(look, zone.theme, h) : plainSky(look), L = built.sky, c = built.city;
+    L.hemi.color.setHex(s.hemi[0]); L.hemi.groundColor.setHex(s.hemi[1]); L.hemi.intensity = s.hemi[2];
+    L.amb.color.setHex(s.amb[0]); L.amb.intensity = s.amb[1]; L.sun.color.setHex(s.sun[0]); L.sun.intensity = s.sun[1];
+    built.scene.fog.color.setHex(s.fog); renderer.setClearColor(s.clear, 1); skyPaint.value.setRGB(...s.paint);
+    c.glow.material.opacity = 0.85 * s.lamp; c.glow.visible = s.lamp > 0.02; c.pool.material.opacity = 0.35 * s.lamp; c.pool.visible = s.lamp > 0.02;
+    if (c.evening) { c.evening.material.opacity = s.eve; c.evening.visible = s.eve > 0.02; }
+    for (const m of L.shines) m.color.setScalar(s.lit);
+    const p = on ? phaseName(h) + ' · EXPLORING:' : 'EXPLORING:'; if (p !== phase) $('xWhen').textContent = phase = p;
+  }
+  // Who is out right now. `now` = without fading (you just walked in).
+  function whoIsOut(dt, now = false) {
+    const night = dark();
+    for (const o of built.npcs) {
+      if (!o.n.hours) continue;
+      o.n.away = !mission && !isOut(o.n, night); const to = o.n.away ? 0 : 1;
+      o.a = now || o.a === undefined ? to : Math.max(0, Math.min(1, o.a + Math.sign(to - o.a) * dt * 0.8));
+      const ink = o.p.ud && o.p.ud.ink;
+      if (ink && o.soft !== ink) { o.soft = ink; o.mats = []; ink.flip.traverse((q) => { if (q.isMesh) { q.material.transparent = true; q.material.alphaTest = 0.02; q.material.needsUpdate = true; o.mats.push(q.material); } }); }
+      if (o.mats) for (const m of o.mats) m.opacity = o.a;
+      o.p.root.visible = o.a > 0.01;
+    }
+  }
+  function stepSky(dt) {
+    if (skyOn() && !scene && !busy) worldSave.passTime(dt / CLOCK.perHour);
+    if ((skyT += dt) > 0.2) { skyT = 0; paintSky(); }
+    if (!scene) whoIsOut(dt);
   }
   function syncEntities() {
     for (const { e, v, ward } of built.encs) { v.root.visible = stillThere(e, done); if (ward) ward.visible = !isOpen(e, done); }
@@ -1117,9 +1152,10 @@ export function initExplore(deps) {
     for (const el of bubbles.values()) el.dataset.seen = '';
     const theirs = !scene && haul.bubbles();   // the two of them are talking: nobody else does
     for (const o of built.npcs) {
-      const c = entityCentre(o.n, true);
+      if (o.n.away) continue;
+      const c = entityCentre(o.n, true), says = o.n.night && dark() ? o.n.night : o.n.lines;
       if (theirs || (mission && !(near && near.e === o.n))) continue;   // crowded story rooms: only the person you are next to speaks
-      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, o.n.lines[o.line % o.n.lines.length], X(c.x), 1.75, Z(c.z));
+      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, says[o.line % says.length], X(c.x), 1.75, Z(c.z));
     }
     if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
     if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c && Math.hypot(me.x - c.x, me.z - c.z) >= RANGE.bubble) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
@@ -1241,6 +1277,7 @@ export function initExplore(deps) {
     busy = true; path = null; pending = null; built.marker.visible = false; paintAct(); sfx.select();
     save.setPos(zone.id, me.x, me.z, me.face);
     await fade(true);
+    if (!mission) worldSave.passTime(CLOCK.trip);
     useZone(x.to); save.setPos(zone.id, x.arrive.x, x.arrive.z, x.arrive.face); save.setWhere(zone.id);
     prepare(); busy = false;
     if (deps.onZone) deps.onZone(zone);
@@ -1286,7 +1323,7 @@ export function initExplore(deps) {
     if (built !== was) {
       if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; } });
       if (gridSolidAt(me.x, me.z)) { me.x = zone.spawn.x; me.z = zone.spawn.z; }
-      renderer.setClearColor(look.clear, 1); syncEntities(); paintRadarBase(); applyView(); near = null;
+      paintSky(); whoIsOut(0, true); syncEntities(); paintRadarBase(); applyView(); near = null;
       if (((zone.dark && !dark) || (zone.hushed && !hush)) && deps.onZone) deps.onZone(zone);
       if (zone.crimson && !crim) { sfx.lava(); if (deps.onZone) deps.onZone(zone); }
     }
@@ -1597,7 +1634,7 @@ export function initExplore(deps) {
     const cands = [];
     for (const e of zone.encounters) if (stillThere(e, done)) cands.push({ kind: 'encounter', e, c: entityCentre(e), y: e.boss ? 1.1 : 0.6 });
     for (const c of zone.caches) if (!save.cache(c.id)) cands.push({ kind: 'cache', e: c, c: entityCentre(c, true), y: 0.3 });
-    for (const n of zone.npcs) if (!n.still && !n.far) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
+    for (const n of zone.npcs) if (!n.still && !n.far && !n.away) cands.push({ kind: 'npc', e: n, c: entityCentre(n, true), y: 0.7 });
     for (const s of zone.spots || []) cands.push({ kind: 'spot', e: s, c: entityCentre(s), y: 0.7 });
     if (zone.travel) cands.push({ kind: 'travel', e: zone.travel, c: entityCentre(zone.travel), y: 1.1 });
     if (zone.trader) cands.push({ kind: 'trader', e: zone.trader, c: entityCentre(zone.trader), y: 1.0 });
@@ -1811,6 +1848,7 @@ export function initExplore(deps) {
       if (o.v.ud.cmdAnim) o.v.ud.cmdAnim(T, dt);
       if (o.ward && o.ward.visible) { o.ward.material.opacity = 0.16 + 0.08 * Math.sin(T * 2.4); o.ward.rotation.y += dt * 0.6; }
     }
+    stepSky(dt);
     if (built.watcher) stepWatcher(dt);
     for (const o of built.npcs) {
       if (o.n.walk && !scene) stepWalker(o, dt);
@@ -1861,7 +1899,9 @@ export function initExplore(deps) {
   // He fades in only while you are far away, and fades out as you come near or after a while; then the next spot.
   function stepWatcher(dt) {
     const w = built.watcher, s = zone.watcher.spots[w.i], d = Math.hypot(me.x - s[0], me.z - s[1]);
+    const stay = mission || isOut(zone.watcher, dark());   // the man in the top hat only comes out after dark
     if (w.wait > 0) { w.wait -= dt; return; }
+    if (!stay) { w.on = false; if (w.a === 0) return; }
     if (w.a === 0 && !w.on) { if (d < 5.5 || d > 13) { w.i = (w.i + 1) % zone.watcher.spots.length; w.wait = 0.4; return; } w.on = true; w.t = 0; w.v.root.position.set(X(s[0]), 0, Z(s[1])); w.v.root.visible = true; }
     w.t += dt; if (d < 4.6 || w.t > 26) w.on = false;
     w.a = Math.max(0, Math.min(1, w.a + (w.on ? dt * 0.5 : -dt * 1.1))); for (const m of w.mats) m.opacity = w.a * 0.92;
@@ -1889,7 +1929,7 @@ export function initExplore(deps) {
     path = null; pending = null; built.marker.visible = false; near = null;
     document.body.classList.toggle('xRoom', !!zone.room);
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
-    renderer.setClearColor(look.clear, 1);
+    paintSky(); whoIsOut(0, true);
     camYaw = me.face; lookPitch = 0; haul.reset();
     syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true); refreshErrands();
   }
@@ -1912,7 +1952,7 @@ export function initExplore(deps) {
     if (deps.onHear) deps.onHear(1); darkEl.classList.add('hidden');
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
-    renderer.setClearColor(0x000000, prevClear);
+    renderer.setClearColor(0x000000, prevClear); skyPaint.value.setRGB(1, 1, 1);
     if (deps.onActive) deps.onActive(false);
   }
   function exitHub() { arrival.reset(); save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); deps.onExit(); }
@@ -1922,6 +1962,7 @@ export function initExplore(deps) {
     enter, enterMission, get mission() { return mission; }, get goal() { return goal; }, endMission() { if (active) leave(); endMission(); }, stepOut() { if (!active) return; save.setPos(zone.id, me.x, me.z, me.face); leave(); endMission(); }, frame, exit: exitHub, pad, paintSquad, toast,
     // Called by main.js when a wild battle ends. Returns { gold, first } for the result screen.
     battleResult(enc, won) {
+      if (!mission) { worldSave.passTime(CLOCK.fight); worldSave.setHour(worldSave.hour); }
       if (!won) return { gold: 0, first: false, recruit: null };
       if (mission) return { gold: 0, first: save.clear(enc.id), recruit: null };
       const first = save.clear(enc.id);
@@ -1938,6 +1979,7 @@ export function initExplore(deps) {
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
     haul,
+    get dark() { return dark(); }, get hour() { return hourNow(); }, setHour(h) { worldSave.setHour(h); if (built) { paintSky(); whoIsOut(0, true); } },
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },
     pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), m = !o && built && mission ? built.mates[mission.party.indexOf(id)] : null, bb = o ? o.p.ud && o.p.ud.ink : m && m.v.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
     get flee() { return flee && { d: flee.d, front: flee.front, done: flee.done, left: flee.live.length }; }, get goalSteps() { return flee && ((x, z) => flee.plan.steps(x, z)); },

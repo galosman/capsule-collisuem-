@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.179.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.180.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -464,6 +464,12 @@ Current version: **2.179.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/offHours.js` = the bar (a story room with people) + the chapter `highScore` (`#btnChapter-highScore`, `barNight`), `offHoursLook.js` = drawing. The mission ends when somebody is about to speak to Phattra: the meeting itself is JUSTIN'S scene, never write it or explain her story.
   - The gallery: `src/gallery.js` (pure: three rounds duck / ring / reticle, points, `BEAT` 1000 = NO SLEEP on the board), `galleryUI.js` (`#galOv`). Free, retry at once, no betting. Prize = the title Dead Eye (`PLACE_TITLES` in streak.js). Mission step kind `gallery`. Hook `__capsule.gallery()`.
   - Sims `node tools/pack-sim.mjs 30 out-`: 80 to 93%. Tests `tests/outskirts.test.mjs`, `tools/e2e-outskirts.mjs W H tag` (PART=player | town | bar | mission, ART=classic, URL env without a query for live).
+- Day and night (v2.180, Justin 2026-12-26: "we should have a day and night", "how can you see the London beak at day being normal?"): `src/dayNight.js` (pure) = one clock for the whole Story world (exploreSave `hour`, 30 s of walking per hour = 12 minutes a day; a city fight or a trip takes an hour) + `SKIES`, the light of every open-air city by day, dusk and night. Colours, clock and who is out when = Claude's picks.
+  - explore.js `paintSky` only changes lights, fog, sky colour, lamp strength and one shared uniform for all painted cards (`skyPaint` in inkScenery.js; cards with an untinted white look are lights and stay bright). Nothing is rebuilt, no cost. Missions, rooms and the Black Market keep their own light (`plainSky`).
+  - A NEW CITY: one line in SKIES under its `theme` (tested), if its houses were drawn for daylight also an `evening` mesh of lit windows (squareLook.js).
+  - People: `hours: 'day' | 'night'` on an NPC (never somebody a job needs, tested), `night: [lines]` = other words after dark, watcher too. The South: the VEGETABLE SELLER (London Beak by day) is an ordinary person at the market; after dark he is gone and only then the man in the top hat turns up. Nothing in the city says they are the same person.
+  - City fights after dark: `state.night` → `nightfall()` for the maps in `DARK_MAPS`.
+  - Settings page: TIME OF DAY IN THE CITIES (`settings.sky` moves | day | night). Hooks `explore().hour`, `setHour(h)`, `dark`. Tests `tests/dayNight.test.mjs`, `tools/e2e-daynight.mjs W H tag` (URL env without a query for live, ART=classic).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -119,6 +119,8 @@ function sheet(src) {
 }
 export const withSheet = (src, f) => { const e = sheet(src); e.tex ? f(e.tex) : e.wait.push(f); };
 
+// v2.180 the time of day on everything painted (day and night, dayNight.js): one uniform shared by all of it.
+export const skyPaint = { value: new THREE.Color(1, 1, 1) };
 export const VERT = `
 #ifndef SOFT
   #define SOFT 0.12
@@ -162,15 +164,15 @@ export const FOG_GLSL = { decl: `#ifdef USE_FOG
     col = mix(col, fogColor, f * 0.35);
   #endif` };
 const FRAG = `
-uniform sampler2D uMap; varying vec2 vUv; varying vec4 vLook; varying float vFog;
+uniform sampler2D uMap; uniform vec3 uSky; varying vec2 vUv; varying vec4 vLook; varying float vFog;
 ${FOG_GLSL.decl}
 void main() {
-  vec4 t = texture2D(uMap, vUv); float a = t.a * vLook.a; if (a < 0.012) discard; vec3 col = t.rgb * vLook.rgb;
+  vec4 t = texture2D(uMap, vUv); float a = t.a * vLook.a; if (a < 0.012) discard; vec3 col = t.rgb * vLook.rgb * (dot(vLook.rgb, vec3(1.0)) > 2.99 ? vec3(1.0) : uSky);   // untinted pieces are lights: lamps, fires, neon
 ${FOG_GLSL.mix}
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
-export const fogUniforms = () => ({ fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.01 }, fogNear: { value: 1 }, fogFar: { value: 100 } });
+export const fogUniforms = () => ({ uSky: skyPaint, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.01 }, fogNear: { value: 1 }, fogFar: { value: 100 } });
 
 // All standing (or all flat) pieces of one sheet as one instanced mesh; sorted back to front when the camera has turned.
 function cards(set, list, flat, rect) {
@@ -205,7 +207,7 @@ function cards(set, list, flat, rect) {
 const BACK_VERT = `
 uniform float uFade; varying vec2 vUv; varying float vA; attribute vec2 out2;
 void main() { vUv = uv; vec3 back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float k = dot(out2, normalize(back.xz + 1e-4)); vA = smoothstep(uFade, uFade - 0.45, k); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const BACK_FRAG = `uniform sampler2D uMap; uniform vec3 uTint, uMist; uniform float uLow; varying vec2 vUv; varying float vA; void main() { float m = mod(vUv.x, 2.0); vec4 t = texture2D(uMap, vec2(m > 1.0 ? 2.0 - m : m, vUv.y)); float a = t.a * vA; if (a < 0.01) discard; gl_FragColor = vec4(mix(uMist, t.rgb * uTint, max(1.0 - uLow, smoothstep(0.06, 0.3, vUv.y))), a);
+const BACK_FRAG = `uniform sampler2D uMap; uniform vec3 uTint, uMist, uSky; uniform float uLow; varying vec2 vUv; varying float vA; void main() { float m = mod(vUv.x, 2.0); vec4 t = texture2D(uMap, vec2(m > 1.0 ? 2.0 - m : m, vUv.y)); float a = t.a * vA; if (a < 0.01) discard; gl_FragColor = vec4(mix(uMist, t.rgb * uTint * uSky, max(1.0 - uLow, smoothstep(0.06, 0.3, vUv.y))), a);
   #include <colorspace_fragment>
 }`;
 function backdrop(id, pts, height, lean, { tint = 0xffffff, y = -0.6, close = false, shift = 0, under = false, mist } = {}) {
@@ -214,7 +216,7 @@ function backdrop(id, pts, height, lean, { tint = 0xffffff, y = -0.6, close = fa
   const reps = Math.max(close ? 2 : 1, (close ? 2 : 1) * Math.round(run / (height * B.aspect) / (close ? 2 : 1)));   // a closed ring needs an even number
   P.forEach(([x, z, nx, nz], i) => { const u = lens[i] / run * reps + shift, s = Math.sin(lean), c = Math.cos(lean); pos.push(x, y, z, x + nx * height * s, y + height * c, z + nz * height * s); uv.push(u, 0, u, 1); out.push(nx, nz, nx, nz); if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('out2', new THREE.Float32BufferAttribute(out, 2)); g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ vertexShader: BACK_VERT, fragmentShader: BACK_FRAG, uniforms: { uMap: { value: null }, uFade: { value: under ? 0 : 0.2 }, uTint: { value: new THREE.Color(tint) }, uMist: { value: new THREE.Color(mist || 0) }, uLow: { value: mist === undefined ? 0 : 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const m = new THREE.ShaderMaterial({ vertexShader: BACK_VERT, fragmentShader: BACK_FRAG, uniforms: { uSky: skyPaint, uMap: { value: null }, uFade: { value: under ? 0 : 0.2 }, uTint: { value: new THREE.Color(tint) }, uMist: { value: new THREE.Color(mist || 0) }, uLow: { value: mist === undefined ? 0 : 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   if (under) { m.transparent = false; m.blending = THREE.CustomBlending; m.depthTest = false; }   // painted right after the ground, below everything that stands on it
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = -3; mesh.visible = false; mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.inked = true; mesh.userData.backdrop = id;
   withSheet(B.src, (t) => { m.uniforms.uMap.value = t; mesh.visible = true; }); return mesh;

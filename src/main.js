@@ -53,6 +53,8 @@ import { QuotaAura, powerOf, auraColor } from './aura.js';
 import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
+import { DARK_MAPS, MODES as SKY_MODES } from './dayNight.js';
+import { skyPaint } from './inkScenery.js';
 import { initMenuPages } from './menuPages.js';
 import { readMix, levels, flip, initSoundRows } from './soundMix.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
@@ -129,7 +131,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.179.0';
+const VERSION = '2.180.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -301,7 +303,7 @@ function dressArena(theme, size) {
 // v2.95 (Justin): the crows around the board take off when somebody uses an ULT.
 const scareCrows = () => { const l = arena.group.getObjectByName('inkLife'); if (l && l.userData.scatter) l.userData.scatter(camera); };
 function applyArena(theme, size) {
-  const k = theme + '|' + size;
+  const k = theme + '|' + size; skyPaint.value.setRGB(1, 1, 1);
   const look = lookOf(theme);
   document.documentElement.style.background = look.bg; document.body.style.background = look.bg;
   if (k === arenaKey) return;
@@ -329,6 +331,7 @@ function nightfall() {
   hemi.color.setHex(0x8ea2d0); hemi.intensity *= 0.62; key1.color.setHex(0xa8bcf0); key1.intensity *= 0.62; rim.color.setHex(0x7fa0ff); rim.intensity = 1;
   if (scene.fog) scene.fog.color.setHex(0x161b28);
   document.documentElement.style.background = document.body.style.background = 'linear-gradient(180deg,#0a0d15 0%,#1e2536 46%,#12151d 100%)';
+  skyPaint.value.setRGB(0.5, 0.56, 0.84);
   arenaKey = '';   // the next board puts its own light back
 }
 const boardHolder = new THREE.Group(); scene.add(boardHolder);
@@ -641,6 +644,7 @@ function buildWorld() {
   seeThru.clear(boardHolder); if (chat) chat.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
+  if (state.night) nightfall();   // v2.180 a city fight after dark
   board = buildBoard(state.board, themeOf(state)); boardHolder.add(board.group);
   if (art.ink) inkifyTree(board.group, { convert: false });
   seeThru.track(board.group);
@@ -4637,6 +4641,7 @@ function newGame() {
   state = homes ? withHomes(setup, sq) : createState(setup);
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (pack ? pack.theme : wild && ex.zone.arenaTheme) state.theme = pack ? pack.theme : ex.zone.arenaTheme;
+  if (wild && ex.dark && DARK_MAPS.includes(themeOf(state))) state.night = true;
   rollInk();
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false; runPaid = false; inkGot = [];
@@ -5493,7 +5498,7 @@ function inkSmear(v, team) {
 cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name, tester: TESTER });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
-  renderer, store, profile, sfx, dev: DEV, tester: TESTER,
+  sky: () => settings.sky, renderer, store, profile, sfx, dev: DEV, tester: TESTER,
   thumb: monsterThumb, portrait: portraitOf,
   onBattle: (enc) => (mission ? missionFight(enc.id, missionSquad) : startWild(enc)),
   heroName: () => heroName(),
@@ -5588,6 +5593,10 @@ window.__capsule = {
 };
 $('segQual').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setQuality(b.dataset.v); });
 $('btnKeys').addEventListener('click', () => { sfx.select(); pc.open(); }); paintQuality();
+{   // v2.180 day and night in the cities: the clock runs, or it stays at one time
+  const seg = $('segSky'), paint = () => { for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === (SKY_MODES.includes(settings.sky) ? settings.sky : 'moves')); };
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.sky = b.dataset.v; saveSettings(); sfx.select(); paint(); }); paint();
+}
 // v2.39 art style (menu): fixed for the page load, so picking the other style saves it and reloads.
 {
   const seg = $('segArt');

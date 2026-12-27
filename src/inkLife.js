@@ -51,7 +51,7 @@ export const LOOPS = { crow: { row: 0, seq: [0, 3, 1, 2, 1, 3], fps: 11 }, cat: 
 const ROWS = 8, SIT = 0;   // SIT = the raven's sitting drawing
 const ANCHOR = { crow: [0.5, 0.5], cat: [0.5, 0.035], lantern: [0.5, 0.98], flag: [0.15, 0.015], raven: [0.5, 0.5], tassel: [0.5, 0.98], smoke: [0.5, 0.015], wash: [0.5, 0.015] };   // the point of the cell that sits on the thing's position
 const FRAG = `
-uniform sampler2D uMap; uniform vec3 uStripe, uCloth; varying vec2 vUv; varying vec4 vLook; varying float vFog;
+uniform sampler2D uMap; uniform vec3 uStripe, uCloth, uSky; varying vec2 vUv; varying vec4 vLook; varying float vFog;
 ${FOG_GLSL.decl}
 void main() {
   vec4 t = texture2D(uMap, vUv); float a = t.a * vLook.a; if (a < 0.02) discard; vec3 col = t.rgb;
@@ -61,7 +61,7 @@ void main() {
     col = mix(col, uStripe * clamp(l * 6.0, 0.25, 1.5), blue); col = mix(col, uCloth * clamp(l * 1.15, 0.0, 1.1), pale);
   }
   if (row == 0.0 || row == 4.0) col = vec3(dot(col, vec3(0.33)));   // crows are black, not blue
-  col *= vLook.rgb;
+  col *= vLook.rgb * (row == 2.0 || row == 5.0 ? vec3(1.0) : uSky);   // lanterns shine by themselves
   ${FOG_GLSL.mix}
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>

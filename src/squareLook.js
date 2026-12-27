@@ -11,7 +11,7 @@ const C = {
 
 export function squareLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE: PRISM, hash, finishCity, cellAt, softTexture }) {
   function build(zone, grid, open = new Set()) {
-    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], W = zone.w, H = zone.h;
+    const S = new Merge(), G = new Merge(), E = new Merge(), group = new THREE.Group(), lamps = [], pools = [], W = zone.w, H = zone.h;
     const X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z), paint = (i) => C.paint[((i % 7) + 7) % 7];
 
     /* ground: warm slabs, the marble plaza with a red border, the gallery steps */
@@ -37,7 +37,7 @@ export function squareLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE: PR
         on(S, BOX, u, 0.62, 0.72, 1.24, 0.06, C.shade); if (west) put(S, CYL, face + 0.02, 1.24, Z(cu + u), 0.36, 0.06, 0.36, C.shade, 0, 0, null, Math.PI / 2); else put(S, CYL, X(cu + u), 1.24, face + 0.02, 0.36, 0.06, 0.36, C.shade, 0, Math.PI / 2);
         for (const s of [-0.46, 0.46]) on(S, BOX, u + s, 0.7, 0.14, 1.4, 0.16, C.trim, 0.06);
         for (let y = 2.55, f = 0; y < h - 0.5; y += 1.15, f++) {
-          const lit = r > 0.62 && f === 0; on(lit ? G : S, BOX, u, y, 0.42, 0.62, 0.05, lit ? C.lit : C.glass);
+          const lit = r > 0.62 && f === 0; on(lit ? G : S, BOX, u, y, 0.42, 0.62, 0.05, lit ? C.lit : C.glass); if (!lit && hash(a0 + i, k + f, 9) > 0.45) on(E, BOX, u, y, 0.42, 0.62, 0.06, C.lit);
           for (const s of [-0.34, 0.34]) on(S, BOX, u + s, y, 0.2, 0.68, 0.07, soot ? 0x5a5650 : [0x3f8078, 0xa8503a, 0x5a7a4a][k % 3]);
           if (f === 0 && !soot && r < 0.4) { on(S, BOX, u, y - 0.42, 0.6, 0.14, 0.2, C.wood[1], 0.1); for (const s of [-0.18, 0.02, 0.2]) on(S, ROCK, u + s, y - 0.3, 0.11, 0.11, 0.11, paint(i + k + Math.round(s * 9)), 0.12); }
         }
@@ -138,7 +138,8 @@ export function squareLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE: PR
     }
 
     group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
-    const city = finishCity(group, lamps, pools);
+    const evening = E.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })); evening.visible = false; evening.userData.inked = true; group.add(evening);   // v2.180 windows that light up after dark
+    const city = Object.assign(finishCity(group, lamps, pools), { evening });
 
     const sized = (pts, size) => { pts.frustumCulled = false; pts.onBeforeRender = (r, s, cam) => { pts.material.size = cam.isOrthographicCamera ? size * innerHeight * cam.zoom / (cam.top - cam.bottom) : size; }; };   // world size in both cameras
     /* the smog creeping in: thick at the archway, thin along the west and south edge */

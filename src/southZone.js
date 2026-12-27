@@ -8,14 +8,14 @@
 // The people are Justin's drawings (`ldn*`, sheet + cutter in /mnt/project-files/the-south/); the coal cart and the man in the
 // top hat are cut out of his pictures. Their art loads when you walk in. The two children only talk: never opponents.
 // `looks`: which drawing and name an enemy type wears in that fight.
-// `watcher`: the man in the top hat. He stands at the edge of things and is gone when you come close.
+// `watcher`: the man in the top hat, only after dark (v2.180). He stands at the edge of things and is gone when you come close.
 import { PLACE_NAMES } from './placeNames.js';
 
 export const SOUTH = {
   id: 'south', tester: true, name: 'The South', short: PLACE_NAMES.south.toUpperCase(), theme: 'south', arena: 'south', w: 34, h: 26,
   scatter: 'the smoke', menuSub: 'STORY MODE · THE SOUTH',
   spawn: { x: 30.5, z: 21.4, face: -Math.PI / 2 }, travel: { x: 28.5, z: 19.5 },
-  watcher: { art: 'southHat', scale: 0.95, spots: [[5, 6.1], [23, 3.9], [2.8, 22.6], [16.6, 9.4]] },
+  watcher: { hours: 'night', art: 'southHat', scale: 0.95, spots: [[5, 6.1], [23, 3.9], [2.8, 22.6], [16.6, 9.4]] },
   rects: [
     [0, 25, 33, 25, 'W'], [33, 0, 33, 25, 'W'],
     [0, 0, 33, 2, '#'], [0, 3, 1, 24, '#'],                       // railway viaduct (north), terraces (west)
@@ -54,10 +54,12 @@ export const SOUTH = {
   trader: { x: 8.5, z: 17, face: 0, name: 'Barrow Market', line: 'Bread’s dear. Coal’s dearer.' },
   npcs: [
     { id: 's-coalman', x: 13, z: 6, art: 'ldnCoalman', scale: 0.92, lines: ['Fourteen hours at the mill.', 'It keeps the roof on. Just.', 'Bolt the door after dark. Everyone does now.'] },
-    { id: 's-washer', x: 6, z: 9, art: 'ldnWasher', scale: 0.92, lines: ['Did you see him? Under the arch?', 'Tall hat. Never says a word.', 'I keep mine indoors once the lamps are lit.'] },
-    { id: 's-matchgirl', x: 8, z: 13, art: 'ldnMatchgirl', scale: 0.92, lines: ['Matches, a penny a box!', 'Mum says be home before the lamps.', 'Two boxes left. Then supper.'] },
+    { id: 's-washer', hours: 'day', x: 6, z: 9, art: 'ldnWasher', scale: 0.92, lines: ['Did you see him? Under the arch?', 'Tall hat. Never says a word.', 'I keep mine indoors once the lamps are lit.'] },
+    { id: 's-matchgirl', hours: 'day', x: 8, z: 13, art: 'ldnMatchgirl', scale: 0.92, lines: ['Matches, a penny a box!', 'Mum says be home before the lamps.', 'Two boxes left. Then supper.'] },
+    // v2.180 (Justin): the one you meet by day like anybody else. Packs up at dark, and then the `watcher` is out. Nothing here may say more.
+    { id: 's-seller', hours: 'day', art: 'vegSeller', scale: 0.92, coat: 0x4a3a2a, hat: 0x5a4a38, x: 5, z: 13, lines: ['Carrots, onions, all fresh this morning!', 'Take an onion. Go on, it’s on the house.', 'I pack up before dark. Everybody does.'] },
     { id: 's-cart', x: 12, z: 14, art: 'southCart', lines: ['Coal for the mill, sacks for the market.', 'The horse won’t go down that alley. Not since autumn.'] },
-    { id: 's-sweep', x: 25, z: 18, art: 'ldnSweep', scale: 0.92, lines: ['I can see the whole town from up there.', 'Forty chimneys. I’ve done every one.', 'It’s warm here. I’m only stopping a minute.'] },
+    { id: 's-sweep', hours: 'day', x: 25, z: 18, art: 'ldnSweep', scale: 0.92, lines: ['I can see the whole town from up there.', 'Forty chimneys. I’ve done every one.', 'It’s warm here. I’m only stopping a minute.'] },
     { id: 's-boss', x: 22, z: 6, art: 'ldnBoss', scale: 0.92, lines: ['The mill never stops, and neither do my people.', 'Time is money. Theirs, mostly.', 'Late for a shift? That comes off your watch.'] },
     { id: 's-constable', x: 26, z: 21, art: 'ldnConstable', scale: 0.92, lines: ['Move along, please. Keep to the lamplight.', 'Last train’s the only way out.', 'Some of my lot take the goons’ money. I don’t.'] }
   ],

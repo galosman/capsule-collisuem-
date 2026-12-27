@@ -2,6 +2,7 @@
 // and the trader's current offers. Own storage key, so the main profile save is never touched. Pure (storage injected).
 import { CARDS, CARD_IDS } from './cards.js';
 import { isDrop, PACK, CITY_NAMES } from './ultDrops.js';
+import { CLOCK, wrap } from './dayNight.js';
 import { PAINTINGS } from './seraRoad.js';
 import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, levelAt, levelInfo, spent } from './storyPassive.js';
 
@@ -10,7 +11,7 @@ export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null, gallery: 0 });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', hour: CLOCK.start, slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null, gallery: 0 });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -29,7 +30,7 @@ export function createExploreSave(storage) {
     // Found ULTs (ultDrops.js): which ones, the one you carry (null = the commander's own), wins per city without its ULT.
     const ults = [...new Set(strs(d.ults).filter(isDrop))], dry = {};
     for (const c of Object.keys(CITY_NAMES)) { const n = Math.floor(d.dry && d.dry[c]); if (n > 0) dry[c] = Math.min(n, PACK.sure - 1); }
-    return { gallery: Math.max(0, Math.floor(d.gallery) || 0), charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
+    return { hour: Number.isFinite(d.hour) ? wrap(d.hour) : CLOCK.start, gallery: Math.max(0, Math.floor(d.gallery) || 0), charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -41,6 +42,8 @@ export function createExploreSave(storage) {
 
   const api = {
     get gold() { return data.gold; },
+    // The world's clock (dayNight.js). It moves every moment, so it is only written along with your position.
+    get hour() { return data.hour; }, passTime(h) { data.hour = wrap(data.hour + h); }, setHour(h) { data.hour = wrap(h); write(); },
     get gallery() { return data.gallery; }, setGallery(n) { if (n > data.gallery) { data.gallery = Math.floor(n); write(); } },   // best score in the bar's shooting gallery (v2.179)
     addGold(n) { data.gold = Math.max(0, data.gold + Math.floor(n)); write(); return data.gold; },
     spend(n) { if (n > data.gold) return false; data.gold -= n; write(); return true; },

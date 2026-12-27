@@ -60,7 +60,7 @@ export const OUTSKIRTS = {
     { id: 'o-spark', x: 12, z: 18, art: 'outSpark', scale: 0.92, lines: ['The whole south side hangs on three fuse boxes.', 'Fix it, they strip it. Fix it, they strip it.'] },
     { id: 'o-cook', x: 21, z: 14, art: 'outCook', scale: 0.92, lines: ['Noodles. Don\'t ask what kind, ask how hot.', 'City people come out here to eat. They never say so.'] },
     { id: 'o-radio', x: 19, z: 11, art: 'outRadio', scale: 0.92, lines: ['That bar back there has the only straight shooting gallery in town.', 'Nobody has touched the top score in a year.'] },
-    { id: 'o-lute', x: 12, z: 21, art: 'outLute', scale: 0.92, lines: ['I play for the road. People leave quicker with a song.', 'The hills are quiet tonight. Good night to come in.'] },
+    { id: 'o-lute', x: 12, z: 21, art: 'outLute', scale: 0.92, lines: ['I play for the road. People leave quicker with a song.', 'The hills are quiet. Good road to come in on.'], night: ['I play for the road. People leave quicker with a song.', 'The hills are quiet tonight. Good night to come in.'] },
     { id: 'o-walker', x: 17, z: 9, art: 'outWalker', scale: 0.92, pace: 0.8, walk: [[17, 9], [17, 15], [17, 21], [16, 13]], lines: ['Evening shift inside, morning shift outside.', 'They let me in to clean the glass. Then they let me out.'] }
   ],
   exits: [
