@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.186.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.187.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -243,7 +243,7 @@ Current version: **2.186.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The fight (`beak`): tell kind `prey` (bossTells.js `preyOf`) = he picks whoever stands most alone, purple 3x3 a turn ahead, then LEAPS there. A trap he lands on or ends a move on = 40 damage and his turn is over (`springSnare` in rules.js); he doesn't see traps. Under half health +2 AP and berserk for good (`rage.zerk`).
   - v2.169 (Justin 2026-12-26; everything else in this fight is "perfect", don't retune it). A weak escape is re-traced: whoever steps off the purple but stops within 2 tiles of where he aims, he turns after, the purple moves onto them during YOUR turn, once per jump (`follow: 1` in BEAK.tell; `follows` / `followTell` in bossTells.js, called by performMove, event `follow` → `playFollow`), and they can walk on with the AP left. The path preview warns first ("Too close"). How weak and how often = Claude's picks. Commanders never trigger it.
     - `goal.keep: 'huntSeraphina'`: she falls = lost at once (winReason 'escort', text = the battle's `lose`), said in goalText, chip, her card and the last line of `bh-bait`. Then `src/fallPlay.js` (reusable: battle field `fall`) = she sinks down, sits, says Justin's words exactly as Justin wrote them, collapses; one tap skips to the result.
-    - She wears her everyday clothes (prologue drawings `seraphinaYoung`) in the whole chapter until Justin's new sprites come: swap `huntSeraphina` in the manifest, `walker`, huntSera's `img` and `last.face` in beakHunt.js. New art needs frames bend / kneel / sit / lean / lie + a `ko` sequence for the falling scene.
+    - She wears the grown Seraphina's art since v2.187; the falling scene uses the knock-out drawings.
     - `#btnBeakFight` (test chapters page) = only this fight, all three traps, `match.solo`: never writes chapter flags or passive XP.
     - Sims, 200 fights per ULT (Maelstrom / Overclock / Sands): before 15 / 22 / 20%, now 9 / 9 / 10%; level 10: 25 / 32 / 23 → 7 / 11 / 12%. The stand-in doesn't protect Sera, a person does. Test `SOLO=1 node tools/e2e-beakhunt.mjs`.
   - Older sims (`node tools/boss-sim.mjs 100 beak`, TRAPS=0 = none laid well, LV=n = your passive): about 20% with all three traps (the serpent is about 34 / 27 / 52% by ULT), 2% without, about 29% at level 10, 90% at 18. Knobs in `BEAK`, `hp` first.
@@ -491,6 +491,7 @@ Current version: **2.186.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Her ULT sheet ends with the staff raised, so the moment it goes off is borrowed: manifest `reuse` `release` = attack drawings 3 to 6 (`letGo` in main.js). A drawn release from Justin = put it in as a `release` loop and drop that line. Royal Decree plays `skill` = the raised staff from the ULT drawings.
   - A fielded commander's ULT: camera and glow now go to them, not to the advisor (`who` in ultScene). Commanders show their own picture on the info card and the TEAM strip.
   - Test `tools/e2e-cleo.mjs W H tag` (URL env without a query for live).
+- Grown Seraphina's drawings (v2.187, Justin's five sheets 2026-12-27: book in one hand, blue fire with red lightning in the other; replaces the sword art and every older note about her stand-in clothes): sprite id `seraphina` = idle, walk, attack, hit, ko; `ult` (the fire flares up), `release` (then the blast), `skill` and bend / kneel / sit / lean / lie are made from those with manifest `reuse`. Originals /mnt/project-files/commanders/seraphina-grown/, cut by `python3 -I tools/cut-grown-sera.py DIR [preview.jpg]`. The same art is roadSera + huntSeraphina (`as`) and who you walk as (`walker: 'cmd:seraphina'`) in The Road Northeast, Rafi's chapter, The Night Walk and the press conference. Young Sera (`seraphinaYoung`) stays only in her prologue. Her ink colour is blue now (inkFx.js), Claude's pick. A real ULT sheet: add an `ult` loop, drop the `ult` line in `reuse`. Test `tools/e2e-seraart.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
