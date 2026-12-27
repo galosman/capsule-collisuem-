@@ -1,9 +1,11 @@
 // The opening of Therma's prologue (v2.191, Justin 2026-12-27): "8 YEARS PRIOR", two pictures of her office with her thoughts over
 // them, she calls the next patient in, and his movie takes over: the session, the blast, what she does about it.
 // The pictures, the movie, "8 years prior", "I still have faith" and the way it ends are Justin's; the other lines are Claude's
-// placeholders. To change a line, edit it here, nothing else is needed. What comes after the movie isn't written yet: add steps to
-// THERMA_MISSION, then delete `part` (it says TO BE CONTINUED instead of PROLOGUE COMPLETE) and `film` (black screen instead of a
-// place you walk in).
+// placeholders. To change a line, edit it here, nothing else is needed. After the movie comes the first rescue (thermaRescue.js).
+// `film` = the pictures at the start play over black, not over a place. Once the prologue has its real ending, delete `part` (it
+// says TO BE CONTINUED instead of PROLOGUE COMPLETE).
+import { RESCUE_STEPS, RESCUE_ART } from './thermaRescue.js';
+
 export const THERMA_OPENING = [
   { title: '8 YEARS PRIOR', lines: [], hold: 2400, after: 300, music: 'darkTalk', score: { src: 'assets/cutscenes/therma_rain.mp3', loop: [0.1, 15.9] } },
   { src: 'assets/cutscenes/therma_window.webp', fade: true, hold: 1800, pan: [34, 64, 9000], lines: [
@@ -27,10 +29,11 @@ export const THERMA_OFFICE = {
 };
 
 export const THERMA_MISSION = {
-  id: 'therma', zone: 'thermaOffice', name: 'Therma', base: 'therma', party: [], art: [], film: true,
-  part: 'The opening of her prologue. The rest is still being made.',
+  id: 'therma', zone: 'thermaOffice', name: 'Therma', base: 'therma', party: [], art: RESCUE_ART, film: true,
+  part: 'Therma has two people who came running. The rest of her prologue is still being made.',
   steps: [
     { k: 'stills', id: 'therma-open', shots: THERMA_OPENING },
-    { k: 'video', id: 'therma-video', src: 'assets/cutscenes/therma_prologue.mp4', poster: 'assets/cutscenes/therma_prologue.jpg', dark: true, band: true }
+    { k: 'video', id: 'therma-video', src: 'assets/cutscenes/therma_prologue.mp4', poster: 'assets/cutscenes/therma_prologue.jpg', dark: true, band: true },
+    ...RESCUE_STEPS
   ]
 };

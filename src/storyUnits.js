@@ -11,12 +11,14 @@ import { LEVEL5_UNIT } from './levelFive.js';
 import { COLD_UNITS } from './coldStory.js';
 import { HUNT_UNITS } from './beakHunt.js';
 import { ROAD_UNITS } from './seraRoad.js';
+import { RESCUE_UNITS } from './thermaRescue.js';
 import { RAFI_UNITS } from './rafiRoad.js';
 
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
 
 export const STORY_UNITS = {
+  ...RESCUE_UNITS,   // v2.192 Therma's first rescue (thermaRescue.js)
   ...RAFI_UNITS,   // v2.183 Rafi and the bandits (rafiRoad.js)
   ...ROAD_UNITS,   // v2.177 the toll bridge (seraRoad.js)
   ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)

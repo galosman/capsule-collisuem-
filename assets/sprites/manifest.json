@@ -157,6 +157,10 @@
     "fps": 9,
     "once": true
    }
+  },
+  "reuse": {
+   "attack": {"from": "ult", "i": [1, 2, 4, 5, 6, 6, 9], "fps": 11, "once": true, "hit": 4},
+   "skill": {"from": "ult", "i": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "fps": 9, "once": true}
   }
  },
  "kaelArbiter": {
@@ -588,5 +592,11 @@
   "outBarkeep": { "as": "stonemason" },
   "outLou": { "as": "ldnDocker" },
   "outPatronA": { "as": "mkDealer" },
-  "outPatronB": { "as": "slumWorker" }
+  "outPatronB": { "as": "slumWorker" },
+ "rescueTherma": {"as": "therma"},
+ "rescueKwame": {"as": "tcKwame"},
+ "rescueSora": {"as": "tcSora"},
+ "panicMechanic": {"as": "tcCarlos"},
+ "panicCourier": {"as": "tcLuca"},
+ "panicClerk": {"as": "tcIsaiah"}
 }

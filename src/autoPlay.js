@@ -3,7 +3,7 @@
 //  - a boss attack is shown for next turn (state.tell): the commander steps out of it first,
 //  - your own character's ULTs (HERO_ULTS): used on the biggest enemy once somebody is in reach,
 //  - "hold the formation" (holdGoal.js): everybody gets behind the shield and stays there.
-import { reachable, performMove, cloneState, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt, ultDodged, swapped } from './rules.js';
+import { reachable, performMove, cloneState, heard, diggers, isProp, unitAt, symbolOf, attackTargets, canAttack, livingUnits, unitById, ultReady, performUlt, ultDodged, swapped } from './rules.js';
 import { planAction } from './ai.js';
 import { createDomeMind } from './domePlan.js';
 import { wayOut } from './bossTells.js';
@@ -21,6 +21,14 @@ function dodge(s, team) {
   const w = wayOut(s.board, s.tell.tiles, h, (x, z) => !!unitAt(s, x, z)); if (!w.at) return null;
   const t = nearest(s, h, (p) => Math.abs(p.x - w.at.x) + Math.abs(p.z - w.at.z));
   return t ? move(h, t) : null;
+}
+// v2.192 people under the rubble (goal kind 'rescue'): somebody walks over to everyone who has nobody yet, and stays there.
+const digging = (s, u) => heard(s).some((t) => { const d = diggers(s, t); return d.includes(u) && d[0] === u; });
+function toRescue(s, team) {
+  if (team !== 'player' || !s.goal || s.goal.kind !== 'rescue') return null;
+  const far = (t) => (p) => Math.max(1, Math.abs(p.x - t.x), Math.abs(p.z - t.z)) + 0.1 * (Math.abs(p.x - t.x) + Math.abs(p.z - t.z)), opts = [];
+  for (const u of livingUnits(s, team).filter((q) => !isProp(q) && !digging(s, q))) for (const t of heard(s).filter((q) => !diggers(s, q).length)) { const at = nearest(s, u, far(t)); if (at) opts.push({ u, at, d: far(t)(u) }); }
+  const o = opts.sort((a, b) => a.d - b.d)[0]; return o ? move(o.u, o.at) : null;
 }
 function heroUlt(s, team) {
   if (!s.cmd || s.cmd[team] !== 'hero' || swapped(s, team) || !ultReady(s, team) || !livingUnits(s, team).some((u) => attackTargets(s, u).length)) return null;
@@ -46,7 +54,8 @@ const domes = createDomeMind(planAction);   // the commander's domes + Quota Dom
 export function autoAction(state, team = 'player', level = 'normal', rng = Math.random) {
   if (state.winner || state.turn !== team) return { type: 'end' };
   if (isDodge(state)) return dodgeAuto(state, tilesFor(state, dodger(state)));
-  const first = dodge(state, team) || heroUlt(state, team); if (first) return first;
+  const first = dodge(state, team) || heroUlt(state, team) || toRescue(state, team); if (first) return first;
+  if (state.goal && state.goal.kind === 'rescue' && team === 'player') { const a = planAction(state, team, level, rng); return a.type === 'move' && digging(state, unitById(state, a.unitId)) ? { type: 'end' } : a; }
   if (!isHold(state) || team !== 'player') return (state.domes && team === 'player' ? domes.next : planAction)(state, team, level, rng);
   const close = closeRanks(state); if (close) return close;
   const a = planAction(state, team, level, rng); if (!breaksRanks(state, a)) return a;

@@ -7,7 +7,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
-import { useBoard, canStillAct } from './rules.js';
+import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
@@ -132,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.191.0';
+const VERSION = '2.192.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -145,7 +145,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
+const HUB_THEME = { blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -1377,7 +1377,7 @@ function abilityPreview(s) {
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
-  if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
+  if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && !ab.gentle && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
   if (ab.id === 'cleanse') return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <span style="color:#8df0a7">SET FREE</span> · the Quota comes off, out of the fight unhurt';
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
@@ -2748,16 +2748,16 @@ async function playEnrage(ev) {
 async function playSpread(ev) {
   await camWait(ev.tiles, 150);
   sfx.lava(); fx.kick(0.2);
-  for (const t of ev.tiles) { const p = world(t.x, t.z); fx.ring(p, 0xff2a3a, { max: 1.3, life: 0.6 }); fx.burst(up(p, 0.1), 0xff2a3a, { count: 14, speed: 1.8, size: 0.24 }); }
+  for (const t of ev.tiles) { const p = world(t.x, t.z); const c = state.theme === 'blast' ? 0xff8a2a : 0xff2a3a; fx.ring(p, c, { max: 1.3, life: 0.6 }); fx.burst(up(p, 0.1), c, { count: 14, speed: 1.8, size: 0.24 }); }
   redrawBoard();
-  logLine('The crimson spreads: ' + ev.tiles.length + ' more tiles burn.', 'e');
+  logLine(((STORY_BATTLES[match.fight] || {}).spread || 'The crimson spreads') + ': ' + ev.tiles.length + ' more tiles burn.', 'e');
   await sleep(420);
 }
 async function playWave(ev) {
   const us = ev.ids.map(U).filter(Boolean); if (!us.length) return;
   await camWait(us, 150); syncViews();
   for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } sfx.windup(); fx.flash(up(p, 0.8), 0xff3a4a, { size: 2.4 }); fx.burst(up(p, 0.4), 0xff3a4a, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
-  logLine('Reinforcements: ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
+  logLine(((STORY_BATTLES[match.fight] || {}).arrive || 'Reinforcements') + ': ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
   await sleep(300);
 }
 // Gold tiles to reach + the objective chip under the turn counter (story fights only).
@@ -2902,10 +2902,39 @@ function syncGoal() {
     const p = world(t.x, t.z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.06, TS - 0.06), new THREE.MeshBasicMaterial({ map: tellTex(), transparent: true, opacity: 0.95, depthWrite: false }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.075, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
+  goalGroup.userData.stuck = stuckKey();
+  for (const t of g ? heard(state) : []) {   // v2.192 people under the rubble: standing in it up to the waist, a cold light around them
+    const p = world(t.x, t.z), who = stuckSprite(t); who.position.set(p.x, p.y - 0.76, p.z - 0.05); goalGroup.add(who);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(TS * 3 - 0.1, TS * 3 - 0.1), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0x58c8ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.06, p.z); q.renderOrder = 2; goalGroup.add(q);
+  }
   if (g && g.tiles) for (const [x, z] of g.tiles) {
     const p = world(x, z), q = new THREE.Mesh(new THREE.PlaneGeometry(TS - 0.08, TS - 0.08), new THREE.MeshBasicMaterial({ map: zoneTex(), color: 0xffc83a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
     q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.07, p.z); q.renderOrder = 2; goalGroup.add(q);
   }
+}
+const stuckKey = () => (state.goal && state.goal.trapped ? heard(state).map((t) => t.i).join() : '');
+const stuckTex = new Map();
+function stuckSprite(t) {
+  let q = stuckTex.get(t.art); if (!q) { q = new THREE.TextureLoader().load('assets/sprites/' + t.art + '.png', (x) => { const s = x.image.width / x.image.height; for (const o of goalGroup.children) if (o.userData.art === t.art) o.scale.x = o.scale.y * s; }); q.colorSpace = THREE.SRGBColorSpace; stuckTex.set(t.art, q); }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: q, transparent: true, alphaTest: 0.4, toneMapped: false })), k = q.image ? q.image.width / q.image.height : 0.42;
+  s.center.set(0.5, 0); s.scale.set(2.2 * k, 2.2, 1); s.userData.art = t.art; return s;
+}
+// They climb out, say something and run for it (off the near edge of the board).
+async function playHeard(ev) {
+  const who = ev.out.map((i) => state.goal.trapped[i]); await camWait(who, 150); syncGoal(); sfx.windup();
+  for (const t of who) { const p = world(t.x, t.z); fx.ring(p, 0x58c8ff, { max: 2.4, life: 0.8 }); fx.text(t.call || 'Help!', up(p, 2.1), { color: '#d8f2ff', size: 0.7, life: 1.7 }); }
+  logLine('Somebody is calling from under the rubble: ' + who.map((t) => t.name).join(' and ') + '.', 'p'); await sleep(900);
+}
+async function playSaved(ev) {
+  const who = ev.out.map((o) => ({ ...state.goal.trapped[o.i], by: U(o.by) })), left = stuckLeft(state).length;
+  await camWait(who, 150);
+  for (const t of who) logLine('<b>' + nm(t.by) + '</b> gets ' + t.name + ' out: “' + t.say + '”' + (left ? ' ' + left + ' to go.' : ''), 'p');
+  syncGoal(); paintGoalChip(); sfx.heal();
+  const runs = who.map((t) => { const p = world(t.x, t.z), s = stuckSprite(t); s.position.set(p.x, p.y - 0.76, p.z); scene.add(s); fx.ring(p, 0x58c8ff, { max: 2.2, life: 0.7 }); fx.burst(up(p, 0.4), 0xb8b0b8, { count: 14, speed: 1.6, size: 0.2 }); fx.text(t.say, up(p, 2.1), { color: '#d8f2ff', size: 0.62, life: 1.7 }); return { s, p, side: t.x < SIZE / 2 ? -1 : 1 }; });
+  await tween(320, (k) => { for (const r of runs) { r.s.position.y = r.p.y - 0.76 + 0.75 * k; r.s.position.z = r.p.z + 0.5 * k; } });
+  const gone = tween(1500, (k) => { for (const r of runs) { r.s.position.set(r.p.x + r.side * k * TS * 5, r.p.y + 0.1 + Math.abs(Math.sin(k * 22)) * 0.12, r.p.z + 0.5 + k * TS * 3.5); r.s.material.opacity = Math.min(1, (1 - k) * 3); } }).then(() => { for (const r of runs) { scene.remove(r.s); r.s.material.dispose(); } });
+  await (left ? sleep(520) : gone);
 }
 function paintGoalChip() {
   let el = $('goalChip');
@@ -2919,6 +2948,7 @@ function paintGoalChip() {
   if (wm) { if (quota) quotaUI.paint(el); else el.textContent = wm.chip(state); return; }
   if (boss) { el.textContent = state.tell ? state.tell.chip : 'BEAT ' + boss.name.split(',')[0].toUpperCase(); return; }
   const g = state.goal;
+  if (g && g.kind === 'rescue') { if (goalGroup.userData.stuck !== stuckKey()) syncGoal(); el.textContent = 'GET THEM OUT ' + (g.saved || []).length + ' / ' + g.trapped.length + ' · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns; return; }
   if (isHold(state)) {
     const kids = holdKids(state), n = kids.filter((u) => inFormation(state, u)).length, at = holdGuard(state), key = at.x + ',' + at.z;
     if (goalGroup.userData.key !== key || !goalGroup.children.length) { goalGroup.userData.key = key; syncGoal(); }
@@ -2987,6 +3017,8 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'stealth') await playStealth(ev);
     else if (ev.type === 'rage') await (ev.phase === 'snap' ? playSnap : playRage)(ev, tk);
+    else if (ev.type === 'saved') await playSaved(ev);
+    else if (ev.type === 'heard') await playHeard(ev);
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
     else if (ev.type === 'objective') await playObjective(ev);
@@ -4883,7 +4915,7 @@ async function startMission(id, restart) {
   walkMission();
 }
 function walkMission() {
-  wildEnc = null; match = IDLE_MATCH(); filmScreen(!!mission.def.film); for (const s of mission.def.film ? mission.def.steps : []) if (s.k === 'video') readyMovie(s.src);
+  wildEnc = null; match = IDLE_MATCH(); filmScreen(!!mission.def.film && mission.zone().id === mission.def.zone); for (const s of mission.def.film ? mission.def.steps : []) if (s.k === 'video') readyMovie(s.src);
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enterMission(mission); updateMusic();
 }
@@ -5574,7 +5606,7 @@ ex = initExplore({
   onTravel: () => { unlock(); travel.open(); },
   onHear: setMusicNear, calm: () => !settings.juice || fx.reduced,
   onActive: (on) => { controls.enabled = !on; },
-  onZone: () => { updateMusic(); paintMenu(); },
+  onZone: () => { if (mission && mission.def.film) filmScreen(mission.zone().id === mission.def.zone); updateMusic(); paintMenu(); },
   onScene: (id) => { if (id) updateMusic(); else setTimeout(updateMusic, 600); },   // the end waits a moment, so scenes in a row share one song
   getCam: () => camMode,
   setCam: (m) => { camMode = m === 'pov' ? 'pov' : camMode === 'pov' ? 'close' : camMode; settings.cam = camMode; saveSettings(); paintCam(); }

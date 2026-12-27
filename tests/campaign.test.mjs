@@ -70,7 +70,7 @@ test('junk in the save falls back to a fresh one', () => {
 
 test('story fights: the lead always stands on the board and takes their slots', () => {
   for (const b of Object.values(STORY_BATTLES)) {
-    assert.equal(squadCost(b.lead), ['kaelYoung', 'seraphinaYoung', 'cleoHood'].includes(b.lead) ? 1 : 2);
+    assert.equal(squadCost(b.lead), ['kaelYoung', 'seraphinaYoung', 'cleoHood', 'rescueTherma'].includes(b.lead) ? 1 : 2);
     const picks = fixSquad(b, null, none); assert.equal(picks.reduce((n, t) => n + squadCost(t), 0), freeSlots(b)); assert.ok(squadPool(b, none).length >= 3 || fixedSquad(b, none));
     const s = createState({ seed: 1, ...storyBattle(b.id, picks, none) });
     assert.ok(s.units.some((u) => u.team === 'player' && u.type === b.lead && u.alive), b.id);

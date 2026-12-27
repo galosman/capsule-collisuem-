@@ -452,7 +452,7 @@ function abilityOptions(state, ctx, prof, u) {
     }
   } else if (ab.id === 'soothe') {   // v2.183 Rafi: what one of them can't do next turn against what the others do harder from now on
     const near = (f) => livingUnits(state, u.team).some((m) => !isProp(m) && chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range), all = ctx.foes.filter((f) => !isProp(f));
-    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: (near(f) ? cfgOf(f).atk * 0.22 : 0) * (1 + SOOTHE.anger * (f.fume || 0)) - all.filter((o) => o !== f && (o.fume || 0) < SOOTHE.cap).length * 1.1 - 0.8, action: act(t) }); }
+    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: (near(f) ? cfgOf(f).atk * 0.22 : 0) * (1 + SOOTHE.anger * (f.fume || 0)) - (ab.gentle ? 0 : all.filter((o) => o !== f && (o.fume || 0) < SOOTHE.cap).length * 1.1) - 0.8, action: act(t) }); }
   } else if (ab.id === 'cleanse') {   // as good as a knock-out
     for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, f.hp) - 0.8, action: act(t) }); }
   } else if (ab.id === 'hitRun' || ab.id === 'longShot') {

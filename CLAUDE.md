@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.191.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.192.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -498,9 +498,13 @@ Current version: **2.191.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Sera's boss fight: the first time he goes berserk the last 4 s of Justin's clip play instead of the card (battle field `crashOut`, `CRASH_OUT` in beakHunt.js), once per fight (`state.crashedOut`), again on a new try, SKIP. It has its own scream, so no roar on top, and he stands there berserk right after. `readyMovie(src)` = fetch a mid-fight movie while you play.
   - Test `tools/e2e-beaksound.mjs W H tag` (MOVIE=1 = the clip; measures loudness; URL env without a query for live).
 - The opening of Therma's prologue (v2.191, Justin 2026-12-27): "8 YEARS PRIOR", two pictures with her thoughts, "next patient", then the movie (session, blast, glasses off, the dome over the city). TESTERS ONLY (`preview: true` on therma in ORIGINS), start = Origin Select. `src/thermaStory.js` = ALL words + shots; "8 years prior", the faith line and the ending line are Justin's, the rest Claude's placeholders. Originals: /mnt/project-files/story-prologues/therma-opening/.
-  - Only the opening exists: mission field `part` = the end card says TO BE CONTINUED, it never becomes your origin and opens nobody; `film` = black screen instead of a place (`filmScreen` in main.js). Going on with the prologue = add steps, then delete both.
+  - Not finished yet (what exists: this opening + the first rescue below): mission field `part` = the end card says TO BE CONTINUED, it never becomes your origin and opens nobody; `film` = black screen instead of a place (`filmScreen` in main.js). Going on with the prologue = add steps, then delete both.
   - For any story: a stills shot can be a `title` on black, `fade` in, and `pan` works for pictures; a video step with `band: true` = a wide movie with its blurred still instead of black bars.
   - Test `tools/e2e-thermastory.mjs W H tag` (URL env without a query for live).
+- Therma's first rescue (v2.192, Justin 2026-12-27: "after the dome scene she rushes onto the streets where kwame and sora are already fighting there"): plays right after the movie of her prologue, testers only like the rest of it. `src/thermaRescue.js` = ALL words, the street, the people, the fight; `src/blastLook.js` = the drawing, walkable + battle theme `blast` (dome, burning tower). That they meet here for the first time, their old jobs, the scared crowd, the rules of the fight and every line are Claude's picks. Who caused the blast stays open.
+  - Goal kind `rescue` (rules.js, for any battle): `trapped` people on Crate tiles; whoever has one of yours next to them when your turn begins gets out (`digOut`), all of them before round `turns` ends. `from` = nobody hears them before that round. `spread` / `arrive` on a battle = its own log words. Events `saved` / `heard` → `playSaved` / `playHeard`. Ability `soothe` with `gentle: true` = Calming Voice without making the others angrier.
+  - Therma attacks and uses skills with her ULT drawings (manifest `reuse`). A 12-drawing palm blast of hers exists in grey (`assets/sprites/therma/attack_*`), it needs TAGS in `tools/color-therma.py` first.
+  - Sims `node tools/story-sim.mjs 150 rescue`: 99%, 5 rounds (easy on purpose, it is a prologue; `ap` and `turns` are the knobs). Tests `tests/thermaStory.test.mjs`, `tools/e2e-thermarescue.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

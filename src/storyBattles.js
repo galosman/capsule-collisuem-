@@ -14,6 +14,7 @@ import { COLD_BATTLE } from './coldStory.js';
 import { HUNT_BATTLE } from './beakHunt.js';
 import { TOLL_BATTLE } from './seraRoad.js';
 import { RAFI_BATTLE } from './rafiRoad.js';
+import { RESCUE_BATTLE } from './thermaRescue.js';
 import { SERPENT } from './serpentTuning.js';
 
 export const STORY_BATTLES = {
@@ -113,6 +114,7 @@ export const STORY_BATTLES = {
     places: { player: [[4, 9], [4, 6], [3, 7], [6, 7], [5, 8], [2, 7]], enemy: [[4, 0]] }
   },
   dad: DAD_BATTLE,   // v2.139 the bathroom, end of the same prologue
+  rescue: RESCUE_BATTLE,   // v2.192 Therma, Kwame and Sora under the dome (thermaRescue.js)
   rafi: RAFI_BATTLE,   // v2.183 keep Rafi standing (rafiRoad.js)
   toll: TOLL_BATTLE,   // v2.177 the toll bridge (seraRoad.js)
   beak: HUNT_BATTLE,   // v2.147 Seraphina and London Beak (beakHunt.js)

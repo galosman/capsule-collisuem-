@@ -2,6 +2,7 @@
 // London Beak: TRAPS=0..3 = how many traps were laid well (default 3), LV=9 = points of the leveled passive.
 import { createState, endTurn, mulberry32, reachable, performMove, symbolOf } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { autoAction } from '../src/autoPlay.js';
 import { STORY_BATTLES, storyBattle } from '../src/storyBattles.js';
 import { grownFor } from '../src/storyPassive.js';
 import { applyAction, assertInvariants, stepOut } from '../tests/helpers.mjs';
@@ -28,7 +29,7 @@ for (const id of ids) {
       }
       // a boss attack is on its way: a person walks their commander out of it first (DODGE=0 = stands still)
       if (t === 'player' && s.tell && process.env.DODGE !== '0') { stepOut(s); const h = symbolOf(s, 'player'); if (s.tell.tiles.some((q) => q.x === h.x && q.z === h.z)) caught++; }
-      while (!s.winner && s.turn === t && g++ < 80) { const a = planAction(s, t, 'normal', rng); if (!applyAction(s, a, rng)) break; assertInvariants(s); }
+      while (!s.winner && s.turn === t && g++ < 80) { const a = (t === 'player' && s.goal && s.goal.kind === 'rescue' ? autoAction : planAction)(s, t, 'normal', rng); if (!applyAction(s, a, rng)) break; assertInvariants(s); }
       if (!s.winner) endTurn(s);
     }
     if (s.winner === 'player') w++; const k = s.winner + ':' + s.winReason; why[k] = (why[k] || 0) + 1; turns += s.turnNumber; if (s.units.find((u) => u.type === b.lead).alive) leadUp++;

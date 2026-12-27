@@ -298,6 +298,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'escape', turns: 5 }                            escapeGoal.js: nobody can fall, at round 5 the story takes over
 //   { kind: 'dodge', who, swings: 2 }                       dodgeGoal.js: get out of the way, then one ability ends it
 //   { kind: 'guard', keep, prey }                           keep that piece of yours standing (`keep` works with any goal); prey = the computer goes for it
+//   { kind: 'rescue', keep, trapped: [{ x, z, art, from }], turns }  v2.192 whoever has one of yours next to them when your turn begins gets out; all of them before round `turns` is over (`saved` = who is out)
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
 // Extras for any goal: `dive` + `archers` (serpentTricks.js), `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
@@ -308,6 +309,15 @@ function checkReach(s, u) {
   const g = s.goal;
   if (!g || g.kind !== 'reach' || s.winner || u.type !== g.who || u.team !== 'player') return;
   if (g.tiles.some(([x, z]) => u.x === x && u.z === z)) goalWon(s);
+}
+// v2.192 people who are stuck: digging takes a round, so they get out at the start of your turn if one of yours stands next to them.
+export const stuckLeft = (s) => (s.goal && s.goal.trapped ? s.goal.trapped.map((t, i) => ({ ...t, i })).filter((t) => !(s.goal.saved || []).includes(t.i)) : []);
+export const heard = (s) => stuckLeft(s).filter((t) => (t.from || 0) <= s.turnNumber);   // `from` = nobody knows about them before that round
+export const diggers = (s, t) => livingUnits(s, 'player').filter((u) => !isProp(u) && Math.max(Math.abs(t.x - u.x), Math.abs(t.z - u.z)) <= 1);
+function digOut(s) {
+  const out = heard(s).filter((t) => (t.from || 0) < s.turnNumber).map((t) => ({ i: t.i, by: diggers(s, t)[0] })).filter((t) => t.by); if (!out.length) return null;
+  s.goal.saved = [...(s.goal.saved || []), ...out.map((t) => t.i)]; if (!stuckLeft(s).length) goalWon(s);
+  return { type: 'saved', out: out.map((t) => ({ i: t.i, by: t.by.id })) };
 }
 function freeNear(s, x, z) {
   let best = null, bd = 99;
@@ -464,6 +474,8 @@ function goalTurn(s) {
   if (!g || s.winner) return out;
   if (g.kind === 'survive' && s.turnNumber > g.turns) { goalWon(s); return out; }
   if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
+  if (g.kind === 'rescue') { const ev = digOut(s); if (ev) out.push(ev); if (s.winner) return out; const more = heard(s).filter((t) => t.from === s.turnNumber); if (more.length) out.push({ type: 'heard', out: more.map((t) => t.i) }); }
+  if (g.kind === 'rescue' && s.turnNumber > g.turns) { s.winner = 'enemy'; s.winReason = 'escort'; return out; }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const b = g.rage && !g.raged && theBoss(s);
@@ -1968,7 +1980,7 @@ export const monstersLeft = (state, team) => livingUnits(state, team).filter((u)
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {
   if (state.winner || state.practice) return;
-  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && wavesLeft(state))) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
+  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && (wavesLeft(state) || stuckLeft(state).length))) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
 }
 
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.
@@ -2294,7 +2306,7 @@ export function performAbility(state, u, x, z) {
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
   } else if (ab.id === 'soothe') {   // one of them calms down, all the others get angrier (`fume`)
     const f = unitById(state, t.unitId); setStatus(f, 'calm', (state.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); delete f.fume; ev.targetId = f.id; ev.angry = [];
-    for (const o of livingUnits(state, f.team)) if (o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap) { o.fume = (o.fume || 0) + 1; ev.angry.push(o.id); }
+    if (!ab.gentle) for (const o of livingUnits(state, f.team)) if (o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap) { o.fume = (o.fume || 0) + 1; ev.angry.push(o.id); }
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
     const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);

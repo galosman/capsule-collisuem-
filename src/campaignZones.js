@@ -17,6 +17,7 @@ import { ZONES } from './hubZones.js';
 import { pressZone } from './pressStory.js';
 import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
 import { THERMA_OFFICE } from './thermaStory.js';
+import { BLAST_STREET } from './thermaRescue.js';
 import { PINE_ROAD, ROAD_WARROOM, SUSHI_ZONE } from './rafiRoad.js';
 import { SERA_HOME } from './homeZone.js';
 import { BAR_NIGHT } from './offHours.js';
@@ -32,6 +33,7 @@ export const AETHEL_RUN = {
   ]
 };
 export const CAMPAIGN_ZONES = {
+  blastStreet: BLAST_STREET,   // v2.192
   thermaOffice: THERMA_OFFICE,   // v2.191
   seraHome: SERA_HOME,   // v2.139 the end of Seraphina's prologue
   aethel: {
