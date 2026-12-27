@@ -12,7 +12,7 @@ await page.goto(URL0 + '?' + (process.env.ART ? 'art=' + process.env.ART : ''), 
 const ev = (f, a) => page.evaluate(f, a), until = async (f, ms = 30000, a) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, a)) return true; await page.waitForTimeout(40); } return false; };
 const shot = (n) => page.screenshot({ path: `${SCRATCH}/result-${tag}-${n}.png` }), click = (s) => ev((q) => document.querySelector(q).click(), s);
 const calm = () => { const s = window.__capsule.state; return s && !s.winner && s.turn === 'player' && !document.getElementById('btnEnd').disabled; }, shown = () => !document.getElementById('result').classList.contains('hidden');
-await until(() => !!window.__capsule); await click('#segWin button[data-v=quick]'); await click('#btnStart'); ok(await until(calm), 'a Quick Quota');
+await until(() => window.__capsule && document.querySelector("#segWin button[data-v=quick]"), 60000); await click('#segWin button[data-v=quick]'); await click('#btnStart'); ok(await until(calm), 'a Quick Quota');
 
 // everything at once: two new looks, a streak prize, a level, a bonus goal
 await ev(() => { const C = window.__capsule, s = C.state, f = s.units.filter((u) => u.team === 'enemy' && u.type !== 'symbol'); f[0].variant = f[0].variant || 'gilded_ink'; for (const u of f) { u.hp = 0; u.alive = false; } s.win.score.player = 2; C.forceEnd('player', 'objective'); });
