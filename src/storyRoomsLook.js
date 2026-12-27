@@ -4,7 +4,7 @@
 // What you see through the windows is painted once by viewTexture. No real brands, and nothing written that tells the story.
 import * as THREE from '../vendor/three.module.min.js';
 import { boardTexture, neonTexture, signMesh } from './storySigns.js';
-import { barRoom, BAR_ROOM_LOOK, BAR_RADAR, BAR_LOOK, barObstacle, barSurroundings } from './offHoursLook.js';   // v2.179 Off Hours
+import { barRoom, sushiRoom, SUSHI_LOOK, BAR_ROOM_LOOK, BAR_RADAR, BAR_LOOK, barObstacle, barSurroundings } from './offHoursLook.js';   // v2.179 Off Hours
 
 /* ------------------------------ views out of the window ------------------------------ */
 const views = new Map();
@@ -235,6 +235,7 @@ export function roomLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, hash, finis
   const radar = (o) => ({ '#': '#2c2830', W: '#2c2830', '.': '#4a4238', '=': '#5a6a70', G: '#d8b060', g: '#d8b060', k: '#7a9a90', c: '#5a4030', s: '#6a5a48', t: '#8a6a44', x: '#7a5c3e', L: '#ffb060', b: '#a8a08c', ...o });
   return {
     bar: { ...BAR_ROOM_LOOK, build: barRoom({ shell, planks, pane, put, BOX, CYL, CONE, ROCK, hash }), radar: radar(BAR_RADAR) },
+    sushi: { ...BAR_ROOM_LOOK, ...SUSHI_LOOK, build: sushiRoom({ shell, planks, pane, put, BOX, CYL, CONE, ROCK, hash }), radar: radar(BAR_RADAR) },   // v2.185
     techroom: { build: techroom, isoFog: [90, 160], clear: 0x0b0a16, fog: 0x120f1a, hemi: [0xffdcb0, 0x4a3c48, 1.75], amb: [0x86707c, 1.1], sun: [0xffd0a0, 1.05], sunPos: [6, 13, 9], particles: { color: 0xffd8a0, fall: 0.08, opacity: 0.3, size: 0.025 }, radar: radar({ j: '#4ad8ff', v: '#9adfff', i: '#b2382c', q: '#8a3e52' }) },
     hideout: { build: hideout, isoFog: [90, 160], clear: 0x0a0b0b, fog: 0x101211, hemi: [0xc0ccc8, 0x4a4036, 1.55], amb: [0x747876, 1.05], sun: [0xc4d4d8, 0.95], sunPos: [-7, 12, 7], particles: { color: 0xc8ccc0, fall: 0.06, opacity: 0.35, size: 0.025 }, radar: radar({ i: '#b8b8a8', o: '#7fa0a8' }) },
     palace: { build: palace, isoFog: [90, 160], clear: 0x3a2418, fog: 0x4a3222, hemi: [0xfff0d0, 0x7a5a3a, 1.45], amb: [0x8a7258, 0.75], sun: [0xffe0a8, 1.6], sunPos: [-9, 13, -3], particles: { color: 0xffe0a0, fall: -0.12, opacity: 0.6, size: 0.035 }, radar: radar({ '.': '#a88a5c', '~': '#2fb0b0', S: '#e0c080', E: '#ffd050', C: '#e8dcc0', A: '#2a1c14', O: '#4a8a3a', y: '#b86a3c', '=': '#1f7a86' }) },

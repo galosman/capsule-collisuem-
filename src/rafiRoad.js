@@ -4,6 +4,8 @@
 // Justin's facts: Kwame, Sora, Rafi and Nadia are Therma's four main assistants, "very serious strong people but clumsy at the
 // same time", with funny banter between each other. When Sera meets her, Therma says she "heard a lot about you before you helped
 // our innocent fellow rafi": the name Art Cleanser came first, this fight only adds to it.
+// After the fight (Justin, 2026-12-27): his radio goes, "oh god I'm late", he sprints off, Sera and Lucien are starving, "think they
+// have sushi?", and Claude was told to continue from there: the sushi place, Kwame at the door, then the meeting.
 // Claude's picks, not confirmed: bandits on a forest road, everything in the fight, every other line, the meeting in the war room.
 //
 // The joke is also the rule: whoever Rafi talks to really calms down, everybody who has to listen gets angrier (SOOTHE).
@@ -28,11 +30,25 @@ export const PINE_ROAD = {
   encounters: [{ id: 'rafi', type: 'pineChief', x: 19.5, z: 6, name: 'Bandits', human: true, team: [], gold: 0, blurb: 'They have been listened to enough.', when: 'seen:pr-ring', until: WON }],
   caches: [], trader: null, exits: [], signs: [], labels: [], spots: [], doors: [],
   npcs: [
-    { id: 'r-rafi', art: 'roadRafi', scale: 0.95, x: 19, z: 8, face: -Math.PI / 2, lines: ['Therma City is right up this road.', 'I made a lot of progress with them. Really.'] },
+    { id: 'r-rafi', art: 'roadRafi', scale: 0.95, x: 19, z: 8, face: -Math.PI / 2, lines: ['Therma City is right up this road.', 'I made a lot of progress with them. Really.'], until: ['seen:pr-late'] },
     { id: 'r-chief', art: 'pineChief', scale: 0.98, x: 17, z: 7, face: Math.PI / 2, lines: ['Keep walking.'], until: ['seen:pr-ring'] },
     { id: 'r-brute', art: 'pineBrute', scale: 0.95, x: 21, z: 7, face: -Math.PI / 2, lines: ['He asked me about my mother.'], until: [WON] },
     { id: 'r-slinga', art: 'pineSlinger', scale: 0.92, x: 18, z: 10, face: 0, lines: ['Make him stop.'], until: [WON] },
     { id: 'r-slingb', art: 'pineSlinger', scale: 0.92, x: 20, z: 6, face: 0, lines: ['An hour. A whole hour.'], until: [WON] }
+  ],
+  scenes: {}
+};
+// v2.185 the sushi place just outside the south gate (Justin: "Think they have sushi?"). Drawn by sushiRoom in offHoursLook.js.
+// '#' wall  'W' low wall  'G' door  's' shelves  'k' counter  'c' stool  't' table
+export const SUSHI_ZONE = {
+  id: 'sushibar', name: 'The Sushi Place', short: 'THE SUSHI PLACE', theme: 'sushi', arena: 'ashford', w: 13, h: 9, scatter: 0, walker: 'seraphinaYoung', spawn: { x: 10.5, z: 2.6, face: 0 },
+  rects: [[0, 0, 12, 0, '#'], [0, 0, 0, 8, '#'], [0, 8, 12, 8, 'W'], [12, 0, 12, 8, 'W'], [2, 1, 8, 1, 's'], [2, 3, 8, 3, 'k']],
+  cells: [[10, 0, 'G'], [2, 4, 'c'], [4, 4, 'c'], [8, 4, 'c'], [3, 6, 't'], [2, 6, 'c'], [4, 6, 'c'], [8, 6, 't'], [7, 6, 'c'], [9, 6, 'c']],
+  encounters: [], caches: [], trader: null, exits: [], signs: [], labels: [], spots: [], doors: [],
+  npcs: [
+    { id: 's-cook', art: 'roadCook', scale: 0.92, x: 5, z: 2, r: 2.9, face: 0, lines: ['Sit, sit.'] },
+    { id: 's-guest', art: 'roadGuest', scale: 0.92, x: 7, z: 4, face: Math.PI, lines: ['Get the one with the egg.'] },
+    { id: 's-kwame', art: 'roadKwame', scale: 0.98, x: 10, z: 1, face: 0, lines: ['I was never here.'], when: 'seen:pr-order' }
   ],
   scenes: {}
 };
@@ -41,7 +57,7 @@ export const ROAD_WARROOM = {
   ...ROOMS.warroom, id: 'roadwar', tester: false, room: false, exits: [], alone: false, banter: null, walker: 'seraphinaYoung', spawn: { x: 16.5, z: 4.5, face: -Math.PI / 2 }, spots: [], doors: [],
   npcs: [
     { id: 'w-therma', art: 'cmd:therma', x: 9, z: 10, face: 0, lines: ['Take your time. The city isn’t going anywhere.'] },
-    { id: 'w-rafi', art: 'roadRafi', scale: 0.95, x: 15, z: 6, lines: ['I told them all about you. Twice.'] },
+    { id: 'w-rafi', art: 'roadRafi', scale: 0.95, x: 15, z: 6, lines: ['I told them all about you. I just didn’t know it was you.'] },
     { id: 'w-kwame', art: 'roadKwame', scale: 0.98, x: 5, z: 9, lines: ['Is this thing on? It’s on, isn’t it.'] },
     { id: 'w-sora', art: 'roadSora', scale: 0.95, x: 5, z: 4, lines: ['I’m the medic. It’s a small cut. It’s mine.'] },
     { id: 'w-nadia', art: 'roadNadia', scale: 0.95, x: 14, z: 10, lines: ['That shelf was like that.'] }
@@ -57,11 +73,13 @@ export const RAFI_SPEAKERS = {
   roadKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'tcKwame.png' },
   roadSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
   roadNadia: { name: 'Nadia', color: '#b8a8ff', img: FACE + 'tcNadia.png' },
+  roadCook: { name: 'The Sushi Cook', color: '#ffb890', img: FACE + 'baker.png' },
+  roadGuest: { name: 'Somebody two stools down', color: '#d8ccb0', img: FACE + 'orangeSeller.png' },
   roadTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' }
 };
 const line = (who) => (text, more) => ({ who, text, ...more });
-const S = line('roadSera'), L = line('lucien'), N = line('narrator'), R = line('roadRafi'), C = line('roadChief'), D = line('roadSlinger'), K = line('roadKwame'), T = line('roadTherma'), NA = line('roadNadia'), SO = line('roadSora');
-const RING = { x: 19, z: 8 }, TABLE = { x: 11, z: 8 };
+const S = line('roadSera'), L = line('lucien'), N = line('narrator'), R = line('roadRafi'), C = line('roadChief'), D = line('roadSlinger'), K = line('roadKwame'), T = line('roadTherma'), NA = line('roadNadia'), SO = line('roadSora'), CO = line('roadCook'), G = line('roadGuest');
+const RING = { x: 19, z: 8 }, TABLE = { x: 11, z: 8 }, DOOR = { x: 10.5, z: 2.5 };
 export const RAFI_SCENES = {
   'pr-arrive': [
     N('Morning. The road leaves the deep woods and starts to climb.', { focus: { x: 6, z: 9 } }),
@@ -94,30 +112,85 @@ export const RAFI_SCENES = {
     S('And the others?'),
     R('The others get passionate.')
   ],
-  'pr-after': [
+  // Rafi's radio, his sprint and the next four lines are Justin's (2026-12-27), word for word.
+  'pr-late': [
     N('The last of them is gone between the pines. The road is quiet, except for one man explaining what went well.', { focus: RING }),
     R('Did you see that? One of them thanked you. I’ve been doing this for nine years and nobody ever thanked me.', { when: 'freed' }),
     R('They needed space. I respect that.', { until: 'freed' }),
     L('They needed a door to run out of.'),
     R('Rafi. Conflict is my job. I work for the mayor of Therma City.'),
     S('It shows. The first part.'),
-    { who: 'roadKwame', text: 'Rafi. Did you tell them to breathe again?', focus: null },
-    R('…No.'),
-    K('Your radio’s been on the whole time. The entire war room was breathing.'),
-    R('That’s Kwame. He worries. He would never say it.'),
-    K('Still on, Rafi.'),
-    R('Wait. The paint on your gloves. You’re the Art Cleanser! She talks about you all the time. You have to meet her.'),
-    L('She? Who’s she? Is she angry? Do people breathe there?')
+    { who: 'roadKwame', text: 'Rafi. Your radio’s been on the whole time. The entire war room was breathing.', show: 'radio' },
+    K('Also, the briefing started twenty minutes ago.', { show: 'radio' }),
+    R('Oh god. I’m late!'),
+    N('And he goes sprinting up the road. No goodbye, no thank you, no handcart.', { run: ['r-rafi', 28.5, 8], focus: { x: 23, z: 8 } }),
+    L('So much for being a good guy.', { focus: null }),
+    S('A good girl.'),
+    L('Oh shut it. I’m STARVINGGG.'),
+    S('Me too! Think they have sushi?'),
+    N('Something is blinking in the dirt. He dropped his radio.', { show: 'radio' }),
+    L('We’ll give it back. After we eat.')
   ],
-  'pr-war': [
+  'pr-sushi': [
+    N('The Outskirts, right outside Therma City’s south gate. Six stools, one cook, and a neon sign with two dead letters. It says SUS.', { focus: { x: 6.5, z: 4 } }),
+    L('Is that a warning?', { focus: null }),
+    S('Two letters are out. It says sushi.'),
+    L('…Sera. They HAVE it.'),
+    S('Don’t run. Walk in like normal people.'),
+    L('I haven’t felt my legs since the bandits and I’m still going to beat you to that counter.')
+  ],
+  'pr-order': [
+    CO('Two? Sit. What’ll it be?', { at: [5.5, 4.6, Math.PI] }),
+    S('Hm.', {
+      choice: [
+        { label: 'ONE OF EVERYTHING', sub: 'It was a long road', set: 'everything' },
+        { label: 'YOU PICK', sub: 'Trust the cook', set: 'youpick' }
+      ]
+    }),
+    CO('That’s forty pieces.', { when: 'everything' }),
+    S('Right. Lucy, what are you having?', { when: 'everything' }),
+    CO('Brave. Nobody says that twice.', { when: 'youpick' }),
+    L('Sera. Mine just waved at me.', { when: 'youpick' }),
+    N('For eleven minutes nobody says a word.'),
+    G('Sorry. The paint on your gloves. Is it true? You wash Quotas off people?'),
+    S('Only the small ones.'),
+    G('My daughter says you’re three meters tall.'),
+    L('She is before breakfast.'),
+    K('Rafi. You’re late. You’re also muddy.', { show: 'radio' }),
+    N('The radio on the counter. It’s the briefing.', { show: 'radio' }),
+    R('I was robbed! It went really well.', { show: 'radio' }),
+    T('First item. The Art Cleanser. We’ve been looking for her for weeks and nobody has even seen her.', { show: 'radio' }),
+    R('That’s hard. I hear that. Oh, I met the nicest lady today! Paint all over her gloves. She washed a Quota right off a guy.', { show: 'radio' }),
+    N('It stays quiet for a very long time.', { show: 'radio' }),
+    K('…Rafi.', { show: 'radio' }),
+    R('What?', { show: 'radio' }),
+    T('Where is she now, Rafi?', { show: 'radio' }),
+    R('…Oh no.', { show: 'radio' }),
+    L('Hi! We’re at the sushi place.', { show: 'radio' })
+  ],
+  'pr-fetch': [
+    N('Four minutes later the door opens. The man in it is built like the door.', { focus: DOOR, zoom: 1.25 }),
+    K('Seraphina. Lucien. My name is Kwame. The mayor of Therma City requests your—'),
+    N('He walks straight into the lantern.'),
+    K('…presence.'),
+    L('Are you okay?', { focus: null }),
+    K('I’m a professional. Is that the spicy one?'),
+    S('Sit down, Kwame.'),
+    N('The mayor waits another twenty minutes.'),
+    CO('And who’s paying for all this?'),
+    K('The city.'),
+    L('I LOVE this city.')
+  ],
+  'pr-meet': [
     N('Therma City. The top floor of the Command HQ, with the whole northeast glowing on one long table.', { focus: TABLE }),
     NA('Nobody move. That lamp was already broken.'),
     SO('It’s in my hand, Nadia. Half of it is in my hand.'),
     K('She’s here. Stand straight. Look like professionals.'),
+    SO('Kwame. You have rice on your coat.'),
     N('Sora salutes with the lamp.'),
     T('So you’re Seraphina. I’d heard a lot about you before you helped our innocent fellow Rafi here.', { focus: { x: 10, z: 10 }, zoom: 1.25 }),   // Justin's line
-    R('I had it under control.'),
-    T('You did not.'),
+    R('I had it under control. And I knew it was her. I had a feeling.'),
+    T('You did not. And you did not.'),
     S('Good things, I hope.'),
     T('That you can take a Quota off a person. I calm people down for a living. The next morning the watch is still on their wrist.'),
     S('Only the small ones. The strong ones hold on.'),
@@ -131,15 +204,19 @@ export const RAFI_SCENES = {
 
 export const RAFI_MISSION = {
   id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['seraphinaYoung', 'lucien', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
+  art: ['seraphinaYoung', 'lucien', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
     { k: 'scene', id: 'pr-arrive' },
     { k: 'walk', id: 'pr-walk', to: [14, 8.5], r: 1.8, goal: 'See who is talking up the road' },
     { k: 'scene', id: 'pr-ring' },
     { k: 'battle', fight: 'rafi', auto: true, goal: 'Get Rafi out of there' },
-    { k: 'scene', id: 'pr-after' },
-    { k: 'scene', id: 'pr-war', zone: 'roadwar', stand: [12.5, 10.9, -Math.PI / 2] }
+    { k: 'scene', id: 'pr-late' },
+    { k: 'walk', id: 'pr-hungry', to: [27, 8.5], r: 1.8, goal: 'Find something to eat' },
+    { k: 'scene', id: 'pr-sushi', zone: 'sushibar', stand: [10.5, 2.6, 0] },
+    { k: 'talk', npc: 's-cook', scene: 'pr-order', goal: 'Order at the counter' },
+    { k: 'scene', id: 'pr-fetch' },
+    { k: 'scene', id: 'pr-meet', zone: 'roadwar', stand: [12.5, 10.9, -Math.PI / 2] }
   ]
 };
 

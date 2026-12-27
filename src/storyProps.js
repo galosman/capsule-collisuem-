@@ -6,6 +6,11 @@ const band = (y, dir) => {   // a small scorched leather strap, like the cuff on
   return s + '<path d="M122 ' + (y + dir * 14) + 'l8 ' + dir * 62 + 'M178 ' + (y + dir * 20) + 'l-6 ' + dir * 50 + '" stroke="#6b5a49" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>';
 };
 export const PROPS = {
+  // Rafi's radio (v2.185), with the one light that means everybody can hear you.
+  radio: '<svg viewBox="0 0 260 340" role="img" aria-label="A small muddy radio with a red light on"><defs><radialGradient id="raGlow"><stop offset="0" stop-color="#ff5a4a" stop-opacity=".8"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></radialGradient></defs>'
+    + '<g transform="rotate(7 130 180)" stroke="#0c0a09" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><path d="M176 104V22" stroke-width="15"/><path d="M176 104V26" stroke="#5a6068" stroke-width="6"/><rect x="64" y="96" width="132" height="210" rx="22" fill="#9a2434"/>'
+    + '<rect x="82" y="116" width="96" height="46" rx="8" fill="#122a30"/><path d="M92 140h14l7-14 10 27 10-20 6 7h28" fill="none" stroke="#7ff0ff" stroke-width="4"/><g stroke-width="5"><path d="M90 192h80M90 210h80M90 228h80M90 246h80"/></g><circle cx="98" cy="278" r="9" fill="#e8dcc0" stroke-width="5"/><circle cx="130" cy="278" r="9" fill="#e8dcc0" stroke-width="5"/></g>'
+    + '<circle class="xpPulse" cx="152" cy="282" r="34" fill="url(#raGlow)"/><circle cx="152" cy="282" r="8" fill="#ff5a4a"/><path d="M58 296l26-18 12 20 22-10 10 22-50 8z" fill="#5a4230" opacity=".9"/></svg>',
   // Cleo's life orb (Justin, 2026-12-25): handed down in her family, stronger with every generation. Stand-in drawing.
   orb: '<svg viewBox="0 0 300 340" role="img" aria-label="The head of Cleo\'s staff, a glowing green orb held in gold claws">'
     + '<defs><radialGradient id="orGlow"><stop offset="0" stop-color="#6bffcf" stop-opacity=".7"/><stop offset="1" stop-color="#1fae86" stop-opacity="0"/></radialGradient><radialGradient id="orBall" cx=".4" cy=".35"><stop offset="0" stop-color="#eafff6"/><stop offset=".35" stop-color="#5df0b8"/><stop offset=".8" stop-color="#0f8f6b"/><stop offset="1" stop-color="#064636"/></radialGradient></defs>'

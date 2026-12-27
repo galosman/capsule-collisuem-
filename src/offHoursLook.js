@@ -49,6 +49,32 @@ export function barRoom({ shell, planks, pane, put, BOX, CYL, CONE, ROCK, hash }
   };
 }
 export const BAR_ROOM_LOOK = { isoFog: [90, 160], clear: 0x0c0709, fog: 0x140c0e, hemi: [0xffd8b0, 0x4a2c34, 1.6], amb: [0x84605c, 1.1], sun: [0xffc890, 1.0], sunPos: [6, 13, 9], particles: { color: 0xffd0a0, fall: 0.05, opacity: 0.35, size: 0.028 } };
+/* The sushi place in the Outskirts (v2.185, SUSHI_ZONE in rafiRoad.js): pale wood, blue cloth along the counter, red paper
+   lanterns, plates everywhere, the wet neon street in the window. */
+export const SUSHI_LOOK = { clear: 0x0b0a12, fog: 0x14121a, hemi: [0xffe6c4, 0x4a3840, 1.75], amb: [0x8a7468, 1.1], sun: [0xffdcae, 1.05] };
+export function sushiRoom({ shell, planks, pane, put, BOX, CYL, CONE, ROCK, hash }) {
+  return (zone, grid) => {
+    const wood = 0xb98a58, dark = 0x4a3020, cream = 0xe6d6b8, blue = 0x2c4a7a, red = 0xc23a2e, fish = [0xf08a5a, 0xd8483a, 0xf6e0c0, 0xf0b83a];
+    const win = (x, z) => x === 0 && z >= 3 && z <= 6;
+    const R = shell(zone, grid, { wall: 0xc8b088, wall2: 0x7a5636, trim: dark, low: 0x5e4430, void: 0x08080c, door: 0x8a6038, door2: 0xd8c8a0, tall: 3, floor: planks([0x8a6844, 0x7e5e3c, 0x94724c, 0x745636]) }, win), { S, G, X, Z, lamps, pools } = R;
+    put(S, BOX, X(0.5), 0.45, Z(5), 1, 0.9, 4, 0x7a5636); put(S, BOX, X(0.5), 2.85, Z(5), 1, 0.3, 4, 0xc8b088); for (let i = 0; i <= 4; i++) put(S, BOX, X(0.98), 1.8, Z(3 + i), 0.07, 1.8, 0.07, dark); put(S, BOX, X(0.98), 1.8, Z(5), 0.06, 0.06, 4, dark);
+    pools.push({ x: X(2.2), z: Z(5), r: 1.8, color: 0x3a7ac8 });
+    const lantern = (x, z, y = 2.35) => { put(S, CYL, X(x), y + 0.5, Z(z), 0.012, 0.6, 0.012, dark); put(G, ROCK, X(x), y, Z(z), 0.24, 0.28, 0.24, 0xff6a42); for (const k of [-0.27, 0.27]) put(S, CYL, X(x), y + k, Z(z), 0.13, 0.06, 0.13, dark); lamps.push({ x: X(x), y, z: Z(z), color: 0xff8a50, s: 1.3 }); pools.push({ x: X(x), z: Z(z), r: 1.9, color: 0xff9a58 }); };
+    const plate = (x, y, z, n) => { put(S, CYL, x, y, z, 0.17, 0.025, 0.17, n % 2 ? 0xf2ece0 : 0x34507a); for (const k of [-0.06, 0.07]) { put(S, BOX, x + k, y + 0.04, z, 0.08, 0.06, 0.17, 0xfaf6ec); put(S, BOX, x + k, y + 0.085, z, 0.085, 0.03, 0.19, fish[(n + (k > 0 ? 1 : 0)) % 4]); } };
+    // menu boards on the wall, blue cloth along the counter
+    for (let i = 0; i < 8; i++) { put(S, BOX, X(2.3 + i * 0.85), 2.55, Z(1.03), 0.26, 0.66, 0.03, i % 3 ? cream : red); for (let j = 0; j < 3; j++) put(S, BOX, X(2.3 + i * 0.85), 2.74 - j * 0.18, Z(1.055), 0.1 + hash(i, j) * 0.06, 0.05, 0.02, i % 3 ? dark : cream); }
+    for (let i = 0; i < 9; i++) { put(S, BOX, X(2.4 + i * 0.775), 0.76, Z(3.87), 0.73, 0.4, 0.03, blue); if (i % 2 === 0) put(S, CYL, X(2.4 + i * 0.775), 0.76, Z(3.9), 0.12, 0.02, 0.12, cream, 0, HALF); }
+    R.each((c, px, pz, x) => {
+      if (c === 's') { put(S, BOX, px, 0.46, pz, 1.02, 0.92, 0.6, dark); put(S, BOX, px, 0.95, pz, 1.04, 0.06, 0.66, wood); put(S, BOX, px, 1.6, pz - 0.3, 1.02, 0.05, 0.36, wood); for (let i = 0; i < 4; i++) { const k = hash(x * 4 + i, 1); put(S, CYL, px - 0.36 + i * 0.24, 1.72, pz - 0.28, 0.07, 0.16 + k * 0.12, 0.07, [cream, blue, 0x6a8a5a, 0x9a5a3a][Math.floor(k * 4)]); } if (x % 3 === 0) { put(S, CYL, px, 1.12, pz, 0.24, 0.28, 0.24, 0x8a6a3a); put(S, ROCK, px, 1.27, pz, 0.21, 0.08, 0.21, 0xfaf6ec); } }
+      if (c === 'k') { put(S, BOX, px, 0.48, pz, 1, 0.96, 0.62, 0x9a6e42); for (let i = 0; i < 4; i++) put(S, BOX, px - 0.375 + i * 0.25, 0.48, pz + 0.32, 0.06, 0.9, 0.03, dark); put(S, BOX, px, 1.0, pz + 0.04, 1.04, 0.08, 0.9, wood); put(S, BOX, px, 1.12, pz - 0.26, 1, 0.2, 0.26, 0xbfd8dc); for (let i = 0; i < 3; i++) put(S, BOX, px - 0.3 + i * 0.3, 1.24, pz - 0.26, 0.2, 0.05, 0.16, fish[(x + i) % 4]); plate(px + (hash(x, 5) - 0.5) * 0.3, 1.06, pz + 0.2, x); if (x % 2) put(S, CYL, px - 0.36, 1.12, pz + 0.24, 0.05, 0.13, 0.05, 0x5a7a5a); }
+      if (c === 'c') { put(S, CYL, px, 0.5, pz, 0.21, 0.1, 0.21, red); put(S, CYL, px, 0.26, pz, 0.06, 0.48, 0.06, dark); put(S, CYL, px, 0.03, pz, 0.18, 0.05, 0.18, dark); }
+      if (c === 't') { put(S, BOX, px, 0.66, pz, 0.96, 0.08, 0.96, wood); put(S, BOX, px, 0.33, pz, 0.14, 0.64, 0.14, dark); plate(px - 0.2, 0.72, pz + 0.1, x); plate(px + 0.22, 0.72, pz - 0.14, x + 1); }
+    });
+    lantern(3.5, 4.4); lantern(7.5, 4.4); lantern(11.4, 2.2, 2.2); lantern(3.5, 6.6); lantern(8.5, 6.6);
+    const sign = (t, x, w, o) => { const m = signMesh(neonTexture(t, '#ff6a5a'), w, w / 4, { transparent: true, ...o }); m.position.set(X(x), 2.8, Z(1.12)); return m; };   // S U S, and two dead letters
+    return R.done([pane('street', 4, 1.8, X(0.9), 1.8, Z(5), HALF), sign('SUS', 10.2, 1.6), sign('HI', 11.1, 1.6, { color: 0x3a2624 })]);
+  };
+}
 export const BAR_RADAR = { '.': '#4a3024', k: '#b87a40', s: '#8a5a30', b: '#a83440', v: '#e0b83a', h: '#c88a4a', n: '#2a1c18', j: '#ff7ab0' };
 
 /* ------------------------------ as a battlefield ------------------------------ */

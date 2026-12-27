@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.184.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.185.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -466,6 +466,7 @@ Current version: **2.184.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Tests `tests/seraRoad.test.mjs`, `tools/e2e-seraroad.mjs W H tag` (PAY=1 = pays, ART=classic, URL env without a query for live).
 - Rafi on the road (v2.183, Justin 2026-12-27: "maybe we setup a fight where sera helps rafi on the way to the northeast"): own story chapter `rafiRoad` "A Calm Voice" right after The Road Northeast, TESTERS ONLY (delete `preview: true` on it in CHAPTERS). `src/rafiRoad.js` = ALL words, the forest road, the fight, the numbers; drawing + battle look `pineroad` in seraRoadLook.js. Bandits, place, fight and lines are Claude's picks; Therma's line "heard a lot about you before you helped our innocent fellow Rafi" is Justin's.
   - Fight `rafi`: goal kind `guard` {keep, prey} = that piece has to stay standing (any battle can use it), prey = the computer goes for it. Rafi never hits. Calming Voice (ability id `soothe`, numbers `SOOTHE`): one enemy can't attack next turn, all others get +10% damage for good (`u.fume`, max 4). Battle field `talk` = what he says and what comes back.
+  - v2.185 (Justin 2026-12-27) after the fight: `pr-late` = his radio goes, he sprints off, Justin's four lines word for word (tested), then Claude's continuation: walk on, the sushi place (`SUSHI_ZONE`, theme `sushi`, drawn by `sushiRoom` in offHoursLook.js), the briefing overheard on Rafi's radio (close-up `show: 'radio'`), Kwame fetches them, `pr-meet`. A save that had finished the old version goes on right after the fight.
   - The meeting plays in `roadwar`, a copy of the war room with the four assistants in their places; the real room is untouched.
   - Sims `node tools/story-sim.mjs 150 rafi`: about 68%, 9 rounds. Tests `tests/rafiRoad.test.mjs`, `tools/e2e-rafi.mjs W H tag` (ART=classic, URL env without a query for live).
 - The Outskirts, the bar Off Hours, the high score (v2.179, Justin 2026-12-26: a city at the south entrance of the northeast where Phattra will meet her tech boyfriend at a bar, "use some of these aiming mechanics as a mini game", "mission for phattra beat the highscore"): TESTERS ONLY until Justin has played it (delete `tester: true` in outskirtsZone.js, `preview: true` on highScore in CHAPTERS, move THERMA_SOUTH_GATE from THERMA.preview into its rects / exits). Names, people, jobs, fights and all words are Claude's placeholders.
