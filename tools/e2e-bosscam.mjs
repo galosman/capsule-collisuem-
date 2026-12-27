@@ -16,7 +16,7 @@ async function run(cam) {
   // Is somebody of that side on the screen?
   const seen = (team) => ev((t) => { const c = window.__capsule, r = c.cam; return r.pos.concat(r.target).every(Number.isFinite) && c.state.units.some((u) => { if (u.team !== t || !u.alive) return false; const p = c.screenOf(u.x, u.z); return p && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight; }); }, team);
   for (const [btn, fight] of [['#btnSeaFight', 'serpent'], ['#btnBeakFight', 'beak']]) {
-    await click('#segMode button[data-v=story]'); await wait(300); await click('#btnChapters'); await wait(300); await click(btn);
+    await click('#segMode button[data-v=story]'); await wait(300); await click('#btnChapters'); await wait(300); await click(btn); if (fight === 'serpent') { await until(() => !!document.getElementById('svSkip')); await click('#svSkip'); }
     ok(await until((f) => window.__capsule.started && window.__capsule.match.fight === f, fight), `${cam} ${fight}: starts`); await wait(4500);
     ok(await seen('player') || await seen('enemy'), `${cam} ${fight}: people on the screen`);
     await ev(() => { window.__capsule.endTurn(); }); await wait(400); await until(() => { const c = window.__capsule; return c.state.winner || (c.state.turn === 'player' && !c.busy); }, null, 90000); await wait(900);

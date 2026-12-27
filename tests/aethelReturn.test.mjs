@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 // v2.85 Return to Aethel: the falling ground on the run, and the quay that breaks up under the serpent fight.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,9 +75,15 @@ test('hurt below half, the serpent gets more AP, once', () => {
 });
 test('testers only, they find the watch, nothing gives the phone call away, every scene exists', () => {
   assert.equal(originOpen('aethelReturn', false), false); assert.equal(originOpen('aethelReturn', true), true);
-  const ids = MISSIONS.aethelReturn.steps.flatMap((s) => (s.spots ? Object.values(s.spots) : [s.scene || s.id])).filter((q) => q && q !== 'ret-run');
+  const ids = MISSIONS.aethelReturn.steps.flatMap((s) => (s.spots ? Object.values(s.spots) : [s.scene || s.id])).filter((q) => q && !['ret-run', 'sea-intro'].includes(q));
   for (const id of ids) assert.ok(CAMPAIGN_SCENES[id], id);
   assert.doesNotMatch(JSON.stringify(ids.map((i) => CAMPAIGN_SCENES[i])), /placed|on purpose|corporation|enforcer|seaperia|orin|storm/i);
   assert.ok(CONFIG.monsters.aethelSerpent.escapes);
   assert.ok(CAMPAIGN_SCENES['ret-last'].some((l) => l.show === 'watch')); for (const l of Object.values(CAMPAIGN_SCENES).flat()) if (l.show) assert.ok(PROPS[l.show], l.show);
+});
+
+test('her intro movie plays right before the fight, and never again once she is beaten', () => {
+  const steps = MISSIONS.aethelReturn.steps, i = steps.findIndex((s) => s.id === 'sea-intro');
+  assert.equal(steps[i].k, 'video'); assert.equal(steps[i + 1].fight, 'serpent'); assert.equal(steps[i].past, 'won:serpent');
+  for (const f of [steps[i].src, steps[i].poster]) assert.ok(existsSync(new URL('../' + f, import.meta.url)), f);
 });

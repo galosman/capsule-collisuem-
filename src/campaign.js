@@ -55,6 +55,9 @@ export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 export const originOpen = (id, tester = false) => { const o = storyCard(id); return !!(o && o.ready && (tester || !o.preview)); };
 export const originList = () => ORIGIN_IDS.map((id) => ORIGINS[id]).sort((a, b) => !!b.first - !!a.first);   // `first` = where a new game starts
 
+// v2.189 Justin's intro of Seaperiar: she slams down on the boardwalk, right before her fight. `fill` = a tall 9:16 movie.
+export const SEA_INTRO = { k: 'video', id: 'sea-intro', src: 'assets/cutscenes/seaperiar_intro.mp4', poster: 'assets/cutscenes/seaperiar_intro.jpg', fill: true, past: 'won:serpent' };
+
 export const MISSIONS = {
   seraphina: SQUARE_MISSION,   // v2.136 The Square: every word of it is in squareStory.js
   kael: {
@@ -110,6 +113,7 @@ export const MISSIONS = {
       { k: 'spot', spot: 'clue4', scene: 'ret-last', goal: 'Look under the broken wheel' },
       { k: 'flee', id: 'ret-run', goal: 'RUN! Back to the boat!', shouts: [[36, 'lead', 'Don\'t stop! Don\'t look back!'], [29, 'second', 'The bridge is going!'], [19, 'third', 'Around the crack! Left side!'], [9, 'lead', 'The pier! Get on the pier!']] },
       { k: 'scene', id: 'ret-serpent', card: { src: 'assets/ink/card-serpent.webp', text: 'The Harbor Serpent' } },
+      SEA_INTRO,
       { k: 'battle', fight: 'serpent', auto: true, goal: 'Face the serpent' },
       { k: 'scene', id: 'ret-end' }
     ]

@@ -11,7 +11,7 @@ const click = (s) => ev((q) => document.querySelector(q).click(), s), shot = (n)
 const until = async (f, a, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, a)) return true; await wait(60); } return false; };
 const mine = () => until(() => { const c = window.__capsule; return c.state.winner || (c.state.turn === 'player' && !c.busy); }, null, 120000);
 await page.goto(BASE + '?dev' + (classic ? '&art=classic' : ''), { waitUntil: 'load' }); await until(() => !!window.__capsule); await wait(600); console.log('version', await ev(() => window.__capsule.version));
-await click('#segMode button[data-v=story]'); await click('#btnChapters'); await wait(300); await click('#btnSeaFight'); await until(() => window.__capsule.started && window.__capsule.match.fight === 'serpent'); await wait(3000); await mine();
+await click('#segMode button[data-v=story]'); await click('#btnChapters'); await wait(300); await click('#btnSeaFight'); await until(() => !!document.getElementById('svSkip')); await click('#svSkip'); await until(() => window.__capsule.started && window.__capsule.match.fight === 'serpent'); await wait(3000); await mine();
 await ev(() => { const c = window.__capsule, b = c.state.units.find((u) => u.type === 'aethelSerpent'); window.__b = b; window.__v = c.views.get(b.id); window.__seen = {}; for (const u of c.state.units) if (u.team === 'player') u.hp = u.maxHp = 900;
   const f = () => { const i = window.__v.ink; if (i) window.__seen[i.state + (i.li || 0)] = 1; requestAnimationFrame(f); }; f(); });
 if (!classic) {

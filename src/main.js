@@ -80,7 +80,7 @@ import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
 import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
-import { createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
+import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
 import { STORY_BATTLES, storyBattle, fixSquad } from './storyBattles.js';
@@ -132,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.188.0';
+const VERSION = '2.189.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4889,10 +4889,12 @@ function walkMission() {
 }
 // v2.169 (Justin) `match.solo` = only this one fight, picked from the menu: the chapter's own progress is never touched.
 function soloOver() { closeMission(); match = IDLE_MATCH(); if (started) resetToIdle(); openMenu(); updateMusic(); }
+async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); }
 async function startSolo(id, fight) {
   await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites()); if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
-  const s = await cg.squad(fight); if (s) missionFight(fight, s, true); else { mission = null; openMenu(); }
+  const s = await cg.squad(fight); if (s && fight === 'serpent') await storyMovie(SEA_INTRO);   // her intro belongs to the fight, so the shortcut shows it too
+  if (s) missionFight(fight, s, true); else { mission = null; openMenu(); }
 }
 function backToMission() { if (match.solo) { soloOver(); return; } if (started) resetToIdle(); walkMission(); }
 async function retryMission() { const f = match.fight, solo = !!match.solo; const s = await cg.squad(f); if (s) missionFight(f, s, solo); else backToMission(); }
@@ -5524,7 +5526,7 @@ ex = initExplore({
     missionSquad = await cg.squad(e.id); return !!missionSquad;
   },
   onMissionCode: (m, s, u) => cg.lock({ code: u.code, hint: u.hint, title: s.sub }),
-  onMissionVideo: async (s) => { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); },
+  onMissionVideo: storyMovie,
   // v2.88 Kael walks up: Justin's video once levelFive.js FOOTSTEPS has one, until then the boots drawn in footsteps.js. The music dies on the first step.
   onMissionSteps: async (s) => {
     if (s.src) await playStoryVideo({ src: s.src, poster: s.poster, tall: true, cut: s.cut, onCut: () => { quietNow = true; updateMusic(); } });   // the party music stops with the laughing
