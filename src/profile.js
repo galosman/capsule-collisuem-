@@ -221,6 +221,11 @@ export function createProfile(storage, opts = {}) {
     setStreak(rec) { data.coliseumStreak = cleanStreak(rec); write(); },   // dev mode only
     dialOpen: (id) => !!DIALS[id] && has(data.unlockedWatchDials, id), get dial() { return data.equippedWatchDial; },
     setDial(id) { if (id && !api.dialOpen(id)) return false; data.equippedWatchDial = id || ''; write(); return true; },
+    // A title won somewhere else (v2.179 the shooting gallery). True if it is new; the first one is worn at once.
+    winTitle(id) {
+      if (!STREAK_TITLES[id] || data.unlockedTitles.includes(id)) return false;
+      data.unlockedTitles.push(id); if (data.unlockedTitles.length === 1) data.equippedTitle = id; write(); return true;
+    },
     titleOpen: (id) => !!STREAK_TITLES[id] && has(data.unlockedTitles, id), get wornTitle() { return data.equippedTitle; },
     setTitle(id) { if (id && !api.titleOpen(id)) return false; data.equippedTitle = id || ''; write(); return true; },
     get ringOpen() { return data.allyRing || !!opts.unlockAll; }, get ringOn() { return data.allyRingOn; },

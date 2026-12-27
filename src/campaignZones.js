@@ -15,6 +15,7 @@ import { COLD_ZONE } from './coldStory.js';
 import { HUNT_ZONE } from './beakHunt.js';
 import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
 import { SERA_HOME } from './homeZone.js';
+import { BAR_NIGHT } from './offHours.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
 export const AETHEL_RUN = {
@@ -131,6 +132,7 @@ export const CAMPAIGN_ZONES = {
   nightcamp: CAMP_ZONE,
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
   tramlane: LANE_ZONE,
+  barNight: BAR_NIGHT,   // v2.179 the bar while Phattra is in it
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)
 };
 

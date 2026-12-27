@@ -7,7 +7,7 @@ const [w, h, tag, OUT] = [Number(process.argv[2] || 390), Number(process.argv[3]
 const list = (k, d) => (process.env[k] === undefined ? d : process.env[k].split(',').filter(Boolean));
 const SPOTS = {
   ashford: [[13.5, 8.5], [27, 13], [12, 21.5], [5, 13], [31, 21.5]], khemet: [[15.5, 20], [15.5, 10], [12, 14.6], [27, 16], [6, 20]], therma: [[6.5, 20.5], [18, 11.5], [8, 9.5], [26, 14], [22, 9.5]],
-  market: [[17, 12], [8, 18]], south: [[11, 13], [22.6, 21]], techroom: [[6.5, 4.5], [11.5, 7.5]], hideout: [[4.5, 5.5], [8, 4]], palace: [[13, 14.5], [13, 5.5]], warroom: [[8, 10.5], [15, 4]]
+  tollbridge: [[5.5, 9], [17, 12], [28, 6]], market: [[17, 12], [8, 18]], south: [[11, 13], [22.6, 21]], techroom: [[6.5, 4.5], [11.5, 7.5]], hideout: [[4.5, 5.5], [8, 4]], palace: [[13, 14.5], [13, 5.5]], warroom: [[8, 10.5], [15, 4]], outskirts: [[16.8, 5.5], [10.5, 11.7], [27, 13], [20, 21.5], [6, 13.5]], bar: [[5, 5.5], [14.5, 6], [4, 7]]
 };
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await launch(), logs = [];

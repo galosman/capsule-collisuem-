@@ -21,6 +21,7 @@ import { ROOMS, withRooms } from './storyRooms.js';
 import { SQUARE } from './squareZone.js';
 import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
 import { TOLL, ASHFORD_TOLL_ROAD } from './seraRoad.js';   // the toll bridge (v2.177)
+import { OUTSKIRTS, THERMA_SOUTH_GATE } from './outskirtsZone.js';   // outside Therma City's south gate (v2.179)
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
 
 export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
@@ -213,11 +214,11 @@ const THERMA = {
   signs: [{ text: 'WORLD FREEDOM AT ALL COSTS', x: 8.5, z: 5.4, y: 3.9 }, { text: 'COMMAND HQ', x: 25, z: 8.4, y: 2.5 }],
   labels: [{ text: '⚠ RAIL YARD', kind: 'wild', x: 18.5, z: 18.6, y: 2.0 }, { text: 'NIGHT MARKET · CARDS', kind: 'trader', x: 9.5, z: 16.6, y: 3.0 }],
   scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' },
-  preview: THERMA_SUBWAY
+  preview: { rects: [...THERMA_SUBWAY.rects, ...THERMA_SOUTH_GATE.rects], exits: [...THERMA_SUBWAY.exits, ...THERMA_SOUTH_GATE.exits] }
 };
 
 // `ZONES` = the cities (each has a pin on the travel map); ROOMS (storyRooms.js) hang on a city. placeAt finds either.
-export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: withRooms(KHEMET), therma: withRooms(THERMA), market: MARKET, south: withRooms(SOUTH), tollbridge: TOLL };
+export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: withRooms(KHEMET), therma: withRooms(THERMA), market: MARKET, south: withRooms(SOUTH), tollbridge: TOLL, outskirts: withRooms(OUTSKIRTS) };
 export const placeAt = (id) => ZONES[id] || ROOMS[id];
 // Unreleased places: a zone marked `tester` and the `preview` parts of another zone only exist for testers.
 const previewed = new Map();
@@ -340,7 +341,7 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   for (const e of zone.encounters) if (!done.cleared(e.id)) consider('encounter', e, centre(e), RANGE.encounter);
   for (const c of zone.caches) if (!done.cache(c.id)) consider('cache', c, centre(c, true), RANGE.cache);
   if (zone.trader) consider('trader', zone.trader, centre(zone.trader), RANGE.trader);
-  for (const n of zone.npcs) if (!n.still && !n.far) consider('npc', n, centre(n, true), RANGE.npc);
+  for (const n of zone.npcs) if (!n.still && !n.far) consider('npc', n, centre(n, true), n.r || RANGE.npc);   // r = somebody behind a counter
   if (zone.travel) consider('travel', zone.travel, centre(zone.travel), RANGE.travel);   // v2.84: the signpost that opens the travel map
   for (const x of zone.exits) consider('exit', x, centre(x), RANGE.exit);
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions

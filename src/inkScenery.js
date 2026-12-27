@@ -50,6 +50,11 @@ export const ARENA_INK = {
     ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }],
     ['town', 'puddle', 9, { flat: true, h: [1.4, 2.4], d: [1, 6], a: 0.8 }], ['wild', 'sweep', 12, { flat: true, h: [1.2, 2.2], d: [1, 7], a: 0.5 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.5 }]
   ] },
+  outskirts: { ground: -0.5, tint: 0xb8bccc, mist: 0x2a2c3a, thin: 0.6, backdrop: 'therma', rows: [
+    ['town', 'shack', 4, { h: [2.2, 2.8], d: [3.4, 5.6] }], ['town', 'crates', 7, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'cart', 4, { h: [1.3, 1.7], d: [2, 5] }],
+    ['town', 'laundry', 4, { h: [1.7, 2.1], d: [2.8, 5] }], ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }],
+    ['town', 'puddle', 9, { flat: true, h: [1.4, 2.4], d: [1, 6], a: 0.8 }], ['wild', 'sweep', 12, { flat: true, h: [1.2, 2.2], d: [1, 7], a: 0.5 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.5 }]
+  ] },
   aethel: { ground: -0.5, tint: 0xf6f0e4, thin: 0.6, rows: [
     ['wild', 'peaks', 8, { h: [8, 12], d: [24, 28], ring: true, back: true }], ['wild', 'boat', 6, { h: [2.2, 3.2], d: [4, 12], sway: 0.05 }], ['wild', 'rockDark', 9, { h: [0.7, 1.4], d: [2, 10] }], ['wild', 'reeds', 12, { h: [0.9, 1.5], d: [1.6, 7], sway: 0.12 }], ['wild', 'mist', 8, { h: [2, 3], d: [9, 18], a: 0.6 }], ['wild', 'cranes', 4, { h: [1.4, 2], d: [4, 11], y: 4 }],
     ['wild', 'ripple', 34, { flat: true, h: [1.4, 2.6], d: [1, 14], a: 0.62 }]
@@ -88,6 +93,12 @@ export const ZONE_INK = {
     ['town', 'terrace', 5, { h: [5.5, 6.5], d: [11, 14], side: 'near' }], ['town', 'shack', 13, { h: [2.4, 2.9], d: [3.8, 10], side: 'near' }], ['town', 'stacks', 4, { h: [4.4, 5.4], d: [8, 13], side: 'near' }], ['town', 'crates', 18, { h: [0.9, 1.3], d: [1.8, 8], side: 'near' }], ['town', 'cart', 9, { h: [1.2, 1.5], d: [2, 8], side: 'near' }],
     ['town', 'lamp', 9, { h: [2.4, 2.8], d: [3.4, 10], side: 'near', tint: 0xffffff }], ['wild', 'bare', 8, { h: [2.6, 3.4], d: [4, 11], side: 'near', sway: 0.03 }], ['town', 'barrelFire', 5, { h: [1.2, 1.5], d: [2, 7], side: 'near', tint: 0xffffff }],
     ['town', 'drift', 26, { flat: true, h: [4, 7], d: [2, 15], side: 'near', a: 0.5, tint: 0x5a4a3c }],
+    ['town', 'puddle', 26, { flat: true, h: [1.2, 2.2], d: [0.8, 13], side: 'near', a: 0.8 }], ['wild', 'sweep', 24, { flat: true, h: [1.2, 2.2], d: [1, 13], side: 'near', a: 0.55 }]
+  ], floor: [['town', 'puddle', 16, { h: [0.8, 1.4], a: 0.7 }], ['town', 'cracks', 8, { h: [1.2, 1.8], a: 0.5 }]], cells: [['wild', 'reeds', 8, { on: '~', edge: true, h: [0.6, 0.9], sway: 0.1 }]] },
+  outskirts: { ground: -0.01, tint: 0xa0a4b4, backdrop: 'therma', avoid: [], rows: [
+    ['town', 'shack', 13, { h: [2.4, 2.9], d: [3.8, 10], side: 'near' }], ['town', 'stacks', 4, { h: [4.4, 5.4], d: [8, 13], side: 'near' }], ['town', 'crates', 18, { h: [0.9, 1.3], d: [1.8, 8], side: 'near' }], ['town', 'cart', 9, { h: [1.2, 1.5], d: [2, 8], side: 'near' }], ['town', 'laundry', 10, { h: [1.7, 2.1], d: [2.8, 9], side: 'near' }],
+    ['town', 'lamp', 9, { h: [2.4, 2.8], d: [3.4, 10], side: 'near', tint: 0xffffff }], ['wild', 'bare', 8, { h: [2.6, 3.4], d: [4, 11], side: 'near', sway: 0.03 }], ['town', 'barrelFire', 5, { h: [1.2, 1.5], d: [2, 7], side: 'near', tint: 0xffffff }],
+    ['town', 'drift', 26, { flat: true, h: [4, 7], d: [2, 15], side: 'near', a: 0.5, tint: 0x3c4458 }],
     ['town', 'puddle', 26, { flat: true, h: [1.2, 2.2], d: [0.8, 13], side: 'near', a: 0.8 }], ['wild', 'sweep', 24, { flat: true, h: [1.2, 2.2], d: [1, 13], side: 'near', a: 0.55 }]
   ], floor: [['town', 'puddle', 16, { h: [0.8, 1.4], a: 0.7 }], ['town', 'cracks', 8, { h: [1.2, 1.8], a: 0.5 }]], cells: [['wild', 'reeds', 8, { on: '~', edge: true, h: [0.6, 0.9], sway: 0.1 }]] },
   aethelRuins: { ground: -0.6, tint: 0xa8b2b8, backdrop: 'aethelRuins', avoid: [], rows: [

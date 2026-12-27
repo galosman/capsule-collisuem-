@@ -10,7 +10,7 @@ export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null, gallery: 0 });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -29,7 +29,7 @@ export function createExploreSave(storage) {
     // Found ULTs (ultDrops.js): which ones, the one you carry (null = the commander's own), wins per city without its ULT.
     const ults = [...new Set(strs(d.ults).filter(isDrop))], dry = {};
     for (const c of Object.keys(CITY_NAMES)) { const n = Math.floor(d.dry && d.dry[c]); if (n > 0) dry[c] = Math.min(n, PACK.sure - 1); }
-    return { charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
+    return { gallery: Math.max(0, Math.floor(d.gallery) || 0), charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -41,6 +41,7 @@ export function createExploreSave(storage) {
 
   const api = {
     get gold() { return data.gold; },
+    get gallery() { return data.gallery; }, setGallery(n) { if (n > data.gallery) { data.gallery = Math.floor(n); write(); } },   // best score in the bar's shooting gallery (v2.179)
     addGold(n) { data.gold = Math.max(0, data.gold + Math.floor(n)); write(); return data.gold; },
     spend(n) { if (n > data.gold) return false; data.gold -= n; write(); return true; },
     cache: (id) => data.caches.includes(id),

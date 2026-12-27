@@ -11,6 +11,7 @@
 //             walk { id, to: [x, z] }           get as far as that line (z), or within `r` of it
 //             dash { id, from, to, r, hunters }  carry her and don't get caught (wagonPlay.js)
 //             traps { id, n, spots: [ids] }     lay n traps on those spots; they can be moved until the mission's fight is won
+//             gallery { id, spot, beat }        beat the high score in the shooting gallery (gallery.js)
 //             search { spots: { id: scene } }   look at all, any order  flee { id, shouts }        run while the ground falls (collapse.js)
 // `zone` on a step = the story moves to that place from there on (campaignZones.js).
 // `stand` on such a step = where you are when it starts: [x, z, face].
@@ -24,6 +25,7 @@ import { WAGON_MISSION } from './wagonStory.js';
 import { COLD_MISSION } from './coldStory.js';
 import { HUNT_MISSION } from './beakHunt.js';
 import { ROAD_MISSION } from './seraRoad.js';
+import { HIGH_SCORE_MISSION } from './offHours.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
@@ -41,7 +43,8 @@ export const CHAPTERS = {
   kaelWalk: { id: 'kaelWalk', name: 'Kael\'s Walk', place: 'The Lane, Northeast', img: 'assets/avatars/kael.webp', line: 'One call. One lane. Somebody is singing at the end of it.', ready: true, preview: true, chapter: true },   // v2.145 the same night, his side
   seraRoad: { id: 'seraRoad', name: 'The Road Northeast', place: 'The toll bridge, then the woods', img: 'assets/avatars/seraphina.webp', line: 'Seraphina and Lucien leave Ashford. Somebody put a gate on the bridge.', ready: true, preview: true, chapter: true },   // v2.177 (seraRoad.js)
   beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
-  cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true }   // v2.148 kept aside
+  cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true },   // v2.148 kept aside
+  highScore: { id: 'highScore', name: 'The High Score', place: 'Off Hours, the Outskirts', img: 'assets/avatars/phattra.webp', line: 'Phattra, a quiet bar, and a score nobody has touched in a year.', ready: true, preview: true, chapter: true }   // v2.179 (offHours.js)
 };
 export const storyCard = (id) => ORIGINS[id] || CHAPTERS[id] || null;
 // `ready` = built, `preview` = built but only testers may play it until Justin opens it (v2.72: Kael's harbor is public).
@@ -112,11 +115,12 @@ export const MISSIONS = {
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION,
   beakHunt: HUNT_MISSION,
-  seraRoad: ROAD_MISSION
+  seraRoad: ROAD_MISSION,
+  highScore: HIGH_SCORE_MISSION
 };
 const laid = (s, has) => s.spots.filter((t) => has('trap:' + t));
 
-const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'dash' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
+const stepDone = (s, has) => (s.past && has(s.past)) || (s.k === 'scene' || s.k === 'stills' || s.k === 'video' || s.k === 'chase' || s.k === 'flee' || s.k === 'steps' || s.k === 'call' || s.k === 'walk' || s.k === 'dash' || s.k === 'gallery' ? has('seen:' + s.id) : s.k === 'talk' || s.k === 'spot' ? has('seen:' + s.scene) : s.k === 'gather' || s.k === 'search' ? Object.values(s.npcs || s.spots).every((q) => has('seen:' + q))
   : s.k === 'traps' ? laid(s, has).length >= s.n : s.k === 'code' ? has('code:' + s.spot) : s.k === 'battle' ? has('won:' + s.fight) : true);
 
 // One running prologue. `save` = createCampaignSave.
@@ -145,7 +149,7 @@ export function createMission(id, save) {
       if (s.k === 'traps') { where = s.spots.filter((t) => !has('trap:' + t)).map((t) => at(z.spots.find((q) => q.id === t))); text += ' ' + laid(s, has).length + '/' + s.n; }
       if (s.k === 'flee' && base.sink) where = [{ x: base.sink.to[0] + 0.5, z: base.sink.to[1] + 0.5 }];
       if (s.k === 'walk' || s.k === 'dash') where = [{ x: s.to[0], z: s.to[1] }];
-      if (s.k === 'spot' || s.k === 'code') where = [at(z.spots.find((q) => q.id === s.spot))];
+      if (s.k === 'spot' || s.k === 'code' || s.k === 'gallery') where = [at(z.spots.find((q) => q.id === s.spot))];
       if (s.k === 'battle') where = [at(z.encounters.find((e) => e.id === s.fight))];
       return { text, at: (where || []).filter(Boolean) };
     },
@@ -156,12 +160,13 @@ export function createMission(id, save) {
       if (s.k === 'gather' && s.npcs[npc] && !has('seen:' + s.npcs[npc])) return s.npcs[npc];
       return null;
     },
-    // What using this spot does now: { scene } | { code, hint } | { trap, lay, left } | null.
+    // What using this spot does now: { scene } | { code, hint } | { trap, lay, left } | { gallery } | null.
     use(spot) {
       const tr = steps.find((q) => q.k === 'traps'), id = spot.replace(/-up$/, '');
       if (tr && tr.spots.includes(id) && steps.slice(0, steps.indexOf(tr)).every((q) => stepDone(q, has))) { const lay = spot === id; return { trap: id, lay, left: tr.n - laid(tr, has).length + (lay ? -1 : 1) }; }   // left < 0 = none left to lay
       const s = m.step(); if (s && s.k === 'search' && s.spots[spot] && !has('seen:' + s.spots[spot])) return { scene: s.spots[spot] };
       if (!s || s.spot !== spot) return null;
+      if (s.k === 'gallery') return { gallery: s.id };
       return s.k === 'spot' ? { scene: s.scene } : { code: s.code, hint: s.hint };
     },
     trap(spot, lay) { return lay ? m.set('trap:' + spot) : save.unset(id, 'trap:' + spot); },

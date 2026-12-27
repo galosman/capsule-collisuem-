@@ -4,6 +4,7 @@
 // What you see through the windows is painted once by viewTexture. No real brands, and nothing written that tells the story.
 import * as THREE from '../vendor/three.module.min.js';
 import { boardTexture, neonTexture, signMesh } from './storySigns.js';
+import { barRoom, BAR_ROOM_LOOK, BAR_RADAR, BAR_LOOK, barObstacle, barSurroundings } from './offHoursLook.js';   // v2.179 Off Hours
 
 /* ------------------------------ views out of the window ------------------------------ */
 const views = new Map();
@@ -233,6 +234,7 @@ export function roomLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, hash, finis
 
   const radar = (o) => ({ '#': '#2c2830', W: '#2c2830', '.': '#4a4238', '=': '#5a6a70', G: '#d8b060', g: '#d8b060', k: '#7a9a90', c: '#5a4030', s: '#6a5a48', t: '#8a6a44', x: '#7a5c3e', L: '#ffb060', b: '#a8a08c', ...o });
   return {
+    bar: { ...BAR_ROOM_LOOK, build: barRoom({ shell, planks, pane, put, BOX, CYL, CONE, ROCK, hash }), radar: radar(BAR_RADAR) },
     techroom: { build: techroom, isoFog: [90, 160], clear: 0x0b0a16, fog: 0x120f1a, hemi: [0xffdcb0, 0x4a3c48, 1.75], amb: [0x86707c, 1.1], sun: [0xffd0a0, 1.05], sunPos: [6, 13, 9], particles: { color: 0xffd8a0, fall: 0.08, opacity: 0.3, size: 0.025 }, radar: radar({ j: '#4ad8ff', v: '#9adfff', i: '#b2382c', q: '#8a3e52' }) },
     hideout: { build: hideout, isoFog: [90, 160], clear: 0x0a0b0b, fog: 0x101211, hemi: [0xc0ccc8, 0x4a4036, 1.55], amb: [0x747876, 1.05], sun: [0xc4d4d8, 0.95], sunPos: [-7, 12, 7], particles: { color: 0xc8ccc0, fall: 0.06, opacity: 0.35, size: 0.025 }, radar: radar({ i: '#b8b8a8', o: '#7fa0a8' }) },
     palace: { build: palace, isoFog: [90, 160], clear: 0x3a2418, fog: 0x4a3222, hemi: [0xfff0d0, 0x7a5a3a, 1.45], amb: [0x8a7258, 0.75], sun: [0xffe0a8, 1.6], sunPos: [-9, 13, -3], particles: { color: 0xffe0a0, fall: -0.12, opacity: 0.6, size: 0.035 }, radar: radar({ '.': '#a88a5c', '~': '#2fb0b0', S: '#e0c080', E: '#ffd050', C: '#e8dcc0', A: '#2a1c14', O: '#4a8a3a', y: '#b86a3c', '=': '#1f7a86' }) },
@@ -243,6 +245,7 @@ export function roomLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, hash, finis
 /* ------------------------------ the rooms as battlefields ------------------------------ */
 const T0 = { Water: 0x2f7a80, Forest: 0x5a6a48, Lava: 0x7a3a2a, Ice: 0x9cc8e6 };
 export const ROOM_LOOKS = {
+  bar: BAR_LOOK,
   techroom: {
     bg: 'radial-gradient(80% 60% at 50% 34%,#3c2a3a 0%,#1a1426 58%,#08060e 100%)', keepBg: true,
     hemi: [0xffe0b8, 0x342a3a, 1.4], key: [0xffdcb0, 2.2], fill: [0xffa04a, 26], fillY: 2.4, rim: [0x4ad8f0, 1.3], fog: [0x15101e, 20, 54], fogExp: [0x15101e, 0.011],
@@ -273,7 +276,7 @@ export const roomTiles = (T) => {
   const slab = (inset) => (g, rnd, base) => { g.fillStyle = shade(base, -0.4); g.fillRect(0, 0, S, S); g.fillStyle = shade(base, (rnd() - 0.5) * 0.12); g.fillRect(4, 4, S - 8, S - 8); inset(g, rnd, base); blotches(g, rnd, 4, 'rgba(20,20,30,A)', 0.14); grain(g, rnd, 500, 0.05); };
   const wet = (g, rnd, base) => ripples(g, rnd, base);
   return {
-    'techroom.Plains': boards(0.18), 'hideout.Plains': (g, rnd, base) => { boards(0.4)(g, rnd, base); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 5); }, 'hideout.Water': wet, 'palace.Water': wet,
+    'techroom.Plains': boards(0.18), 'bar.Plains': boards(0.3), 'hideout.Plains': (g, rnd, base) => { boards(0.4)(g, rnd, base); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 5); }, 'hideout.Water': wet, 'palace.Water': wet,
     'palace.Plains': slab((g, rnd, base) => { g.save(); g.translate(S / 2, S / 2); g.rotate(Math.PI / 4); g.strokeStyle = shade(base, -0.22); g.lineWidth = 5; g.strokeRect(-S * 0.2, -S * 0.2, S * 0.4, S * 0.4); g.restore(); }),
     'warroom.Plains': slab((g, rnd, base) => { g.strokeStyle = shade(base, -0.2); g.lineWidth = 3; g.strokeRect(18, 18, S - 36, S - 36); })
   };
@@ -284,7 +287,9 @@ export function roomObstacle(kit, kind, theme, x, z) {
   const box = (w, h, d) => shared('g.rm.' + [w, h, d], () => new THREE.BoxGeometry(w, h, d)), cyl = (a, b, h, n = 12) => shared('g.rm.c' + [a, b, h, n], () => new THREE.CylinderGeometry(a, b, h, n));
   const mesh = (geo, mat, px, py, pz, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
   const flat = (c, r = 0.8, m = 0) => shared('rm.' + c + r + m, () => M(c, r, m)), wood = (c) => shared('rm.w' + c, () => MT('wood', c, 0.85)), lit = (c, k = 1.3) => shared('rm.l' + c, () => M(c, 0.4, 0, c, k));
-  if (theme === 'techroom') {
+  if (theme === 'bar') {
+    anim = barObstacle({ mesh, box, cyl, flat, wood, lit, glow: (c, w, h, op, px, py, pz, ph) => { const q = glowSprite(c, w, h, op); q.position.set(px, py, pz); g.add(q); return (t) => { q.material.opacity = op * (0.9 + 0.12 * Math.sin(t * 6 + ph) * Math.sin(t * 2.7)); }; } }, tall, alt, x, z);
+  } else if (theme === 'techroom') {
     if (tall) { mesh(box(0.9, 2.0, 0.8), shared('rm.rack', () => MT('metal', 0x39434e, 0.6, 0.3)), 0, 1.0, 0); for (let i = 0; i < 5; i++) { mesh(box(0.72, 0.2, 0.04), flat(0x66727c), 0, 0.32 + i * 0.34, 0.41); mesh(box(0.05, 0.06, 0.02), lit([0x6affa0, 0x4ad8ff, 0xffb04a][(i + x) % 3]), 0.24 - (i % 3) * 0.12, 0.32 + i * 0.34, 0.44); } const h = glowSprite(0x4ad8ff, 1.3, 1.6, 0.35); h.position.set(0, 1.1, 0.5); g.add(h); const ph = x + z; anim = (t) => { h.material.opacity = 0.28 + 0.12 * Math.sin(t * 3 + ph); }; }
     else { mesh(box(1.1, 0.1, 0.8), wood(0x8a5e38), 0, 0.56, 0); for (const s of [-0.48, 0.48]) mesh(box(0.1, 0.52, 0.7), wood(0x4a3424), s, 0.26, 0); if (alt) { mesh(box(0.5, 0.42, 0.4), flat(0x56625a), -0.12, 0.82, -0.05); mesh(box(0.38, 0.28, 0.02), lit(0x3ad880, 0.9), -0.12, 0.83, 0.17); } else { mesh(box(0.4, 0.04, 0.3), flat(0x2c7a4c), -0.2, 0.63, 0.1, 0.3); mesh(cyl(0.03, 0.05, 0.4, 8), flat(0x59636b), 0.26, 0.8, -0.1); mesh(shared('g.rm.shade', () => new THREE.ConeGeometry(0.16, 0.18, 10)), lit(0xffc070), 0.26, 1.04, -0.02); const h = glowSprite(0xffa850, 1.1, 1.1, 0.5); h.position.set(0.26, 0.95, 0.1); g.add(h); } }
   } else if (theme === 'hideout') {
@@ -326,6 +331,7 @@ export function roomSurroundings(kit, theme, size, ts, look) {
     for (const s of [-1, 1]) { const f = glow(0xff9a30, s * (half + 1.2), 1.6, 1.4, 2.6, 0.7); add([b(s * (half + 1.2), 0.3, 1.4, 0.3, 1.6, 0.3), b(s * (half + 1.2), 1.15, 1.4, 0.8, 0.22, 0.8)], M(0xd8a030, 0.4, 0.5)); anim.push((t) => { f.material.opacity = 0.6 + 0.18 * Math.sin(t * 8 + s) * Math.sin(t * 3.9); }); }
     dust(50, 0xffe0a0, 0.12); return { group, anim };
   }
+  if (theme === 'bar') { barSurroundings({ add, b, group, pane, glow, dust, MT, M, w, z, H: 4.6, y0: -0.5, top: 4.1, anim }); return { group, anim }; }
   const tech = theme === 'techroom', war = theme === 'warroom', H = war ? 5.2 : 4.4, ww = war ? w - 0.6 : tech ? w * 0.62 : 3.2, wh = war ? 4.2 : tech ? 2.5 : 1.7, wx = war ? 0 : tech ? -w * 0.14 : -half * 0.4, wy = war ? 2.1 : 2.2, y0 = -0.5, top = y0 + H;
   const wallM = war ? M(0x33445c, 0.8) : MT(tech ? 'sandstone' : 'sandstone', tech ? 0xb08347 : 0x86887a, 0.95), l = -w / 2, r = w / 2, a = wx - ww / 2, e = wx + ww / 2;
   const wall = [b((l + a) / 2, y0 + H / 2, 0, a - l, H, 0.4), b((e + r) / 2, y0 + H / 2, 0, r - e, H, 0.4), b(wx, (y0 + wy - wh / 2) / 2, 0, ww, wy - wh / 2 - y0, 0.4), b(wx, (top + wy + wh / 2) / 2, 0, ww, top - wy - wh / 2, 0.4)].filter((q) => q.w > 0.05 && q.h > 0.05);

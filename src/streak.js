@@ -11,6 +11,9 @@ export const DIALS = {
 export const STREAK_TITLES = { on_quota: 'On Quota', cellar_survivor: 'Cellar Survivor', level_5_threat: 'Level 5 Threat', quota_breaker: 'Quota Breaker' };
 // ⭐ = bonus goals done (goals.js), in Quick Quotas and the Daily Fight. Two more titles.
 export const STAR_TITLES = { overachiever: { name: 'Overachiever', stars: 5 }, perfectionist: { name: 'Perfectionist', stars: 20 } };
+// Won in the world, not by streaks: how = what the locked tile says.
+export const PLACE_TITLES = { dead_eye: { name: 'Dead Eye', how: 'High score in the bar' } };
+for (const id in PLACE_TITLES) STREAK_TITLES[id] = PLACE_TITLES[id].name;
 for (const id in STAR_TITLES) STREAK_TITLES[id] = STAR_TITLES[id].name;
 export const starTitles = (before, now) => Object.keys(STAR_TITLES).filter((id) => STAR_TITLES[id].stars > before && STAR_TITLES[id].stars <= now);
 export const starsNote = (n) => { const t = Object.values(STAR_TITLES).find((q) => q.stars > n); return t ? n + ' of ' + t.stars + ' ⭐ to the "' + t.name + '" title.' : n + ' ⭐ so far.'; };

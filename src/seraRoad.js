@@ -71,7 +71,7 @@ export const TOLL = {
   ],
   exits: [
     { id: 'ashford', x: 2.4, z: 12, label: 'ROAD TO ASHFORD', to: 'ashford', arrive: { x: 24.5, z: 22.4, face: Math.PI }, msg: 'Back to Ashford.' },
-    { id: 'toll-north', x: 27.5, z: 1.8, label: 'THE ROAD NORTHEAST', msg: 'Two days on foot. The road isn’t open yet.' },
+    { id: 'toll-north', x: 27.5, z: 1.8, label: 'THE ROAD NORTHEAST', to: 'outskirts', arrive: { x: 16.5, z: 22.5, face: Math.PI }, msg: 'Two days on foot, up to the south gate.' },
     { id: 'toll-inn', x: 31.5, z: 8.6, label: 'THE HALFWAY INN', msg: 'The shutters are closed. A note on the door says: back soon.' },
     { id: 'toll-ferry', x: 15, z: 20, label: 'FERRY LANDING', msg: 'A bell, a rope, and no boat.' }
   ],

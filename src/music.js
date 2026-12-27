@@ -142,6 +142,22 @@ export const THEMES = {
     drums: { k: 'x.......x.......', n: '....n.......n...', h: 'h...h...h...h...', vol: 0.36 },
     lead: { vol: 0.026, type: 'triangle', density: 0.3, oct: 1 }
   },
+  exploreOutskirts: { // outside Therma City's south gate — the same rain as inside, slower, heard through a wall
+    name: 'Number 412', bpm: 80, root: 48, mode: 'dorian', prog: [0, 3, 5, 0],
+    pad: { type: 'sine', vol: 0.055, cutoff: 850 },
+    bass: { p: '0.......2...0...', vol: 0.1, type: 'triangle' },
+    arp: { p: '0...3...2...+0..', vol: 0.028, type: 'triangle', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x.......x.x.....', n: '....n.......n...', h: '....h.......h.h.', vol: 0.34 },
+    lead: { vol: 0.028, type: 'triangle', density: 0.26, oct: 1 }
+  },
+  exploreBar: { // Off Hours — a small, tired band after midnight: brushes, upright bass, one soft lead
+    name: 'Off Hours', bpm: 72, root: 46, mode: 'dorian', prog: [0, 3, 1, 4],
+    pad: { type: 'sine', vol: 0.06, cutoff: 1000 },
+    bass: { p: '0...2...3...2...', vol: 0.12, type: 'triangle' },
+    arp: { p: '..2...3...1.+0..', vol: 0.024, type: 'triangle', oct: 1, echo: true },
+    drums: { k: 'x...............', n: '....n.......n...', h: 'h.h.h.hhh.h.h.hh', vol: 0.26 },
+    lead: { vol: 0.034, type: 'triangle', density: 0.34, oct: 1 }
+  },
   exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats and rain noise
     name: 'Northeast Rain', bpm: 92, root: 53, mode: 'dorian', prog: [0, 5, 3, 4],
     pad: { type: 'sine', vol: 0.055, cutoff: 1300 },

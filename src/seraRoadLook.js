@@ -18,7 +18,7 @@ export function roadLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE, hash
   };
 
   function bridge(zone, grid) {
-    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], W = zone.w, H = zone.h;
+    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], smoke = [], W = zone.w, H = zone.h;   // smoke = chimney tops (inkLife.js)
     const X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z), shut = zone.cells.some(([x, z, ch]) => ch === 'B') && at(18, 11) === 'B';
     const lamp = (x, z, c = C.lit) => { put(S, CYL, x, 1.05, z, 0.05, 2.1, 0.05, C.iron); put(S, CYL, x, 0.08, z, 0.14, 0.16, 0.14, C.iron); put(G, BOX, x, 2.2, z, 0.2, 0.28, 0.2, c); put(S, CONE, x, 2.45, z, 0.22, 0.2, 0.22, C.iron); lamps.push({ x, y: 2.2, z, color: 0xffb860, s: 1.2 }); pools.push({ x, z, r: 2.1, color: 0xffb060 }); };
 
@@ -55,6 +55,7 @@ export function roadLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE, hash
         if (west) put(on ? G : S, BOX, X(x0 + w) + 0.01, y, cz + u, 0.05, 0.7, 0.5, col); else put(on ? G : S, BOX, cx + u, y, Z(z0 + d) + 0.01, 0.5, 0.7, 0.05, col);
         if (west) put(S, BOX, X(x0 + w) + 0.04, y - 0.4, cz + u, 0.12, 0.07, 0.66, C.trim); else put(S, BOX, cx + u, y - 0.4, Z(z0 + d) + 0.04, 0.66, 0.07, 0.12, C.trim);
       }
+      if (k) { const y = h + 1.25; put(S, BOX, cx, y - 0.35, cz, 0.34, 1.1, 0.34, C.brick[0]); put(S, BOX, cx, y + 0.22, cz, 0.42, 0.08, 0.42, 0x2a2a2e); smoke.push([cx, y + 0.27, cz]); }
     };
     house(0, 0, 4, 3, 4.2, 0); house(4, 0, 4, 3, 5, 1); house(8, 0, 4, 3, 3.8, 2);
     house(0, 3, 2, 4, 4.4, 1, true); house(0, 7, 2, 4, 3.7, 2, true); house(0, 13, 2, 5, 4.6, 0, true); house(0, 18, 2, 5, 3.9, 1, true);
@@ -81,7 +82,7 @@ export function roadLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE, hash
     for (let i = 0; i < 46; i++) { const a = hash(i, 41), b = hash(i, 42), north = i < 28, x = north ? 21.5 + a * 20 : 36.6 + a * 6, z = north ? -0.8 - b * 9 : b * 23; if (north && x > 25.4 && x < 29.6) continue; pine(S, X(x), Z(z), 1.1 + hash(i, 43) * 0.7, hash(i, 44)); }
 
     group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), G.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })));
-    return finishCity(group, lamps, pools);
+    return Object.assign(finishCity(group, lamps, pools), { smoke });
   }
 
   function camp(zone, grid) {

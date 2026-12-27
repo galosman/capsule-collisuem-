@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.178.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.179.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -455,9 +455,15 @@ Current version: **2.178.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Canon (Justin): grown Sera is ALREADY called the Art Cleanser, her ability literally cleanses Quotas, not strong ones ("someone like London beak at full power no way"). Art Cleanse (ability id `cleanse`): a unit with `weakQuota` at or under that share of health leaves the fight unhurt (`u.freed`, counts as out; goons 50%, captain 25%, numbers in `CLEANSE`). No `weakQuota` = can never be cleansed. Give it only to weak people.
   - Paintings (`PAINTINGS`): 10% less damage taken / 10% more damage / ULTs 20% faster, in every fight listed in FIGHTS until you win one (exploreSave `charm`, `withPainting` in `grownNow`). Shown on the passive page.
   - New for any mission scene: line field `choice: [{label, sub, set: flag, cost: gold, charm}]` (SKIP stops there, a choice already made is not asked again), `pose` = the player stays in that drawing until the scene ends. `when` / `until` are now asked while the scene runs.
-  - The north road (exit `toll-north`) is locked until the city `outskirts` is on main: then give it `to: 'outskirts'`, `arrive: { x: 16.5, z: 22.5, face: Math.PI }`; the way back arrives at 27.5/3.8.
+  - The north road (exit `toll-north`) leads to the Outskirts since v2.179.
   - Stand-in art = manifest `as` for roadSera, roadLucien (grown versions), roadCarter, bridgeCaptain, bridgeHauler, bridgeRunner. Sims: chapter fight 100% for the stand-in in 9 rounds, packs 93 to 100%.
   - Tests `tests/seraRoad.test.mjs`, `tools/e2e-seraroad.mjs W H tag` (PAY=1 = pays, ART=classic, URL env without a query for live).
+- The Outskirts, the bar Off Hours, the high score (v2.179, Justin 2026-12-26: a city at the south entrance of the northeast where Phattra will meet her tech boyfriend at a bar, "use some of these aiming mechanics as a mini game", "mission for phattra beat the highscore"): TESTERS ONLY until Justin has played it (delete `tester: true` in outskirtsZone.js, `preview: true` on highScore in CHAPTERS, move THERMA_SOUTH_GATE from THERMA.preview into its rects / exits). Names, people, jobs, fights and all words are Claude's placeholders.
+  - `src/outskirtsZone.js` = town data (3 Quick Quota packs `out-*`, story level 6), `outskirtsLook.js` = the drawing + its battle map. Ways in: Therma City's south gate, the toll bridge, the travel map. Battle maps `outskirts` + `bar` in Practice.
+  - `src/errands.js` = small jobs any city can have: zone field `errands` {giver, scenes, `fix` = things to reset, or a fight / visit, gold}; its header says how to add one. A job giver has a "!" over their head, `#xGoal` shows JOB. Progress = `seen` in the explore save.
+  - `src/offHours.js` = the bar (a story room with people) + the chapter `highScore` (`#btnChapter-highScore`, `barNight`), `offHoursLook.js` = drawing. The mission ends when somebody is about to speak to Phattra: the meeting itself is JUSTIN'S scene, never write it or explain her story.
+  - The gallery: `src/gallery.js` (pure: three rounds duck / ring / reticle, points, `BEAT` 1000 = NO SLEEP on the board), `galleryUI.js` (`#galOv`). Free, retry at once, no betting. Prize = the title Dead Eye (`PLACE_TITLES` in streak.js). Mission step kind `gallery`. Hook `__capsule.gallery()`.
+  - Sims `node tools/pack-sim.mjs 30 out-`: 80 to 93%. Tests `tests/outskirts.test.mjs`, `tools/e2e-outskirts.mjs W H tag` (PART=player | town | bar | mission, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

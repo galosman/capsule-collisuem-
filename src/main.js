@@ -70,6 +70,8 @@ import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js'
 import { createProfile } from './profile.js';
 import { initProfiles } from './profiles.js';
 import { portraitOf } from './portraits.js';
+import { playGallery, galleryOpen, leaveGallery, galleryState } from './galleryUI.js';
+import { BEAT, PRIZE } from './gallery.js';
 import { SHOTS, parryPrompt, setTiming, setCueSound, forced as forcedTiming, clock as timingClock } from './timing.js';
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
@@ -127,7 +129,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.178.0';
+const VERSION = '2.179.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -140,7 +142,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth', outskirts: 'exploreOutskirts', bar: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -3821,6 +3823,7 @@ function gpRoot() {
   const vis = (id) => { const e = $(id); return e && !e.classList.contains('hidden') && e.getClientRects().length ? e : null; };
   const x = (e) => () => { const b = e.querySelector('.pfX'); if (b) b.click(); };
   let e;
+  if (galleryOpen()) return { el: $('galOv'), back: leaveGallery };
   if ((e = vis('plOv'))) return { el: e, back: passiveUI.close };
   if ((e = vis('logOv'))) return { el: e, back: () => blog.close() };
   if ((e = vis('pfOv'))) return { el: e, back: x(e) };
@@ -3924,6 +3927,7 @@ function pcAct(id, e) {
   }
   if (id === 'confirmUp') return false;
   if (id === 'back' && videoOpen()) { skipVideo(); return true; }
+  if (galleryOpen()) { if (id === 'back') leaveGallery(); else if (id === 'confirm') { const b = document.querySelector('#galBox .primary'); if (b) b.click(); } return true; }
   if (stillsOpen()) { if (id === 'back') stillsSkip(); else stillsTap(); return true; }
   if (pcCovered()) return false;
   if (id === 'help') { unlock(); sfx.select(); pc.open(); return true; }
@@ -4266,7 +4270,7 @@ dailyUI = initDailyUI({
   pic: (t) => tilePic(t) || monsterThumb(t), face: (id) => { const p = portraitEntry(id); return p ? p.src : monsterThumb('symbol', 'player', 128, id); }, blocked: () => started && !state.winner
 });
 col = initColiseumUI({
-  profile, sfx, roster: ROSTER, nameOf: (t) => CONFIG.monsters[t].name, thumb: (t, v) => (v ? inkPic(t, v) : tilePic(t) || monsterThumb(t)),
+  profile, sfx, tester: TESTER, roster: ROSTER, nameOf: (t) => CONFIG.monsters[t].name, thumb: (t, v) => (v ? inkPic(t, v) : tilePic(t) || monsterThumb(t)),
   changed: () => { idleKey = null; paintMenu(); }
 });
 cu = initCommanderUI({
@@ -4356,12 +4360,13 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
 // when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['square', 'ashford', 'khemet', 'market', 'therma', 'south', 'tollbridge'].filter((id) => TESTER || !ZONES[id].tester);
+const STORY_ZONES = ['square', 'ashford', 'khemet', 'market', 'therma', 'outskirts', 'south', 'tollbridge'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   square: 'Ashford\'s old art quarter, where the story begins. Marble, paint and a good market, with the smoke of the slums at the edge.',
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
   therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
+  outskirts: 'Outside the south gate. People wait in line for a pass, the lights keep going out, and there is a bar with a shooting gallery.',
   market: 'The first way into the main city from the West, and where Quotas are bought and sold. Break the Seal of Khemet to take the viaduct.',
   tollbridge: 'The old stone bridge out of Ashford, and the road that goes on to the northeast. Quota goons charge everybody who wants across.',
   south: 'Smoke, coal and long shifts. Help the families of the South, and keep an eye on the arches.'
@@ -4948,7 +4953,7 @@ function coachTip() {
 // Only the switches are remembered (settings.practice).
 const prac = () => started && match.mode === 'practice';
 const pracOpts = () => (settings.practice = { ...PR.PRACTICE_DEFAULTS, ...settings.practice });
-const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? ['south', ...ROOM_IDS, ...PR.storyMaps()] : [])];   // the prologue battlefields aren't public yet
+const pracMaps = () => [...ARENA_ORDER, ...(TESTER ? ['south', 'outskirts', ...ROOM_IDS, ...PR.storyMaps()] : [])];   // the prologue battlefields aren't public yet
 const pracCmds = () => COMMANDER_IDS.filter((id) => TESTER || profile.isCommanderUnlocked(id));
 const pracSeed = () => (Math.random() * 1e9) | 0;
 function startPractice() {
@@ -5510,6 +5515,13 @@ ex = initExplore({
     await playPhoneCall({ lines: s.lines, callers: s.callers, sfx, calm: !settings.juice || fx.reduced, onCut: () => { quietNow = true; updateMusic(); } });   // the line goes dead, the music with it
     callNow = quietNow = false;
   },
+  // v2.179 the shooting gallery in Off Hours (galleryUI.js). story = Phattra's try: her name on the board, a win ends it.
+  onGallery: async ({ story = false }) => {
+    const easy = settings.timing !== 'standard'; unlock(); if (easy) setTiming('relaxed');   // the auto setting would shoot by itself
+    const r = await playGallery({ name: story ? 'PHATTRA' : (profile.name || 'YOU').toUpperCase(), best: story ? 0 : ex.save.gallery, story, easy, sfx, dev: DEV,
+      onScore: (n) => { if (story) return false; ex.save.setGallery(n); return n > BEAT && profile.winTitle(PRIZE.title); } });
+    setTiming(settings.timing); return r.beat;
+  },
   onMissionAhead: (shots) => { if (shots.length) loadShots(shots); },
   onMissionStills: async (s) => {
     await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop) => playClip(u, 1, { loop, keep: false }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
@@ -5521,7 +5533,7 @@ ex = initExplore({
   onTalk: () => coach.talked(),
   onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
-  blocked: () => !$('team').classList.contains('hidden') || cg.open || videoOpen() || stillsOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
+  blocked: () => galleryOpen() || !$('team').classList.contains('hidden') || cg.open || videoOpen() || stillsOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
   passiveChip: (box) => passiveUI.chip(box),
   onTravel: () => { unlock(); travel.open(); },
   onHear: setMusicNear, calm: () => !settings.juice || fx.reduced,
@@ -5540,6 +5552,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  gallery: galleryState,
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
   rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),

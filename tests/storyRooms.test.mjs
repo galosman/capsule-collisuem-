@@ -11,7 +11,7 @@ const none = { cleared: () => false, cache: () => false }, reach = (z) => floodF
 test('a regular player never gets in and sees no door', () => {
   for (const id of ROOM_IDS) {
     assert.equal(ROOMS[id].tester, true); assert.equal(zoneOf(id).id, 'ashford'); assert.equal(zoneOf(id, true), ROOMS[id]); assert.equal(placeAt(id), ROOMS[id]); assert.ok(!ZONES[id]);
-    assert.ok(!ZONES[ROOMS[id].city].exits.some((x) => x.to === id)); assert.equal(ROOMS[id].short, PLACE_NAMES[id].toUpperCase()); assert.ok(COMMANDERS[ROOMS[id].walker.slice(4)]);
+    assert.ok(!ZONES[ROOMS[id].city].exits.some((x) => x.to === id)); assert.equal(ROOMS[id].short, PLACE_NAMES[id].toUpperCase()); if (ROOMS[id].walker) assert.ok(COMMANDERS[ROOMS[id].walker.slice(4)]); else assert.equal(id, 'bar');   // the bar (v2.177) is a place for whoever you are
   }
 });
 test('the door in the city leads in, the door in the room leads out, and neither traps you', () => {
@@ -25,7 +25,8 @@ test('the door in the city leads in, the door in the room leads out, and neither
   }
 });
 test('places only: no people, fights, scenes or loot until Justin has written them', () => {
-  for (const r of Object.values(ROOMS)) { for (const k of ['encounters', 'npcs', 'caches']) assert.equal(r[k].length, 0, r.id); assert.ok(!r.scenes && !r.trader); }
+  for (const r of Object.values(ROOMS)) { if (r.id === 'bar') continue;   // v2.177 has guests, outskirts.test.mjs
+    for (const k of ['encounters', 'npcs', 'caches']) assert.equal(r[k].length, 0, r.id); assert.ok(!r.scenes && !r.trader); }
 });
 test('the battle maps are the same from both sides and only testers can pick them', () => {
   for (const id of ROOM_IDS) {

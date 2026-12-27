@@ -15,6 +15,7 @@
 //   palace:    'E' throne on its plinth  'C' column  'A' jackal statue  '~' pool  'O' palm  'y' tall jars
 //   war room:  'h' map table  'O' plant  's' cabinet
 import { PLACE_NAMES } from './placeNames.js';
+import { BAR_ROOM, BAR_ARENA } from './offHours.js';   // v2.179 the bar in the Outskirts: the one room with people in it
 
 const room = (id, o) => ({
   id, room: true, tester: true, short: PLACE_NAMES[id].toUpperCase(), theme: id, arena: id, scatter: 0, alone: true, cells: [],
@@ -22,6 +23,7 @@ const room = (id, o) => ({
 });
 
 export const ROOMS = {
+  bar: room('bar', BAR_ROOM),
   techroom: room('techroom', {
     name: 'The Tech\'s Room', city: 'therma', w: 16, h: 12, walker: 'cmd:phattra', spawn: { x: 11.5, z: 4.5, face: -Math.PI / 2 },
     blurb: 'One room over the neon: a workbench under a wall of old receivers, a bed under the big window, and a small spider drone that never sits still.',
@@ -68,6 +70,7 @@ export function withRooms(zone) {
 // The same rooms as battlefields (arenas.js). Not in ARENA_ORDER: testers pick them in Practice. The same letters as every map:
 // P blocks the way and the view, C can be shot and hopped over, ~ water. Always the same map turned by 180 degrees.
 export const ROOM_ARENAS = {
+  bar: BAR_ARENA,
   techroom: {
     name: 'The Tech\'s Room', short: 'TECH ROOM', size: 8, theme: 'techroom', note: 'A cramped workshop, 8×8. Machine racks hide you, benches only slow you down.', twist: 'Racks block shots. Hop units clear the benches.',
     rows: ['.C.P....', 'C..C....', '.P......', '....C...', '...C....', '......P.', '....C..C', '....P.C.']

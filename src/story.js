@@ -4,9 +4,11 @@
 // Scenes play once each (exploreSave `seen`); the zone says when (hubZones.js `scenes`).
 
 import { SOUTH_SCENES } from './southZone.js';
+import { OUTSKIRTS_SPEAKERS, OUTSKIRTS_SCENES } from './outskirtsZone.js';
 import { CAMPAIGN_SPEAKERS, CAMPAIGN_SCENES } from './campaignScenes.js';
 
 export const SPEAKERS = {
+  ...OUTSKIRTS_SPEAKERS,
   ...CAMPAIGN_SPEAKERS,   // v2.64 story campaign
   orphan: { name: 'Orphan Man', color: '#d8f0ff' },
   warden: { name: 'Ankhara', color: '#e2b444' },
@@ -21,6 +23,7 @@ export const SPEAKERS = {
 export const SCENES = {
   ...CAMPAIGN_SCENES,
   ...SOUTH_SCENES,
+  ...OUTSKIRTS_SCENES,
   // Ashford, once the three wild packs in the yard are cleared.
   'ashford-gate': [
     { who: 'narrator', text: 'The wild yard falls quiet.', focus: { x: 27, z: 6 } },

@@ -22,6 +22,7 @@ export const FIGHTS = {
   'khe-dune': { lv: 3, xp: 60 }, 'khe-pyre': { lv: 3, xp: 60 }, 'khe-tomb': { lv: 3, xp: 60 }, 'khe-boss': { lv: 4, xp: 150, once: true },
   'the-riot': { lv: 5, xp: 80 }, 'the-rail': { lv: 5, xp: 80 }, 'the-hq': { lv: 5, xp: 80 }, 'the-mayor': { lv: 6, xp: 200, once: true },
   'mar-guards': { lv: 7, xp: 80 }, 'mar-debt': { lv: 7, xp: 80 }, 'mar-cargo': { lv: 7, xp: 80 }, 'mar-boss': { lv: 8, xp: 200, once: true },
+  'out-passes': { lv: 6, xp: 80 }, 'out-strippers': { lv: 6, xp: 80 }, 'out-drain': { lv: 6, xp: 80 },
   'sou-goons': { lv: 7, xp: 80 }, 'sou-yard': { lv: 7, xp: 80 }, 'sou-canal': { lv: 7, xp: 80 },
   'tol-crew': { lv: 2, xp: 50 }, 'tol-robbers': { lv: 2, xp: 50 }, toll: { lv: 2, xp: 60, once: true },
   serpent: { lv: 8, xp: 200, once: true }, beak: { lv: 10, xp: 250, once: true }

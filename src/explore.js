@@ -24,6 +24,8 @@ import { levelFiveLooks } from './levelFiveLook.js';
 import { roadLooks } from './seraRoadLook.js';
 import { createCollapse } from './collapse.js';
 import { squareLooks } from './squareLook.js';
+import { outskirtsLooks } from './outskirtsLook.js';
+import { errandSpots, errandGoal, errandTalk, errandUse, offers, finished } from './errands.js';
 import { roomLooks } from './storyRoomsLook.js';
 import { homeLooks } from './homeLook.js';
 import { createWagonPlay } from './wagonPlay.js';
@@ -711,7 +713,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), roadLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), roadLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT), outskirtsLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -772,6 +774,7 @@ body.exploring #hud,body.exploring #banner,body.exploring #rivalChip,body.explor
 #xTrail{position:absolute;left:50%;bottom:calc(178px + var(--sab));transform:translateX(-50%);max-width:min(80vw,460px);padding:8px 16px;border-radius:12px;background:rgba(8,10,18,.78);color:#fff;text-align:center;font-size:16px;line-height:1.3;pointer-events:none}#xTrail b{display:block;font-size:11px;letter-spacing:.08em;color:#9fd4e8;text-transform:uppercase}#xTrail.hidden,#xDark.hidden{display:none}@media (max-height:540px){#xTrail{bottom:16px;max-width:44vw}}
 #xDark{position:fixed;inset:-6%;z-index:5;pointer-events:none;background:radial-gradient(58% 50% at 50% 50%,#0000 0 42%,#000000b8 74%,#000 100%)}
 #xGoal{position:absolute;left:calc(8px + var(--sal));top:calc(64px + var(--sat));max-width:min(62vw,340px);padding:7px 12px;border-color:#ffc860}
+body.xJob #xGoal{top:calc(162px + var(--sat));max-width:min(48vw,280px);padding:5px 10px}@media (max-height:540px){body.xJob #xGoal{top:calc(140px + var(--sat))}}body.xJob.xRoom #xGoal{top:calc(64px + var(--sat))}
 #xGoal.hidden{display:none}#xGoal small{display:block;font-size:9px;letter-spacing:.18em;color:#ffc860;font-weight:900}#xGoal b{display:block;font-size:13.5px;line-height:1.25}#xGoal p{margin:4px 0 0;font-size:12px;line-height:1.3;color:#bfe6ff}
 body.mission #xSquad,body.xRoom #xSquad,body.mission #xCount,body.mission #xGold,body.xScene #xGoal{display:none!important}
 #xWho.photo,#xWho.full{image-rendering:auto}#xWho.photo{object-position:50% 18%}#xWho.full{width:64px;height:92px;border-radius:10px;object-fit:cover;object-position:50% 0;background:#2a3040}
@@ -869,6 +872,7 @@ export function initExplore(deps) {
   const X = (x) => x - W / 2, Z = (z) => z - H / 2;
   function useZone(id) {
     zone = mission ? mission.zone() : zoneOf(id, deps.tester); grid = buildGrid(zone); W = zone.w; H = zone.h; look = LOOKS[zone.theme] || LOOKS.ashford;
+    if (!mission && zone.errands) zone = { ...zone, spots: [...(zone.spots || []), ...errandSpots(zone, worldSave.seen)] };   // v2.179 things a job asks you to use
     const mood = zone.crimson ? look.alt : zone.dark ? look.dusk : null; if (mood) look = { ...look, ...mood };
   }
   useZone(save.where);
@@ -877,7 +881,8 @@ export function initExplore(deps) {
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
   const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
-  const openSig = () => (mission ? [mission.id, zone.walker, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
+  const errandSig = () => (mission ? [] : (zone.errands || []).flatMap((e) => [...(finished(e, save.seen) ? ['er:' + e.id] : []), ...e.steps.flatMap((s) => (s.spots || []).filter((q) => save.seen('er:' + e.id + ':' + q.id)).map((q) => 'er:' + q.id))]));   // what a job changed in the city (lights on)
+  const openSig = () => (mission ? [mission.id, zone.walker, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...errandSig(), ...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const hud = document.createElement('div'); hud.id = 'xHud'; hud.className = 'hidden'; hud.innerHTML = HUD_HTML; document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
@@ -1069,7 +1074,7 @@ export function initExplore(deps) {
     for (const c of zone.caches) if (!save.cache(c.id)) dot(c.x + 0.5, c.z + 0.5, '#5dff8f');
     if (zone.trader) dot(zone.trader.x, zone.trader.z, '#ffd36b');
     if (zone.travel) dot(zone.travel.x, zone.travel.z, '#c79bff', 2.6);
-    if (mission && goal) for (const p of goal.at) dot(p.x, p.z, '#ffc860', 3);
+    if (goal) for (const p of goal.at) dot(p.x, p.z, '#ffc860', 3);
     for (const ex of zone.exits) dot(ex.x, ex.z, exitOpen(ex, done) ? '#5dff8f' : '#c8d4e8', 1.8);
     dot(me.x, me.z, '#5fe0ff', 3);
     // Turn the map so "up" is where the camera looks (45° for the isometric view, your heading in the shoulder view).
@@ -1117,6 +1122,7 @@ export function initExplore(deps) {
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, o.n.lines[o.line % o.n.lines.length], X(c.x), 1.75, Z(c.z));
     }
     if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
+    if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c && Math.hypot(me.x - c.x, me.z - c.z) >= RANGE.bubble) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
     if (near && near.kind !== 'npc') {
       const c = entityCentre(near.e, near.kind === 'cache'), red = near.kind === 'encounter';
       bubble('mark', '!', X(c.x), red ? 1.9 : near.kind === 'exit' ? 1.2 : 1.25 + 0.06 * Math.sin(T * 6), Z(c.z), 'mark' + (red ? ' red' : ''));
@@ -1133,8 +1139,29 @@ export function initExplore(deps) {
     if (n.kind === 'npc' && mission && mission.talk(n.e.id)) { if (deps.onTalk) deps.onTalk(); return missionBeat(() => playScene(mission.talk(n.e.id))); }
     if (n.kind === 'spot') return useSpot(n.e);
     if (n.kind === 'travel') return openTravel();
+    if (n.kind === 'npc' && errandWith(n.e)) return;
     if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; sfx.select(); return; }
     if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); if (bondOpen(n.e)) return deps.onBond(); sfx.error(); toast('🔒 ' + n.e.msg); }
+  }
+  /* ---------- errands (v2.179, errands.js): small jobs in a city ---------- */
+  // Reads the jobs again after something changed: the things to use, the line, the beacons, lights that came on.
+  function refreshErrands() {
+    if (mission || !zone.errands) { if (!mission) { goal = null; document.body.classList.remove('xJob'); paintGoal(); } return; }
+    zone.spots = [...(ZONES[zone.id].spots || []), ...errandSpots(zone, save.seen)];
+    const was = built; ensureBuilt(); goal = errandGoal(zone, save.seen); document.body.classList.toggle('xJob', !!goal); paintGoal();
+    if (built !== was) { syncEntities(); paintRadarBase(); applyView(); near = null; }
+    built.beacons.forEach((b, i) => { const p = goal && goal.at[i]; b.visible = !!p; if (p) b.position.set(X(p.x), 0, Z(p.z)); });
+  }
+  function errandWith(n) {
+    const t = !mission && errandTalk(zone, n.id, save.seen, save.cleared); if (!t) return false;
+    sfx.select(); busy = true; path = null; paintAct();
+    playScene(t.scene).then(() => {
+      busy = false; if (!active || mission) return;   // left in the middle of it: the job stays as it was
+      t.flags.forEach((f) => save.see(f));
+      if (t.gold) { save.addGold(t.gold); paintCounts(); sfx.bright(); toast('<b>' + t.errand.name.toUpperCase() + '</b><br>Done · +' + t.gold + ' GOLD', 2600); }
+      refreshErrands();
+    });
+    return true;
   }
   function openCache(c) {
     if (!save.openCache(c.id)) return;
@@ -1369,14 +1396,21 @@ export function initExplore(deps) {
     }
   });
   function paintGoal() {
-    const el = $('xGoal'), tip = mission && deps.walkTip && deps.walkTip();
-    el.classList.toggle('hidden', !mission || !goal); if (!goal) return;
-    el.innerHTML = '<small>OBJECTIVE</small><b></b>' + (flee ? '<p style="color:#ff8a8a;font-weight:900">THE GROUND IS FALLING BEHIND YOU</p>' : chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
+    const el = $('xGoal'), job = !mission && goal, tip = mission && deps.walkTip && deps.walkTip();
+    el.classList.toggle('hidden', !goal); if (!goal) return;
+    el.innerHTML = '<small>' + (job ? 'JOB · ' + job.name.toUpperCase() : 'OBJECTIVE') + '</small><b></b>' + (flee ? '<p style="color:#ff8a8a;font-weight:900">THE GROUND IS FALLING BEHIND YOU</p>' : chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
+  }
+  async function playGame(s) {   // v2.179 the shooting gallery in the bar, just for fun
+    busy = true; path = null; sfx.select(); paintAct(); await deps.onGallery({}); busy = false;
   }
   function useSpot(s) {
+    if (!mission && s.game === 'gallery') return playGame(s);
+    const job = !mission && errandUse(zone, s.id, save.seen);
+    if (job) { job.flags.forEach((f) => save.see(f)); sfx.bright(); toast(job.say, 2200); refreshErrands(); return; }
     const u = mission && (mission.use(s.id) || (s.look && { scene: s.look })); if (!u) { sfx.error(); toast('Not yet.'); return; }
     sfx.select();
     if (u.scene) return missionBeat(() => playScene(u.scene));
+    if (u.gallery) return missionBeat(async () => { const m = mission; if (await deps.onGallery({ story: true }) && mission === m) m.set('seen:' + u.gallery); });   // beaten, or you walk away and come back
     if (u.trap) {   // v2.147 lay a trap, or pick it up again
       if (u.left < 0) { sfx.error(); toast('<b>NO TRAPS LEFT</b><br>Pick one up first.', 1800); return; }
       return missionBeat(() => { mission.trap(u.trap, u.lay); toast((u.lay ? '<b>TRAP LAID</b>' : '<b>TRAP PICKED UP</b>') + '<br>' + s.sub + ' · ' + u.left + ' left to lay', 1700); });
@@ -1454,7 +1488,7 @@ export function initExplore(deps) {
   function endMission() {
     if (!mission) return;
     endChase(); endFlee(); haul.end();
-    mission = null; save = worldSave; goal = null; document.body.classList.remove('mission'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
+    mission = null; save = worldSave; goal = null; document.body.classList.remove('mission', 'xJob'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
   }
 
   /* ---------- cut scenes (v2.22) ---------- */
@@ -1808,7 +1842,7 @@ export function initExplore(deps) {
     sp.needsUpdate = true; built.snow.position.set(camTarget.x, 0, camTarget.z);
     // Interactions.
     if (!busy && !scene) {
-      near = nearestInteractable(zone, me, done, mission && goal ? goal.at : []);
+      near = nearestInteractable(zone, me, done, goal ? goal.at : []);
       for (const id of [...aggroBlock]) { const e = zone.encounters.find((x) => x.id === id); if (!e || Math.hypot(me.x - e.x, me.z - e.z) > RANGE.aggro + 0.4) aggroBlock.delete(id); }
       const ag = aggroEncounter(zone, me, done);
       if (ag && !mission && !aggroBlock.has(ag.id)) engage(ag);
@@ -1836,7 +1870,7 @@ export function initExplore(deps) {
   function arrive() {
     if (!pending) return;
     const p = pending; pending = null;
-    const n = nearestInteractable(zone, me, done, mission && goal ? goal.at : []);
+    const n = nearestInteractable(zone, me, done, goal ? goal.at : []);
     if (n && n.e === p.e && p.kind !== 'encounter') interact(n);
   }
 
@@ -1857,7 +1891,7 @@ export function initExplore(deps) {
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
     renderer.setClearColor(look.clear, 1);
     camYaw = me.face; lookPitch = 0; haul.reset();
-    syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true);
+    syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true); refreshErrands();
   }
   function enter() {
     if (!mission && save.where !== zone.id) useZone(save.where);

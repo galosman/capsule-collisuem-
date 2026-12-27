@@ -36,6 +36,25 @@ export const SKINS = {
   'npc:sqNews': { name: 'Russet', rules: [{ from: { h: [28, 22], s: [0.3, 0.8], v: [0.12, 0.52] }, to: { h: 24, s: 0.55, vk: 1.35, va: 0.02 } }] },
   'npc:sqErrand': { name: 'Teal', rules: [{ from: { h: [0, 360], s: [0, 0.12], v: [0.17, 0.55] }, to: { h: 178, s: 0.5, vk: 1.3, va: 0.03 } }] },
   'npc:sqLamp': { name: 'Olive', rules: [{ from: { h: [224, 34], s: [0.2, 1], v: [0, 0.75] }, to: { h: 88, s: 0.36, vk: 1.3, va: 0.03 } }] },
+  // v2.179 The Outskirts and its bar: Justin's market and slum people in other coats, until this town has its own sheet.
+  'npc:outBruiser': { name: 'Oxblood', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 356, s: 0.31, vk: 1.15, va: 0.02 } }] },
+  'npc:outTout': { name: 'Petrol', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 192, s: 0.31, vk: 1.15, va: 0.02 } }] },
+  'npc:outLookout': { name: 'Slate', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 222, s: 0.2, vk: 1.15, va: 0.02 } }] },
+  'npc:outScrapper': { name: 'Rust', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 14, s: 0.34, vk: 1.15, va: 0.02 } }] },
+  'npc:outWelder': { name: 'Olive', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 74, s: 0.25, vk: 1.15, va: 0.02 } }] },
+  'npc:outRunner': { name: 'Copper', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 20, s: 0.37, vk: 1.15, va: 0.02 } }] },
+  'npc:outOldMan': { name: 'Grey Blue', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 208, s: 0.16, vk: 1.15, va: 0.02 } }] },
+  'npc:outMother': { name: 'Plum', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 312, s: 0.21, vk: 1.15, va: 0.02 } }] },
+  'npc:outGuard': { name: 'Gate Blue', rules: [{ from: { h: [224, 40], s: [0.04, 1], v: [0, 0.6] }, to: { h: 200, s: 0.31, vk: 1.3, va: 0.03 } }] },
+  'npc:outSpark': { name: 'Ochre', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 42, s: 0.38, vk: 1.4, va: 0.03 } }] },
+  'npc:outCook': { name: 'Brick', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 8, s: 0.26, vk: 1.15, va: 0.02 } }] },
+  'npc:outRadio': { name: 'Pine', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 158, s: 0.22, vk: 1.15, va: 0.02 } }] },
+  'npc:outLute': { name: 'Indigo', rules: [{ from: { h: [12, 10], s: [0.45, 1], v: [0.1, 0.75] }, to: { h: 236, s: 0.26, vk: 1, va: 0 } }] },
+  'npc:outWalker': { name: 'Steel', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 214, s: 0.19, vk: 1.3, va: 0.02 } }] },
+  'npc:outBarkeep': { name: 'Bottle Green', rules: [{ from: { h: [32, 16], s: [0.2, 0.75], v: [0.05, 0.44] }, to: { h: 152, s: 0.22, vk: 0.72, va: 0 } }] },
+  'npc:outLou': { name: 'Wine', rules: [{ from: { h: [224, 40], s: [0.04, 1], v: [0, 0.6] }, to: { h: 350, s: 0.31, vk: 1.3, va: 0.03 } }] },
+  'npc:outPatronA': { name: 'Violet', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 268, s: 0.2, vk: 1.15, va: 0.02 } }] },
+  'npc:outPatronB': { name: 'Teal', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 178, s: 0.25, vk: 1.25, va: 0.02 } }] },
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;

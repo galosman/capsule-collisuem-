@@ -18,6 +18,7 @@ export const SPOTS = {
   therma: { x: 0.586, y: 0.43, side: 't' },
   south: { x: 0.385, y: 0.715, side: 'l' },
   tollbridge: { x: 0.645, y: 0.655, side: 'r' },   // v2.177 the road out of Ashford to the northeast
+  outskirts: { x: 0.595, y: 0.56, side: 'l' },   // v2.179 outside Therma City's south gate
   // dev only: the prologues (`origin` = campaign.js id). Everybody else reads these two as plain landmarks.
   aethel: { x: 0.724, y: 0.575, side: 'b', origin: 'kael' },
   docks: { x: 0.536, y: 0.64, side: 'b', origin: 'orphan' },

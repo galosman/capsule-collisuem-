@@ -50,12 +50,12 @@ WIN_MODES.quick = {
 /* ---------------- the packs in the story cities (Justin 2026-12-25: "the courtyard fights in story should be quick quotas") ----------------
    Every pack you walk into is a Quick Quota; bosses, prologues and chapters stay full fights. The first 3 team slots go in on both
    sides, so a pack's leader comes first in its list. They are meant to be short and easy, the hard fights are the bosses and missions; `trio` on a pack = other people than those first three. `quick: false` = a full 5v5 again. */
-const PIT = { ashford: 'quickAshford', south: 'quickAshford', khemet: 'quickKhemet' };   // everywhere else: the rooftops
+const PIT = { ashford: 'quickAshford', south: 'quickAshford', outskirts: 'quickAshford', khemet: 'quickKhemet' };   // everywhere else: the rooftops
 export const isQuickPack = (enc) => !!enc && !enc.boss && enc.quick !== false;
 export function firstSlots(list, n = QUICK.squad) {
   const out = []; let used = 0; for (const t of list) if (used + squadCost(t) <= n) { out.push(t); used += squadCost(t); } return out;
 }
 export function packFight(enc, zone) {
-  const place = zone.arena || zone.theme, map = PIT[place] || 'quickAzurea', theme = zone.arenaTheme || (place === 'south' ? 'south' : null);
+  const place = zone.arena || zone.theme, map = PIT[place] || 'quickAzurea', theme = zone.arenaTheme || (place === 'south' || place === 'outskirts' ? place : null);
   return { opts: { map, squad: QUICK.squad, win: 'quick', winOpts: { foeHp: enc.foeHp || QUICK.pack }, bigTurns: quickRule('city'), symbolHpMult: { enemy: enc.symbolHp || 1 } }, team: firstSlots(enc.trio || enc.team), theme };
 }

@@ -67,6 +67,13 @@ export const ARENAS = {
       '..._...._...'
     ]
   },
+  // v2.179 outside the south gate: not in ARENA_ORDER either, same rule as the South.
+  outskirts: {
+    name: 'The Outskirts', short: 'OUTSKIRTS', size: 10, theme: 'outskirts',
+    note: 'The street outside the south gate, 10×10. A storm drain runs across it with three ways over.',
+    twist: 'Storm drain: only Water units stand in it, flyers cross it. Everyone else picks a crossing.',
+    rows: ['.C........', '..........', '...P....C.', 'CP........', '~~..~~..~~', '~~..~~..~~', '........PC', '.C....P...', '..........', '........C.']
+  },
   // v2.78 the South: not in ARENA_ORDER (testers and its own story fights only, until Justin has seen it).
   south: {
     name: 'The South', short: 'THE SOUTH', size: 10, theme: 'south',
