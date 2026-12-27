@@ -31,12 +31,12 @@ if (!PART || PART === 'play') {   // a regular player, a streak of 4: the next w
   const board1 = await ev(() => window.__capsule.state.arena);
   await ev(win); ok(await until(seenResult), 'result'); await page.waitForTimeout(900); await shot('result');
   ok(await page.textContent('#resultTitle') === 'QUOTA MADE' && /Streak: 5/.test(await page.textContent('#resultRun')), 'QUOTA MADE, streak 5');
-  ok(/UNLOCKED: "Cellar Survivor" Title & Cellar Cyan Watch Dial/.test(await page.textContent('#stkToast')), 'one unlock toast');
+  ok(/UNLOCKED: "Cellar Survivor" Title & Cellar Cyan Watch Dial/.test(await page.textContent('#resultRun')), 'the unlock is a line on the sheet');
   await click('#btnAgain'); ok(await until(() => window.__capsule.state.units.some((u) => u.variant)), 'after 5 wins in a row one is Ink-Touched for sure');
   ok(await ev(() => !!document.querySelector('#turnDial svg')), 'the new dial is in the HUD');
   ok(await until(calm), 'the reveal ends and it is your turn'); const n = await ev(() => window.__capsule.state.arena); ok(n !== board1, 'another board: ' + board1 + ', ' + n);
   await ev(win); await until(seenResult); await page.waitForTimeout(900); await shot('caught');
-  ok(/VARIANT UNLOCKED/.test(await page.textContent('#resultRun')), 'VARIANT UNLOCKED!');
+  ok(/NEW LOOK/.test(await page.textContent('#resultRun')), 'NEW LOOK');
   const got = await ev(() => JSON.parse(localStorage.getItem('capsule.profile.v1'))); ok(got.unlockedVariants.length >= 1 && got.coliseumStreak.current === 6 && got.coliseumStreak.best === 6 && got.unlockedWatchDials[0] === 'cellar_cyan', 'saved: ' + JSON.stringify([got.unlockedVariants, got.coliseumStreak]));
   await click('.inkGot button'); ok(await ev(() => Object.keys(JSON.parse(localStorage.getItem('capsule.profile.v1')).equippedVariants).length === 1), 'WEAR IT');
   ok(await ev(() => JSON.parse(localStorage.getItem('capsule.settings.v2')).battleSpeed === 2), '2x is saved');

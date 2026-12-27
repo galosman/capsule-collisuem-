@@ -24,5 +24,8 @@ export function forecastAttack(state, a, d, aimed = null) {
   return f;
 }
 export function forecastAbility(state, u, x, z) {
-  const s = cloneState(state); return performAbility(s, unitById(s, u.id), x, z) ? changes(state, s) : null;
+  const s = cloneState(state), evs = performAbility(s, unitById(s, u.id), x, z); if (!evs) return null;
+  // who gets pushed where (`fell` = over the edge), who crashes into something instead
+  const all = [evs].flat(), pushes = all.flatMap((e) => e.pushes || []), crashed = all.flatMap((e) => e.hits || []).filter((h) => h.crashed && !h.fell).map((h) => h.unitId);
+  return { ...changes(state, s), pushes, crashed };
 }

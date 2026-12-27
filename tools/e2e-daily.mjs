@@ -44,7 +44,7 @@ const today = () => JSON.parse(localStorage.getItem('capsule.daily.v1') || '{"da
   await click('#btnStart'); ok(await until(() => window.__capsule.state.win && window.__capsule.state.win.mode === 'quick' && window.__capsule.state.turn === 'player' && window.__capsule.match.goal), 'a Quick Quota with a bonus goal'); ok(/Bonus: win/.test(await page.textContent('#ticker')), 'said at the start');
   await ev(() => { const C = window.__capsule, s = C.state, me = s.units.find((u) => u.team === 'player' && u.type !== 'symbol'), them = s.units.filter((u) => u.team === 'enemy' && u.type !== 'symbol'); C.match.goal = { id: 'calm' }; C.match.tale = them.slice(0, 2).map((u) => ({ t: 1, by: me.id, who: u.id, how: '' })); for (const u of them.slice(0, 2)) { u.hp = 0; u.alive = false; } s.win.score.player = 2; C.forceEnd('player', 'objective'); });
   ok(await until(seenResult), 'result'); await page.waitForTimeout(700); await shot('extras'); const t = await page.textContent('#resultExtras');
-  ok(/BONUS GOAL DONE/.test(t) && /5 of 20/.test(t) && /BEST PLAY.*2 KOs in one turn/.test(t), 'star and best play: ' + t); ok(/Overachiever/.test(await page.textContent('#stkToast')), 'five stars open a title');
+  ok(/BONUS GOAL DONE/.test(t) && /5 of 20/.test(t) && /BEST PLAY.*2 KOs in one turn/.test(t), 'star and best play: ' + t); ok(/Overachiever/.test(await page.textContent('#resultRun')), 'five stars open a title');
   await click('#btnToMenu'); await click('#btnFlex'); ok(/⭐ 5/.test(await page.textContent('#fxIn')) && /20 ⭐ bonus goals/.test(await page.textContent('#fxIn')), 'CUSTOMIZE counts them'); await ctx.close();
 }
 { // a friend's link on a computer without a share sheet, then walking out

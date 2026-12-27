@@ -48,6 +48,7 @@ function move(s, w) { w.no++; w.spots = [circleAt(s.board.length, w, w.no)]; w.n
 function fill(s, team) {
   const w = s.win, c = w.clock, n = inCircle(s, team), add = fillNow(s, team), mark = nextMark(s, team);
   const total = w.score[team] += add, made = total >= mark, won = total >= 100;
+  if (made) { w.makers = w.makers || {}; for (const u of holdersOf(s, w.spots[0], team)) w.makers[u.id] = (w.makers[u.id] || 0) + 1; }   // who stood in it, for the character records
   if (won) winNow(s, team); else if (made) { move(s, w); if (c && c.left <= 1) c.left = 2; }   // the circle just jumped: the hit waits a round
   return { type: 'fill', team, n, add, total, made, won, moved: made && !won && !w.stay };
 }

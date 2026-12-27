@@ -110,6 +110,7 @@ import { dayNumber, dailyFight, dailySetup, dailyDice, dailyResult, createDailyS
 import { initDailyUI } from './dailyUI.js';
 import { goalText, goalMet, QUICK_GOALS } from './goals.js';
 import { bestPlay, noteKo } from './bestPlay.js';
+import { initSkillText, moreHTML, shortSkill } from './skillText.js';
 import { initResultExtras } from './resultExtras.js';
 import { STREAK_TITLES } from './streak.js';
 import { QUICK, isQuickPack, packFight, firstSlots } from './quickQuota.js';
@@ -135,7 +136,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.195.0';
+const VERSION = '2.196.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1226,7 +1227,7 @@ function refreshUI() {
     btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
     fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z) : null;
-    prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
+    prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s, fore) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
   if (!target) koTarget = null;
   showFore(fore);
@@ -1358,7 +1359,22 @@ function foreLine(f) {
   const l = f.list.filter((c) => !unseen(U(c.id))), row = l.slice(0, 3).map((c) => nm(U(c.id)) + ' ' + c.from + ' → ' + (c.ko ? '<span class="kob">KO</span>' : '<b>' + c.to + '</b>')).join(' · ') + (l.length > 3 ? ' · +' + (l.length - 3) + ' more' : '');
   const ap = apLeft(f); return row || ap ? '<div class="pvK">' + (row + ap).replace(/^ · /, '') + '</div>' : '';
 }
+// Where a pushed enemy ends up (v2.196): dots to an orange spot, red when it goes over the edge.
+const pushGroup = new THREE.Group(); scene.add(pushGroup);
+const pushGeo = new THREE.RingGeometry(0.3, 0.46, 28).rotateX(-Math.PI / 2), pushMats = [0xff9a2e, 0xff4b5c].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+function drawPushes(list) {
+  pushGroup.clear();
+  for (const p of list) {
+    const u = U(p.unitId); if (!u || unseen(u)) continue;
+    const m = pushMats[p.fell ? 1 : 0], a = posAt(u.type, p.from.x, p.from.z), b = posAt(u.type, p.to.x, p.to.z);
+    const put = (geo, at, y, s) => { const o = new THREE.Mesh(geo, m); o.position.copy(at); o.position.y += y; o.scale.setScalar(s); o.renderOrder = 7; pushGroup.add(o); };
+    for (const k of [0.45, 0.6, 0.75]) put(pathDotGeo, a.clone().lerp(b, k), 0.14, 1);
+    put(pushGeo, b, 0.14, 1.15); put(pathDotGeo, b, 0.14, 1.6);
+  }
+  pushGroup.userData.at = list.map((p) => ({ x: p.to.x, z: p.to.z, fell: !!p.fell }));
+}
 function showFore(f) {
+  drawPushes((f && f.pushes) || []);
   const by = new Map((f ? f.list : []).map((c) => [c.id, c]));
   for (const v of views.values()) {
     const c = by.get(v.id), k = c ? c.to + (c.ko && c.sure ? '!' : '') : ''; if (k === (v.foreKey || '')) continue;
@@ -1368,7 +1384,7 @@ function showFore(f) {
   const u = by.size && !$('card').classList.contains('hidden') && by.get(insp), el = $('cBar').parentNode;   // the info card's own bar
   el.style.setProperty('--fa', u ? Math.min(u.from, u.to) / u.max * 100 + '%' : '0%'); el.style.setProperty('--fw', u ? Math.abs(u.from - u.to) / u.max * 100 + '%' : '0%'); el.classList.toggle('heal', !!u && u.to > u.from);
 }
-function abilityPreview(s) {
+function abilityPreview(s, fore = null) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
   if (!pick && ab.cage) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — empty tile = wall · person = lock them in ice';
@@ -1416,7 +1432,7 @@ function abilityPreview(s) {
     return '<b>' + ab.name + '</b>: ' + dmgList(list.map((w) => ({ ...w, type: w.type }))) + ' · no counter';
   }
   const lane = pick.lane, hit = lane.map((p) => unitAt(state, p.x, p.z)).filter(Boolean);
-  if (ab.id === 'slam') { const f = [...new Set(hit.filter((w) => w.team !== s.team))]; return '<b>Slam</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.power) }))) + ' · push 1 (+' + ab.crashBonus + ' crash)'; }
+  if (ab.id === 'slam') { const f = [...new Set(hit.filter((w) => w.team !== s.team))]; return '<b>Slam</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.power) }))) + (fore ? f.filter((w) => !unseen(w)).map((w) => { const p = fore.pushes.find((q) => q.unitId === w.id); return p ? ' · ' + nm(w) + (p.fell ? ' <span class="kob">FALLS</span>' : ' lands on orange') : fore.crashed.includes(w.id) ? ' · ' + nm(w) + ' <span class="adv">CRASHES +' + ab.crashBonus + '</span>' : ''; }).join('') : ''); }
   if (ab.id === 'volley') { const f = hit.filter((w) => w.team !== s.team); return '<b>Volley</b>: ' + (f.length ? dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) : 'nobody') + ' · no counter'; }
   const ff = hit.filter((w) => w.team === s.team).length;
   return '<b>Nova Cannon</b>: fires in 2 turns down this lane' + (hit.length ? ' · now in it: ' + hit.length + (ff ? ' <span style="color:#ff6b81">(' + ff + ' yours!)</span>' : '') : '') + ' · uses all AP';
@@ -3250,6 +3266,20 @@ function cardTile(id, level, o = {}) {
   el.innerHTML = '<span class="ico">' + c.icon + '</span><span class="tx"><span class="nm">' + c.name + '<i>' + c.rarity.toUpperCase() + '</i></span><span class="ds" style="display:block">' + c.text(level) + '</span></span>' + (c.max > 1 ? '<span class="lv">' + pips + '</span>' : '');
   return el;
 }
+// What your characters did in this fight, by type: knock-outs (match.tale) and Quotas made with them in the circle (quotaMode.js).
+function deeds() {
+  const kos = {}, circles = {}, add = (to, id, n) => { const u = id && U(id); if (u && u.team === 'player') to[u.type] = (to[u.type] || 0) + n; };
+  for (const k of match.tale || []) { const w = U(k.who); if (w && w.team === 'enemy') add(kos, k.by, 1); }
+  for (const [id, n] of Object.entries((state.win && state.win.makers) || {})) add(circles, id, n);
+  return { kos, circles };
+}
+// v2.196 the last taps of a fight must not press a button that just came up (in Ranked that would start the next fight).
+const RESULT_HOLD = window.__e2eNoHold ? 0 : 500; let resultFrom = 0;
+$('result').addEventListener('click', (e) => { if (performance.now() < resultFrom) { e.stopPropagation(); e.preventDefault(); } }, true);
+function holdResult() {
+  $('resultBody').scrollTop = 0; resultFrom = performance.now() + RESULT_HOLD; if (!RESULT_HOLD) return;
+  $('result').classList.add('hold'); setTimeout(() => $('result').classList.remove('hold'), RESULT_HOLD);
+}
 let xpGiven = false;   // this fight's commander XP has been paid
 function showReward(w) {
   const box = $('reward'), list = $('rewardList'), btns = $('resultBtns');
@@ -3259,7 +3289,7 @@ function showReward(w) {
   const ladder = match.mode === 'ladder' ? STAGES[match.stage] : null;
   const won = w === 'player';
   const firstClear = ladder && won ? profile.clearStage(match.stage) : false;
-  const { slotUnlocked } = profile.recordResult(won, match.mode === 'daily' ? [] : state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type));
+  const { slotUnlocked } = profile.recordResult(won, match.mode === 'daily' ? [] : state.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).map((u) => u.type), deeds());
   if (!CARDS_ON) { box.classList.add('hidden'); btns.classList.remove('hidden'); return firstClear; }   // v2.60: no post-fight rewards
   const rw = ladder && won ? ladder.reward : null;
   const picks = rewardChoices(won ? 3 : 2, Math.random, profile.collection, rw ? { boost: rw.boost, guaranteeUncommon: rw.guaranteeUncommon } : {});
@@ -3382,6 +3412,7 @@ function finishGame() {
       ? 'Stage ' + stage.id + ' · ' + stage.name + ' · Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing'
       : 'Turn ' + state.turnNumber + ' · ' + mine + ' of ' + all + ' units standing · ' + (ranked ? 'RANKED' : settings.difficulty.toUpperCase()) + ' · ' + arenaOf(state.arena).name.toUpperCase();
     if (isQuick()) { $('resultStats').textContent = 'KOs ' + state.win.score.player + ' : ' + state.win.score.enemy + ' · Turn ' + state.turnNumber + (wild ? ' · ' + ex.zone.short : ''); if (!wild && w === 'player') $('resultTitle').textContent = 'QUOTA MADE'; }
+    holdResult();
   }, isQuick() ? 650 : 1100);
 }
 
@@ -4120,7 +4151,7 @@ function switchDev(mode = !DEV) { sfx.select(); if (setDevMode(rawStore, mode)) 
 $('btnEnd').addEventListener('click', () => {
   unlock();
   if (!playerCanAct()) return;
-  if (!prac() && state.ap >= CONFIG.attackCost && hasUsefulAction(state) && !confirmEnd) {
+  if (!prac() && hasUsefulAction(state) && !confirmEnd) {
     $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : pc.words('TAP AGAIN TO END TURN'); sfx.select();
     confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); return;
   }
@@ -4257,9 +4288,9 @@ function monsterTile(type, on) {
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
-    (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc + '</div>' : '') +
-    (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + c.special.desc + '</div>' : '') +
-    (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ': ' + monsterUltOf(type).desc + '</div>' : '') +
+    (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + moreHTML(shortSkill(c.ability), c.ability.desc, true) + '</div>' : '') +
+    (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + moreHTML(shortSkill(c.special), c.special.desc, true) + '</div>' : '') +
+    (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ': ' + moreHTML(monsterUltOf(type).short + '.', monsterUltOf(type).desc, true) + '</div>' : '') +
     (!c.ability && !c.special ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
     '<span class="badge">' + (locked ? '🔒' : on ? 'IN' : 'ADD') + '</span>';
   return t;
@@ -4372,9 +4403,11 @@ dailyUI = initDailyUI({
   save: daily, sfx, unlock, dev: DEV, start: startDaily, nameOf: (t) => CONFIG.monsters[t].name, cmdName: (id) => COMMANDERS[id].name,
   pic: (t) => tilePic(t) || monsterThumb(t), face: (id) => { const p = portraitEntry(id); return p ? p.src : monsterThumb('symbol', 'player', 128, id); }, blocked: () => started && !state.winner
 });
+initSkillText(sfx);
 col = initColiseumUI({
   profile, sfx, tester: TESTER, roster: ROSTER, nameOf: (t) => CONFIG.monsters[t].name, thumb: (t, v) => (v ? inkPic(t, v) : tilePic(t) || monsterThumb(t)),
-  changed: () => { idleKey = null; paintMenu(); }
+  changed: () => { idleKey = null; paintMenu(); },
+  fresh: (on) => { if (on !== undefined && !!settings.flexNew !== on) { settings.flexNew = on; saveSettings(); } return !!settings.flexNew; }
 });
 cu = initCommanderUI({
   profile, sfx, thumb: monsterThumb,
@@ -4778,7 +4811,7 @@ function settleDaily(r) { return match.mode === 'daily' && !match.free && daily.
 function paintBonus(goal, paid) {
   const met = goalMet(goal, state), got = met && paid ? profile.addStar() : null, b = match.mode === 'mission' ? null : bestPlay(match.tale, state);
   paintExtras(goal && state.winner === 'player' ? { goal, met, paid, stars: profile.stars } : null, b && { ...b, img: sayFace(U(b.unitId)) });
-  if (got && got.titles.length) col.say('★ UNLOCKED: ' + got.titles.map((id) => '"' + STREAK_TITLES[id] + '" Title').join(' & '));
+  if (got && got.titles.length) col.line('★ UNLOCKED: ' + got.titles.map((id) => '"' + STREAK_TITLES[id] + '" Title').join(' & '));
   if (b) blog.add('Best play: <b>' + b.name + '</b>. ' + b.text, 'p');
 }
 async function startDaily(n) {
@@ -5698,6 +5731,7 @@ window.__capsule = {
   auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
   playAction: (a, team = 'enemy') => playAiAction(a, team, runToken), ringShown: () => selRing.visible,   // tests: one computer action on screen
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
+  pushSpots: () => pushGroup.userData.at || [],
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
   quality: () => ({ mode: qualityMode(), level: qLevel, ratio: renderer.getPixelRatio(), shadow: key1.castShadow, set: setQuality }), pc: () => ({ open: pc.isOpen(), held: [...pc.held], hover: !!(hover.mesh && hover.mesh.visible) }),

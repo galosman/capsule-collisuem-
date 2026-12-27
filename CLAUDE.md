@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.195.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.196.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -517,6 +517,13 @@ Current version: **2.195.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Art = Therma's drawings (`as`) + an aura that never goes out; portrait made from her glasses close-up. Her own sheet = a real manifest entry under `thermaFire`.
   - Still ideas, not built: ice version (anxious), shield version (fights Valen first), turning into phase 2 in the middle of a fight.
   - Sims `node tools/newcomer-sim.mjs thermaFire 400` (BIG=1; works for any new capsule): 48%, London Beak 53, Dragon 60. Tests `tests/fireTherma.test.mjs`, `tools/e2e-firetherma.mjs W H tag` (ART=classic, URL env without a query for live).
+- Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):
+  - Result sheet: `#resultBody` scrolls, `#resultBtns` is always on screen. Taps are ignored for `RESULT_HOLD` 500 ms (`holdResult` in main.js), so a last tap of the fight can't start the next one. Unlocks are lines in `#resultRun` (`col.line`), no toast; `#btnFlex.dot` = something new in CUSTOMIZE (`settings.flexNew`). New things a win can bring = a line there, never a popup.
+  - Skill texts: `src/skillText.js` `SHORT` = one plain sentence per ability / dash id (`MAX` 86 characters), the full rules stay in the data and show behind MORE (cards, Edit Team). A NEW SKILL needs a SHORT line (tested, numbers in it have to match).
+  - Slam preview: orange spots where pushed enemies land, red = they fall (`pushes` / `crashed` in forecast.js, `drawPushes` in main.js).
+  - END TURN asks again whenever somebody can still do something, also with 1 AP left.
+  - Silent record per character: `profile.record` {id: {f fights, w wins, k KOs, c circles}}, filled by `deeds()`, shown nowhere yet.
+  - Older browser tests skip the tap guard (`window.__e2eNoHold`). Test `tools/e2e-result.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

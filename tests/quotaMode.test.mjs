@@ -26,7 +26,7 @@ test('counted once a round, after both teams have gone; more people = the %, a t
 test('the commander does not count, a Quota stops at its 50%', () => {
   const s = make(), c = s.units.find((u) => u.team === 'player' && cfgOf(u).isSymbol), t = s.win.spots[0].tiles[0]; c.x = t.x; c.z = t.z;
   assert.equal(inCircle(s, 'player'), 0); put(s, 'player', 3, 5); s.win.score.player = 45;
-  const e = round(s).find((v) => v.type === 'fill'); assert.equal(s.win.score.player, 50); assert.ok(e.made && e.moved && !e.won); assert.equal(nextMark(s, 'player'), 100);
+  const e = round(s).find((v) => v.type === 'fill'); assert.equal(s.win.score.player, 50); assert.ok(e.made && e.moved && !e.won); assert.deepEqual(s.win.makers, Object.fromEntries(men(s, 'player').slice(0, 3).map((u) => [u.id, 1]))); assert.equal(nextMark(s, 'player'), 100);
 });
 test('two Quotas = 100% = the win, for either team; nobody loses what they have', () => {
   for (const team of ['player', 'enemy']) {

@@ -39,7 +39,7 @@ export function createProfile(storage, opts = {}) {
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
   const isUnlocked = (id) => (story() ? earned(id) : allowed(id));
-  const fresh = () => ({ ...cleanColiseum({}), wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
+  const fresh = () => ({ ...cleanColiseum({}), wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, record: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdAllowed = (id) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && allowed(id);
@@ -102,12 +102,14 @@ export function createProfile(storage, opts = {}) {
     const player = { name: cleanName(p.name), avatar: (ROSTER.includes(p.avatar) && allowed(p.avatar)) || (/^(cmd|npc|rival):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
+    const record = {};   // v2.196 per character: f fights, w wins, k knock-outs, c circles (Quotas made with them inside), counted from v2.196 on
+    for (const [id, r] of Object.entries(d.record && typeof d.record === 'object' ? d.record : {})) if (ROSTER.includes(id) && r && Math.floor(r.f) > 0) { const n = (k) => Math.max(0, Math.floor(r[k]) || 0); record[id] = { f: n('f'), w: n('w'), k: n('k'), c: n('c') }; }
     const cmds = (Array.isArray(d.cmds) ? d.cmds : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);   // v2.64 opened by finishing their prologue
     const mine = { ladder, cmds, recruits }, commander = cmdAllowed(d.commander) ? d.commander : firstCmd(mine);
     const storyCmd = cmdEarned(d.storyCmd, mine) ? d.storyCmd : null, storyTeam = Array.isArray(d.storyTeam) ? fixTeam(d.storyTeam, (id) => earned(id, mine)) : null;
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, allowed, +k);
-    return { ...cleanColiseum(d), rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    return { ...cleanColiseum(d), rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, record, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
   if (!cmdAllowed(data.commander)) data.commander = firstCmd(data);   // a brand-new save in the demo
@@ -125,6 +127,8 @@ export function createProfile(storage, opts = {}) {
     get ladderTitle() { return titleFor(data.ladder.cleared); },
     // Matches each monster has been taken into (finished fights only).
     get used() { return { ...data.used }; },
+    // Nothing shows this yet: the records page is planned for after the demo, counting started early so it isn't empty then.
+    get record() { return JSON.parse(JSON.stringify(data.record)); },
     // Most-used monster, or '' before the first finished fight. Ties go to roster order.
     get favorite() { let best = '', n = 0; for (const id of ROSTER) if ((data.used[id] || 0) > n) { best = id; n = data.used[id]; } return best; },
     setName(n) { data.player.name = cleanName(n); write(); return data.player.name; },
@@ -268,10 +272,14 @@ export function createProfile(storage, opts = {}) {
       write(); return { level: data.collection[id], isNew, equipped };
     },
     // team: monster types that fought (counted toward the favorite monster).
-    recordResult(won, team = []) {
+    // did: { kos: {type: n}, circles: {type: n} } = what they did in this fight, for the character records.
+    recordResult(won, team = [], did = {}) {
       const before = api.slots;
       if (won) data.wins++; else data.losses++;
-      for (const id of new Set(team)) if (ROSTER.includes(id)) data.used[id] = (data.used[id] || 0) + 1;
+      for (const id of new Set(team)) if (ROSTER.includes(id)) {
+        data.used[id] = (data.used[id] || 0) + 1;
+        const r = data.record[id] || (data.record[id] = { f: 0, w: 0, k: 0, c: 0 }); r.f++; if (won) r.w++; r.k += (did.kos && did.kos[id]) || 0; r.c += (did.circles && did.circles[id]) || 0;
+      }
       write(); return { slotUnlocked: api.slots > before };
     },
     reset() { data = fresh(); write(); }

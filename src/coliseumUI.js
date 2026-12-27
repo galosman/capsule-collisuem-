@@ -10,9 +10,10 @@ const css = `
 #stkNote{margin:0;text-align:center;min-height:0;font-size:11.5px;color:#9fb4d0;line-height:1.35}
 #resultRun{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 12px;max-width:380px}
 #resultRun.hidden{display:none}
-.inkGot{width:100%;box-sizing:border-box;display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:14px;background:radial-gradient(circle at 15% 50%,color-mix(in srgb,var(--v) 30%,#090c14),#090c14 70%);border:2px solid var(--v);box-shadow:0 0 26px color-mix(in srgb,var(--v) 45%,transparent);animation:inkPop .5s cubic-bezier(.2,1.6,.4,1) both}
-.inkGot img{width:84px;height:84px;object-fit:contain;flex:none}.inkGot b{display:block;color:var(--v);font-size:17px;letter-spacing:.03em}.inkGot span{display:block;font-size:12.5px;color:#dfe8f6;margin:2px 0 7px}.inkGot button{min-height:36px;padding:0 14px;font-size:12px}
-@keyframes inkPop{from{transform:scale(.7);opacity:0}}
+.inkGot{width:100%;box-sizing:border-box;display:flex;gap:9px;align-items:center;text-align:left;padding:5px 6px 5px 8px;border-radius:12px;background:radial-gradient(circle at 15% 50%,color-mix(in srgb,var(--v) 30%,#090c14),#090c14 70%);border:1.5px solid var(--v)}
+.inkGot img{width:44px;height:44px;object-fit:contain;flex:none}.inkGot div{flex:1;min-width:0}.inkGot b{display:block;color:var(--v);font-size:10.5px;letter-spacing:.1em}.inkGot span{display:block;font-size:13px;font-weight:800;line-height:1.25;color:#fff}.inkGot button{flex:none;min-height:44px;padding:0 12px;font-size:11.5px}
+.gotLine{font-size:12.5px;font-weight:800;line-height:1.35;color:#ffe3a1}
+#btnFlex{position:relative}#btnFlex.dot::after{content:'';position:absolute;right:8px;top:8px;width:9px;height:9px;border-radius:50%;background:#ff4b5c;box-shadow:0 0 0 2px #0b1527}
 #stkToast{position:fixed;z-index:80;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-160%);width:max-content;max-width:min(92vw,520px);box-sizing:border-box;padding:11px 16px;border-radius:12px;background:#0b0f18;border:1.5px solid #e5b85b;color:#ffe3a1;font-size:13.5px;font-weight:800;line-height:1.35;text-align:center;box-shadow:0 8px 28px #000a;transition:transform .35s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
 #stkToast.on{transform:translate(-50%,0)}
 #flex .fxS{margin:16px 0 8px;font-size:11px;letter-spacing:.16em;font-weight:900;color:#8dbfff;text-align:left}
@@ -33,7 +34,7 @@ html #banner.ink{top:20%;color:var(--glow)!important;text-shadow:0 0 3px #05060a
 #cVar{color:var(--v);border:1px solid var(--v)}`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ctx: { profile, sfx, roster, nameOf(type), thumb(type, variant), changed(), dev: null | (kind) => text }
+// ctx: { fresh(set?) = the red dot, profile, sfx, roster, nameOf(type), thumb(type, variant), changed(), dev: null | (kind) => text }
 export function initColiseumUI(ctx) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; return e; };
@@ -48,7 +49,7 @@ export function initColiseumUI(ctx) {
   const pill = (s, extra = '') => '🔥 Streak: ' + s.current + extra;
 
   function paintMenu(mode, inGame) {   // mode: 'quick' | 'skirmish' | 'ladder' | 'ranked' | null (no streaks here)
-    const s = profile.streak, n = nextMilestone(s.best), sure = !!mode && inkSure(mode, s.current); $('stkPill').textContent = '🔥 ' + s.current; $('stkPill').classList.toggle('hot', s.current >= INK.hot); flexBtn.setAttribute('aria-label', 'Customize. Win streak: ' + s.current);
+    const s = profile.streak, n = nextMilestone(s.best), sure = !!mode && inkSure(mode, s.current); flexBtn.classList.toggle('dot', !!ctx.fresh()); $('stkPill').textContent = '🔥 ' + s.current; $('stkPill').classList.toggle('hot', s.current >= INK.hot); flexBtn.setAttribute('aria-label', 'Customize. Win streak: ' + s.current);
     note.classList.toggle('hidden', !sure && !(mode && inGame && s.current)); if (!mode) { note.textContent = ''; return; }
     note.textContent = (sure ? '★ Your next fight has an Ink-Touched enemy for sure.' : '★ Ink-Touched: ' + oddsText(mode, s.current) + ' for each enemy' + (s.current >= INK.hot ? ', doubled by your streak.' : '.')) +
       (n ? ' ' + n.wins + ' wins in a row: ' + rewardText(n) + '.' : '') + (inGame && s.current ? ' Quitting or restarting ends the streak.' : '');
@@ -68,7 +69,7 @@ export function initColiseumUI(ctx) {
       (owned.length ? owned.map((u) => { const w = profile.variantOf(u); return '<div class="fxV"><img alt="" loading="lazy" src="' + ctx.thumb(u, w) + '"><div><div class="n">' + esc(ctx.nameOf(u)) + '</div><div class="seg">' + ['', ...got[u]].map((v) => '<button data-k="ink" data-u="' + u + '" data-v="' + v + '"' + (v === w ? ' class="on"' : '') + '>' + (v ? VARIANTS[v].short : 'Normal') + '</button>').join('') + '</div></div></div>'; }).join('')
         : '<p>None yet. Now and then an enemy in the Coliseum turns up in gold, crimson or pure ink. Knock it out, win the fight, and you can wear that look on your own capsule.</p>');
   }
-  function openFlex() { sfx.select(); paintFlex(); box.classList.remove('hidden'); box.querySelector('.sheet').scrollTop = 0; }
+  function openFlex() { sfx.select(); ctx.fresh(false); flexBtn.classList.remove('dot'); paintFlex(); box.classList.remove('hidden'); box.querySelector('.sheet').scrollTop = 0; }
   function closeFlex() { if (box.classList.contains('hidden')) return; sfx.deselect(); box.classList.add('hidden'); ctx.changed(); }
   $('btnFlex').addEventListener('click', openFlex); $('btnFlexDone').addEventListener('click', closeFlex);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); closeFlex(); } }, true);
@@ -83,6 +84,8 @@ export function initColiseumUI(ctx) {
   /* ---------------- after a fight ---------------- */
   let tt = 0;
   function say(text, ms = 4600) { clearTimeout(tt); toast.textContent = text; toast.classList.add('on'); tt = setTimeout(() => toast.classList.remove('on'), ms); }
+  // Something new is one small line on the result sheet (never a popup) and leaves a red dot on CUSTOMIZE until you look.
+  function line(text) { const d = document.createElement('div'); d.className = 'gotLine'; d.textContent = text; run.appendChild(d); run.classList.remove('hidden'); ctx.fresh(true); }
   // r: { s: what settleStreak returned, ended: the streak that just ended } | null; got: [{ unitId, variantId, fresh }]
   function result(r, got = []) {
     run.classList.toggle('hidden', !r && !got.length); run.innerHTML = '';
@@ -90,17 +93,18 @@ export function initColiseumUI(ctx) {
       const V = VARIANTS[g.variantId], d = document.createElement(g.fresh ? 'div' : 'span');
       if (g.fresh) {
         d.className = 'inkGot'; d.style.setProperty('--v', V.color);
-        d.innerHTML = '<img alt="" src="' + ctx.thumb(g.unitId, g.variantId) + '"><div><b>★ VARIANT UNLOCKED!</b><span>' + V.name + ' ' + esc(ctx.nameOf(g.unitId)) + ' · ' + V.tier + '</span><button>WEAR IT</button></div>';
+        d.innerHTML = '<img alt="" src="' + ctx.thumb(g.unitId, g.variantId) + '"><div><b>★ NEW LOOK · ' + V.tier + '</b><span>' + V.name + ' ' + esc(ctx.nameOf(g.unitId)) + '</span></div><button>WEAR IT</button>';
         d.querySelector('button').addEventListener('click', (e) => { profile.setVariant(g.unitId, g.variantId); sfx.select(); e.target.textContent = 'WORN ✓'; e.target.disabled = true; });
       } else { d.className = 'stkPill'; d.style.color = V.color; d.textContent = '★ ' + V.name + ' ' + ctx.nameOf(g.unitId) + ' beaten again'; }
       run.appendChild(d);
     }
+    if (got.some((g) => g.fresh)) ctx.fresh(true);
     if (got.some((g) => g.fresh)) setTimeout(sfx.variant, 350);
     if (r) {
       const s = r.s.rec, p = document.createElement('span'); p.className = 'stkPill' + (s.current >= INK.hot ? ' hot' : '');
       p.innerHTML = pill(s, r.s.before.current >= 2 && !s.current ? ' <small>it ended at ' + r.s.before.current + '</small>' : s.current && s.current === s.best && s.best > r.s.before.best && s.best > 1 ? ' <small>your best</small>' : ''); run.appendChild(p);
-      if (r.s.reached.length) { say(unlockToast(r.s.reached)); if (!got.some((g) => g.fresh)) setTimeout(sfx.variant, 350); }
+      if (r.s.reached.length) { line(unlockToast(r.s.reached)); if (!got.some((g) => g.fresh)) setTimeout(sfx.variant, 350); }
     }
   }
-  return { paintMenu, paintHud, result, say, openFlex, closeFlex, get open() { return !box.classList.contains('hidden'); } };
+  return { paintMenu, paintHud, result, line, say, openFlex, closeFlex, get open() { return !box.classList.contains('hidden'); } };
 }

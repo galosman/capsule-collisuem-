@@ -61,6 +61,7 @@ export function watch(page, sink, { pathPreview = false, closeCam = false, cards
   if (!bigTurns) page.addInitScript(() => { window.__e2eNormalTurns = true; });   // ?dev duels with the normal AP, unless { bigTurns: true }
   if (!circle) page.addInitScript(() => { window.__e2eDuel = true; });   // v2.120 Skirmish opens with the circle mode, unless { circle: true } the tests start with the duel
   if (!cards) page.addInitScript(() => { window.__e2eNoCards = true; });   // v2.94 no arrival cards, unless { cards: true }
+  page.addInitScript(() => { window.__e2eNoHold = !window.__e2eHold; });   // v2.196 the result buttons wait half a second; tests press them at once
   if (!pathPreview) page.addInitScript(() => { window.__e2eOneTapMove = true; });
   page.on('console', (m) => sink.push('[' + m.type() + '] ' + m.text()));
   page.on('pageerror', (e) => sink.push('[pageerror] ' + e.message));

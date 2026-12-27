@@ -50,3 +50,10 @@ test('old saves without player data still load', () => {
   const p = createProfile(st);
   assert.equal(p.wins, 3); assert.equal(p.name, '5'); assert.equal(p.avatar, ''); assert.deepEqual(p.used, {});
 });
+
+test('character records: fights, wins, knock-outs and circles are counted and survive a reload; old saves start empty', () => {
+  const st = mem(), p = createProfile(st); assert.deepEqual(p.record, {});
+  p.recordResult(true, ['wraith', 'kira'], { kos: { wraith: 2 }, circles: { kira: 1 } }); p.recordResult(false, ['wraith'], { kos: { wraith: 1 } }); p.recordResult(true, ['wraith']);
+  const want = { wraith: { f: 3, w: 2, k: 3, c: 0 }, kira: { f: 1, w: 1, k: 0, c: 1 } };
+  assert.deepEqual(p.record, want); assert.deepEqual(createProfile(st).record, want);
+});

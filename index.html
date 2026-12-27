@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.195.0">
+<meta name="game-version" content="2.196.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <meta name="description" content="Short tactical fights in your browser. A new Daily Fight every day, the same for everybody. No download.">
 <meta property="og:type" content="website">
@@ -185,6 +185,13 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 #how{text-align:left;font-size:12.5px;line-height:1.5;color:#c6d5e9;margin-top:12px;padding:12px;border-radius:12px;background:#0b1527;border:1px solid #1e3452}
 #how li{margin:4px 0}
 #ver{margin-top:14px;font-size:10px;color:#58708f;letter-spacing:.12em}
+/* v2.196 the text scrolls, the buttons stay on screen; taps count once .hold is gone (main.js RESULT_HOLD) */
+#result .sheet{display:flex;flex-direction:column;overflow:hidden;padding:0}
+#resultBody{flex:0 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 20px 2px}
+#resultBtns{flex:none;margin:0;padding:10px 20px 14px;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ffffff1f}
+#resultBtns button{grid-column:1/-1}#resultBtns #btnLog,#resultBtns #btnToMenu{grid-column:auto}
+#result.hold #resultBtns{opacity:.55}
+@media (max-height:540px) and (orientation:landscape){#resultBody{padding:10px 16px 2px}#resultBtns{padding:8px 14px 10px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#resultBtns button,#resultBtns #btnLog,#resultBtns #btnToMenu{grid-column:auto;padding:0 6px;font-size:12px}}
 #result h1{font-size:38px;margin:0 0 6px;letter-spacing:.06em}
 #result.win h1{color:#ffd77b;text-shadow:0 0 24px #f4c66a88}
 #result.lose h1{color:#ff7388}
@@ -411,7 +418,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.195.0</div>
+    <div id="ver">VERSION 2.196.0</div>
     </div>
 
     <div class="mpg hidden" data-page="setup">
@@ -515,11 +522,13 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 
 <div id="result" class="overlay hidden">
   <div class="sheet panel">
+    <div id="resultBody">
     <h1 id="resultTitle">VICTORY</h1>
     <p id="resultText"></p>
     <p id="resultStats"></p>
     <div id="resultXp" class="hidden"></div>
     <div id="reward" class="hidden"><h2 id="rewardTitle">CHOOSE A REWARD</h2><div id="rewardList" class="clist"></div><p id="rewardNote" class="note2"></p></div>
+    </div>
     <div class="stack" id="resultBtns">
       <button id="btnNext" class="primary hidden">NEXT STAGE ▶</button>
       <button id="btnRetry" class="primary hidden">FIGHT AGAIN</button>
