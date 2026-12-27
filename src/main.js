@@ -74,6 +74,7 @@ import { SHOTS, parryPrompt, setTiming, setCueSound, forced as forcedTiming, clo
 import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
+import { PAINTINGS, withPainting } from './seraRoad.js';
 import { createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
@@ -126,7 +127,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.176.3';
+const VERSION = '2.177.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -139,7 +140,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -1369,6 +1370,7 @@ function abilityPreview(s) {
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
+  if (ab.id === 'cleanse') return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <span style="color:#8df0a7">SET FREE</span> · the Quota comes off, out of the fight unhurt';
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
   if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
@@ -2017,6 +2019,7 @@ async function walkPath(ev, v, fx, sfx) {
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 // v2.53.1 why an ability has nothing to aim at (it used to say NO ROOM for every ability; Justin: "why does Kira's ability say no room?")
 function noTargetText(ab, short) {
+  if (ab.id === 'cleanse') return short ? 'TOO STRONG' : 'NO WEAK QUOTA IN REACH';
   if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
   if (ab.id === 'regrowth' || ab.id === 'offering') return 'NO ALLY NEARBY';
   if (ab.kind === 'enemy' || ab.kind === 'arc' || ab.kind === 'line' || ab.kind === 'slam') return 'NO TARGET';
@@ -2072,6 +2075,12 @@ function cutFx(v, ev, p) {
 function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor('hurt', v.id); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 let koHow = '';   // 'strike' while a Counter-Strike lands (bestPlay.js)
+// v2.177 cleansed: they drop their weapon and are gone, no fall. The piece can come back (undo), so everything is put back at the end.
+async function setFree(v, q) {
+  const m = v.ink && v.ink.mat, y = v.root.position.y; if (m) { m.transparent = true; m.alphaTest = 0.02; m.depthWrite = false; m.needsUpdate = true; }
+  await tween(620, (k) => { if (m) m.opacity = 1 - k * k; else v.body.scale.setScalar(1 - k); v.root.position.y = y + 0.35 * k; });
+  v.root.visible = false; v.root.position.y = y; if (m) { m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.needsUpdate = true; } else v.body.scale.setScalar(1);
+}
 async function deathAnim(v, color) {
   if (v && isDome(U(v.id))) { await domeFx.shatter(v); return; }
   const by = ringId;
@@ -2376,6 +2385,15 @@ async function showAbility(ev, fx, sfx) {
     await fx.projectile(up(p, 1.0), up(q, 1.2), 0xffd24a, 220);
     fx.ring(q, 0xffd24a, { max: 1.7, life: 0.6 }); fx.text('SPOTTED', up(q, -0.5), { color: '#ffd24a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(260);
     logLine('<b>' + nm(u) + '</b> spots ' + nm(t) + ': your next hit on it deals DOUBLE damage.', side);
+  } else if (ev.id === 'cleanse') {   // v2.177 paint washes the Quota off: it breaks, and they walk out of the fight
+    const t = U(ev.targetId), w = views.get(t.id), q = uPos(t), paints = [0xff8a6a, 0xffd24a, 0x5fd0c8, 0x8fa8ff, 0xf6a8d0];
+    await faceTo(v, p, q, 140); sfx.windup(); if (v.ink && v.ink.seq && v.ink.seq('attack')) v.ink.play('attack');
+    for (const c of paints) { fx.projectile(up(p, 1.0), up(q, 0.5 + Math.random() * 0.8), c, 260); await sleep(55); }
+    await sleep(220); sfx.heal(); if (w) w.hp.sprite.visible = false;
+    paints.forEach((c, i) => { fx.ring(q, c, { max: 1.2 + i * 0.35, life: 0.6 + i * 0.08 }); fx.burst(up(q, 0.7), c, { count: 12, speed: 2.2, size: 0.2, life: 0.9 }); });
+    await sleep(260); sfx.bright(); fx.flash(up(q, 1.1), 0xffffff, { size: 2.6 }); fx.text('CLEANSED', up(q, 0.9), { color: '#8df0a7', size: 0.8, life: 1.5 });
+    if (w) await setFree(w, q);
+    logLine('<b>' + nm(u) + '</b> washes the Quota off ' + nm(t) + '. Free, and out of the fight.', side);
   } else if (ev.id === 'waypoint') {  // Compass Scout: both pieces blink to each other's tile
     const t = U(ev.targetId), w = views.get(ev.targetId);
     sfx.windup(); fx.ring(p, 0x3fe08a, { max: 1.8, life: 0.5 });
@@ -3168,7 +3186,9 @@ function paintRetry(w) {
 }
 $('btnRetry').addEventListener('click', () => { unlock(); $('result').classList.add('hidden'); newGame(); updateMusic(); });
 // v2.114 the leveled passive (storyPassive.js): XP for a story win. Losing pays nothing, but says what to do about it.
-const grownNow = (id) => grownFor(ex.save.points, id);
+// v2.177 Lucien's painting comes on top (seraRoad.js), in every fight that has a level.
+const grownNow = (id) => (FIGHTS[id] ? withPainting(grownFor(ex.save.points, id), ex.save.charm) : null);
+const sayPainting = (id) => { const p = FIGHTS[id] && PAINTINGS[ex.save.charm]; if (p) logLine('🎨 Lucien’s painting, <b>' + p.name + '</b>: ' + p.text + '.', 'p'); };
 // v2.174 the found ULTs (ultDrops.js). TESTERS ONLY until Justin has played it: set ULT_DROPS to true to open it to everybody.
 const ULT_DROPS = TESTER;
 // The one you carry, for a fight that has a level (never prologues, Level 5 or free modes).
@@ -3185,7 +3205,7 @@ function paintDrops(w, id) {
 }
 function paintPassive(w, id, first) {
   const f = FIGHTS[id]; if (!f) { passiveUI.result(null); return; }
-  if (w === 'player') { passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
+  if (w === 'player') { ex.save.setCharm(null); passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
   passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + 'Beat story packs, new or old, to level up and come back stronger.' : '');
 }
 
@@ -3222,7 +3242,7 @@ function finishGame() {
     if (!wild && !story) { passiveUI.result(null); passiveUI.drops(null); }
     if (story) {
       paintPassive(w, story.id, w === 'player' && !match.solo && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id)); paintDrops(w, story.id);
-      if (w === 'player') { if (!match.solo) mission.set('won:' + story.id); res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      if (w === 'player') { if (!match.solo) { mission.set('won:' + story.id); if (state.units.some((u) => u.freed)) mission.set('freed'); } res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') || !state.goal ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' && story.lose ? story.lose : state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first); paintDrops(w, wild.id);
@@ -4336,13 +4356,14 @@ function paintLadder() {
 }
 // v2.50 Story mode in the MODE picker; v2.83 the places are pins on Justin's atlas (travelMap.js). A place is reached
 // when an open exit leads there. Picking one sets where EXPLORE drops you; story fights always use the 5-slot team.
-const STORY_ZONES = ['square', 'ashford', 'khemet', 'market', 'therma', 'south'].filter((id) => TESTER || !ZONES[id].tester);
+const STORY_ZONES = ['square', 'ashford', 'khemet', 'market', 'therma', 'south', 'tollbridge'].filter((id) => TESTER || !ZONES[id].tester);
 const STORY_BLURB = {
   square: 'Ashford\'s old art quarter, where the story begins. Marble, paint and a good market, with the smoke of the slums at the edge.',
   ashford: 'The slums of Ashford. Clear the wild yard to open the Khemet Border Gate, and recruit the street gangs.',
   khemet: 'The Border Necropolis. Beat the packs, then break the Seal: Ankhara waits in the Temple.',
   therma: 'Therma City, the Northeast Territory. Push through the cordon to reach Mayor Therma.',
   market: 'The first way into the main city from the West, and where Quotas are bought and sold. Break the Seal of Khemet to take the viaduct.',
+  tollbridge: 'The old stone bridge out of Ashford, and the road that goes on to the northeast. Quota goons charge everybody who wants across.',
   south: 'Smoke, coal and long shifts. Help the families of the South, and keep an eye on the arches.'
 };
 function storyDone() { return { cleared: (id) => ex.save.cleared(id), cache: (id) => ex.save.cache(id), dev: DEV }; }
@@ -4891,6 +4912,7 @@ function missionFight(id, squad, solo = false) {
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
+  sayPainting(id);
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
   if (isHold(state) || isDodge(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.176.3** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.177.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -447,6 +447,14 @@ Current version: **2.176.3** (marker: `<meta name="game-version">`, "VERSION x.y
   - Auras (Justin: white = medic, fire = attack, tree = defense, "instead of super sayne line should be a glowing circle going in and out", every one has a price, 3 turns): White = commander walks 2 tiles per AP + heals the circle (r 1), Fire = commander fights (+28 ATK, +40 HP, -8 DEF), squad -25% damage, Tree = circle (r 2) takes 35% less, commander can't move. White + Tree are zones that follow the commander (`inRing` = a real circle), Fire = `u.solo` + `state.alone`. Drawn by `src/auraRing.js` / `syncRings`: steady edge at the true size, only the glow breathes; no flame when they are cast.
   - Sims: every found ULT leaves city packs and bosses about as hard as before (Ankhara 40% without, 34 to 48% with; Sands stays the best against Seaperiar). White Aura with 3 or 4 turns makes no difference. `ULT=<id> node tools/boss-sim.mjs 30 khe-boss`, `DROPS=1 .. serpent`, `ULT=<id> node tools/pack-sim.mjs`, `node tools/ult-sim.mjs 40 drops`. City fights last about 5 rounds, so slow ULTs rarely fire there.
   - Tests `tests/ultDrops.test.mjs`, `tools/e2e-ultdrops.mjs W H tag` (ART=classic, URL env without a query for live).
+- Sera's road to the northeast (v2.177, Justin 2026-12-26: "toll bridge out of ashford", "night camp solid"; NO painted village, don't pitch it again): TESTERS ONLY until Justin has played it (delete `preview: true` on seraRoad in CHAPTERS, `tester: true` on TOLL, and move `ASHFORD_TOLL_ROAD` from ASHFORD.preview into its `exits`).
+  - `src/seraRoad.js` = ALL words, places and numbers, `src/seraRoadLook.js` = the drawing. Two things: the story chapter (`#btnChapter-seraRoad`: queue, toll, fight or pay 60 gold, road north, wood, the fire, a painting) and the walkable place `tollbridge` (2 packs, trader, 3 caches). The goons' toll is ONE thing that happens there, Justin wants to add more: the closed inn and the ferry landing are kept empty for that. Dialogue, fights and the pay option are Claude's.
+  - Canon (Justin): grown Sera is ALREADY called the Art Cleanser, her ability literally cleanses Quotas, not strong ones ("someone like London beak at full power no way"). Art Cleanse (ability id `cleanse`): a unit with `weakQuota` at or under that share of health leaves the fight unhurt (`u.freed`, counts as out; goons 50%, captain 25%, numbers in `CLEANSE`). No `weakQuota` = can never be cleansed. Give it only to weak people.
+  - Paintings (`PAINTINGS`): 10% less damage taken / 10% more damage / ULTs 20% faster, in every fight listed in FIGHTS until you win one (exploreSave `charm`, `withPainting` in `grownNow`). Shown on the passive page.
+  - New for any mission scene: line field `choice: [{label, sub, set: flag, cost: gold, charm}]` (SKIP stops there, a choice already made is not asked again), `pose` = the player stays in that drawing until the scene ends. `when` / `until` are now asked while the scene runs.
+  - The north road (exit `toll-north`) is locked until the city `outskirts` is on main: then give it `to: 'outskirts'`, `arrive: { x: 16.5, z: 22.5, face: Math.PI }`; the way back arrives at 27.5/3.8.
+  - Stand-in art = manifest `as` for roadSera, roadLucien (grown versions), roadCarter, bridgeCaptain, bridgeHauler, bridgeRunner. Sims: chapter fight 100% for the stand-in in 9 rounds, packs 93 to 100%.
+  - Tests `tests/seraRoad.test.mjs`, `tools/e2e-seraroad.mjs W H tag` (PAY=1 = pays, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -116,6 +116,16 @@ export const THEMES = {
     pad: { type: 'triangle', vol: 0.036, cutoff: 1300 }, bass: { p: '0.......2...1...', vol: 0.1, type: 'sine' }, arp: { p: '0.1.2.3.2.1.2.1.', vol: 0.036, type: 'triangle', oct: 0, pluck: true, echo: true },
     drums: { k: 'x...............', n: '', h: '....h.......h...', vol: 0.16 }, lead: { vol: 0.03, type: 'triangle', density: 0.4, oct: 1 }
   },
+  exploreRoad: { // the toll bridge — an open road, a plucked tune at walking pace, river wind
+    name: 'Sixty Gold', bpm: 92, root: 50, mode: 'mixolydian', prog: [0, 6, 3, 0, 0, 4, 3, 0],
+    pad: { type: 'triangle', vol: 0.036, cutoff: 1000 }, bass: { p: '0.......2.......', vol: 0.1, type: 'triangle' }, arp: { p: '0.2.3...2.1.2...', vol: 0.032, type: 'triangle', oct: 0, pluck: true, echo: true },
+    drums: { k: 'x.......x...x...', h: '....h.......h.h.', vol: 0.26 }, lead: { vol: 0.026, type: 'triangle', density: 0.32, oct: 1 }
+  },
+  exploreCamp: { // the night camp — a few soft notes, a lot of air, somebody half asleep by the fire
+    name: 'Take Some, Leave Some', bpm: 60, root: 55, mode: 'major', prog: [0, 3, 5, 4],
+    pad: { type: 'triangle', vol: 0.04, cutoff: 800 }, bass: { p: '0...............', vol: 0.08, type: 'sine' }, arp: { p: '0...2...3...2...', vol: 0.028, type: 'sine', oct: 1, pluck: true, echo: true },
+    drums: { k: '................', h: '', vol: 0.1 }, lead: { vol: 0.02, type: 'sine', density: 0.2, oct: 1 }
+  },
   exploreParty: { // the old tram stop — pots, wrenches and one good night (stops dead at the first footstep)
     name: 'All Accounted For', bpm: 118, root: 55, mode: 'mixolydian', prog: [0, 3, 4, 0],
     pad: { type: 'triangle', vol: 0.035, cutoff: 1500 },

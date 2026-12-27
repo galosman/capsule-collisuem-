@@ -23,6 +23,7 @@ import { SQUARE_MISSION } from './squareStory.js';
 import { WAGON_MISSION } from './wagonStory.js';
 import { COLD_MISSION } from './coldStory.js';
 import { HUNT_MISSION } from './beakHunt.js';
+import { ROAD_MISSION } from './seraRoad.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
@@ -38,6 +39,7 @@ export const CHAPTERS = {
   aethelReturn: { id: 'aethelReturn', name: 'Return to Aethel', place: 'Aethel, years later', img: 'assets/sprites/' + SEARCH_PARTY.lead + '.png', sprite: true, line: 'Nobody ever rebuilt it. Somebody should look at what is left.', ready: true, preview: true, chapter: true },
   level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true },   // v2.88 Kael and Orphan Man (levelFive.js)
   kaelWalk: { id: 'kaelWalk', name: 'Kael\'s Walk', place: 'The Lane, Northeast', img: 'assets/avatars/kael.webp', line: 'One call. One lane. Somebody is singing at the end of it.', ready: true, preview: true, chapter: true },   // v2.145 the same night, his side
+  seraRoad: { id: 'seraRoad', name: 'The Road Northeast', place: 'The toll bridge, then the woods', img: 'assets/avatars/seraphina.webp', line: 'Seraphina and Lucien leave Ashford. Somebody put a gate on the bridge.', ready: true, preview: true, chapter: true },   // v2.177 (seraRoad.js)
   beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
   cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true }   // v2.148 kept aside
 };
@@ -109,7 +111,8 @@ export const MISSIONS = {
   cleoCarpet: WAGON_MISSION,   // v2.146 the first version, rolled up in a carpet: kept aside (wagonStory.js)
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION,
-  beakHunt: HUNT_MISSION
+  beakHunt: HUNT_MISSION,
+  seraRoad: ROAD_MISSION
 };
 const laid = (s, has) => s.spots.filter((t) => has('trap:' + t));
 

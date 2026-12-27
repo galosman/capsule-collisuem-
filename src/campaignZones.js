@@ -13,6 +13,7 @@ import { SQUARE_STORY } from './squareZone.js';
 import { WAGON_ZONE } from './wagonStory.js';
 import { COLD_ZONE } from './coldStory.js';
 import { HUNT_ZONE } from './beakHunt.js';
+import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
 import { SERA_HOME } from './homeZone.js';
 
 // The run out of the collapsing harbor (v2.85): from the wheel court to the end of the pier where the boat is tied up.
@@ -126,6 +127,8 @@ export const CAMPAIGN_ZONES = {
   square: SQUARE_STORY,   // v2.136 Ashford's art quarter during Seraphina's prologue (squareZone.js)
   marketCold: COLD_ZONE,   // v2.148 the same market the night Cleo walks in (coldStory.js)
   marketWagon: WAGON_ZONE,   // v2.146 the Black Market on the night of Cleo's prologue (wagonStory.js)
+  tollStory: TOLL_STORY,   // v2.177 the toll bridge while Sera is on her way northeast (seraRoad.js)
+  nightcamp: CAMP_ZONE,
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
   tramlane: LANE_ZONE,
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)

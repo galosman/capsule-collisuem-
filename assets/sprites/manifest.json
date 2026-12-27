@@ -486,6 +486,7 @@
  },
   "ldnConstable": {"h": 2.38, "smooth": true, "lazy": true},
   "ldnBoss": {"h": 2.27, "smooth": true, "lazy": true},
+  "roadSera": {"as": "seraphinaYoung"}, "roadLucien": {"as": "lucien"}, "roadCarter": {"as": "slumCoalman"}, "bridgeCaptain": {"as": "ldnBoss"}, "bridgeHauler": {"as": "ldnDocker"}, "bridgeRunner": {"as": "ldnThief"},
   "beakBoss": {"as": "londonBeak"}, "huntSeraphina": {"as": "seraphinaYoung"}, "huntLucien": {"as": "lucien"}, "huntGuard": {"as": "mkBrute"}, "huntBrother": {"as": "slumLamplighter"},
   "ldnCoalman": {"h": 2.30, "smooth": true, "lazy": true},
   "ldnSweep": {"h": 1.87, "smooth": true, "lazy": true},

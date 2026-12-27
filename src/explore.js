@@ -21,6 +21,7 @@ import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
 import { ruinsLook } from './ruinsLook.js';
 import { levelFiveLooks } from './levelFiveLook.js';
+import { roadLooks } from './seraRoadLook.js';
 import { createCollapse } from './collapse.js';
 import { squareLooks } from './squareLook.js';
 import { roomLooks } from './storyRoomsLook.js';
@@ -709,7 +710,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), roadLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.
@@ -829,6 +830,9 @@ body.xScene #xHud{display:none}
 #xLine b{display:block;font-size:12px;letter-spacing:.14em;font-weight:950;margin-bottom:3px}
 #xLine p{margin:0;font-size:15px;line-height:1.35;font-weight:700;color:#f2ead8;min-height:2.7em}
 #xLine.narr{border-color:#6a5a3a;background:rgba(6,8,12,.86)}#xLine.narr p{font-style:italic;color:#e9d7ae}
+#xPick{display:flex;gap:8px;margin-top:10px}#xPick.hidden{display:none}#xPick button{flex:1 1 0;min-width:0;min-height:52px;padding:7px 8px;border-radius:11px;border:1.5px solid #c9a96a;background:#1d2536;color:#ffe7b0;font:900 13px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.05em;cursor:pointer}
+#xPick button small{display:block;margin-top:3px;font-weight:600;font-size:11.5px;letter-spacing:0;color:#c9d2e2}#xPick button:disabled{opacity:.5}#xPick button.on{outline:3px solid #ffd36b;outline-offset:2px}
+#xLine.pick{flex-wrap:wrap}#xLine.pick #xPick{flex:1 0 100%;margin-top:0}#xLine.pick #xNext{display:none}
 #xNext{position:absolute;right:12px;bottom:8px;color:#ffd36b;font-size:14px;animation:xBlink 1s infinite}
 @keyframes xBlink{50%{opacity:.2}}
 @media (orientation:landscape) and (max-height:540px){
@@ -1455,7 +1459,7 @@ export function initExplore(deps) {
   /* ---------- cut scenes (v2.22) ---------- */
   // Letterbox bars + a dialogue box; the camera glides to each shot's focus (always the isometric view).
   const sceneEl = document.createElement('div'); sceneEl.id = 'xScene'; sceneEl.className = 'hidden';
-  sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><div id="xProp" class="hidden"></div><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><span id="xNext">▸</span></div>';
+  sceneEl.innerHTML = '<i class="bar t"></i><i class="bar b"></i><div id="xProp" class="hidden"></div><button id="xSkip" class="panel">SKIP ▸▸</button><div id="xLine"><img id="xWho" alt=""><div><b id="xName"></b><p id="xText"></p></div><div id="xPick" class="hidden"></div><span id="xNext">▸</span></div>';
   document.body.appendChild(sceneEl);
   // v2.91 a memory: whoever he looks at flickers into somebody else for a moment (scene line `mem: [picture, picture]`).
   const memEl = document.createElement('div'); memEl.id = 'xMem'; memEl.className = 'hidden'; sceneEl.prepend(memEl);
@@ -1463,11 +1467,32 @@ export function initExplore(deps) {
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
   const speakerImg = (who) => outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
-  function showLine() {
-    const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
+  function stageOf(l) {
     if (l.focus !== undefined) scene.focus = l.focus;
     if (l.zoom) scene.zoom = l.zoom;   // v2.168 closer, for the rest of the talk
     if (l.at) { me.x = l.at[0]; me.z = l.at[1]; me.face = l.at[2]; }   // [x, z, turn] = the player steps over there
+    if (l.pose) me.pose = l.pose;   // v2.177 the player stays in this drawing until the scene ends (sits by the fire)
+  }
+  // v2.177 `choice` on a line: [{label, sub, set: mission flag, cost: gold, charm: painting}]. A choice already made (a reload in
+  // the middle of the scene) is skipped, so nobody pays twice. `when` / `until` are asked as the scene goes on, so lines can answer it.
+  const told = (l) => !mission || (!(l.when && !mission.has(l.when)) && !(l.until && mission.has(l.until)) && !(l.choice && l.choice.some((o) => mission.has(o.set))));
+  const nextLine = (from) => { let i = from; while (i < scene.lines.length && !told(scene.lines[i])) i++; return i; };
+  function showPick() {
+    const l = scene.lines[scene.i]; scene.pick = 0; $('xLine').classList.add('pick'); $('xPick').classList.remove('hidden'); $('xPick').innerHTML = '';
+    l.choice.forEach((o, i) => {
+      const poor = o.cost > save.gold, b = document.createElement('button'); b.disabled = poor; b.innerHTML = o.label + '<small>' + (o.cost ? o.cost + ' gold' + (poor ? ' · you have ' + save.gold : ' · ' + o.sub) : o.sub) + '</small>';
+      b.addEventListener('click', (e) => { e.stopPropagation(); choose(i); }); $('xPick').appendChild(b);
+    });
+  }
+  function choose(i) {
+    const l = scene && scene.lines[scene.i], o = l && l.choice && l.choice[i]; if (!o || $('xPick').classList.contains('hidden')) return;
+    if (o.cost && !save.spend(o.cost)) { sfx.error(); return; }
+    if (o.cost) paintCounts(); if (o.charm) worldSave.setCharm(o.charm); mission.set(o.set); sfx.select(); goOn();
+  }
+  function movePick(d) { const b = [...$('xPick').children]; if (!scene || !b.length) return; for (let n = 0; n < b.length; n++) { scene.pick = (scene.pick + d + b.length) % b.length; if (!b[scene.pick].disabled) break; } b.forEach((q, i) => q.classList.toggle('on', i === scene.pick)); sfx.select(); }
+  function showLine() {
+    const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
+    stageOf(l); $('xPick').classList.add('hidden'); $('xLine').classList.remove('pick');
     const img = $('xWho'), src = speakerImg(l.who);
     img.style.display = src ? '' : 'none'; if (src) img.src = src;
     img.className = src.startsWith('assets/sprites/') ? 'full' : src.startsWith('assets/') ? 'photo' : '';
@@ -1484,20 +1509,19 @@ export function initExplore(deps) {
     scene.t = 0; scene.shown = 0; $('xText').textContent = '';
   }
   function playScene(id) {
-    const told = (l) => !mission || !((l.when && !mission.has(l.when)) || (l.until && mission.has(l.until)));   // v2.147 a line can depend on a flag of the mission
-    const hits = haul.bumps(), lines = SCENES[id] && SCENES[id].filter(told).map((l) => ({ ...l, text: named(l.bumps ? l.bumps[Math.min(2, hits)].replaceAll('{n}', hits) : l.text) }));
-    if (!lines || save.seen(id) || scene) return Promise.resolve(false);
+    const hits = haul.bumps(), lines = SCENES[id] && SCENES[id].map((l) => ({ ...l, text: named(l.bumps ? l.bumps[Math.min(2, hits)].replaceAll('{n}', hits) : l.text) }));
+    if (!lines || !lines.some(told) || save.seen(id) || scene) return Promise.resolve(false);
     return new Promise((resolve) => {
       scene = { id, lines, i: 0, focus: null, t: 0, shown: 0, resolve, pov };
       path = null; pending = null; if (built) built.marker.visible = false;
       if (pov) { pov = false; applyView(); }
       document.body.classList.add('xScene'); sceneEl.classList.remove('hidden');
-      showLine(); if (deps.onScene) deps.onScene(id);
+      scene.i = nextLine(0); showLine(); if (deps.onScene) deps.onScene(id);
     });
   }
   function endScene() {
     const s = scene; if (!s) return;
-    save.see(s.id); scene = null;
+    save.see(s.id); scene = null; me.pose = null;
     document.body.classList.remove('xScene'); sceneEl.classList.add('hidden');
     if (s.pov) { pov = true; camYaw = me.face; applyView(); }
     paintCounts(); paintRadar(); if (deps.onScene) deps.onScene(null);
@@ -1507,11 +1531,18 @@ export function initExplore(deps) {
     if (!scene) return;
     const text = scene.lines[scene.i].text;
     if (scene.shown < text.length) { scene.t = 99; return; }
-    sfx.select();
-    if (++scene.i >= scene.lines.length) endScene(); else showLine();
+    if (scene.lines[scene.i].choice) { if (scene.pick !== undefined && $('xPick').querySelector('.on')) choose(scene.pick); return; }   // tapping past a choice does nothing; keys and pads confirm the marked one
+    sfx.select(); goOn();
+  }
+  function goOn() { scene.i = nextLine(scene.i + 1); if (scene.i >= scene.lines.length) endScene(); else showLine(); }
+  // SKIP goes to the end, or to the next thing you have to decide.
+  function skipScene() {
+    if (!scene) return; const cur = scene.lines[scene.i]; if (cur.choice) { scene.t = 99; return; }
+    let i = scene.i; while ((i = nextLine(i + 1)) < scene.lines.length) { stageOf(scene.lines[i]); if (scene.lines[i].choice) { scene.i = i; showLine(); scene.t = 99; return; } }
+    endScene();
   }
   sceneEl.addEventListener('click', (e) => { if (e.target.id === 'xSkip') return; advance(); });
-  $('xSkip').addEventListener('click', () => { sfx.deselect(); endScene(); });
+  $('xSkip').addEventListener('click', () => { sfx.deselect(); skipScene(); });
   // Story beats for the current zone, in order (each plays once).
   async function storyBeats() {
     const sc = zone.scenes || {};
@@ -1604,7 +1635,7 @@ export function initExplore(deps) {
     if (!active || e.defaultPrevented || (deps.blocked && deps.blocked())) return;
     const k = e.key.toLowerCase();
     if (!shop.classList.contains('hidden')) { if (k === 'escape') shop.classList.add('hidden'); return; }
-    if (scene) { if (k === 'escape') endScene(); else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); advance(); } return; }
+    if (scene) { if (k === 'escape') skipScene(); else if (k.startsWith('arrow') || k === 'a' || k === 'd') movePick(k === 'arrowleft' || k === 'arrowup' || k === 'a' ? -1 : 1); else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); advance(); } return; }
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); }
     else if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); interact(); }
     else if (k === 'escape') exitHub();
@@ -1619,7 +1650,7 @@ export function initExplore(deps) {
     padMove = { x: 0, y: 0 }; padLook = false;
     if (!active) return;
     if (arrival.on) { if (f.pressed.size) arrival.skip(); return; }
-    if (scene) { if (f.pressed.has('A')) advance(); else if (f.pressed.has('B') || f.pressed.has('MENU')) { sfx.deselect(); endScene(); } return; }
+    if (scene) { if (f.pressed.has('A')) advance(); else if (f.pressed.has('B') || f.pressed.has('MENU')) { sfx.deselect(); skipScene(); } else if (f.pressed.has('LEFT') || f.pressed.has('UP')) movePick(-1); else if (f.pressed.has('RIGHT') || f.pressed.has('DOWN')) movePick(1); return; }
     const P = f.pressed, h = f.held;
     padMove.x = Math.max(-1, Math.min(1, f.ls.x + (h.has('LEFT') ? -1 : h.has('RIGHT') ? 1 : 0)));
     padMove.y = Math.max(-1, Math.min(1, f.ls.y + (h.has('UP') ? -1 : h.has('DOWN') ? 1 : 0)));
@@ -1676,7 +1707,7 @@ export function initExplore(deps) {
     if (keys.has('s') || keys.has('arrowdown')) iy += 1;
     let thunk = false, mx = 0, mz = 0, mag = Math.min(1, Math.hypot(ix, iy));
     const canMove = !busy && !scene && shop.classList.contains('hidden');
-    if (scene) { scene.t += dt; const text = scene.lines[scene.i].text, n = Math.min(text.length, Math.floor(scene.t * 45)); if (n !== scene.shown) { scene.shown = n; $('xText').textContent = text.slice(0, n); } }
+    if (scene) { scene.t += dt; const text = scene.lines[scene.i].text, n = Math.min(text.length, Math.floor(scene.t * 45)); if (n !== scene.shown) { scene.shown = n; $('xText').textContent = text.slice(0, n); } if (scene.shown >= text.length && scene.lines[scene.i].choice && $('xPick').classList.contains('hidden')) showPick(); }
     if (canMove && mag > 0.15) {
       // Screen directions on the ground: right = camera right, up = away from the camera.
       right.setFromMatrixColumn(cam().matrixWorld, 0).setY(0).normalize();
@@ -1708,7 +1739,7 @@ export function initExplore(deps) {
     pl.body.rotation.x = me.moving && !zone.pace ? 0.1 : 0;
     if (zone.stomp) stomp(dt);
     if (built.wagon || built.roll || zone.whispers || haul.busy) haul.step(dt, thunk, busy || !!scene);
-    if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
+    if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.pose && pl.ud.ink.has(me.pose) ? me.pose : me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
     // Story companions keep a step behind you.
     for (const o of built.mates) {
       const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz);
@@ -1866,7 +1897,7 @@ export function initExplore(deps) {
     },
     // v2.155 the place itself, without walking into it (a fight from before a reload goes on there)
     goTo(id) { if (!active && !mission) { if (placeAt(id) && worldSave.where !== id) worldSave.setWhere(id); if (zone.id !== worldSave.where) useZone(worldSave.where); } return zone; },
-    get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene: endScene, playScene, travel,
+    get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene, choose, playScene, travel,
     get life() { const l = built && built.scene.getObjectByName('inkLife'); return l ? l.userData.life : []; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.

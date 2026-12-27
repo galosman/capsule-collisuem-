@@ -8,6 +8,7 @@ import { SQUARE_SCENES, SQUARE_SPEAKERS } from './squareStory.js';
 import { WAGON_SCENES, WAGON_SPEAKERS } from './wagonStory.js';
 import { COLD_SCENES, COLD_SPEAKERS } from './coldStory.js';
 import { HUNT_SCENES, HUNT_SPEAKERS } from './beakHunt.js';
+import { ROAD_SCENES, ROAD_SPEAKERS } from './seraRoad.js';
 
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
@@ -29,7 +30,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, ROAD_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -227,6 +228,7 @@ export const CAMPAIGN_SCENES = {
     { who: 'lead', text: 'Jude heard it. We just had to get it out.', focus: null },
     { who: 'radio', text: 'You\'re alive! You\'re all alive! ...I mean. Good. Come home.' }
   ],
+  ...ROAD_SCENES,   // v2.177 the road northeast (seraRoad.js)
   ...HUNT_SCENES,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
   ...SQUARE_SCENES,   // v2.136 The Square, Seraphina's prologue (squareStory.js)
   ...COLD_SCENES,   // v2.148 Cleo's prologue (coldStory.js)

@@ -2019,6 +2019,8 @@ export function laneTiles(from, d, len = SIZE, board = null, state = null) {
 }
 
 // Why the ability can't be used right now, or null if it can.
+// v2.177 Seraphina takes a Quota off somebody (seraRoad.js): only people with a `weakQuota`, and only once they are worn down.
+export const canCleanse = (f) => { const w = cfgOf(f).weakQuota; return !!w && f.hp <= f.maxHp * w; };
 export function abilityBlocked(state, u) {
   const ab = abilityOf(u);
   if (!ab) return 'none';
@@ -2099,6 +2101,8 @@ export function abilityTargets(state, u) {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'ally') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'cleanse') {
+    for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
     for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ ...(isDome(f) ? domeTiles(f).find((t) => !unitAt(state, t.x, t.z)) || domeTiles(f)[4] : { x: f.x, z: f.z }), unitId: f.id });
   } else if (ab.kind === 'slam') {
@@ -2283,6 +2287,8 @@ export function performAbility(state, u, x, z) {
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+  } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
+    const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
   else if (ab.id === 'formation') {
     ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; if (!abilityOf(a).quick) giveBack(state, a); return a.id; });

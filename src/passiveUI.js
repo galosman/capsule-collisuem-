@@ -1,5 +1,6 @@
 // The screen where you spend the points of your character's leveled passive (storyPassive.js), its box on the result screen
 // and the small LV chip in the city. Markup + CSS from here; the numbers and the save live elsewhere.
+import { PAINTINGS } from './seraRoad.js';
 import { DROPS, DROP_IDS, sourceText } from './ultDrops.js';
 import { ultSpeed, usesText } from './commanders.js';
 import { TRACKS, TRACK_IDS, TRACK_MAX, trackText } from './storyPassive.js';
@@ -70,6 +71,7 @@ export function createPassiveUI({ save, sfx, dev = false, ults = false, own = ()
     const s = save(), i = s.levelInfo, free = s.freePoints, pts = s.points;
     sheet.innerHTML = '<button class="pfX" aria-label="Close">✕</button>' + tabs() + '<h2>YOUR PASSIVE · LV ' + i.level + '</h2><div style="font-size:12px;color:#c2cbd8">' + progress(i) + '</div>' + bar(i) +
       '<p class="plSub">Win story fights for XP. Beaten packs come back, bosses never get stronger than their own level. Works in Story mode only.</p>' +
+      (PAINTINGS[s.charm] ? '<p class="plSub" id="plCharm">🎨 Lucien’s painting, <b>' + PAINTINGS[s.charm].name + '</b>: ' + PAINTINGS[s.charm].text + ' until you win a Story fight.</p>' : '') +
       '<div class="free">' + (free ? pointsWord(free) + ' TO SPEND' : 'NO POINTS LEFT · ONE PER LEVEL') + '</div>' +
       TRACK_IDS.map((t) => { const d = TRACKS[t], n = pts[t];
         return '<div class="tr"><button data-t="' + t + '" data-d="-1" aria-label="Take a point out of ' + d.name + '"' + (n ? '' : ' disabled') + '>−</button><div><b style="color:' + d.color + '">' + d.name.toUpperCase() + ' ' + n + '</b><small>' + (n ? trackText(t, n) : d.text) + '</small><span class="pips">' +

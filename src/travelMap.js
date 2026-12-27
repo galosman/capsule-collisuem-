@@ -17,6 +17,7 @@ export const SPOTS = {
   market: { x: 0.422, y: 0.505, side: 'l' },
   therma: { x: 0.586, y: 0.43, side: 't' },
   south: { x: 0.385, y: 0.715, side: 'l' },
+  tollbridge: { x: 0.645, y: 0.655, side: 'r' },   // v2.177 the road out of Ashford to the northeast
   // dev only: the prologues (`origin` = campaign.js id). Everybody else reads these two as plain landmarks.
   aethel: { x: 0.724, y: 0.575, side: 'b', origin: 'kael' },
   docks: { x: 0.536, y: 0.64, side: 'b', origin: 'orphan' },

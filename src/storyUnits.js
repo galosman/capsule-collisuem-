@@ -10,11 +10,13 @@ import { RAGE, LAST_CALL, RED_ARC } from './rage.js';
 import { LEVEL5_UNIT } from './levelFive.js';
 import { COLD_UNITS } from './coldStory.js';
 import { HUNT_UNITS } from './beakHunt.js';
+import { ROAD_UNITS } from './seraRoad.js';
 
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
 
 export const STORY_UNITS = {
+  ...ROAD_UNITS,   // v2.177 the toll bridge (seraRoad.js)
   ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)
   // Kael before the Enforcers (form kael_pre_enforcer): leads the harbor fights, no ULT. One slot, and (Justin) the one
   // story piece that is also a normal capsule: `roster: true` puts him in the ROSTER, finishing the harbor unlocks him.

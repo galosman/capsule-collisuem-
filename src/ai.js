@@ -449,6 +449,8 @@ function abilityOptions(state, ctx, prof, u) {
       }
       out.push({ score: v - 0.9, action: act(t) });
     }
+  } else if (ab.id === 'cleanse') {   // as good as a knock-out
+    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, f.hp) - 0.8, action: act(t) }); }
   } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
     // v2.41 orphans: Talia's strike comes with a free move (worth a little), Ezra's shot reaches 6 tiles.
     for (const t of targets) {

@@ -20,6 +20,7 @@ import { PLACE_NAMES } from './placeNames.js';
 import { ROOMS, withRooms } from './storyRooms.js';
 import { SQUARE } from './squareZone.js';
 import { MARKET, KHEMET_VIADUCT, THERMA_SUBWAY } from './blackMarket.js';
+import { TOLL, ASHFORD_TOLL_ROAD } from './seraRoad.js';   // the toll bridge (v2.177)
 import { SOUTH, ASHFORD_SOUTH_TRAIN } from './southZone.js';   // the South (v2.78)
 
 export const WALKABLE = new Set(['.', 'D', 'P', '=', 'r', 'S', 'H']);
@@ -87,7 +88,7 @@ const ASHFORD = {
   signs: [{ text: 'SLUM SECTOR 3', x: 11.5, z: 5, y: 2.3 }],
   labels: [{ text: '⚠ WILD ENCOUNTER', kind: 'wild', x: 22.5, z: 7, y: 2.2 }, { text: 'TRADER · CARDS FOR GOLD', kind: 'trader', x: 17.5, z: 5.6, y: 3.0 }],
   scenes: { enter: null, cleared: 'ashford-gate', clearedBy: ['ash-ember', 'ash-tide', 'ash-enforcer'] },
-  preview: { rects: [], exits: [ASHFORD_SOUTH_TRAIN] }   // testers only, until the South opens to everyone
+  preview: { rects: [], exits: [ASHFORD_SOUTH_TRAIN, ASHFORD_TOLL_ROAD] }   // testers only, until the South / the toll bridge open to everyone
 };
 
 // Khemet – the Border Necropolis (v2.22): desert ruins past the Ashford gate, a cursed rift with two stone bridges,
@@ -216,7 +217,7 @@ const THERMA = {
 };
 
 // `ZONES` = the cities (each has a pin on the travel map); ROOMS (storyRooms.js) hang on a city. placeAt finds either.
-export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: withRooms(KHEMET), therma: withRooms(THERMA), market: MARKET, south: withRooms(SOUTH) };
+export const ZONES = { square: SQUARE, ashford: ASHFORD, khemet: withRooms(KHEMET), therma: withRooms(THERMA), market: MARKET, south: withRooms(SOUTH), tollbridge: TOLL };
 export const placeAt = (id) => ZONES[id] || ROOMS[id];
 // Unreleased places: a zone marked `tester` and the `preview` parts of another zone only exist for testers.
 const previewed = new Map();

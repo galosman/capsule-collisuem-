@@ -7,6 +7,7 @@ import { MARKET_LOOK, marketTile, marketObstacle, marketSurroundings } from './b
 import { SQUARE_LOOK, squareTile, squareObstacle, squareSurroundings } from './squareLook.js';
 import { BATH_LOOK, bathTile, bathObstacle, bathSurroundings } from './homeLook.js';
 import { ROOM_LOOKS, isRoom, roomTiles, roomObstacle, roomSurroundings } from './storyRoomsLook.js';
+import { BRIDGE_LOOK, bridgeTile, bridgeObstacle, bridgeSurroundings } from './seraRoadLook.js';
 import { TRAMYARD_LOOK, tramTile, tramObstacle, tramSurroundings } from './levelFiveLook.js';
 
 const AETHEL_TILES = { Plains: 0x9c9080, Water: 0x4d7078, Forest: 0x6f7a58, Lava: 0x5c0f1e, Ice: 0x9cc8e6 };
@@ -39,6 +40,7 @@ export const STORY_LOOKS = {
   },
   bathroom: BATH_LOOK,   // v2.139 Seraphina's home (homeLook.js)
   square: SQUARE_LOOK,   // v2.136 Ashford's art quarter (squareLook.js)
+  tollbridge: BRIDGE_LOOK,   // v2.177 the old bridge out of Ashford (seraRoadLook.js)
   tramyard: TRAMYARD_LOOK,   // v2.88 the old tram stop (levelFiveLook.js)
   market: MARKET_LOOK   // v2.77 the Quota Black Market (blackMarketLook.js)
 };
@@ -63,9 +65,9 @@ export const storyPaint = (T) => {
     blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
   };
   return {
-    ...roomTiles(T), 'market.Plains': marketTile(T), 'tramyard.Plains': tramTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
+    ...roomTiles(T), 'market.Plains': marketTile(T), 'tramyard.Plains': tramTile(T), 'tollbridge.Plains': bridgeTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
     'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
-    'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
+    'tollbridge.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
     'aethel.Lava': crimson, 'aethelRed.Lava': crimson, 'cellar.Lava': crimson
   };
@@ -76,6 +78,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
   if (theme === 'market') return marketObstacle(kit, kind, x, z);
   if (theme === 'square') return squareObstacle(kit, kind, x, z);
   if (theme === 'bathroom') return bathObstacle(kit, kind, x, z);
+  if (theme === 'tollbridge') return bridgeObstacle(kit, kind, x, z);
   if (theme === 'tramyard') return tramObstacle(kit, kind, x, z);
   const { M, MT, shared, glowSprite } = kit, g = new THREE.Group(), alt = (x * 7 + z * 3) % 2 === 0, mesh = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
   let anim = null;
@@ -115,6 +118,7 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
   if (theme === 'market') return marketSurroundings(kit, size, ts, look, rnd);
   if (theme === 'square') return squareSurroundings(kit, size, ts, look, rnd);
   if (theme === 'bathroom') return bathSurroundings(kit, size, ts);
+  if (theme === 'tollbridge') return bridgeSurroundings(kit, size, ts, look, rnd);
   if (theme === 'tramyard') return tramSurroundings(kit, size, ts, look, rnd);
   const { M, MT, shared, glowSprite, boxes, windows, particles, occInst } = kit;
   const group = new THREE.Group(), anim = [], half = size * ts / 2, red = theme === 'aethelRed', ruin = theme === 'aethelRuins';
