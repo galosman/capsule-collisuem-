@@ -56,7 +56,7 @@ If the tool says the canvas grew (effects below the feet / above the head), set 
 
 Commanders: `ult` once-sequence plays on their ULT; `skill` once-sequence plays before any ability effect of that unit.
 `"as": "otherId"` in the manifest reuses another id's art (e.g. `"mayor": {"as": "therma"}`).
-`release` (v2.185): art whose `ult` drawings end wound up plays this once-sequence when the ULT goes off (Cleo borrows it from her attack).
+`release` (v2.186): art whose `ult` drawings end wound up plays this once-sequence when the ULT goes off (Cleo borrows it from her attack).
 
 ## Loading (v2.56)
 The game waits only for `manifest.json` and each `<id>.png` before it starts. Everything in the `<id>/` folders

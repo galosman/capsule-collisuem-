@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.185.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.186.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -487,7 +487,7 @@ Current version: **2.185.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Seraphina is famous (Justin): `src/seraFame.js` + NPC field `sera: [lines]`. In a zone with `fans` you walk as her while she leads your Story team, and passers-by ask if it is true that she cleanses Quotas.
   - Kwame goes on the London Beak mission with Sera (Justin): he is `huntGuard` in beakHunt.js, same numbers as before.
   - Tests `tests/crowd.test.mjs`, `tools/e2e-crowd.mjs W H tag` (QUICK=1, ART=classic, URL env without a query for live).
-- Cleo's full animation kit (v2.185, Justin's six sheets 2026-12-27, originals /mnt/project-files/commanders/cleo/sheets/): idle 12, walk 4, attack 6 (thrust in drawing 3), hit 6, ko 6, ult 6. Cut by `python3 -I tools/cut-cleo.py SHEETS_DIR [preview.jpg]` (needs scipy; prints the manifest h / y0; a redrawn sheet = same file name, run it again). Also shows as `cleoHood` in her prologue (`as`), until the hoodie gets its own art.
+- Cleo's full animation kit (v2.186, Justin's six sheets 2026-12-27, originals /mnt/project-files/commanders/cleo/sheets/): idle 12, walk 4, attack 6 (thrust in drawing 3), hit 6, ko 6, ult 6. Cut by `python3 -I tools/cut-cleo.py SHEETS_DIR [preview.jpg]` (needs scipy; prints the manifest h / y0; a redrawn sheet = same file name, run it again). Also shows as `cleoHood` in her prologue (`as`), until the hoodie gets its own art.
   - Her ULT sheet ends with the staff raised, so the moment it goes off is borrowed: manifest `reuse` `release` = attack drawings 3 to 6 (`letGo` in main.js). A drawn release from Justin = put it in as a `release` loop and drop that line. Royal Decree plays `skill` = the raised staff from the ULT drawings.
   - A fielded commander's ULT: camera and glow now go to them, not to the advisor (`who` in ultScene). Commanders show their own picture on the info card and the TEAM strip.
   - Test `tools/e2e-cleo.mjs W H tag` (URL env without a query for live).

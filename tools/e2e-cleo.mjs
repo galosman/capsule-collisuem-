@@ -1,4 +1,4 @@
-// v2.185 Cleo's full animation kit: every loop loads, plays when it should, and her ULT lets go of the raised staff.
+// v2.186 Cleo's full animation kit: every loop loads, plays when it should, and her ULT lets go of the raised staff.
 // Usage: node tools/e2e-cleo.mjs W H tag   (URL env = live, without a query)
 import path from 'path'; import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';

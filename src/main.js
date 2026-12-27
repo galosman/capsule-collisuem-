@@ -132,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.185.0';
+const VERSION = '2.186.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1624,7 +1624,7 @@ function castUlt(sv, extra = 0, from = 0) {   // from = the drawing a sequence s
   const hold = Math.max(1850, seqMs + 350) + extra;
   sv.castUntil = gameNow() + hold; after(hold + 50, () => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); });
 }
-// v2.185 art that only winds up in its ULT drawings (Cleo's raised staff) lets go with a 'release' sequence
+// v2.186 art that only winds up in its ULT drawings (Cleo's raised staff) lets go with a 'release' sequence
 function letGo(sv) {
   if (!(sv && sv.ink && sv.ink.seq && sv.ink.seq('release'))) return;
   sv.castUntil = 0; const ms = sv.ink.play('release'); after(ms + 60, () => { if (sv.ink.state === 'release') sv.ink.setFrame(restFrame(sv)); });
@@ -1659,7 +1659,7 @@ async function dropScene(ev, name, sp, mine) {
 async function ultScene(ev) {
   armFinish(ev.team, { kind: 'cmd' });
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
-  const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv, who = cv && cv !== sv ? fl : sym;   // whoever casts: the camera and the glow go there (v2.185)
+  const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv, who = cv && cv !== sv ? fl : sym;   // whoever casts: the camera and the glow go there (v2.186)
   const sp = who ? uPos(who) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
   if (cv) { cv.flashT = 0.5; focusOn([who], 0.5); }
