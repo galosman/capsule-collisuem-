@@ -13,6 +13,7 @@ import { fanTalk } from './seraFame.js';   // strangers who recognize Seraphina
 import { crowdMesh } from './crowd.js';   // passers-by
 import { banterTalk } from './thermaTeam.js';
 import { createArrival } from './arrivalCard.js';
+import { createChant } from './chant.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
 import { ZONES, placeAt, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
@@ -917,7 +918,7 @@ export function initExplore(deps) {
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
-    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); const c = !mission && crowdMesh(zone, grid, { me: () => me, share: () => (dark() ? zone.crowd.night || 1 : 1), dim: () => (dark() ? 0.8 : 0.94) }); if (c) scene.add(c); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
+    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); const c = (!mission || (zone.crowd && zone.crowd.mission)) && crowdMesh(zone, grid, { loud: () => chant.level, me: () => me, share: () => (dark() ? zone.crowd.night || 1 : 1), dim: () => (dark() ? 0.8 : 0.94) }); if (c) scene.add(c); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
     const shines = []; city.group.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.vertexColors && o.material.blending === THREE.NormalBlending && o !== city.roof && o !== city.evening) shines.push(o.material); });   // windows, signs, fire
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
@@ -1558,6 +1559,17 @@ export function initExplore(deps) {
   document.body.appendChild(sceneEl);
   // v2.91 a memory: whoever he looks at flickers into somebody else for a moment (scene line `mem: [picture, picture]`).
   const memEl = document.createElement('div'); memEl.id = 'xMem'; memEl.className = 'hidden'; sceneEl.prepend(memEl);
+  // v2.184 a crowd that chants along, press cameras (chant.js). Words and flashes come up over the people in front of the stage.
+  const chant = createChant(sceneEl, {
+    sfx, calm: () => !!(deps.calm && deps.calm()), beat: (l) => { quake = Math.max(quake, l * 0.45); },
+    spots() { const c = zone.crowd && zone.crowd.rally || zone.npcs.map((n) => [n.x, n.z]), out = []; for (const [x, z] of c) { const p = new THREE.Vector3(X(x + 0.5), 1.5, Z(z + 0.5)).project(cam()); if (p.z < 1 && Math.abs(p.x) < 0.98 && p.y > -0.55 && p.y < 0.72) out.push({ x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }); } return out; }
+  });
+  const npcOf = (id) => built && built.npcs.find((q) => q.n.id === id);
+  // Somebody holds a microphone from now on (line field `mic: npc`).
+  function holdMic(o) {
+    const g = new THREE.Group(), stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, 0.2, 8), new THREE.MeshLambertMaterial({ color: 0x20242c })), head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshLambertMaterial({ color: 0xc8d0dc, emissive: 0x30343c }));
+    head.position.y = 0.12; g.add(stem, head); g.position.set(0.2, 0.98, 0.24); g.rotation.z = 0.5; o.p.root.add(g);
+  }
   let scene = null, propUp;   // propUp = the close-up on screen
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
@@ -1598,6 +1610,11 @@ export function initExplore(deps) {
     if (l.show !== propUp) { propUp = l.show; $('xProp').innerHTML = PROPS[l.show] || ''; $('xProp').classList.toggle('hidden', !PROPS[l.show]); if (PROPS[l.show]) sfx.select(); }   // a close-up (storyProps.js)
     memEl.classList.toggle('hidden', !l.mem); memEl.innerHTML = l.mem ? l.mem.map((s) => '<i style="background-image:url(' + s + ')"></i>').join('') : ''; if (l.mem) sfx.ultDrop();
     if (l.run) { const o = built && built.npcs.find((q) => q.n.id === l.run[0]); if (o) { o.run = { t: T, x: o.p.root.position.x, z: o.p.root.position.z, tx: X(l.run[1]), tz: Z(l.run[2]) }; for (let i = 0; i < 6; i++) setTimeout(() => sfx.boot(0.5 - i * 0.07), i * 190); } }   // [who, x, z] = they run there
+    if (l.go) { const o = npcOf(l.go[0]); if (o) { o.go = { t: T, x: o.p.root.position.x, z: o.p.root.position.z, tx: X(l.go[1] + 0.5), tz: Z(l.go[2] + 0.5) }; sfx.swoosh(); } }   // [who, x, z] = a quick dash, and they stay there
+    if (l.mic) { const o = npcOf(l.mic); if (o) { holdMic(o); sfx.feedback(); } }
+    if (l.flash) chant.flash(l.flash);
+    if (l.shout) sfx.shout();
+    if (l.chant) chant.start(l.chant, goOn);
     if (l.act === 'unroll') haul.unroll();   // v2.146 Cleo's entrance (wagonPlay.js)
     if (l.quake) { quake = l.quake; sfx.rumble(); }
     if (l.rise) { const o = built && built.encs.find((q) => q.e.id === l.rise); if (o) { o.rise = T; splash(o.e.x, o.e.z); } }
@@ -1615,7 +1632,7 @@ export function initExplore(deps) {
     });
   }
   function endScene() {
-    const s = scene; if (!s) return;
+    const s = scene; if (!s) return; chant.stop();
     save.see(s.id); scene = null; me.pose = null;
     document.body.classList.remove('xScene'); sceneEl.classList.add('hidden');
     if (s.pov) { pov = true; camYaw = me.face; applyView(); }
@@ -1623,7 +1640,7 @@ export function initExplore(deps) {
     s.resolve(true);
   }
   function advance() {
-    if (!scene) return;
+    if (!scene) return; if (chant.on) { chant.tap(); return; }
     const text = scene.lines[scene.i].text;
     if (scene.shown < text.length) { scene.t = 99; return; }
     if (scene.lines[scene.i].choice) { if (scene.pick !== undefined && $('xPick').querySelector('.on')) choose(scene.pick); return; }   // tapping past a choice does nothing; keys and pads confirm the marked one
@@ -1856,7 +1873,7 @@ export function initExplore(deps) {
     if (flee && !scene && (!busy || flee.done)) runFlee(dt);
     stepTrail();
     stepPuffs(dt);
-    for (const b of built.beacons) if (b.visible) { b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.pin.visible = !pov || Math.hypot(b.position.x - povPos.x, b.position.z - povPos.z) > (built.wagon ? 6.5 : 3); b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
+    for (const b of built.beacons) if (b.visible) { b.scale.setScalar(scene ? 0.001 : 1); b.userData.pin.position.y = 2.45 + 0.14 * Math.sin(T * 4); b.userData.pin.rotation.y = T * 2; b.userData.pin.visible = !pov || Math.hypot(b.position.x - povPos.x, b.position.z - povPos.z) > (built.wagon ? 6.5 : 3); b.userData.ring.scale.setScalar(1 + 0.12 * Math.sin(T * 4)); }
     if (built.city.anim) built.city.anim(T, dt);
     // Wild monsters idle and watch you; NPCs bob and turn to you when close.
     for (const o of built.encs) {
@@ -1877,6 +1894,7 @@ export function initExplore(deps) {
       if (o.n.walk && !scene) stepWalker(o, dt);
       if (o.run) { const k = Math.min(1, (T - o.run.t) / 1.5), r = o.p.root; r.position.set(o.run.x + (o.run.tx - o.run.x) * k, 0, o.run.z + (o.run.tz - o.run.z) * k); r.rotation.y = Math.atan2(o.run.tx - o.run.x, o.run.tz - o.run.z); o.p.body.position.y = Math.abs(Math.sin(k * 22)) * 0.1; r.visible = k < 1; continue; }
       const bb = o.p.ud && o.p.ud.ink, drawn = bb && bb.entry.loops && bb.entry.loops.idle;   // a drawn idle replaces the bob
+      if (o.go) { const k = Math.min(1, (T - o.go.t) / 0.32), r = o.p.root; r.position.x = o.go.x + (o.go.tx - o.go.x) * k; r.position.z = o.go.z + (o.go.tz - o.go.z) * k; if (k >= 1) o.go = null; }
       if (o.n.pose) {   // lying where they fell: the last drawing of that pose, no turning, no bob
         if (bb && bb.seq && bb.seq(o.n.pose)) { if (bb.state !== o.n.pose) { bb.play(o.n.pose); bb.t0 = -99; } bb.tick(T); } else if (!bb) o.p.body.rotation.x = -1.45;
         continue;

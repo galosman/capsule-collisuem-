@@ -93,8 +93,8 @@ void main() {
   gl_FragColor = vec4(col, min(1.0, t.a * 1.3) * vLook.y);
   #include <colorspace_fragment>
 }`;
-// me = () => your cell position, share = () => how many are out right now (0-1), dim = () => how bright they are.
-export function crowdMesh(zone, grid, { me, share = () => 1, dim = () => 1 }) {
+// loud = () => how much they are chanting (0-1): everybody jumps. me = () => your cell position, share = () => how many are out right now (0-1), dim = () => how bright they are.
+export function crowdMesh(zone, grid, { me, share = () => 1, dim = () => 1, loud = () => 0 }) {
   const D = zone.crowd; if (!D) return null; const crowd = makeCrowd(zone, grid), { list } = crowd, n = list.length, W = zone.w / 2, H = zone.h / 2;
   const g = new THREE.InstancedBufferGeometry(), at = {}, quad = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], uv = [0, 0, 1, 0, 1, 1, 0, 1];
   g.setAttribute('position', new THREE.Float32BufferAttribute([...quad, ...quad], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([...uv, ...uv], 2)); g.setAttribute('aCard', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1));
@@ -115,7 +115,7 @@ export function crowdMesh(zone, grid, { me, share = () => 1, dim = () => 1 }) {
       const front = p.d - md, off = Math.abs(p.wx * right.x + p.wz * right.z - ms);   // between you and the camera
       const want = flat ? (front > 0.1 && front < S / tilt + 0.3 && off < 0.75 ? 0.28 : 1) : Math.max(0, Math.min(1, (Math.hypot(p.wx - cam.position.x, p.wz - cam.position.z) - 1.7) / 1.2)) * (front > -0.2 && off < 0.7 ? 0.3 : 1);
       p.veil = p.veil === undefined ? want : p.veil + (want - p.veil) * (1 - Math.exp(-dt * 8)); p.gait = (p.gait || p.seed * 6.283) + dt * p.going * (p.v || 0) * 8.5;
-      const cheer = p.mode === 'rally' ? Math.max(0, Math.sin(now * 5.4 + p.seed * 6)) * 0.13 * Math.max(0, Math.min(1, Math.sin(now * 0.45) * 3)) : 0, bob = p.going ? Math.abs(Math.cos(p.gait)) * 0.045 : cheer;
+      const jump = p.going ? 0 : loud() * 0.26 * Math.max(0, Math.sin(now * 7 + p.seed * 2.2)), cheer = Math.max(jump, p.mode === 'rally' ? Math.max(0, Math.sin(now * 5.4 + p.seed * 6)) * 0.13 * Math.max(0, Math.min(1, Math.sin(now * 0.45) * 3)) : 0), bob = p.going ? Math.abs(Math.cos(p.gait)) * 0.045 : cheer;
       const c = p.look % D.across, l = Math.floor(p.look / D.across), u0 = (c + 0.004) / D.across, u1 = (c + 0.996) / D.across, v1 = 1 - (l + 0.004) / D.down, v0 = 1 - (l + 0.996) / D.down;
       at.iAt.array.set([p.wx, S, p.wz, p.a * p.veil], i * 4); at.iUv.array.set(p.left ? [u1, v0, u0, v1] : [u0, v0, u1, v1], i * 4); at.iMove.array.set([p.gait, p.going ? 1 : 0, bob], i * 3);
     });

@@ -15,6 +15,7 @@
 // board; one laid anywhere else catches nothing. Traps can be moved until he is beaten.
 import { SOUTH } from './southZone.js';
 import { MOTHER_STEP } from './motherScene.js';
+import { PRESS_STEPS, PRESS_ART, PRESS_CODA } from './pressStory.js';
 import { LAST_CALL, RED_ARC, RAGE } from './rage.js';
 
 // The cutscene of his past, right after he is caught. When Justin's movie is there: put the two files in place and set `ready`.
@@ -162,14 +163,15 @@ export const HUNT_SCENES = {
     { who: 'huntGuard', text: 'You heard him. Get your pencil.' },
     { who: 'huntBrother', text: 'I thought it would feel louder.' },
     S('It doesn’t. But tonight somebody gets home.', { focus: null }),
-    L('Breakfast? And then I’m sleeping for a week.')
+    L('Breakfast? And then I’m sleeping for a week.'),
+    N('That evening the lamps in the South are lit early. For once nobody walks home alone.', { focus: { x: 12, z: 14 } })
   ]
 };
 
 export const HUNT_MISSION = {
   id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat'],
-  coda: 'That evening the lamps in the South are lit early. For once nobody walks home alone.',
+  art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
+  coda: PRESS_CODA,
   steps: [
     MOTHER_STEP,   // a save that was already under way before v2.170 gets it once, on coming back
     { k: 'scene', id: 'bh-arrive' },
@@ -180,7 +182,8 @@ export const HUNT_MISSION = {
     { k: 'spot', spot: 'lamp', scene: 'bh-bait', goal: 'Put out the lamp and wait for him' },
     { k: 'battle', fight: 'beak', auto: true, goal: 'Face London Beak' },
     { k: 'video', id: 'beak-past', src: BACKSTORY.src, poster: BACKSTORY.poster, off: !BACKSTORY.ready },
-    { k: 'scene', id: 'bh-dawn' }
+    { k: 'scene', id: 'bh-dawn' },
+    ...PRESS_STEPS   // v2.184 Therma's press conference (pressStory.js)
   ]
 };
 

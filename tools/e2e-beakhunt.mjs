@@ -68,7 +68,10 @@ ok(await until(() => document.body.classList.contains('holdEnd'), null, 60000), 
 for (let i = 1; i < 22; i++) { if (await ev(() => !document.getElementById('result').classList.contains('hidden'))) break; await wait(450); await shot('end' + i); }
 await until(() => !document.getElementById('result').classList.contains('hidden')); await wait(300); console.log('won:', await page.textContent('#resultTitle'), await page.textContent('#resultText')); await shot('result');
 await ev(() => { const b = [...document.querySelectorAll('#result button')].find((q) => /CONTINUE/.test(q.textContent) && q.offsetParent) || document.getElementById('btnAgain'); b.click(); });
-ok(await scene('bh-dawn'), 'the morning after'); await wait(800); await shot('dawn'); await skip(); ok(await until(() => !!document.getElementById('cgDone')), 'CHAPTER COMPLETE'); await wait(300); await shot('done'); await click('#cgGo'); await wait(700); ok(await page.isVisible('#menu'), 'back on the menu');
+ok(await scene('bh-dawn'), 'the morning after'); await wait(800); await shot('dawn'); await skip();
+// v2.184 it ends on the press conference (all of it: tools/e2e-press.mjs)
+ok(await scene('pc-arrive'), 'three evenings later, in Therma City'); await wait(900); await shot('press'); await skip(); await wait(700); await use(...await goalAt()); ok(await scene('pc-stage'), 'up on the stage'); await wait(300); await ev(() => window.__capsule.explore().skipScene()); ok(await scene('pc-snatch'), 'Lucien takes the mic'); await skip();
+ok(await until(() => !!document.getElementById('cgDone')), 'CHAPTER COMPLETE'); await wait(300); await shot('done'); await click('#cgGo'); await wait(700); ok(await page.isVisible('#menu'), 'back on the menu');
 }
 // v2.169 just the boss fight, from the menu: the re-trace, undo, and what happens when Seraphina falls
 const before = await ev(() => JSON.stringify(window.__capsule.campaign.data.prologues.beakHunt || null)); await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnBeakFight'), 'button: ' + await page.textContent('#btnBeakFight')); await shot('button');

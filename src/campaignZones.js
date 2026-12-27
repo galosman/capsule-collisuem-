@@ -13,6 +13,8 @@ import { SQUARE_STORY } from './squareZone.js';
 import { WAGON_ZONE } from './wagonStory.js';
 import { COLD_ZONE } from './coldStory.js';
 import { HUNT_ZONE } from './beakHunt.js';
+import { ZONES } from './hubZones.js';
+import { pressZone } from './pressStory.js';
 import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
 import { PINE_ROAD, ROAD_WARROOM } from './rafiRoad.js';
 import { SERA_HOME } from './homeZone.js';
@@ -133,6 +135,7 @@ export const CAMPAIGN_ZONES = {
   nightcamp: CAMP_ZONE,
   pineroad: PINE_ROAD, roadwar: ROAD_WARROOM,   // v2.183 (rafiRoad.js)
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
+  pressDay: pressZone(ZONES.therma),   // v2.183 the square in front of Civic Hall, full of people (pressStory.js)
   tramlane: LANE_ZONE,
   barNight: BAR_NIGHT,   // v2.179 the bar while Phattra is in it
   tramyard: LEVEL5_ZONE   // v2.88 the old tram stop (levelFive.js)

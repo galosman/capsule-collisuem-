@@ -95,6 +95,13 @@ export const sfx = {
   squeak: (v = 1) => { tone(1150 + Math.random() * 160, 0.09, { type: 'triangle', vol: 0.03 * v, slide: 260 }); tone(1420, 0.12, { type: 'triangle', vol: 0.022 * v, slide: -330, delay: 0.1 }); },   // v2.146 the wagon wheel
   thud: () => { tone(120, 0.16, { type: 'triangle', vol: 0.26, slide: -60 }); noise(0.1, { vol: 0.16, freq: 700 }); },
   rumble: () => { noise(0.9, { vol: 0.3, freq: 160 }); tone(58, 0.9, { type: 'triangle', vol: 0.22, slide: -22 }); noise(0.25, { vol: 0.1, freq: 900 }); },   // v2.85 the ground gives way
+  // v2.184 the press conference: cameras, a microphone that whistles, somebody shouting into it, and a square full of people chanting
+  // SE-RA-THE-GREAT in stamps and claps (l = how many joined in, 0-1). Real recordings can replace them later; no AI voices.
+  shutter: () => { noise(0.03, { vol: 0.09, freq: 7000 }); noise(0.04, { vol: 0.06, freq: 4200, delay: 0.05 }); },
+  feedback: () => { tone(2480, 0.7, { vol: 0.045, slide: 340 }); tone(1240, 0.5, { type: 'triangle', vol: 0.03, slide: 120, delay: 0.05 }); noise(0.09, { vol: 0.2, freq: 900 }); },
+  shout: () => { for (const [d, f, l] of [[0, 392, 0.13], [0.15, 440, 0.13], [0.33, 392, 0.09], [0.45, 523, 0.36]]) { tone(f, l, { type: 'sawtooth', vol: 0.045, delay: d }); tone(f * 2, l, { type: 'triangle', vol: 0.05, delay: d }); noise(l, { vol: 0.05, freq: 2600, delay: d }); } },
+  clap: () => { noise(0.05, { vol: 0.2, freq: 3800 }); noise(0.06, { vol: 0.12, freq: 2600, delay: 0.025 }); },
+  chant: (l = 0.5) => { for (const [d, w] of [[0, 1], [0.17, 0.8], [0.36, 0.55], [0.5, 1.25]]) { const v = (0.12 + 0.3 * l) * w; tone(70, 0.2, { vol: v, slide: -22, delay: d }); noise(0.08, { vol: v * 0.6, freq: 3400, delay: d }); noise(d === 0.5 ? 0.55 : 0.14, { vol: v * 0.5, freq: 900 + 500 * l, delay: d + 0.01 }); } },
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },
   enemyTurn: () => { tone(300, 0.16, { type: 'sawtooth', vol: 0.06 }); tone(220, 0.24, { type: 'sawtooth', vol: 0.06, delay: 0.13 }); },
