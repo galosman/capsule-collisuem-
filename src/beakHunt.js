@@ -40,7 +40,7 @@ export const TRAP_SPOTS = TRAPS.map(([id]) => id);
 
 const NIGHT = 'seen:bh-dusk', WON = 'won:beak', by = (id, more) => ({ ...SOUTH.npcs.find((n) => n.id === id), ...more });
 export const HUNT_ZONE = {
-  ...SOUTH, id: 'southHunt', tester: false, name: 'The South', dusk: NIGHT, walker: 'seraphinaYoung',   // her everyday clothes (Justin) until the new drawings are there: also in the manifest (huntSeraphina), huntSera's picture and `last.face`
+  ...SOUTH, id: 'southHunt', tester: false, name: 'The South', dusk: NIGHT, walker: 'cmd:seraphina',   // the grown Sera (assets/sprites/seraphina, also huntSeraphina in the manifest)
  
   travel: undefined, trader: null, exits: [], caches: [], scenes: {}, labels: [],
   // At night he is out there: always near one of the three places the clues name.
@@ -71,7 +71,7 @@ export const HUNT_ZONE = {
 
 const FACE = 'assets/sprites/';
 export const HUNT_SPEAKERS = {
-  huntSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/portraits/seraphinaYoung.jpg' },
+  huntSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' },
   huntWasher: { name: 'Washerwoman', color: '#d8d0c0', img: FACE + 'ldnWasher.png' },
   huntSeller: { name: 'Vegetable Seller', color: '#b8d890', img: FACE + 'vegSeller.png' },
   huntCoalman: { name: 'Coalman', color: '#d8b890', img: FACE + 'ldnCoalman.png' },
@@ -170,7 +170,7 @@ export const HUNT_SCENES = {
 
 export const HUNT_MISSION = {
   id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['seraphinaYoung', 'lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
+  art: ['lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
   coda: PRESS_CODA,
   steps: [
     MOTHER_STEP,   // a save that was already under way before v2.170 gets it once, on coming back
@@ -194,7 +194,7 @@ export const HUNT_BATTLE = {
   goalText: 'Beat him. If Seraphina falls, the fight is lost.', chip: 'BEAT HIM · KEEP SERA STANDING', lose: 'Seraphina is down, and he is gone in the smoke. Try again.', winTitle: 'CAUGHT', win: 'He is breathing, and he won’t hurt anybody else.',
   // The last blow never kills him: Sera ends it with her art (caughtPlay.js). Each line is [name, text].
   last: {
-    kind: 'caught', who: 'beakBoss', hero: 'huntSeraphina', ult: 'Masterstroke', face: 'assets/portraits/seraphinaYoung.jpg',
+    kind: 'caught', who: 'beakBoss', hero: 'huntSeraphina', ult: 'Masterstroke', face: 'assets/avatars/seraphina.webp',
     before: [['London Beak', 'Perfect… one more… just one more…'], ['Seraphina', 'No. No more.']],
     after: [['The Brother', 'Finish it.'], ['Seraphina', 'It is finished. He lives, and he answers for every one of them.'], ['Seraphina', 'Take the mask off.']],
     log: 'Seraphina paints <b>London Beak</b> to the ground. He is caught, alive.'

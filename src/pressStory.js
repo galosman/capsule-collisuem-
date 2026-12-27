@@ -11,7 +11,7 @@ const UP = 'seen:pc-snatch';
 const FENCE = (r) => r[4] === 'B' && r[1] === 11;
 const AUDIENCE = []; for (let z = 10; z <= 13; z++) for (let x = 2; x <= 12; x++) if (!(x === 2 && z === 13)) AUDIENCE.push([x, z]); for (let x = 2; x <= 10; x++) if (x !== 6) AUDIENCE.push([x, 14]);
 export const pressZone = (CITY) => ({   // CITY = Therma City (campaignZones.js hands it in)
-  ...CITY, id: 'pressDay', name: 'Civic Hall', short: 'CIVIC HALL', walker: 'seraphinaYoung', alone: true, preview: undefined, tester: false,
+  ...CITY, id: 'pressDay', name: 'Civic Hall', short: 'CIVIC HALL', walker: 'cmd:seraphina', alone: true, preview: undefined, tester: false,
   spawn: { x: 14.5, z: 13.6, face: -Math.PI / 2 },
   rects: CITY.rects.filter((r) => !FENCE(r)), cells: [...CITY.cells.filter((c) => c[2] !== 'p'), [2, 8, 'Y'], [13, 7, 'Y']],
   fans: undefined, travel: undefined, trader: null, exits: [], caches: [], encounters: [], scenes: {}, labels: [],
@@ -85,5 +85,5 @@ export const PRESS_STEPS = [
 // The same ending by itself, for testers who haven't beaten him yet.
 export const PRESS_MISSION = {
   id: 'pressDay', zone: 'pressDay', name: 'Seraphina the Great', base: 'seraphina', party: [], chapter: true, coda: PRESS_CODA,
-  art: ['seraphinaYoung', 'lucien', 'tcKwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
+  art: ['lucien', 'tcKwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
 };

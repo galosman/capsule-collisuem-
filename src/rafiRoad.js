@@ -20,7 +20,7 @@ const FACE = 'assets/sprites/', WON = 'won:rafi';
 // Glyphs: 'Y' pine  'o' boulder  'q' Rafi's tipped-over handcart  's' signpost  'l' fallen trunk  'r' the road
 export const PINE_ROAD = {
   id: 'pineroad', name: 'The Forest Road', short: 'THE FOREST ROAD', theme: 'pineroad', arena: 'ashford', w: 30, h: 17,
-  scatter: 'the pines', walker: 'seraphinaYoung', spawn: { x: 3.5, z: 9.5, face: Math.PI / 2 },
+  scatter: 'the pines', walker: 'cmd:seraphina', spawn: { x: 3.5, z: 9.5, face: Math.PI / 2 },
   rects: [
     [0, 0, 29, 2, 'Y'], [0, 16, 29, 16, 'W'], [0, 3, 0, 7, 'Y'], [0, 11, 0, 15, 'Y'], [29, 0, 29, 6, 'Y'], [29, 10, 29, 15, 'Y'],
     [0, 8, 12, 10, 'r'], [12, 7, 29, 9, 'r'], [22, 3, 26, 3, 'Y'], [2, 3, 6, 3, 'Y'], [10, 3, 12, 4, 'Y'],
@@ -41,7 +41,7 @@ export const PINE_ROAD = {
 // v2.185 the sushi place just outside the south gate (Justin: "Think they have sushi?"). Drawn by sushiRoom in offHoursLook.js.
 // '#' wall  'W' low wall  'G' door  's' shelves  'k' counter  'c' stool  't' table
 export const SUSHI_ZONE = {
-  id: 'sushibar', name: 'The Sushi Place', short: 'THE SUSHI PLACE', theme: 'sushi', arena: 'ashford', w: 13, h: 9, scatter: 0, walker: 'seraphinaYoung', spawn: { x: 10.5, z: 2.6, face: 0 },
+  id: 'sushibar', name: 'The Sushi Place', short: 'THE SUSHI PLACE', theme: 'sushi', arena: 'ashford', w: 13, h: 9, scatter: 0, walker: 'cmd:seraphina', spawn: { x: 10.5, z: 2.6, face: 0 },
   rects: [[0, 0, 12, 0, '#'], [0, 0, 0, 8, '#'], [0, 8, 12, 8, 'W'], [12, 0, 12, 8, 'W'], [2, 1, 8, 1, 's'], [2, 3, 8, 3, 'k']],
   cells: [[10, 0, 'G'], [2, 4, 'c'], [4, 4, 'c'], [8, 4, 'c'], [3, 6, 't'], [2, 6, 'c'], [4, 6, 'c'], [8, 6, 't'], [7, 6, 'c'], [9, 6, 'c']],
   encounters: [], caches: [], trader: null, exits: [], signs: [], labels: [], spots: [], doors: [],
@@ -54,7 +54,7 @@ export const SUSHI_ZONE = {
 };
 // The meeting: Therma's war room as it is (storyRooms.js), with only the people of this scene awake enough to talk.
 export const ROAD_WARROOM = {
-  ...ROOMS.warroom, id: 'roadwar', tester: false, room: false, exits: [], alone: false, banter: null, walker: 'seraphinaYoung', spawn: { x: 16.5, z: 4.5, face: -Math.PI / 2 }, spots: [], doors: [],
+  ...ROOMS.warroom, id: 'roadwar', tester: false, room: false, exits: [], alone: false, banter: null, walker: 'cmd:seraphina', spawn: { x: 16.5, z: 4.5, face: -Math.PI / 2 }, spots: [], doors: [],
   npcs: [
     { id: 'w-therma', art: 'cmd:therma', x: 9, z: 10, face: 0, lines: ['Take your time. The city isn’t going anywhere.'] },
     { id: 'w-rafi', art: 'roadRafi', scale: 0.95, x: 15, z: 6, lines: ['I told them all about you. I just didn’t know it was you.'] },
@@ -204,7 +204,7 @@ export const RAFI_SCENES = {
 
 export const RAFI_MISSION = {
   id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['seraphinaYoung', 'lucien', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
+  art: ['lucien', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
     { k: 'scene', id: 'pr-arrive' },

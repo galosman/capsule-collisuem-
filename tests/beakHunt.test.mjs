@@ -132,6 +132,6 @@ test('Seraphina falls = lost at once, and you are told before the fight', () => 
 });
 test('her last words are Justin\'s, as written, and her drawings for it exist', async () => {
   const f = STORY_BATTLES.beak.fall, fs = await import('node:fs'), man = JSON.parse(fs.readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url)));
-  assert.equal(f.words.join(''), 'luc…mayor…dad…. Im sorr..'); assert.equal(f.hero, 'huntSeraphina'); assert.equal(man.huntSeraphina.as, 'seraphinaYoung');
-  for (const k of ['bend', 'kneel', 'sit', 'lean', 'lie']) assert.ok(man.seraphinaYoung.frames.includes(k)); assert.ok(man.seraphinaYoung.loops.ko);
+  assert.equal(f.words.join(''), 'luc…mayor…dad…. Im sorr..'); assert.equal(f.hero, 'huntSeraphina'); assert.equal(man.huntSeraphina.as, 'seraphina');
+  for (const k of ['bend', 'kneel', 'sit', 'lean', 'lie']) assert.ok(man.seraphina.reuse[k].from === 'ko'); assert.ok(man.seraphina.loops.ko.once);
 });

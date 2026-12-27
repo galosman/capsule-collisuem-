@@ -86,7 +86,7 @@ export const ASHFORD_TOLL_ROAD = { id: 'tollbridge', x: 24.5, z: 24, label: 'ROA
 const PAID = 'paid', WON = 'won:toll', OPEN = 'seen:tr-after';
 const FACE = 'assets/sprites/', LANE = [[18, 11, '='], [18, 12, '=']];
 export const TOLL_STORY = {
-  ...TOLL, id: 'tollStory', tester: false, walker: 'seraphinaYoung',   // stand-in until the older Sera is drawn: here, roadSera in the manifest, roadSera's picture below
+  ...TOLL, id: 'tollStory', tester: false, walker: 'cmd:seraphina',   // the grown Sera (assets/sprites/seraphina, also roadSera in the manifest)
   travel: undefined, trader: null, exits: [], caches: [], labels: [],
   cells: [...TOLL.cells, [18, 11, 'B'], [18, 12, 'B']],
   doors: [{ when: OPEN, cells: LANE }],
@@ -109,7 +109,7 @@ export const TOLL_STORY = {
 // The camp: a clearing off the road. 'Y' pine  'f' the fire  'l' log  't' the tent  'e' Lucien's easel  'o' stone
 export const CAMP_ZONE = {
   id: 'nightcamp', name: 'Night Camp', short: 'NIGHT CAMP', theme: 'nightcamp', arena: 'ashford', w: 20, h: 17,
-  scatter: 'the trees', walker: 'seraphinaYoung', alone: true, spawn: { x: 13.5, z: 13.5, face: Math.PI },
+  scatter: 'the trees', walker: 'cmd:seraphina', alone: true, spawn: { x: 13.5, z: 13.5, face: Math.PI },
   rects: [
     [0, 0, 19, 1, 'Y'], [0, 0, 1, 16, 'Y'], [18, 0, 19, 16, 'Y'], [0, 16, 19, 16, 'Y'], [12, 14, 14, 16, 'r'], [2, 2, 3, 3, 'Y'], [15, 2, 17, 2, 'Y'], [2, 14, 4, 15, 'Y'],
     [5, 5, 6, 6, 't'], [8, 6, 10, 6, 'l'], [16, 14, 17, 15, 'Y']
@@ -240,7 +240,7 @@ export const ROAD_SCENES = {
 
 export const ROAD_MISSION = {
   id: 'seraRoad', zone: 'tollStory', name: 'The Road Northeast', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['seraphinaYoung', 'lucien', 'roadSera', 'roadLucien', 'roadCarter', 'bridgeCaptain', 'bridgeHauler', 'bridgeRunner', 'grandmother', 'slumCoalman', 'lutePlayer', 'orangeSeller', 'ldnBoss', 'ldnDocker', 'ldnThief'],
+  art: ['lucien', 'roadSera', 'roadLucien', 'roadCarter', 'bridgeCaptain', 'bridgeHauler', 'bridgeRunner', 'grandmother', 'slumCoalman', 'lutePlayer', 'orangeSeller', 'ldnBoss', 'ldnDocker', 'ldnThief'],
   coda: 'Lucien’s painting comes along: it helps in every Story fight until you win one.',
   steps: [
     { k: 'scene', id: 'tr-arrive' },
