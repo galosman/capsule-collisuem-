@@ -16,6 +16,7 @@ import { SERPENT, ARCHERS } from './serpentTuning.js';
 import { nextTell, follows, followTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
+import { SOOTHE } from './rafiRoad.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
@@ -296,6 +297,7 @@ function storySpawns(team, story, n, board) {
 //   { kind: 'hold', ... }                                    holdGoal.js: nobody can win or fall, a scripted blow ends it
 //   { kind: 'escape', turns: 5 }                            escapeGoal.js: nobody can fall, at round 5 the story takes over
 //   { kind: 'dodge', who, swings: 2 }                       dodgeGoal.js: get out of the way, then one ability ends it
+//   { kind: 'guard', keep, prey }                           keep that piece of yours standing (`keep` works with any goal); prey = the computer goes for it
 //   (a side listed in story.noSymbol has no Symbol at all: only its pieces count)
 // Extras for any goal: `dive` + `archers` (serpentTricks.js), `crumble` (crumble.js: tiles crack, then fall into the water), `rage` { below, ap } (the `who` of a
 // 'beat' goal gets more AP once it is hurt), `waves` [{ turn, types, at: [[x, z], ...] }] arrive at the start of that round of yours, and
@@ -1653,6 +1655,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const vessel = !o.counter && (o.vessel != null ? o.vessel : vesselBonus(state, attacker));   // Phattra: moved 2+ tiles
   if (vessel) raw *= 1 + CMD.phattraDash;
   if (state.alone && state.alone[attacker.team] && !attacker.solo) raw *= 1 - state.alone[attacker.team];   // Fire Aura: everybody else steps back
+  if (!o.counter && attacker.fume) raw *= 1 + SOOTHE.anger * attacker.fume;                  // v2.183 had to listen to Rafi
   if (!o.counter && attacker.hype) raw *= 1 + CMD.hypeDmg;                                   // v2.39 Glasses Off: HYPE
   const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
   if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
@@ -2101,6 +2104,8 @@ export function abilityTargets(state, u) {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'ally') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'soothe') {   // v2.183 Rafi: they only have to hear him
+    for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !(f.status && f.status.calm) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'cleanse') {
     for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
@@ -2287,6 +2292,9 @@ export function performAbility(state, u, x, z) {
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
+  } else if (ab.id === 'soothe') {   // one of them calms down, all the others get angrier (`fume`)
+    const f = unitById(state, t.unitId); setStatus(f, 'calm', (state.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); delete f.fume; ev.targetId = f.id; ev.angry = [];
+    for (const o of livingUnits(state, f.team)) if (o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap) { o.fume = (o.fume || 0) + 1; ev.angry.push(o.id); }
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
     const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);

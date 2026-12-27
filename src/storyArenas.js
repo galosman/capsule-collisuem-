@@ -7,7 +7,7 @@ import { MARKET_LOOK, marketTile, marketObstacle, marketSurroundings } from './b
 import { SQUARE_LOOK, squareTile, squareObstacle, squareSurroundings } from './squareLook.js';
 import { BATH_LOOK, bathTile, bathObstacle, bathSurroundings } from './homeLook.js';
 import { ROOM_LOOKS, isRoom, roomTiles, roomObstacle, roomSurroundings } from './storyRoomsLook.js';
-import { BRIDGE_LOOK, bridgeTile, bridgeObstacle, bridgeSurroundings } from './seraRoadLook.js';
+import { BRIDGE_LOOK, bridgeTile, bridgeObstacle, bridgeSurroundings, PINE_LOOK, pineTile, pineObstacle, pineSurroundings } from './seraRoadLook.js';
 import { OUTSKIRTS_LOOK, outskirtsTile, outskirtsObstacle, outskirtsSurroundings } from './outskirtsLook.js';
 import { TRAMYARD_LOOK, tramTile, tramObstacle, tramSurroundings } from './levelFiveLook.js';
 
@@ -41,6 +41,7 @@ export const STORY_LOOKS = {
   },
   bathroom: BATH_LOOK,   // v2.139 Seraphina's home (homeLook.js)
   square: SQUARE_LOOK,   // v2.136 Ashford's art quarter (squareLook.js)
+  pineroad: PINE_LOOK,   // v2.183 the forest road near Therma City (seraRoadLook.js)
   tollbridge: BRIDGE_LOOK,   // v2.177 the old bridge out of Ashford (seraRoadLook.js)
   tramyard: TRAMYARD_LOOK,   // v2.88 the old tram stop (levelFiveLook.js)
   outskirts: OUTSKIRTS_LOOK,   // v2.179 outside Therma City's south gate (outskirtsLook.js)
@@ -67,7 +68,7 @@ export const storyPaint = (T) => {
     blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
   };
   return {
-    ...roomTiles(T), 'market.Plains': marketTile(T), 'outskirts.Plains': outskirtsTile(T), 'outskirts.Water': (g, rnd, base) => ripples(g, rnd, base), 'tramyard.Plains': tramTile(T), 'tollbridge.Plains': bridgeTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
+    ...roomTiles(T), 'market.Plains': marketTile(T), 'outskirts.Plains': outskirtsTile(T), 'outskirts.Water': (g, rnd, base) => ripples(g, rnd, base), 'tramyard.Plains': tramTile(T), 'pineroad.Plains': pineTile(T), 'tollbridge.Plains': bridgeTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
     'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
     'tollbridge.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
@@ -81,6 +82,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
   if (theme === 'outskirts') return outskirtsObstacle(kit, kind, x, z);
   if (theme === 'square') return squareObstacle(kit, kind, x, z);
   if (theme === 'bathroom') return bathObstacle(kit, kind, x, z);
+  if (theme === 'pineroad') return pineObstacle(kit, kind, x, z);
   if (theme === 'tollbridge') return bridgeObstacle(kit, kind, x, z);
   if (theme === 'tramyard') return tramObstacle(kit, kind, x, z);
   const { M, MT, shared, glowSprite } = kit, g = new THREE.Group(), alt = (x * 7 + z * 3) % 2 === 0, mesh = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
@@ -122,6 +124,7 @@ export function storySurroundings(kit, theme, size, ts, look, rnd) {
   if (theme === 'outskirts') return outskirtsSurroundings(kit, size, ts, look, rnd);
   if (theme === 'square') return squareSurroundings(kit, size, ts, look, rnd);
   if (theme === 'bathroom') return bathSurroundings(kit, size, ts);
+  if (theme === 'pineroad') return pineSurroundings(kit, size, ts, look, rnd);
   if (theme === 'tollbridge') return bridgeSurroundings(kit, size, ts, look, rnd);
   if (theme === 'tramyard') return tramSurroundings(kit, size, ts, look, rnd);
   const { M, MT, shared, glowSprite, boxes, windows, particles, occInst } = kit;

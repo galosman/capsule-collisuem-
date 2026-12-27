@@ -5,6 +5,7 @@
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import { follows } from './bossTells.js';
+import { SOOTHE } from './rafiRoad.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
@@ -449,6 +450,9 @@ function abilityOptions(state, ctx, prof, u) {
       }
       out.push({ score: v - 0.9, action: act(t) });
     }
+  } else if (ab.id === 'soothe') {   // v2.183 Rafi: what one of them can't do next turn against what the others do harder from now on
+    const near = (f) => livingUnits(state, u.team).some((m) => !isProp(m) && chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range), all = ctx.foes.filter((f) => !isProp(f));
+    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: (near(f) ? cfgOf(f).atk * 0.22 : 0) * (1 + SOOTHE.anger * (f.fume || 0)) - all.filter((o) => o !== f && (o.fume || 0) < SOOTHE.cap).length * 1.1 - 0.8, action: act(t) }); }
   } else if (ab.id === 'cleanse') {   // as good as a knock-out
     for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, f.hp) - 0.8, action: act(t) }); }
   } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
@@ -789,7 +793,7 @@ function lastOption(state, team) {
 
 // level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
 // This KO would end the fight: their last fighter, or the last one a KO mode asks for.
-const lastOne = (s, t) => (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
+const lastOne = (s, t) => (s.goal && s.goal.prey && t.type === s.goal.keep) || (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));

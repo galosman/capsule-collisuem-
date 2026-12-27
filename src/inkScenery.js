@@ -63,6 +63,10 @@ export const ARENA_INK = {
     ['wild', 'boat', 4, { h: [2.2, 3], d: [4, 11], sway: 0.05 }], ['wild', 'rockDark', 10, { h: [0.7, 1.5], d: [2, 10] }], ['wild', 'bare', 6, { h: [2.6, 3.6], d: [3.6, 9], sway: 0.03 }], ['town', 'smoke', 8, { h: [3.6, 6], d: [4, 13], sway: 0.14 }],
     ['wild', 'ripple', 22, { flat: true, h: [1.4, 2.4], d: [1, 12], a: 0.4 }], ['wild', 'splash', 9, { flat: true, h: [1.4, 2.6], d: [1, 8], a: 0.6 }]
   ] },
+  pineroad: { ground: -0.45, tint: 0xf0f0dc, thin: 0.6, rows: [   // v2.183 the forest road (rafiRoad.js)
+    ['wild', 'peaks', 7, { h: [8, 12], d: [22, 27], ring: true, back: true }], ['wild', 'pine', 14, { h: [3.4, 5], d: [4, 12], sway: 0.03 }], ['wild', 'rock', 8, { h: [0.7, 1.4], d: [1.8, 9] }], ['wild', 'grass', 16, { h: [0.6, 1], d: [1.2, 8], sway: 0.12 }],
+    ['wild', 'sweep', 14, { flat: true, h: [1.2, 2.2], d: [1, 9], a: 0.4 }]
+  ] },
   aethelRuins: { ground: -0.5, tint: 0xb4bcc0, mist: 0x2c4048, thin: 0.5, backdrop: 'aethelRuins', rows: [
     ['wild', 'rockDark', 14, { h: [0.7, 1.6], d: [1.6, 9] }], ['wild', 'bare', 5, { h: [2.4, 3.4], d: [3, 7], sway: 0.03 }], ['wild', 'reeds', 10, { h: [0.9, 1.4], d: [1.4, 7], sway: 0.12 }], ['town', 'smoke', 5, { h: [3.6, 6], d: [5, 12], sway: 0.14 }],
     ['wild', 'ripple', 34, { flat: true, h: [1.4, 2.6], d: [1, 13], a: 0.5 }]

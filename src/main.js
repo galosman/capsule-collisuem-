@@ -79,6 +79,7 @@ import { initExplore } from './explore.js';
 import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
 import { PAINTINGS, withPainting } from './seraRoad.js';
+import { SOOTHE } from './rafiRoad.js';
 import { createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
@@ -131,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.182.0';
+const VERSION = '2.183.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -144,7 +145,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', southHunt: 'exploreSouth', outskirts: 'exploreOutskirts', bar: 'exploreBar', barNight: 'exploreBar' };
+const HUB_THEME = { square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', outskirts: 'exploreOutskirts', bar: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -1376,6 +1377,7 @@ function abilityPreview(s) {
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
+  if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
   if (ab.id === 'cleanse') return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <span style="color:#8df0a7">SET FREE</span> · the Quota comes off, out of the fight unhurt';
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
@@ -2391,6 +2393,14 @@ async function showAbility(ev, fx, sfx) {
     await fx.projectile(up(p, 1.0), up(q, 1.2), 0xffd24a, 220);
     fx.ring(q, 0xffd24a, { max: 1.7, life: 0.6 }); fx.text('SPOTTED', up(q, -0.5), { color: '#ffd24a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(260);
     logLine('<b>' + nm(u) + '</b> spots ' + nm(t) + ': your next hit on it deals DOUBLE damage.', side);
+  } else if (ev.id === 'soothe') {   // v2.183 Rafi talks: one of them sits down inside, the others lose it
+    const t = U(ev.targetId), q = uPos(t), say = (STORY_BATTLES[match.fight] || {}).talk, turn = say && say[(state.goal.talks = (state.goal.talks || 0) + 1, (state.goal.talks - 1) % say.length)], mad = ev.angry.map((id) => U(id)).filter((o) => o && o.alive);
+    await faceTo(v, p, q, 140); sfx.select(); if (turn) { chat.stop(); chat.tell([{ id: u.id, text: turn[0] }, ...(mad.length ? [{ id: mad[0].id, text: turn[1] }] : [])]); logNote('<b>' + nm(u) + '</b>: “' + turn[0] + '”', side, 'say'); }
+    for (let i = 0; i < 3; i++) { fx.ring(p, 0xb8a8ff, { max: 2.4 + i, life: 0.8 }); await sleep(130); }
+    sfx.heal(); fx.text('CALM', up(q, 0.9), { color: '#c9bcff', size: 0.8, life: 1.3 }); syncStatus(); await sleep(380);
+    if (mad.length) { sfx.error(); for (const o of mad) { const w = uPos(o); fx.text('+' + Math.round(100 * SOOTHE.anger * o.fume) + '%', up(w, 0.9), { color: '#ff6a5a', size: 0.75, life: 1.4 }); fx.burst(up(w, 1.1), 0xff5a3a, { count: 9, speed: 1.6, size: 0.18, life: 0.6 }); } fx.kick(0.1); await sleep(420); }
+    paintGoalChip();
+    logLine('<b>' + nm(u) + '</b> talks to ' + nm(t) + ', who calms down.' + (mad.length ? ' Everybody else gets angrier: +' + Math.round(100 * SOOTHE.anger) + '% damage.' : ''), side);
   } else if (ev.id === 'cleanse') {   // v2.177 paint washes the Quota off: it breaks, and they walk out of the fight
     const t = U(ev.targetId), w = views.get(t.id), q = uPos(t), paints = [0xff8a6a, 0xffd24a, 0x5fd0c8, 0x8fa8ff, 0xf6a8d0];
     await faceTo(v, p, q, 140); sfx.windup(); if (v.ink && v.ink.seq && v.ink.seq('attack')) v.ink.play('attack');
@@ -2912,6 +2922,7 @@ function paintGoalChip() {
   }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? state.tell.chip || (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : (b.chip || 'WIN THE FIGHT') + (g && g.snares && g.snares.length ? ' · ' + g.snares.length + ' TRAP' + (g.snares.length > 1 ? 'S' : '') : '');
+  if (g && g.kind === 'guard') { const n = Math.max(0, ...livingUnits(state, 'enemy').map((u) => u.fume || 0)); if (n) el.textContent += ' · ANGER +' + Math.round(100 * SOOTHE.anger * n) + '%'; }
   if (g && g.dive) el.textContent += canDive(state) ? ' · DIVE READY' : ' · NO DIVE FOR ' + diveIn(state);   // always there: it decides when to use the ULT
 }
 async function playMelt(ev) {
@@ -3248,7 +3259,7 @@ function finishGame() {
     if (!wild && !story) { passiveUI.result(null); passiveUI.drops(null); }
     if (story) {
       paintPassive(w, story.id, w === 'player' && !match.solo && !!FIGHTS[story.id] && ex.save.see('xp-' + story.id)); paintDrops(w, story.id);
-      if (w === 'player') { if (!match.solo) { mission.set('won:' + story.id); if (state.units.some((u) => u.freed)) mission.set('freed'); } res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat') || !state.goal ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
+      if (w === 'player') { if (!match.solo) { mission.set('won:' + story.id); if (state.units.some((u) => u.freed)) mission.set('freed'); } res.classList.add('win'); sfx.win(); $('resultTitle').textContent = story.winTitle || 'STILL STANDING'; $('resultText').textContent = state.goal && (state.winReason === 'goal' || state.goal.kind === 'beat' || state.goal.kind === 'guard') || !state.goal ? story.win || 'You did it.' : 'Nobody is left to stop you.'; }
       else { res.classList.add('lose'); sfx.lose(); $('resultTitle').textContent = 'NOT LIKE THIS'; $('resultText').textContent = state.winReason === 'escort' && story.lose ? story.lose : state.winReason === 'escort' ? CONFIG.monsters[state.goal.who].name + ' didn\'t make it. Try again.' : 'The story doesn\'t end here. Try again, maybe with another squad.'; }
     } else if (wild) {
       const r = ex.battleResult(wild, w === 'player'); paintPassive(w, wild.id, r.first); paintDrops(w, wild.id);

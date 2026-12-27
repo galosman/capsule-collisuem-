@@ -14,6 +14,7 @@ import { WAGON_ZONE } from './wagonStory.js';
 import { COLD_ZONE } from './coldStory.js';
 import { HUNT_ZONE } from './beakHunt.js';
 import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
+import { PINE_ROAD, ROAD_WARROOM } from './rafiRoad.js';
 import { SERA_HOME } from './homeZone.js';
 import { BAR_NIGHT } from './offHours.js';
 
@@ -130,6 +131,7 @@ export const CAMPAIGN_ZONES = {
   marketWagon: WAGON_ZONE,   // v2.146 the Black Market on the night of Cleo's prologue (wagonStory.js)
   tollStory: TOLL_STORY,   // v2.177 the toll bridge while Sera is on her way northeast (seraRoad.js)
   nightcamp: CAMP_ZONE,
+  pineroad: PINE_ROAD, roadwar: ROAD_WARROOM,   // v2.183 (rafiRoad.js)
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
   tramlane: LANE_ZONE,
   barNight: BAR_NIGHT,   // v2.179 the bar while Phattra is in it

@@ -30,7 +30,7 @@ test('Art Cleanse only works on a weak Quota that is worn down, and ends the fig
   for (const f of foes) if (f !== cap) { f.hp = 0; f.alive = false; } s.ap = 9; performAbility(s, sera, cap.x, cap.z); assert.equal(s.winner, 'player');
 });
 test('nobody strong can be cleansed', () => {
-  for (const [t, c] of Object.entries(CONFIG.monsters)) if (c.weakQuota) assert.ok(/^bridge/.test(t), t);
+  for (const [t, c] of Object.entries(CONFIG.monsters)) if (c.weakQuota) assert.ok(/^(bridge|pine)/.test(t), t);
   for (const t of ['beakBoss', 'londonBeak', 'aethelSerpent']) assert.equal(canCleanse({ type: t, hp: 1, maxHp: 100, team: 'enemy' }), false, t);
   for (const t of Object.keys(CONFIG.monsters)) if (/^(road|bridge)/.test(t)) assert.ok(!ROSTER.includes(t), t);
 });

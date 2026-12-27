@@ -120,7 +120,34 @@ export function roadLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, GABLE, hash
     return out;
   }
 
+  // v2.183 the forest road the morning after (rafiRoad.js): pines, a climbing road, a handcart on its side.
+  function pineroad(zone, grid) {
+    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], W = zone.w, H = zone.h;
+    const X = (x) => x - W / 2, Z = (z) => z - H / 2, floor = [0x7a8450, 0x727c4a, 0x868c56, 0x8c8450], road = (z, x) => x < 12 ? z >= 8 && z <= 10 : z >= 7 && z <= 9;
+    for (let z = -4; z < H + 4; z++) for (let x = -5; x < W + 5; x++) {
+      const c = cellAt(grid, x, z), out = x < 0 || z < 0 || x >= W || z >= H, h = hash(x, z), px = X(x + 0.5), pz = Z(z + 0.5), way = c === 'r' || road(z, x);
+      put(S, BOX, px, way ? -0.3 : -0.28, pz, 1, 0.56, 1, way ? C.road[Math.floor(h * 4)] : floor[Math.floor(h * 4)]);
+      if (way && h > 0.82) put(S, ROCK, px + h - 0.9, 0.0, pz + 0.2, 0.12, 0.07, 0.1, C.stone[1], h * 6);
+      if (c === 'Y' || (out && !way && h > 0.3)) { if (z < H || h > 0.6) pine(S, px + (h - 0.5) * 0.4, pz, z >= H - 6 || x >= W - 2 ? 0.38 + hash(z, x) * 0.14 : 1.05 + hash(z, x) * 0.75, hash(x, z, 3)); }
+      if ((c === '.' || c === 'W') && !way && h < 0.3) for (let i = 0; i < 3; i++) put(S, CONE, px + (hash(x, z, i) - 0.5) * 0.7, 0.1, pz + (hash(z, x, i) - 0.5) * 0.7, 0.05, 0.28, 0.05, i ? 0x9ca050 : 0x6c7c44);
+      if (c === 'o') { put(S, ROCK, px, 0.26, pz, 0.52, 0.46, 0.46, 0x8c8a82, h * 6); put(S, ROCK, px + 0.36, 0.1, pz + 0.3, 0.22, 0.18, 0.2, 0x7c7a74, h); }
+      if (c === 'l' && cellAt(grid, x - 1, z) !== 'l') { put(S, CYL, px + 1, 0.24, pz, 0.25, 2.8, 0.25, C.wood[1], 0, 0, null, Math.PI / 2); for (const s of [-1.41, 1.41]) put(S, CYL, px + 1 + s, 0.24, pz, 0.19, 0.03, 0.19, 0xc8a878, 0, 0, null, Math.PI / 2); }
+      if (c === 's') { put(S, CYL, px, 0.9, pz, 0.06, 1.8, 0.06, C.wood[1]); put(S, BOX, px + 0.28, 1.55, pz, 0.95, 0.24, 0.05, C.white); put(S, BOX, px - 0.2, 1.24, pz, 0.7, 0.2, 0.05, C.white, 0.25); put(S, CONE, px + 0.84, 1.55, pz, 0.12, 0.2, 0.03, C.white, 0, 0, null, -Math.PI / 2); }
+    }
+    put(S, BOX, 0, -0.62, 0, W + 60, 0.5, H + 60, 0x6a7446);
+    // the handcart on its side, its wheels in the air, bags and papers around it
+    { const x = X(21), z = Z(11.5); put(S, BOX, x, 0.42, z + 0.1, 1.5, 0.8, 0.12, C.wood[0], 0, 0.12); put(S, BOX, x, 0.12, z - 0.2, 1.5, 0.12, 0.6, C.wood[2]); put(S, BOX, x, 0.8, z - 0.1, 1.5, 0.1, 0.5, C.wood[2]); for (const s of [-0.5, 0.5]) { put(S, CYL, x + s, 0.45, z + 0.3, 0.34, 0.07, 0.34, 0x4a3424, 0, Math.PI / 2 + 0.12); put(S, CYL, x + s, 0.45, z + 0.34, 0.1, 0.12, 0.1, C.iron, 0, Math.PI / 2 + 0.12); } put(S, BOX, x + 1.05, 0.2, z - 0.1, 0.8, 0.06, 0.06, C.wood[1], 0.2, 0, null, 0.2);
+      put(S, ROCK, x - 0.75, 0.16, z - 0.75, 0.28, 0.22, 0.24, 0x8a3a3a); put(S, ROCK, x - 0.2, 0.13, z - 0.95, 0.22, 0.18, 0.2, C.sack); put(S, BOX, x + 0.5, 0.12, z - 0.9, 0.34, 0.2, 0.26, 0x5a6a7a, 0.5); for (let i = 0; i < 8; i++) put(S, BOX, x - 1.4 + hash(i, 5) * 3, 0.02, z - 1.3 - hash(i, 6) * 1.2, 0.2, 0.012, 0.26, C.white, hash(i, 7) * 6); }
+    group.add(S.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    return finishCity(group, lamps, pools);
+  }
+
   return {
+    pineroad: {
+      build: pineroad, clear: 0xc4ccb8, fog: 0xc4ccb8, hemi: [0xf4f0dc, 0x5c6444, 1.75], amb: [0x8c9078, 0.8], sun: [0xffe6b4, 2.0], sunPos: [-8, 12, 6], isoFog: [44, 78],
+      particles: { color: 0xf4e8b0, fall: 0.12, opacity: 0.5, size: 0.05 },
+      radar: { Y: '#3c5038', o: '#8c8a82', l: '#7a5a3c', q: '#8a6846', s: '#e8e0cc', r: '#a48f6e', W: '#6a7446', '.': '#7a8450' }
+    },
     tollbridge: {
       build: bridge, clear: 0xb9ad9a, fog: 0xb9ad9a, hemi: [0xf0e4cc, 0x6a5c48, 1.75], amb: [0x8a7c6c, 0.85], sun: [0xffcf96, 1.9], sunPos: [-9, 12, 7], isoFog: [46, 80],
       particles: { color: 0xe8a050, fall: 0.35, opacity: 0.55, size: 0.07 },
@@ -174,5 +201,41 @@ export function bridgeSurroundings(kit, size, ts, look, rnd) {
   group.add(cone);
   const h = glowSprite(0xffe0b0, 26, 9, 0.35); h.position.set(8, 5, -(half + 20)); group.add(h);
   const leaves = particles(46, 0xd08a40, 0.11, half + 5, 6, (a, i, t, s, top) => { let y = a[i * 3 + 1] - 0.012; if (y < -0.4) y = top; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.8 + s) * 0.008; }, 0.75, false); group.add(leaves.pts); anim.push(leaves.anim);
+  return { group, anim };
+}
+
+/* ------------------------------ the forest road as a battlefield (v2.183, rafiRoad.js) ------------------------------ */
+export const PINE_LOOK = {
+  ...BRIDGE_LOOK, bg: 'radial-gradient(80% 40% at 30% 6%,#fff2c8cc,#0000 72%),linear-gradient(180deg,#dcdcc0 0%,#c4ccb0 46%,#8c9a74 100%)',
+  hemi: [0xf6f2e0, 0x5c6444, 1.65], key: [0xffe4b0, 2.6], fill: [0xe0d890, 13], rim: [0xfff0d0, 0.8], fog: [0xc4ccb4, 20, 58], fogExp: [0xc4ccb4, 0.011],
+  tiles: { Plains: 0xa08e68, Water: 0x4c6a72, Forest: 0x6f7f4a, Lava: 0x7a3a2a, Ice: 0x9cc8e6 }, frameColor: 0x6a5a40, baseColor: 0x463c2c, edge: 0x282418, stone: 0x9a9080, floor: 0x76824c
+};
+// Trodden earth with needles and small stones.
+export const pineTile = (T) => (g, rnd, base) => {
+  const { S, shade, blotches, grain } = T; g.fillStyle = shade(base, -0.04); g.fillRect(0, 0, S, S); blotches(g, rnd, 9, 'rgba(84,72,44,A)', 0.24); blotches(g, rnd, 5, 'rgba(112,126,66,A)', 0.26);
+  g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * 6.3, l = S * (0.03 + rnd() * 0.04); g.strokeStyle = rnd() < 0.5 ? 'rgba(120,84,40,.5)' : 'rgba(80,92,48,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 6; i++) { const r = S * (0.012 + rnd() * 0.02); g.fillStyle = shade(base, -0.24 + rnd() * 0.34); g.beginPath(); g.ellipse(rnd() * S, rnd() * S, r * 1.3, r, rnd() * 3, 0, 7); g.fill(); } grain(g, rnd, 900, 0.09);
+};
+export function pineObstacle(kit, kind, x, z) {
+  const THREE = THREE_, { M, MT, shared } = kit, g = new THREE.Group();
+  const mesh = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; g.add(m); return m; };
+  const cyl = (a, b, h) => shared('g.pr.c' + [a, b, h], () => new THREE.CylinderGeometry(a, b, h, 9)), ball = (r) => shared('g.pr.b' + r, () => new THREE.IcosahedronGeometry(r, 0));
+  if (kind === 'Pillar') {   // a tall pine
+    const leaf = shared('pr.leaf', () => M(0x465c3c, 0.95)), tip = shared('pr.tip', () => M(0x587048, 0.95)); mesh(cyl(0.12, 0.17, 0.8), shared('pr.bark', () => MT('wood', 0x6b4e34, 0.95)), 0, 0.4, 0);
+    mesh(cyl(0.02, 0.5, 0.95), leaf, 0, 1.0, 0); mesh(cyl(0.02, 0.4, 0.85), leaf, 0, 1.55, 0); mesh(cyl(0.01, 0.28, 0.75), tip, 0, 2.05, 0);
+  } else { const rock = shared('pr.rock', () => MT('sandstone', 0x9c988c, 0.95)); mesh(ball(0.4), rock, -0.06, 0.24, 0).rotation.set(x, z, 0.4); mesh(ball(0.24), rock, 0.28, 0.14, 0.22).rotation.y = x + z; mesh(ball(0.15), rock, -0.3, 0.09, 0.3); }
+  return { obj: g, anim: null };
+}
+export function pineSurroundings(kit, size, ts, look, rnd) {
+  const THREE = THREE_, { M, boxes, particles, glowSprite } = kit, group = new THREE.Group(), anim = [], half = size * ts / 2;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 40), M(look.floor, 0.95)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.5; ground.receiveShadow = true; group.add(ground);
+  group.add(boxes([-1, 1].map((s) => ({ x: s * (half + 13), y: -0.52, z: 0, w: 26, h: 0.12, d: 3 * ts })), M(0xa08c68, 0.95)));   // the road goes on left and right
+  const n = 96, cone = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), M(0x4a6040, 0.95), n * 2), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const back = i < 62, x = back ? (rnd() - 0.5) * 60 : (rnd() < 0.5 ? -1 : 1) * (half + 3 + rnd() * 18), z = back ? -(half + 3.5 + rnd() * 16) : (rnd() < 0.5 ? -1 : 1) * (3.2 + rnd() * 9), low = z > half * 0.4, s = low ? 0.5 + rnd() * 0.3 : 1.1 + rnd() * 1.0;
+    cone.setMatrixAt(i * 2, m.compose(v.set(x, 1.1 * s - 0.4, z), q, sc.set(1.05 * s, 2.3 * s, 1.05 * s))); cone.setMatrixAt(i * 2 + 1, m.compose(v.set(x, 2.3 * s - 0.4, z), q, sc.set(0.75 * s, 2 * s, 0.75 * s)));
+  }
+  group.add(cone); const h = glowSprite(0xfff0c0, 26, 10, 0.32); h.position.set(-9, 6, -(half + 21)); group.add(h);
+  const dust = particles(40, 0xf4e8b0, 0.08, half + 4, 5, (a, i, t, s, top) => { let y = a[i * 3 + 1] - 0.005; if (y < -0.3) y = top; a[i * 3 + 1] = y; a[i * 3] += Math.sin(t * 0.6 + s) * 0.006; }, 0.7, false); group.add(dust.pts); anim.push(dust.anim);
   return { group, anim };
 }

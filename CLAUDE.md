@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.182.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.183.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -459,6 +459,10 @@ Current version: **2.182.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The north road (exit `toll-north`) leads to the Outskirts since v2.179.
   - Stand-in art = manifest `as` for roadSera, roadLucien (grown versions), roadCarter, bridgeCaptain, bridgeHauler, bridgeRunner. Sims: chapter fight 100% for the stand-in in 9 rounds, packs 93 to 100%.
   - Tests `tests/seraRoad.test.mjs`, `tools/e2e-seraroad.mjs W H tag` (PAY=1 = pays, ART=classic, URL env without a query for live).
+- Rafi on the road (v2.183, Justin 2026-12-27: "maybe we setup a fight where sera helps rafi on the way to the northeast"): own story chapter `rafiRoad` "A Calm Voice" right after The Road Northeast, TESTERS ONLY (delete `preview: true` on it in CHAPTERS). `src/rafiRoad.js` = ALL words, the forest road, the fight, the numbers; drawing + battle look `pineroad` in seraRoadLook.js. Bandits, place, fight and lines are Claude's picks; Therma's line "heard a lot about you before you helped our innocent fellow Rafi" is Justin's.
+  - Fight `rafi`: goal kind `guard` {keep, prey} = that piece has to stay standing (any battle can use it), prey = the computer goes for it. Rafi never hits. Calming Voice (ability id `soothe`, numbers `SOOTHE`): one enemy can't attack next turn, all others get +10% damage for good (`u.fume`, max 4). Battle field `talk` = what he says and what comes back.
+  - The meeting plays in `roadwar`, a copy of the war room with the four assistants in their places; the real room is untouched.
+  - Sims `node tools/story-sim.mjs 150 rafi`: about 68%, 9 rounds. Tests `tests/rafiRoad.test.mjs`, `tools/e2e-rafi.mjs W H tag` (ART=classic, URL env without a query for live).
 - The Outskirts, the bar Off Hours, the high score (v2.179, Justin 2026-12-26: a city at the south entrance of the northeast where Phattra will meet her tech boyfriend at a bar, "use some of these aiming mechanics as a mini game", "mission for phattra beat the highscore"): TESTERS ONLY until Justin has played it (delete `tester: true` in outskirtsZone.js, `preview: true` on highScore in CHAPTERS, move THERMA_SOUTH_GATE from THERMA.preview into its rects / exits). Names, people, jobs, fights and all words are Claude's placeholders.
   - `src/outskirtsZone.js` = town data (3 Quick Quota packs `out-*`, story level 6), `outskirtsLook.js` = the drawing + its battle map. Ways in: Therma City's south gate, the toll bridge, the travel map. Battle maps `outskirts` + `bar` in Practice.
   - `src/errands.js` = small jobs any city can have: zone field `errands` {giver, scenes, `fix` = things to reset, or a fight / visit, gold}; its header says how to add one. A job giver has a "!" over their head, `#xGoal` shows JOB. Progress = `seen` in the explore save.

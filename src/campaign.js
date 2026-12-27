@@ -25,6 +25,7 @@ import { WAGON_MISSION } from './wagonStory.js';
 import { COLD_MISSION } from './coldStory.js';
 import { HUNT_MISSION } from './beakHunt.js';
 import { ROAD_MISSION } from './seraRoad.js';
+import { RAFI_MISSION } from './rafiRoad.js';
 import { HIGH_SCORE_MISSION } from './offHours.js';
 
 export const ORIGINS = {
@@ -42,6 +43,7 @@ export const CHAPTERS = {
   level5: { id: 'level5', name: 'Level 5', place: 'The Old Tram Stop, Northeast', img: 'assets/avatars/orphan.webp', line: 'They all made it back. Tonight they celebrate.', ready: true, preview: true, chapter: true },   // v2.88 Kael and Orphan Man (levelFive.js)
   kaelWalk: { id: 'kaelWalk', name: 'Kael\'s Walk', place: 'The Lane, Northeast', img: 'assets/avatars/kael.webp', line: 'One call. One lane. Somebody is singing at the end of it.', ready: true, preview: true, chapter: true },   // v2.145 the same night, his side
   seraRoad: { id: 'seraRoad', name: 'The Road Northeast', place: 'The toll bridge, then the woods', img: 'assets/avatars/seraphina.webp', line: 'Seraphina and Lucien leave Ashford. Somebody put a gate on the bridge.', ready: true, preview: true, chapter: true },   // v2.177 (seraRoad.js)
+  rafiRoad: { id: 'rafiRoad', name: 'A Calm Voice', place: 'The forest road, near Therma City', img: 'assets/avatars/seraphina.webp', line: 'Somebody up the road is telling four bandits to breathe. It is not going well.', ready: true, preview: true, chapter: true },   // v2.183 (rafiRoad.js)
   beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
   cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true },   // v2.148 kept aside
   highScore: { id: 'highScore', name: 'The High Score', place: 'Off Hours, the Outskirts', img: 'assets/avatars/phattra.webp', line: 'Phattra, a quiet bar, and a score nobody has touched in a year.', ready: true, preview: true, chapter: true }   // v2.179 (offHours.js)
@@ -116,6 +118,7 @@ export const MISSIONS = {
   kaelWalk: KAEL_WALK_MISSION,
   beakHunt: HUNT_MISSION,
   seraRoad: ROAD_MISSION,
+  rafiRoad: RAFI_MISSION,
   highScore: HIGH_SCORE_MISSION
 };
 const laid = (s, has) => s.spots.filter((t) => has('trap:' + t));

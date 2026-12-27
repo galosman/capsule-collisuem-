@@ -24,6 +24,7 @@ export const ARENA_LIFE = {
   ashford: { crows: 4, sit: 5, wash: 3, cats: 1, walk: 'nsw', flags: 3, flag: FLAG.ashford, ground: -0.48 },
   azurea: { crows: 5, flag: FLAG.therma, ground: -2.4 },
   south: { crows: 4, sit: 5, wash: 3, cats: 2, walk: 'nsw', flags: 3, flag: FLAG.south, ground: -0.48 },
+  pineroad: { crows: 5, sit: 4, flag: FLAG.ashford, ground: -0.48 },   // v2.183
   tollbridge: { crows: 5, flag: FLAG.ashford, ground: -0.48 },   // the river is all around the board, so nothing sits there
   outskirts: { crows: 3, sit: 4, wash: 2, cats: 2, walk: 'nsw', flags: 2, flag: FLAG.south, ground: -0.48 },
   aethel: { crows: 4, flag: FLAG.aethel, ground: -0.48 },
@@ -38,6 +39,7 @@ export const ZONE_LIFE = {
   khemet: { crows: 3, sit: 5, cats: 3, flags: 5, flag: FLAG.khemet },
   therma: { crows: 3, sit: 4, cats: 3, flags: 4, flag: FLAG.therma, lanterns: 7 },
   south: { crows: 3, sit: 6, wash: 6, cats: 3, flags: 3, flag: FLAG.south },
+  pineroad: { crows: 3, sit: 5, flag: FLAG.ashford },
   tollbridge: { crows: 3, sit: 5, cats: 1, flags: 2, flag: FLAG.ashford },
   tollStory: { crows: 3, sit: 4, flags: 2, flag: FLAG.ashford },
   outskirts: { crows: 3, sit: 5, wash: 3, cats: 3, flags: 2, flag: FLAG.south, lanterns: 3 },
