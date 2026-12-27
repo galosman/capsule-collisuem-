@@ -18,7 +18,7 @@ test('field team: advisor in the Symbol spot, Orphan Man + 3 monsters, 5 slots',
   assert.equal(mine(s).length, 5);
   assert.ok(!ROSTER.includes('fieldOrphan'), 'not pickable in Edit Team');
   assert.deepEqual(fieldTeam('orphan', ['enforcer', 'flameDragon', 'ironKnight', 'seaSerpent']), ['enforcer', 'flameDragon', 'fieldOrphan']);
-  assert.equal(fieldTeam('therma', ['flameDragon']), null);
+  assert.equal(fieldTeam('seraphina', ['flameDragon']), null);
   assert.deepEqual(fieldTeam('orphan', ['kira', 'bram', 'talia', 'ezra'], 'kira'), ['bram', 'talia', 'ezra', 'fieldOrphan'], 'the advisor is not fielded twice');
 });
 

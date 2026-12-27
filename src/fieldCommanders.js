@@ -8,6 +8,8 @@
 // be fielded as a unit in the same fight (rules.js fieldTeam skips them).
 // Adding one: a FIELD entry (unit type, advisors, tunables), a unit config in FIELD_UNITS, 2 ADVISORS.
 
+import { GLASSES_ABILITY, HUMAN_DRUG } from './glasses.js';
+
 export const FIELD_UNITS = {
   // v2.63 (Justin): commanders on the field are players and attack like any capsule. Orphan Man's curse (no solo
   // offense) makes his hit very weak; his protection is very high. `support` keeps the AI from leading with him.
@@ -38,6 +40,14 @@ export const FIELD_UNITS = {
     model: 'symbol', squadCost: 2, fieldCmd: 'kael', human: true,
     role: 'Field Commander', trait: 'Takes 2 team slots. A master of the Enforcer baton who fights in the front line. Penalty Absorption covers his squad wherever he stands. +2 AP to your team each turn while he stands. Crimson Wave tops out at 20 damage on the field. If he falls, your ULT is gone for the fight.',
     ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, once: true, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn. Once per turn.' }
+  },
+  // v2.194 Therma (Justin: "I want her to be a real field support"): two talks a turn, two people each. Numbers: glasses.js.
+  // Range 3, but a weak hit, weak defense and slow on foot (Justin): "a support enabler field scout", keep her behind the others.
+  fieldTherma: {
+    name: 'Therma', element: 'Neutral', hp: 115, atk: 14, def: 10, move: 2, range: 3, crit: 0,
+    model: 'symbol', squadCost: 2, fieldCmd: 'therma', human: true, support: true,
+    role: 'Field Commander', trait: 'Takes 2 team slots. A support: she reaches far and talks to two people at once, but she hits weakly, takes hits badly and walks slowly. Clear Head works wherever she stands. +2 AP to your team each turn while she stands. On the field her ULT is Human Drug. If she falls, your ULT is gone for the fight.',
+    ability: GLASSES_ABILITY
   }
 };
 
@@ -45,7 +55,8 @@ export const FIELD = {
   orphan: { type: 'fieldOrphan', advisors: ['kira', 'bram'], bonusAp: 2, wardHp: 25 },
   cleo: { type: 'fieldCleo', advisors: ['phattra', 'horusBlade', 'compassScout', 'veiledSpy', 'trayServant'], bonusAp: 2, ultMaxSize: 2, she: true },
   phattra: { type: 'fieldPhattra', advisors: ['cleo'], bonusAp: 2, ultCdPlus: 1, she: true },   // a second advisor comes with Justin's next character
-  kael: { type: 'fieldKael', advisors: ['enforcerRecruit', 'bountyHunter'], bonusAp: 2, waveMax: 20 }
+  kael: { type: 'fieldKael', advisors: ['enforcerRecruit', 'bountyHunter'], bonusAp: 2, waveMax: 20 },
+  therma: { type: 'fieldTherma', advisors: ['rescueKwame', 'rescueSora'], bonusAp: 2, ult: HUMAN_DRUG, she: true }   // `ult` = another ULT than from the back line
 };
 
 // Team-up boosts apply to your monsters within `reach` tiles of the living field commander. Kinds: dmg (+pct damage),
@@ -115,6 +126,19 @@ export const ADVISORS = {
     desc: 'Open Warrant: your monsters within 2 tiles of Kael deal +10% damage.',
     bio: 'Sells names to the Arbiters and never asks what happens next. From the back line the hunter tells Kael who to hit first.'
   },
+  // v2.194 Therma's advisors: two of her four assistants (Justin's), with their pieces from her first rescue.
+  rescueKwame: {
+    id: 'rescueKwame', cmd: 'therma', name: 'Kwame', title: 'Therma\'s Assistant', img: 'assets/portraits/kwame.jpg', hpMult: 0.9,
+    boost: { kind: 'guard', pct: 0.12, reach: 2, name: 'Stay Behind Me' },
+    desc: 'Stay Behind Me: your people within 2 tiles of Therma take 12% less damage.',
+    bio: 'He was there the night the tower came down and never went back to the garage. His radio is always on.'
+  },
+  rescueSora: {
+    id: 'rescueSora', cmd: 'therma', name: 'Sora', title: 'Therma\'s Assistant', img: 'assets/portraits/sora.jpg', hpMult: 0.9,
+    boost: { kind: 'heal', pct: 8, reach: 2, name: 'House Call' },
+    desc: 'House Call: at the start of your turn, your people within 2 tiles of Therma heal 8 HP.',
+    bio: 'The medic who asked if Therma was hiring. She patches up everybody except herself.'
+  },
   // v2.64 story only: the player's own character holds the back line for whoever takes the field.
   hero: {
     id: 'hero', cmd: 'orphan', asCmd: 'hero', name: 'You', title: 'The Commander', img: 'assets/sprites/hero.png', hpMult: 1,
@@ -124,6 +148,8 @@ export const ADVISORS = {
   }
 };
 
+// The ULT a commander has on the field, if it is another one than from the back line.
+export const fieldUlt = (cmd) => (FIELD[cmd] && FIELD[cmd].ult) || null;
 export const FIELD_IDS = Object.keys(FIELD);
 export const canField = (cmd) => !!FIELD[cmd];
 export const fieldOf = (cmd) => FIELD[cmd] || null;

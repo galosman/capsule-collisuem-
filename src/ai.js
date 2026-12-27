@@ -6,11 +6,12 @@
 
 import { follows } from './bossTells.js';
 import { SOOTHE } from './rafiRoad.js';
+import { GLASSES, hushOf, fireOf } from './glasses.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, attackedOut, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
-  ultReady, ultDef, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
+  abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
@@ -452,7 +453,19 @@ function abilityOptions(state, ctx, prof, u) {
     }
   } else if (ab.id === 'soothe') {   // v2.183 Rafi: what one of them can't do next turn against what the others do harder from now on
     const near = (f) => livingUnits(state, u.team).some((m) => !isProp(m) && chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range), all = ctx.foes.filter((f) => !isProp(f));
-    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: (near(f) ? cfgOf(f).atk * 0.22 : 0) * (1 + SOOTHE.anger * (f.fume || 0)) - (ab.gentle ? 0 : all.filter((o) => o !== f && (o.fume || 0) < SOOTHE.cap).length * 1.1) - 0.8, action: act(t) }); }
+    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: (near(f) ? cfgOf(f).atk * 0.22 : 0) * (1 + SOOTHE.anger * (f.fume || 0)) - all.filter((o) => o !== f && (o.fume || 0) < SOOTHE.cap).length * 1.1 - 0.8, action: act(t) }); }
+  } else if (ab.id === 'glasses') {   // v2.194 Therma: how much less they hit, or how much more your own do with the AP that is left
+    const swings = Math.floor((state.ap - ab.cost) / CONFIG.attackCost), up = (n) => (ab.again ? GLASSES.calm.length - 1 : n + 1);
+    for (const t of targets) {
+      const pair = t.pair.map((id) => unitById(state, id)); let v = 0;
+      if (pair[0].team !== u.team) {
+        for (const f of pair) if (livingUnits(state, u.team).some((m) => !isProp(m) && chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range)) v += cfgOf(f).atk * 0.2 * (GLASSES.calm[up(hushOf(f))] - GLASSES.calm[hushOf(f)]);
+      } else {
+        const gain = pair.map((a) => (attackedOut(state, a) || doneFor(state, a) ? 0 : Math.max(0, ...ctx.foes.filter((f) => !isProp(f) && chebyshev(a, f) <= cfgOf(a).move + cfgOf(a).range).map((f) => previewDamage(state, a, f).normal)) * (GLASSES.fire[up(fireOf(a))] - GLASSES.fire[fireOf(a)]))).sort((a, b) => b - a);
+        v = gain.slice(0, swings).reduce((n, g) => n + g, 0) * 0.5;
+      }
+      if (v > 0) out.push({ score: ab.again ? 20 + v : v - 0.6, action: act(t) });   // free ones first, everybody swings after
+    }
   } else if (ab.id === 'cleanse') {   // as good as a knock-out
     for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, f.hp) - 0.8, action: act(t) }); }
   } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
@@ -610,6 +623,7 @@ const turnStart = (state, team) => state.ap >= apMaxOf(state, team);
 function ultOption(state, team) {
   if (!ultReady(state, team)) return null;
   if (swapped(state, team)) return dropOption(state, team);
+  if (ultDef(state, team).id === 'humanDrug') return drugOption(state, team);
   const id = commanderOfTeam(state, team), mine = monsters(state, team), foes = monsters(state, opposing(team));
   if (id === 'therma') return glassesBest(state, team);
   if (id === 'kael') return waveBest(state, team);
@@ -674,6 +688,14 @@ function ultOption(state, team) {
     }
   }
   return null;
+}
+// Human Drug (fielded Therma): at the start of a turn, when enough people are in earshot to talk to.
+function drugOption(state, team) {
+  if (!turnStart(state, team)) return null;
+  const me = fieldLeader(state, team), near = (u) => chebyshev(u, me) <= GLASSES.ult.range, foes = monsters(state, opposing(team)).filter((f) => !fogged(state, f)), mine = monsters(state, team).filter((u) => u !== me);
+  const inReach = (a, b) => chebyshev(a, b) <= cfgOf(a).move + cfgOf(a).range;
+  const calm = foes.filter((f) => near(f) && [me, ...mine].some((m) => inReach(f, m))).length, fire = mine.filter((u) => near(u) && foes.some((f) => inReach(u, f))).length;
+  return calm + fire >= Math.min(4, foes.length + mine.length) ? { score: 60, action: { type: 'ult' } } : null;
 }
 // Found ULTs (ultDrops.js): when a computer that plays your side (auto play, sims) goes for it. A person will do better.
 function dropOption(state, team) {

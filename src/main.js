@@ -81,6 +81,7 @@ import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
 import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
+import { GLASSES, hushOf, fireOf } from './glasses.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
@@ -133,7 +134,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.193.1';
+const VERSION = '2.194.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -212,7 +213,7 @@ initSkins((id) => {
   return Object.values(STORY_BATTLES).some((b) => b.outfits && b.outfits.includes(id) && (mission.has('won:' + b.id) || (match && match.mode === 'mission' && match.fight === b.id)));
 });
 // Art that only loads when it's needed: big capsules in one of your teams (`more` = someone just picked), outfits you wear.
-const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...profile.fielded, ...more, ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
+const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...profile.fielded, ...more, ...(settings.field && settings.field.therma ? ['tcKwame', 'tcSora'] : []), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
 await myLazyArt();
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
 if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
@@ -501,7 +502,8 @@ const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 
   // v2.39 commander statuses (simple bubbles): Architect's Ward, Glasses Off CALM / HYPE, Masterstroke.
   ward: glowMat(0x9fd8ff, 0.24), calm: glowMat(0xb8a8ff, 0.24), hype: glowMat(0xff6aa8, 0.22), masterstroke: glowMat(0xfff4d0, 0.3),
   // v2.41 orphans: Bram's Hold the Line, Jude's Watch Jammer.
-  line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24) };
+  line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24),
+  hush: glowMat(0xb8a8ff, 0.24), fired: glowMat(0xff6aa8, 0.22) };   // v2.194 Therma on the board: calmed / fired up
 // v2.19 sprites: Mark Target = red reticle over the target, Shock Baton stun = blue sparks around the head.
 const statusTex = {};
 function statusSprite(kind) {
@@ -551,7 +553,7 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', ...extra]) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', ...extra]) {
       const on = u.alive && (k === 'wings' ? !!u.wings : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]));
       if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
@@ -1129,7 +1131,7 @@ function refreshUI() {
   } else if (act && aim) {
     const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
     for (const t of tg) map.set(key(t.x, t.z), 'ability');
-    if (pick) for (const t of (pick.lane || [pick])) map.set(key(t.x, t.z), 'abilityPick');
+    if (pick) for (const t of (pick.lane || (pick.pair ? pick.pair.map((id) => U(id)) : [pick]))) map.set(key(t.x, t.z), 'abilityPick');
     if (abilityOf(s).id === 'regrowth') for (const a of livingUnits(state, s.team)) if (a !== s && chebyshev(a, s) === 1) map.set(key(a.x, a.z), 'abilityPick');
   } else if (act && s && s.alive) {
     const sp = reachable(state, s).special;
@@ -1209,6 +1211,8 @@ function refreshUI() {
     if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
     if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
     if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
+    if (hushOf(s)) txt += ' · <span class="res">CALMED −' + Math.round(100 * GLASSES.calm[hushOf(s)]) + '%</span>';
+    if (fireOf(s)) txt += ' · <span class="adv">FIRED UP +' + Math.round(100 * GLASSES.fire[fireOf(s)]) + '%</span>';
     if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
     { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
@@ -1228,7 +1232,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1270,12 +1274,13 @@ function refreshUI() {
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
   else if (ultMode === 'unit') { const un = ultDef(state, 'player'); h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
+  else if (aim && s && s.drug) h = (aimPick ? 'Tap again or press Confirm' : 'Enemies calm down, yours fire up') + ' · ' + s.drug + ' free';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + ' is stunned — it skips this turn';
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
-  else if (s && s.alive && doneFor(state, s) && !s.encore && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
+  else if (s && s.alive && doneFor(state, s) && !s.encore && !s.drug && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
@@ -1383,7 +1388,11 @@ function abilityPreview(s) {
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
-  if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && !ab.gentle && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
+  if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
+  if (ab.id === 'glasses') {
+    const who = pick.pair.map((id) => U(id)), calm = who[0].team !== s.team, to = (o) => { const list = calm ? GLASSES.calm : GLASSES.fire; return Math.round(100 * list[ab.again ? list.length - 1 : (calm ? hushOf(o) : fireOf(o)) + 1]); };
+    return '<b>' + ab.name + '</b>: ' + who.map((o) => nm(o) + ' <b style="color:' + (calm ? '#7a5fe0' : '#d8458a') + '">' + (calm ? '−' : '+') + to(o) + '%</b>').join(' · ') + (calm ? ' damage through their next turn' : ' damage this turn');
+  }
   if (ab.id === 'cleanse') return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <span style="color:#8df0a7">SET FREE</span> · the Quota comes off, out of the fight unhurt';
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
@@ -1444,7 +1453,13 @@ async function playerAbility(unitId, x, z) {
   busy = false;
   if (!U(sel) || !U(sel).alive) { sel = null; ringId = null; }
   if (insp && U(insp) && !U(insp).alive) insp = sel;
+  if (keepTalking(u)) return;
   refreshUI(); checkAutoEnd();
+}
+// v2.194 Human Drug: while Therma has free uses left you go straight on to the next person (CANCEL stops that, the uses stay).
+function keepTalking(u) {
+  if (!u || !u.drug || !u.alive || abilityBlocked(state, u) || !abilityTargets(state, u).length) return false;
+  sel = ringId = insp = aim = u.id; aimPick = target = null; refreshUI(); return true;
 }
 
 /* ------------------------------ commander ULTs ------------------------------ */
@@ -1459,7 +1474,8 @@ async function playerUlt(target) {
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
-  busy = false; refreshUI(); checkAutoEnd();
+  busy = false; if (ev.id === 'humanDrug' && keepTalking(U(ev.unitId))) return;
+  refreshUI(); checkAutoEnd();
 }
 /* ------------------------------ the commander's domes (domes.js, domePlay.js, domePlan.js) ------------------------------ */
 // A test: whoever leads your side in Story fights and in Practice, testers only. createState's `domes` switches them on.
@@ -1672,7 +1688,7 @@ async function ultScene(ev) {
   // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
   // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
   const calm = !!(ultDef(state, ev.team) || {}).aura;   // White / Fire / Tree Aura: a glowing circle, never the flame (Justin)
-  const cut = settings.juice && ui2 && !fx.reduced, close = cut && ev.id === 'glassesOff' && (!L.rival || L.rival.id === 'mayor');
+  const cut = settings.juice && ui2 && !fx.reduced, close = cut && (ev.id === 'glassesOff' || ev.id === 'humanDrug') && (!L.rival || L.rival.id === 'mayor');
   if (!close) castUlt(cv, !calm && auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
   if (!calm) await powerUp(cv); if (!cut) scareCrows();
   if (cut) {   // v2.33: anime cut-in first, then the board effect
@@ -1719,6 +1735,10 @@ async function ultScene(ev) {
     v.root.scale.setScalar(1); v.root.position.copy(p); setFrac(v, u.hp / u.maxHp); syncStatus();
     fx.text('REVIVED', up(p, 0.2), { color: '#fff0b0', size: 0.9, life: 1.2 });
     logLine('<b>' + nm(u) + '</b> rises again at ' + u.hp + ' HP, shielded.', mine ? 'p' : 'e');
+  } else if (ev.id === 'humanDrug') {   // v2.194 Therma on the field: free, stronger Glasses Off for this turn
+    for (const c of [0xb8a8ff, 0xff6aa8]) { fx.ring(sp, c, { max: 4.5, life: 0.9 }); await sleep(140); }
+    fx.text('GLASSES OFF ×' + ev.times, up(sp, 1.4), { color: '#d9c8ff', size: 1, life: 1.4 });
+    logLine(ultName + ': ' + ev.times + ' free, stronger uses of Glasses Off this turn.', mine ? 'p' : 'e');
   } else if (ev.id === 'overclock') {
     fx.text('×2 AP', up(sp, 1.4), { color: '#38e6f0', size: 1.3, life: 1.3 });
     for (const u of livingUnits(state, ev.team)) { if (unseen(u)) continue; const p = uPos(u); fx.ring(p, 0x38e6f0, { max: 1.2, life: 0.5 }); }
@@ -2038,6 +2058,7 @@ async function walkPath(ev, v, fx, sfx) {
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 // v2.53.1 why an ability has nothing to aim at (it used to say NO ROOM for every ability; Justin: "why does Kira's ability say no room?")
 function noTargetText(ab, short) {
+  if (ab.id === 'glasses') return short ? 'NOBODY' : 'NOBODY IN REACH';
   if (ab.id === 'cleanse') return short ? 'TOO STRONG' : 'NO WEAK QUOTA IN REACH';
   if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
   if (ab.id === 'regrowth' || ab.id === 'offering') return 'NO ALLY NEARBY';
@@ -2412,6 +2433,16 @@ async function showAbility(ev, fx, sfx) {
     if (mad.length) { sfx.error(); for (const o of mad) { const w = uPos(o); fx.text('+' + Math.round(100 * SOOTHE.anger * o.fume) + '%', up(w, 0.9), { color: '#ff6a5a', size: 0.75, life: 1.4 }); fx.burst(up(w, 1.1), 0xff5a3a, { count: 9, speed: 1.6, size: 0.18, life: 0.6 }); } fx.kick(0.1); await sleep(420); }
     paintGoalChip();
     logLine('<b>' + nm(u) + '</b> talks to ' + nm(t) + ', who calms down.' + (mad.length ? ' Everybody else gets angrier: +' + Math.round(100 * SOOTHE.anger) + '% damage.' : ''), side);
+  } else if (ev.id === 'glasses') {   // v2.194 Therma talks to two people at once
+    const who = ev.pair.map((id) => U(id)), q = uPos(who[0]), c = ev.calm ? 0xb8a8ff : 0xff6aa8, css = ev.calm ? '#c9bcff' : '#ff9ac4', b = STORY_BATTLES[match.fight] || {}, say = ev.calm ? b.talk : b.cheer, quick = ev.left !== undefined;
+    const pct = (o) => (ev.calm ? '−' + Math.round(100 * GLASSES.calm[hushOf(o)]) : '+' + Math.round(100 * GLASSES.fire[fireOf(o)])) + '%';
+    await faceTo(v, p, q, quick ? 80 : 140); sfx.select();
+    if (say) { const g = state.goal, line = say[(g.talks || 0) % say.length][0]; g.talks = (g.talks || 0) + 1; chat.stop(); chat.tell([{ id: u.id, text: line }]); logNote('<b>' + nm(u) + '</b>: “' + line + '”', side, 'say'); }
+    for (let i = 0; i < (quick ? 1 : 2); i++) { fx.ring(p, c, { max: 2.4 + i, life: 0.8 }); await sleep(120); }
+    if (ev.calm) sfx.heal(); else sfx.bright();
+    for (const o of who) { const w = uPos(o); fx.ring(w, c, { max: 1.6, life: 0.6 }); fx.text((ev.calm ? 'CALM ' : 'FIRED UP ') + pct(o), up(w, 0.9), { color: css, size: 0.7, life: 1.4 }); }
+    syncStatus(); await sleep(quick ? 200 : 380);
+    logLine('<b>' + nm(u) + '</b> takes her glasses off: ' + who.map((o) => nm(o) + ' ' + pct(o)).join(', ') + (ev.calm ? ' damage through their next turn.' : ' damage this turn.'), side);
   } else if (ev.id === 'cleanse') {   // v2.177 paint washes the Quota off: it breaks, and they walk out of the fight
     const t = U(ev.targetId), w = views.get(t.id), q = uPos(t), paints = [0xff8a6a, 0xffd24a, 0x5fd0c8, 0x8fa8ff, 0xf6a8d0];
     await faceTo(v, p, q, 140); sfx.windup(); if (v.ink && v.ink.seq && v.ink.seq('attack')) v.ink.play('attack');

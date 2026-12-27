@@ -32,7 +32,8 @@ test('the first rescue: everybody can be reached, staying next to them gets them
   const late = mk(); for (const u of late.units) u.hp = u.maxHp = 9999; for (let i = 0; i < 20 && !late.winner; i++) endTurn(late); assert.equal(late.winner, 'enemy'); assert.equal(stuckLeft(late).length, 4);
   const down = mk(); down.units.find((u) => u.type === 'rescueTherma').hp = 1; const e = down.units.find((u) => u.team === 'enemy'), th = down.units.find((u) => u.type === 'rescueTherma'); endTurn(down); e.x = th.x + 1; e.z = th.z; performAttack(down, e, th, () => 0.9); assert.equal(down.winner, 'enemy');
 });
-test('Glasses Off calms one person and makes nobody angrier', () => {
-  const s = createState({ seed: 1, ...storyBattle('rescue', ['rescueKwame', 'rescueSora']) }), t = s.units.find((u) => u.type === 'rescueTherma'), e = s.units.find((u) => u.team === 'enemy'); t.x = e.x + 1; t.z = e.z + 1;
-  const [ev] = performAbility(s, t, e.x, e.z); assert.ok(ev); assert.ok(s.units.every((u) => !u.fume)); assert.deepEqual(ev.angry, []);
+test('Therma talks to two people at once, and nobody is stunned', () => {
+  const s = createState({ seed: 1, ...storyBattle('rescue', ['rescueKwame', 'rescueSora']) }), t = s.units.find((u) => u.type === 'rescueTherma'), [e, f] = s.units.filter((u) => u.team === 'enemy');
+  t.x = 5; t.z = 5; e.x = 4; e.z = 4; f.x = 5; f.z = 4;
+  const [ev] = performAbility(s, t, e.x, e.z); assert.deepEqual(ev.pair, [e.id, f.id]); assert.equal(e.status.hush.n, 1); assert.ok(s.units.every((u) => !u.fume));
 });

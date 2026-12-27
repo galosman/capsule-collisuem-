@@ -8,6 +8,8 @@
 // the people whose Quotas went off, the four under the rubble, how the fight works, and all the words.
 // Left open on purpose: who or what set off the blast. Therma calms people, she can't take a Quota off (that is Sera).
 
+import { GLASSES_ABILITY } from './glasses.js';
+
 const FACE = 'assets/sprites/', WON = 'won:rescue';
 /* ------------------------------ the street ------------------------------ */
 // '#' house  'T' the burning tower  'W' low wall  'x' rubble  'f' fire  'c' burnt-out car  'L' lamp (dead)  'r' the road
@@ -113,6 +115,7 @@ export const RESCUE_BATTLE = {
     waves: [{ turn: 3, types: ['panicClerk', 'panicCourier'], at: [[4, 3], [6, 0]] }, { turn: 5, types: ['panicMechanic'], at: [[3, 2]] }]
   },
   talk: [['Look at me. You’re safe.'], ['Breathe with me. That’s it.'], ['It’s loud in there, I know.'], ['You can put it down now.'], ['I hear you.']],
+  cheer: [['You’re stronger than you think. Go.'], ['They need you. Right now.'], ['Don’t think. Move!']],   // what she tells her own (Glasses Off on an ally)
   rows: [
     '..........',
     '..C....C..',
@@ -129,9 +132,9 @@ export const RESCUE_BATTLE = {
 };
 export const RESCUE_UNITS = {
   rescueTherma: {
-    name: 'Therma', element: 'Neutral', human: true, hp: 116, atk: 22, def: 14, move: 3, range: 2, crit: 0.05, movement: 'stride', model: 'rescueTherma', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma',
+    name: 'Therma', element: 'Neutral', human: true, hp: 116, atk: 14, def: 10, move: 2, range: 3, crit: 0, model: 'rescueTherma', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma',
     role: 'Therapist', trait: 'Human (Neutral). Eight years before anybody calls her Mayor. If she goes down, the rescue is over.',
-    ability: { id: 'soothe', gentle: true, name: 'Glasses Off', kind: 'enemy', cost: 2, range: 3, once: true, desc: 'Takes off her glasses and quiets one person within 3 tiles: they can\'t attack or use skills on their next turn. Once per turn.' }
+    ability: GLASSES_ABILITY
   },
   rescueKwame: {
     name: 'Kwame', element: 'Neutral', human: true, hp: 138, atk: 23, def: 19, move: 3, range: 1, crit: 0.05, model: 'rescueKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',

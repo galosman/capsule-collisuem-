@@ -8,7 +8,7 @@ import { DEMO_LOCK } from './demo.js';
 import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
 import { MISSIONS, originOpen } from './campaign.js';
-import { canField, advisorsFor, FIELD, FIELD_UNITS } from './fieldCommanders.js';
+import { canField, advisorsFor, fieldUlt, FIELD, FIELD_UNITS } from './fieldCommanders.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `
@@ -330,7 +330,7 @@ export function initCommanderUI(ctx) {
       const P = FIELD[cid].she ? { He: 'She', he: 'she', him: 'her', His: 'Her', his: 'her' } : { He: 'He', he: 'he', him: 'him', His: 'His', his: 'his' };
       html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '"' + (fOpen ? '' : ' disabled') + '>' + (fOpen ? '' : '🔒 ') + 'THE FIELD</button></div>' +
         (!fOpen ? 'Reach level ' + FIELD_LEVEL + ' with ' + esc(nm) + ' to bring ' + P.him + ' onto the board (now level ' + profile.levelOf(cid) + ').' :
-        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, ATK ' + u.atk + ', DEF ' + u.def + ', Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' attacks like any capsule' + (u.support ? ' (a very weak hit, very high protection)' : '') + '. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + P.His + ' ULT is weaker. If ' + P.he + ' falls you keep fighting, but the ULT is gone for the rest of the fight, with ' + P.his + ' passive and AP.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
+        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, ATK ' + u.atk + ', DEF ' + u.def + ', Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' attacks like any capsule' + (u.support ? (u.def >= 25 ? ' (a very weak hit, very high protection)' : ' (range ' + u.range + ', but a weak hit)') : '') + '. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + (fieldUlt(cid) ? '<b style="color:#ffd75a">ULT · ' + esc(fieldUlt(cid).name) + '</b>: ' + esc(fieldUlt(cid).desc) : P.His + ' ULT is weaker.') + ' If ' + P.he + ' falls you keep fighting, but the ULT is gone for the rest of the fight, with ' + P.his + ' passive and AP.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
           '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
           : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.')) + '</div>';
     }
@@ -354,7 +354,7 @@ export function initCommanderUI(ctx) {
     img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
     $('cmSumName').textContent = c.name + ' · LV ' + profile.levelOf(id);
     const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
-    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + c.ult.name;
+    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + ((fa && fieldUlt(id)) || c.ult).name;
   }
   return { paintResult, openDomes, dome: () => domeKind, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

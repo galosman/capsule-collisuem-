@@ -9,7 +9,7 @@ import { isDrop, dropUlt } from './ultDrops.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
-import { FIELD, FIELD_UNITS, ADVISORS } from './fieldCommanders.js';
+import { FIELD, FIELD_UNITS, ADVISORS, fieldUlt } from './fieldCommanders.js';
 import { pickCracks, landFrom } from './crumble.js';
 import { diveIn, diveSpot, archerSpot, pickArcherSpot } from './serpentTricks.js';
 import { SERPENT, ARCHERS } from './serpentTuning.js';
@@ -17,6 +17,7 @@ import { nextTell, follows, followTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
+import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
@@ -669,13 +670,18 @@ export const terrainAt = (s, x, z) => s.board[z][x];
 const cfgCache = new Map(), wingCache = new WeakMap();
 // Rewrite the Quota can give anyone wings for a while (u.wings): same stats, flying movement.
 const zerkCache = new WeakMap();
-const encoreCache = new WeakMap();
+const encoreCache = new WeakMap(), drugCache = new WeakMap();
 export function cfgOf(u) {
   let c = leadCfg(u);
   if (u.encore && !u.zerk && c.ability && c.ability.id === 'lastCall') {   // his last Last Call was a KO: the next one is free
     let ec = encoreCache.get(c);
     if (!ec) { ec = { ...c, ability: LAST_CALL_AGAIN }; encoreCache.set(c, ec); }
     c = ec;
+  }
+  if (u.drug && c.ability && c.ability.id === 'glasses') {   // v2.194 Human Drug: her free, stronger ones
+    let dc = drugCache.get(c);
+    if (!dc) { dc = { ...c, ability: GLASSES_FREE }; drugCache.set(c, dc); }
+    c = dc;
   }
   if (u.zerk && c.zerkAbility) {   // v2.71 London Beak without the hat: his other ability
     let zc = zerkCache.get(c);
@@ -801,7 +807,7 @@ export const commanderOfTeam = (s, team) => (s.cmd && s.cmd[team]) || null;
 // The ULT this team's commander really has in this fight: a found one (s.swap, ultDrops.js) or their own. Always ask this,
 // never COMMANDERS[..].ult: both sides can be led by the same commander.
 export const swapped = (s, team) => (s.swap && s.swap[team]) || null;
-export const ultDef = (s, team) => dropUlt(swapped(s, team)) || (COMMANDERS[commanderOfTeam(s, team)] || {}).ult || null;
+export const ultDef = (s, team) => dropUlt(swapped(s, team)) || (s.field && s.field[team] && fieldUlt(s.field[team].cmd)) || (COMMANDERS[commanderOfTeam(s, team)] || {}).ult || null;
 const chargeOf = (s, team) => ultDef(s, team).charge || 100, usesOf = (s, team) => ultDef(s, team).uses || 1, cooldownOf = (s, team) => (ultDef(s, team) || {}).cooldown || 0;
 export const ultMeter = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? s.ult[team].meter : 0);
 export const ultPoints = (s, team, key = 'cmd') => ultMeter(s, team) - ((s.ult && s.ult[team] && s.ult[team].from && s.ult[team].from[key]) || 0);
@@ -1003,7 +1009,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.jam; delete u.status.chill; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -1151,7 +1157,8 @@ export function performUlt(s, team, target = {}) {
       else u.wings = { by: team, turns: CMD.rewriteTurns };
       ev.units.push(u.id);
     }
-  } else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
+  } else if (ult.id === 'humanDrug') { const f = fieldLeader(s, team); if (!f) return null; f.drug = GLASSES.ult.times; ev.unitId = f.id; ev.times = f.drug; }
+  else if (ult.id === 'overclock') { s.ap += apMaxOf(s, team); ev.ap = s.ap; }
   else if (ult.id === 'lastMarch') { for (const u of livingUnits(s, team)) if (!cfgOf(u).isSymbol && !isProp(u)) u.free = { move: true, attack: true }; }
   else if (ult.id === 'fogfall' || ult.id === 'steamCurtain') { s.fog[team] = true; }
   else if (ult.id === 'fireAura') {
@@ -1669,6 +1676,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (state.alone && state.alone[attacker.team] && !attacker.solo) raw *= 1 - state.alone[attacker.team];   // Fire Aura: everybody else steps back
   if (!o.counter && attacker.fume) raw *= 1 + SOOTHE.anger * attacker.fume;                  // v2.183 had to listen to Rafi
   if (!o.counter && attacker.hype) raw *= 1 + CMD.hypeDmg;                                   // v2.39 Glasses Off: HYPE
+  if (attacker.status) raw *= glassesMult(attacker);                                         // v2.194 Therma: calmed / fired up
   const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
   if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
   if (!o.counter && attacker.status && attacker.status.bloodFrenzy) raw *= MONSTER_ULTS.shadowFiend.dmgMult;   // Blood Frenzy
@@ -1856,6 +1864,8 @@ export function endTurn(state) {
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
     if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
     if (st.calm && st.calm === ending) delete st.calm;
+    if (st.hush && st.hush.until === ending) delete st.hush;
+    if (st.fired && u.team === state.turn) delete st.fired;
     if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
     if (st.chill && u.team === state.turn && --st.chill.turns <= 0) delete st.chill;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
@@ -1879,7 +1889,7 @@ export function endTurn(state) {
   if (state.late && state.late[next]) { state.ap = Math.max(1, state.ap - state.late[next]); delete state.late[next]; }   // Stolen Minute
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
-  for (const u of state.units) { delete u.free; delete u.encore; delete u.chain; delete u.cut; }
+  for (const u of state.units) { delete u.free; delete u.encore; delete u.drug; delete u.chain; delete u.cut; }
   // Glacier Walls melt when their builder's turn comes round for the last time.
   const melted = [];
   for (const w of state.units) if (w.alive && w.life && w.team === next && !isDome(w) && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }
@@ -2118,6 +2128,12 @@ export function abilityTargets(state, u) {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && !(a.status && a.status.aegis)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'soothe') {   // v2.183 Rafi: they only have to hear him
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !(f.status && f.status.calm) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.id === 'glasses') {   // v2.194 Therma: two people at once, both teams (`pair` = who hears it)
+    const hears = (o) => o !== u && !isProp(o) && !cfgOf(o).isSymbol && cfgOf(o).atk > 0 && chebyshev(o, u) <= ab.range;
+    for (const [side, n] of [[foes, hushOf], [allies, fireOf]]) {
+      const can = side.filter((o) => hears(o) && n(o) < GLASSES.calm.length - 1);
+      for (const o of can) out.push({ x: o.x, z: o.z, unitId: o.id, pair: [o, ...can.filter((p) => p !== o).sort((a, b) => chebyshev(a, o) - chebyshev(b, o) || cfgOf(b).atk - cfgOf(a).atk)].slice(0, GLASSES.people).map((p) => p.id) });
+    }
   } else if (ab.id === 'cleanse') {
     for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
@@ -2159,7 +2175,7 @@ export function canSwap(state, u, a, range) {
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.jam || a.status.chill)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -2300,13 +2316,20 @@ export function performAbility(state, u, x, z) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.jam; delete a.status.chill; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
   } else if (ab.id === 'soothe') {   // one of them calms down, all the others get angrier (`fume`)
     const f = unitById(state, t.unitId); setStatus(f, 'calm', (state.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); delete f.fume; ev.targetId = f.id; ev.angry = [];
-    if (!ab.gentle) for (const o of livingUnits(state, f.team)) if (o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap) { o.fume = (o.fume || 0) + 1; ev.angry.push(o.id); }
+    for (const o of livingUnits(state, f.team)) if (o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap) { o.fume = (o.fume || 0) + 1; ev.angry.push(o.id); }
+  } else if (ab.id === 'glasses') {
+    const top = GLASSES.calm.length - 1, step = (n) => (ab.again ? top : n + 1);
+    if (ab.again) { u.drug -= 1; ev.left = u.drug; if (!u.drug) delete u.drug; }
+    ev.pair = t.pair; ev.targetId = t.unitId; ev.calm = unitById(state, t.unitId).team !== u.team;
+    for (const o of t.pair.map((id) => unitById(state, id))) {
+      if (ev.calm) { setStatus(o, 'hush', { n: step(hushOf(o)), until: (state.turnNumber + (o.team === 'player' ? 1 : 0)) + ':' + o.team }); delete o.fume; } else setStatus(o, 'fired', step(fireOf(o)));
+    }
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
     const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);

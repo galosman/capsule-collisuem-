@@ -9,9 +9,11 @@ import { CONFIG, createState, endTurn, mulberry32, randomTeam, bigTurnsFor } fro
 import { planAction } from '../src/ai.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { FIELD, ADVISORS } from '../src/fieldCommanders.js';
+import { GLASSES, HUMAN_DRUG } from '../src/glasses.js';
 import { applyAction, assertInvariants } from '../tests/helpers.mjs';
 const env = process.env, N = Number(process.argv[2] || 20), CMD = env.CMD || 'orphan', quota = env.WIN === 'quota', n = quota ? 6 : 5;
 Object.assign(CONFIG.monsters[FIELD[CMD].type], JSON.parse(env.STATS || '{}')); Object.assign(FIELD[CMD], JSON.parse(env.FIELDS || '{}')); for (const [a, p] of Object.entries(JSON.parse(env.PCT || '{}'))) ADVISORS[a].boost.pct = p;
+const drug = JSON.parse(env.DRUG || '{}'); Object.assign(GLASSES.ult, drug); for (const k of ['charge', 'uses']) if (drug[k]) HUMAN_DRUG[k] = drug[k];   // DRUG='{"times":4}' = other numbers for Therma's field ULT
 function play({ adv, foe, i }) {
   const seed = 9000 + Number(env.SEED || 1) * 1000 + COMMANDER_IDS.indexOf(foe) * 500 + i, rng = mulberry32(seed), me = i % 2 ? 'enemy' : 'player', you = me === 'player' ? 'enemy' : 'player';
   const t = env.SAME || quota ? randomTeam(n, rng) : null;
