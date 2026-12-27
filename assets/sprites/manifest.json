@@ -593,7 +593,7 @@
   "outLou": { "as": "ldnDocker" },
   "outPatronA": { "as": "mkDealer" },
   "outPatronB": { "as": "slumWorker" },
- "rescueTherma": {"as": "therma"},
+ "rescueTherma": {"as": "therma"}, "thermaFire": {"as": "therma"},
  "rescueKwame": {"as": "tcKwame"},
  "rescueSora": {"as": "tcSora"},
  "panicMechanic": {"as": "tcCarlos"},

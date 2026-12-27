@@ -11,9 +11,9 @@ import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
-  ROSTER, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
+  ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, monsterUltOf, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
+  MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn,
 } from './rules.js';
@@ -81,6 +81,7 @@ import { createCampaignSave } from './campaignSave.js';
 import { layTraps } from './beakHunt.js';
 import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
+import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf } from './glasses.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
@@ -134,7 +135,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.194.0';
+const VERSION = '2.195.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -146,6 +147,7 @@ let rawStore = null; try { rawStore = localStorage; } catch (e) { /* private mod
 // the testers' unreleased things. DEV_TOOLS = may use the switch between the three.
 const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.search, rawStore, DEMO.on);
 const TESTER = DEV_TOOLS && !DEMO_ON;
+if (TESTER) openTesterUnits();   // before the profile is read, or it would drop them from a saved team
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
@@ -1404,7 +1406,7 @@ function abilityPreview(s) {
   }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
-    return '<b>Red Arc</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + ' · no counter';
+    return '<b>' + ab.name + '</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (ab.id === 'flameBurst' ? ' · keeps burning · costs her ' + Math.min(FIRE.heat, s.hp - 1) + ' health' : '') + ' · no counter';
   }
   if (ab.id === 'hitRun' || ab.id === 'longShot') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (ab.id === 'hitRun' ? ' · then a FREE move' : ' · 6-tile reach') + ' · no counter'; }
   if (ab.id === 'baton') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : cfgOf(t).isSymbol ? '' : ' + <b style="color:#8fe2ff">STUN</b> (skips its next turn)') + ' · no counter'; }
@@ -1535,9 +1537,9 @@ async function monsterUltScene(ev, fx) {
   if (v) v.body.scale.set(1, 1, 1);
   if (settings.juice && ui2 && !fx.reduced) {   // v2.33: same cut-in as commander ULTs, with the monster's portrait
     sfx.ultDrop();
-    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: (!foeLook(u.type, u.team) && portraitOf(u.type)) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: 'MONSTER ULT' }); scareCrows();
+    await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: (!foeLook(u.type, u.team) && portraitOf(u.type)) || monsterThumb(u.type, u.team, 128), pixel: false, name: nm(u) + ' · ' + m.turns + ' turns', ult: m.name, kind: CONFIG.monsters[u.type].human ? 'ULT' : 'MONSTER ULT' }); scareCrows();
   } else {
-    banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + ' · MONSTER ULT · ' + m.turns + ' TURNS');
+    banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + (CONFIG.monsters[u.type].human ? ' · ULT · ' : ' · MONSTER ULT · ') + m.turns + ' TURNS');
     await sleep(600);
   }
   if (ev.zone) {
@@ -1552,7 +1554,7 @@ async function monsterUltScene(ev, fx) {
 }
 async function playMultHits(ev, col) {
   {
-    const m = Object.values(MONSTER_ULTS).find((x) => x.id === ev.id), part = (l, f) => (l || []).filter((h) => !h.fogged && U(h.unitId)).map(f);
+    const m = ultById(ev.id, (U(ev.unitId) || {}).type), part = (l, f) => (l || []).filter((h) => !h.fogged && U(h.unitId)).map(f);
     const bits = [...part(ev.hits, (h) => nm(U(h.unitId)) + ' −' + h.damage), ...part(ev.drains, (d) => nm(U(d.unitId)) + ' −' + d.damage), ...part(ev.heals, (h) => nm(U(h.unitId)) + ' +' + h.heal)];
     if (m && bits.length) logNote(m.name + ': ' + bits.join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
   }
@@ -1564,7 +1566,7 @@ async function playMultHits(ev, col) {
   if (hits.length) await finishHits(hits, col);
 }
 async function playMTick(ev) {
-  const m = Object.values(MONSTER_ULTS).find((x) => x.id === ev.id) || { name: DROPS[ev.id].ult.name, color: DROPS[ev.id].color }, u = U(ev.unitId), mine = ev.team === 'player';
+  const m = ultById(ev.id, (U(ev.unitId) || {}).type) || { name: DROPS[ev.id].ult.name, color: DROPS[ev.id].color }, u = U(ev.unitId), mine = ev.team === 'player';
   if (ev.ended && ev.id === 'fireAura' && u) { const v = views.get(u.id); if (v) { setFrac(v, u.hp / u.maxHp); v.dirty = true; } }
   if (ev.ended) { syncZones(); if (u && u.alive) logLine(m.name + ' fades.', mine ? 'p' : 'e'); return; }
   if (u) { const p = uPos(u); if (ev.id === 'infernoAura') { sfx.lava(); fx.ring(p, m.color, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.4), m.color, { count: 30, speed: 2.6, size: 0.26 }); } }
@@ -1626,7 +1628,7 @@ function syncRings(T, dt) {
 }
 // Inferno Aura / Blood Frenzy: a glow on the unit while it lasts.
 function syncMultFx(v, T) {
-  const u = U(v.id), aura = !!(u && u.alive && u.status && u.status.infernoAura), fr = !!(u && u.alive && u.status && u.status.bloodFrenzy);
+  const u = U(v.id), aura = !!(u && u.alive && ((u.status && u.status.infernoAura) || (u.type === 'thermaFire' && !auraOn()))), fr = !!(u && u.alive && u.status && u.status.bloodFrenzy);
   if (aura && !v.infFx) { v.infFx = fxSprite(MONSTER_ULTS.flameDragon.color, 2.6, 2.6, 0.5); v.root.add(v.infFx); }
   if (v.infFx) { v.infFx.visible = aura; if (aura) { const k = 0.5 + 0.5 * Math.sin(T * 7 + v.phase); v.infFx.material.opacity = 0.65 + 0.3 * k; v.infFx.scale.set(2.4 + 0.3 * k, 2.2 + 0.4 * k, 1); } }
   if (fr && !v.frzFx) { v.frzFx = fxSprite(MONSTER_ULTS.shadowFiend.color, 1.5, 1.8, 0.75); v.root.add(v.frzFx); }
@@ -2479,6 +2481,18 @@ async function showAbility(ev, fx, sfx) {
     await finishHits(ev.hits, red);
     if (ev.again) { fx.text('AGAIN', up(uPos(u), 1.6), { color: '#ffc247', size: 0.8, life: 1.1 }); sfx.bright(); }
     logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'hits ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
+  } else if (ev.id === 'flameBurst') {   // v2.195 fire Therma: flames out of both hands, over the three tiles in front of her
+    const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), fire = 0xff6a1e;
+    await faceTo(v, p, c, 110); sfx.windup(); const seq = v.ink && v.ink.seq && v.ink.seq('attack'); if (seq) v.ink.play('attack'); else if (v.ink) v.ink.setFrame('attack');
+    fx.burst(up(p, 0.9), 0xffc04a, { count: 18, speed: 1.2, size: 0.2 }); await sleep(seq ? 330 : 160);
+    sfx.lava(); fx.kick(0.35); fx.flash(up(p, 1), fire, { size: 2.6 });
+    for (let k = 1; k <= 3; k++) { for (const t of ev.lane) { const w = world(t.x, t.z); fx.burst(up(p.clone().lerp(w, k / 3), 0.7), k % 2 ? fire : 0xffc04a, { count: 12, speed: 1.8, size: 0.32, life: 0.6 }); } await sleep(55); }
+    for (const t of ev.lane) { const w = world(t.x, t.z); fx.ring(w, fire, { max: 1.2, life: 0.5 }); fx.burst(up(w, 0.3), fire, { count: 20, speed: 2.4, size: 0.3 }); }
+    for (const h of ev.hits) await abilityHitFx(h, fire, true);
+    if (ev.heat) { fx.text('-' + ev.heat, up(p, 0.2), { color: '#ff9a5a', size: 0.7 }); setFrac(v, ev.hpAfter / u.maxHp); v.dirty = true; }
+    await finishHits(ev.hits, fire); syncStatus();
+    if (v.ink) v.ink.setFrame(restFrame(v));
+    logLine('<b>' + nm(u) + '</b> bursts into flames: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + (ev.heat ? '. It costs her ' + ev.heat + '.' : '.'), side);
   } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
     await faceTo(v, p, c, 110); sfx.windup(); if (!unseen(u)) beakSound('swing');
@@ -5191,7 +5205,7 @@ function leaderOf(team) {
   if (!r) return { cmd: id, name: c.name, passive: c.passive.name, ult: ultDef(state, team).name, glow: swapped(state, team) ? DROPS[swapped(state, team)].color : c.colors.glow, fx: {} };
   return { cmd: id, rival: r, name: r.name, passive: r.passive.name, ult: r.ult.name, glow: r.glow, fx: r.fx || {} };
 }
-const burnColor = (unitId) => { const u = U(unitId), by = u && u.burn ? u.burn.by : (u && u.team === 'player' ? 'enemy' : 'player'); const L = leaderOf(by); return (L && L.fx.burn) || 0xff7a1a; };
+const burnColor = (unitId) => { const u = U(unitId); if (u && u.burn && u.burn.color) return u.burn.color; const by = u && u.burn ? u.burn.by : (u && u.team === 'player' ? 'enemy' : 'player'); const L = leaderOf(by); return (L && L.fx.burn) || 0xff7a1a; };
 const fxSprite = (color, sx, sy, y) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.set(sx, sy, 1); s.position.y = y; return s; };
 // Fogfall wraps the team's units in mist; Sands of the Dead leaves a flame on burning units.
 function syncCmdFx(v, T) {
@@ -5245,6 +5259,7 @@ const auraSeen = (u) => u.alive && (u.team === 'player' || (!unseen(u) && !teamF
 function auraRest(u) {
   if (!started || !auraSeen(u) || isProp(u)) return 0;
   if (u.type === 'kaelArbiter') return isHold(state) ? Math.min(1, 0.25 + 0.2 * state.turnNumber) : 0.6;
+  if (u.type === 'thermaFire') return 0.85;   // the fire never goes out
   if (u.zerk) return views.get(u.id).ink && views.get(u.id).ink.form !== 'zerk' ? 0 : 0.9;
   if (u.status && AURA_ULTS.some((k) => u.status[k])) return 0.8;
   if (u.cmd && state.cmd && ultReady(state, u.team)) { const f = fieldLeader(state, u.team); return !f || f.id === u.id ? 0.75 : 0; }

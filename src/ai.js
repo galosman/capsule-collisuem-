@@ -6,6 +6,7 @@
 
 import { follows } from './bossTells.js';
 import { SOOTHE } from './rafiRoad.js';
+import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf } from './glasses.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
@@ -405,7 +406,7 @@ function abilityOptions(state, ctx, prof, u) {
   } else if (ab.kind === 'arc') {
     for (const o of arcOptions(state, u)) {
       const t = targets.find((p) => o.lane.some((q) => q.x === p.x && q.z === p.z) && p.lane.length === o.lane.length && p.lane.every((q, i) => q.x === o.lane[i].x && q.z === o.lane[i].z));
-      if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab), 0) - 1.6, action: act(t) });
+      if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab) + (ab.id === 'flameBurst' && !f.burn && !isProp(f) && !cfgOf(f).isSymbol ? FIRE.burn.dmg * FIRE.burn.turns * 0.25 : 0), 0) - 1.6 - (ab.id === 'flameBurst' ? FIRE.heat * (u.hp < u.maxHp * 0.4 ? 0.5 : 0.25) : 0), action: act(t) });
     }
   } else if (ab.id === 'horusStrike') {
     for (const t of targets) {

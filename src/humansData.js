@@ -45,7 +45,8 @@ export const HUMAN_UNLOCK = {
   bountyHunter: { stage: 2, how: 'Clear Coliseum Ladder stage 2 to unlock.' },
   enforcerRecruit: { stage: 3, how: 'Clear Coliseum Ladder stage 3 to unlock.' },
   kaelYoung: { recruit: true, how: 'Finish Kael\'s prologue, Aethel Harbor, in Story mode to unlock him.' },
-  londonBeak: { stage: 4, how: 'Clear Coliseum Ladder stage 4 to unlock.' }
+  londonBeak: { stage: 4, how: 'Clear Coliseum Ladder stage 4 to unlock.' },
+  thermaFire: { recruit: true, how: 'She isn\'t part of Story mode yet.' }
 };
 
 export const HUMANS_CONFIG = { ...HUMANS, barricade: BARRICADE };

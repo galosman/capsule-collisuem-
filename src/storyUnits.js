@@ -13,6 +13,7 @@ import { HUNT_UNITS } from './beakHunt.js';
 import { ROAD_UNITS } from './seraRoad.js';
 import { RESCUE_UNITS } from './thermaRescue.js';
 import { RAFI_UNITS } from './rafiRoad.js';
+import { THERMA_FIRE } from './fireTherma.js';
 
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
@@ -37,6 +38,7 @@ export const STORY_UNITS = {
     trait: `Human (Neutral). Patient, until he isn't. Rage: +1 each of his turns when nobody was knocked out, any knockout calms him by ${RAGE.calm}. Full (${RAGE.full}) = he snaps within ${RAGE.warn} turns, no way back. Berserk ${RAGE.turns} turns: Red Arc, +${RAGE.dmg * 100}% damage, no Pile-On, but he takes +${RAGE.hurt * 100}%.`,
     ability: LAST_CALL, zerkAbility: RED_ARC
   },
+  thermaFire: THERMA_FIRE,   // v2.195 fireTherma.js, testers only
   dockworker: {
     name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', coat: 0xb8a888, hat: 0x3a3a3a, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). Slow, and very hard to move.',

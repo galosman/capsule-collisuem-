@@ -8,7 +8,7 @@ import { COMMANDERS, CMD, ULT_GAIN } from './commanders.js';
 import { isDrop, dropUlt } from './ultDrops.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
-import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
+import { MONSTER_ULTS, monsterUltOf, ultById } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS, fieldUlt } from './fieldCommanders.js';
 import { pickCracks, landFrom } from './crumble.js';
 import { diveIn, diveSpot, archerSpot, pickArcherSpot } from './serpentTricks.js';
@@ -17,12 +17,13 @@ import { nextTell, follows, followTell } from './bossTells.js';
 import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
+import { FIRE } from './fireTherma.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
-export { MONSTER_ULTS, monsterUltOf };
+export { MONSTER_ULTS, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -158,7 +159,9 @@ export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monster
 Object.assign(CONFIG.monsters, FIELD_UNITS);
 // v2.64 story mission units (storyUnits.js): outside the ROSTER unless `roster: true`.
 Object.assign(CONFIG.monsters, STORY_UNITS);
-ROSTER.push(...Object.keys(STORY_UNITS).filter((t) => STORY_UNITS[t].roster));   // young Kael is also a normal capsule
+ROSTER.push(...Object.keys(STORY_UNITS).filter((t) => STORY_UNITS[t].roster && !STORY_UNITS[t].tester));   // young Kael is also a normal capsule
+// Unreleased capsules (`tester: true`): main.js opens them for testers.
+export function openTesterUnits() { for (const t of Object.keys(STORY_UNITS)) if (STORY_UNITS[t].tester && !ROSTER.includes(t)) ROSTER.push(t); }
 // A field commander's team: the commander (2 slots) + the first 3 slots' worth of the saved team (not the advisor).
 export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
@@ -1294,7 +1297,7 @@ export function mUltTargets(s, u) {
 }
 // One pulse of a lasting effect (on cast and at the start of each later owner turn). Adds hits/heals to ev.
 function mUltPulse(s, id, team, src, ev) {
-  const m = Object.values(MONSTER_ULTS).find((v) => v.id === id);
+  const m = ultById(id, src.type);
   if (id === 'infernoAura' || id === 'maelstrom') {
     const zn = id === 'maelstrom' ? src : { x: src.x, z: src.z, r: 1 };
     const caster = id === 'maelstrom' ? unitById(s, src.by) : src;
@@ -2349,10 +2352,12 @@ export function performAbility(state, u, x, z) {
     ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult), ab.id)); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
     // A knockout: he may do it again for free this turn (still one enemy each, same rules).
     if (!f.alive && !isProp(f) && u.alive && !state.winner && (u.chain || 0) < RAGE.chain) { u.chain = (u.chain || 0) + 1; u.encore = true; u.abilityUsed = null; ev.again = true; }
-  } else if (ab.id === 'redArc') {
+  } else if (ab.kind === 'arc') {   // Red Arc, Flame Burst
     ev.dir = t.dir; ev.lane = t.lane;
+    if (ab.id === 'flameBurst') { ev.heat = Math.min(FIRE.heat, u.hp - 1); u.hp -= ev.heat; ev.hpAfter = u.hp; }
     for (const f of new Set(foesOn(state, u, t.lane))) {
       ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult), ab.id));
+      if (ab.id === 'flameBurst' && f.alive && !isProp(f) && !cfgOf(f).isSymbol) f.burn = { ...FIRE.burn, by: u.team };
       if (state.winner) break;
     }
   } else if (ab.id === 'horusStrike') {

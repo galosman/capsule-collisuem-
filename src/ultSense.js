@@ -27,7 +27,7 @@ export const SENSE = {
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
 const AURAS = Object.values(MONSTER_ULTS).filter((m) => m.play === 'flames'), FRENZIES = Object.values(MONSTER_ULTS).filter((m) => m.play === 'frenzy');
-const flames = (u) => AURAS.find((m) => on(u, m.id) && u.status[m.id].turns > 1) || null;   // burning, and it will burn again
+const flames = (u) => AURAS.find((m) => m === monsterUltOf(u.type) && on(u, m.id) && u.status[m.id].turns > 1) || null;   // burning, and it will burn again
 const people = (s, team) => livingUnits(s, team).filter((u) => !isProp(u));
 const inZone = (zn, x, z) => Math.abs(x - zn.x) <= zn.r && Math.abs(z - zn.z) <= zn.r;
 const power = (m, type, f) => Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));

@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, endTurn, unitById, performAttack, reachable, key, previewDamage, ultReady,
-  ultPct, ultUsed, mUltPct, mUltCharged, mUltLeft, MONSTER_ULTS, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, inMaelstrom, hasUsefulAction, cloneState, mulberry32
-} from '../src/rules.js';
+  ultPct, ultUsed, mUltPct, mUltCharged, mUltLeft, MONSTER_ULTS, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, inMaelstrom, hasUsefulAction, cloneState, mulberry32, openTesterUnits } from '../src/rules.js';
 import { COMMANDER_IDS, ultCharge, ultUses, ultCooldown } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
 import { applyAction, assertInvariants } from './helpers.mjs';
@@ -31,8 +30,9 @@ test('every ULT charges by itself: fast ones are ready first, and using one leav
 });
 
 test('uses: a ULT goes off as often as its number says, and never while it is still running', () => {
+  openTesterUnits();
   for (const type of Object.keys(MONSTER_ULTS)) {
-    const s = fresh(), u = unitById(s, 'player-' + type), m = MONSTER_ULTS[type];
+    const s = fresh(type === 'thermaFire' ? { teams: { player: ['thermaFire', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'] } } : {}), u = unitById(s, 'player-' + type), m = MONSTER_ULTS[type];
     for (let k = 0; k < m.uses; k++) {
       assert.equal(mUltLeft(s, u), m.uses - k); s.ult.player.meter += m.charge; next(s); assert.ok(performMonsterUlt(s, u), type + ' use ' + (k + 1));
       s.ult.player.meter += m.charge; next(s); assert.equal(performMonsterUlt(s, u), null, 'still running');

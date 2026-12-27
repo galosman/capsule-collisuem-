@@ -29,6 +29,7 @@ export const BIOS = {
   rimeback: 'A glacier tortoise from the frozen canals under Ashford. Where it plants its feet, the water turns to walls of blue ice.',
   iceWall: 'Canal water frozen solid in a heartbeat. Fire chews through it; everything else just bounces off.',
   kaelYoung: 'The strongest kid on the Aethel docks, years before anyone handed him a baton. Most of his fights are about getting his little brother home on time.',
+  thermaFire: 'Her glasses were never there to protect her. They were there for everybody else. It almost never happens, and she would rather you never saw it.',
   londonBeak: 'A gentleman of the fog, always early, always polite. He can wait a very long time for the right moment. What he can\'t do is wait forever.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.194.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.195.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -512,6 +512,11 @@ Current version: **2.194.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Sims `CMD=therma SAME=1 node tools/field-sim.mjs 40` (DRUG='{"times":4}'): duels field 45% / home 41%, two uses instead of six about 3 points less; circle mode field 40% / home 63% (slow on the big map; more health, AP or Move barely helped, fire-up 20/40 to 30/60 gave +12). Tests `tests/glasses.test.mjs`, `tools/e2e-fieldtherma.mjs W H tag` (URL env without a query for live).
 - Real rain (v2.193, Justin's three recordings 2026-12-27): `src/rain.js` `RAIN` = one line per theme (recording light / medium / heavy, loudness, `inside` = heard through walls), for walkable places and battle maps alike: Therma City, Azurea, the Outskirts, the South, the blast street, muffled in the war room, tech room, bar and hideout. A new rainy place = one line there, nothing else. On the Effects slider, silent under movies, stills and the phone call, stops when the tab is hidden. Therma's opening plays the heavy one through its `score` (which can carry `vol`). Which place got which, and the loudness, are Claude's picks. Dry on purpose: the old tram stop ("after the rain"), the harbor, the Black Market.
   - Files = 24 s endless loops, 245 KB each, loaded only where they play; cut by `python3 -I tools/rain-loop.py RECORDING.wav OUT.mp3`. Originals (60 s) in /mnt/project-files/music/rain/. Tests `tests/rain.test.mjs`, `tools/e2e-rain.mjs W H tag` (measures loudness, URL env without a query for live).
+- Fire Therma, phase 2 (v2.195, Justin 2026-12-27: "a therma phase 2 glasses off character", "burst flames out her hands" when she is super mad): capsule `thermaFire`, `src/fireTherma.js` = ALL numbers and words, all of them Claude's picks. TESTERS ONLY: `tester: true` on a story unit keeps it out of ROSTER until main.js calls `openTesterUnits()`; delete the flag to open it (and update tests/team.test.mjs). Free modes + Practice, never in Story mode.
+  - 1 slot, Fire, 82 / 27 / 9, Move 3, range 1. Flame Burst (id `flameBurst`, kind 'arc' like Red Arc, 3 AP): 3 tiles in front, sets people on fire (6 a turn, 2 turns), costs her 6 health each time. ULT Meltdown = the Dragon's flames under her own name. ULTs can share an id now: ask `ultById(id, type)`.
+  - Art = Therma's drawings (`as`) + an aura that never goes out; portrait made from her glasses close-up. Her own sheet = a real manifest entry under `thermaFire`.
+  - Still ideas, not built: ice version (anxious), shield version (fights Valen first), turning into phase 2 in the middle of a fight.
+  - Sims `node tools/newcomer-sim.mjs thermaFire 400` (BIG=1; works for any new capsule): 48%, London Beak 53, Dragon 60. Tests `tests/fireTherma.test.mjs`, `tools/e2e-firetherma.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -14,6 +14,8 @@
 // Zones are squares of (2·radius+1)² tiles. `turns` = how many of the owner's turns it stays active, counting the
 // turn it is cast (it ticks on cast and at the start of each later owner turn, then fades).
 
+import { MELTDOWN } from './fireTherma.js';
+
 export const MONSTER_ULTS = {
   flameDragon: {
     id: 'infernoAura', play: 'flames', name: 'Inferno Aura', kind: 'self', charge: 85, uses: 1, turns: 3, dmg: 11, color: 0xff6a1a,
@@ -34,8 +36,11 @@ export const MONSTER_ULTS = {
     id: 'maelstrom', play: 'pool', name: 'Maelstrom', kind: 'tile', charge: 45, uses: 2, range: 3, radius: 1, turns: 2, dmg: 9, color: 0x38b6ff,
     short: 'A 3×3 whirlpool within 3 tiles, 2 turns',
     desc: 'Opens a 3×3 whirlpool on a tile within 3 for 2 turns. Enemies caught in it take 9 damage now and at the start of your next turn, and every move that starts inside costs double AP.'
-  }
+  },
+  thermaFire: MELTDOWN   // the Dragon's kind of ULT on a person: same id, own name and numbers
 };
 
 export const monsterUltOf = (type) => MONSTER_ULTS[type] || null;
+// An ULT by its id. Several characters can share one kind, so the caster decides whose name and numbers count.
+export const ultById = (id, type = null) => (type && MONSTER_ULTS[type] && MONSTER_ULTS[type].id === id ? MONSTER_ULTS[type] : Object.values(MONSTER_ULTS).find((m) => m.id === id) || null);
 export const MONSTER_ULT_TYPES = Object.keys(MONSTER_ULTS);
