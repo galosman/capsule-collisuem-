@@ -1,7 +1,7 @@
 // Four rooms for the story (v2.163, Justin 2026-12-25: "you could make some rooms and maps though"): the room of Phattra's
 // tech boyfriend, the room she hides in, Cleo's palace in Khemet with the throne in the middle, and Therma's war room.
-// Pure data, no DOM; how they look is in storyRoomsLook.js. PLACES ONLY: no scenes, no fights and no people in here until
-// Justin has written them. He is still "sitting on" Phattra's story, so nothing in a room may explain it.
+// Pure data, no DOM; how they look is in storyRoomsLook.js. PLACES ONLY: no scenes and no fights in here until
+// Justin has written them, and people only in the war room (his four assistants for Therma). He is still "sitting on" Phattra's story, so nothing in a room may explain it.
 //
 // A room is a small zone (hubZones.js) that belongs to a city: `city` = the pin on the travel map it hangs on, `door` = the
 // way in from that city's street (testers only, like the rooms themselves). `walker` = you walk in here as that person.
@@ -15,7 +15,8 @@
 //   palace:    'E' throne on its plinth  'C' column  'A' jackal statue  '~' pool  'O' palm  'y' tall jars
 //   war room:  'h' map table  'O' plant  's' cabinet
 import { PLACE_NAMES } from './placeNames.js';
-import { BAR_ROOM, BAR_ARENA } from './offHours.js';   // v2.179 the bar in the Outskirts: the one room with people in it
+import { TEAM, BANTER } from './thermaTeam.js';
+import { BAR_ROOM, BAR_ARENA } from './offHours.js';   // v2.179 the bar in the Outskirts: a room with people in it
 
 const room = (id, o) => ({
   id, room: true, tester: true, short: PLACE_NAMES[id].toUpperCase(), theme: id, arena: id, scatter: 0, alone: true, cells: [],
@@ -55,6 +56,10 @@ export const ROOMS = {
     blurb: 'Top floor of the Command HQ. The whole city glows on one long table, with rain on the glass behind it.',
     rects: [[0, 0, 19, 0, '#'], [0, 0, 0, 13, '#'], [0, 13, 19, 13, 'W'], [19, 0, 19, 13, 'W'], [2, 1, 5, 1, 'k'], [7, 1, 12, 1, 'k'], [6, 6, 13, 8, 'h']],
     cells: [[16, 0, 'G'], [7, 5, 'c'], [9, 5, 'c'], [11, 5, 'c'], [7, 9, 'c'], [9, 9, 'c'], [11, 9, 'c'], [4, 7, 'c'], [14, 1, 's'], [18, 7, 's'], [18, 8, 's'], [1, 1, 'O'], [1, 12, 'O'], [18, 12, 'O'], [18, 1, 'O'], [18, 4, 'x']],
+    // Therma's four main assistants (Justin, 2026-12-27) and her staff around them. Kwame goes with Seraphina in The Night Walk
+    // (beakHunt.js). You are Therma in here. Their words are in thermaTeam.js.
+    npcs: TEAM, banter: BANTER,
+    crowd: { sheet: 'assets/ink/crowd-therma.webp', across: 8, down: 4, walk: 7, stand: 5 },
     exits: [{ id: 'therma', x: 16.5, z: 1.4, label: 'DOWN TO THERMA CITY', to: 'therma', arrive: { x: 22.5, z: 5.4, face: 0 }, msg: 'Back down to the HQ floor.' }],
     door: { x: 22.5, z: 3.2, label: 'UP TO THE WAR ROOM', arrive: { x: 16.5, z: 2.8, face: 0 }, msg: 'Top floor.' }
   })

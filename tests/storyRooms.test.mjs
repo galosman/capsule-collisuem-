@@ -26,7 +26,8 @@ test('the door in the city leads in, the door in the room leads out, and neither
 });
 test('places only: no people, fights, scenes or loot until Justin has written them', () => {
   for (const r of Object.values(ROOMS)) { if (r.id === 'bar') continue;   // v2.177 has guests, outskirts.test.mjs
-    for (const k of ['encounters', 'npcs', 'caches']) assert.equal(r[k].length, 0, r.id); assert.ok(!r.scenes && !r.trader); }
+    for (const k of ['encounters', 'caches', ...(r.id === 'warroom' ? [] : ['npcs'])])   // his four assistants are in the war room, crowd.test.mjs
+      assert.equal(r[k].length, 0, r.id); assert.ok(!r.scenes && !r.trader); }
 });
 test('the battle maps are the same from both sides and only testers can pick them', () => {
   for (const id of ROOM_IDS) {

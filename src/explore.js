@@ -9,6 +9,9 @@ import { inkifyTree } from './inkWorld.js';
 import { CITY_SKINS, citySkinsReady, skinOf, paintPart, outlined, lineWidth, paintCity, cityOutline } from './inkCity.js';
 import { zoneScenery } from './inkScenery.js';
 import { zoneLife } from './inkLife.js';
+import { fanTalk } from './seraFame.js';   // strangers who recognize Seraphina
+import { crowdMesh } from './crowd.js';   // passers-by
+import { banterTalk } from './thermaTeam.js';
 import { createArrival } from './arrivalCard.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
@@ -623,10 +626,12 @@ function buildTherma(zone, grid, open = new Set()) {
       put(S, BOX, cx, 0.38, cz, 0.85, 0.06, 0.5, 0x3a4452); put(S, BOX, cx, 0.19, cz, 0.75, 0.38, 0.4, 0x222a34);
       put(S, BOX, cx, 0.62, cz - 0.1, 0.5, 0.34, 0.04, 0x10141a); put(G, BOX, cx, 0.62, cz - 0.07, 0.44, 0.28, 0.02, THE.cyan);
       put(S, CYL, cx, 0.25, cz + 0.4, 0.17, 0.5, 0.17, 0x1a1e26);
-    } else if (ch === 'p') {
+    } else if (ch === 'p') {   // in ink they are drawn people (zone.crowd.rally), only their signs stay
       const coat = [0x3a4a6a, 0x5a3a3a, 0x4a5236, 0x6a5a3a, 0x2a2e3a, 0x6a2a3a][Math.floor(hash(x, z) * 6)], ox = (hash(x, z, 1) - 0.5) * 0.3, oz = (hash(x, z, 2) - 0.5) * 0.3;
-      put(S, BOX, cx + ox, 0.22, cz + oz, 0.26, 0.44, 0.14, 0x22252c); put(S, CYL, cx + ox, 0.68, cz + oz, 0.2, 0.56, 0.16, coat);
-      put(S, ROCK, cx + ox, 1.08, cz + oz, 0.12, 0.13, 0.12, [0xd9ab86, 0x8a5a3a, 0xc48a62][Math.floor(hash(x, z, 3) * 3)]);
+      if (!art.ink) {
+        put(S, BOX, cx + ox, 0.22, cz + oz, 0.26, 0.44, 0.14, 0x22252c); put(S, CYL, cx + ox, 0.68, cz + oz, 0.2, 0.56, 0.16, coat);
+        put(S, ROCK, cx + ox, 1.08, cz + oz, 0.12, 0.13, 0.12, [0xd9ab86, 0x8a5a3a, 0xc48a62][Math.floor(hash(x, z, 3) * 3)]);
+      }
       if (hash(x, z, 4) > 0.45) { put(S, BOX, cx + ox + 0.18, 1.2, cz + oz, 0.03, 1.0, 0.03, 0x6a4a2a); put(S, BOX, cx + ox + 0.18, 1.62, cz + oz + 0.02, 0.55, 0.36, 0.03, 0xf0ece0); put(S, BOX, cx + ox + 0.18, 1.62, cz + oz + 0.04, 0.4, 0.08, 0.01, hash(x, z, 5) > 0.5 ? 0xb8282e : 0x1e3a6e); }
     } else if (ch === 'x') {
       put(S, BOX, cx, 0.36, cz, 0.74, 0.72, 0.74, 0x5e4a32, hash(x, z) * 0.4); put(S, BOX, cx, 0.36, cz, 0.76, 0.08, 0.76, 0x3a2a1c, hash(x, z) * 0.4);
@@ -882,7 +887,8 @@ export function initExplore(deps) {
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
-  const lookSig = () => (profile.skinOn && profile.skinOn('orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
+  const asSera = () => !!zone.fans && !mission && profile.commander === 'seraphina';   // she leads: you walk as her
+  const lookSig = () => (asSera() ? 'sera' : '') + (profile.skinOn && profile.skinOn(asSera() ? 'seraphina' : 'orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
   const errandSig = () => (mission ? [] : (zone.errands || []).flatMap((e) => [...(finished(e, save.seen) ? ['er:' + e.id] : []), ...e.steps.flatMap((s) => (s.spots || []).filter((q) => save.seen('er:' + e.id + ':' + q.id)).map((q) => 'er:' + q.id))]));   // what a job changed in the city (lights on)
   const openSig = () => (mission ? [mission.id, zone.walker, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...errandSig(), ...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -911,11 +917,11 @@ export function initExplore(deps) {
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
-    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
+    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); const c = !mission && crowdMesh(zone, grid, { me: () => me, share: () => (dark() ? zone.crowd.night || 1 : 1), dim: () => (dark() ? 0.8 : 0.94) }); if (c) scene.add(c); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
     const shines = []; city.group.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.vertexColors && o.material.blending === THREE.NormalBlending && o !== city.roof && o !== city.evening) shines.push(o.material); });   // windows, signs, fire
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
-    const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
+    const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : asSera() ? 'seraphina' : 'orphan', 0.95);   // `walker` = you are somebody else in here
     pl.root.add(ringMesh(0x5fe0ff, 0.46, 0.05)); pl.root.add(blob(0.34)); scene.add(pl.root);
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
@@ -1079,7 +1085,7 @@ export function initExplore(deps) {
   function paintSquad() {
     const box = $('xSquad'); box.innerHTML = '';
     const add = (src, lead) => { const d = document.createElement('div'); d.className = 'sq' + (lead ? ' lead' : ''); if (src) { const i = new Image(); i.src = src; i.alt = ''; d.appendChild(i); } box.appendChild(d); };
-    add(deps.thumb('symbol', 'player', 96, 'orphan'), true);
+    add(deps.thumb('symbol', 'player', 96, asSera() ? 'seraphina' : 'orphan'), true);
     for (const t of profile.team) add(deps.portrait(t) || deps.thumb(t, 'player', 96));
     const ed = document.createElement('div'); ed.className = 'ed'; ed.textContent = '✎ TEAM'; box.appendChild(ed);
     if (deps.passiveChip) deps.passiveChip(box);
@@ -1148,14 +1154,31 @@ export function initExplore(deps) {
     el.style.left = ((_v.x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((-_v.y * 0.5 + 0.5) * innerHeight) + 'px';
     el.dataset.seen = '1';
   }
+  function inside(key) { const el = bubbles.get(key), w = el.offsetWidth / 2 + 8; el.style.left = Math.max(w, Math.min(innerWidth - w, parseFloat(el.style.left))) + 'px'; }   // never cut off at the side of a phone
+  const far = (o) => { const c = entityCentre(o.n, true); return Math.hypot(me.x - c.x, me.z - c.z); };
   function updateBubbles(T) {
     for (const el of bubbles.values()) el.dataset.seen = '';
     const theirs = !scene && haul.bubbles();   // the two of them are talking: nobody else does
-    for (const o of built.npcs) {
-      if (o.n.away) continue;
-      const c = entityCentre(o.n, true), says = o.n.night && dark() ? o.n.night : o.n.lines;
+    const reach = zone.crowd ? 2.2 : RANGE.bubble;   // in a crowd you have to walk up to somebody
+    const chatty = zone.crowd && !zone.banter ? built.npcs.filter((o) => !o.n.away).sort((p, q) => far(p) - far(q))[0] : null;
+    if (zone.banter && !scene && !mission) {   // the people of a room talk to each other; TALK = one of them answers you first
+      const talk = built.banter || (built.banter = banterTalk(zone.banter)), told = built.npcs.find((o) => o.told > T);
+      if (told) talk.pause(T, 1.5);
+      const l = told ? { who: told.n.id, text: told.n.lines[told.line % told.n.lines.length] } : talk.at(T), o = l && built.npcs.find((q) => q.n.id === l.who);
+      if (o) {
+        const c = entityCentre(o.n, true); if (l.crash) { o.jolt = T; quake = Math.max(quake, 0.5); sfx.block(); }
+        bubble('banter', l.text, X(c.x), 2.35, Z(c.z)); inside('banter');
+      }
+    } else for (const o of built.npcs) {
+      if (o.n.away || (chatty && o !== chatty)) continue;   // a packed street: only whoever is nearest talks, or the bubbles pile up
+      const c = entityCentre(o.n, true), says = o.n.sera && asSera() ? o.n.sera : o.n.night && dark() ? o.n.night : o.n.lines;
       if (theirs || (mission && !(near && near.e === o.n))) continue;   // crowded story rooms: only the person you are next to speaks
-      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble) bubble('n' + o.n.id, says[o.line % says.length], X(c.x), 1.75, Z(c.z));
+      if (Math.hypot(me.x - c.x, me.z - c.z) < reach) { bubble('n' + o.n.id, says[o.line % says.length], X(c.x), 1.75, Z(c.z)); inside('n' + o.n.id); }
+    }
+    const folk = asSera() && !scene && built.scene.getObjectByName('crowd');
+    if (folk && folk.visible && !(chatty && far(chatty) < reach)) {
+      const f = (built.fans || (built.fans = fanTalk(zone.fans)))(T, folk.userData.crowd.list, me);
+      if (f) { bubble('fan', f.text, X(f.p.x + f.p.px), 2.15, Z(f.p.z + f.p.pz)); inside('fan'); }
     }
     if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
     if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c && Math.hypot(me.x - c.x, me.z - c.z) >= RANGE.bubble) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
@@ -1176,7 +1199,7 @@ export function initExplore(deps) {
     if (n.kind === 'spot') return useSpot(n.e);
     if (n.kind === 'travel') return openTravel();
     if (n.kind === 'npc' && errandWith(n.e)) return;
-    if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; sfx.select(); return; }
+    if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; o.told = T + 3.5; sfx.select(); return; }
     if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); if (bondOpen(n.e)) return deps.onBond(); sfx.error(); toast('🔒 ' + n.e.msg); }
   }
   /* ---------- errands (v2.179, errands.js): small jobs in a city ---------- */
@@ -1860,6 +1883,7 @@ export function initExplore(deps) {
       }
       if (o.n.still) continue;   // a sink, someone who doesn't notice you
       o.p.body.position.y = zone.cheer && !zone.hushed ? Math.max(0, Math.sin(T * 5.2 + o.phase * 2)) * 0.13 : drawn ? 0 : Math.abs(Math.sin(T * (o.going ? 7 : 1.6) + o.phase)) * (o.going ? 0.07 : 0.02);
+      if (o.jolt) { const d = T - o.jolt; o.p.body.rotation.z = d < 0.8 ? Math.sin(d * 26) * 0.16 * (1 - d / 0.8) : 0; if (d < 0.35) o.p.body.position.y = Math.sin(d / 0.35 * Math.PI) * 0.25; if (d >= 0.8) o.jolt = 0; }   // something fell over next to them
       if (o.n.frame && bb && bb.has && bb.has(o.n.frame) && bb.state !== o.n.frame) bb.setFrame(o.n.frame);   // he stands there in this drawing
       if (o.aim && scene) { if (bb && bb.has && bb.has('point') && bb.state !== 'point') bb.setFrame('point'); o.p.root.rotation.y = Math.atan2(o.aim.x - o.n.x, o.aim.z - o.n.z); continue; }
       if (o.aim) { o.aim = null; if (bb) bb.setFrame('idle'); }   // the talk was skipped
@@ -1931,7 +1955,7 @@ export function initExplore(deps) {
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
     paintSky(); whoIsOut(0, true);
     camYaw = me.face; lookPitch = 0; haul.reset();
-    syncEntities(); paintRadarBase(); paintCounts(); applyView(); placeCamera(true); refreshErrands();
+    syncEntities(); paintRadarBase(); paintCounts(); paintSquad(); applyView(); placeCamera(true); refreshErrands();
   }
   function enter() {
     if (!mission && save.where !== zone.id) useZone(save.where);
@@ -1939,7 +1963,7 @@ export function initExplore(deps) {
     active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
     prevClear = renderer.getClearAlpha();
     pov = deps.getCam ? deps.getCam() === 'pov' : pov;
-    prepare(); paintSquad();
+    prepare();
     if (deps.onActive) deps.onActive(true);
     const beats = () => { if (mission) { refreshMission(); missionBeat(); } else storyBeats(); }, card = arrival.show(zone, true), m = mission;
     if (card) { busy = true; card.then(() => { if (active && mission === m) { busy = false; beats(); } }); } else beats();
@@ -1976,6 +2000,7 @@ export function initExplore(deps) {
     goTo(id) { if (!active && !mission) { if (placeAt(id) && worldSave.where !== id) worldSave.setWhere(id); if (zone.id !== worldSave.where) useZone(worldSave.where); } return zone; },
     get save() { return worldSave; }, get zone() { return zone; }, get scene() { return scene ? scene.id : null }, advance, skipScene, choose, playScene, travel,
     get life() { const l = built && built.scene.getObjectByName('inkLife'); return l ? l.userData.life : []; },
+    get crowd() { const c = built && built.scene.getObjectByName('crowd'); return c && { ready: c.visible, list: c.userData.crowd.list, grid: c.userData.crowd.grid }; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
     haul,

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.181.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.182.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -426,7 +426,7 @@ Current version: **2.181.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/bestPlay.js`: one plain line on the result screen of any fight except prologues and chapters, only if something stood out (about one fight in five). `match.tale` = who knocked out whom (`noteKo` in deathAnim).
   - Not built: a calendar of past days (all results are kept in `capsule.daily.v1`), an opening puzzle turn for new players (the prologues teach the game).
   - Tests `tests/daily.test.mjs`, `tests/bestPlay.test.mjs`, `tools/e2e-daily.mjs W H tag` (URL env without a query for live).
-- Story rooms (v2.163, Justin 2026-12-25: "make some rooms and maps though, phattra tech boyfriend room, phattra hideout room; Khemet palace for Cleo, maybe a chair in the middle, thermas war room"): `techroom`, `hideout`, `palace`, `warroom`, each a small place to walk in AND a battle map. PLACES ONLY, TESTERS ONLY: no people, no fights, no scenes, and nothing in a room may explain Phattra's story (Justin: "let me sit on it").
+- Story rooms (v2.163, Justin 2026-12-25: "make some rooms and maps though, phattra tech boyfriend room, phattra hideout room; Khemet palace for Cleo, maybe a chair in the middle, thermas war room"): `techroom`, `hideout`, `palace`, `warroom`, each a small place to walk in AND a battle map. PLACES ONLY, TESTERS ONLY (the war room has its people since v2.182): no people, no fights, no scenes, and nothing in a room may explain Phattra's story (Justin: "let me sit on it").
   - `src/storyRooms.js` = data: `ROOMS` (zones with `room: true`, who you walk as = `walker`, the way out = `exits`, the way in from the city = `door`), `ROOM_ARENAS` (8x8 tech room + hideout, 10x10 palace with the throne on the middle four tiles + war room with the map table; not in ARENA_ORDER). Change a map = `node tools/arena-check.mjs palace` must say OK. `src/storyRoomsLook.js` = the drawing, walkable + battle, windows painted by `viewTexture`.
   - Ways in: MAP in any city with ?dev (ROOMS buttons under the card, `#atRooms`), the doors in the cities (Therma City: tech room + war room in the Command HQ, Khemet: palace, the South: hideout; the hideout's city is Claude's pick), and Practice (map list). `withRooms(zone)` puts the doors into `preview` exits, `placeAt(id)` (hubZones.js) = city or room, main.js `placeNow()` / `cityOf`.
   - To use one in a mission: step `zone`, plus `arena` / `state.theme` = the same id for its fight. To open one to everybody: move its door from `preview` into the city's `exits` and drop `tester`.
@@ -471,6 +471,12 @@ Current version: **2.181.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - People: `hours: 'day' | 'night'` on an NPC (never somebody a job needs, tested), `night: [lines]` = other words after dark, watcher too. The South: the VEGETABLE SELLER (London Beak by day) is an ordinary person at the market; after dark he is gone and only then the man in the top hat turns up. Nothing in the city says they are the same person.
   - City fights after dark: `state.night` → `nightfall()` for the maps in `DARK_MAPS`.
   - Settings page: TIME OF DAY IN THE CITIES (`settings.sky` moves | day | night). Hooks `explore().hour`, `setHour(h)`, `dark`. Tests `tests/dayNight.test.mjs`, `tools/e2e-daynight.mjs W H tag` (URL env without a query for live, ART=classic).
+- Therma City full of people + Therma's assistants (v2.182, Justin's four sheets of 20 people 2026-12-27, originals in /mnt/project-files/therma-city/people-sheets/): the city crowd is for everybody, war room + The Night Walk stay testers only.
+  - `src/crowd.js` (header explains the zone field `crowd`) = about 120 passers-by in ONE draw call (ink style only): they walk, stand in groups, listen at the podium, step aside for the player, turn see-through when they hide you, fewer at night. Another city: a sheet + a `crowd` line on the zone. Sheet `assets/ink/crowd-therma.webp` = the 16 city people in other clothes, painted by `tools/therma-people/crowd.py`. In a zone with a crowd only the nearest person's bubble shows.
+  - Sprites `tc<Name>` cut by `tools/therma-people/cut.py`. 16 stand in the city with lines (hubZones.js), the four main assistants (Justin: Kwame, Sora, Rafi, Nadia) stand in the war room. `src/thermaTeam.js` = where they stand and ALL their banter (Justin: "very serious strong people but clumsy at the same time"; words and running gags are Claude's placeholders). `banter` works for any zone.
+  - Seraphina is famous (Justin): `src/seraFame.js` + NPC field `sera: [lines]`. In a zone with `fans` you walk as her while she leads your Story team, and passers-by ask if it is true that she cleanses Quotas.
+  - Kwame goes on the London Beak mission with Sera (Justin): he is `huntGuard` in beakHunt.js, same numbers as before.
+  - Tests `tests/crowd.test.mjs`, `tools/e2e-crowd.mjs W H tag` (QUICK=1, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

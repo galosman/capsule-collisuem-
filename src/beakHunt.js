@@ -6,10 +6,10 @@
 // you have to ask, and NOTHING may give him away before he is caught (no hint in his lines, his name or a comment on screen).
 // You never fight him by day. Sera doesn't kill: she ends the fight with her art ULT (caughtPlay.js) and he is caught alive. Then
 // a cutscene tells his past (Justin makes it, see BACKSTORY). Until then nothing here gives him a name, a reason or a past.
-// Beside Sera: one of Therma's people, and the brother of a woman he killed, who has been doing the job of the lousy police
+// Beside Sera: KWAME, one of Therma's four main assistants (Justin, 2026-12-27; unit id `huntGuard`), and the brother of a woman he killed, who has been doing the job of the lousy police
 // here since before Sera came. Justin introduces the brother himself: no name for him or his sister in here.
 // Claude's picks, not confirmed: it plays in the South, well-placed traps work in the fight too, Lucien is in the squad,
-// how the brother and Therma's guard fight, every line of dialogue.
+// how the brother and Kwame fight, every line of dialogue.
 //
 // How a trap spot works: the three clues each name one place he walks (GOOD_TRAPS). A trap laid there is a snare on the
 // board; one laid anywhere else catches nothing. Traps can be moved until he is beaten.
@@ -76,7 +76,7 @@ export const HUNT_SPEAKERS = {
   huntCoalman: { name: 'Coalman', color: '#d8b890', img: FACE + 'ldnCoalman.png' },
   huntConstable: { name: 'Constable', color: '#a8c0e8', img: FACE + 'ldnConstable.png' },
   huntBrother: { name: 'The Brother', color: '#ffd890', img: FACE + 'slumLamplighter.png' },
-  huntGuard: { name: 'Therma’s Guard', color: '#b8a0ff', img: FACE + 'mkBrute.png' },
+  huntGuard: { name: 'Kwame', color: '#b8c890', img: FACE + 'tcKwame.png' },
   huntBeak: { name: 'London Beak', color: '#ff6a5a', img: FACE + 'londonBeak.png' }
 };
 
@@ -85,7 +85,7 @@ const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more)
 const snap = (id, name, focus) => [N('CLICK. ' + name + '.', { focus, when: 'trap:' + id }), N(name + ': only his footsteps. No trap there.', { focus, until: 'trap:' + id })];
 export const HUNT_SCENES = {
   'bh-arrive': [
-    N('The South. Seraphina steps off the morning train with a sword, a case full of Therma’s gadgets, one of Therma’s guards, and one nervous nurse.', { focus: null }),
+    N('The South. Seraphina steps off the morning train with a sword, a case full of Therma’s gadgets, Kwame from Therma’s office, and one nervous nurse.', { focus: null }),
     L('Four people this month. All of them on their way home, alone. Nobody even wrote it down.'),
     { who: 'huntConstable', text: 'No bodies, no case, miss. We’re very busy.', focus: { x: 26, z: 21 } },
     { who: 'huntGuard', text: 'Busy. He’s eating a pie.' },
@@ -241,9 +241,9 @@ export const HUNT_UNITS = {
     role: 'Healer', trait: 'Human (Neutral). Half painter, half nurse. Still scared, still here.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 22, desc: 'Heals an adjacent ally 22 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
-  // Stand-in art for both: a market man with a wrench, and Ashford's lamplighter.
+  // Kwame is Justin's drawing; the brother still has stand-in art (Ashford's lamplighter).
   huntGuard: {
-    name: 'Therma\'s Guard', element: 'Neutral', human: true, hp: 148, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'huntGuard', coat: 0x3a2c22, hat: 0x2a2622, unitClass: 'defender',
+    name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'huntGuard', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). One of Therma\'s people, sent to bring everybody home. Slow.',
     ability: { id: 'holdLine', name: 'Stand in Front', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants their feet until your next turn: can\'t move, and allies next to them take 30% less damage.' }
   },
