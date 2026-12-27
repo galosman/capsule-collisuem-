@@ -78,7 +78,7 @@ export const RAFI_SPEAKERS = {
   roadTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' }
 };
 const line = (who) => (text, more) => ({ who, text, ...more });
-const S = line('roadSera'), L = line('lucien'), N = line('narrator'), R = line('roadRafi'), C = line('roadChief'), D = line('roadSlinger'), K = line('roadKwame'), T = line('roadTherma'), NA = line('roadNadia'), SO = line('roadSora'), CO = line('roadCook'), G = line('roadGuest');
+const S = line('roadSera'), L = line('roadLucien'), N = line('narrator'), R = line('roadRafi'), C = line('roadChief'), D = line('roadSlinger'), K = line('roadKwame'), T = line('roadTherma'), NA = line('roadNadia'), SO = line('roadSora'), CO = line('roadCook'), G = line('roadGuest');
 const RING = { x: 19, z: 8 }, TABLE = { x: 11, z: 8 }, DOOR = { x: 10.5, z: 2.5 };
 export const RAFI_SCENES = {
   'pr-arrive': [
@@ -203,8 +203,8 @@ export const RAFI_SCENES = {
 };
 
 export const RAFI_MISSION = {
-  id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['lucien', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
+  id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['roadLucien'], chapter: true,
+  art: ['roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
     { k: 'scene', id: 'pr-arrive' },

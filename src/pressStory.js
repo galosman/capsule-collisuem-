@@ -23,7 +23,7 @@ export const pressZone = (CITY) => ({   // CITY = Therma City (campaignZones.js 
     { id: 'p-therma', art: 'cmd:therma', x: 8, z: 6, face: 0, lines: ['Good, you came. Up here, next to Lucien.'] },
     { id: 'p-brother', art: 'huntBrother', scale: 0.92, x: 5, z: 7, face: 0, lines: ['I only came because you said there’d be a chair.'] },
     { id: 'p-kwame', art: 'tcKwame', scale: 0.92, x: 6, z: 7, face: 0, lines: ['Stage is clear. Exits are clear. My schedule is not.'] },
-    { id: 'p-lucien', art: 'lucien', x: 10, z: 7, face: 0, lines: ['There’s so many of them. Why are there so many of them?'] },
+    { id: 'p-lucien', art: 'huntLucien', x: 10, z: 7, face: 0, lines: ['There’s so many of them. Why are there so many of them?'] },
     { id: 'p-reporter', art: 'tcAdriana', scale: 0.92, x: 7, z: 9, face: Math.PI, lines: ['Is this thing on? It’s on. We’re live.'] }
   ]
 });
@@ -34,7 +34,7 @@ export const PRESS_SPEAKERS = {
 };
 
 const STAGE = { x: 8.5, z: 7.6 }, SQUARE = { x: 9, z: 10.5 };
-const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more) => ({ who: 'lucien', text, ...more }), T = (text, more) => ({ who: 'lvTherma', text, ...more });
+const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more) => ({ who: 'roadLucien', text, ...more }), T = (text, more) => ({ who: 'lvTherma', text, ...more });
 const N = (text, more) => ({ who: 'narrator', text, ...more }), K = (text, more) => ({ who: 'huntGuard', text, ...more }), B = (text, more) => ({ who: 'huntBrother', text, ...more });
 export const PRESS_SCENES = {
   'pc-arrive': [
@@ -85,5 +85,5 @@ export const PRESS_STEPS = [
 // The same ending by itself, for testers who haven't beaten him yet.
 export const PRESS_MISSION = {
   id: 'pressDay', zone: 'pressDay', name: 'Seraphina the Great', base: 'seraphina', party: [], chapter: true, coda: PRESS_CODA,
-  art: ['lucien', 'tcKwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
+  art: ['huntLucien', 'tcKwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
 };

@@ -19,7 +19,7 @@ test('it is how The Night Walk ends, and testers can watch it by itself', () => 
 });
 test("Justin's lines: Lucien shouts it twice, everybody joins in, Therma likes it", () => {
   const s = PRESS_SCENES['pc-snatch'], i = s.findIndex((l) => l.mic === 'p-lucien'), shouts = s.filter((l) => l.text === 'SERA THE GREAT!');
-  assert.ok(i >= 0); assert.deepEqual(shouts.map((l) => l.who), ['lucien', 'lucien', 'prCrowd']); assert.equal(shouts[2].chant, 'SERA THE GREAT!');
+  assert.ok(i >= 0); assert.deepEqual(shouts.map((l) => l.who), ['roadLucien', 'roadLucien', 'prCrowd']); assert.equal(shouts[2].chant, 'SERA THE GREAT!');
   const after = s.slice(s.indexOf(shouts[2]) + 1).filter((l) => l.who === 'lvTherma').map((l) => l.text); assert.match(after[0], /^Seraphina the Great/); assert.equal(after[1], 'Kinda has a ring to it.');
 });
 test('everybody from the fight is on the stage and honored', () => {

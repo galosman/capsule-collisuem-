@@ -123,19 +123,20 @@ export const CAMP_ZONE = {
     { id: 'fire', x: 9.5, z: 8.5, r: 2.1, act: 'SIT DOWN', sub: 'BY THE FIRE', glint: true, when: ['seen:cp-wood-a', 'seen:cp-wood-b', 'seen:cp-wood-c'], until: 'seen:cp-fire' }
   ],
   doors: [],
-  npcs: [{ id: 'n-lucy', art: 'lucien', scale: 0.95, x: 11, z: 8, lines: ['I can do this. It’s only fire.', 'It was easier when somebody else lit things.', 'Something moved. Did something move?'] }],
+  npcs: [{ id: 'n-lucy', art: 'roadLucien', scale: 0.95, x: 11, z: 8, lines: ['I can do this. It’s only fire.', 'It was easier when somebody else lit things.', 'Something moved. Did something move?'] }],
   scenes: {}
 };
 
 export const ROAD_SPEAKERS = {
   roadSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' },
+  roadLucien: { name: 'Lucien', color: '#cfe0ff', img: 'assets/portraits/lucienGrown.jpg' },   // grown Lucien; the prologue's `lucien` keeps the white tee
   roadGran: { name: 'Old Woman', color: '#e8d0b0', img: FACE + 'grandmother.png' },
   roadCarter: { name: 'Coal Carter', color: '#d8b890', img: FACE + 'slumCoalman.png' },
   roadLute: { name: 'Lute Player', color: '#b8d890', img: FACE + 'lutePlayer.png' },
   roadBoss: { name: 'Toll Captain', color: '#ff8a6a', img: FACE + 'ldnBoss.png' },
   roadRunner: { name: 'Toll Runner', color: '#c8b0d8', img: FACE + 'ldnThief.png' }
 };
-const S = (text, more) => ({ who: 'roadSera', text, ...more }), L = (text, more) => ({ who: 'lucien', text, ...more }), N = (text, more) => ({ who: 'narrator', text, ...more }), B = (text, more) => ({ who: 'roadBoss', text, ...more });
+const S = (text, more) => ({ who: 'roadSera', text, ...more }), L = (text, more) => ({ who: 'roadLucien', text, ...more }), N = (text, more) => ({ who: 'narrator', text, ...more }), B = (text, more) => ({ who: 'roadBoss', text, ...more });
 const GATE = { x: 17, z: 12 }, FIRE = { x: 9.5, z: 8.5 };
 // A line with `choice` shows buttons once it is written out: {label, sub, set: flag, cost: gold, charm: painting}. SKIP stops there.
 export const ROAD_SCENES = {
@@ -239,8 +240,8 @@ export const ROAD_SCENES = {
 };
 
 export const ROAD_MISSION = {
-  id: 'seraRoad', zone: 'tollStory', name: 'The Road Northeast', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['lucien', 'roadSera', 'roadLucien', 'roadCarter', 'bridgeCaptain', 'bridgeHauler', 'bridgeRunner', 'grandmother', 'slumCoalman', 'lutePlayer', 'orangeSeller', 'ldnBoss', 'ldnDocker', 'ldnThief'],
+  id: 'seraRoad', zone: 'tollStory', name: 'The Road Northeast', base: 'seraphina', party: ['roadLucien'], chapter: true,
+  art: ['roadSera', 'roadLucien', 'roadCarter', 'bridgeCaptain', 'bridgeHauler', 'bridgeRunner', 'grandmother', 'slumCoalman', 'lutePlayer', 'orangeSeller', 'ldnBoss', 'ldnDocker', 'ldnThief'],
   coda: 'Lucien’s painting comes along: it helps in every Story fight until you win one.',
   steps: [
     { k: 'scene', id: 'tr-arrive' },
@@ -285,7 +286,7 @@ export const ROAD_UNITS = {
     ability: { id: 'cleanse', name: 'Art Cleanse', kind: 'enemy', cost: CLEANSE.cost, range: CLEANSE.range, desc: 'Washes the Quota off a worn down enemy within ' + CLEANSE.range + ' tiles: they are free and leave the fight unhurt. Works on weak Quotas only (goons at half health or less, their captain at a quarter). Never on strong ones.' }
   },
   roadLucien: {
-    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 23, def: 14, move: 3, range: 1, crit: 0.05, model: 'lucien', modelAs: 'lucien', coat: 0xf0ece0, hat: 0x17171c, unitClass: 'melee',
+    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 23, def: 14, move: 3, range: 1, crit: 0.05, model: 'roadLucien', coat: 0x3a4260, hat: 0x17171c, unitClass: 'melee',
     role: 'Healer', trait: 'Human (Neutral). Paints better than she fights. Comes along anyway.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 20, desc: 'Heals an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },

@@ -76,7 +76,7 @@ function reuseLoops(e, src) {
   for (const [n, r] of Object.entries(e.reuse || {})) {
     if (!r || r.from !== src || e.loops[n] || !/^[a-z]+$/.test(n)) continue;
     const tex = (r.i || []).map((i) => made.tex[i]).filter(Boolean);
-    if (tex.length) e.loops[n] = { fps: Math.min(30, Math.max(1, +r.fps || 8)), once: !!r.once, tex };
+    if (tex.length) e.loops[n] = { fps: Math.min(30, Math.max(1, +r.fps || 8)), once: !!r.once, hit: +r.hit || 0, tex };
   }
 }
 export async function loadSpriteManifest() {

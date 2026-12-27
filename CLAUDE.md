@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.187.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.188.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -492,6 +492,7 @@ Current version: **2.187.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - A fielded commander's ULT: camera and glow now go to them, not to the advisor (`who` in ultScene). Commanders show their own picture on the info card and the TEAM strip.
   - Test `tools/e2e-cleo.mjs W H tag` (URL env without a query for live).
 - Grown Seraphina's drawings (v2.187, Justin's five sheets 2026-12-27: book in one hand, blue fire with red lightning in the other; replaces the sword art and every older note about her stand-in clothes): sprite id `seraphina` = idle, walk, attack, hit, ko; `ult` (the fire flares up), `release` (then the blast), `skill` and bend / kneel / sit / lean / lie are made from those with manifest `reuse`. Originals /mnt/project-files/commanders/seraphina-grown/, cut by `python3 -I tools/cut-grown-sera.py DIR [preview.jpg]`. The same art is roadSera + huntSeraphina (`as`) and who you walk as (`walker: 'cmd:seraphina'`) in The Road Northeast, Rafi's chapter, The Night Walk and the press conference. Young Sera (`seraphinaYoung`) stays only in her prologue. Her ink colour is blue now (inkFx.js), Claude's pick. A real ULT sheet: add an `ult` loop, drop the `ult` line in `reuse`. Test `tools/e2e-seraart.mjs W H tag` (ART=classic, URL env without a query for live).
+- Grown Lucien's drawings (v2.188, Justin's sheet of six 2026-12-27: navy field jacket, braids): sprite id `lucienGrown`, worn by `roadLucien` + `huntLucien` (The Road Northeast, Rafi's chapter, The Night Walk, press conference; talk box speaker `roadLucien`). The prologue and The Square keep `lucien` in the white tee. Original /mnt/project-files/commanders/lucien/grown/, cut by `python3 -I tools/cut-grown-lucien.py SHEET [preview.png]`. All states come from the six drawings through manifest `reuse` (which can carry `hit` now). `walk` = the one drawn step + standing, a stand-in until the real walk sheet comes (the tool's header says how). Test `tools/e2e-lucienart.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -82,7 +82,7 @@ export const HUNT_SPEAKERS = {
 };
 
 const ARCH = { x: 5, z: 7 }, BRIDGE = { x: 20, z: 13 }, YARD = { x: 25, z: 12 }, LAMP = { x: 10.5, z: 19 };
-const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more) => ({ who: 'lucien', text, ...more }), N = (text, more) => ({ who: 'narrator', text, ...more });
+const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more) => ({ who: 'roadLucien', text, ...more }), N = (text, more) => ({ who: 'narrator', text, ...more });
 const snap = (id, name, focus) => [N('CLICK. ' + name + '.', { focus, when: 'trap:' + id }), N(name + ': only his footsteps. No trap there.', { focus, until: 'trap:' + id })];
 export const HUNT_SCENES = {
   'bh-arrive': [
@@ -169,8 +169,8 @@ export const HUNT_SCENES = {
 };
 
 export const HUNT_MISSION = {
-  id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['lucien'], chapter: true,
-  art: ['lucien', 'londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
+  id: 'beakHunt', zone: 'southHunt', name: 'The Night Walk', base: 'seraphina', party: ['huntLucien'], chapter: true,
+  art: ['londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
   coda: PRESS_CODA,
   steps: [
     MOTHER_STEP,   // a save that was already under way before v2.170 gets it once, on coming back
@@ -240,7 +240,7 @@ export const HUNT_UNITS = {
     ability: { id: 'hitRun', name: 'One Clean Stroke', kind: 'enemy', cost: 3, range: 1, mult: 1.15, desc: 'Cuts an adjacent enemy for 1.15× damage (no counter, no Pile-On), then her next move this turn is free.' }
   },
   huntLucien: {
-    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 18, def: 14, move: 3, range: 1, crit: 0.05, model: 'lucien', modelAs: 'lucien', coat: 0xf0ece0, hat: 0x17171c, unitClass: 'melee',
+    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 18, def: 14, move: 3, range: 1, crit: 0.05, model: 'huntLucien', coat: 0x3a4260, hat: 0x17171c, unitClass: 'melee',
     role: 'Healer', trait: 'Human (Neutral). Half painter, half nurse. Still scared, still here.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 22, desc: 'Heals an adjacent ally 22 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
