@@ -162,6 +162,7 @@ function buildCity(zone, grid, open = new Set()) {
   }
 
   // Buildings: brick terraces, front windows (some lit), pitched slate roofs with snow on the ridge, chimneys.
+  const smoke = [];   // chimney tops (inkLife.js)
   const blockOf = (x, z) => (x >= 9 && x <= 14 && z >= 2 && z <= 4 ? 'hall' : z <= 1 ? 'n' + Math.floor(x / 3) : 'w' + Math.floor(z / 3));
   const heightOf = (b) => (b === 'hall' ? 3.2 : 3.6 + hash(b.length, b.charCodeAt(1) * 7 + Number(b.slice(1)), 2) * 2.2);
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
@@ -175,7 +176,7 @@ function buildCity(zone, grid, open = new Set()) {
       if (z <= 1 && x >= 2) put(S, PRISM, cx, h, Z(1), 1.0, 1.15, 2.1, ASH.roof, 0, 0, ASH.snow);
       else if (x <= 1) put(S, PRISM, X(1), h, cz, 1.0, 1.15, 2.1, ASH.roof, Math.PI / 2, 0, ASH.snow);
     }
-    if (hash(x, z, 7) > 0.72 && b !== 'hall') { put(S, BOX, cx + 0.2, h + 0.9, cz - 0.1, 0.26, 0.9, 0.26, 0x5a3328); put(S, BOX, cx + 0.2, h + 1.37, cz - 0.1, 0.32, 0.06, 0.32, 0x2a2a2e); }
+    if (hash(x, z, 7) > 0.72 && b !== 'hall') { put(S, BOX, cx + 0.2, h + 0.9, cz - 0.1, 0.26, 0.9, 0.26, 0x5a3328); put(S, BOX, cx + 0.2, h + 1.37, cz - 0.1, 0.32, 0.06, 0.32, 0x2a2a2e); smoke.push([cx + 0.2, h + 1.4, cz - 0.1]); }
     // Fronts that the camera sees: +z (south) and +x (east).
     for (const [dx, dz] of [[0, 1], [1, 0]]) {
       const nx = x + dx, nz = z + dz, n = at(nx, nz);
@@ -267,7 +268,7 @@ function buildCity(zone, grid, open = new Set()) {
   for (let i = 0; i < 30; i++) { const x = W + 0.5 + hash(i, 6) * 10, z = -4 + hash(i, 7) * (H + 8); if (Math.abs(x - 35.35) > 1.2) put(S, ROCK, X(x), -0.02, Z(z), 0.25 + hash(i, 8) * 0.4, 0.07, 0.2 + hash(i, 9) * 0.35, ASH.snow, hash(i, 5) * 3); }
 
   group.add(S.mesh(solidMat), G.mesh(glowMat));
-  return finishCity(group, lamps, pools);
+  return Object.assign(finishCity(group, lamps, pools), { smoke });
 }
 // Warm light pools on the ground (one additive mesh) and lamp glows (one Points object).
 function finishCity(group, lamps, pools) {
@@ -904,7 +905,7 @@ export function initExplore(deps) {
     scene.fog = new THREE.Fog(look.fog, 52, 80);
     const city = look.build(zone, grid, open); scene.add(city.group);
     if (art.ink) inkifyTree(city.group, { convert: false, maxVerts: 400000, maxRadius: 1e9 });
-    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners
+    if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
     // Player: Orphan Man, the squad lead.
     const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : 'orphan', 0.95);   // `walker` = you are somebody else in here
@@ -1791,6 +1792,7 @@ export function initExplore(deps) {
       if (o.aim && scene) { if (bb && bb.has && bb.has('point') && bb.state !== 'point') bb.setFrame('point'); o.p.root.rotation.y = Math.atan2(o.aim.x - o.n.x, o.aim.z - o.n.z); continue; }
       if (o.aim) { o.aim = null; if (bb) bb.setFrame('idle'); }   // the talk was skipped
       if (o.act && T > o.act) { o.act = 0; bb.setFrame('idle'); }
+      if (o.n.walk && bb && bb.has && bb.has('walk') && !o.act && !o.n.frame) { const w = o.going && !scene ? 'walk' : 'idle'; if (bb.state !== w) bb.setFrame(w); if (o.going) { bb.tick(T); o.p.body.position.y = 0; } }   // v2.178 a drawn walk
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
       if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z) + (o.n.shy ? Math.PI : 0);   // shy = turns away (v2.148)

@@ -1,6 +1,7 @@
 // The walkable look of the South (southZone.js), after Justin's five pictures: soot-black brick terraces, a railway
 // viaduct with a steam train, a coal canal with barges, a night market under canvas, one family's room, smokestacks.
 // Same contract as campaignLooks.js: explore.js hands over its merged-geometry kit.
+import { art } from './artStyle.js';
 export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, hash, finishCity, cellAt, softTexture }) {
   const C = {
     cob: [0x4e4a46, 0x55504a, 0x484441, 0x5a544c], wet: 0x525a62, slab: 0x2c2a29, mud: [0x453c33, 0x3d352e, 0x4d4338],
@@ -13,7 +14,7 @@ export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRIS
   const DECK = 4.7;   // height of the viaduct's track
 
   function build(zone, grid) {
-    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], stacks = [], W = zone.w, H = zone.h;
+    const S = new Merge(), G = new Merge(), group = new THREE.Group(), lamps = [], pools = [], stacks = [], smoke = [], W = zone.w, H = zone.h;
     const X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z);
     const light = (x, y, z, r = 1.7, color = 0xffa850) => { lamps.push({ x, y, z, color, s: 1 }); if (r) pools.push({ x, z, r, color }); };
 
@@ -64,7 +65,7 @@ export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRIS
       const kx = cx + (ridge === 'x' ? -w * 0.36 : 0), kz = cz + (ridge === 'x' ? 0 : -d * 0.36);
       put(S, BOX, kx, h + 1.0, kz, ridge === 'x' ? 0.36 : 0.8, 1.3, ridge === 'x' ? 0.8 : 0.36, 0x54342a);
       for (let i = -1; i < 2; i++) put(S, CYL, kx + (ridge === 'x' ? 0 : i * 0.24), h + 1.78, kz + (ridge === 'x' ? i * 0.24 : 0), 0.08, 0.3, 0.08, 0x8a5640);
-      if (hash(k, 5) > 0.35) stacks.push([kx, h + 2.0, kz, 0.55, 1.2]);
+      if (hash(k, 5) > 0.35) (art.ink ? smoke : stacks).push(art.ink ? [kx, h + 1.95, kz, 1.4] : [kx, h + 2.0, kz, 0.55, 1.2]);   // ink: drawn smoke (inkLife.js)
     };
     for (let z = 3, k = 0; z < 25; k++) {
       const d = Math.min(3 + (k % 2), 25 - z), h = 3.2 + hash(k, 1) * 1.7; house(0, z, 2, d, h, k, 'z');
@@ -232,7 +233,7 @@ export function southLooks({ THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRIS
       anim(t, dt); for (const g of glints) { const k = Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + g.userData.p), 3); g.material.opacity = 0.3 + 0.7 * k; g.scale.setScalar(0.55 + 0.5 * k); }
       for (const r of rings) r.material.opacity = 0.6 + 0.35 * Math.sin(t * 3);
     };
-    const c = finishCity(group, lamps, pools); c.anim = all; all(0, 0); return c;
+    const c = finishCity(group, lamps, pools); c.anim = all; c.smoke = smoke; all(0, 0); return c;
   }
 
   return {

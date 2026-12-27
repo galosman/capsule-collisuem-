@@ -36,7 +36,7 @@ export const ARENA_INK = {
   ] },
   ashford: { ground: -0.5, tint: 0xf2f4fa, floor: 0xa9b4c2, rows: [
     ['town', 'bareSnow', 10, { h: [2.8, 4], d: [2.6, 8], sway: 0.03 }], ['town', 'firSnow', 14, { h: [2.6, 4], d: [2.4, 8], sway: 0.03 }], ['town', 'shackSnow', 7, { h: [2.2, 2.8], d: [3, 5.4] }],
-    ['town', 'cratesSnow', 6, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'bank', 14, { h: [0.6, 1.1], d: [1.6, 6] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['town', 'laundry', 3, { h: [1.7, 2], d: [3, 5] }], ['town', 'cart', 2, { h: [1.3, 1.6], d: [2, 4] }],
+    ['town', 'cratesSnow', 6, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'bank', 14, { h: [0.6, 1.1], d: [1.6, 6] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['town', 'cart', 2, { h: [1.3, 1.6], d: [2, 4] }],
     ['town', 'terraceSnow', 9, { h: [5, 6], d: [8.6, 9.6], ring: true }], ['wild', 'peaksSnow', 8, { h: [11, 14], d: [22, 26], ring: true, back: true }], ['town', 'smoke', 7, { h: [4, 6], d: [8, 14], y: 5, sway: 0.12 }],
     ['wild', 'stain', 9, { flat: true, h: [3, 5], d: [1, 6], a: 0.24, tint: 0x5a6a86 }], ['wild', 'sweep', 14, { flat: true, h: [1.2, 2.2], d: [1, 6], a: 0.4, tint: 0x8496b0 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.45 }]
   ] },
@@ -47,7 +47,7 @@ export const ARENA_INK = {
   ] },
   south: { ground: -0.5, tint: 0xc8bcae, mist: 0x3a342d, thin: 0.6, backdrop: 'south', rows: [
     ['town', 'shack', 4, { h: [2.2, 2.8], d: [3.4, 5.6] }], ['town', 'crates', 7, { h: [0.9, 1.4], d: [1.6, 5] }], ['town', 'cart', 4, { h: [1.3, 1.7], d: [2, 5] }],
-    ['town', 'laundry', 4, { h: [1.7, 2.1], d: [2.8, 5] }], ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }],
+    ['town', 'lamp', 7, { h: [2.6, 3], d: [1.8, 5] }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [1.6, 4] }], ['wild', 'bare', 5, { h: [2.6, 3.6], d: [3, 6], sway: 0.03 }], ['town', 'smoke', 6, { h: [4, 6], d: [7, 14], y: 4, sway: 0.12 }],
     ['town', 'puddle', 9, { flat: true, h: [1.4, 2.4], d: [1, 6], a: 0.8 }], ['wild', 'sweep', 12, { flat: true, h: [1.2, 2.2], d: [1, 7], a: 0.5 }], ['town', 'cracks', 5, { flat: true, h: [2, 3], d: [1, 5], a: 0.5 }]
   ] },
   aethel: { ground: -0.5, tint: 0xf6f0e4, thin: 0.6, rows: [
@@ -69,7 +69,7 @@ export const ARENA_INK = {
 export const ZONE_INK = {
   ashford: { ground: -0.01, tint: 0x9fb0d0, avoid: [[33.6, 37.2, -10, 40]], rows: [
     ['town', 'bareSnow', 12, { h: [3, 4.2], d: [4.4, 13], side: 'near', sway: 0.03 }], ['town', 'firSnow', 16, { h: [2.6, 4], d: [4, 13], side: 'near', sway: 0.03 }], ['town', 'shackSnow', 9, { h: [2.4, 3], d: [3.6, 12], side: 'near' }], ['town', 'terraceSnow', 5, { h: [5.5, 6.5], d: [11, 14], side: 'near' }],
-    ['town', 'cratesSnow', 7, { h: [0.9, 1.3], d: [1.8, 7], side: 'near' }], ['town', 'bank', 22, { h: [0.6, 1.1], d: [1.6, 11], side: 'near' }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [2.2, 6], side: 'near', tint: 0xffffff }], ['town', 'laundry', 4, { h: [1.7, 2], d: [2.8, 8], side: 'near' }], ['town', 'lamp', 6, { h: [2.4, 2.8], d: [3.6, 9], side: 'near', tint: 0xffffff }],
+    ['town', 'cratesSnow', 7, { h: [0.9, 1.3], d: [1.8, 7], side: 'near' }], ['town', 'bank', 22, { h: [0.6, 1.1], d: [1.6, 11], side: 'near' }], ['town', 'barrelFire', 4, { h: [1.3, 1.6], d: [2.2, 6], side: 'near', tint: 0xffffff }], ['town', 'lamp', 6, { h: [2.4, 2.8], d: [3.6, 9], side: 'near', tint: 0xffffff }],
     ['wild', 'peaksSnow', 8, { h: [11, 15], d: [13, 17], side: 'far' }], ['town', 'terraceSnow', 7, { h: [8, 10], d: [4, 8], side: 'far' }], ['town', 'smoke', 7, { h: [4, 6], d: [2, 7], side: 'far', y: 4, sway: 0.12 }],
     ['wild', 'sweep', 26, { flat: true, h: [1.2, 2.4], d: [1, 13], side: 'near', a: 0.5, tint: 0x5a6a88 }], ['town', 'drift', 24, { flat: true, h: [1.4, 3], d: [0.8, 13], side: 'near', a: 0.7 }]
   ], floor: [['town', 'drift', 26, { h: [1, 1.8], a: 0.7 }], ['town', 'cracks', 10, { h: [1.2, 2], a: 0.5 }], ['wild', 'sweep', 12, { h: [0.7, 1.2], a: 0.3 }]], cells: [['wild', 'reeds', 9, { on: '~', edge: true, h: [0.6, 0.9], sway: 0.1 }], ['town', 'bank', 10, { on: 'F', h: [0.3, 0.45] }]] },
@@ -85,7 +85,7 @@ export const ZONE_INK = {
     ['town', 'puddle', 30, { flat: true, h: [1.2, 2.4], d: [0.8, 13], side: 'near', a: 0.85 }], ['wild', 'sweep', 22, { flat: true, h: [1.2, 2.2], d: [1, 13], side: 'near', a: 0.45, tint: 0x6a7aa8 }]
   ], floor: [['town', 'puddle', 22, { h: [0.8, 1.4], a: 0.7 }], ['town', 'cracks', 8, { h: [1.2, 1.8], a: 0.5 }]], cells: [] },
   south: { ground: -0.01, tint: 0xa89888, backdrop: 'south', avoid: [], rows: [
-    ['town', 'terrace', 5, { h: [5.5, 6.5], d: [11, 14], side: 'near' }], ['town', 'shack', 13, { h: [2.4, 2.9], d: [3.8, 10], side: 'near' }], ['town', 'stacks', 4, { h: [4.4, 5.4], d: [8, 13], side: 'near' }], ['town', 'crates', 18, { h: [0.9, 1.3], d: [1.8, 8], side: 'near' }], ['town', 'cart', 9, { h: [1.2, 1.5], d: [2, 8], side: 'near' }], ['town', 'laundry', 10, { h: [1.7, 2.1], d: [2.8, 9], side: 'near' }],
+    ['town', 'terrace', 5, { h: [5.5, 6.5], d: [11, 14], side: 'near' }], ['town', 'shack', 13, { h: [2.4, 2.9], d: [3.8, 10], side: 'near' }], ['town', 'stacks', 4, { h: [4.4, 5.4], d: [8, 13], side: 'near' }], ['town', 'crates', 18, { h: [0.9, 1.3], d: [1.8, 8], side: 'near' }], ['town', 'cart', 9, { h: [1.2, 1.5], d: [2, 8], side: 'near' }],
     ['town', 'lamp', 9, { h: [2.4, 2.8], d: [3.4, 10], side: 'near', tint: 0xffffff }], ['wild', 'bare', 8, { h: [2.6, 3.4], d: [4, 11], side: 'near', sway: 0.03 }], ['town', 'barrelFire', 5, { h: [1.2, 1.5], d: [2, 7], side: 'near', tint: 0xffffff }],
     ['town', 'drift', 26, { flat: true, h: [4, 7], d: [2, 15], side: 'near', a: 0.5, tint: 0x5a4a3c }],
     ['town', 'puddle', 26, { flat: true, h: [1.2, 2.2], d: [0.8, 13], side: 'near', a: 0.8 }], ['wild', 'sweep', 24, { flat: true, h: [1.2, 2.2], d: [1, 13], side: 'near', a: 0.55 }]

@@ -69,7 +69,7 @@ const ASHFORD = {
   trader: { x: 17.5, z: 5, face: 0, name: 'Bronze & Capsules', line: 'Gold talks, friend. No refunds.' },
   npcs: [
     // Justin's slum people (v2.143.1). `walk` = the round they make; the lines are placeholders.
-    { id: 'n1', art: 'slumWorker', x: 7, z: 8, coat: 0x5b4636, hat: 0x2a2420, lines: ['Enforcers at the gate…', 'They say Khemet shut its border for good.'] },
+    { id: 'n1', art: 'slumWorker', x: 7, z: 8, coat: 0x5b4636, hat: 0x2a2420, walk: [[7, 8], [7, 12], [18, 12], [7, 12]], lines: ['Enforcers at the gate…', 'They say Khemet shut its border for good.'] },
     { id: 'n2', art: 'slumOldMan', x: 17, z: 22, coat: 0x3d4a5c, hat: 0x6b2a2a, lines: ['Canal froze solid again.', 'Mind the ice by the bridge.'] },
     { id: 'n3', art: 'slumScrapper', x: 25, z: 12, coat: 0x4a5236, hat: 0x26302a, lines: ['Wild capsules got loose in the yard.', 'Don’t go in that yard without a full squad.'] },
     { id: 'slMother', art: 'slumMother', x: 4, z: 10, coat: 0x2c3a4c, hat: 0x4a4440, walk: [[4, 10], [13, 10], [13, 14], [4, 14]], lines: ['Washing never dries down here. It just freezes.', 'Stay out of the smoke if you can.'] },
