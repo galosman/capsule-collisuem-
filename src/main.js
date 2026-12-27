@@ -1624,6 +1624,11 @@ function castUlt(sv, extra = 0, from = 0) {   // from = the drawing a sequence s
   const hold = Math.max(1850, seqMs + 350) + extra;
   sv.castUntil = gameNow() + hold; after(hold + 50, () => { if (sv.ink.state === castPose) sv.ink.setFrame(restFrame(sv)); });
 }
+// v2.185 art that only winds up in its ULT drawings (Cleo's raised staff) lets go with a 'release' sequence
+function letGo(sv) {
+  if (!(sv && sv.ink && sv.ink.seq && sv.ink.seq('release'))) return;
+  sv.castUntil = 0; const ms = sv.ink.play('release'); after(ms + 60, () => { if (sv.ink.state === 'release') sv.ink.setFrame(restFrame(sv)); });
+}
 const playUlt = steady(ultScene);
 // What the found ULTs look like. Returns false for the ones that look like the ULT they come from.
 async function dropScene(ev, name, sp, mine) {
@@ -1654,12 +1659,12 @@ async function dropScene(ev, name, sp, mine) {
 async function ultScene(ev) {
   armFinish(ev.team, { kind: 'cmd' });
   const L = leaderOf(ev.team), col = L.glow, F = L.fx, sym = symbolOf(state, ev.team), sv = sym && views.get(sym.id);
-  const sp = sym ? uPos(sym) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
+  const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv, who = cv && cv !== sv ? fl : sym;   // whoever casts: the camera and the glow go there (v2.185)
+  const sp = who ? uPos(who) : world(0, 0), mine = ev.team === 'player', ultName = L.ult;
   logLine('<b>' + L.name + '</b> unleashes <b>' + ultName + '</b>!', mine ? 'p' : 'e');
-  if (sv) { sv.flashT = 0.5; focusOn([sym], 0.5); }
+  if (cv) { cv.flashT = 0.5; focusOn([who], 0.5); }
   // v2.50.3: a commander sprite with pose art strikes its ULT (else attack) pose while casting
   // v2.55 a fielded commander (Orphan Man on the field) casts it himself, not the advisor standing at the back
-  const fl = fieldLeader(state, ev.team), cv = (fl && views.get(fl.id)) || sv;
   const calm = !!(ultDef(state, ev.team) || {}).aura;   // White / Fire / Tree Aura: a glowing circle, never the flame (Justin)
   const cut = settings.juice && ui2 && !fx.reduced, close = cut && ev.id === 'glassesOff' && (!L.rival || L.rival.id === 'mayor');
   if (!close) castUlt(cv, !calm && auraOn() && cv ? powerOf(auraId(U(cv.id))).ms : 0);   // the pose holds while the power gathers
@@ -1672,7 +1677,7 @@ async function ultScene(ev) {
     if (close) castUlt(cv, 0, 2);
     if (!shown) await ui2.cutIn({ side: ev.team, color: '#' + (col >>> 0).toString(16).padStart(6, '0'), src: pic.src, pixel: pic.pixel, name: L.name, ult: ultName }); scareCrows();
   }
-  if (!calm) powerRelease(cv); fx.splashCast(sp, col);
+  if (!calm) powerRelease(cv); letGo(cv); fx.splashCast(sp, col);
   sfx.crit(); fx.flash(up(sp, 1.1), col, { size: 4.2 }); if (!fx.inked) fx.ring(sp, col, { max: 3.6, life: 0.8 }); fx.burst(up(sp, 0.9), col, { count: 50, speed: 3.4, size: 0.26 }); fx.kick(0.3);
   if (!cut) banner(ultName.toUpperCase(), mine ? 'p' : 'e', L.name.toUpperCase() + ' · ULTIMATE');
   await sleep(cut ? 380 : 700);
@@ -4103,7 +4108,7 @@ $('btnDeckDone').addEventListener('click', () => { sfx.select(); $('deck').class
 // (no extra WebGL context), then cached as data URLs.
 const thumbs = {};
 // skin: a recolour to show even if it isn't worn (reward previews); left out = whatever that unit wears now.
-const unitThumb = (u, N) => monsterThumb(u.type, u.team, N, null, wornSkin(u.type, u.team), variantLook(u));
+const unitThumb = (u, N) => u.cmd && !u.adv && !cfgOf(u).rival ? monsterThumb('symbol', u.team, N, u.cmd) : monsterThumb(u.type, u.team, N, null, wornSkin(u.type, u.team), variantLook(u));
 // variant: an Ink-Touched look (inkTouched.js) painted over the picture.
 function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSkin(cmd || type, team), variant = '') {
   const tk = type + '|' + team + '|' + N + '|' + (cmd || '') + '|' + (skin ? skin.name : '') + (variant ? '|ink:' + variant : '') + (art.ink && (hasSpriteArt(cmd || type) || (!cmd && foeLook(type, team))) ? '' : '|3d');   // lazy art can arrive later

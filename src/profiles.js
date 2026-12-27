@@ -302,7 +302,7 @@ export function initProfiles(ctx) {
     const more = document.createElement('span'); more.id = 'cMore'; more.textContent = 'ⓘ INFO'; top.appendChild(more);
     card.addEventListener('click', () => { const u = ctx.inspected(); if (u) { click(); openMonster(u); } });
   }
-  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const rv = cfgOf(u).rival; const src = rv ? portraitURL(rv) : thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) { p.src = src; p.style.imageRendering = rv && !isDrawn(rivalById(rv)) ? 'pixelated' : ''; p.style.borderRadius = rv ? '50%' : ''; } } }
+  function syncCardPic(u) { const p = $('cPic'); if (p && u) { const rv = cfgOf(u).rival; const src = rv ? portraitURL(rv) : u.cmd && !u.adv ? thumb('symbol', u.team, 128, u.cmd) : thumb(u.type, u.team, 128); if (p.getAttribute('src') !== src) { p.src = src; p.style.imageRendering = rv && !isDrawn(rivalById(rv)) ? 'pixelated' : ''; p.style.borderRadius = rv ? '50%' : ''; } } }
 
   return { showRival, openRivals, openProfile, openMonster, syncChip, paintMenuChip, syncCardPic, isOpen: () => !ov.classList.contains('hidden'), close };
 }

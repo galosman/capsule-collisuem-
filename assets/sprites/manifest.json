@@ -1,8 +1,5 @@
 {
- "cleo": {
-  "h": 2.3,
-  "smooth": true
- },
+ "cleo": {"h": 2.388, "y0": -0.0187, "smooth": true, "loops": {"idle": {"n": 12, "fps": 8}, "walk": {"n": 4, "fps": 6}, "attack": {"n": 6, "fps": 8, "once": true, "hit": 2}, "hit": {"n": 6, "fps": 12, "once": true}, "ko": {"n": 6, "fps": 8, "once": true}, "ult": {"n": 6, "fps": 7, "once": true}}, "reuse": {"release": {"from": "attack", "i": [2, 3, 3, 4, 5], "fps": 8, "once": true}, "skill": {"from": "ult", "i": [1, 2, 3, 4, 5, 5], "fps": 10, "once": true}}},
  "forestGolem": {
   "h": 2.2,
   "smooth": true
