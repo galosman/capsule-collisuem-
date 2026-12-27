@@ -12,6 +12,8 @@ export function setLevels(l) {
   if (out) for (const [k, g] of [['all', out.main], ['fx', out.fx], ['voice', out.voice]]) g.gain.setTargetAtTime(gainOf(lv[k]), ctx.currentTime, 0.03);
 }
 const fxOff = () => !ctx || !(lv.all && lv.fx);
+// Where a long-running effect (rain.js) plays; null = no sound yet, or the effects are off.
+export const fxChannel = () => (fxOff() || !out ? null : { ctx, out: out.fx });
 export const voiceOff = () => !(lv.all && lv.voice);
 export const voiceLevel = () => gainOf(lv.all) * gainOf(lv.voice);
 

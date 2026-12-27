@@ -50,7 +50,7 @@ import { Fx, tween, sleep, ease } from './fx.js';
 import { setPace, pace, gameNow, after, steady } from './pace.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
-import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine } from './audio.js';
+import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine, fxChannel } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { DARK_MAPS, MODES as SKY_MODES } from './dayNight.js';
@@ -65,6 +65,7 @@ import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry, COMMANDER_PORTRAITS } from './commanderPortraits.js';
+import { createRain } from './rain.js';
 import { playTheme, setMusicNear, musicNear, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
@@ -132,7 +133,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.192.0';
+const VERSION = '2.193.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -172,9 +173,14 @@ readMix(settings);
 // Every loudness setting to where it is heard. Music nobody can hear is off, so its song isn't loaded either.
 let movieOn = false;   // a movie is running, it brings its own music
 function applySound() { const l = levels(settings); setLevels(l); setMusicEnabled(!movieOn && l.all > 0 && l.music > 0); setMusicVolume(settings.musicVol); }
+// v2.193 it rains where you are: the walkable place, or the board of the fight. Not under movies, stills or the phone call.
+const rain = createRain(fxChannel);
+function updateRain() { rain.set(movieOn || callNow || stillsTheme !== undefined ? null : ex && ex.active ? ex.zone.theme : started && state ? themeOf(state) : null); }
+document.addEventListener('visibilitychange', () => rain.hide(document.hidden));
 applySound();
 // One theme per arena: menu, skirmish arena, or the ladder stage being fought.
-function updateMusic() {
+function updateMusic() { pickMusic(); updateRain(); }
+function pickMusic() {
   if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
   if (quietNow) { playTheme(null); return; }
   if (callNow) { playTheme('darkTalk'); return; }
@@ -4924,7 +4930,7 @@ function soloOver() { closeMission(); match = IDLE_MATCH(); if (started) resetTo
 // A movie in the middle of a fight has to start at once: its file is fetched while you play.
 const readyMovies = new Map();
 function readyMovie(src) { if (!readyMovies.has(src)) { readyMovies.set(src, src); fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => b && readyMovies.set(src, URL.createObjectURL(b))).catch(() => readyMovies.delete(src)); } }
-async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: readyMovies.get(s.src) || s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark, band: !!s.band }); movieOn = false; applySound(); updateMusic(); }
+async function storyMovie(s) { movieOn = true; applySound(); updateRain(); await playStoryVideo({ src: readyMovies.get(s.src) || s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark, band: !!s.band }); movieOn = false; applySound(); updateMusic(); }
 async function startSolo(id, fight) {
   await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites()); if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
@@ -5592,7 +5598,7 @@ ex = initExplore({
   },
   onMissionAhead: (shots) => { if (shots.length) loadShots(shots); },
   onMissionStills: async (s) => {
-    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop) => playClip(u, 1, { loop, keep: false }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
+    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop, vol = 1) => playClip(u, vol, { loop, keep: false }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
     stillsTheme = undefined;
   },
   onMissionDone: (m) => missionDone(m),
@@ -5634,7 +5640,7 @@ window.__capsule = {
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get rush() { return rush && pace(); },
   get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
-  get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(),
+  get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(), rain: () => rain.state(),
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);
     const r = renderer.domElement.getBoundingClientRect();

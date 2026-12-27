@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.192.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.193.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -505,6 +505,8 @@ Current version: **2.192.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Goal kind `rescue` (rules.js, for any battle): `trapped` people on Crate tiles; whoever has one of yours next to them when your turn begins gets out (`digOut`), all of them before round `turns` ends. `from` = nobody hears them before that round. `spread` / `arrive` on a battle = its own log words. Events `saved` / `heard` → `playSaved` / `playHeard`. Ability `soothe` with `gentle: true` = Calming Voice without making the others angrier.
   - Therma attacks and uses skills with her ULT drawings (manifest `reuse`). A 12-drawing palm blast of hers exists in grey (`assets/sprites/therma/attack_*`), it needs TAGS in `tools/color-therma.py` first.
   - Sims `node tools/story-sim.mjs 150 rescue`: 99%, 5 rounds (easy on purpose, it is a prologue; `ap` and `turns` are the knobs). Tests `tests/thermaStory.test.mjs`, `tools/e2e-thermarescue.mjs W H tag` (ART=classic, URL env without a query for live).
+- Real rain (v2.193, Justin's three recordings 2026-12-27): `src/rain.js` `RAIN` = one line per theme (recording light / medium / heavy, loudness, `inside` = heard through walls), for walkable places and battle maps alike: Therma City, Azurea, the Outskirts, the South, the blast street, muffled in the war room, tech room, bar and hideout. A new rainy place = one line there, nothing else. On the Effects slider, silent under movies, stills and the phone call, stops when the tab is hidden. Therma's opening plays the heavy one through its `score` (which can carry `vol`). Which place got which, and the loudness, are Claude's picks. Dry on purpose: the old tram stop ("after the rain"), the harbor, the Black Market.
+  - Files = 24 s endless loops, 245 KB each, loaded only where they play; cut by `python3 -I tools/rain-loop.py RECORDING.wav OUT.mp3`. Originals (60 s) in /mnt/project-files/music/rain/. Tests `tests/rain.test.mjs`, `tools/e2e-rain.mjs W H tag` (measures loudness, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

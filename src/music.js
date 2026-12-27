@@ -142,12 +142,12 @@ export const THEMES = {
     drums: { k: 'x.......x.......', n: '....n.......n...', h: 'h...h...h...h...', vol: 0.36 },
     lead: { vol: 0.026, type: 'triangle', density: 0.3, oct: 1 }
   },
-  exploreOutskirts: { // outside Therma City's south gate — the same rain as inside, slower, heard through a wall
+  exploreOutskirts: { // outside Therma City's south gate — slower than inside (the rain itself is a recording, rain.js)
     name: 'Number 412', bpm: 80, root: 48, mode: 'dorian', prog: [0, 3, 5, 0],
     pad: { type: 'sine', vol: 0.055, cutoff: 850 },
     bass: { p: '0.......2...0...', vol: 0.1, type: 'triangle' },
     arp: { p: '0...3...2...+0..', vol: 0.028, type: 'triangle', oct: 1, pluck: true, echo: true },
-    drums: { k: 'x.......x.x.....', n: '....n.......n...', h: '....h.......h.h.', vol: 0.34 },
+    drums: { k: 'x.......x.x.....', h: '....h.......h.h.', vol: 0.34 },
     lead: { vol: 0.028, type: 'triangle', density: 0.26, oct: 1 }
   },
   exploreBar: { // Off Hours — a small, tired band after midnight: brushes, upright bass, one soft lead
@@ -158,12 +158,12 @@ export const THEMES = {
     drums: { k: 'x...............', n: '....n.......n...', h: 'h.h.h.hhh.h.h.hh', vol: 0.26 },
     lead: { vol: 0.034, type: 'triangle', density: 0.34, oct: 1 }
   },
-  exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats and rain noise
+  exploreTherma: { // Therma City — rainy noir streets, a soft electric piano over brushed hats (the rain is a recording, rain.js)
     name: 'Northeast Rain', bpm: 92, root: 53, mode: 'dorian', prog: [0, 5, 3, 4],
     pad: { type: 'sine', vol: 0.055, cutoff: 1300 },
     bass: { p: '0...0.2.....1.0.', vol: 0.10, type: 'triangle' },
     arp: { p: '0..2..3.+0..3.2..', vol: 0.03, type: 'triangle', oct: 1, echo: true },
-    drums: { k: 'x.......x.x.....', n: 'n.......n.......', h: '..h...h...h...hh', vol: 0.45 },
+    drums: { k: 'x.......x.x.....', h: '..h...h...h...hh', vol: 0.45 },
     lead: { vol: 0.03, type: 'sine', density: 0.3, oct: 2 }
   },
   stage5: { // Coliseum Champion — dark boss

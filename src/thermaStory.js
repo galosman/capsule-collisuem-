@@ -4,10 +4,11 @@
 // placeholders. To change a line, edit it here, nothing else is needed. After the movie comes the first rescue (thermaRescue.js).
 // `film` = the pictures at the start play over black, not over a place. Once the prologue has its real ending, delete `part` (it
 // says TO BE CONTINUED instead of PROLOGUE COMPLETE).
+import { rainFile, LOOP } from './rain.js';
 import { RESCUE_STEPS, RESCUE_ART } from './thermaRescue.js';
 
 export const THERMA_OPENING = [
-  { title: '8 YEARS PRIOR', lines: [], hold: 2400, after: 300, music: 'darkTalk', score: { src: 'assets/cutscenes/therma_rain.mp3', loop: [0.1, 15.9] } },
+  { title: '8 YEARS PRIOR', lines: [], hold: 2400, after: 300, music: 'darkTalk', score: { src: rainFile('heavy'), loop: LOOP, vol: 0.28 } },
   { src: 'assets/cutscenes/therma_window.webp', fade: true, hold: 1800, pan: [34, 64, 9000], lines: [
     ['thermaYoung', 'Everybody in this city is carrying something. Sooner or later, they carry it in here.'],
     ['thermaYoung', 'Too loud, they say. Too angry. Too far gone to fix.'],
