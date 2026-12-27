@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.190.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.191.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -497,6 +497,10 @@ Current version: **2.190.0** (marker: `<meta name="game-version">`, "VERSION x.y
 - London Beak's voice + crash-out clip (v2.190, Justin 2026-12-27; PLACEHOLDERS until real voices, he wants them "not too loud"): `BEAK_SOUNDS` in snapScene.js = file + loudness of each: his line on the card (lettering timed to it, `words` in SNAP_SCENE), the rattle in both warning turns, the snarl (card falling apart, quieter on every Red Arc), the roar as the hat flies off. They run on the Voices slider. All cut by `sh tools/beak-sounds.sh FOLDER` from /mnt/project-files/london-beak/sounds/originals/; a real recording = same file names, run it again, adjust the times.
   - Sera's boss fight: the first time he goes berserk the last 4 s of Justin's clip play instead of the card (battle field `crashOut`, `CRASH_OUT` in beakHunt.js), once per fight (`state.crashedOut`), again on a new try, SKIP. It has its own scream, so no roar on top, and he stands there berserk right after. `readyMovie(src)` = fetch a mid-fight movie while you play.
   - Test `tools/e2e-beaksound.mjs W H tag` (MOVIE=1 = the clip; measures loudness; URL env without a query for live).
+- The opening of Therma's prologue (v2.191, Justin 2026-12-27): "8 YEARS PRIOR", two pictures with her thoughts, "next patient", then the movie (session, blast, glasses off, the dome over the city). TESTERS ONLY (`preview: true` on therma in ORIGINS), start = Origin Select. `src/thermaStory.js` = ALL words + shots; "8 years prior", the faith line and the ending line are Justin's, the rest Claude's placeholders. Originals: /mnt/project-files/story-prologues/therma-opening/.
+  - Only the opening exists: mission field `part` = the end card says TO BE CONTINUED, it never becomes your origin and opens nobody; `film` = black screen instead of a place (`filmScreen` in main.js). Going on with the prologue = add steps, then delete both.
+  - For any story: a stills shot can be a `title` on black, `fade` in, and `pan` works for pictures; a video step with `band: true` = a wide movie with its blurred still instead of black bars.
+  - Test `tools/e2e-thermastory.mjs W H tag` (URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -11,6 +11,7 @@ import { BAR_SCENES, BAR_SPEAKERS } from './offHours.js';
 import { PRESS_SCENES, PRESS_SPEAKERS } from './pressStory.js';
 import { HUNT_SCENES, HUNT_SPEAKERS } from './beakHunt.js';
 import { ROAD_SCENES, ROAD_SPEAKERS } from './seraRoad.js';
+import { THERMA_SPEAKERS } from './thermaStory.js';
 import { RAFI_SCENES, RAFI_SPEAKERS } from './rafiRoad.js';
 
 export const CAMPAIGN_SPEAKERS = {
@@ -33,7 +34,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RAFI_SPEAKERS, BAR_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RAFI_SPEAKERS, BAR_SPEAKERS, THERMA_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {

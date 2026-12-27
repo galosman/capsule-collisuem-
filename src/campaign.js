@@ -28,12 +28,13 @@ import { PRESS_MISSION } from './pressStory.js';
 import { ROAD_MISSION } from './seraRoad.js';
 import { RAFI_MISSION } from './rafiRoad.js';
 import { HIGH_SCORE_MISSION } from './offHours.js';
+import { THERMA_MISSION } from './thermaStory.js';
 
 export const ORIGINS = {
   kael: { id: 'kael', name: 'Kael', place: 'Aethel Harbor', form: 'kael_pre_enforcer', img: 'assets/sprites/kaelYoung.png', sprite: true, line: 'His little brother keeps skipping his duties. Something is wrong.', ready: true },
   orphan: { id: 'orphan', name: 'Orphan Man', place: 'The Cellar', form: 'orphan', img: 'assets/avatars/orphan.webp', line: 'Ten strangers, one locked door, and a man who only looks after himself.', ready: true, preview: true },
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Quota Black Market', form: 'cleo', img: 'assets/portraits/cleoHood.jpg', line: 'White hood up, one nervous brother, and a market where nobody asks who you are.', ready: true, preview: true },
-  therma: { id: 'therma', name: 'Therma', place: 'Eight years ago', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.' },
+  therma: { id: 'therma', name: 'Therma', place: 'Eight years prior', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.', ready: true, preview: true },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'The Square, Ashford', form: 'seraphina_artist', img: 'assets/portraits/seraphinaYoung.jpg', line: 'Two friends, one shared wall, and paint on everything. This is where the story begins.', ready: true, first: true },
   phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
 };
@@ -120,6 +121,7 @@ export const MISSIONS = {
   },
   cleo: COLD_MISSION,   // v2.148 Cleo walks into the Black Market with her hood up (coldStory.js)
   cleoCarpet: WAGON_MISSION,   // v2.146 the first version, rolled up in a carpet: kept aside (wagonStory.js)
+  therma: THERMA_MISSION,   // v2.191 only the opening so far (thermaStory.js)
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION,
   beakHunt: HUNT_MISSION,

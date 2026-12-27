@@ -15,11 +15,11 @@ import { createProfile } from '../src/profile.js';
 const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const none = () => false;
 
-test('six origins, four of them playable', () => {
+test('six origins, five of them playable', () => {
   const l = originList(); assert.equal(l.length, 6);
-  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina']);
+  assert.deepEqual(l.filter((o) => o.ready).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina', 'therma']);
   assert.deepEqual(l.filter((o) => originOpen(o.id)).map((o) => o.id), ['seraphina', 'kael'], 'players get the Square and the harbor');
-  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina'], 'testers get the Cellar and the carpet too');
+  assert.deepEqual(l.filter((o) => originOpen(o.id, true)).map((o) => o.id).sort(), ['cleo', 'kael', 'orphan', 'seraphina', 'therma'], 'testers get the Cellar and the carpet too');
 });
 
 test('every mission step points at something that exists', () => {
@@ -27,7 +27,7 @@ test('every mission step points at something that exists', () => {
     let z = CAMPAIGN_ZONES[m.zone];
     for (const s of m.steps) {
       if (s.zone) z = CAMPAIGN_ZONES[s.zone];
-      if (s.k === 'stills') for (const q of s.shots) { for (const f of [q.video, q.sound, q.score && q.score.src]) if (f) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); assert.ok(fs.existsSync(new URL('../' + q.src, import.meta.url)), q.src); for (const [who] of q.lines) assert.ok(CAMPAIGN_SPEAKERS[who], who); }
+      if (s.k === 'stills') for (const q of s.shots) { for (const f of [q.video, q.sound, q.score && q.score.src]) if (f) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), f); assert.ok(q.title || fs.existsSync(new URL('../' + q.src, import.meta.url)), q.src); for (const [who] of q.lines) assert.ok(CAMPAIGN_SPEAKERS[who], who); }
       if (s.spot) assert.ok(z.spots.some((q) => q.id === s.spot), s.spot);
       for (const id of s.k === 'scene' ? [s.id] : s.scene ? [s.scene] : s.npcs ? Object.values(s.npcs) : []) assert.ok(CAMPAIGN_SCENES[id], id);
       for (const n of s.npc ? [s.npc] : s.npcs ? Object.keys(s.npcs) : []) assert.ok(z.npcs.some((q) => q.id === n), n);

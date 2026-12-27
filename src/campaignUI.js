@@ -123,8 +123,8 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, test
       const p = open('<div id="cgDone"><div class="logo-kicker">CHAPTER COMPLETE</div><div class="logo">' + esc(o.name.toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
       $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
     }
-    const p = open('<div id="cgDone"><div class="logo-kicker">PROLOGUE COMPLETE</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
-      (first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> can now lead you in Story mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your Story team (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+    const p = open('<div id="cgDone"><div class="logo-kicker">' + (MISSIONS[id].part ? 'TO BE CONTINUED' : 'PROLOGUE COMPLETE') + '</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +
+      (MISSIONS[id].part ? esc(MISSIONS[id].part) : first ? '<b>' + esc(cmdName(MISSIONS[id].base)) + '</b> can now lead you in Story mode.' + (MISSIONS[id].recruit ? '<br><b>' + esc(CONFIG.monsters[MISSIONS[id].recruit].name) + '</b> joins your Story team (EDIT TEAM).' : '') : 'Played again.') + (origin ? '<br>This is your origin: the later episodes will remember it.' : '') + '</p>' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });
     return p;
   }

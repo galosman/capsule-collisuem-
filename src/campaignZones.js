@@ -16,6 +16,7 @@ import { HUNT_ZONE } from './beakHunt.js';
 import { ZONES } from './hubZones.js';
 import { pressZone } from './pressStory.js';
 import { TOLL_STORY, CAMP_ZONE } from './seraRoad.js';
+import { THERMA_OFFICE } from './thermaStory.js';
 import { PINE_ROAD, ROAD_WARROOM, SUSHI_ZONE } from './rafiRoad.js';
 import { SERA_HOME } from './homeZone.js';
 import { BAR_NIGHT } from './offHours.js';
@@ -31,6 +32,7 @@ export const AETHEL_RUN = {
   ]
 };
 export const CAMPAIGN_ZONES = {
+  thermaOffice: THERMA_OFFICE,   // v2.191
   seraHome: SERA_HOME,   // v2.139 the end of Seraphina's prologue
   aethel: {
     id: 'aethel', name: 'Aethel Harbor', short: 'AETHEL', theme: 'aethel', w: 34, h: 26, spawn: { x: 7.5, z: 22.6, face: Math.PI },

@@ -132,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.190.0';
+const VERSION = '2.191.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4883,7 +4883,7 @@ async function startMission(id, restart) {
   walkMission();
 }
 function walkMission() {
-  wildEnc = null; match = IDLE_MATCH();
+  wildEnc = null; match = IDLE_MATCH(); filmScreen(!!mission.def.film); for (const s of mission.def.film ? mission.def.steps : []) if (s.k === 'video') readyMovie(s.src);
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enterMission(mission); updateMusic();
 }
@@ -4892,7 +4892,7 @@ function soloOver() { closeMission(); match = IDLE_MATCH(); if (started) resetTo
 // A movie in the middle of a fight has to start at once: its file is fetched while you play.
 const readyMovies = new Map();
 function readyMovie(src) { if (!readyMovies.has(src)) { readyMovies.set(src, src); fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => b && readyMovies.set(src, URL.createObjectURL(b))).catch(() => readyMovies.delete(src)); } }
-async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: readyMovies.get(s.src) || s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); }
+async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: readyMovies.get(s.src) || s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark, band: !!s.band }); movieOn = false; applySound(); updateMusic(); }
 async function startSolo(id, fight) {
   await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites()); if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
@@ -4901,11 +4901,16 @@ async function startSolo(id, fight) {
 }
 function backToMission() { if (match.solo) { soloOver(); return; } if (started) resetToIdle(); walkMission(); }
 async function retryMission() { const f = match.fight, solo = !!match.solo; const s = await cg.squad(f); if (s) missionFight(f, s, solo); else backToMission(); }
-function closeMission() { mission = null; ex.endMission(); }
+// v2.191 a story part that is only pictures and movies: black behind them instead of a place to walk in.
+function filmScreen(on) {
+  let b = $('filmBlack'); if (!on) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'filmBlack'; b.style.cssText = 'position:fixed;inset:0;z-index:31;background:#000'; document.body.appendChild(b); }   // over the city's buttons, under every card
+}
+function closeMission() { filmScreen(false); mission = null; ex.endMission(); }
 async function missionDone(m) {
-  const first = campaign.finish(m.id), origin = campaign.originId === m.id && first;
+  const first = campaign.finish(m.id, !m.def.part), origin = campaign.originId === m.id && first;
   if (m.def.chapter) { const held = Math.max(0, ...[1, 2, 3, 4, 5, 6].filter((n) => m.has('held:' + n))); if (!held && !m.def.quiet) sfx.win(); await cg.complete(m.id, { first, held }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
-  profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
+  if (!m.def.part) profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
   if (m.def.after) await ex.arrival.picture(m.def.after.src, m.def.after.text);   // v2.93 the harbor burning, after the video
   await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
@@ -5562,7 +5567,7 @@ ex = initExplore({
   // v2.146 the locked Bond Table in the walkable market opens Cleo's prologue once she is `ready` for this player.
   bondOpen: () => originOpen('cleo', TESTER), onBond: () => { ex.stepOut(); startMission('cleo', campaign.done('cleo')); },
   onTalk: () => coach.talked(),
-  onExit: () => { wildEnc = null; mission = null; openMenu(); updateMusic(); },
+  onExit: () => { filmScreen(false); wildEnc = null; mission = null; openMenu(); updateMusic(); },
   onTeam: () => { unlock(); openTeam(TEAM_SIZE); },   // story fights always use the 5-slot team
   blocked: () => galleryOpen() || !$('team').classList.contains('hidden') || cg.open || videoOpen() || stillsOpen() || stepsOpen() || callOpen() || !!$('hpOv') || mapOpen() || travel.isOpen() || passiveUI.isOpen() || pc.isOpen(),
   passiveChip: (box) => passiveUI.chip(box),

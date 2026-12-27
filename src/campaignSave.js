@@ -52,7 +52,8 @@ export function createCampaignSave(storage) {
     started: (id) => !!(data.prologues[id] && data.prologues[id].flags.length),
     done: (id) => !!(data.prologues[id] && data.prologues[id].done),
     // The first finished prologue is your origin; the others can still be played afterwards.
-    finish(id) { const p = pro(id), first = !p.done; p.done = true; if (!data.originId && ORIGIN_IDS.includes(id)) data.originId = id; write(); return first; },
+    // `whole` false = only a part of a prologue so far (`part` in campaign.js): it never becomes your origin.
+    finish(id, whole = true) { const p = pro(id), first = !p.done; p.done = true; if (whole && !data.originId && ORIGIN_IDS.includes(id)) data.originId = id; write(); return first; },
     replay(id) { const d = pro(id).done; data.prologues[id] = { flags: [], done: d, pos: null }; write(); },
     // What explore.js needs from a save while a mission runs (same calls as exploreSave.js; no gold, caches or trader here).
     adapter(id, zoneNow) {
