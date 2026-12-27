@@ -2,27 +2,37 @@
 // right before his hat flies off on the board: the face, "You'rrre perfecttt..." lettered arcade style, "just perfect",
 // and then the words fall apart into the sound he makes. Tap / A / Enter / Space / Esc skips it.
 //
-// VOICE: Justin records the line himself (no AI voices). Save the clip as assets/audio/londonBeak_snap.mp3 and it plays
-// by itself; until then the card runs silently. To match the lettering to the clip, change `at` (when a line starts)
-// and `ms` (how long it takes to write itself), both in milliseconds from the start of the card, and `end`.
-import { playClip, cine as sfxCine } from './audio.js';
+// VOICE (v2.190): placeholder sounds from Justin, cut by tools/beak-sounds.sh; a real recording replaces them under the
+// same file names. To match the lettering to a new clip, change `at` (when a line starts), `ms` (how long it takes to
+// write itself), `words` ([start, length] of each word inside the line) and `end`, all in milliseconds.
+import { playClip, loadClip, cine as sfxCine } from './audio.js';
+
+// Everything he does with his voice, with its loudness (0-1, all files are equally loud). Quiet on purpose (Justin).
+export const BEAK_SOUNDS = {
+  line: ['assets/audio/londonBeak_snap.mp3', 0.5],     // the card: You're... you are... perfect
+  warn: ['assets/audio/londonBeak_rattle.mp3', 0.28],  // both warning turns, while he shakes his head
+  snarl: ['assets/audio/londonBeak_snarl.mp3', 0.4],   // the card falls apart
+  swing: ['assets/audio/londonBeak_snarl.mp3', 0.25],  // every Red Arc
+  roar: ['assets/audio/londonBeak_roar.mp3', 0.4]      // the hat flies off on the board
+};
+export const beakSound = (k) => playClip(...BEAK_SOUNDS[k]);
 
 export const SNAP_SCENE = {
   art: 'assets/cutscenes/londonBeak_finish.jpg',
-  voice: 'assets/audio/londonBeak_snap.mp3',
+  voiceAt: 150,
   lines: [
-    { text: 'You\'rrre perfecttt...', at: 300, ms: 1250, kind: 'big' },
-    { text: 'just perfect', at: 1850, ms: 420, kind: 'low' },
-    { text: 'hhgk-kkh-heh...', at: 2500, ms: 520, kind: 'break' }
+    { text: 'You\'rrre perfecttt...', at: 150, words: [[0, 1500], [2000, 1150]], kind: 'big' },
+    { text: 'just perfect', at: 3400, ms: 300, kind: 'low' },
+    { text: 'hhgk-kkh-heh...', at: 3750, ms: 520, kind: 'break' }
   ],
-  end: 3450
+  end: 4800
 };
 
 const CSS = `
 #snapOv{position:fixed;inset:0;z-index:36;display:none;overflow:hidden;background:#070505;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #snapOv.show{display:block}
 #snapOv .face{position:absolute;inset:0;overflow:hidden;animation:snIn .22s cubic-bezier(.2,1.5,.4,1)}
-#snapOv .face img{position:absolute;left:50%;top:0;height:64%;width:100%;object-fit:cover;object-position:50% 40%;-webkit-mask:linear-gradient(#000 78%,#0000);mask:linear-gradient(#000 78%,#0000);transform-origin:50% 45%;transform:translateX(-50%) scale(1.02);animation:snPush 3.6s linear forwards}
+#snapOv .face img{position:absolute;left:50%;top:0;height:64%;width:100%;object-fit:cover;object-position:50% 40%;-webkit-mask:linear-gradient(#000 78%,#0000);mask:linear-gradient(#000 78%,#0000);transform-origin:50% 45%;transform:translateX(-50%) scale(1.02);animation:snPush 5s linear forwards}
 #snapOv .shade{position:absolute;inset:0;background:linear-gradient(180deg,#0000 42%,#070505cc 62%,#070505 80%),radial-gradient(ellipse at 50% 34%,#0000 48%,#3a0508aa 100%)}
 #snapOv .say{position:absolute;left:0;right:0;bottom:max(7vh,calc(env(safe-area-inset-bottom) + 28px));padding:0 max(14px,env(safe-area-inset-left));text-align:center;color:#fff4e6;
   font-family:'HelveticaNeue-CondensedBlack',Impact,'Arial Narrow',system-ui,sans-serif;font-weight:900;line-height:.98}
@@ -63,9 +73,9 @@ const esc = (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c);
 function letters(l) {
   const n = l.text.replace(/ /g, '').length; let k = 0, run = 0, prev = '';
   const rnd = (a) => ((Math.random() * 2 - 1) * a).toFixed(3);
-  return l.text.split(' ').map((w) => '<span class="w">' + [...w].map((c) => {
+  return l.text.split(' ').map((w, wi) => '<span class="w">' + [...w].map((c, i) => {
     run = c === prev && c !== '.' ? run + 1 : 0; prev = c;
-    const d = Math.round(l.ms * k++ / n), sy = (1.06 + run * 0.16).toFixed(2), sx = (1 + run * 0.08).toFixed(2);
+    const d = Math.round(l.words ? l.words[wi][0] + l.words[wi][1] * i / w.length : l.ms * k++ / n), sy = (1.06 + run * 0.16).toFixed(2), sx = (1 + run * 0.08).toFixed(2);
     return '<i style="animation-delay:' + d + 'ms' + (l.kind === 'low' ? '' : ',' + (d + (l.kind === 'big' ? 300 : 0)) + 'ms') + ';--sx:' + sx + ';--sy:' + sy + ';--jx:' + rnd(0.09) + 'em;--jy:' + rnd(0.12) + 'em;--jr:' + rnd(16) + 'deg">' + esc(c) + '</i>';
   }).join('') + '</span>').join('');
 }
@@ -85,28 +95,27 @@ export function createSnapScene() {
     if (a && prev === false) return doSkip();
     requestAnimationFrame(() => pad(a));
   }
-  const prefetch = () => { if (!img) { img = new Image(); img.src = SNAP_SCENE.art; } return img; };
+  const prefetch = () => { if (!img) { img = new Image(); img.src = SNAP_SCENE.art; for (const src of new Set(Object.values(BEAK_SOUNDS).map((b) => b[0]))) loadClip(src); } return img; };
   async function play() {
     if (info.active) return;
     info.active = true; info.skipped = false; info.played++;
     const im = prefetch(), S = SNAP_SCENE;
     let done = false; const skipped = new Promise((r) => { skip = () => { done = true; r(); }; });
     if (!im.complete) await Promise.race([new Promise((r) => { im.onload = im.onerror = r; }), wait(900), skipped]);   // slow phone: at most a beat
-    let stop = () => {};
+    const stops = [];
     if (!done) {
       const by = (k) => S.lines.filter((l) => l.kind === k).map((l) => '<span class="ln ' + k + '" data-at="' + l.at + '">' + letters(l) + '</span>').join('');
       ov.innerHTML = '<div class="face">' + (im.naturalWidth ? '<img alt="" src="' + S.art + '">' : '') + '</div><div class="shade"></div><div class="say">' + by('break') + by('big') + by('low') + '</div>';
       ov.className = 'show'; requestAnimationFrame(() => pad(null));
-      stop = playClip(S.voice);
       sfxCine.riser(0, S.end / 1000);
-      const timers = [...ov.querySelectorAll('.ln')].map((el) => setTimeout(() => {
-        el.classList.add('on'); if (el.classList.contains('break')) { ov.classList.add('broken'); sfxCine.glass(); }
-      }, +el.dataset.at));
+      const timers = [setTimeout(() => stops.push(beakSound('line')), S.voiceAt), ...[...ov.querySelectorAll('.ln')].map((el) => setTimeout(() => {
+        el.classList.add('on'); if (el.classList.contains('break')) { ov.classList.add('broken'); sfxCine.glass(); stops.push(beakSound('snarl')); }
+      }, +el.dataset.at))];
       await Promise.race([wait(S.end), skipped]);
       timers.forEach(clearTimeout);
       if (!done) { ov.classList.add('cut'); await wait(150); }
     }
-    skip = null; if (done) stop();
+    skip = null; if (done) for (const stop of stops) stop(0.12);
     ov.className = ''; ov.innerHTML = ''; info.active = false;
   }
   return { play, prefetch, info, skip: doSkip };

@@ -31,7 +31,7 @@ import { createAuraRing } from './auraRing.js';
 import { COMMANDERS, COMMANDER_IDS, ultCooldown, ultUses, CMD, setHeroUlt, setHeroName } from './commanders.js';
 import { rivalById, rivalSetup, bossSetup } from './ladderRivals.js';
 import { RAGE, ARC, ARC_SHAPES, setArcShape } from './rage.js';
-import { createSnapScene } from './snapScene.js';
+import { createSnapScene, beakSound } from './snapScene.js';
 import { createGlassesShot } from './glassesShot.js';
 import { HUMANS, HUMAN_UNLOCK, GEAR_ICON, ORPHAN_IDS } from './humansData.js';
 import { isDrawn, portraitURL as rivalPortraitURL, fullCanvas as rivalFullCanvas } from './rivalSprites.js';
@@ -132,7 +132,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.189.0';
+const VERSION = '2.190.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2444,7 +2444,7 @@ async function showAbility(ev, fx, sfx) {
     logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'hits ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
   } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
-    await faceTo(v, p, c, 110); sfx.windup();
+    await faceTo(v, p, c, 110); sfx.windup(); if (!unseen(u)) beakSound('swing');
     const dx = (c.x - p.x) * 0.45, dz = (c.z - p.z) * 0.45, sx = screenSide({ x: dx, z: dz }, v.sign || 1);
     if (v.ink) v.ink.setFrame('windup');   // drawn charge-up, then the slash plays through the swing
     if (v.ink && v.ink.seq && v.ink.seq('windup')) await sleep(170);
@@ -4889,7 +4889,10 @@ function walkMission() {
 }
 // v2.169 (Justin) `match.solo` = only this one fight, picked from the menu: the chapter's own progress is never touched.
 function soloOver() { closeMission(); match = IDLE_MATCH(); if (started) resetToIdle(); openMenu(); updateMusic(); }
-async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); }
+// A movie in the middle of a fight has to start at once: its file is fetched while you play.
+const readyMovies = new Map();
+function readyMovie(src) { if (!readyMovies.has(src)) { readyMovies.set(src, src); fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => b && readyMovies.set(src, URL.createObjectURL(b))).catch(() => readyMovies.delete(src)); } }
+async function storyMovie(s) { movieOn = true; applySound(); await playStoryVideo({ src: readyMovies.get(s.src) || s.src, poster: s.poster, fill: !!s.fill, dark: !!s.dark }); movieOn = false; applySound(); updateMusic(); }
 async function startSolo(id, fight) {
   await (MISSIONS[id].art ? loadLazyArt(MISSIONS[id].art) : loadLazySprites()); if (started) resetToIdle();
   mission = createMission(id, campaign); setHeroUlt(campaign.hero.ult); setHeroName(heroName());
@@ -4929,6 +4932,7 @@ function missionFight(id, squad, solo = false) {
   const b = STORY_BATTLES[id];
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad, ...(solo ? { solo: true } : {}) };
   if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
+  if (b.crashOut) readyMovie(b.crashOut.src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
   if (so.story.goal && so.story.goal.snares && mission) layTraps(so, solo ? () => true : mission.has);   // v2.147 only the traps you laid well
   state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id), ults: foundUlt(id), domes: grownNow(id) && id !== 'beak' ? domesFor() : null });
@@ -5230,6 +5234,7 @@ function syncRageFx(v, T) {
   const on = u.alive && started && !titleLive && !state.caught && !state.fallen, f = furyOf(u), zerk = !!u.zerk && v.ink ? v.ink.form === 'zerk' : !!u.zerk;
   v.rageFx.visible = on; v.zerkFx.visible = on && (zerk || rageFull(u)) && !(zerk && auraOn());
   if (!on) return;
+  if (!v.snapReady) { v.snapReady = true; snapScene.prefetch(); }   // his card and his sounds, ready before he needs them
   const map = zerk ? rageTexture('zerk', u.zerk > 9 ? 9 : u.zerk, u.zerk > 9 ? 'BERSERK' : 'BERSERK ' + u.zerk) : rageFull(u) ? rageTexture('warn', f.left, 'SNAPS IN ' + f.left) : rageTexture('pips', u.zerk ? RAGE.full : f.n);
   if (v.rageFx.material.map !== map) { v.rageFx.material.map = map; v.rageFx.material.needsUpdate = true; }
   const k = rageFull(u) ? 1 + 0.08 * Math.abs(Math.sin(T * 7)) : 1;
@@ -5252,7 +5257,7 @@ async function playRage(ev, tk = runToken) {
     await camWait([u]); if (tk !== runToken) return;
     const p = uPos(u); snapScene.prefetch();
     if (v.ink) v.ink.setFrame(restFrame(v));
-    sfx.windup(); fx.text(ev.left > 1 ? 'SNAPS IN ' + ev.left + ' TURNS' : 'SNAPS NEXT TURN', up(p, 1.3), { color: '#ff5a5a', size: 0.8, life: 1.5 }); fx.ring(p, 0xff2a34, { max: 1.6, life: 0.5 });
+    sfx.windup(); beakSound('warn'); fx.text(ev.left > 1 ? 'SNAPS IN ' + ev.left + ' TURNS' : 'SNAPS NEXT TURN', up(p, 1.3), { color: '#ff5a5a', size: 0.8, life: 1.5 }); fx.ring(p, 0xff2a34, { max: 1.6, life: 0.5 });
     await sleep(850); return;
   }
   // the snap: his line over the splash art, then the hat comes off on the board
@@ -5260,11 +5265,14 @@ async function playRage(ev, tk = runToken) {
   armFinish(ev.team, { kind: 'mult', unitId: u.id });
   logLine('<b>' + nm(u) + '</b> snaps: berserk ' + (ev.turns > 9 ? 'until he falls' : 'for ' + turns(ev.turns)) + '!', side);
   await camWait([u]); if (tk !== runToken) return;
-  if (settings.juice && !fx.reduced) { await snapScene.play(); if (tk !== runToken) return; }
+  const film = match.mode === 'mission' && STORY_BATTLES[match.fight].crashOut, crash = film && !state.crashedOut ? film : null;   // state = once per fight, also after a reload
+  if (crash) { state.crashedOut = true; await storyMovie(crash); if (tk !== runToken) return; }
+  else if (settings.juice && !fx.reduced) { await snapScene.play(); if (tk !== runToken) return; }
   const p = uPos(u);
+  if (!crash) beakSound('roar');   // it swells for about half a second, so its peak meets the hat flying off
   if (v.ink) {
     v.ink.setForm('');
-    powerUp(v); const ms = v.ink.play('ult');
+    powerUp(v); const ms = crash ? 0 : v.ink.play('ult');   // the clip has shown it: he is back on the board with the blade in his hands
     if (ms) {   // frame 3 of 11 = the hat flies off
       v.castUntil = gameNow() + ms + 200;
       await sleep(ms * 3 / 11); if (tk !== runToken) return;

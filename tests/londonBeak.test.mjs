@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { CONFIG, createState, endTurn, unitById, livingUnits, performAbility, abilityTargets, abilityOf, performSnap, canSnap, rageFull, lastCallKills, lifeLeft,
   caughtAlone, pileOnFoes, previewDamage, stealthy, squadCost, isProp, arcOptions, mulberry32, performAttack, cloneState } from '../src/rules.js';
 import { RAGE, ARC, setArcShape, arcLanes } from '../src/rage.js';
-import { SNAP_SCENE } from '../src/snapScene.js';
+import { SNAP_SCENE, BEAK_SOUNDS } from '../src/snapScene.js';
 import { planAction } from '../src/ai.js';
 import { createProfile } from '../src/profile.js';
 import { playAiTurn } from './helpers.mjs';
@@ -32,6 +32,7 @@ test('one slot, a normal capsule from ladder stage 4, his art is all there', () 
   const man = JSON.parse(readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url))).londonBeak;
   const at = (f) => existsSync(new URL('../' + f, import.meta.url));
   assert.ok(at('assets/sprites/londonBeak.png') && at('assets/portraits/londonBeak.jpg') && at(SNAP_SCENE.art));
+  for (const [f, vol] of Object.values(BEAK_SOUNDS)) assert.ok(at(f) && vol > 0 && vol <= 0.5, f);   // Justin: not too loud
   for (const [n, l] of Object.entries(man.loops)) for (let i = 0; i < l.n; i++) assert.ok(at('assets/sprites/londonBeak/' + n + '_' + String(i).padStart(2, '0') + '.png'), n + i);
   for (const [n, r] of Object.entries(man.reuse)) for (const i of r.i) assert.ok(i < man.loops[r.from].n, n);
 });

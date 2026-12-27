@@ -21,6 +21,10 @@ import { LAST_CALL, RED_ARC, RAGE } from './rage.js';
 // The cutscene of his past, right after he is caught. When Justin's movie is there: put the two files in place and set `ready`.
 export const BACKSTORY = { ready: false, src: 'assets/cutscenes/beak_past.mp4', poster: 'assets/cutscenes/beak_past.jpg' };
 
+// v2.190 Justin's clip: the first time he goes berserk in this fight, once per fight (a new try shows it again), SKIP. It has
+// its own scream, so the card and the roar of the other fights stay out of it. Cut by tools/beak-sounds.sh.
+export const CRASH_OUT = { src: 'assets/cutscenes/londonBeak_crashout.mp4', poster: 'assets/cutscenes/londonBeak_crashout.jpg', fill: true };
+
 // Every difficulty number of the fight. To ease it: less `hp`, then less `ap`, then a weaker `tell`.
 // Check with: node tools/story-sim.mjs 300 beak   (the computer plays your side; TRAPS=0 = no trap was laid well)
 export const BEAK = {
@@ -192,6 +196,7 @@ export const HUNT_BATTLE = {
   lend: ['huntLucien', 'huntGuard', 'huntBrother'], fit: [], pick: ['huntLucien', 'huntGuard', 'huntBrother'], music: 'stage5',
   enemy: ['beakBoss'], noSymbol: ['enemy'],
   goalText: 'Beat him. If Seraphina falls, the fight is lost.', chip: 'BEAT HIM · KEEP SERA STANDING', lose: 'Seraphina is down, and he is gone in the smoke. Try again.', winTitle: 'CAUGHT', win: 'He is breathing, and he won’t hurt anybody else.',
+  crashOut: CRASH_OUT,
   // The last blow never kills him: Sera ends it with her art (caughtPlay.js). Each line is [name, text].
   last: {
     kind: 'caught', who: 'beakBoss', hero: 'huntSeraphina', ult: 'Masterstroke', face: 'assets/avatars/seraphina.webp',
