@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, diveIfHurt, ultDodged
+  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, performShield, diveIfHurt, ultDodged
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { isDome } from '../src/domes.js';
@@ -55,6 +55,8 @@ export function applyAction(state, action, rng) {
     if (!performSnap(state, unitById(state, action.unitId))) throw new Error('AI proposed an illegal snap');
   } else if (action.type === 'sub') {
     if (!performSub(state, unitById(state, action.unitId), action.inId)) throw new Error('AI proposed an illegal sub: ' + JSON.stringify(action));
+  } else if (action.type === 'shield') {
+    if (!performShield(state, unitById(state, action.unitId), action.size, action.x, action.z, rng)) throw new Error('AI proposed an illegal dome of Therma\'s: ' + JSON.stringify(action));
   } else if (action.type === 'dome') {
     if (!performDome(state, state.turn, action.kind, action.x, action.z)) throw new Error('AI proposed an illegal dome: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));

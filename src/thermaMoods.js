@@ -1,6 +1,6 @@
 // One Therma who changes form (v2.199, Justin: "we combine these characters together, she can go into flame mode or calm mode, her base
 // is her dome shield mode, when she goes to enable or calm somebody down her meter goes up or down, do one too much she transforms").
-// Steady she keeps a dome over whoever stands next to her and uses Glasses Off (glasses.js). Every use pushes her meter one step: firing
+// Steady she puts up domes (SHIELD below) and uses Glasses Off (glasses.js). Every Glasses Off pushes her meter one step: firing
 // people up toward the fire form (fireTherma.js), calming people down toward the ice form (iceTherma.js). At the end of the meter she
 // loses it for a few turns, then she is steady again. Justin: "this Therma won't be a commander, she's too unstable to take the lead, and I think she's a two slot". All
 // numbers and names are Claude's picks. TESTERS ONLY: `tester: true` keeps her
@@ -9,19 +9,33 @@
 // How a form works: the unit's `type` changes, so stats, skill, ULT and drawings all follow by themselves. u.base = who she really is,
 // u.mood = the meter (-3 ice .. +3 fire), u.formLeft = how many of her own turns the form still lasts, this one included.
 // Every form has its own ULT with its own uses (ultKey in rules.js). The two form units are never in the ROSTER themselves.
-import { GLASSES, GLASSES_ABILITY, HUMAN_DRUG } from './glasses.js';
+import { GLASSES_ABILITY, HUMAN_DRUG } from './glasses.js';
 
 export const MOOD = {
-  steps: 3,         // this many the same way (more than the other way) and she changes
-  turns: 3,         // the turn she changes in + 2 more
-  dome: 0.4, reach: 1   // steady: friends this close, and she, take this much less damage
+  steps: 3,         // this far one way and she changes
+  turns: 3          // the turn she changes in + 2 more
 };
+// Her dome (v2.200, Justin: "an ability you can put anywhere, any size, and it's 50/50 what meter goes up: the biggest one 3, small and
+// medium 2, small costs 1 AP, medium 2"). `n` = tiles along one side, `push` = steps on the meter, fire or ice by the toss of a coin.
+// One dome at a time: a new one takes the old one down. It stays when she changes form and falls with her.
+export const SHIELD = {
+  id: 'moodDome', name: 'Dome', cut: 0.4, turns: 2,   // turns = enemy turns it stands
+  sizes: [{ id: 'small', name: 'Small', n: 2, cost: 1, push: 2 }, { id: 'medium', name: 'Medium', n: 3, cost: 2, push: 2 }, { id: 'big', name: 'Big', n: 5, cost: 3, push: 3 }]
+};
+SHIELD.desc = `Put a dome anywhere on the map: ${SHIELD.sizes.map((z) => `${z.name.toLowerCase()} ${z.n}×${z.n} for ${z.cost} AP`).join(', ')}. Your people under it (not the commander) take ${Math.round(SHIELD.cut * 100)}% less damage for ${SHIELD.turns} enemy turns. One dome at a time, and it falls with her. Holding it up gets to her: a coin flip pushes her meter toward fire or ice, ${SHIELD.sizes[0].push} steps for small and medium, ${SHIELD.sizes[2].push} for the big one.`;
+export const shieldSize = (id) => SHIELD.sizes.find((z) => z.id === id) || null;
+// The tiles of a dome when you point at (x, z) on a board of `size`: that tile is the middle, pushed in from the edge.
+export function shieldTiles(size, n, x, z) {
+  const k = Math.min(n, size), c = (v) => Math.max(0, Math.min(size - k, v - Math.floor((n - 1) / 2))), a = c(x), b = c(z);
+  return Array.from({ length: k * k }, (_, i) => ({ x: a + i % k, z: b + Math.floor(i / k) }));
+}
+// Both ways the coin can fall from here: [{to, form?}] for fire, then ice.
+export const shieldOdds = (mood, push) => [push, -push].map((by) => ({ to: mood + by, form: Math.abs(mood + by) >= MOOD.steps }));
 export const FORMS = { hot: 'thermaFire', cold: 'thermaIce' };
-const DOME_TEXT = `Steady: a dome over the 3x3 around her, friends in it (not the commander) and she take ${Math.round(MOOD.dome * 100)}% less damage.`;
 export const THERMA_MOODS = {
-  name: 'Therma, On Edge', element: 'Neutral', human: true, roster: true, tester: true, forms: FORMS, squadCost: 2, hp: 160, atk: 26, def: 20, move: 3, range: 3, crit: 0,
-  model: 'thermaMoods', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma', support: true,
-  role: 'Three Moods', trait: `Human. ${DOME_TEXT} But every time she uses Glasses Off it gets to her: firing people up pulls her toward FIRE, calming them pulls her toward ICE. ${MOOD.steps} steps too far one way and she loses control for ${MOOD.turns} turns, with other skills, another ULT and no dome. Mix both to stay steady.`,
+  name: 'Therma, On Edge', element: 'Neutral', human: true, roster: true, tester: true, forms: FORMS, squadCost: 2, hp: 140, atk: 22, def: 18, move: 3, range: 3, crit: 0,
+  model: 'thermaMoods', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma', support: true, shield: SHIELD,
+  role: 'Three Moods', trait: `Human. She puts up domes for your people and talks to everybody with Glasses Off, but it all gets to her. Firing people up pulls her toward FIRE, calming them pulls her toward ICE, and a dome pulls her either way. ${MOOD.steps} steps too far and she loses control for ${MOOD.turns} turns, with another skill, another ULT and no new domes. Go both ways to stay steady.`,
   ability: { ...GLASSES_ABILITY, desc: GLASSES_ABILITY.desc + ' Each use moves her meter one step, toward ice when she calms, toward fire when she fires up.' }
 };
 export const MOODS_ULT = {

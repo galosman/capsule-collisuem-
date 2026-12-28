@@ -89,7 +89,7 @@ export function initCommanderUI(ctx) {
   const toList = () => { drop(); ctx.onMode(null); paint(); };
   // The left button of a ULT's own panel: back to the list, or out when there is no list.
   const backBtn = (s) => (s.options.length > 1 || s.domes ? '<button id="ultBack">◀ BACK</button>' : '<button id="ultCancel">CANCEL</button>');
-  const bindBack = () => { const b = $('ultBack'), c = $('ultCancel'); if (b) b.addEventListener('click', () => { click(); toList(); }); if (c) c.addEventListener('click', () => { click(); close(); }); };
+  const bindBack = () => { const b = $('ultBack'), c = $('ultCancel'); if (b) b.addEventListener('click', () => { click(); toList(); }); if (c) c.addEventListener('click', () => { const back = pickKey === 'shield' && shieldUnit; click(); close(); if (back) ctx.pick(back); }); };
   btn.addEventListener('click', () => {
     const s = ctx.status(); if (!s || !s.canAct) return;
     if (open) { click(); close(); return; }
@@ -129,6 +129,23 @@ export function initCommanderUI(ctx) {
     $('ultUse').addEventListener('click', () => { const k = domeKind, x = A.x, z = A.z; close(); ctx.useDome(k, x, z); });
     panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); domeKind = b.dataset.dome; paint(); ctx.refresh(); }));
   }
+  // Therma's dome (thermaMoods.js SHIELD): size, tap the board, put it up. Opened by her own button, not from the list.
+  let shieldId = 'medium', shieldUnit = null;
+  function openShield(unitId) {
+    const s = ctx.status(), sizes = ctx.shieldSizes(unitId); if (!s || !s.canAct || !sizes.some((z) => !z.why)) return false;
+    open = true; drop(); pickKey = 'shield'; shieldUnit = unitId; const fits = sizes.filter((z) => !z.why).map((z) => z.id); if (!fits.includes(shieldId)) shieldId = fits[fits.length - 1];
+    ctx.onMode('shield'); paint(); return true;
+  }
+  const setShield = (id) => { shieldId = id; paint(); ctx.refresh(); };
+  function stepShield(d) { const l = ctx.shieldSizes(shieldUnit).filter((z) => !z.why).map((z) => z.id); if (l.length) { click(); setShield(l[(l.indexOf(shieldId) + d + l.length) % l.length]); } }
+  function paintShield() {
+    const A = pickArea, sizes = ctx.shieldSizes(shieldUnit), z = sizes.find((q) => q.id === shieldId), info = ctx.shieldInfo(shieldUnit, shieldId, A.x, A.z);
+    panel.innerHTML = '<div class="who">THERMA · PICK A SIZE</div><div class="domeRow">' + sizes.map((q) => '<button data-shield="' + q.id + '" style="--dc:#4a9cff" class="' + (q.id === shieldId ? 'on' : '') + '"' + (q.why ? ' disabled' : '') + '>' + q.name.toUpperCase() + ' ' + q.n + '×' + q.n + '<small>' + q.cost + ' AP</small></button>').join('') + '</div>' +
+      '<div class="pick">' + info + '</div><div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (A.x != null && !z.why ? '' : ' disabled') + '>PUT IT UP · ' + z.cost + ' AP</button></div>';
+    panel.classList.remove('hidden'); bindBack();
+    $('ultUse').addEventListener('click', () => { const id = shieldId, u = shieldUnit, x = A.x, y = A.z; close(); ctx.useShield(u, id, x, y); });
+    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); setShield(b.dataset.shield); }));
+  }
   function paintList(s) {
     seen = look(s);
     const pic = (o) => (o.key === 'cmd' ? portrait(o.cmd, 128).src : ctx.unitPic(o.type));
@@ -153,6 +170,7 @@ export function initCommanderUI(ctx) {
     if (!open || !s || !s.canAct) { if (open) close(); return; }
     if (!pickKey) { paintList(s); return; }
     if (pickKey === 'dome') { if (s.domes && s.domes.ready) paintDome(s); else toList(); return; }
+    if (pickKey === 'shield') { if (ctx.shieldSizes(shieldUnit).some((z) => !z.why)) paintShield(); else close(); return; }
     const mine = s.options.find((o) => o.key === pickKey);
     if (!mine || !mine.ready) { if (s.options.length > 1) toList(); else close(); return; }
     if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
@@ -244,7 +262,7 @@ export function initCommanderUI(ctx) {
     const hot = s.options.filter((o) => o.ready);
     btn.querySelector('small').textContent = s.ready ? (hot.length > 1 ? hot.length + ' READY' : s.pen && hot[0].key === 'cmd' ? 'READY ' + s.pen : 'READY') : !s.left ? (s.down ? 'DOWN' : 'USED') : s.cd ? 'CD ' + s.cd : s.frozen && s.options.length === 1 ? 'FROZEN' : s.pct + '%';
     if (!open) return;
-    if (!s.canAct) close(); else if (pickKey ? (pickKey === 'dome' ? !(s.domes && s.domes.ready) : !s.options.some((o) => o.key === pickKey && o.ready)) : look(s) !== seen) paint();
+    if (!s.canAct) close(); else if (pickKey === 'shield' ? !ctx.shieldSizes(shieldUnit).some((z) => !z.why) : pickKey ? (pickKey === 'dome' ? !(s.domes && s.domes.ready) : !s.options.some((o) => o.key === pickKey && o.ready)) : look(s) !== seen) paint();
   }
 
   /* ---------- Choose Commander screen ---------- */
@@ -356,5 +374,5 @@ export function initCommanderUI(ctx) {
     const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
     $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + ((fa && fieldUlt(id)) || c.ult).name;
   }
-  return { paintResult, openDomes, dome: () => domeKind, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
+  return { paintResult, openShield, stepShield, shield: () => shieldId, shieldUnit: () => shieldUnit, openDomes, dome: () => domeKind, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

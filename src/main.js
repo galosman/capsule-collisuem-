@@ -83,7 +83,8 @@ import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf } from './glasses.js';
-import { MOOD, formOf, moodOf } from './thermaMoods.js';
+import { MOOD, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
+import { shieldBlocked, performShield, shieldOf } from './rules.js';
 import { buildMoodDome, moodTexture, iceOn, iceSpike } from './moodLook.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
@@ -138,7 +139,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.199.0';
+const VERSION = '2.200.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1105,11 +1106,13 @@ function refreshUI() {
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
   if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; }
   if (pracTool && !(prac() && act)) pracTool = null;
-  if (ultMode === 'dome' ? !act || !domesNow().ready : ultMode && (!act || !(ultMode[0] === 'm' ? mUltReady(state, 'player') : ultReady(state, 'player')))) ultMode = null;
+  if (ultMode === 'shield' ? !act || !!shieldBlocked(state, U(cu.shieldUnit())) : ultMode === 'dome' ? !act || !domesNow().ready : ultMode && (!act || !(ultMode[0] === 'm' ? mUltReady(state, 'player') : ultReady(state, 'player')))) ultMode = null;
   const domeNow = act && cu ? (ultMode === 'dome' ? cu.dome() : ultMode === 'area' && ultDef(state, 'player').id === 'quotaDome' ? 'quotaDome' : null) : null, asUlt = domeNow === 'quotaDome';
   if (domeNow) {   // the commander's dome: its nine tiles, people under it marked
     const a = cu.area(), k = domeNow;
     if (a && a.x != null) for (const t of domeTiles(domeSpot(SIZE, a.x, a.z))) { const o = seenAt(t.x, t.z); map.set(key(t.x, t.z), domeBlocked(state, 'player', k, a.x, a.z, asUlt) || (o && o.team === 'enemy') ? 'attack' : o && !isProp(o) ? 'abilityPick' : 'ability'); }
+  } else if (act && ultMode === 'shield') {   // Therma's dome: its tiles, your people under it marked
+    const a = cu.area(); if (a && a.x != null) for (const t of shieldTiles(SIZE, shieldSize(cu.shield()).n, a.x, a.z)) { const o = seenAt(t.x, t.z); map.set(key(t.x, t.z), o && o.team === 'player' && !isProp(o) && !cfgOf(o).isSymbol && !o.cmd ? 'abilityPick' : 'ability'); }
   } else if (act && ultMode === 'mtile') {
     // Maelstrom: gold tiles in range; the picked tile shows the 3x3 whirlpool, enemies in it red.
     const pu = cu && U(cu.unit()), pt = cu ? cu.tile() : null;
@@ -1224,7 +1227,7 @@ function refreshUI() {
     if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
     if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
     if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
-    if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * MOOD.dome) + '%</span>';
+    if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * SHIELD.cut) + '%</span>';
     if (hushOf(s)) txt += ' · <span class="res">CALMED −' + Math.round(100 * GLASSES.calm[hushOf(s)]) + '%</span>';
     if (fireOf(s)) txt += ' · <span class="adv">FIRED UP +' + Math.round(100 * GLASSES.fire[fireOf(s)]) + '%</span>';
     if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
@@ -1253,6 +1256,7 @@ function refreshUI() {
   } else btnX.classList.add('hidden');
   syncSub(act ? s : null); syncHomes();
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
+  { const b = $('btnShield'), w = act && s && s.alive && s.team === 'player' && cfgOf(s).shield && !aim ? shieldBlocked(state, s) : 'none'; b.classList.toggle('hidden', w === 'none'); b.disabled = !!w; b.classList.toggle('on', ultMode === 'shield'); b.textContent = '✦ DOME' + (w === 'done' ? ' (DONE)' : w === 'ap' ? ' (NO AP)' : ' · 1–3 AP'); }
   syncStatus(); domeFx.tags();
   { const a = domeNow && cu.area(), k = a && a.x != null ? domeNow : null, at = k && domeSpot(SIZE, a.x, a.z); domeFx.ghost(k, k && posAt(k, at.x, at.z), k && domeBlocked(state, 'player', k, a.x, a.z, asUlt)); }
 
@@ -1280,6 +1284,7 @@ function refreshUI() {
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') h = monsterUltOf((U(cu && cu.unit()) || {}).type || 'seaSerpent').reach ? (cu.tile() ? 'Press USE MELTDOWN, or tap another side' : 'Tap the side she should set on fire') : cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
+  else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
@@ -1644,7 +1649,7 @@ async function playPanic(ev, u, v, fx) {
 // She changes form (or is steady again): her power gathers, a flash, and somebody else stands there. from / to = unit types.
 async function playMood(u, from, to) {
   const form = formOf(to), css = form === 'fire' ? '#ff8a3a' : form === 'ice' ? '#9fe0ff' : '#cfe0ff', col = form === 'fire' ? 0xff6a1e : form === 'ice' ? 0x7fd8ff : 0x6fb0ff, side = u.team === 'player' ? 'p' : 'e', tk = runToken;
-  logLine('<b>' + CONFIG.monsters[u.base].name + '</b> ' + (form ? 'loses control: ' + (form === 'fire' ? 'she is <b>on fire</b>' : 'everything around her turns to <b>ice</b>') + ' for ' + MOOD.turns + ' turns. The dome is gone.' : 'is steady again, the dome is back up.'), side);
+  logLine('<b>' + CONFIG.monsters[u.base].name + '</b> ' + (form ? 'loses control: ' + (form === 'fire' ? 'she is <b>on fire</b>' : 'everything around her turns to <b>ice</b>') + ' for ' + MOOD.turns + ' turns.' : 'is steady again.'), side);
   const p = uPos(u), v0 = views.get(u.id); if (!v0) return; if (unseen(u)) { swapView(u); return; }
   await camWait([u], 200); if (tk !== runToken) return;
   if (form) { await powerUp(v0, { monster: true }); if (tk !== runToken) return; } else { fx.ring(p, col, { max: 1.6, life: 0.5 }); await sleep(220); if (tk !== runToken) return; }
@@ -1656,12 +1661,56 @@ async function playMood(u, from, to) {
   fx.text(form === 'fire' ? 'ON FIRE' : form === 'ice' ? 'ICE COLD' : 'STEADY AGAIN', up(p, 1.3), { color: css, size: 1, life: 1.6 });
   await sleep(form ? 620 : 300);
 }
-// The dome while she is steady, and the meter: only while she is picked or looked at, right after it moved, or while a form lasts.
+// Therma's dome: pick a size, tap the map. The coin only falls once it is up, so this can't be undone.
+function openShield() {
+  if (ultMode === 'shield') { $('ultCancel').click(); return; }
+  const s = sel && U(sel); if (!s || !playerCanAct()) return;
+  if (aim) aim = aimPick = null; target = null; pendMove = null; if (!cu.openShield(s.id)) sfx.error(); else sfx.select();
+}
+const shieldSizes = (id) => { const u = U(id); return SHIELD.sizes.map((z) => ({ ...z, why: shieldBlocked(state, u, z.id) })); };
+// The words in the panel: who is under it, and both ways the coin can fall
+function shieldInfo(id, size, x, z) {
+  const u = U(id), z0 = shieldSize(size), [hot, cold] = shieldOdds(moodOf(u), z0.push), say = (o, css, word) => '<b style="color:' + css + '">' + (o.form ? 'LOSES CONTROL: ' + word : o.to ? (o.to > 0 ? 'FIRE ' : 'ICE ') + Math.abs(o.to) + ' of ' + MOOD.steps : 'steady') + '</b>';
+  const tiles = x == null ? null : shieldTiles(SIZE, z0.n, x, z), who = tiles && livingUnits(state, u.team).filter((o) => !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && tilesOf(o).some((t) => tiles.some((q) => q.x === t.x && q.z === t.z)));
+  return (!who ? 'Tap the map to place it.' : who.length ? '<b>−' + Math.round(100 * SHIELD.cut) + '%</b> damage for ' + who.map((o) => (o === u ? 'Therma' : nm(o))).join(', ') + '.' : 'None of your people are under it yet.') + (who && shieldOf(state, u.team) ? ' The old dome goes down.' : '') + '<br>Coin flip: ' + say(hot, '#ff8a4a', 'FIRE') + ' or ' + say(cold, '#6fc4ff', 'ICE');
+}
+async function playerShield(id, size, x, z) {
+  if (!playerCanAct()) return;
+  const tk = runToken, ev = performShield(state, U(id), size, x, z, dice()); if (!ev) { sfx.error(); return; }
+  undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
+  await playShield(ev, tk); if (tk !== runToken) return;
+  focusGoal.set(0, 0, 0); busy = false; sel = insp = ringId = id; refreshUI(); checkAutoEnd();
+}
+async function playShield(ev, tk) {
+  const u = U(ev.unitId), v = views.get(u.id), side = u.team === 'player' ? 'p' : 'e', zn = ev.zone, z = shieldSize(ev.size), mid = domeAtWorld(zn), name = CONFIG.monsters[u.base || u.type].name, hid = unseen(u), css = ev.hot ? '#ff9a5a' : '#9fe0ff';
+  shieldHold = zn; await camWait(zn.tiles); if (tk !== runToken) return;
+  if (v && v.ink && !hid) { v.ink.setFrame(v.ink.has('skill') ? 'skill' : v.ink.has('attack') ? 'attack' : 'idle'); v.castUntil = gameNow() + 900; }
+  if (!hid) { sfx.select(); fx.ring(uPos(u), 0x7cc0ff, { max: 1.6, life: 0.6 }); await sleep(240); if (tk !== runToken) return; }
+  shieldHold = null; sfx.heal(); fx.ring(mid, u.team === 'player' ? 0x7cc0ff : 0xc88aff, { max: zn.n * 0.75 * TS, life: 0.8 });
+  logLine('<b>' + name + '</b> puts up a ' + z.name.toLowerCase() + ' dome' + (ev.inside.length ? ' over ' + ev.inside.map((i) => (i === u.id ? 'herself' : nm(U(i)))).join(', ') + ': −' + Math.round(100 * SHIELD.cut) + '% damage.' : '.'), side);
+  await sleep(620); if (tk !== runToken) return;
+  if (!hid) {   // the coin
+    fx.text('FIRE?', up(uPos(u), 1.2), { color: '#ff9a5a', size: 0.6, life: 0.5 }); await sleep(230); fx.text('ICE?', up(uPos(u), 1.2), { color: '#9fe0ff', size: 0.6, life: 0.5 }); await sleep(300); if (tk !== runToken) return;
+    (ev.hot ? sfx.bright : sfx.block)(); fx.text((ev.hot ? 'FIRE +' : 'ICE +') + z.push, up(uPos(u), 1.2), { color: css, size: 0.85, life: 1.4 });
+  }
+  logLine('Holding it up pushes her ' + z.push + ' steps toward <b>' + (ev.hot ? 'fire' : 'ice') + '</b>.', side); if (v && v.ink) { v.castUntil = 0; if (!ev.mood.form) v.ink.setFrame(restFrame(v)); }
+  if (ev.mood.form) await playMood(u, u.base, ev.mood.form); else await sleep(420);
+}
+// The domes that stand: built when their zone turns up, faded out when it is gone.
+const shieldViews = new Map(); let shieldHold = null;
+const domeAtWorld = (zn) => world(zn.x + (zn.n - 1) / 2, zn.z + (zn.n - 1) / 2);
+function syncShields(T, dt) {
+  const want = new Map(); if (started && !titleLive) for (const zn of zonesOf(state)) if (zn.id === SHIELD.id && zn !== shieldHold) want.set([zn.team, zn.x, zn.z, zn.n].join(), zn);
+  for (const [k, zn] of want) if (!shieldViews.has(k)) { const g = buildMoodDome(zn.n, zn.team === 'enemy'), p = domeAtWorld(zn); g.position.set(p.x, p.y, p.z); scene.add(g); shieldViews.set(k, { g, grow: 0 }); }
+  for (const [k, w] of shieldViews) {
+    w.grow = Math.max(0, Math.min(1, w.grow + (want.has(k) ? dt * 3 : -dt * 3)));
+    if (!want.has(k) && !w.grow) { scene.remove(w.g); w.g.userData.drop(); shieldViews.delete(k); } else w.g.userData.tick(T, w.grow);
+  }
+}
+// Her meter: only while she is picked or looked at, right after it moved, or while a form lasts.
 function syncMoodFx(v, T) {
   const u = U(v.id); if (!u || !(u.base || CONFIG.monsters[u.type].forms)) return;
-  const live = u.alive && started && !titleLive && !unseen(u), dome = live && !!CONFIG.monsters[u.type].forms && v.type === u.type;
-  if (dome && !v.moodDome) { v.moodDome = buildMoodDome(); v.moodGrow = 0; v.root.add(v.moodDome); }
-  if (v.moodDome) { v.moodDome.visible = dome; v.moodGrow = dome ? Math.min(1, v.moodGrow + 0.05) : 0; if (dome) v.moodDome.userData.tick(T + v.phase, v.moodGrow); }
+  const live = u.alive && started && !titleLive && !unseen(u);
   if (!v.moodFx) { v.moodFx = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); v.moodFx.renderOrder = 11; v.root.add(v.moodFx); }
   const m = moodOf(u); if (v.moodAt !== m) { if (v.moodAt !== undefined) v.moodShow = T + 2.2; v.moodAt = m; }
   v.moodFx.visible = live && v.type === u.type && (sel === u.id || insp === u.id || !!u.formLeft || T < (v.moodShow || 0)); if (!v.moodFx.visible) return;
@@ -1682,7 +1731,7 @@ async function playMultHits(ev, col) {
   if (hits.length) await finishHits(hits, col);
 }
 async function playMTick(ev) {
-  const m = ultById(ev.id, (U(ev.unitId) || {}).type) || { name: DROPS[ev.id].ult.name, color: DROPS[ev.id].color }, u = U(ev.unitId), mine = ev.team === 'player';
+  const m = ev.id === SHIELD.id ? { name: 'Therma\'s dome', color: 0x7cc0ff } : ultById(ev.id, (U(ev.unitId) || {}).type) || { name: DROPS[ev.id].ult.name, color: DROPS[ev.id].color }, u = U(ev.unitId), mine = ev.team === 'player';
   if (ev.ended && ev.id === 'fireAura' && u) { const v = views.get(u.id); if (v) { setFrac(v, u.hp / u.maxHp); v.dirty = true; } }
   if (ev.ended) { syncZones(); if (u && u.alive) logLine(m.name + ' fades.', mine ? 'p' : 'e'); return; }
   if (u) { const p = uPos(u); if (ev.id === 'infernoAura') { sfx.lava(); fx.ring(p, m.color, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.4), m.color, { count: 30, speed: 2.6, size: 0.26 }); } }
@@ -3281,6 +3330,9 @@ async function playAiAction(a, team, tk) {
   } else if (a.type === 'dome') {
     const ev = performDome(state, team, a.kind, a.x, a.z); if (!ev) return false;
     ringId = null; refreshUI(); await domeFx.play(ev); if (tk !== runToken) return false;
+  } else if (a.type === 'shield') {
+    const ev = performShield(state, U(a.unitId), a.size, a.x, a.z, dice()); if (!ev) return false;
+    refreshUI(); await playShield(ev, tk); if (tk !== runToken) return false;
   } else if (a.type === 'snap') {
     const ev = performSnap(state, U(a.unitId)); if (!ev) return false;
     await playSnap(ev, tk); if (tk !== runToken) return false;
@@ -3840,7 +3892,7 @@ function handleHit(hit) {
     return;
   }
   if (ultMode === 'mself' || ultMode === 'aura') return;
-  if (ultMode === 'area' || ultMode === 'dome') {   // placing Rewrite the Quota's square or a dome: tap any tile (a unit counts as its tile)
+  if (ultMode === 'area' || ultMode === 'dome' || ultMode === 'shield') {   // placing Rewrite the Quota's square or a dome: tap any tile (a unit counts as its tile)
     if (hit && cu) { const t = hit.unitId ? U(hit.unitId) : hit; cu.setArea(t.x, t.z); }
     return;
   }
@@ -4053,16 +4105,18 @@ function gpBattle(f, dt) {
   if (P.has('LS') && started) toggleSpeed();
   if (P.has('LT') && started) { const b = $('setDanger'); if (b) { b.click(); gp.toast('Danger zone ' + (settings.danger ? 'ON' : 'OFF')); } }
   if (!act) return;
+  if (ultMode === 'shield' && (P.has('LB') || P.has('RB'))) { cu.stepShield(P.has('LB') ? -1 : 1); return; }
   if (P.has('LB') || P.has('RB')) { jump('player', P.has('LB') ? -1 : 1); return; }
   if (P.has('A')) {
     if (ultMode === 'mself') { gpUseUlt(); return; }
     if (ultMode && cu) {   // ULT targeting: A on the already-picked spot fires it
       const o = seenAt(gpCur.x, gpCur.z), t = cu.tile();
-      if ((ultMode === 'dome' && cu.area().x === gpCur.x && cu.area().z === gpCur.z) || (ultMode === 'row' && cu.row() === gpCur.z) || (ultMode === 'unit' && o && cu.unit() === o.id) || (ultMode === 'mtile' && t && t.x === gpCur.x && t.z === gpCur.z)) { if (gpUseUlt()) return; }
+      if (((ultMode === 'dome' || ultMode === 'shield') && cu.area().x === gpCur.x && cu.area().z === gpCur.z) || (ultMode === 'row' && cu.row() === gpCur.z) || (ultMode === 'unit' && o && cu.unit() === o.id) || (ultMode === 'mtile' && t && t.x === gpCur.x && t.z === gpCur.z)) { if (gpUseUlt()) return; }
     }
     handleHit(gpHit()); return;
   }
   if (P.has('B')) { gpBack(); return; }
+  if (P.has('X') && (ultMode === 'shield' || (sel && aim && !aimPick && cfgOf(U(sel)).shield))) { openShield(); return; }   // X again: from Glasses Off to the dome
   if (P.has('X')) { if (sel) startAim(); else sfx.error(); return; }
   if (P.has('Y')) { if (cu && cu.isOpen() && gpUseUlt()) return; const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); return; }
   if (P.has('MENU')) { $('btnEnd').click(); }
@@ -4201,7 +4255,7 @@ function pcAct(id, e) {
   else if (id === 'skill') { if (sel) startAim(); else sfx.error(); }
   else if (id === 'ult') { if (!(cu && cu.isOpen() && gpUseUlt())) { const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); } }
   else if (id === 'sub') { if (subsUI.canSub()) toggleSub(); else sfx.error(); }
-  else if (id === 'snap') { const b = $('btnSnap'); if (!b.classList.contains('hidden')) b.click(); }
+  else if (id === 'snap') { const b = ['btnSnap', 'btnShield'].map($).find((q) => !q.classList.contains('hidden')); if (b) b.click(); }
   else if (id === 'undo') $('btnUndo').click();
   else if (id === 'end') $('btnEnd').click();
   return true;
@@ -4404,6 +4458,7 @@ function monsterTile(type, on) {
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
     (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + moreHTML(shortSkill(c.ability), c.ability.desc, true) + '</div>' : '') +
+    (c.shield ? '<div class="ab">✦ ' + c.shield.name + ' (1 to 3 AP): ' + moreHTML(shortSkill(c.shield), c.shield.desc, true) + '</div>' : '') +
     (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + moreHTML(shortSkill(c.special), c.special.desc, true) + '</div>' : '') +
     (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ': ' + moreHTML(monsterUltOf(type).short + '.', monsterUltOf(type).desc, true) + '</div>' : '') +
     (!c.ability && !c.special ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
@@ -4553,6 +4608,7 @@ cu = initCommanderUI({
   useMonster: (id, t) => playerMUlt(id, t),
   panicCaught: (id) => { const u = U(id), l = panicList(state, u).filter((o) => !unseen(o)), who = (t) => l.filter((o) => (o.team === 'player') === t).map(nm).join(', '); return (who(false) ? 'Freezes: <b>' + who(false) + '</b>.' : 'No enemy is close enough.') + (who(true) ? ' <b style="color:#ff9a8a">Yours too: ' + who(true) + '.</b>' : ''); },
   jetCaught: (id, t) => { const u = U(id), l = jetAt(state, u, monsterUltOf(u.type).reach, t.x, t.z) || [], who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => l.some((a) => a.x === q.x && a.z === q.z))); return who.length ? 'In the fire: <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
+  pick: (id) => select(id), shieldSizes, shieldInfo, useShield: (u, size, x, z) => playerShield(u, size, x, z),
   domeInfo, useDome: (kind, x, z) => playerDome(kind, x, z),
   field: () => fieldAdv(),
   story: inStory, onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
@@ -5538,6 +5594,8 @@ async function snapNow() {
   const b = document.createElement('button'); b.id = 'btnSnap'; b.className = 'hidden'; b.textContent = 'SNAP';
   b.style.cssText = 'flex:.8;min-width:56px;padding-left:0;padding-right:0;white-space:nowrap;font-size:12px;letter-spacing:.04em;background:linear-gradient(#c4121c,#6e0810);border:1.5px solid #ff6a5a;color:#fff';
   $('btnAbility').after(b); b.addEventListener('click', () => { unlock(); snapNow(); });
+  const d = document.createElement('button'); d.id = 'btnShield'; d.className = 'hidden'; d.textContent = '✦ DOME';
+  $('btnAbility').after(d); d.addEventListener('click', () => { unlock(); openShield(); });
 }
 
 /* ------------------------------ main loop ------------------------------ */
@@ -5572,7 +5630,7 @@ function frame() {
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
-  syncRings(T, dt);
+  syncRings(T, dt); syncShields(T, dt);
   for (const o of arena.group.children) if (o.userData.farSide) { const [fx, fz] = o.userData.farSide; o.visible = fx * camera.position.x + fz * camera.position.z < 0; }   // signs that would only show their backs
   for (const v of views.values()) {
     if (!v.root.visible) continue;

@@ -4,12 +4,12 @@
 // This is the ICE FORM of one Therma (thermaMoods.js), not a capsule of her own. Art: Justin's sheets (tools/cut-ice-therma.py).
 export const ICE = { range: 3, mult: 0.6, spread: 1, cost: 2, radius: 2 };   // spread = whoever stands this close to the target is held too
 export const THERMA_ICE = {
-  name: 'Therma, Ice Cold', element: 'Water', human: true, hp: 160, atk: 30, def: 19, move: 3, range: 2, crit: 0.05, waterWalk: true,
+  name: 'Therma, Ice Cold', element: 'Water', human: true, hp: 140, atk: 14, def: 28, move: 3, range: 2, crit: 0.05, waterWalk: true,
   model: 'thermaIce', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma',
   role: 'Keep Your Distance', trait: 'Human. She got too anxious, and now everything she touches freezes. Hits softly, but holds people in place. Water freezes under her feet, so she can walk on it.',
   ability: {
-    id: 'stayBack', name: 'Stay Back', kind: 'enemy', cost: ICE.cost, range: ICE.range, mult: ICE.mult, color: 0x7fd8ff,
-    desc: `Ice runs along the ground to an enemy up to ${ICE.range} tiles away: a light hit, and their feet freeze to the floor. They and every enemy right next to them can't walk on their next turn. They can still attack and use skills. Nobody can be held two turns in a row, and strong bosses and commanders can't be held at all. No counter.`
+    id: 'stayBack', name: 'Stay Back', kind: 'enemy', cost: ICE.cost, once: true, range: ICE.range, mult: ICE.mult, color: 0x7fd8ff,
+    desc: `Ice runs along the ground to an enemy up to ${ICE.range} tiles away: a light hit, and their feet freeze to the floor. They and every enemy right next to them can't walk on their next turn. They can still attack and use skills. Once per turn. Nobody can be held two turns in a row, and strong bosses and commanders can't be held at all. No counter.`
   }
 };
 export const PANIC = {

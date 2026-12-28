@@ -1,4 +1,4 @@
-// What you see of Therma's three moods on the board (rules + numbers: thermaMoods.js, iceTherma.js): the dome while she is steady, the
+// What you see of Therma's three moods on the board (rules + numbers: thermaMoods.js, iceTherma.js): the domes she puts up, the
 // meter over her head, ice on people who are held or frozen, ice spikes that run along the ground. Everything is drawn by code;
 // geometries and materials are shared, main.js only adds and removes the pieces.
 import * as THREE from '../vendor/three.module.min.js';
@@ -9,18 +9,26 @@ const share = (o) => { o.userData.shared = true; return o; };
 const lazy = (make) => { let v; return () => v || (v = make()); };
 const rnd = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-/* ---- the dome: a thin blue shell, bright at the rim, over the 3x3 around her. Two draw calls. ---- */
-const domeGeo = lazy(() => share(new THREE.SphereGeometry(1.46 * TS, 36, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.86, 1)));
-const ringGeo = lazy(() => share(new THREE.RingGeometry(1.4 * TS, 1.47 * TS, 64).rotateX(-Math.PI / 2)));
-export function buildMoodDome() {
-  const g = new THREE.Group(), skin = new THREE.Mesh(domeGeo(), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 1 }, c: { value: new THREE.Color(0x4a9cff) } },
+/* ---- the dome: a thin shell, bright at the rim, over n×n tiles (a square with round corners, so nobody under it sticks out).
+   Blue = yours, violet = theirs. Two draw calls. ---- */
+const bend = (a, p) => 1 / Math.pow(Math.pow(Math.abs(Math.cos(a)), p) + Math.pow(Math.abs(Math.sin(a)), p), 1 / p);
+function squared(geo, R, flat) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = R * bend(Math.atan2(z, x), 5); p.setXYZ(i, x * k, p.getY(i) * flat, z * k); }
+  geo.computeVertexNormals(); return share(geo);
+}
+const domeGeos = new Map();
+const domeGeo = (n) => { if (!domeGeos.has(n)) domeGeos.set(n, [squared(new THREE.SphereGeometry(1, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2), n * 0.485 * TS, (0.75 + n * 0.16) * TS), squared(new THREE.RingGeometry(1 - 0.075 / n * 2, 1, 72).rotateX(-Math.PI / 2), n * 0.49 * TS, 1)]); return domeGeos.get(n); };
+export function buildMoodDome(n, foe = false) {
+  const g = new THREE.Group(), [shell, edge] = domeGeo(n), skin = new THREE.Mesh(shell, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 1 }, c: { value: new THREE.Color(foe ? 0xb04cff : 0x4a9cff) } },
     vertexShader: 'varying vec3 n; varying vec3 e; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float k; uniform vec3 c; varying vec3 n; varying vec3 e; void main() { float f = pow(1.0 - abs(dot(normalize(n), normalize(e))), 2.6); gl_FragColor = vec4(c * (0.07 + 0.95 * f) * k, 1.0); }'
   }));
-  const ring = new THREE.Mesh(ringGeo(), new THREE.MeshBasicMaterial({ color: 0x7cc0ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const ring = new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ color: foe ? 0xd08aff : 0x7cc0ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   skin.renderOrder = 7; ring.renderOrder = 3; ring.position.y = 0.07; g.add(skin, ring);
   g.userData.tick = (T, grow) => { const b = 0.5 + 0.5 * Math.sin(T * 1.7); skin.material.uniforms.k.value = (0.8 + 0.2 * b) * grow; ring.material.opacity = (0.55 + 0.25 * b) * grow; g.scale.setScalar(0.6 + 0.4 * grow); };
+  g.userData.drop = () => { skin.material.dispose(); ring.material.dispose(); };
   return g;
 }
 

@@ -20,6 +20,7 @@ html.ink #hud button.danger{background:linear-gradient(#e2502a,#a52c12);color:#f
 html.ink #hud button.glow{animation:inkGlow 1.1s ease-in-out infinite}
 @keyframes inkGlow{50%{box-shadow:2px 3px 0 #1b181440,0 0 0 4px #2b47c855}}
 html.ink #btnAbility{background:linear-gradient(#f2cf7a,#d9a032)!important;color:var(--ink)!important;border:2px solid var(--ink)!important}
+html.ink #btnShield{background:linear-gradient(#8fb8e8,#4f7fc0)!important;color:var(--ink)!important;border:2px solid var(--ink)!important}
 html.ink #btnAbility.on{background:linear-gradient(#ffdf8a,#e8a81a)!important;box-shadow:0 0 0 3px #d9a03288,2px 3px 0 #1b181440!important}
 html.ink #turnBadge{background:var(--indigo);color:#f7f0e2;border-radius:3px}
 html.ink #turnBadge.enemy{background:var(--verm);color:#fff6ea}

@@ -27,6 +27,7 @@ export const SHORT = {
   longShot: (a) => `Shoot an enemy up to ${a.range} tiles away, if no enemy stands next to you.`,
   jam: (a) => `Jam an enemy within ${a.range} tiles: no skills and 1 less move on their next turn.`,
   decree: (a) => `Power up a friend within ${a.range} tiles: +25% damage and +1 move this turn.`,
+  moodDome: (a) => `Put a dome anywhere: your people under it take ${Math.round(100 * a.cut)}% less damage.`,
   glasses: () => 'Calm two enemies so they hit softer, or fire up two friends.',
   soothe: () => 'Calm an enemy so they skip attacking, but the others get angrier.',
   cleanse: () => 'Wash a weak Quota off a worn down enemy: they leave the fight unhurt.',

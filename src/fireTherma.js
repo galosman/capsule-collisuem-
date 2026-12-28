@@ -4,7 +4,7 @@
 // Since v2.199 this is the FIRE FORM of one Therma (thermaMoods.js), not a capsule of her own. Art: Justin's nine sheets (tools/cut-fire-therma.py).
 export const FIRE = { mult: 0.9, burn: { dmg: 6, turns: 2, color: 0xff6a1e }, heat: 6 };   // heat = health every Flame Burst costs her, never her last point
 export const THERMA_FIRE = {
-  name: 'Therma, On Fire', element: 'Fire', human: true, hp: 160, atk: 36, def: 15, move: 3, range: 1, crit: 0.08, movement: 'stride', lavaImmune: true,
+  name: 'Therma, On Fire', element: 'Fire', human: true, hp: 140, atk: 42, def: 15, move: 3, range: 1, crit: 0.08, movement: 'stride', lavaImmune: true,
   model: 'thermaFire', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma',
   role: 'Out of Control', trait: 'Human. She got too angry, and the glasses came off by themselves. Hits hard up close, but nothing protects her. She doesn\'t calm anybody any more. Lava doesn\'t hurt her.',
   ability: {

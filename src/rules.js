@@ -19,7 +19,7 @@ import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { ICE } from './iceTherma.js';
-import { MOOD } from './thermaMoods.js';
+import { MOOD, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
@@ -944,6 +944,7 @@ function syncDeaths(s) {
     if (s.goal && s.goal.keep === u.type && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (isDome(u)) domeBroke(s, u);
+    if (s.zones) s.zones = s.zones.filter((zn) => zn.id !== SHIELD.id || zn.by !== u.id);   // Therma's dome falls with her
     if (cfgOf(u).isSymbol || isProp(u)) continue;
     fell.push(u); calmRage(s);
     if (!s.ult) continue;
@@ -1294,14 +1295,33 @@ export function mUltBlocked(s, u) {
 export const inZone = (zn, u) => tilesOf(u).some((t) => zn.tiles ? zn.tiles.some((q) => q.x === t.x && q.z === t.z) : Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
 export const zonesOf = (s) => s.zones || [];
 // Sanctuary Grove: share of damage that still gets through for a unit standing in its own team's grove.
-// v2.199 steady Therma's dome: her own people right next to her, and she, take less. One dome counts, not two.
-const domed = (s, at) => !at.cmd && at.type !== 'symbol' && !isProp(at) && s.units.some((t) => t.alive && t.team === at.team && t.type === 'thermaMoods' && (t.id === at.id || chebyshev(t, at) <= MOOD.reach));
+// Therma's dome (v2.200, zone 'moodDome'): her team's people under it take less, never the commander. One dome counts, not two.
+const domed = (s, at) => !at.cmd && at.type !== 'symbol' && !isProp(at) && zonesOf(s).some((zn) => zn.id === SHIELD.id && zn.team === at.team && inZone(zn, at));
 export const underMoodDome = (s, u) => u.alive && domed(s, u);
 // Her meter moves one step; past the end she changes form. Returns {from, to, form?}.
 function shiftMood(s, u, by) {
   const from = u.mood || 0; u.mood = from + by; const out = { from, to: u.mood };
-  if (Math.abs(u.mood) >= MOOD.steps) { const c = CONFIG.monsters[u.type]; u.base = u.type; out.form = c.forms[by > 0 ? 'hot' : 'cold']; u.type = out.form; u.mood = 0; u.formLeft = MOOD.turns; }
+  if (Math.abs(u.mood) >= MOOD.steps) { const c = CONFIG.monsters[u.type]; u.base = u.type; out.form = c.forms[by > 0 ? 'hot' : 'cold']; u.type = out.form; u.mood = 0; u.formLeft = MOOD.turns; u.abilityUsed = null; }
   return out;
+}
+export const shieldOf = (s, team) => zonesOf(s).find((zn) => zn.id === SHIELD.id && zn.team === team) || null;
+// Why she can't put up a dome (of this size) now, or null
+export function shieldBlocked(s, u, id = null) {
+  if (!u || !cfgOf(u).shield || !s.ult) return 'none';
+  const why = abilityBlocked(s, u); if (why && why !== 'ap') return why;
+  if (doneFor(s, u)) return 'done';
+  return s.ap < (id ? shieldSize(id).cost : Math.min(...SHIELD.sizes.map((z) => z.cost))) ? 'ap' : null;
+}
+// One of her two actions. The coin decides which way her meter goes. Returns the event or null.
+export function performShield(s, u, id, x, z, rng = Math.random) {
+  useBoard(s);
+  const size = shieldSize(id); if (!size || !inBounds(x, z) || shieldBlocked(s, u, id)) return null;
+  const tiles = shieldTiles(s.board.length, size.n, x, z);
+  s.ap -= size.cost; countAction(s, u);
+  const zn = { id: SHIELD.id, team: u.team, by: u.id, x: tiles[0].x, z: tiles[0].z, n: Math.min(size.n, s.board.length), turns: SHIELD.turns, tiles };
+  s.zones = zonesOf(s).filter((q) => q.id !== SHIELD.id || q.team !== u.team).concat([zn]);
+  const inside = livingUnits(s, u.team).filter((o) => domed(s, o)).map((o) => o.id), hot = rng() < 0.5;
+  return { type: 'shield', unitId: u.id, team: u.team, size: id, cost: size.cost, zone: zn, inside, hot, mood: shiftMood(s, u, hot ? size.push : -size.push) };
 }
 function calmBack(u) { const from = u.type; u.type = u.base; delete u.formLeft; u.mood = 0; return { type: 'mood', unitId: u.id, team: u.team, from, to: u.type }; }
 const sanctuaryCut = (s, u) => (zonesOf(s).some((zn) => zn.id === 'sanctuary' && zn.team === u.team && inZone(zn, u)) ? 1 - MONSTER_ULTS.forestGolem.cut : 1);
@@ -1595,10 +1615,12 @@ export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
 // v2.199 ice Therma. `rime` = feet frozen: no walking on that turn, everything else works. `iced` = frozen solid (a stun with its own look).
 export const held = (u) => !!(u.status && u.status.rime);
-export const canHold = (s, f) => !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !cfgOf(f).solid && !isBoss(s, f) && !fogged(s, f) && !held(f) && !(f.rimed !== undefined && s.turnNumber - f.rimed <= 1);
+// Nobody is frozen two of their turns in a row, whether it was only the feet or all of them.
+export const thawed = (s, f) => f.rimed !== undefined && f.rimed >= s.turnNumber - (f.team === 'enemy' ? 1 : 0);
+export const canHold = (s, f) => !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !cfgOf(f).solid && !isBoss(s, f) && !fogged(s, f) && !held(f) && !thawed(s, f);
 // Who Stay Back holds: the target and the enemies right next to them
 export const holdList = (s, u, f) => livingUnits(s, f.team).filter((o) => chebyshev(o, f) <= ICE.spread && canHold(s, o) && !beyond(u, o) && !shut(s, u, o));
-export const panicList = (s, u) => livingUnits(s).filter((o) => o !== u && !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && !isBoss(s, o) && chebyshev(o, u) <= monsterUltOf(u.type).radius && !shut(s, u, o) && (o.team === u.team || (!fogged(s, o) && !beyond(null, o))));
+export const panicList = (s, u) => livingUnits(s).filter((o) => o !== u && !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && !thawed(s, o) && !isBoss(s, o) && chebyshev(o, u) <= monsterUltOf(u.type).radius && !shut(s, u, o) && (o.team === u.team || (!fogged(s, o) && !beyond(null, o))));
 const nextStamp = (s, team) => (s.turnNumber + (team === s.turn || team === 'player' ? 1 : 0)) + ':' + team;   // that team's next turn
 export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {
@@ -1738,7 +1760,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   if (state.domes) raw *= (1 + (o.counter ? 0 : stackBonus(attacker).atk)) * (1 - stackBonus(defender).def);   // stacks from a dome
   raw *= grownMult(state, attacker.team, defender);
-  if (domed(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender)) raw *= 1 - MOOD.dome;
+  if (domed(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender)) raw *= 1 - SHIELD.cut;
   if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
@@ -1910,7 +1932,7 @@ export function endTurn(state) {
     const st = u.status; if (!st) continue;
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;
-    if (st.iced && st.iced === ending) delete st.iced;
+    if (st.iced && st.iced === ending) { delete st.iced; u.rimed = state.turnNumber; }
     if (st.rime && st.rime === ending) { delete st.rime; u.rimed = state.turnNumber; }
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
@@ -2068,7 +2090,7 @@ export function hasUsefulAction(state, team = state.turn) {
 }
 // Anything left for this one piece: a hit, a step, a skill, a swap (v2.158: NEXT skips everybody else)
 export const canStillAct = (state, u) => ((state.ap >= CONFIG.attackCost || !!(u.free && u.free.attack)) && attackTargets(state, u).length > 0) ||
-  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || !!(state.subs && !subBlocked(state, u));
+  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || !shieldBlocked(state, u) || !!(state.subs && !subBlocked(state, u));
 
 /* ------------------------------ abilities ------------------------------ */
 // ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).

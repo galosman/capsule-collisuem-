@@ -1,13 +1,15 @@
 // Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
 // planAction() looks at the current state and returns ONE next action for `team`:
 //   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} |
-//   {type:'snap', unitId} (London Beak) | {type:'end'}
+//   {type:'shield', unitId, size, x, z} (Therma's dome) | {type:'snap', unitId} (London Beak) | {type:'end'}
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import { follows } from './bossTells.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf } from './glasses.js';
+import { SHIELD, shieldTiles } from './thermaMoods.js';
+import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
@@ -308,6 +310,25 @@ function cageValue(state, ctx, prof, u, t) {
   return c.atk * 0.14 - 1.5 + (c.range > 1 ? linesCut(state, u.team, [v], mine, t.lane) : 0) + (ctx.guardThreats.includes(v) ? 4 : 0);
 }
 
+// Therma's dome: the size and place that take the most off what is coming, against what the dome that already stands does.
+const DOME_WORTH = 0.1;
+function shieldChoice(state, ctx, prof, u) {
+  if (shieldBlocked(state, u)) return null;
+  const mine = livingUnits(state, u.team).filter((a) => !isProp(a) && !a.cmd && a.type !== 'symbol').map((a) => ({ a, raw: dangerAt(state, ctx, a, a.x, a.z) / (underMoodDome(state, a) ? 1 - SHIELD.cut : 1) }));
+  const old = shieldOf(state, u.team), kept = old && old.turns > 1 ? mine.reduce((n, m) => n + (underMoodDome(state, m.a) ? m.raw : 0), 0) : 0;
+  if (!mine.some((m) => m.raw > 0)) return null;
+  let best = null;
+  for (const size of SHIELD.sizes) {
+    if (state.ap < size.cost) continue;
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+      const tiles = shieldTiles(SIZE, size.n, x, z), a = tiles[0], in2 = (t) => t.x >= a.x && t.z >= a.z && t.x < a.x + size.n && t.z < a.z + size.n;
+      const v = (mine.reduce((n, m) => n + (tilesOf(m.a).some(in2) ? m.raw : 0), 0) - kept) * SHIELD.cut * prof.danger * DOME_WORTH - 0.45 * size.cost;
+      if (!best || v > best.score) best = { score: v, action: { type: 'shield', unitId: u.id, size: size.id, x, z } };
+    }
+  }
+  return best;
+}
+
 // Ability candidates for one unit: [{score, action}].
 function abilityOptions(state, ctx, prof, u) {
   const targets = abilityTargets(state, u);
@@ -604,6 +625,7 @@ function candidates(state, team, prof, rng) {
     // The next attack ends its turn (two actions, then it is stuck): a quick skill that is worth it, and leaves enough AP for that attack, goes first.
     const last = hit > 0 && swingsLeft(state, u) === 1, ab = last && abilityOf(u);
     for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
+    if (c.shield) { const o = shieldChoice(state, ctx, prof, u); if (o) consider(o.score, o.action); }
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
