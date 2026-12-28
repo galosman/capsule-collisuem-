@@ -102,6 +102,15 @@ export const THEMES = {
     drums: { k: 'x...x...........', h: '', vol: 0.45 },
     lead: { vol: 0.018, type: 'sine', density: 0.15, oct: 1 }
   },
+  tollFight: { // Toll Day in the Square: the fight with the toll men and the run that ends it (squareStory.js)
+    track: { src: 'assets/music/one-coin-left.mp3', loop: 140.8, gain: 0.42, restart: true },   // v2.201 Justin's song "One Coin Left"; starts over after the second chorus, before its slow ending
+    name: 'One Coin Left', bpm: 112, root: 45, mode: 'harmonic', prog: [0, 5, 3, 4],
+    pad: { type: 'sawtooth', vol: 0.02, cutoff: 900 },
+    bass: { p: '0.0.0.0.0.0.2.0.', vol: 0.11, type: 'triangle' },
+    arp: { p: '0.1.2.3.2.1.2.1.', vol: 0.03, type: 'triangle', oct: 1, pluck: true, echo: true },
+    drums: { k: 'x...x...x...x...', n: '....n.......n...', h: '..h...h...h...h.', vol: 0.4 },
+    lead: { vol: 0.02, type: 'sine', density: 0.2, oct: 1 }
+  },
   exploreCrimson: { // after the bell doesn't ring, and the Cellar — low, close, a pulse under the floor
     name: 'Blank Page', bpm: 66, root: 45, mode: 'harmonic', prog: [0, 1, 0, 5],
     pad: { type: 'triangle', vol: 0.05, cutoff: 700 },

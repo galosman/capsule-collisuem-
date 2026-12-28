@@ -130,7 +130,7 @@ export const SQUARE_LINES = {
 // Justin 2026-12-24: it can't be won. Nobody falls before then, and when your turn `goal.turns` comes the two of them give
 // up, blind the toll men with paint and run (`last`: talk, then the throw, then `run`). `at` = where they stop in the city.
 export const SQUARE_BATTLE = {
-  id: 'square', name: 'Toll Day', theme: 'square', arenaName: 'The Square', cmd: 'hero', slots: 3, ap: { player: 6, enemy: 4 }, lead: 'seraphinaYoung', coach: true,
+  id: 'square', name: 'Toll Day', theme: 'square', arenaName: 'The Square', music: 'tollFight', cmd: 'hero', slots: 3, ap: { player: 6, enemy: 4 }, lead: 'seraphinaYoung', coach: true,
   lend: ['lucien', 'squareMason'], fit: [], pick: ['lucien', 'squareMason'],
   enemy: ['tollBoss', 'tollMan', 'tollThief'], symbol: 'Toll Cart', symbolHp: 1.2,
   goalText: 'Stand up to the toll men.', chip: 'STAND YOUR GROUND',
