@@ -1282,15 +1282,28 @@ export function mUltBlocked(s, u) {
   if (mUltRunning(s, u)) return 'active';
   return null;
 }
-export const inZone = (zn, u) => tilesOf(u).some((t) => Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
+export const inZone = (zn, u) => tilesOf(u).some((t) => zn.tiles ? zn.tiles.some((q) => q.x === t.x && q.z === t.z) : Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
 export const zonesOf = (s) => s.zones || [];
 // Sanctuary Grove: share of damage that still gets through for a unit standing in its own team's grove.
 const sanctuaryCut = (s, u) => (zonesOf(s).some((zn) => zn.id === 'sanctuary' && zn.team === u.team && inZone(zn, u)) ? 1 - MONSTER_ULTS.forestGolem.cut : 1);
 // Maelstrom: an enemy whirlpool under the unit doubles the AP cost of its moves.
 export const inMaelstrom = (s, u) => zonesOf(s).some((zn) => zn.id === 'maelstrom' && zn.team !== u.team && inZone(zn, u) && !shut(s, zn, u));
+// A flamethrower's stream (fire Therma's Meltdown): the tile in front of her, then 3 wide up to `reach`. Tall obstacles, walls and domes stop it.
+export const JET_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+export function jetTiles(s, from, [dx, dz], reach) {
+  const out = [];
+  for (let i = 1; i <= reach; i++) for (const o of i === 1 ? [0] : [0, -1, 1]) {
+    const t = { x: from.x + dx * i - dz * o, z: from.z + dz * i + dx * o };
+    if (inBounds(t.x, t.z) && !CONFIG.terrain[terrainAt(s, t.x, t.z)].tall && clearLine(s, from, t) && !sealed(s, from, t)) out.push(t);
+  }
+  return out;
+}
+// The stream that covers the tapped tile (the four never overlap).
+export const jetAt = (s, from, reach, x, z) => JET_DIRS.map((d) => jetTiles(s, from, d, reach)).find((l) => l.some((t) => t.x === x && t.z === z)) || null;
 export function mUltTargets(s, u) {
   const m = monsterUltOf(u.type); if (!m) return [];
   if (m.kind !== 'tile') return [{ x: u.x, z: u.z }];
+  if (m.reach) return JET_DIRS.flatMap((d) => jetTiles(s, u, d, m.reach));
   const out = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (chebyshev(u, { x, z }) <= m.range && !sealed(s, u, { x, z })) out.push({ x, z });
   return out;
@@ -1307,6 +1320,11 @@ function mUltPulse(s, id, team, src, ev) {
       if (s.winner) break;
       const dmg = Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));
       ev.hits.push(hit(s, { team }, f, grow(s, team, f, dmg)));
+    }
+  } else if (id === 'meltdown') {   // the stream itself, later the burning ground
+    for (const f of livingUnits(s, opposing(team)).filter((o) => !beyond(null, o) && inZone(src, o) && !shut(s, src, o))) {
+      if (s.winner) break;
+      ev.hits.push(hit(s, { team }, f, grow(s, team, f, Math.max(1, Math.round((ev.type === 'mult' ? m.dmg : m.ground) * elementalMultiplier('thermaFire', f.type))))));
     }
   } else if (id === 'sanctuary') {
     for (const a of livingUnits(s, team)) {
@@ -1332,7 +1350,7 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   const g = s.ult[u.team]; spendUlt(s, u.team, u.id); g.spent[u.id] = Number(g.spent[u.id] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
   if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
-  else { const zn = { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }
+  else { const zn = m.reach ? { id: m.id, team: u.team, by: u.id, x: u.x, z: u.z, r: m.reach, turns: m.turns, tiles: jetAt(s, u, m.reach, x, z) } : { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }
   syncDeaths(s);
   return ev;
 }

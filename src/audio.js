@@ -104,6 +104,16 @@ export const sfx = {
   shout: () => { for (const [d, f, l] of [[0, 392, 0.13], [0.15, 440, 0.13], [0.33, 392, 0.09], [0.45, 523, 0.36]]) { tone(f, l, { type: 'sawtooth', vol: 0.045, delay: d }); tone(f * 2, l, { type: 'triangle', vol: 0.05, delay: d }); noise(l, { vol: 0.05, freq: 2600, delay: d }); } },
   clap: () => { noise(0.05, { vol: 0.2, freq: 3800 }); noise(0.06, { vol: 0.12, freq: 2600, delay: 0.025 }); },
   chant: (l = 0.5) => { for (const [d, w] of [[0, 1], [0.17, 0.8], [0.36, 0.55], [0.5, 1.25]]) { const v = (0.12 + 0.3 * l) * w; tone(70, 0.2, { vol: v, slide: -22, delay: d }); noise(0.08, { vol: v * 0.6, freq: 3400, delay: d }); noise(d === 0.5 ? 0.55 : 0.14, { vol: v * 0.5, freq: 900 + 500 * l, delay: d + 0.01 }); } },
+  // v2.198 a flamethrower for `sec` seconds: it catches, roars and flutters, then runs dry
+  flamethrower: (sec = 1.6) => {
+    if (!ctx || fxOff()) return;
+    const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0, low = 0, fl = 1, to = 1; i < n; i++) { if (i % 900 === 0) to = 0.55 + Math.random() * 0.45; fl += (to - fl) * 0.002; const w = Math.random() * 2 - 1; low += (w - low) * 0.09; d[i] = (low * 2.6 + w * 0.16 + (Math.random() < 0.0009 ? w * 1.4 : 0)) * fl; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf; f.type = 'lowpass';
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.16); f.frequency.setValueAtTime(2600, t + sec * 0.8); f.frequency.exponentialRampToValueAtTime(350, t + sec);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42, t + 0.09); g.gain.setValueAtTime(0.42, t + sec * 0.78); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    s.connect(f).connect(g).connect(out.fx); s.start(t); tone(62, sec * 0.9, { type: 'triangle', vol: 0.12, slide: -14 });
+  },
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },
   enemyTurn: () => { tone(300, 0.16, { type: 'sawtooth', vol: 0.06 }); tone(220, 0.24, { type: 'sawtooth', vol: 0.06, delay: 0.13 }); },

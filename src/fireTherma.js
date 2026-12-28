@@ -13,8 +13,12 @@ export const THERMA_FIRE = {
     desc: `Flames burst out of her hands and hit every enemy on the 3 tiles in front of her (1x3). They keep burning: ${FIRE.burn.dmg} damage at the start of their next ${FIRE.burn.turns} turns. No counter. Each one costs her ${FIRE.heat} health.`
   }
 };
+// v2.198 (Justin: "I want the move to be like a flamethrower", "Or should that be her ult?"): the ULT is one long stream of fire that
+// opens up in front of her, and the ground keeps burning. dmg = the stream, ground = whoever still stands in the fire at the start of
+// your next turns, reach = tiles away. Shape (jetTiles in rules.js): 1 tile right in front of her, 3 wide from there on.
+const JET = { reach: 4, dmg: 20, ground: 8, turns: 3 };
 export const MELTDOWN = {
-  id: 'infernoAura', play: 'flames', name: 'Meltdown', kind: 'self', charge: 80, uses: 1, turns: 3, dmg: 11, color: 0xff6a1a,
-  short: 'Burns enemies next to her, 3 turns',
-  desc: 'She stops fighting it. For 3 turns every enemy next to her takes 11 fire damage, now and at the start of each of your next 2 turns.'
+  id: 'meltdown', play: 'jet', name: 'Meltdown', kind: 'tile', charge: 80, uses: 1, ...JET, color: 0xff6a1a,
+  short: `A flamethrower ${JET.reach} tiles long, the ground keeps burning`,
+  desc: `She stops fighting it: a stream of fire pours out of both hands, ${JET.reach} tiles long and 3 wide. Every enemy in it takes ${JET.dmg} fire damage. The ground burns on: whoever still stands there at the start of your next ${JET.turns - 1} turns takes ${JET.ground}. Tall obstacles stop the fire.`
 };

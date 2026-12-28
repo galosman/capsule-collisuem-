@@ -27,7 +27,7 @@ const id = await ev(() => {
   foes.forEach((f, i) => { f.x = 2 + i; f.z = 3; f.hp = f.maxHp; });
   for (const u of [t, ...foes]) { c.views.get(u.id).root.position.copy(c.world(u.x, u.z)); }
   s.ult.player.meter = 200; s.ap = 6; c.refresh(); c.select(t.id); return t.id;
-}); ok(!!id, 'she is in the fight'); if (process.env.ART !== 'classic') ok(await ev((k) => { const i = window.__capsule.views.get(k).ink; return !!(i && i.seq('charge') && i.seq('ko') && i.has('blaze')); }, id), 'in her own drawings'); await wait(1800); await shot('2-board');
+}); ok(!!id, 'she is in the fight'); if (process.env.ART !== 'classic') ok(await ev((k) => { const i = window.__capsule.views.get(k).ink; return !!(i && i.seq('charge') && i.seq('ko') && i.has('flame') && i.entry.loops.walk.tex.length === 4); }, id), 'in her own drawings'); await wait(1800); await shot('2-board');
 ok(await ev(() => /Flame Burst/i.test(document.querySelector('#btnAbility').textContent + document.querySelector('#btnAbility').title) || !document.querySelector('#btnAbility').disabled), 'Flame Burst ready');
 await click('#btnAbility'); await wait(1200); const p = await ev(() => window.__capsule.screenOf(3, 3)); await page.touchscreen.tap(p.x, p.y); await wait(700); console.log(await page.textContent('#preview')); await shot('3-aim');
 const hp0 = await ev((k) => window.__capsule.state.units.find((u) => u.id === k).hp, id);
@@ -35,11 +35,11 @@ await click('#btnAbility'); ok(await until((k) => window.__capsule.state.units.f
 for (let i = 0; i < 6; i++) { await wait(180); await shot('4-burst' + i); }
 await until(() => !window.__capsule.busy); await wait(500); ok(await ev(([k, a]) => window.__capsule.state.units.find((u) => u.id === k).hp === a - 6, [id, hp0]), 'it costs her 6 health'); await shot('5-after');
 await click('#ultBtn'); await wait(500); await ev(() => { const b = [...document.querySelectorAll('#ultPanel [data-k], #ultPanel [data-key], #ultPanel button')].find((x) => /meltdown/i.test(x.textContent)); if (b) b.click(); }); await wait(500); ok(/meltdown/i.test(await page.textContent('#ultPanel')), 'Meltdown in the ULT list'); await shot('6-ult');
-await click('#ultUse'); ok(await until((k) => !!(window.__capsule.state.units.find((u) => u.id === k).status || {}).infernoAura, id, 8000), 'she melts down'); await wait(1500); await shot('7-melt'); await until(() => !window.__capsule.busy, null, 20000); await wait(600); await shot('8-end');
-if (process.env.ART !== 'classic') {   // v2.197 she keeps charging while it burns; once it is over the fire goes out and she straightens up
-  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'blaze', id, 8000), 'the fireball stays in her hands while Meltdown burns');
-  await ev((k) => { const u = window.__capsule.state.units.find((q) => q.id === k); delete u.status.infernoAura; }, id);
-  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'cool', id, 8000), 'then the fire dies down'); await wait(500); await shot('9-cool');
-  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'idle', id, 8000), 'and she is ready again');
-}
+ok(await ev(() => document.querySelector('#ultUse').disabled), 'first pick a side'); await ev(() => { const s = window.__capsule.state, c = window.__capsule; s.units.filter((u) => u.team === 'enemy' && u.burn).forEach((f, i) => { f.x = 2 + i; f.z = i === 1 ? 0 : 1; f.hp = f.maxHp; f.alive = true; c.views.get(f.id).root.position.copy(c.world(f.x, f.z)); }); }); await wait(900);
+const q = await ev(() => window.__capsule.screenOf(3, 2)); await page.touchscreen.tap(q.x, q.y); await wait(500); await shot('6b-aim'); ok(/in the fire/i.test(await page.textContent('#ultPanel')), 'the panel says who gets caught');
+await click('#ultUse'); if (process.env.ART !== 'classic') ok(await until((k) => window.__capsule.views.get(k).ink.state === 'flame', id, 12000), 'the stream pours out of her hands');
+const n0 = await ev(() => window.__capsule.state.units.filter((u) => u.team === 'enemy' && u.hp < u.maxHp).length); ok(n0 >= 3, 'three people caught, up to four tiles away'); for (let i = 0; i < 7; i++) { await shot('7-jet' + i); await wait(60); }
+if (process.env.ART !== 'classic') ok(await until((k) => window.__capsule.views.get(k).ink.state === 'cool', id, 15000), 'then the fire dies down');
+await until(() => !window.__capsule.busy, null, 20000); await wait(600); await shot('8-end'); ok(await ev(() => (window.__capsule.state.zones || []).some((z) => z.id === 'meltdown' && z.tiles.length >= 7)), 'the ground keeps burning');
+if (process.env.ART !== 'classic') ok(await until((k) => window.__capsule.views.get(k).ink.state === 'idle', id, 8000), 'and she is ready again');
 const bad = logs.filter((l) => /error/i.test(String(l)) && !/404/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 4).join(' | ')); await browser.close();

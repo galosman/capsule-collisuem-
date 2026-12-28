@@ -13,7 +13,7 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
+  MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn,
 } from './rules.js';
@@ -136,7 +136,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.197.0';
+const VERSION = '2.198.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1104,7 +1104,7 @@ function refreshUI() {
     // Maelstrom: gold tiles in range; the picked tile shows the 3x3 whirlpool, enemies in it red.
     const pu = cu && U(cu.unit()), pt = cu ? cu.tile() : null;
     if (pu) for (const t of mUltTargets(state, pu)) map.set(key(t.x, t.z), 'ability');
-    if (pu && pt) { const r = monsterUltOf(pu.type).radius; for (let z = pt.z - r; z <= pt.z + r; z++) for (let x = pt.x - r; x <= pt.x + r; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) { const o = unitAt(state, x, z); map.set(key(x, z), o && o.team === 'enemy' ? 'attack' : 'abilityPick'); } }
+    if (pu && pt) { const um = monsterUltOf(pu.type), r = um.radius; if (um.reach) for (const t of jetAt(state, pu, um.reach, pt.x, pt.z) || []) { const o = seenAt(t.x, t.z); map.set(key(t.x, t.z), o && o.team === 'enemy' ? 'attack' : 'abilityPick'); } else for (let z = pt.z - r; z <= pt.z + r; z++) for (let x = pt.x - r; x <= pt.x + r; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) { const o = unitAt(state, x, z); map.set(key(x, z), o && o.team === 'enemy' ? 'attack' : 'abilityPick'); } }
   } else if (act && ultMode === 'mself') {
     const pu = cu && U(cu.unit()), m = pu && monsterUltOf(pu.type);
     if (pu && m) { const r = m.radius || 1; for (let z = pu.z - r; z <= pu.z + r; z++) for (let x = pu.x - r; x <= pu.x + r; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) map.set(key(x, z), x === pu.x && z === pu.z ? 'abilityPick' : 'ability'); }
@@ -1268,7 +1268,7 @@ function refreshUI() {
   else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
-  else if (ultMode === 'mtile') h = cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
+  else if (ultMode === 'mtile') h = monsterUltOf((U(cu && cu.unit()) || {}).type || 'seaSerpent').reach ? (cu.tile() ? 'Press USE MELTDOWN, or tap another side' : 'Tap the side she should set on fire') : cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
@@ -1558,15 +1558,45 @@ async function monsterUltScene(ev, fx) {
     banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + (CONFIG.monsters[u.type].human ? ' · ULT · ' : ' · MONSTER ULT · ') + m.turns + ' TURNS');
     await sleep(600);
   }
-  if (ev.zone) {
+  if (ev.id === 'meltdown') await playJet(ev, u, v, m, fx);
+  else if (ev.zone) {
     syncZones(); if (wets(u)) fx.wave(at, inkFor(u), { size: 4.2 });
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
     fx.burst(up(at, 0.3), col, { count: 40, speed: 2.4, size: 0.3, life: 1 });
   }
-  await playMultHits(ev, col);
-  logLine(m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
+  if (ev.id !== 'meltdown') await playMultHits(ev, col);
+  logLine(ev.id === 'meltdown' ? 'The ground burns for ' + (m.turns - 1) + ' more turns.' : m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
   if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
+}
+// v2.198 fire Therma's flamethrower: the stream opens straight ahead, swings from one side to the other and back, and everybody it
+// passes is hit at that moment. What it has touched stays on fire (syncZones takes the burning ground over).
+async function playJet(ev, u, v, m, fx) {
+  const zn = ev.zone, far = zn.tiles.map((t) => ({ t, w: world(t.x, t.z) })), p = uPos(u), end = far.reduce((a, b) => (b.w.distanceTo(p) > a.w.distanceTo(p) ? b : a), far[0]);
+  const head = far[0].w.clone().sub(p).setY(0).normalize(), side = new THREE.Vector3(-head.z, 0, head.x), long = Math.max(TS, Math.max(...far.map((f) => f.w.clone().sub(p).dot(head)))), wide = Math.max(0, ...far.map((f) => Math.abs(f.w.clone().sub(p).dot(side))));
+  if (v) await faceTo(v, p, p.clone().add(head), 90);
+  const ink = v && v.ink, drawn = ink && ink.has('flame'), hands = new THREE.Vector3();
+  if (drawn) { if (ink.seq('raise')) await sleep(ink.play('raise')); ink.setFrame('flame'); } else if (ink) ink.setFrame('attack');
+  const from = () => {   // her hands: in the drawing, else in front of the 3D piece
+    if (drawn) { const g = ink.plane.geometry; g.computeBoundingBox(); const b = g.boundingBox; ink.plane.updateWorldMatrix(true, false); return ink.plane.localToWorld(hands.set(b.min.x + (b.max.x - b.min.x) * 0.8, b.min.y + (b.max.y - b.min.y) * 0.755, 0.02)); }
+    return hands.copy(p).addScaledVector(head, 0.4).setY(p.y + 1.05);
+  };
+  const jet = fx.flames({ from, power: 1.5 }), ms = 2100, sway = (k) => Math.sin(k * Math.PI * 2) * Math.min(1, k * 5), done = new Set(), lit = new Set(), hits = (ev.hits || []).filter((h) => !h.fogged && U(h.unitId)), landed = [];
+  if (!fx.reduced) fx.kick(0.4); sfx.flamethrower(ms / 1000 + 0.35); fx.flash(from().clone(), 0xffd27a, { size: 2.6 });
+  const pass = (h) => { done.add(h); const w = views.get(h.unitId), q = posAt(U(h.unitId).type, h.at.x, h.at.z); landed.push(abilityHitFx(h, m.color)); if (jet) jet.lick(q, 1.1); if (w) w.dirty = true; };
+  await tween(ms, (k) => {
+    const s = sway(k), aim = p.clone().addScaledVector(head, long * Math.min(1, 0.45 + k * 4)).addScaledVector(side, s * wide); aim.y = end.w.y + 0.45;
+    if (jet) jet.aim.copy(aim);
+    if (v) v.body.position.set((Math.random() - 0.5) * 0.03 - head.x * 0.07, 0, (Math.random() - 0.5) * 0.03 - head.z * 0.07);
+    if (k < 0.1) return; if (!fx.reduced) fx.kick(0.07);
+    const near = (w) => { const d = w.clone().sub(p), l = d.dot(head); return l < long * Math.min(1, 0.45 + k * 4) + 0.6 && Math.abs(d.dot(side) - s * wide * Math.min(1, l / long)) < TS * 0.55; };
+    for (const f of far) if (!lit.has(f) && (near(f.w) || k > 0.85)) { lit.add(f); if (jet) jet.lick(f.w, 2.4 - k * 1.2); }
+    for (const h of hits) if (!done.has(h) && (near(world(h.at.x, h.at.z)) || k > 0.8)) pass(h);
+  });
+  if (jet) jet.stop(); syncZones(); for (const h of hits) if (!done.has(h)) pass(h);
+  if (v) v.body.position.set(0, 0, 0); if (drawn && ink.seq('cool')) { if (ink.seq('letgo')) await sleep(ink.play('letgo')); coolDown(v); } else if (ink) ink.setFrame(restFrame(v));
+  const bits = hits.map((h) => nm(U(h.unitId)) + ' −' + h.damage); if (bits.length) logNote(m.name + ': ' + bits.join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
+  await Promise.all(landed); await finishHits(hits, m.color);
 }
 async function playMultHits(ev, col) {
   {
@@ -1607,20 +1637,22 @@ const tellTex = (() => { let t = null; return () => {
   g.strokeStyle = '#2a0638'; g.lineWidth = 17; g.beginPath(); g.moveTo(34, 96); g.lineTo(94, 32); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke();
   t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }; })();
-let zoneSig = '';
+let zoneSig = '', groundFire = null;
 function syncZones(force = false) {
   const zs = state && state.zones ? state.zones : [];
-  const sig = zs.map((z) => z.id + z.x + ',' + z.z + z.team).join('|');
+  const sig = zs.map((z) => z.id + z.x + ',' + z.z + z.team + (z.tiles ? z.tiles[0].x + '.' + z.tiles[0].z : '')).join('|');
   if (!force && sig === zoneSig) return;
   zoneSig = sig;
   for (const c of zoneGroup.children) { c.geometry.dispose(); c.material.dispose(); }
   zoneGroup.clear();
+  const fire = zs.filter((z) => z.id === 'meltdown').flatMap((z) => z.tiles.map((t) => world(t.x, t.z)));   // v2.198 burning ground: flames until it goes out
+  if (fire.length || groundFire) { if (!groundFire || !fx.items.includes(groundFire)) groundFire = fx.flames({}); groundFire.burn(fire); if (!fire.length) groundFire = null; }
   for (const zn of zs) {
     const m = Object.values(MONSTER_ULTS).find((x) => x.id === zn.id); if (!m) continue;   // the commander's auras have their own circle (syncRings)
     const mat = new THREE.MeshBasicMaterial({ map: zoneTex(), color: m.color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending });
     const geo = new THREE.PlaneGeometry(TS - 0.04, TS - 0.04);
     for (let z = zn.z - zn.r; z <= zn.z + zn.r; z++) for (let x = zn.x - zn.r; x <= zn.x + zn.r; x++) {
-      if (x < 0 || z < 0 || x >= SIZE || z >= SIZE || terrainAt(state, x, z) === 'Void') continue;
+      if (x < 0 || z < 0 || x >= SIZE || z >= SIZE || terrainAt(state, x, z) === 'Void' || (zn.tiles && !zn.tiles.some((t) => t.x === x && t.z === z))) continue;
       const q = new THREE.Mesh(x === zn.x - zn.r && z === zn.z - zn.r ? geo : geo.clone(), mat.clone()), p = world(x, z);
       q.rotation.x = -Math.PI / 2; q.position.set(p.x, p.y + 0.06, p.z); q.renderOrder = 2; q.userData.zone = zn.id; zoneGroup.add(q);
     }
@@ -4438,6 +4470,7 @@ cu = initCommanderUI({
   ultWarn: (t) => (ultDodged(state, 'player', t) ? ' <b style="color:#ff9a8a">She will dive away from it. Hurt her first (' + state.goal.dive.hurt + ' HP in one turn), then she can\'t.</b>' : ''),
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
+  jetCaught: (id, t) => { const u = U(id), l = jetAt(state, u, monsterUltOf(u.type).reach, t.x, t.z) || [], who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => l.some((a) => a.x === q.x && a.z === q.z))); return who.length ? 'In the fire: <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
   domeInfo, useDome: (kind, x, z) => playerDome(kind, x, z),
   field: () => fieldAdv(),
   story: inStory, onSkin: () => myLazyArt().then(() => { if (menuOpen) refreshIdle(); }),
@@ -5596,7 +5629,7 @@ function inkBillboards() {
       if (z && !busy) v.ink.setForm('zerk'); else if (!z && zu && zu.alive) v.ink.setForm('');
       if (v.ink.state === 'warn') v.ink.flip.rotation.z += Math.sin(T * 34) * 0.035 * Math.max(0, Math.sin(T * 2.6 + v.phase));   // the head shake comes in fits
     }
-    if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'blaze' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) { if (v.ink.state === 'blaze' && v.ink.seq('cool')) coolDown(v); else v.ink.setFrame(r0); } }
+    if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = v.ink.entry.loops && v.ink.entry.loops.idle && !(state.tell && state.tell.by === v.id) ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
@@ -5620,7 +5653,7 @@ function restFrame(v) {
   if (v.ink.has('ult')) {
     if (v.castUntil && gameNow() < v.castUntil) return v.ink.state;   // commander ULT cast pose
     const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
-    if (on) return v.ink.has('blaze') ? 'blaze' : 'ult';   // v2.197 'blaze' = art that keeps moving while the ULT burns
+    if (on) return 'ult';
   }
   if (state.tell && state.tell.by === u.id && v.ink.has('flare')) return tellPose(state.tell);   // v2.141 Dad stays wound up until the swing lands
   if (rageFull(u) && v.ink.has('warn')) return 'warn';   // v2.71 London Beak, about to snap

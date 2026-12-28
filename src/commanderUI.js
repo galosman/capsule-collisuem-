@@ -142,7 +142,7 @@ export function initCommanderUI(ctx) {
   function paintMonster(s, o) {
     const m = MONSTER_ULTS[o.type], tile = m.kind === 'tile';   // compact while picking a tile, so the board stays visible
     panel.innerHTML = '<div class="who">' + esc(o.who.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(m.name.toUpperCase()) + '</h4>' +
-      (tile ? '<div class="pick">' + (pickTile ? 'Whirlpool centred on the gold square. Tap another gold tile to move it.' : 'Tap a gold tile on the board to place it.') + '</div>' : '<p>' + esc(m.desc) + '</p>') +
+      (tile ? '<div class="pick">' + (m.reach ? (pickTile ? ctx.jetCaught(o.key, pickTile) + ' Tap another side to turn her.' : 'Tap the side she should set on fire.') : pickTile ? 'Whirlpool centred on the gold square. Tap another gold tile to move it.' : 'Tap a gold tile on the board to place it.') + '</div>' : '<p>' + esc(m.desc) + '</p>') +
       '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (tile && !pickTile ? ' disabled' : '') + '>USE ' + esc(m.name.toUpperCase()) + '</button></div>';
     panel.classList.remove('hidden'); bindBack();
     $('ultUse').addEventListener('click', () => { const id = o.key, t = pickTile; close(); ctx.useMonster(id, t); });

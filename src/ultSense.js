@@ -8,36 +8,37 @@
 // It knows ULTs by `play` (monsterUlts.js), never by who has them, and reads the numbers from the ULT itself. A new character
 // with a similar ULT gets the same brain by naming the same `play` (Justin: "we're probably gonna have similar ults and reuse these"):
 //   'flames'  hurts everybody next to the caster (dmg, turns)          'grove'  heals and protects friends in a square (heal, cut, radius)
+//   'jet'     a stream in one direction that leaves the ground burning (dmg, ground, reach)
 //   'frenzy'  hits harder and drinks the damage back (steal, drain)    'pool'   hurts and slows a square of foes (dmg, range, radius)
 // A new kind of ULT needs a new `play` with a case in setUp / lastCast, and one in spotBonus if standing somewhere matters.
 import {
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
-  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf
+  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { sealed } from './domes.js';
 
 export const SENSE = {
-  need: { flames: 24, grove: 26, pool: 30 },   // what a cast has to be worth
+  need: { flames: 24, grove: 26, pool: 30, jet: 34 },   // what a cast has to be worth
   kill: 20, commander: 8, later: 0.7,                        // a KO, the enemy commander caught, a hit that only comes next turn
   walk: 4, risk: 0.6, better: 14,                            // price of an AP spent walking, of a point of extra danger; how much better the spot has to be
   // Only one ULT per turn, so the stronger one goes first (points of win rate one cast brings, tools/ult-sim.mjs).
-  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
+  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
   gather: 0.2, stay: 0.3, flee: 0.32, burn: 0.12             // spotBonus, in scores per point
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
 const AURAS = Object.values(MONSTER_ULTS).filter((m) => m.play === 'flames'), FRENZIES = Object.values(MONSTER_ULTS).filter((m) => m.play === 'frenzy');
 const flames = (u) => AURAS.find((m) => m === monsterUltOf(u.type) && on(u, m.id) && u.status[m.id].turns > 1) || null;   // burning, and it will burn again
 const people = (s, team) => livingUnits(s, team).filter((u) => !isProp(u));
-const inZone = (zn, x, z) => Math.abs(x - zn.x) <= zn.r && Math.abs(z - zn.z) <= zn.r;
-const power = (m, type, f) => Math.max(1, Math.round(m.dmg * elementalMultiplier(type, f.type)));
+const inZone = (zn, x, z) => zn.tiles ? zn.tiles.some((t) => t.x === x && t.z === z) : Math.abs(x - zn.x) <= zn.r && Math.abs(z - zn.z) <= zn.r;
+const power = (m, type, f, dmg = m.dmg) => Math.max(1, Math.round(dmg * elementalMultiplier(type, f.type)));
 const on = (u, id) => !!(u.status && u.status[id]);
 // An ULT that has been charged for a long time brings nothing in the bank: the bar gets lower, down to half.
 const bar = (s, u) => SENSE.need[monsterUltOf(u.type).play] / Math.min(2, Math.max(1, ultPoints(s, u.team, u.id) / monsterUltOf(u.type).charge));
 
 // One foe caught by flames or water: this pulse, and the next one unless it gets away.
 function caught(m, type, f) {
-  const d = power(m, type, f), now = Math.min(f.hp, d), rest = Math.min(f.hp - now, d);
+  const d = power(m, type, f), now = Math.min(f.hp, d), rest = Math.min(f.hp - now, m.ground ? power(m, type, f, m.ground) : d);
   return now + SENSE.later * rest + (f.hp <= d ? SENSE.kill : 0) + (cfgOf(f).isSymbol ? SENSE.commander : 0);
 }
 
@@ -48,7 +49,7 @@ export function readUlts(s, team, danger) {
   return {
     team, foes, mine, charged, danger,
     fires: foes.filter(flames),
-    pools: zonesOf(s).filter((zn) => (byId[zn.id] || {}).play === 'pool' && zn.team !== team && zn.turns > 1),
+    pools: zonesOf(s).filter((zn) => ['pool', 'jet'].includes((byId[zn.id] || {}).play) && zn.team !== team && zn.turns > 1),
     groves: zonesOf(s).filter((zn) => (byId[zn.id] || {}).play === 'grove' && zn.team === team && zn.turns > 1),
     healer: charged.find((u) => monsterUltOf(u.type).play === 'grove') || null   // about to open a grove
   };
@@ -66,7 +67,7 @@ export function spotBonus(s, R, u, x, z) {
   const c = cfgOf(u), there = { ...u, x, z }; let v = 0;
   const burns = (d) => { v -= SENSE.flee * d + (u.hp <= d ? 6 : 0); };
   for (const f of R.fires) if (chebyshev(f, there) <= 1) burns(power(flames(f), f.type, u));
-  for (const zn of R.pools) if (inZone(zn, x, z)) burns(byId[zn.id].dmg);
+  for (const zn of R.pools) if (inZone(zn, x, z)) burns(byId[zn.id].ground || byId[zn.id].dmg);
   if (c.isSymbol) return v;
   const own = flames(u);
   if (own) for (const f of R.foes) if (chebyshev(f, there) <= 1) v += SENSE.burn * Math.min(f.hp, power(own, u.type, f));
@@ -106,6 +107,16 @@ export function setUp(s, R, patient = true) {
         if (v > 0 && (!top || v > top.v)) top = { v, p, at };
       }
       if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : top.at ? cast(top.at.x, top.at.z) : cast(u.x, u.z));
+    } else if (m.play === 'jet') {   // which way, and is it worth walking a few tiles for a better line
+      const home = R.danger(u, u.x, u.z); let top = null;
+      for (const p of spots) for (const d of JET_DIRS) {
+        const lane = jetTiles(s, { x: p.x, z: p.z }, d, m.reach); if (!lane.length) continue;
+        const zn = { tiles: lane }, gain = R.foes.reduce((n, f) => n + (inZone(zn, f.x, f.z) ? caught(m, u.type, f) : 0), 0);
+        if (gain < bar(s, u)) continue;
+        const v = gain - SENSE.walk * p.cost - (p.cost ? SENSE.risk * 0.5 * (R.danger(u, p.x, p.z) - home) : 0);
+        if (v > 0 && (!top || v > top.v)) top = { v, p, at: lane[0] };
+      }
+      if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.at.x, top.at.z));
     } else if (m.play === 'frenzy') {
       // Right before the first blow. A hurt Fiend gets the most out of it, it drinks the damage back.
       if (stuck || u.hp <= m.drain * 2 || s.ap < CONFIG.attackCost || !swingsLeft(s, u) || !attackTargets(s, u).length) continue;

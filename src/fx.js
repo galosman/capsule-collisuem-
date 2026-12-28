@@ -1,5 +1,6 @@
 // Capsule Coliseum — combat effects: particles, shockwaves, glows, floating text, projectiles.
 import { THREE, softTexture } from './models.js';
+import { createFlames } from './flameStream.js';
 import { wait, gameNow } from './pace.js';
 
 export const sleep = wait;   // both follow the 1x / 2x button (pace.js)
@@ -153,6 +154,9 @@ export class Fx {
       for (const q of trail) { this.group.remove(q.t); q.t.material.dispose(); }
     });
   }
+
+  // v2.198 a flamethrower: fire keeps pouring from `from()` to `.aim` until `.stop()`; `.burn(tiles)` = burning ground (flameStream.js)
+  flames(o) { return this.add(createFlames(this.group, o)); }
 
   // Melee slash: a bright crescent swipe (camera-facing, so it reads in every camera mode).
   slash(pos, color, { size = 1.7, life = 0.24, angle = null, side = Math.random() < 0.5 ? -1 : 1 } = {}) {

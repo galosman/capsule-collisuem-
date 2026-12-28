@@ -10,7 +10,8 @@
 // Adding one: a new entry keyed by monster type with { id, name, kind, turns, desc, ...numbers }, then
 //   - rules.js performMonsterUlt (what happens on cast) and mUltTick (what happens at the start of the owner's turns),
 //   - `play` = how the computer uses it (ultSense.js; an old kind of ULT on a new character needs nothing more), main.js playMonsterUlt / zone or aura visuals.
-// kind: 'self' (the monster itself, no target) | 'tile' (a tile within `range`; `radius` zone around it).
+// kind: 'self' (the monster itself, no target) | 'tile' (a tile within `range`; `radius` zone around it; with `reach` instead:
+// the tapped tile only gives the direction of a stream).
 // Zones are squares of (2·radius+1)² tiles. `turns` = how many of the owner's turns it stays active, counting the
 // turn it is cast (it ticks on cast and at the start of each later owner turn, then fades).
 
@@ -37,7 +38,7 @@ export const MONSTER_ULTS = {
     short: 'A 3×3 whirlpool within 3 tiles, 2 turns',
     desc: 'Opens a 3×3 whirlpool on a tile within 3 for 2 turns. Enemies caught in it take 9 damage now and at the start of your next turn, and every move that starts inside costs double AP.'
   },
-  thermaFire: MELTDOWN   // the Dragon's kind of ULT on a person: same id, own name and numbers
+  thermaFire: MELTDOWN   // a stream in one of four directions (jetTiles in rules.js), the tiles go on burning
 };
 
 export const monsterUltOf = (type) => MONSTER_ULTS[type] || null;

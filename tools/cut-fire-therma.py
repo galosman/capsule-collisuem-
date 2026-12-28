@@ -1,7 +1,7 @@
-# Cuts Justin's seven sheets of fire Therma ("Therma, Glasses Off") into assets/sprites/thermaFire/.
+# Cuts Justin's nine sheets of fire Therma ("Therma, Glasses Off") into assets/sprites/thermaFire/.
 #   python3 -I tools/cut-fire-therma.py /mnt/project-files/commanders/therma-fire/sheets [preview.jpg]
-# Six drawings in a row on magenta, facing right. A redrawn sheet = same file name, run it again. A new one (the walk) =
-# save it there as walk.jpg, that is all: it is picked up by itself. Then copy the printed numbers into the manifest.
+# Six drawings in a row on magenta (the walk: four), facing right. A redrawn sheet = same file name, run it again, then copy
+# the printed numbers into the manifest.
 import sys, os, json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -18,10 +18,11 @@ LOOPS = {
     'hit': [('hit', i) for i in range(6)],
     'ko': [('ko', i) for i in range(6)],
     'cool': [('cooldown', i) for i in range(6)],
-    'walk': [('idle1', 0), ('idle1', 4)],                        # stand-in: a wide and a narrow stance
+    'walk': [('walk', i) for i in range(4)],
+    'jet': [('flamethrower', i) for i in range(6)],              # arms up, four times holding it, letting go; the game draws the fire
 }
-if os.path.exists(os.path.join(SRC, 'walk.jpg')): LOOPS['walk'] = [('walk', i) for i in range(6)]
-FEET = {'cooldown': 1208}; SCALE = {'cooldown': .85}      # that sheet is drawn larger; all others stand on line 1133
+COUNT = {'walk': 4}                       # drawings on a sheet, else 6
+FEET = {'cooldown': 1208, 'walk': 1346}; SCALE = {'cooldown': .85, 'walk': .63}      # these are drawn larger; all others stand on line 1133
 K = .7                                    # size of the files
 W, H, F, STAND = 800, 790, 14, 727       # one canvas for all, before K: middle = halfway between her feet at rest
 H_STAND = 2.3                             # how tall she is in the game
@@ -44,7 +45,7 @@ def poly(shape, pts):
 
 def split(name, px):
     """six pictures of the whole sheet, each with only one figure in it"""
-    on = px[..., 3] > 40; own = np.zeros(on.shape, int); parts = []
+    N = COUNT.get(name, 6); on = px[..., 3] > 40; own = np.zeros(on.shape, int); parts = []
     X = np.arange(on.shape[1])[None, :]
     if name == 'ko':     # drawings 3 to 6 touch each other: cut along their outlines by hand
         A = lambda *p: [(1030 + x / 5, 1010 + y / 5) for x, y in p]; B = lambda *p: [(1355 + x / 5, 1010 + y / 5) for x, y in p]
@@ -60,12 +61,12 @@ def split(name, px):
         own[shoe4 & on & (own == 0)] = 4; own[five & on] = 5; own[six & on] = 6
     else:                # sparks and smoke belong to whoever stands closest
         lab, n = ndi.label(ndi.binary_dilation(on, iterations=2))
-        area = ndi.sum(on, lab, range(1, n + 1)); big = np.argsort(area)[::-1][:6] + 1
+        area = ndi.sum(on, lab, range(1, n + 1)); big = np.argsort(area)[::-1][:N] + 1
         com = ndi.center_of_mass(on, lab, big)
         for i, (_, b) in enumerate(sorted((c[1], b) for c, b in zip(com, big))): own[lab == b] = i + 1
         near = ndi.distance_transform_edt(own == 0, return_distances=False, return_indices=True)
         own = own[near[0], near[1]] * on
-    for i in range(6):
+    for i in range(N):
         p = px.copy(); p[own != i + 1] = 0
         if name == 'ko' and i == 4: p[leg & arm] = (38, 40, 54, 255)     # her leg goes on behind the arm that lay over it
         ys, xs = np.nonzero(p[..., 3] > 128); parts.append((p, xs.min(), xs.max(), ys.min(), ys.max()))

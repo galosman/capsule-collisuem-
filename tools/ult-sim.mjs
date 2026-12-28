@@ -7,14 +7,14 @@
 // Prints win % per map, all maps together, casts per fight, the turn it first goes off, and points of win % one cast brings.
 import { spawn } from 'node:child_process';
 import '../src/quotaMode.js';
-import { createState, endTurn, mulberry32, randomTeam, isValidTeam, bigTurnsFor, isProp } from '../src/rules.js';
+import { createState, endTurn, mulberry32, randomTeam, isValidTeam, openTesterUnits, bigTurnsFor, isProp } from '../src/rules.js';
 import { COMMANDERS, COMMANDER_IDS, HERO_ULT_IDS, setHeroUlt } from '../src/commanders.js';
 import { MONSTER_ULTS } from '../src/monsterUlts.js';
 import { DROPS, DROP_IDS } from '../src/ultDrops.js';
 import { planAction } from '../src/ai.js';
 import { autoAction } from '../src/autoPlay.js';
 import { applyAction } from '../tests/helpers.mjs';
-const env = process.env, N = +process.argv[2] || 60, MAPS = (env.MAPS || 'classic,random,khemet,ashford,azurea,court').split(',');
+openTesterUnits(); const env = process.env, N = +process.argv[2] || 60, MAPS = (env.MAPS || 'classic,random,khemet,ashford,azurea,court').split(',');
 const ALL = [...COMMANDER_IDS, ...HERO_ULT_IDS.map((h) => 'hero:' + h), ...Object.keys(MONSTER_ULTS)];
 if (env.ONE) {
   const [id, map] = env.ONE.split('@'), drop = id.startsWith('drop:') ? id.slice(5) : null, hero = id.startsWith('hero:') ? id.slice(5) : drop && 'maelstrom'; if (hero) setHeroUlt(hero);
