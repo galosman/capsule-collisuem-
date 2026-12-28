@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.196.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.197.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -514,7 +514,7 @@ Current version: **2.196.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Files = 24 s endless loops, 245 KB each, loaded only where they play; cut by `python3 -I tools/rain-loop.py RECORDING.wav OUT.mp3`. Originals (60 s) in /mnt/project-files/music/rain/. Tests `tests/rain.test.mjs`, `tools/e2e-rain.mjs W H tag` (measures loudness, URL env without a query for live).
 - Fire Therma, phase 2 (v2.195, Justin 2026-12-27: "a therma phase 2 glasses off character", "burst flames out her hands" when she is super mad): capsule `thermaFire`, `src/fireTherma.js` = ALL numbers and words, all of them Claude's picks. TESTERS ONLY: `tester: true` on a story unit keeps it out of ROSTER until main.js calls `openTesterUnits()`; delete the flag to open it (and update tests/team.test.mjs). Free modes + Practice, never in Story mode.
   - 1 slot, Fire, 82 / 27 / 9, Move 3, range 1. Flame Burst (id `flameBurst`, kind 'arc' like Red Arc, 3 AP): 3 tiles in front, sets people on fire (6 a turn, 2 turns), costs her 6 health each time. ULT Meltdown = the Dragon's flames under her own name. ULTs can share an id now: ask `ultById(id, type)`.
-  - Art = Therma's drawings (`as`) + an aura that never goes out; portrait made from her glasses close-up. Her own sheet = a real manifest entry under `thermaFire`.
+  - Art (v2.197, Justin's seven sheets, originals /mnt/project-files/commanders/therma-fire/sheets/): cut by `python3 -I tools/cut-fire-therma.py SHEETS_DIR [preview.jpg]` (needs scipy; portrait too; prints the manifest h / y0). Flame Burst = `charge` (fireball) then `attack` (burst, also her normal attack); Meltdown = `ult`, then `blaze` for as long as it burns, then `cool` once (`coolDown` in main.js, works for any art with those names). Lazy, 1.1 MB. `walk` = a stand-in from two idle drawings: save the real sheet as walk.jpg in that folder, run the tool, set `walk` to n 6 in the manifest.
   - Still ideas, not built: ice version (anxious), shield version (fights Valen first), turning into phase 2 in the middle of a fight.
   - Sims `node tools/newcomer-sim.mjs thermaFire 400` (BIG=1; works for any new capsule): 48%, London Beak 53, Dragon 60. Tests `tests/fireTherma.test.mjs`, `tools/e2e-firetherma.mjs W H tag` (ART=classic, URL env without a query for live).
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):

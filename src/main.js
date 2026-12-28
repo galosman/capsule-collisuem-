@@ -136,7 +136,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.196.0';
+const VERSION = '2.197.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2499,7 +2499,9 @@ async function showAbility(ev, fx, sfx) {
     logLine('<b>' + nm(u) + '</b> ' + (ev.finish ? 'finishes ' + nm(t) + (ev.alone ? ', caught alone' : '') + (ev.again ? ' and is ready again, free.' : '.') : 'hits ' + nm(t) + ' for ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.'), side);
   } else if (ev.id === 'flameBurst') {   // v2.195 fire Therma: flames out of both hands, over the three tiles in front of her
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), fire = 0xff6a1e;
-    await faceTo(v, p, c, 110); sfx.windup(); const seq = v.ink && v.ink.seq && v.ink.seq('attack'); if (seq) v.ink.play('attack'); else if (v.ink) v.ink.setFrame('attack');
+    await faceTo(v, p, c, 110); sfx.windup(); const seq = v.ink && v.ink.seq && v.ink.seq('attack');
+    if (v.ink && v.ink.seq && v.ink.seq('charge')) await sleep(v.ink.play('charge'));   // v2.197 she gathers the fireball first
+    if (seq) v.ink.play('attack'); else if (v.ink) v.ink.setFrame('attack');
     fx.burst(up(p, 0.9), 0xffc04a, { count: 18, speed: 1.2, size: 0.2 }); await sleep(seq ? 330 : 160);
     sfx.lava(); fx.kick(0.35); fx.flash(up(p, 1), fire, { size: 2.6 });
     for (let k = 1; k <= 3; k++) { for (const t of ev.lane) { const w = world(t.x, t.z); fx.burst(up(p.clone().lerp(w, k / 3), 0.7), k % 2 ? fire : 0xffc04a, { count: 12, speed: 1.8, size: 0.32, life: 0.6 }); } await sleep(55); }
@@ -5292,7 +5294,7 @@ const auraSeen = (u) => u.alive && (u.team === 'player' || (!unseen(u) && !teamF
 function auraRest(u) {
   if (!started || !auraSeen(u) || isProp(u)) return 0;
   if (u.type === 'kaelArbiter') return isHold(state) ? Math.min(1, 0.25 + 0.2 * state.turnNumber) : 0.6;
-  if (u.type === 'thermaFire') return 0.85;   // the fire never goes out
+  if (u.type === 'thermaFire') return hasSpriteArt('thermaFire') ? 0.35 : 0.85;   // the fire never goes out; her drawings have flames of their own
   if (u.zerk) return views.get(u.id).ink && views.get(u.id).ink.form !== 'zerk' ? 0 : 0.9;
   if (u.status && AURA_ULTS.some((k) => u.status[k])) return 0.8;
   if (u.cmd && state.cmd && ultReady(state, u.team)) { const f = fieldLeader(state, u.team); return !f || f.id === u.id ? 0.75 : 0; }
@@ -5594,7 +5596,7 @@ function inkBillboards() {
       if (z && !busy) v.ink.setForm('zerk'); else if (!z && zu && zu.alive) v.ink.setForm('');
       if (v.ink.state === 'warn') v.ink.flip.rotation.z += Math.sin(T * 34) * 0.035 * Math.max(0, Math.sin(T * 2.6 + v.phase));   // the head shake comes in fits
     }
-    if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) v.ink.setFrame(r0); }
+    if ((v.ink.state === 'idle' || (!busy && (v.ink.state === 'windup' || v.ink.state === 'flare') && v.ink.has('flare')) || v.ink.state === 'warn' || v.ink.state === 'ult' || v.ink.state === 'blaze' || v.ink.state === 'ready') && !(v.ink.seq && v.ink.seq(v.ink.state))) {  const r0 = restFrame(v); if (r0 !== v.ink.state) { if (v.ink.state === 'blaze' && v.ink.seq('cool')) coolDown(v); else v.ink.setFrame(r0); } }
     if (v.ink.tick) v.ink.tick(T);   // v2.51 frame loops (Kira's idle)   // v2.50.2 aura ULT form   // v2.46 attack / hit / walk lean (screen-plane tilt)
     const b = v.ink.entry.loops && v.ink.entry.loops.idle && !(state.tell && state.tell.by === v.id) ? 0 : 0.5 + 0.5 * Math.sin(T * 2.1 + v.phase * 1.7);   // drawn idle loops breathe on their own
     v.ink.flip.scale.set(v.sign * (1 + 0.018 * (1 - b)), 1 + 0.026 * b, 1);
@@ -5609,6 +5611,8 @@ function inkBillboards() {
 // pose is its ULT form, if the art has one; otherwise idle.
 const AURA_ULTS = ['infernoAura', 'bloodFrenzy'];
 const tellPose = (t) => (t.kind === 'ring' || t.kind === 'coil' ? 'flare' : 'windup');
+// v2.197 the ULT has burnt out: a drawn 'cool' sequence (fire goes out, smoke, she straightens up), then back to rest
+function coolDown(v) { const ms = v.ink.play('cool'); after(ms + 250, () => { if (v.ink.state === 'cool') v.ink.setFrame(restFrame(v)); }); }
 function restFrame(v) {
   if (!v.ink) return 'idle';
   const u = state && U(v.id);
@@ -5616,7 +5620,7 @@ function restFrame(v) {
   if (v.ink.has('ult')) {
     if (v.castUntil && gameNow() < v.castUntil) return v.ink.state;   // commander ULT cast pose
     const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');
-    if (on) return 'ult';
+    if (on) return v.ink.has('blaze') ? 'blaze' : 'ult';   // v2.197 'blaze' = art that keeps moving while the ULT burns
   }
   if (state.tell && state.tell.by === u.id && v.ink.has('flare')) return tellPose(state.tell);   // v2.141 Dad stays wound up until the swing lands
   if (rageFull(u) && v.ink.has('warn')) return 'warn';   // v2.71 London Beak, about to snap

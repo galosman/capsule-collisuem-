@@ -18,6 +18,7 @@ await open('dev'); await click('#btnTeam'); await wait(900); ok(await inTeam(), 
 await page.fill('#teamSearch', 'glasses'); await wait(500); await shot('1-team');
 await ev(() => { window.__capsule.profile.setTeam(['thermaFire', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); }); await click('#btnTeamBack'); await wait(300);
 await ev(() => { window.__capsule.profile.setTeam(['thermaFire', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem']); });
+await open('dev');   // her drawings are loaded at the start for whoever is on the team
 await click('#segMode button[data-v=skirmish]'); await click('#btnStart'); await until(() => window.__capsule.started); await until(() => (window.__capsule.spriteLoadsLeft ? window.__capsule.spriteLoadsLeft() === 0 : true), null, 15000); await wait(3000);
 const id = await ev(() => {
   const c = window.__capsule, s = c.state, t = s.units.find((u) => u.type === 'thermaFire'); if (!t) return null;
@@ -26,7 +27,7 @@ const id = await ev(() => {
   foes.forEach((f, i) => { f.x = 2 + i; f.z = 3; f.hp = f.maxHp; });
   for (const u of [t, ...foes]) { c.views.get(u.id).root.position.copy(c.world(u.x, u.z)); }
   s.ult.player.meter = 200; s.ap = 6; c.refresh(); c.select(t.id); return t.id;
-}); ok(!!id, 'she is in the fight'); await wait(1800); await shot('2-board');
+}); ok(!!id, 'she is in the fight'); if (process.env.ART !== 'classic') ok(await ev((k) => { const i = window.__capsule.views.get(k).ink; return !!(i && i.seq('charge') && i.seq('ko') && i.has('blaze')); }, id), 'in her own drawings'); await wait(1800); await shot('2-board');
 ok(await ev(() => /Flame Burst/i.test(document.querySelector('#btnAbility').textContent + document.querySelector('#btnAbility').title) || !document.querySelector('#btnAbility').disabled), 'Flame Burst ready');
 await click('#btnAbility'); await wait(1200); const p = await ev(() => window.__capsule.screenOf(3, 3)); await page.touchscreen.tap(p.x, p.y); await wait(700); console.log(await page.textContent('#preview')); await shot('3-aim');
 const hp0 = await ev((k) => window.__capsule.state.units.find((u) => u.id === k).hp, id);
@@ -35,4 +36,10 @@ for (let i = 0; i < 6; i++) { await wait(180); await shot('4-burst' + i); }
 await until(() => !window.__capsule.busy); await wait(500); ok(await ev(([k, a]) => window.__capsule.state.units.find((u) => u.id === k).hp === a - 6, [id, hp0]), 'it costs her 6 health'); await shot('5-after');
 await click('#ultBtn'); await wait(500); await ev(() => { const b = [...document.querySelectorAll('#ultPanel [data-k], #ultPanel [data-key], #ultPanel button')].find((x) => /meltdown/i.test(x.textContent)); if (b) b.click(); }); await wait(500); ok(/meltdown/i.test(await page.textContent('#ultPanel')), 'Meltdown in the ULT list'); await shot('6-ult');
 await click('#ultUse'); ok(await until((k) => !!(window.__capsule.state.units.find((u) => u.id === k).status || {}).infernoAura, id, 8000), 'she melts down'); await wait(1500); await shot('7-melt'); await until(() => !window.__capsule.busy, null, 20000); await wait(600); await shot('8-end');
+if (process.env.ART !== 'classic') {   // v2.197 she keeps charging while it burns; once it is over the fire goes out and she straightens up
+  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'blaze', id, 8000), 'the fireball stays in her hands while Meltdown burns');
+  await ev((k) => { const u = window.__capsule.state.units.find((q) => q.id === k); delete u.status.infernoAura; }, id);
+  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'cool', id, 8000), 'then the fire dies down'); await wait(500); await shot('9-cool');
+  ok(await until((k) => window.__capsule.views.get(k).ink.state === 'idle', id, 8000), 'and she is ready again');
+}
 const bad = logs.filter((l) => /error/i.test(String(l)) && !/404/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 4).join(' | ')); await browser.close();

@@ -2,7 +2,7 @@
 // "she can literally burst flames out her hands"): the opposite of the support on the field (glasses.js). Dangerous up close,
 // fragile, and the fire costs her too. How she fights, the numbers and all words are Claude's picks. TESTERS ONLY: `tester: true`
 // keeps her out of the ROSTER until openTesterUnits() (rules.js, called by main.js); delete the flag to open her to everybody.
-// Art: Therma's own drawings (manifest `as`) + an aura that never goes out. Her own sheet = a manifest entry `thermaFire`.
+// Art: Justin's seven sheets (v2.197, tools/cut-fire-therma.py). Still missing: her walk.
 export const FIRE = { mult: 0.9, burn: { dmg: 6, turns: 2, color: 0xff6a1e }, heat: 6 };   // heat = health every Flame Burst costs her, never her last point
 export const THERMA_FIRE = {
   name: 'Therma, Glasses Off', element: 'Fire', human: true, roster: true, tester: true, hp: 82, atk: 27, def: 9, move: 3, range: 1, crit: 0.08, movement: 'stride', lavaImmune: true,
