@@ -114,6 +114,7 @@ export const sfx = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42, t + 0.09); g.gain.setValueAtTime(0.42, t + sec * 0.78); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
     s.connect(f).connect(g).connect(out.fx); s.start(t); tone(62, sec * 0.9, { type: 'triangle', vol: 0.12, slide: -14 });
   },
+  freeze: (v = 1) => { noise(0.4, { vol: 0.16 * v, freq: 6500 }); for (const [d, f] of [[0, 2100], [0.05, 2800], [0.11, 2400], [0.17, 3300], [0.26, 2900]]) { tone(f, 0.16, { type: 'triangle', vol: 0.05 * v, delay: d, slide: 300 }); noise(0.04, { vol: 0.12 * v, freq: 5200, delay: d }); } tone(170, 0.5, { type: 'triangle', vol: 0.1 * v, slide: -70 }); },   // v2.199 ice cracking along the ground
   lava: () => { noise(0.25, { vol: 0.15, freq: 600 }); tone(120, 0.25, { type: 'sawtooth', vol: 0.07, slide: -40 }); },
   turn: () => { tone(392, 0.14, { type: 'triangle', vol: 0.09 }); tone(523, 0.2, { type: 'triangle', vol: 0.09, delay: 0.12 }); },
   enemyTurn: () => { tone(300, 0.16, { type: 'sawtooth', vol: 0.06 }); tone(220, 0.24, { type: 'sawtooth', vol: 0.06, delay: 0.13 }); },

@@ -12,6 +12,8 @@ export const PORTRAITS = {
   enforcer: 'assets/portraits/enforcer.jpg',
   // v2.19 Quota humans: Justin's pixel art, cropped square.
   londonBeak: 'assets/portraits/londonBeak.jpg',
+  thermaMoods: 'assets/avatars/therma.webp',
+  thermaIce: 'assets/portraits/thermaIce.jpg',   // v2.199 Justin's ice sheet
   thermaFire: 'assets/portraits/thermaFire.jpg',   // v2.195 from Justin's glasses close-up, eyes turned to fire
   scrapper: 'assets/portraits/scrapper.jpg',
   thug: 'assets/portraits/thug.jpg',

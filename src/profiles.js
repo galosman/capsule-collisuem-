@@ -3,6 +3,7 @@
 // All markup and CSS are created here so index.html needs no changes.
 import { moreHTML, shortSkill, shortTrait } from './skillText.js';
 import { CARDS_ON } from './cards.js';
+import { moodText } from './thermaMoods.js';
 import { COLISEUM_STAGES } from './stagesData.js';
 import { rivalOf } from './rivals.js';
 import { rivalById } from './ladderRivals.js';
@@ -211,7 +212,7 @@ export function initProfiles(ctx) {
     }
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
-    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && '⚡ Stunned'].filter(Boolean);
+    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && (st.iced ? '❄ Frozen solid' : '⚡ Stunned'), st.rime && '❄ Feet frozen', (u.base || base.forms) && u.id && '◆ ' + moodText(u)].filter(Boolean);
     const art = foeLook(u.type, u.team) ? null : portraitOf(u.type);   // an enemy dressed as a local shows that drawing
     const html = (art ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + art + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
@@ -222,7 +223,7 @@ export function initProfiles(ctx) {
       '<div class="pfTbl" style="--rc:' + col + '">' + rows + '</div>' +
       '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are ' + (CARDS_ON ? 'bonuses from cards.' : 'active bonuses.') + '</div>' +
       (c.ability ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability.name) + '</b> · ' + c.ability.cost + ' AP<br>' + moreHTML(shortSkill(c.ability), c.ability.desc) + '</div>' : '') +
-      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + monsterUltOf(u.type).turns + ' turns, ' + usesText(monsterUltOf(u.type).uses) + ', ' + ultSpeed(monsterUltOf(u.type).charge) + '<br>' + moreHTML(monsterUltOf(u.type).short + '.', monsterUltOf(u.type).desc) + '</div>' : '') +
+      (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + (monsterUltOf(u.type).turns ? monsterUltOf(u.type).turns + ' turns, ' : '') + usesText(monsterUltOf(u.type).uses) + ', ' + ultSpeed(monsterUltOf(u.type).charge) + '<br>' + moreHTML(monsterUltOf(u.type).short + '.', monsterUltOf(u.type).desc) + '</div>' : '') +
       (c.special ? '<div class="pfBox sp"><b style="color:#d9b8ff">◆ ' + esc(c.special.name) + '</b> · ' + c.special.cost + ' AP dash<br>' + moreHTML(shortSkill(c.special), c.special.desc) + '</div>' : '') +
       (!c.ability && !c.special && !c.isSymbol && !/^No ability/.test(c.trait || '') ? '<div class="pfBox">No ability — this one wins with raw stats.</div>' : '') +
       (perks.length ? '<div class="pfBox"><b>Perks:</b> ' + esc(perks.join(' · ')) + '</div>' : '') +

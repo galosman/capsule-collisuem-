@@ -26,11 +26,11 @@ export const CRACKS_AIR = 1.3;   // from this power on the air itself cracks lik
 // How strong somebody's power-up is (1 = a commander) and how long they gather it, in ms. Kael is the strongest on purpose.
 export const POWER = {
   kaelArbiter: { p: 2, ms: 1700 }, kael: { p: 1.7, ms: 1500 }, fieldKael: { p: 1.7, ms: 1500 },
-  londonBeak: { p: 1.35, ms: 700 }, thermaFire: { p: 1.25, ms: 800 }, seraphina: { p: 1.15, ms: 850 }
+  londonBeak: { p: 1.35, ms: 700 }, thermaFire: { p: 1.25, ms: 800 }, thermaIce: { p: 1.2, ms: 900 }, seraphina: { p: 1.15, ms: 850 }
 };
 export const powerOf = (id, monster = false) => POWER[id] || (monster ? { p: 0.85, ms: 600 } : { p: 1, ms: 800 });
 // The light of an aura. Anything not listed uses the character's ink colour.
-export const AURA_COLOR = { kael: 0xff3d24, fieldKael: 0xff3d24, kaelArbiter: 0xff3020, londonBeak: 0xff4a2a, thermaFire: 0xff6a1e };
+export const AURA_COLOR = { kael: 0xff3d24, fieldKael: 0xff3d24, kaelArbiter: 0xff3020, londonBeak: 0xff4a2a, thermaFire: 0xff6a1e, thermaIce: 0x6fd0ff };
 export const auraColor = (id, fallback) => (AURA_COLOR[id] !== undefined ? AURA_COLOR[id] : washColor(INK_OF[id] === undefined ? fallback : INK_OF[id]));
 // Strength on screen at one moment: the resting aura, plus the surge on top of it.
 export const auraLevel = (rest, surge, p) => Math.min(2.2, rest * (0.3 + 0.25 * p) + surge * p);

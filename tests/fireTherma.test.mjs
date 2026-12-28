@@ -1,26 +1,20 @@
-// Fire Therma (v2.195), testers only.
+// Fire Therma (v2.195), since v2.199 the fire form of one Therma (thermaMoods.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, cfgOf, ROSTER, openTesterUnits, abilityTargets, performAbility, performMonsterUlt, endTurn, jetTiles, CONFIG, randomTeam, mulberry32 } from '../src/rules.js';
+import { createState, cfgOf, openTesterUnits, abilityTargets, performAbility, performMonsterUlt, endTurn, jetTiles, CONFIG, mulberry32 } from '../src/rules.js';
 import { FIRE, MELTDOWN } from '../src/fireTherma.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
-import { createProfile } from '../src/profile.js';
+openTesterUnits();
 
-const TEAM = ['thermaFire', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'], store = () => ({ getItem: () => JSON.stringify({ team: TEAM }), setItem() {} });
-test('nobody but testers gets her', () => {
-  assert.ok(!ROSTER.includes('thermaFire')); assert.ok(!createProfile(store()).team.includes('thermaFire'));
-  openTesterUnits(); openTesterUnits(); assert.equal(ROSTER.filter((t) => t === 'thermaFire').length, 1);
-  const p = createProfile(store()); assert.ok(p.team.includes('thermaFire')); assert.equal(p.earned('thermaFire'), false, 'not in Story mode');
-  for (let i = 0; i < 40; i++) assert.ok(!randomTeam(6, mulberry32(i)).includes('thermaFire'));
-});
+const TEAM = ['thermaMoods', 'ironKnight', 'seaSerpent', 'shadowFiend'];
 test('dangerous up close, fragile, the opposite of the support', () => {
-  const f = CONFIG.monsters.thermaFire, s = CONFIG.monsters.fieldTherma; assert.ok(f.atk > s.atk * 1.7 && f.range === 1 && f.hp < s.hp && f.def < 12);
+  const f = CONFIG.monsters.thermaFire, s = CONFIG.monsters.thermaMoods; assert.ok(f.atk > s.atk * 1.3 && f.range === 1 && f.def < s.def);
 });
 function setup() {
   const s = createState({ seed: 4, commanders: { player: 'cleo', enemy: 'kael' }, teams: { player: TEAM } }); for (const r of s.board) r.fill('Plains');
-  const t = s.units.find((u) => u.type === 'thermaFire'), foes = s.units.filter((u) => u.team === 'enemy' && !cfgOf(u).isSymbol).slice(0, 3);
-  t.x = 4; t.z = 4; foes.forEach((f, i) => { f.x = 3 + i; f.z = 3; }); return { s, t, foes };
+  const t = s.units.find((u) => u.type === 'thermaMoods'), foes = s.units.filter((u) => u.team === 'enemy' && !cfgOf(u).isSymbol).slice(0, 3);
+  Object.assign(t, { x: 4, z: 4, base: 'thermaMoods', type: 'thermaFire', formLeft: 9 }); foes.forEach((f, i) => { f.x = 3 + i; f.z = 3; }); return { s, t, foes };
 }
 test('Flame Burst hits all three in front, keeps burning and costs her health', () => {
   const { s, t, foes } = setup(), tg = abilityTargets(s, t).find((p) => p.lane.length === 3 && p.z === 3), [ev] = performAbility(s, t, tg.x, tg.z);

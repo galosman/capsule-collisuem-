@@ -16,6 +16,8 @@
 // turn it is cast (it ticks on cast and at the start of each later owner turn, then fades).
 
 import { MELTDOWN } from './fireTherma.js';
+import { MOODS_ULT } from './thermaMoods.js';
+import { PANIC } from './iceTherma.js';
 
 export const MONSTER_ULTS = {
   flameDragon: {
@@ -38,7 +40,9 @@ export const MONSTER_ULTS = {
     short: 'A 3×3 whirlpool within 3 tiles, 2 turns',
     desc: 'Opens a 3×3 whirlpool on a tile within 3 for 2 turns. Enemies caught in it take 9 damage now and at the start of your next turn, and every move that starts inside costs double AP.'
   },
-  thermaFire: MELTDOWN   // a stream in one of four directions (jetTiles in rules.js), the tiles go on burning
+  thermaMoods: MOODS_ULT,   // steady: six free Glasses Off
+  thermaFire: MELTDOWN,   // a stream in one of four directions (jetTiles in rules.js), the tiles go on burning
+  thermaIce: PANIC   // over at once: it has no `turns`, whoever is close misses a turn
 };
 
 export const monsterUltOf = (type) => MONSTER_ULTS[type] || null;

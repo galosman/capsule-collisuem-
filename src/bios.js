@@ -30,6 +30,8 @@ export const BIOS = {
   iceWall: 'Canal water frozen solid in a heartbeat. Fire chews through it; everything else just bounces off.',
   kaelYoung: 'The strongest kid on the Aethel docks, years before anyone handed him a baton. Most of his fights are about getting his little brother home on time.',
   thermaFire: 'Her glasses were never there to protect her. They were there for everybody else. It almost never happens, and she would rather you never saw it.',
+  thermaMoods: 'She holds everybody together, and it adds up. Nobody ever asks what happens when the one who keeps the room calm has had enough.',
+  thermaIce: 'She knows exactly what to tell somebody who panics. She has never found anybody to say it to her. When the glasses come off on a bad day, the room gets very quiet and very cold.',
   londonBeak: 'A gentleman of the fog, always early, always polite. He can wait a very long time for the right moment. What he can\'t do is wait forever.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };

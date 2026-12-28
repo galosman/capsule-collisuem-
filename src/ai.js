@@ -13,7 +13,7 @@ import {
   enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, elementalMultiplier, stunned, stunnedLately,
+  mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -407,6 +407,15 @@ function abilityOptions(state, ctx, prof, u) {
     for (const o of arcOptions(state, u)) {
       const t = targets.find((p) => o.lane.some((q) => q.x === p.x && q.z === p.z) && p.lane.length === o.lane.length && p.lane.every((q, i) => q.x === o.lane[i].x && q.z === o.lane[i].z));
       if (t) out.push({ score: o.foes.reduce((n, f) => n + hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab) + (ab.id === 'flameBurst' && !f.burn && !isProp(f) && !cfgOf(f).isSymbol ? FIRE.burn.dmg * FIRE.burn.turns * 0.25 : 0), 0) - 1.6 - (ab.id === 'flameBurst' ? FIRE.heat * (u.hp < u.maxHp * 0.4 ? 0.5 : 0.25) : 0), action: act(t) });
+    }
+  } else if (ab.id === 'stayBack') {   // v2.199 ice Therma: who can't come closer next turn, or can't get away
+    for (const t of targets) {
+      const f = unitById(state, t.unitId); let v = hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab);
+      for (const o of holdList(state, u, f)) {
+        const c = cfgOf(o), mine = livingUnits(state, u.team).filter((a) => !isProp(a)), hits = mine.some((a) => chebyshev(a, o) <= c.range), comes = mine.some((a) => chebyshev(a, o) <= c.move + c.range);
+        v += hits ? 0.6 : comes ? c.atk * 0.2 : 0.4;
+      }
+      out.push({ score: v - 1.2, action: act(t) });
     }
   } else if (ab.id === 'horusStrike') {
     for (const t of targets) {

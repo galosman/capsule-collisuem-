@@ -33,6 +33,7 @@ export const SHORT = {
   lastCall: () => 'Finish off a weak or lonely enemy next to you, then go again for free.',
   redArc: () => 'Swing the blade and hit every enemy in front of you.',
   flameBurst: () => `Burn every enemy on the 3 tiles in front of her. Costs her ${FIRE.heat} health.`,
+  stayBack: (a) => `Freeze the feet of enemies up to ${a.range} tiles away: no walking on their next turn.`,
   leap: () => 'Skip diagonally over a block and land 2 tiles away.',
   phaseThrough: () => 'Step through somebody next to you to their far side.'
 };

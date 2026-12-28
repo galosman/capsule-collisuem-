@@ -9,21 +9,23 @@
 // with a similar ULT gets the same brain by naming the same `play` (Justin: "we're probably gonna have similar ults and reuse these"):
 //   'flames'  hurts everybody next to the caster (dmg, turns)          'grove'  heals and protects friends in a square (heal, cut, radius)
 //   'jet'     a stream in one direction that leaves the ground burning (dmg, ground, reach)
+//   'drug'    six free Glasses Off, two people each time, before anybody swings
+//   'panic'   everybody close misses a turn, friends too (radius)
 //   'frenzy'  hits harder and drinks the damage back (steal, drain)    'pool'   hurts and slows a square of foes (dmg, range, radius)
 // A new kind of ULT needs a new `play` with a case in setUp / lastCast, and one in spotBonus if standing somewhere matters.
 import {
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
-  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS
+  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, ultKey
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { sealed } from './domes.js';
 
 export const SENSE = {
-  need: { flames: 24, grove: 26, pool: 30, jet: 34 },   // what a cast has to be worth
+  need: { flames: 24, grove: 26, pool: 30, jet: 34, panic: 46, drug: 30 },   // what a cast has to be worth
   kill: 20, commander: 8, later: 0.7,                        // a KO, the enemy commander caught, a hit that only comes next turn
   walk: 4, risk: 0.6, better: 14,                            // price of an AP spent walking, of a point of extra danger; how much better the spot has to be
   // Only one ULT per turn, so the stronger one goes first (points of win rate one cast brings, tools/ult-sim.mjs).
-  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
+  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
   gather: 0.2, stay: 0.3, flee: 0.32, burn: 0.12             // spotBonus, in scores per point
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
@@ -34,7 +36,7 @@ const inZone = (zn, x, z) => zn.tiles ? zn.tiles.some((t) => t.x === x && t.z ==
 const power = (m, type, f, dmg = m.dmg) => Math.max(1, Math.round(dmg * elementalMultiplier(type, f.type)));
 const on = (u, id) => !!(u.status && u.status[id]);
 // An ULT that has been charged for a long time brings nothing in the bank: the bar gets lower, down to half.
-const bar = (s, u) => SENSE.need[monsterUltOf(u.type).play] / Math.min(2, Math.max(1, ultPoints(s, u.team, u.id) / monsterUltOf(u.type).charge));
+const bar = (s, u) => SENSE.need[monsterUltOf(u.type).play] / Math.min(2, Math.max(1, ultPoints(s, u.team, ultKey(u)) / monsterUltOf(u.type).charge));
 
 // One foe caught by flames or water: this pulse, and the next one unless it gets away.
 function caught(m, type, f) {
@@ -117,6 +119,20 @@ export function setUp(s, R, patient = true) {
         if (v > 0 && (!top || v > top.v)) top = { v, p, at: lane[0] };
       }
       if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.at.x, top.at.z));
+    } else if (m.play === 'drug') {   // how many people it reaches who matter this round
+      if (stuck || !patient) continue;
+      const reach = (a, b) => chebyshev(a, b) <= cfgOf(a).move + cfgOf(a).range, near = (o) => o !== u && !cfgOf(o).isSymbol && cfgOf(o).atk > 0 && chebyshev(o, u) <= 5;
+      const calm = R.foes.filter((f) => near(f) && R.mine.some((a) => reach(f, a))).length, fire = s.ap >= CONFIG.attackCost * 2 ? R.mine.filter((a) => near(a) && swingsLeft(s, a) && R.foes.some((f) => reach(a, f))).length : 0;
+      const v = 9 * calm + 7 * fire; if (v >= bar(s, u)) take(v, cast(u.x, u.z));
+    } else if (m.play === 'panic') {   // the turns the others lose against the ones her own people lose
+      const home = R.danger(u, u.x, u.z), meets = (a, side) => side.some((b) => chebyshev(a, b) <= cfgOf(a).move + cfgOf(a).range), turn = (a) => cfgOf(a).atk + (cfgOf(a).ability ? 8 : 4); let top = null;
+      for (const p of spots) {
+        let gain = 0; for (const o of panicList(s, { ...u, x: p.x, z: p.z })) if (o.id !== u.id) gain += (o.team === u.team ? -turn(o) : stunned(s, o) ? 0 : turn(o)) * (meets(o, o.team === u.team ? R.foes : R.mine) ? 1 : 0.35);
+        if (gain < bar(s, u)) continue;
+        const v = gain - SENSE.walk * p.cost - (p.cost ? SENSE.risk * 0.3 * (R.danger(u, p.x, p.z) - home) : 0);
+        if (v > 0 && (!top || v > top.v)) top = { v, p };
+      }
+      if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(u.x, u.z));
     } else if (m.play === 'frenzy') {
       // Right before the first blow. A hurt Fiend gets the most out of it, it drinks the damage back.
       if (stuck || u.hp <= m.drain * 2 || s.ap < CONFIG.attackCost || !swingsLeft(s, u) || !attackTargets(s, u).length) continue;

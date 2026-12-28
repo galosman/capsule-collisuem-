@@ -18,6 +18,8 @@ import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
+import { ICE } from './iceTherma.js';
+import { MOOD } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
@@ -691,12 +693,17 @@ export function cfgOf(u) {
     if (!zc) { zc = { ...c, ability: c.zerkAbility }; zerkCache.set(c, zc); }
     c = zc;
   }
+  if (held(u)) {   // v2.199 feet frozen to the floor
+    let hc = heldCache.get(c);
+    if (!hc) { hc = { ...c, move: 0 }; heldCache.set(c, hc); }
+    c = hc;
+  }
   if (!u.wings || c.flying || c.isSymbol) return c;
   let w = wingCache.get(c);
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
   return w;
 }
-const aliasCache = new Map();
+const aliasCache = new Map(), heldCache = new Map();
 function leadCfg(u) {
   if (!u.lead && u.alias) {   // v2.64 story: the enemy Symbol under its own name; v2.81 enemies dressed as locals
     const b = jammed(u) ? jamCfg(modCfg(u)) : modCfg(u); let a = aliasCache.get(u.alias);
@@ -1012,7 +1019,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.iced; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -1268,10 +1275,12 @@ function domeTurn(s, team) {
 // Charged like the commander's: own speed, own number of uses (0 AP). A monster whose ULT is
 // still running has to wait until it is over. Effects last a few of the owner's turns: auras/frenzy live in u.status,
 // zones (Sanctuary Grove, Maelstrom) in s.zones {id, team, by, x, z, r, turns}.
-export const mUltLeft = (s, u) => Math.max(0, monsterUltOf(u.type).uses - Number((s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[u.id]) || 0));
+// Somebody who changed form has another ULT, charged and counted on its own.
+export const ultKey = (u) => (u.base && u.base !== u.type ? u.id + ':' + u.type : u.id);
+export const mUltLeft = (s, u) => Math.max(0, monsterUltOf(u.type).uses - Number((s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[ultKey(u)]) || 0));
 export const mUltSpent = (s, u) => !mUltLeft(s, u);
-export const mUltPct = (s, u) => pctOf(ultPoints(s, u.team, u.id), monsterUltOf(u.type).charge);
-export const mUltCharged = (s, u) => ultPoints(s, u.team, u.id) >= monsterUltOf(u.type).charge;
+export const mUltPct = (s, u) => pctOf(ultPoints(s, u.team, ultKey(u)), monsterUltOf(u.type).charge);
+export const mUltCharged = (s, u) => ultPoints(s, u.team, ultKey(u)) >= monsterUltOf(u.type).charge;
 export const mUltRunning = (s, u) => { const id = monsterUltOf(u.type).id; return !!(u.status && u.status[id]) || zonesOf(s).some((zn) => zn.id === id && zn.by === u.id); };
 export const mUltReady = (s, team) => !ultThisTurn(s, team) && mUltUnits(s, team).some((u) => mUltCharged(s, u) && !mUltBlocked(s, u));
 // Living monsters of the team that still have an unused ULT (frozen/stunned ones included; see mUltBlocked).
@@ -1285,6 +1294,16 @@ export function mUltBlocked(s, u) {
 export const inZone = (zn, u) => tilesOf(u).some((t) => zn.tiles ? zn.tiles.some((q) => q.x === t.x && q.z === t.z) : Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
 export const zonesOf = (s) => s.zones || [];
 // Sanctuary Grove: share of damage that still gets through for a unit standing in its own team's grove.
+// v2.199 steady Therma's dome: her own people right next to her, and she, take less. One dome counts, not two.
+const domed = (s, at) => !at.cmd && at.type !== 'symbol' && !isProp(at) && s.units.some((t) => t.alive && t.team === at.team && t.type === 'thermaMoods' && (t.id === at.id || chebyshev(t, at) <= MOOD.reach));
+export const underMoodDome = (s, u) => u.alive && domed(s, u);
+// Her meter moves one step; past the end she changes form. Returns {from, to, form?}.
+function shiftMood(s, u, by) {
+  const from = u.mood || 0; u.mood = from + by; const out = { from, to: u.mood };
+  if (Math.abs(u.mood) >= MOOD.steps) { const c = CONFIG.monsters[u.type]; u.base = u.type; out.form = c.forms[by > 0 ? 'hot' : 'cold']; u.type = out.form; u.mood = 0; u.formLeft = MOOD.turns; }
+  return out;
+}
+function calmBack(u) { const from = u.type; u.type = u.base; delete u.formLeft; u.mood = 0; return { type: 'mood', unitId: u.id, team: u.team, from, to: u.type }; }
 const sanctuaryCut = (s, u) => (zonesOf(s).some((zn) => zn.id === 'sanctuary' && zn.team === u.team && inZone(zn, u)) ? 1 - MONSTER_ULTS.forestGolem.cut : 1);
 // Maelstrom: an enemy whirlpool under the unit doubles the AP cost of its moves.
 export const inMaelstrom = (s, u) => zonesOf(s).some((zn) => zn.id === 'maelstrom' && zn.team !== u.team && inZone(zn, u) && !shut(s, zn, u));
@@ -1347,9 +1366,11 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   if (!m || s.winner || s.turn !== u.team || !u.alive || !commanderOfTeam(s, u.team) || ultThisTurn(s, u.team) || !mUltCharged(s, u) || mUltSpent(s, u) || mUltBlocked(s, u)) return null;
   const at = m.kind === 'tile' ? { x, z } : { x: u.x, z: u.z };
   if (m.kind === 'tile' && !mUltTargets(s, u).some((p) => p.x === x && p.z === z)) return null;
-  const g = s.ult[u.team]; spendUlt(s, u.team, u.id); g.spent[u.id] = Number(g.spent[u.id] || 0) + 1;
+  const g = s.ult[u.team]; spendUlt(s, u.team, ultKey(u)); g.spent[ultKey(u)] = Number(g.spent[ultKey(u)] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
-  if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
+  if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
+  else if (m.id === 'panic') { ev.iced = panicList(s, u).map((o) => { const at = nextStamp(s, o.team); setStatus(o, 'stun', at); setStatus(o, 'iced', at); o.stunTurn = s.turnNumber; return o.id; }); }
+  else if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
   else { const zn = m.reach ? { id: m.id, team: u.team, by: u.id, x: u.x, z: u.z, r: m.reach, turns: m.turns, tiles: jetAt(s, u, m.reach, x, z) } : { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }
   syncDeaths(s);
   return ev;
@@ -1553,7 +1574,7 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
-export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line));   // a charging Solarion may still move (double AP)
+export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || doneFor(s, u)) && !(u.free && u.free.move);
@@ -1572,6 +1593,13 @@ export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 export const justIn = (s, u) => !!u.cameIn && u.cameIn === turnStamp(s);
 export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun === turnStamp(s)) || justIn(s, u);
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
+// v2.199 ice Therma. `rime` = feet frozen: no walking on that turn, everything else works. `iced` = frozen solid (a stun with its own look).
+export const held = (u) => !!(u.status && u.status.rime);
+export const canHold = (s, f) => !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !cfgOf(f).solid && !isBoss(s, f) && !fogged(s, f) && !held(f) && !(f.rimed !== undefined && s.turnNumber - f.rimed <= 1);
+// Who Stay Back holds: the target and the enemies right next to them
+export const holdList = (s, u, f) => livingUnits(s, f.team).filter((o) => chebyshev(o, f) <= ICE.spread && canHold(s, o) && !beyond(u, o) && !shut(s, u, o));
+export const panicList = (s, u) => livingUnits(s).filter((o) => o !== u && !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && !isBoss(s, o) && chebyshev(o, u) <= monsterUltOf(u.type).radius && !shut(s, u, o) && (o.team === u.team || (!fogged(s, o) && !beyond(null, o))));
+const nextStamp = (s, team) => (s.turnNumber + (team === s.turn || team === 'player' ? 1 : 0)) + ':' + team;   // that team's next turn
 export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {
   if (state.winner || state.turn !== unit.team || !unit.alive || isRooted(unit) || unit.frozen || treeRooted(state, unit) || movedOut(state, unit) || stunned(state, unit) || isProp(unit)) return [];
@@ -1710,6 +1738,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   if (state.domes) raw *= (1 + (o.counter ? 0 : stackBonus(attacker).atk)) * (1 - stackBonus(defender).def);   // stacks from a dome
   raw *= grownMult(state, attacker.team, defender);
+  if (domed(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender)) raw *= 1 - MOOD.dome;
   if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
   const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
@@ -1723,7 +1752,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
     normal: fin(raw),
     crit: fin(raw * CONFIG.critMultiplier),
     guard: gf, bonus, missMult,
-    mult, pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, tree: !!(state.zones && defender.team !== attacker.team && treeCut(state, defender) < 1), weak: !!(state.alone && state.alone[attacker.team] && !attacker.solo), led, close, line: line < 1, squad: sqd > 0,
+    mult, moodDome: domed(state, defender), pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, tree: !!(state.zones && defender.team !== attacker.team && treeCut(state, defender) < 1), weak: !!(state.alone && state.alone[attacker.team] && !attacker.solo), led, close, line: line < 1, squad: sqd > 0,
     critChance: ac.crit + (state.field && !o.counter ? teamUp(state, attacker, 'crit', aPos) : 0)
   };
 }
@@ -1881,6 +1910,8 @@ export function endTurn(state) {
     const st = u.status; if (!st) continue;
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;
+    if (st.iced && st.iced === ending) delete st.iced;
+    if (st.rime && st.rime === ending) { delete st.rime; u.rimed = state.turnNumber; }
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
     if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
@@ -1903,6 +1934,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
   if (state.domes) for (const d of domesOf(state)) if (d.team !== state.turn) for (const u of underDome(state, d)) if (u.team === state.turn) u.domed = state.turnNumber;   // spent this turn locked in
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
+  for (const u of state.units) if (u.alive && u.formLeft && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;
@@ -2196,7 +2228,7 @@ export function canSwap(state, u, a, range) {
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -2268,6 +2300,10 @@ export function performAbility(state, u, x, z) {
     const splash = near.map((f) => [f, Math.max(1, Math.round(abilityDamage(state, u, f, ab.mult) * ab.splash))]);
     ev.hits.push(hit(state, u, target, main));
     for (const [f, dmg] of splash) { if (state.winner) break; ev.hits.push(hit(state, u, f, dmg)); }
+  } else if (ab.id === 'stayBack') {
+    const f = unitById(state, t.unitId), near = holdList(state, u, f); ev.targetId = f.id;
+    ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+    ev.held = near.filter((o) => o.alive).map((o) => { setStatus(o, 'rime', nextStamp(state, o.team)); return o.id; });
   } else if (ab.id === 'volley') {
     ev.dir = t.dir; ev.lane = t.lane;
     for (const f of foesOn(state, u, t.lane)) {
@@ -2337,7 +2373,7 @@ export function performAbility(state, u, x, z) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
@@ -2351,6 +2387,7 @@ export function performAbility(state, u, x, z) {
     for (const o of t.pair.map((id) => unitById(state, id))) {
       if (ev.calm) { setStatus(o, 'hush', { n: step(hushOf(o)), until: (state.turnNumber + (o.team === 'player' ? 1 : 0)) + ':' + o.team }); delete o.fume; } else setStatus(o, 'fired', step(fireOf(o)));
     }
+    if (!ab.again && CONFIG.monsters[u.type].forms) ev.mood = shiftMood(state, u, ev.calm ? -1 : 1);
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
     const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
