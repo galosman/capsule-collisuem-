@@ -1,7 +1,7 @@
 // v2.114 the leveled passive of Story mode: XP, points, what they do in a fight, and that nothing else changes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, grownFor, levelAt, levelInfo, spent, trackText } from '../src/storyPassive.js';
+import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, FADE, MATCH, cleanPoints, grownFor, levelAt, levelInfo, spent, trackText } from '../src/storyPassive.js';
 import { ZONES, nearestInteractable, stillThere } from '../src/hubZones.js';
 import { STORY_BATTLES } from '../src/storyBattles.js';
 import { createExploreSave } from '../src/exploreSave.js';
@@ -42,4 +42,18 @@ test('beaten packs stay and can be fought again, bosses do not', () => {
     const pos = { x: e.x, z: e.z }; const n = nearestInteractable(z, pos, done); if (e.boss) assert.ok(!n || n.kind !== 'encounter' || n.e !== e); 
   }
   const z = ZONES.ashford, e = z.encounters[0], n = nearestInteractable(z, { x: e.x, z: e.z }, { cleared: () => true, cache: () => true, again: true }); assert.equal(n.e, e);
+});
+
+test('above its own level a fight gives its matching bonus back, up to it nothing changes', () => {
+  for (const [id, f] of Object.entries(FIGHTS)) {
+    let last = 0;
+    for (let n = 1; n <= 30; n++) {
+      const own = f.lv - 1, g = grownFor(pts(0, 0, 0 + Math.min(n, 10)), id); // tactician points: no damage of their own, so only the matching shows
+      if (n <= 10 && n <= own) assert.ok(Math.abs(g.deal - 1 / (1 + MATCH * n)) < 0.002, id + ' ' + n);
+      const p = pts(Math.min(10, Math.ceil(n / 3)), Math.min(10, Math.ceil(n / 3)), 0), h = grownFor(p, id);
+      if (n > own + 2) assert.ok(h.deal >= last - 1e-9, id + ' grows ' + n);
+      last = h.deal; assert.ok(g.deal <= 1.0001, 'the bonus never turns against the enemy: ' + id);
+    }
+    assert.ok(FADE > 0);
+  }
 });

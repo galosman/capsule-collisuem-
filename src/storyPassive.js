@@ -15,6 +15,7 @@ export const TRACKS = {
 export const TRACK_IDS = Object.keys(TRACKS);
 export const TRACK_MAX = 10, LEVEL_MAX = 30;   // Justin: up to level 30, so 29 points, one short of all three tracks full
 export const MATCH = 0.03;   // what the enemy gets back (damage dealt and taken) per point you have up to its own level
+export const FADE = 0.5;    // every point ABOVE the fight's level takes back this much of that (Justin 2026-12-29: level 30 is the casual way through). At its own level a fight is untouched.
 
 // lv = the fight's level, xp = what a win pays. `once` = only the first win.
 export const FIGHTS = {
@@ -56,7 +57,7 @@ export function trackText(t, n) {
 // `f` = the fight's level where it isn't in FIGHTS (prologues, levelSync.js).
 export function grownFor(pts, fightId, f = FIGHTS[fightId]) {
   const n = spent(pts); if (!f || !n) return null;
-  const even = 1 + MATCH * Math.min(f.lv - 1, n), T = TRACKS;
+  const own = f.lv - 1, even = 1 + MATCH * Math.max(0, Math.min(own, n) - FADE * Math.max(0, n - own)), T = TRACKS;
   return { deal: (1 + T.striker.per * pts.striker) / even, take: even / (1 + T.protector.per * pts.protector),
     ult: 1 + T.tactician.per * pts.tactician, ap: Math.floor(pts.tactician / T.tactician.apEvery) };
 }

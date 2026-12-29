@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.208.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.209.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -561,6 +561,7 @@ Current version: **2.208.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Ranked's first three promotions give one Story level each, up to level 3 (`rankGift(best)`, idempotent, run at every start too).
   - `LEVEL_MAX` is 30 now (was 31). Phattra's card has the HARD START badge (`difficultyWarning`), her tomb raid isn't built.
   - Tests `tests/levelSync.test.mjs`, `tools/e2e-levelsync.mjs W H tag` (PART=clamp | fresh | story, URL env without a query for live), sims `node tools/sync-sim.mjs 100 tomb` (header; solid and casual player at every level).
+  - v2.209 a boss gives its matching bonus back above its own level (`FADE` in storyPassive.js; coordinator's call on Justin's "Lv. 30 is the casual way through"). At or below a fight's own level nothing changed. Casual computer at level 20 / 30: Serpent 53 / 91%, Mayor 56 / 87, London Beak 64 / 96 (300 fights each; before 21 / 67, 33 / 64, 35 / 78). Older sims above a boss's own level in this file are from before.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
