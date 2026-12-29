@@ -326,6 +326,7 @@
  "crimsonShade": {
   "as": "shadowFiend"
  },
+  "undeadCassius": {"as": "valen"}, "undeadMaiden": {"as": "slumMother"},
  "kidPip": {
   "as": "errandBoy"
  },
@@ -496,6 +497,8 @@
   "ldnConstable": {"h": 2.38, "smooth": true, "lazy": true},
   "ldnBoss": {"h": 2.27, "smooth": true, "lazy": true},
   "roadSera": {"as": "seraphina"}, "roadLucien": {"as": "lucienGrown"}, "roadCarter": {"as": "slumCoalman"}, "bridgeCaptain": {"as": "ldnBoss"}, "bridgeHauler": {"as": "ldnDocker"}, "bridgeRunner": {"as": "ldnThief"},
+  "valen": {"h": 2.872, "y0": -0.0926, "smooth": true, "lazy": true, "loops": {"idle": {"n": 12, "fps": 5, "i": [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, "walk": {"n": 6, "fps": 8}, "raise": {"n": 6, "fps": 8, "once": true}, "attack": {"n": 5, "fps": 9, "once": true, "hit": 3}, "hit": {"n": 6, "fps": 10, "once": true}, "ko": {"n": 5, "fps": 5, "once": true}}, "reuse": {"flare": {"from": "raise", "i": [0, 1, 2, 3, 4, 5], "fps": 8, "once": true}, "skill": {"from": "attack", "i": [0, 0, 1, 2, 3, 3, 4], "fps": 9, "once": true}, "windup": {"from": "raise", "i": [0, 1, 2, 3, 4, 5], "fps": 8, "once": true}, "plant": {"from": "idle", "i": [0], "fps": 1}, "point": {"from": "raise", "i": [1], "fps": 1}}},
+  "valenBoss": {"as": "valen"}, "warKwame": {"as": "tcKwame"}, "warSora": {"as": "tcSora"}, "warNadia": {"as": "tcNadia"},
   "beakBoss": {"as": "londonBeak"}, "huntSeraphina": {"as": "seraphina"}, "huntLucien": {"as": "lucienGrown"}, "huntGuard": {"as": "tcKwame"}, "huntBrother": {"as": "slumLamplighter"},
   "roadRafi": {"as": "tcRafi"}, "roadKwame": {"as": "tcKwame"}, "roadSora": {"as": "tcSora"}, "roadNadia": {"as": "tcNadia"}, "roadCook": {"as": "baker"}, "roadGuest": {"as": "orangeSeller"}, "pineChief": {"as": "mkRedCloak"}, "pineBrute": {"as": "mkBrute"}, "pineSlinger": {"as": "mkLookout"}, "pineRunner": {"as": "ldnThief"},
   "ldnCoalman": {"h": 2.30, "smooth": true, "lazy": true},

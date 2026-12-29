@@ -32,7 +32,7 @@ for (const id of ids) {
       while (!s.winner && s.turn === t && g++ < 80) { const a = (t === 'player' && s.goal && s.goal.kind === 'rescue' ? autoAction : planAction)(s, t, 'normal', rng); if (!applyAction(s, a, rng)) break; assertInvariants(s); }
       if (!s.winner) endTurn(s);
     }
-    if (s.winner === 'player') w++; const k = s.winner + ':' + s.winReason; why[k] = (why[k] || 0) + 1; turns += s.turnNumber; if (s.units.find((u) => u.type === b.lead).alive) leadUp++;
+    if (s.winner === 'player') w++; const k = s.winner + ':' + s.winReason; why[k] = (why[k] || 0) + 1; turns += s.turnNumber; if (s.units.find((u) => (u.base || u.type) === b.lead).alive) leadUp++;
   }
   console.log(id.padEnd(9), 'win', Math.round(100 * w / N) + '%', 'rounds', (turns / N).toFixed(1), 'lead alive', Math.round(100 * leadUp / N) + '%', JSON.stringify(why), caught ? 'commander caught by a shown attack ' + (caught / N).toFixed(2) + 'x per fight' : '');
 }

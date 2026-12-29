@@ -13,6 +13,7 @@ import { HUNT_SCENES, HUNT_SPEAKERS } from './beakHunt.js';
 import { ROAD_SCENES, ROAD_SPEAKERS } from './seraRoad.js';
 import { THERMA_SPEAKERS } from './thermaStory.js';
 import { RESCUE_SCENES, RESCUE_SPEAKERS } from './thermaRescue.js';
+import { VALEN_SCENES, VALEN_SPEAKERS } from './valenFight.js';
 import { RAFI_SCENES, RAFI_SPEAKERS } from './rafiRoad.js';
 
 export const CAMPAIGN_SPEAKERS = {
@@ -35,7 +36,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RESCUE_SPEAKERS, RAFI_SPEAKERS, BAR_SPEAKERS, THERMA_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RESCUE_SPEAKERS, VALEN_SPEAKERS, RAFI_SPEAKERS, BAR_SPEAKERS, THERMA_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -234,6 +235,7 @@ export const CAMPAIGN_SCENES = {
     { who: 'radio', text: 'You\'re alive! You\'re all alive! ...I mean. Good. Come home.' }
   ],
   ...RESCUE_SCENES,   // v2.192
+  ...VALEN_SCENES,   // v2.208 Therma vs. Valen (valenFight.js)
   ...RAFI_SCENES,   // v2.183 Rafi on the road, meeting Therma (rafiRoad.js)
   ...ROAD_SCENES,   // v2.177 the road northeast (seraRoad.js)
   ...BAR_SCENES,   // v2.179 Off Hours

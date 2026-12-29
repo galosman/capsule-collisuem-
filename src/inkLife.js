@@ -29,6 +29,7 @@ export const ARENA_LIFE = {
   outskirts: { crows: 3, sit: 4, wash: 2, cats: 2, walk: 'nsw', flags: 2, flag: FLAG.south, ground: -0.48 },
   aethel: { crows: 4, flag: FLAG.aethel, ground: -0.48 },
   aethelRed: { crows: 7, flag: FLAG.ruins, ground: -0.48 },
+  warfield: { crows: 9, sit: 5, flag: FLAG.ruins, ground: -0.48 },   // v2.208
   aethelRuins: { crows: 8, flag: FLAG.ruins, ground: -0.48 }
 };
 // sit = crows in the streets (they fly up when you come close); wash = washing lines outside the low walls; washAt = [x, z] cells where one

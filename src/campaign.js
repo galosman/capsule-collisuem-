@@ -24,6 +24,7 @@ import { SQUARE_MISSION } from './squareStory.js';
 import { WAGON_MISSION } from './wagonStory.js';
 import { COLD_MISSION } from './coldStory.js';
 import { HUNT_MISSION } from './beakHunt.js';
+import { VALEN_MISSION } from './valenFight.js';
 import { PRESS_MISSION } from './pressStory.js';
 import { ROAD_MISSION } from './seraRoad.js';
 import { RAFI_MISSION } from './rafiRoad.js';
@@ -52,6 +53,7 @@ export const CHAPTERS = {
   rafiRoad: { id: 'rafiRoad', name: 'A Calm Voice', place: 'The forest road, near Therma City', img: 'assets/avatars/seraphina.webp', line: 'Somebody up the road is telling four bandits to breathe. It is not going well.', ready: true, preview: true, chapter: true },   // v2.183 (rafiRoad.js)
   beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
   pressDay: { id: 'pressDay', name: 'Seraphina the Great', place: 'Civic Hall, Therma City', img: 'assets/avatars/seraphina.webp', line: 'Only the ending of The Night Walk: Therma holds a press conference, and Lucien takes the mic.', ready: true, preview: true, chapter: true },   // v2.183 the same scenes as the end of beakHunt (pressStory.js)
+  valenWar: { id: 'valenWar', name: 'Therma vs. Valen', place: 'Crimsonburg', img: 'assets/avatars/therma.webp', line: 'A city where no tech works, and a king who has been fighting for five hundred years and never lost.', ready: true, preview: true, chapter: true },   // v2.208 prototype (valenFight.js)
   cleoCarpet: { id: 'cleoCarpet', name: 'The Carpet', place: 'The Quota Black Market', img: 'assets/portraits/cleoHood.jpg', line: 'One wagon, a stack of carpets, one nervous brother. One of the carpets has complaints.', ready: true, preview: true, chapter: true },   // v2.148 kept aside
   highScore: { id: 'highScore', name: 'The High Score', place: 'Off Hours, the Outskirts', img: 'assets/avatars/phattra.webp', line: 'Phattra, a quiet bar, and a score nobody has touched in a year.', ready: true, preview: true, chapter: true }   // v2.179 (offHours.js)
 };
@@ -129,6 +131,7 @@ export const MISSIONS = {
   level5: LEVEL5_MISSION,
   kaelWalk: KAEL_WALK_MISSION,
   beakHunt: HUNT_MISSION,
+  valenWar: VALEN_MISSION,   // v2.208
   pressDay: PRESS_MISSION,
   seraRoad: ROAD_MISSION,
   rafiRoad: RAFI_MISSION,

@@ -10,7 +10,7 @@ import { distForTile, closeTilePx, framePoints } from './closeCam.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
@@ -85,7 +85,7 @@ import { FIRE } from './fireTherma.js';
 import { MEND } from './artNurse.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
-import { MOOD, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
+import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
 import { buildMoodDome, moodTexture, iceOn, iceSpike } from './moodLook.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
@@ -98,6 +98,7 @@ import { isEscape } from './escapeGoal.js';
 import { createEscapePlay, NAME_COL } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
+import { createPhasePlay } from './phasePlay.js';
 import { createCaughtPlay } from './caughtPlay.js';
 import { createFallPlay } from './fallPlay.js';
 import { BATH_DARK } from './homeLook.js';
@@ -142,7 +143,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.207.0';
+const VERSION = '2.208.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -156,7 +157,7 @@ const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.sear
 const TESTER = DEV_TOOLS && !DEMO_ON;
 if (TESTER) openTesterUnits();   // before the profile is read, or it would drop them from a saved team
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
+const HUB_THEME = { warfield: 'exploreCrimson', blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
@@ -196,9 +197,9 @@ function pickMusic() {
   if (callNow) { playTheme('darkTalk'); return; }
   if (ex && ex.active) { playTheme(SCENE_MUSIC[ex.scene] || hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
-  const story = match && match.mode === 'mission' && STORY_BATTLES[match.fight];
+  const story = match && match.mode === 'mission' && STORY_BATTLES[match.fight], phase = phaseNow(state);   // v2.208 every phase of a boss fight has its own music
   if (state && state.winner && !(story && story.music && story.goal && story.goal.kind === 'escape')) { playTheme('menu', 3.5); return; }   // a fight you run from keeps its song until you are away
-  playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((story && story.music) || 'stage3') : 'arena');
+  playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((phase && phase.music) || (story && story.music) || 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });
@@ -1517,6 +1518,7 @@ async function playerAbility(unitId, x, z, how) {
   undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
   for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
+  if (!await playPhase(phaseShift(state))) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false;
@@ -1528,7 +1530,7 @@ async function playerAbility(unitId, x, z, how) {
 // v2.194 Human Drug: while Therma has free uses left you go straight on to the next person (CANCEL stops that, the uses stay).
 // v2.199 what this use does to her: one step on the meter, or she loses control
 function moodPreview(s, ab, calm) {
-  if (!CONFIG.monsters[s.type].forms || ab.again) return '';
+  if (!CONFIG.monsters[s.type].forms || ab.again || moodHeld(state)) return '';
   const to = moodOf(s) + (calm ? -1 : 1), side = to > 0 ? 'FIRE' : 'ICE', col = to > 0 ? '#e0561c' : '#2f86cc';
   return Math.abs(to) >= MOOD.steps ? ' · <b style="color:' + col + '">SHE LOSES CONTROL: ' + side + ' for ' + MOOD.turns + ' turns</b>' : ' · her meter: ' + (to ? '<b style="color:' + col + '">' + side + ' ' + Math.abs(to) + ' of ' + MOOD.steps + '</b>' : 'steady again');
 }
@@ -1547,6 +1549,7 @@ async function playerUlt(target) {
   await playUlt(ev);
   if (tk !== runToken) return;
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
+  if (!await playPhase(phaseShift(state))) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false; if (ev.id === 'humanDrug' && keepTalking(U(ev.unitId))) return;
@@ -1590,6 +1593,7 @@ async function playerMUlt(unitId, t) {
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
   await playMonsterUlt(ev);
   if (tk !== runToken) return;
+  if (!await playPhase(phaseShift(state))) return;
   if (state.winner) { finishGame(); return; }
   busy = false; if (ev.id === 'humanDrug' && keepTalking(U(ev.unitId))) return;
   refreshUI(); checkAutoEnd();
@@ -1683,7 +1687,7 @@ async function playPanic(ev, u, v, fx) {
 // She changes form (or is steady again): her power gathers, a flash, and somebody else stands there. from / to = unit types.
 async function playMood(u, from, to) {
   const form = formOf(to), css = form === 'fire' ? '#ff8a3a' : form === 'ice' ? '#9fe0ff' : '#cfe0ff', col = form === 'fire' ? 0xff6a1e : form === 'ice' ? 0x7fd8ff : 0x6fb0ff, side = u.team === 'player' ? 'p' : 'e', tk = runToken;
-  logLine('<b>' + CONFIG.monsters[u.base].name + '</b> ' + (form ? 'loses control: ' + (form === 'fire' ? 'she is <b>on fire</b>' : 'everything around her turns to <b>ice</b>') + ' for ' + MOOD.turns + ' turns.' : 'is steady again.'), side);
+  logLine('<b>' + CONFIG.monsters[u.base].name + '</b> ' + (form ? 'loses control: ' + (form === 'fire' ? 'she is <b>on fire</b>' : 'everything around her turns to <b>ice</b>') + ' for ' + (u.formLeft >= LOCKED ? 'good' : MOOD.turns + ' turns') + '.' : 'is steady again.'), side);
   const p = uPos(u), v0 = views.get(u.id); if (!v0) return; if (unseen(u)) { swapView(u); return; }
   await camWait([u], 200); if (tk !== runToken) return;
   if (form) { await powerUp(v0, { monster: true }); if (tk !== runToken) return; } else { fx.ring(p, col, { max: 1.6, life: 0.5 }); await sleep(220); if (tk !== runToken) return; }
@@ -1706,7 +1710,7 @@ const shieldSizes = (id) => { const u = U(id); return SHIELD.sizes.map((z) => ({
 function shieldInfo(id, size, x, z) {
   const u = U(id), z0 = shieldSize(size), [hot, cold] = shieldOdds(moodOf(u), z0.push), say = (o, css, word) => '<b style="color:' + css + '">' + (o.form ? 'LOSES CONTROL: ' + word : o.to ? (o.to > 0 ? 'FIRE ' : 'ICE ') + Math.abs(o.to) + ' of ' + MOOD.steps : 'steady') + '</b>';
   const tiles = x == null ? null : shieldTiles(SIZE, z0.n, x, z), who = tiles && livingUnits(state, u.team).filter((o) => !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && tilesOf(o).some((t) => tiles.some((q) => q.x === t.x && q.z === t.z)));
-  return (!who ? 'Tap the map to place it.' : who.length ? '<b>−' + Math.round(100 * SHIELD.cut) + '%</b> damage for ' + who.map((o) => (o === u ? 'Therma' : nm(o))).join(', ') + '.' : 'None of your people are under it yet.') + (who && shieldOf(state, u.team) ? ' The old dome goes down.' : '') + '<br>Coin flip: ' + say(hot, '#ff8a4a', 'FIRE') + ' or ' + say(cold, '#6fc4ff', 'ICE');
+  return (!who ? 'Tap the map to place it.' : who.length ? '<b>−' + Math.round(100 * SHIELD.cut) + '%</b> damage for ' + who.map((o) => (o === u ? 'Therma' : nm(o))).join(', ') + '.' : 'None of your people are under it yet.') + (who && shieldOf(state, u.team) ? ' The old dome goes down.' : '') + (moodHeld(state) ? '' : '<br>Coin flip: ' + say(hot, '#ff8a4a', 'FIRE') + ' or ' + say(cold, '#6fc4ff', 'ICE'));
 }
 async function playerShield(id, size, x, z) {
   if (!playerCanAct()) return;
@@ -1723,6 +1727,7 @@ async function playShield(ev, tk) {
   shieldHold = null; sfx.heal(); fx.ring(mid, u.team === 'player' ? 0x7cc0ff : 0xc88aff, { max: zn.n * 0.75 * TS, life: 0.8 });
   logLine('<b>' + name + '</b> puts up a ' + z.name.toLowerCase() + ' dome' + (ev.inside.length ? ' over ' + ev.inside.map((i) => (i === u.id ? 'herself' : nm(U(i)))).join(', ') + ': −' + Math.round(100 * SHIELD.cut) + '% damage.' : '.'), side);
   await sleep(620); if (tk !== runToken) return;
+  if (ev.mood.held) { if (v && v.ink) { v.castUntil = 0; v.ink.setFrame(restFrame(v)); } return; }   // a story fight: her meter doesn't move
   if (!hid) {   // the coin
     fx.text('FIRE?', up(uPos(u), 1.2), { color: '#ff9a5a', size: 0.6, life: 0.5 }); await sleep(230); fx.text('ICE?', up(uPos(u), 1.2), { color: '#9fe0ff', size: 0.6, life: 0.5 }); await sleep(300); if (tk !== runToken) return;
     (ev.hot ? sfx.bright : sfx.block)(); fx.text((ev.hot ? 'FIRE +' : 'ICE +') + z.push, up(uPos(u), 1.2), { color: css, size: 0.85, life: 1.4 });
@@ -3124,6 +3129,25 @@ function caughtEnding(tk) {
   const b = match.mode === 'mission' && mission && STORY_BATTLES[match.fight]; if (!b || !b.last || b.last.kind !== 'caught' || state.winner !== 'player' || state.caught) return false;
   state.caught = true; busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.tell = null; refreshUI(); syncGoal(); caught.play(tk); return true;
 }
+// v2.208 a boss fight in phases: the scenes in between, and how it ends (phasePlay.js; the words are the battle's `scenes` and `last`).
+const phasePlay = createPhasePlay({
+  ...storyPlay, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); },
+  quiet: (on) => { quietNow = on; updateMusic(); }, rest: (v) => { if (v.ink) v.ink.setFrame(restFrame(v)); }
+});
+const phaseScene = steady((steps, ev, tk) => phasePlay.play(steps, ev, tk));
+// After every action of yours and at the start of your turn. True = go on.
+async function playPhase(ev) {
+  const tk = runToken; if (!ev) return true;
+  const steps = ((STORY_BATTLES[match.fight] || {}).scenes || [])[ev.phase] || [], was = busy;
+  busy = true; sel = insp = target = ringId = null; aim = aimPick = null; ultMode = null; undoStack = []; if (cu) cu.close(); syncGoal(); paintGoalChip(); blog.flush();
+  await phaseScene(steps, ev, tk); if (tk !== runToken) return false;
+  busy = was; syncViews(); syncStatus(); syncGoal(); paintGoalChip(); keepFight(); updateMusic(); return true;
+}
+function phaseEnding(tk) {
+  const b = match.mode === 'mission' && mission && STORY_BATTLES[match.fight]; if (!b || !b.last || b.last.kind !== 'phases' || state.winner !== 'player' || state.caught) return false;
+  state.caught = true; busy = true; cancelAuto(); sel = insp = target = ringId = null; aim = aimPick = null; state.tell = null; refreshUI(); syncGoal(); logLine(b.last.log, 'p');
+  phaseScene(b.last.steps, {}, tk).then(() => { if (tk === runToken) finishGame(); }); return true;
+}
 // v2.169 the one you had to keep standing is down: last words, then the result screen (fallPlay.js).
 const fall = createFallPlay({ ...storyPlay, finished: () => { quietNow = false; finishGame(); } });
 const fallOf = () => (match.mode === 'mission' && mission && state.goal && state.goal.keep ? (STORY_BATTLES[match.fight] || {}).fall : null);
@@ -3239,6 +3263,7 @@ function paintGoalText() {
     el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN';
     if (state.goal.save && b.last && b.last.notice) { const q = document.createElement('div'), v = holdSignal(state); q.className = 'sig'; q.textContent = 'JUDE\'S SIGNAL ' + v + '%'; q.style.setProperty('--v', v + '%'); el.appendChild(q); } return;
   }
+  if (g && g.phases && b.phaseChips && (phaseWaits(state) || !state.tell)) { el.textContent = phaseWaits(state) ? b.phaseWait : b.phaseChips[g.phase || 0]; return; }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? state.tell.chip || (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : (b.chip || 'WIN THE FIGHT') + (g && g.snares && g.snares.length ? ' · ' + g.snares.length + ' TRAP' + (g.snares.length > 1 ? 'S' : '') : '');
   if (g && g.kind === 'guard') { const n = Math.max(0, ...livingUnits(state, 'enemy').map((u) => u.fume || 0)); if (n) el.textContent += ' · ANGER +' + Math.round(100 * SOOTHE.anger * n) + '%'; }
@@ -3323,6 +3348,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'heard') await playHeard(ev);
     else if (ev.type === 'spread') await playSpread(ev);
     else if (ev.type === 'wave') await playWave(ev);
+    else if (ev.type === 'phase') await playPhase(ev);
     else if (ev.type === 'objective') await playObjective(ev);
     else if (ev.type === 'fill') { paintGoalChip(); await quotaUI.play(ev); }
     else if (ev.type === 'clock') { paintGoalChip(); await quotaUI.playClock(ev); }
@@ -3453,6 +3479,7 @@ async function playAiAction(a, team, tk) {
     }
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return false;   // auto play
+  if (!await playPhase(phaseShift(state))) return false;
   refreshUI();
   return true;
 }
@@ -3596,7 +3623,7 @@ function paintPassive(w, id, first) {
 
 function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
-  if (storyEnding(runToken) || caughtEnding(runToken) || fallEnding(runToken)) return;
+  if (storyEnding(runToken) || caughtEnding(runToken) || phaseEnding(runToken) || fallEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
   const w = state.winner, tk = runToken; catchInk(w === 'player'); const run = endRun(w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw'); shuffled += 1 + Math.floor(Math.random() * 2);
   keepFight();
@@ -3717,6 +3744,7 @@ async function playerAttack(attackerId, defenderId) {
     if (!ev.of || ev.last) logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
+  if (!await playPhase(phaseShift(state))) return;
   focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   busy = false;
@@ -4842,6 +4870,9 @@ const beakBtn = document.createElement('button'); beakBtn.id = 'btnBeakFight'; b
 chapterBtns.find(([id]) => id === 'beakHunt')[1].after(beakBtn);
 beakBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('beakHunt', 'beak'); });
 // v2.172 the same for Seaperiar.
+const valenBtn = document.createElement('button'); valenBtn.id = 'btnValenFight'; valenBtn.className = 'hidden'; valenBtn.innerHTML = 'JUST THE FIGHT: VALEN<small>PROTOTYPE · SKIPS THE WALK · DOESN\'T CHANGE THE CHAPTER</small>';
+chapterBtns.find(([id]) => id === 'valenWar')[1].after(valenBtn);
+valenBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('valenWar', 'valen'); });
 const seaBtn = document.createElement('button'); seaBtn.id = 'btnSeaFight'; seaBtn.className = 'hidden'; seaBtn.innerHTML = 'JUST THE FIGHT: SEAPERIAR<small>SKIPS THE RUINS · DOESN\'T CHANGE THE CHAPTER</small>';
 chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn);
 seaBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('aethelReturn', 'serpent'); });
@@ -4849,6 +4880,7 @@ seaBtn.addEventListener('click', () => { if (started && !state.winner) return; u
 const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
   { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
+  valenBtn.classList.toggle('hidden', inGame || !story || !originOpen('valenWar', TESTER));
   seaBtn.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
   beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
@@ -5313,6 +5345,7 @@ function missionFight(id, squad, solo = false) {
   match = { mode: 'mission', stage: null, ai: 'normal', style: null, fight: id, squad, ...(solo ? { solo: true } : {}) };
   if (b.yell && b.yell.sounds) for (const [src] of b.yell.sounds) loadClip(src);
   if (b.crashOut) readyMovie(b.crashOut.src);
+  for (const l of b.scenes || []) for (const q of l || []) if (q.movie) readyMovie(q.movie.src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
   if (so.story.goal && so.story.goal.snares && mission) layTraps(so, solo ? () => true : mission.has);   // v2.147 only the traps you laid well
   const y = syncOf(id, (mission && ORIGINS[mission.id]) || null), grown = grownNow(id, y); match.sync = y.info;

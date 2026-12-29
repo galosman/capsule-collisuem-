@@ -1,6 +1,6 @@
 import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
-  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, performShield, diveIfHurt, ultDodged
+  opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, performShield, diveIfHurt, phaseShift, ultDodged
 } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { isDome } from '../src/domes.js';
@@ -60,6 +60,7 @@ export function applyAction(state, action, rng) {
   } else if (action.type === 'dome') {
     if (!performDome(state, state.turn, action.kind, action.x, action.z)) throw new Error('AI proposed an illegal dome: ' + JSON.stringify(action));
   } else throw new Error('unknown AI action ' + JSON.stringify(action));
+  phaseShift(state);   // Therma vs. Valen: the next phase
   diveIfHurt(state);   // the harbor serpent goes under once she is hurt badly in one turn
   return true;
 }

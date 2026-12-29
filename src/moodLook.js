@@ -2,7 +2,7 @@
 // meter over her head, ice on people who are held or frozen, ice spikes that run along the ground. Everything is drawn by code;
 // geometries and materials are shared, main.js only adds and removes the pieces.
 import * as THREE from '../vendor/three.module.min.js';
-import { MOOD, formOf } from './thermaMoods.js';
+import { MOOD, LOCKED, formOf } from './thermaMoods.js';
 import { TS } from './models.js';
 
 const share = (o) => { o.userData.shared = true; return o; };
@@ -40,7 +40,7 @@ export function moodTexture(type, mood, left) {
   g.lineJoin = 'round';
   if (form) {
     g.fillStyle = form === 'fire' ? '#d8491a' : '#2f7fc4'; g.strokeStyle = '#0c0a10'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 9, 240, 46, 14); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = '900 30px "HelveticaNeue-CondensedBlack",Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((form === 'fire' ? 'ON FIRE' : 'ICE COLD') + ' · ' + left, 128, 34);
+    g.fillStyle = '#fff'; g.font = '900 30px "HelveticaNeue-CondensedBlack",Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((form === 'fire' ? 'ON FIRE' : 'ICE COLD') + (left >= LOCKED ? '' : ' · ' + left), 128, 34);
   } else for (let i = -N; i <= N; i++) {
     const x = 128 + i * 35, on = i < 0 ? mood <= i : i > 0 ? mood >= i : true, end = Math.abs(i) === N, r = i === 0 ? 9 : end ? 16 : 12;
     g.beginPath(); if (i === 0) g.arc(x, 32, r, 0, 7); else { g.moveTo(x, 32 - r * 1.3); g.lineTo(x + r, 32); g.lineTo(x, 32 + r * 1.3); g.lineTo(x - r, 32); g.closePath(); }

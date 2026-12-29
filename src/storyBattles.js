@@ -15,6 +15,7 @@ import { HUNT_BATTLE } from './beakHunt.js';
 import { TOLL_BATTLE } from './seraRoad.js';
 import { RAFI_BATTLE } from './rafiRoad.js';
 import { RESCUE_BATTLE } from './thermaRescue.js';
+import { VALEN_BATTLE } from './valenFight.js';
 import { SERPENT } from './serpentTuning.js';
 
 export const STORY_BATTLES = {
@@ -115,6 +116,7 @@ export const STORY_BATTLES = {
   },
   dad: DAD_BATTLE,   // v2.139 the bathroom, end of the same prologue
   rescue: RESCUE_BATTLE,   // v2.192 Therma, Kwame and Sora under the dome (thermaRescue.js)
+  valen: VALEN_BATTLE,   // v2.208 three phases (valenFight.js)
   rafi: RAFI_BATTLE,   // v2.183 keep Rafi standing (rafiRoad.js)
   toll: TOLL_BATTLE,   // v2.177 the toll bridge (seraRoad.js)
   beak: HUNT_BATTLE,   // v2.147 Seraphina and London Beak (beakHunt.js)
@@ -144,7 +146,7 @@ export function storyBattle(id, picks, owns) {
   const b = STORY_BATTLES[id]; if (!b) return null;
   return {
     mapRows: b.rows, apBy: { ...b.ap }, commanders: b.cmd ? { player: b.cmd } : null, field: b.field ? { player: { advisor: 'hero' } } : null,
-    symbolHpMult: { player: HEALTH, enemy: (b.symbolHp || 1) * HEALTH },
+    symbolHpMult: { player: (b.ownHp || 1) * HEALTH, enemy: (b.symbolHp || 1) * HEALTH },
     story: { teams: { player: [b.lead, ...fixSquad(b, picks, owns)], enemy: b.enemy.slice() }, places: b.places, symbol: { enemy: b.symbol }, noSymbol: b.noSymbol, goal: b.goal || null }
   };
 }

@@ -26,6 +26,7 @@ import { marketLooks } from './blackMarketLook.js';
 import { southLooks } from './southLook.js';
 import { ruinsLook } from './ruinsLook.js';
 import { blastLooks } from './blastLook.js';
+import { warLooks } from './warLook.js';
 import { levelFiveLooks } from './levelFiveLook.js';
 import { roadLooks } from './seraRoadLook.js';
 import { createCollapse } from './collapse.js';
@@ -723,7 +724,7 @@ const LOOKS = {
 };
 
 const LOOK_KIT = { THREE, Merge, put, BOX, CYL, CONE, ROCK, QUAD, PRISM, GABLE, hash, finishCity, cellAt, softTexture };
-Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), blastLooks(LOOK_KIT), roadLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT), outskirtsLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
+Object.assign(LOOKS, campaignLooks(LOOK_KIT), marketLooks(LOOK_KIT), southLooks(LOOK_KIT), ruinsLook(LOOK_KIT), levelFiveLooks(LOOK_KIT), blastLooks(LOOK_KIT), warLooks(LOOK_KIT), roadLooks(LOOK_KIT), squareLooks(LOOK_KIT), homeLooks(LOOK_KIT), roomLooks(LOOK_KIT), outskirtsLooks(LOOK_KIT));   // v2.64 story missions, v2.77 the Quota Black Market, v2.78 the South
 
 // v2.39/v2.45 ink art style: units with hand-drawn art are UnitBillboards (inkSprites.js) facing the hub camera.
 // Billboards turn to the hub camera around Y and mirror when walking screen-left.

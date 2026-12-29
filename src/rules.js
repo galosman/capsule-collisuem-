@@ -20,7 +20,7 @@ import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { mendArea } from './artNurse.js';
 import { ICE } from './iceTherma.js';
-import { MOOD, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
+import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
 import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
@@ -477,6 +477,58 @@ function volley(s) {
   }
   return shots.length ? [{ type: 'archers', phase: 'shoot', shots }] : [];
 }
+// A boss fight in phases (v2.208, Therma vs. Valen, valenFight.js): goal.phases = [{}, { below, turn, .. }, ..], goal.phase = where it
+// stands. The next one starts once the boss is down to `below` of his health (or, if `turn` is set, at the start of that round),
+// but every phase lasts at least into the next round. Until then his health can't go under that line, WHATEVER hits him: no burst,
+// level 30 included, can skip a phase or end the fight early. What a phase can bring: `form` 'hot' / 'cold' = Therma (goal.keep) is
+// locked in that form, `strike` { n, part } = the boss cuts down n teammates to what is left (never the last point), `heal` = she has at
+// least this share of her health, `fresh` = full AP and her actions back, `ult` = her form's ULT is ready, `ap` = the boss's AP,
+// `tell` = his new big attacks (the first one in the next round), `adds` { types, every, at } = who stands up again every so many rounds, from the first one on, `clear` = all others go.
+const gateOf = (s) => (s.goal && s.goal.phases && s.goal.phases[(s.goal.phase || 0) + 1]) || null;
+export const phaseNow = (s) => (s && s.goal && s.goal.phases ? s.goal.phases[s.goal.phase || 0] : null);
+export function phaseFloor(s, d) {
+  if (!s.goal || !s.goal.phases || d.team !== 'enemy' || d.type !== s.goal.who) return 0;
+  const n = gateOf(s); return n ? Math.ceil(d.maxHp * n.below) : s.turnNumber <= s.goal.since ? 1 : 0;   // the last one: he can't fall in the very round it began
+}
+export const moodHeld = (s) => !!(s.goal && s.goal.phases);
+// He is at the line, but this phase has only just begun: nothing hurts him until the next round.
+export const phaseWaits = (s) => { const b = moodHeld(s) && theBoss(s); return !!(b && b.hp <= phaseFloor(s, b) && s.turnNumber <= (s.goal.since || 1)); };
+export function phaseShift(s) {
+  const n = gateOf(s), b = n && !s.winner && s.turn === 'player' && theBoss(s); if (!b) return null;
+  if (s.turnNumber <= (s.goal.since || 1) || !(b.hp <= phaseFloor(s, b) || (n.turn && s.turnNumber >= n.turn))) return null;
+  useBoard(s); const g = s.goal, ev = { type: 'phase', boss: b.id, hits: [], cleared: [] };
+  g.phase = ev.phase = (g.phase || 0) + 1; g.since = s.turnNumber; delete s.tell;
+  if (n.tell) g.tell = { ...n.tell, first: s.turnNumber + 1 }; if (n.ap) s.apBy.enemy = n.ap;
+  if (n.clear) for (const u of livingUnits(s, 'enemy')) if (u !== b) { u.hp = 0; u.alive = false; u.downed = true; ev.cleared.push(u.id); }
+  const her = livingUnits(s, 'player').find((u) => (u.base || u.type) === g.keep);
+  if (n.strike) for (const u of livingUnits(s, 'player').filter((q) => q !== her && !isProp(q) && !q.cmd && !cfgOf(q).isSymbol).sort((p, q) => q.hp - p.hp).slice(0, n.strike.n)) {
+    const damage = Math.max(0, Math.min(u.hp - 1, Math.round(u.maxHp * n.strike.part))); u.hp -= damage; ev.hits.push({ unitId: u.id, damage, hpAfter: u.hp });
+  }
+  if (her && n.form) {
+    const base = her.base || her.type, to = CONFIG.monsters[base].forms[n.form]; Object.assign(ev, { unitId: her.id, from: her.type, to });
+    her.base = base; her.type = to; her.mood = 0; her.formLeft = LOCKED; delete her.frozen; delete her.burn; delete her.status;
+    if (n.heal) her.hp = Math.max(her.hp, Math.round(her.maxHp * n.heal)); ev.hpAfter = her.hp;
+    if (n.ult && s.ult) { const q = s.ult.player; q.from = q.from || {}; q.from[ultKey(her)] = ultMeter(s, 'player') - monsterUltOf(to).charge; }
+    if (n.fresh) { delete her.acted; her.abilityUsed = null; }
+  }
+  if (n.fresh) s.ap = ev.ap = apMaxOf(s, 'player');
+  if (n.adds) ev.raised = raiseAdds(s, n.adds);
+  return ev;
+}
+function addsTurn(s) {
+  const a = (phaseNow(s) || {}).adds, n = s.turnNumber - (s.goal.since || 1); if (!a || n <= 0 || n % a.every) return [];
+  const ids = raiseAdds(s, a); return ids.length ? [{ type: 'wave', ids }] : [];
+}
+function raiseAdds(s, a) {
+  const ids = [];
+  a.types.forEach((type, i) => {   // whoever isn't standing comes back
+    if (livingUnits(s, 'enemy').some((u) => u.type === type)) return;
+    const c = CONFIG.monsters[type], at = freeNear(s, a.at[i % a.at.length][0], a.at[i % a.at.length][1]); if (!at) return;
+    const u = { id: 'enemy-p' + s.units.length, type, team: 'enemy', x: at[0], z: at[1], hp: c.hp, maxHp: c.hp, alive: true };
+    if (s.cmd && s.cmd.enemy) u.lead = s.cmd.enemy; s.units.push(u); ids.push(u.id);
+  });
+  return ids;
+}
 const FOR_GOOD = 99;   // berserk turns of a boss whose hat never goes back on
 // Start of a round of yours: spread and waves first, then the countdown. Returns the events to play.
 function goalTurn(s) {
@@ -486,6 +538,7 @@ function goalTurn(s) {
   if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
   if (g.kind === 'rescue') { const ev = digOut(s); if (ev) out.push(ev); if (s.winner) return out; const more = heard(s).filter((t) => t.from === s.turnNumber); if (more.length) out.push({ type: 'heard', out: more.map((t) => t.i) }); }
   if (g.kind === 'rescue' && s.turnNumber > g.turns) { s.winner = 'enemy'; s.winReason = 'escort'; return out; }
+  if (g.phases) { const ev = phaseShift(s); if (ev) out.push(ev); out.push(...addsTurn(s)); }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const b = g.rage && !g.raged && theBoss(s);
@@ -866,6 +919,8 @@ function charge(s, byTeam, d, damage) {
 }
 // v2.69 practice mode (practice.js): with "No KOs" on, a hit stops at 1 HP.
 const noKo = (s) => !!((s.practice && s.practice.noKo) || (s.goal && s.goal.noKo));
+// How low a hit can bring this piece: 1 where nobody can fall, a boss's phase gate (goal.phases below), else 0.
+const lowest = (s, d) => (isProp(d) ? 0 : Math.max(noKo(s) ? 1 : 0, phaseFloor(s, d)));
 export const penalty = (s, team) => (s.ult && s.ult[team] && s.ult[team].pen) || 0;
 export const waveDamage = (s, team) => Math.max(CMD.waveMin, Math.min((s.field && s.field[team] && FIELD[s.field[team].cmd].waveMax) || CMD.waveMax, Math.round(penalty(s, team))));
 // v2.71 London Beak's rage (numbers + the whole idea in rage.js). u.fury = { n: pips, left: turns until he snaps (only
@@ -885,7 +940,7 @@ export function lifeLeft(a, d, abilityId = null) {
 }
 // After a hit: at or under the line = dead on the spot. Marks the event for the animation.
 function cutDeath(s, team, d, ev) {
-  if (!d.cut || d.cut.by !== team || d.hp <= 0 || d.hp > d.cut.hp || noKo(s)) return;
+  if (!d.cut || d.cut.by !== team || d.hp <= 0 || d.hp > d.cut.hp || lowest(s, d)) return;
   d.hp = 0; ev.cutKill = true;
 }
 function snap(s, u) {
@@ -945,7 +1000,7 @@ function syncDeaths(s) {
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
     u.downed = true; if (hasRage(u)) { delete u.zerk; delete u.fury; }
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
-    if (s.goal && s.goal.keep === u.type && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
+    if (s.goal && s.goal.keep === (u.base || u.type) && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (isDome(u)) domeBroke(s, u);
     if (s.zones) s.zones = s.zones.filter((zn) => zn.id !== SHIELD.id || zn.by !== u.id);   // Therma's dome falls with her
@@ -1041,7 +1096,7 @@ function syncPost(s, c) {
 }
 function redirect(s, d, damage, byTeam, ev) {
   if (cfgOf(d).solid) return 0;   // Quota Dome
-  if (noKo(s) && !isProp(d)) damage = Math.min(damage, Math.max(0, d.hp - 1));   // v2.69 practice
+  if (lowest(s, d)) damage = Math.min(damage, Math.max(0, d.hp - lowest(s, d)));   // v2.69 practice, phase gates
   if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
   const st = d.status && d.status.ward;
   if (st && st.hp > 0) { const w = Math.min(st.hp, damage); st.hp -= w; damage -= w; ev.ward = w; if (st.hp <= 0) delete d.status.ward; }
@@ -1304,6 +1359,7 @@ const domed = (s, at) => !at.cmd && at.type !== 'symbol' && !isProp(at) && zones
 export const underMoodDome = (s, u) => u.alive && domed(s, u);
 // Her meter moves one step; past the end she changes form. Returns {from, to, form?}.
 function shiftMood(s, u, by) {
+  if (moodHeld(s)) return { from: 0, to: 0, held: true };   // the story decides when she changes
   const from = u.mood || 0; u.mood = from + by; const out = { from, to: u.mood };
   if (Math.abs(u.mood) >= MOOD.steps) { const c = CONFIG.monsters[u.type]; u.base = u.type; out.form = c.forms[by > 0 ? 'hot' : 'cold']; u.type = out.form; u.mood = 0; u.formLeft = MOOD.turns; u.abilityUsed = null; }
   return out;
@@ -2013,7 +2069,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.alive && u.zerk && u.team === state.turn && --u.zerk <= 0) { delete u.zerk; calmed0.push({ type: 'rage', phase: 'end', unitId: u.id, team: u.team }); }
   if (state.domes) for (const d of domesOf(state)) if (d.team !== state.turn) for (const u of underDome(state, d)) if (u.team === state.turn) u.domed = state.turnNumber;   // spent this turn locked in
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
-  for (const u of state.units) if (u.alive && u.formLeft && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
+  for (const u of state.units) if (u.alive && u.formLeft && u.formLeft < LOCKED && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
   calmed0.push(...hoverTurn(state, lostWings));
   const next = opposing(state.turn);
   state.turn = next;
@@ -2072,7 +2128,7 @@ export function endTurn(state) {
   // Sands of the Dead: burning units take damage at the start of their team's turn.
   for (const u of livingUnits(state, next)) {
     if (!u.burn) continue;
-    const dmg = Math.min(noKo(state) ? u.hp - 1 : u.hp, u.burn.dmg); u.hp -= dmg; charge(state, u.burn.by, u, dmg);
+    const dmg = Math.max(0, Math.min(u.hp - lowest(state, u), u.burn.dmg)); u.hp -= dmg; charge(state, u.burn.by, u, dmg);
     const killed = u.hp <= 0;
     if (killed) { u.alive = false; if (cfgOf(u).isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
     events.push({ type: 'burn', unitId: u.id, damage: dmg, killed, hpAfter: u.hp });
@@ -2099,7 +2155,7 @@ export function endTurn(state) {
     const c = cfgOf(u);
     if (onTerrain(state, u, 'Lava') && c.element !== 'Fire' && !c.lavaImmune) {
       const lb = u.hp;
-      u.hp = Math.max(noKo(state) ? 1 : 0, u.hp - CONFIG.lavaDamage);
+      u.hp = Math.max(Math.min(u.hp, lowest(state, u)), u.hp - CONFIG.lavaDamage);
       charge(state, null, u, lb - u.hp);
       const killed = u.hp <= 0;
       if (killed) { u.alive = false; if (c.isSymbol) { state.winner = opposing(next); state.winReason = 'symbol'; } else checkWipeout(state); }
@@ -2123,7 +2179,7 @@ export const monstersLeft = (state, team) => livingUnits(state, team).filter((u)
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {
   if (state.winner || state.practice) return;
-  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && (wavesLeft(state) || stuckLeft(state).length))) { state.winner = opposing(t); state.winReason = 'wipeout'; return; }
+  for (const t of ['player', 'enemy']) if (monstersLeft(state, t) === 0 && !(t === 'enemy' && (wavesLeft(state) || stuckLeft(state).length))) { const g = state.goal; state.winner = opposing(t); state.winReason = t === 'enemy' && g && g.kind === 'beat' && g.phases ? 'goal' : 'wipeout'; return; }
 }
 
 // Turn limit reached: higher Symbol health fraction wins, then total army health, else a draw.
@@ -2415,7 +2471,7 @@ export function performAbility(state, u, x, z, how = null) {
       ev.hits.push(r);
       if (f.alive && h.to && !h.crashed) { ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: h.to[1], z: h.to[0] } }); f.x = h.to[1]; f.z = h.to[0]; }
       // Azurea (v2.11): knocked into a gap or off the edge = falls and is out. The Symbol and Colossi never fall.
-      if (state.fall && !noKo(state) && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
+      if (state.fall && !lowest(state, f) && f.alive && h.crashed && (h.crashReason === 'edge' || h.crashReason === 'terrain') && !cfgOf(f).isSymbol && !isGiant(f)) {
         const tx = f.x + t.dir[0], tz = f.z + t.dir[1];
         if (!inBounds(tx, tz) || terrainAt(state, tx, tz) === 'Void') {
           ev.pushes.push({ unitId: f.id, from: { x: f.x, z: f.z }, to: { x: tx, z: tz }, fell: true });

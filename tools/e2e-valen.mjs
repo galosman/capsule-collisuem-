@@ -1,0 +1,59 @@
+// v2.208 Therma vs. Valen: the way in, three phases with their scenes, a level 30 burst that can't skip one, SKIP, losing and trying again, the placeholder ending.
+// Usage: node tools/e2e-valen.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2, SOLO=1 = only the boss fight button, SHOTS=dir)
+import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
+import fs from 'fs';
+import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
+const [w, h, tag] = [Number(process.argv[2] || 390), Number(process.argv[3] || 844), process.argv[4] || 'portrait'];
+const BASE = process.env.URL || 'http://game.test/index.html', ART = process.env.ART ? '&art=' + process.env.ART : '';
+fs.mkdirSync(SCRATCH, { recursive: true });
+const browser = await launch(), ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: true });
+const page = await ctx.newPage(), logs = [], missing = new Set(); watch(page, logs, { closeCam: true, pathPreview: true });
+page.on('response', (r) => { if (r.status() === 404) missing.add(new URL(r.url()).pathname.replace(/^.*assets/, 'assets')); });
+if (!process.env.URL) await installRoutes(page, ROOT);
+const ev = (f, a) => page.evaluate(f, a), wait = (n) => page.waitForTimeout(n);
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = (n) => page.screenshot({ path: `${SCRATCH}/valen-${tag}-${n}.png` });
+const until = async (f, a, ms = 40000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, a)) return true; await wait(100); } return false; };
+const click = (sel) => ev((s) => document.querySelector(s).click(), sel);
+const ready = () => until(() => !!window.__capsule);
+const skip = async () => { await wait(300); for (let i = 0; i < 12; i++) { if (!(await ev(() => window.__capsule.explore().scene))) break; await ev(() => window.__capsule.explore().skipScene()); await wait(350); } };
+const scene = (id) => until((q) => window.__capsule.explore().scene === q, id);
+const line = (t, ms) => until((q) => { const b = document.getElementById('hpSay'); return b && b.textContent.includes(q); }, t, ms);
+const mine = (ms) => until(() => { const c = window.__capsule; return c.state.winner || (c.state.turn === 'player' && !c.busy && !document.getElementById('ppSkip')); }, null, ms || 90000);
+const info = () => ev(() => { const s = window.__capsule.state, b = s.units.find((u) => u.type === 'valenBoss'), t = s.units.find((u) => (u.base || u.type) === 'thermaMoods'); return { phase: s.goal.phase || 0, round: s.turnNumber, boss: b.hp, max: b.maxHp, her: t.type, dead: s.units.filter((u) => u.type.startsWith('undead') && u.alive).length, music: window.__capsule.musicTheme, chip: document.getElementById('goalChip').textContent }; });
+// everybody can take a lot
+const strong = () => ev(() => { const s = window.__capsule.state; for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = Math.max(u.maxHp, 900); });
+const reach = async (n) => { for (let i = 0; i < 5; i++) { if ((await info()).phase >= n) return true; await strong(); await ev(() => { const s = window.__capsule.state, b = s.units.find((u) => u.type === 'valenBoss'), p = s.goal.phases[(s.goal.phase || 0) + 1]; if (p) b.hp = Math.ceil(b.maxHp * p.below); window.__capsule.endTurn(); }); if (await until((k) => (window.__capsule.state.goal.phase || 0) >= k && !!document.getElementById('ppSkip'), n, 60000)) return true; } return false; };
+
+await page.goto(BASE, { waitUntil: 'load' }); await ready(); await wait(500); await click('#segMode button[data-v=story]'); await wait(200);
+ok(!(await page.isVisible('#btnChapter-valenWar')) && !(await page.isVisible('#btnValenFight')), 'a regular player does not see it');
+await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(800); console.log('version', await ev(() => window.__capsule.version));
+await click('#segMode button[data-v=story]'); await wait(200); ok(await page.isVisible('#btnChapter-valenWar'), 'button: ' + await page.textContent('#btnChapter-valenWar'));
+if (!process.env.SOLO) {
+  await click('#btnChapter-valenWar'); ok(await scene('vl-gate'), 'at the gate'); await wait(1600); await shot('gate'); await skip(); await wait(900); await shot('field'); console.log(await page.textContent('#xGoal'), JSON.stringify(await ev(() => window.__capsule.renderInfo())));
+  await ev(() => { const e = window.__capsule.explore(), g = e.goal.at[0]; e.me.x = g.x - 0.6; e.me.z = g.z; }); ok(await scene('vl-meet'), 'Valen between the swords'); await wait(1800); await shot('meet'); await skip();
+} else await click('#btnValenFight');
+ok(await until(() => window.__capsule.started && window.__capsule.match.fight === 'valen'), 'the fight starts'); await wait(3200); await shot('p1'); console.log(JSON.stringify(await info()), JSON.stringify(await ev(() => window.__capsule.renderInfo())));
+ok(await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 60000), 'the art is in');
+
+ok(await reach(1), 'phase 2 begins'); let i = await info(); ok(i.phase === 1 && i.her === 'thermaIce', 'she is ice: ' + JSON.stringify(i));
+ok(await line('Swords'), 'first line'); await wait(300); await shot('c1-a'); const film = await until(() => { const v = document.querySelector('video'); return v && v.currentTime > 1; }, null, 20000); console.log(film ? 'the movie runs' : 'NOTE the still picture'); await shot('c1-film');
+ok(await line('GET OUT', 30000), 'the shockwave'); await shot('c1-blast'); ok(await line('Therma, are you okay?'), 'Justin\'s first line'); await wait(250); await shot('c1-okay');
+ok(await until(() => window.__capsule.state.units.filter((u) => u.type.startsWith('undead')).length === 2), 'two undead'); await until(() => /ICE COLD/.test(document.body.textContent), null, 20000); await wait(400); await shot('c1-card');
+ok(await mine(), 'back to the fight'); await wait(900); await shot('p2'); i = await info(); ok(i.dead === 2 && /PHASE 2/.test(i.chip) && i.music === 'warIce', JSON.stringify(i));
+await ev(() => { const s = window.__capsule.state, u = s.units.find((q) => q.type === 'thermaIce'); window.__capsule.select(u.id); }); await wait(500); await shot('p2-her'); ok(!(await page.isVisible('#btnShield')), 'no dome now');
+
+ok(await reach(2), 'phase 3 begins'); i = await info(); ok(i.phase === 2 && i.her === 'thermaFire', 'flame: ' + JSON.stringify(i));
+ok(await line('The war isn'), 'he shouts'); await wait(1500); await shot('c2-strike'); ok(await line('permission'), 'Justin\'s second line'); await wait(300); await shot('c2-permission');
+await until(() => /CRASH OUT/.test(document.body.textContent), null, 20000); await wait(350); await shot('c2-card'); ok(await mine(), 'back to the fight'); await wait(900); await shot('p3'); i = await info(); ok(/PHASE 3/.test(i.chip) && i.music === 'warFlame', JSON.stringify(i));
+await strong(); await ev(() => window.__capsule.endTurn()); ok(await mine(), 'a round in flame mode'); await wait(700); await shot('p3-tell');
+await ev(() => document.getElementById('btnDevWin').click()); ok(await line('I don', 30000), 'the placeholder ending'); await shot('end'); 
+ok(await until(() => !document.querySelector('#result').hidden && getComputedStyle(document.querySelector('#result')).display !== 'none'), 'result'); await wait(900); await shot('result'); console.log((await page.textContent('#result')).replace(/\s+/g, ' ').slice(0, 260));
+
+// again, with SKIP in both scenes, then she falls
+await page.goto(BASE + '?dev' + ART, { waitUntil: 'load' }); await ready(); await wait(600); await click('#segMode button[data-v=story]'); await click('#btnValenFight'); ok(await until(() => window.__capsule.started && window.__capsule.match.fight === 'valen'), 'JUST THE FIGHT'); await wait(2500);
+for (const n of [1, 2]) { ok(await reach(n), 'phase ' + (n + 1)); await wait(200); const t = Date.now(); await click('#ppSkip'); ok(await mine(20000), 'skipped in ' + (Date.now() - t) + ' ms'); i = await info(); ok(i.her === ['', 'thermaIce', 'thermaFire'][n] && i.music === ['', 'warIce', 'warFlame'][n], JSON.stringify(i)); ok(await ev(() => { const c = window.__capsule; return c.state.units.every((u) => !u.alive || c.views.has(u.id)); }), 'every piece is on the board'); await shot('skip' + n); }
+await ev(() => { const s = window.__capsule.state, t = s.units.find((u) => u.type === 'thermaFire'), b = s.units.find((u) => u.type === 'valenBoss'); t.hp = 1; b.x = t.x; b.z = Math.max(0, t.z - 1); for (const u of s.units) if (u !== t && u !== b && u.x === b.x && u.z === b.z) { u.x = 9; u.z = 4; } b.atk = 200; window.__capsule.endTurn(); });
+const lost = await until(() => window.__capsule.state.winner === 'enemy', null, 90000); console.log(lost ? 'PASS she falls = lost' : 'NOTE he picked somebody else'); if (lost) { await wait(6000); await shot('lost'); console.log((await page.textContent('#result')).replace(/\s+/g, ' ').slice(0, 200)); }
+const bad = logs.filter((l) => !/^\[warning\]/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 5).join(' | ')); ok(!missing.size, 'no missing files ' + [...missing].join());
+await browser.close();

@@ -25,7 +25,7 @@ export const FIGHTS = {
   'out-passes': { lv: 6, xp: 80 }, 'out-strippers': { lv: 6, xp: 80 }, 'out-drain': { lv: 6, xp: 80 },
   'sou-goons': { lv: 7, xp: 80 }, 'sou-yard': { lv: 7, xp: 80 }, 'sou-canal': { lv: 7, xp: 80 },
   'tol-crew': { lv: 2, xp: 50 }, 'tol-robbers': { lv: 2, xp: 50 }, toll: { lv: 2, xp: 60, once: true }, rafi: { lv: 3, xp: 70, once: true },
-  serpent: { lv: 8, xp: 200, once: true }, beak: { lv: 10, xp: 250, once: true }
+  serpent: { lv: 8, xp: 200, once: true }, beak: { lv: 10, xp: 250, once: true }, valen: { lv: 12, xp: 300, once: true }
 };
 export const fightLevel = (id) => (FIGHTS[id] ? FIGHTS[id].lv : 0);
 

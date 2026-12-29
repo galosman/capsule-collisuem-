@@ -15,6 +15,7 @@ export const MOOD = {
   steps: 3,         // this far one way and she changes
   turns: 3          // the turn she changes in + 2 more
 };
+export const LOCKED = 99;   // u.formLeft of a form the story holds her in (phases in rules.js): it doesn't count down
 // Her dome (v2.200, Justin: "an ability you can put anywhere, any size, and it's 50/50 what meter goes up: the biggest one 3, small and
 // medium 2, small costs 1 AP, medium 2"). `n` = tiles along one side, `push` = steps on the meter, fire or ice by the toss of a coin.
 // One dome at a time: a new one takes the old one down. It stays when she changes form and falls with her.
@@ -46,6 +47,6 @@ export const formOf = (type) => (type === FORMS.hot ? 'fire' : type === FORMS.co
 export const moodOf = (u) => u.mood || 0;
 // The words on her card and above her head
 export function moodText(u) {
-  const f = u.base && formOf(u.type); if (f) return (f === 'fire' ? 'FIRE' : 'ICE') + ' · ' + (u.formLeft > 1 ? u.formLeft + ' turns left' : 'last turn');
+  const f = u.base && formOf(u.type); if (f) return (f === 'fire' ? 'FIRE' : 'ICE') + ' · ' + (u.formLeft >= LOCKED ? 'she can\'t get out of it' : u.formLeft > 1 ? u.formLeft + ' turns left' : 'last turn');
   const m = moodOf(u); return m ? (m > 0 ? 'Toward FIRE ' : 'Toward ICE ') + Math.abs(m) + ' of ' + MOOD.steps : 'Steady';
 }
