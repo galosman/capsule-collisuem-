@@ -12,7 +12,7 @@ export const QUICK = {
   // Whoever goes first walks into the first punch, so their fighters start with this shield where `shield` says so. The switch: true / false.
   // The Daily Fight was picked WITH that disadvantage, the shield tips it over (see CLAUDE.md). City packs have it because they should be easy.
   first: { hp: 30, turns: 4 }, shield: { skirmish: true, ranked: true, city: true, daily: false },
-  pack: 0.7,       // health of the fighters in a story city pack: "short and easy" (Justin 2026-12-26). `foeHp` on a pack = its own number, 1 = full
+  pack: 0.63,      // health of the fighters in a story city pack: "short and easy" (Justin 2026-12-26). `foeHp` on a pack = its own number, 1 = full
   ap: 2            // times the normal AP of a 3v3 (4), from the first round on: nobody just walks for two turns
 };
 

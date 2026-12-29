@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, endTurn, cfgOf, chebyshev, livingUnits, unitById, performMonsterUlt, monsterUltOf } from '../src/rules.js';
-import { MONSTER_ULTS } from '../src/monsterUlts.js';
+import { MONSTER_ULTS, ULT_RULE } from '../src/monsterUlts.js';
 import { planAction } from '../src/ai.js';
 import { SENSE } from '../src/ultSense.js';
 import { applyAction } from './helpers.mjs';
 
+ULT_RULE.slots = 1;   // the one-slot ULTs too, they are switched off in the game
 const calm = () => 0.5;
 // The computer plays `mine`, everything else is parked far away; every unit can be placed and hurt.
 function setup(cmd, spots, { ap = 6 } = {}) {

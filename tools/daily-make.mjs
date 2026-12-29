@@ -3,6 +3,7 @@
 // impossible or comes by itself. Run it again after big balance or roster changes:
 //   node tools/daily-make.mjs [fights=96] [games per candidate=24]     (runs on all cores, some minutes)
 // It replaces the whole list, so days that are already out change too. CHECK=1 = only report how the present list does.
+// FIX=8 = keep the list, put new fights only where a day from day 8 on has become lopsided (days that are out stay as they are).
 import { fork } from 'child_process'; import os from 'os'; import fs from 'fs'; import path from 'path';
 import { createState, endTurn, mulberry32, ROSTER, RARE, squadCost, isValidTeam } from '../src/rules.js';
 import { STORY_UNITS } from '../src/storyUnits.js';
@@ -47,7 +48,14 @@ else {
     const next = (k) => { let row; while ((row = rows(i, got)) === 0) i++; if (!row || stop(got)) { if (!open) end(); return; } open++; k.send({ i: i++, row }); };
     for (const k of kids) { k.on('message', (m) => { open--; got[m.i] = m.r; if (got.length % 40 === 0) console.log(got.length + ' tried, ' + maps.map((q) => got.filter((r) => good(r) && r.row[0] === q).length)); next(k); }); next(k); }
   });
-  if (process.env.CHECK) {
+  if (process.env.FIX) {
+    const from = +process.env.FIX, { FIGHTS } = await import('../src/dailyFights.js'), now = await work((i) => FIGHTS[i] && FIGHTS[i].slice(0, 5), () => false), out = FIGHTS.map((f) => f.slice());
+    const bad = now.map((r, i) => i).filter((i) => i + 1 >= from && (now[i].win < 0.3 || now[i].win > 0.85)), need = (got, m) => bad.filter((i) => FIGHTS[i][0] === m).length - got.filter((r) => good(r) && r.row[0] === m).length;
+    const got = await work((i, sofar) => (i >= 4000 || maps.every((m) => need(sofar, m) <= 0) ? null : need(sofar, maps[i % maps.length]) <= 0 ? 0 : candidate(i + 40000)), (g) => maps.every((m) => need(g, m) <= 0)), fresh = got.filter(good), used = {}; for (const f of out) used[f[5]] = (used[f[5]] || 0) + 1;
+    for (const i of bad) { const k = fresh.findIndex((r) => r.row[0] === FIGHTS[i][0]); if (k < 0) continue; const [r] = fresh.splice(k, 1), g = r.goals.filter((q) => q[2] >= 0.1 && q[2] <= 0.45).sort((a, b) => (used[a[0]] || 0) - (used[b[0]] || 0))[0]; used[g[0]] = (used[g[0]] || 0) + 1; out[i] = [...r.row, g[0], g[1]]; }
+    const head = fs.readFileSync(OUT, 'utf8').split('export const')[0]; fs.writeFileSync(OUT, head + 'export const FIGHTS = [\n' + out.map((f) => '  [' + f.map((x) => (typeof x === 'number' ? x : "'" + x + "'")).join(', ') + ']').join(',\n') + '\n];\n');
+    console.log('new days: ' + bad.map((i) => i + 1).join(', '));
+  } else if (process.env.CHECK) {
     const { FIGHTS } = await import('../src/dailyFights.js'), got = await work((i) => FIGHTS[i] && FIGHTS[i].slice(0, 5), () => false), n = got.length, m = (f) => got.reduce((a, r) => a + f(r), 0) / n;
     console.log(n + ' fights: the stand-in wins ' + Math.round(100 * m((r) => r.win)) + '%, ' + m((r) => r.rounds).toFixed(1) + ' turns, ' + got.filter((r) => r.win < 0.3 || r.win > 0.85).length + ' lopsided');
   } else {

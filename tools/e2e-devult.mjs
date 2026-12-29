@@ -13,6 +13,7 @@ const pickCmd = () => ev(() => { const b = document.querySelector('#ultPanel .ul
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version', await page.textContent('#ver'));
+await ev(() => { window.__capsule.ultRule.slots = 1; });   // one-slot ULTs are off in the game (v2.211)
 ok(await page.isVisible('#btnDevUlt'), 'DEV ULT button on the menu');
 await page.tap('#btnDevUlt'); await page.waitForTimeout(200);
 ok((await page.textContent('#btnDevUlt')).includes('ALWAYS READY'), 'switched to ALWAYS READY');

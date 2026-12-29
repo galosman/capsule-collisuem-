@@ -15,7 +15,7 @@
 // A new kind of ULT needs a new `play` with a case in setUp / lastCast, and one in spotBonus if standing somewhere matters.
 import {
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
-  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, ultKey
+  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, barKey
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { sealed } from './domes.js';
@@ -36,7 +36,7 @@ const inZone = (zn, x, z) => zn.tiles ? zn.tiles.some((t) => t.x === x && t.z ==
 const power = (m, type, f, dmg = m.dmg) => Math.max(1, Math.round(dmg * elementalMultiplier(type, f.type)));
 const on = (u, id) => !!(u.status && u.status[id]);
 // An ULT that has been charged for a long time brings nothing in the bank: the bar gets lower, down to half.
-const bar = (s, u) => SENSE.need[monsterUltOf(u.type).play] / Math.min(2, Math.max(1, ultPoints(s, u.team, ultKey(u)) / monsterUltOf(u.type).charge));
+const bar = (s, u) => SENSE.need[monsterUltOf(u.type).play] / Math.min(2, Math.max(1, ultPoints(s, u.team, barKey(u)) / monsterUltOf(u.type).charge));
 
 // One foe caught by flames or water: this pulse, and the next one unless it gets away.
 function caught(m, type, f) {

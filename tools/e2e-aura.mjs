@@ -10,6 +10,7 @@ async function open(q) {
   await page.goto(base + '?dev' + q, { waitUntil: 'load' }); await page.waitForFunction(() => window.__capsuleReady && window.__capsule, null, { timeout: 60000 }); return { page, logs };
 }
 const { page, logs } = await open('&art=ink'), ev = (f, a) => page.evaluate(f, a), until = (f, a, ms = 30000) => page.waitForFunction(f, a, { timeout: ms }).then(() => true, () => false);
+await ev(() => { window.__capsule.ultRule.slots = 1; });   // one-slot ULTs are off in the game (v2.211)
 ok(await until(() => window.__capsule.aura().sheet && window.__capsule.aura().drawn), 'both sheets load in the background');
 await ev(() => { const c = window.__capsule; c.settings.map = 'classic'; c.settings.chatter = false; c.settings.devUlt = false; c.profile.setCommander('kael'); c.profile.setTeam(['shadowFiend', 'ironKnight', 'flameDragon', 'forestGolem', 'londonBeak']); document.querySelector('#btnStart').click(); });
 await until(() => !window.__capsule.busy && window.__capsule.state.turn === 'player' && window.__capsule.started, null, 60000); await page.waitForTimeout(800);

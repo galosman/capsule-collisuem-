@@ -52,10 +52,10 @@ test('the meter: mixing keeps her steady, three the same way and she loses contr
   assert.ok(!round(s).some((e) => e.type === 'mood')); assert.ok(!round(s).some((e) => e.type === 'mood')); const back = round(s).filter((e) => e.type === 'mood');
   assert.equal(back.length, 1); assert.equal(back[0].to, 'thermaMoods'); assert.equal(t.type, 'thermaMoods'); assert.equal(t.mood, 0); assert.equal(t.formLeft, undefined);
 });
-test('calming three times: ice. Every form has its own ULT, the steady one does not move the meter', () => {
+test('calming three times: ice. Every form has its own ULT on one shared bar, the steady one does not move the meter', () => {
   const { s, t, foes } = setup(); s.ult.player.meter = 100; const ult = performMonsterUlt(s, t); assert.equal(ult.id, 'humanDrug'); assert.equal(t.drug, GLASSES.ult.times); assert.equal(mUltLeft(s, t), 0);
   const tg = abilityTargets(s, t).find((p) => p.unitId === foes[0].id); performAbility(s, t, tg.x, tg.z); assert.equal(t.mood || 0, 0); round(s);
-  for (let i = 0; i < 3; i++) { talk(s, t, foes[0]); if (i < 2) round(s); } assert.equal(t.type, 'thermaIce'); assert.equal(mUltLeft(s, t), 1); assert.equal(mUltPct(s, t), 100);
+  for (let i = 0; i < 3; i++) { talk(s, t, foes[0]); if (i < 2) round(s); } assert.equal(t.type, 'thermaIce'); assert.equal(mUltLeft(s, t), 1); assert.equal(mUltPct(s, t), 0, 'used while steady: the bar starts over');
   assert.deepEqual(JSON.parse(JSON.stringify(s)), cloneState(s), 'can be saved');
 });
 const cold = () => { const o = setup(); Object.assign(o.t, { base: 'thermaMoods', type: 'thermaIce', formLeft: 9 }); return o; };

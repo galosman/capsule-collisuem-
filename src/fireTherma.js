@@ -2,6 +2,7 @@
 // "she can literally burst flames out her hands"): the opposite of the support on the field (glasses.js). Dangerous up close,
 // fragile, and the fire costs her too. How she fights, the numbers and all words are Claude's picks.
 // Since v2.199 this is the FIRE FORM of one Therma (thermaMoods.js), not a capsule of her own. Art: Justin's nine sheets (tools/cut-fire-therma.py).
+import { MOOD } from './thermaMoods.js';
 export const FIRE = { mult: 0.9, burn: { dmg: 6, turns: 2, color: 0xff6a1e }, heat: 6 };   // heat = health every Flame Burst costs her, never her last point
 export const THERMA_FIRE = {
   name: 'Therma, On Fire', element: 'Fire', human: true, hp: 140, atk: 42, def: 15, move: 3, range: 1, crit: 0.08, movement: 'stride', lavaImmune: true,
@@ -17,7 +18,7 @@ export const THERMA_FIRE = {
 // your next turns, reach = tiles away. Shape (jetTiles in rules.js): 1 tile right in front of her, 3 wide from there on.
 const JET = { reach: 4, dmg: 20, ground: 8, turns: 3 };
 export const MELTDOWN = {
-  id: 'meltdown', play: 'jet', name: 'Meltdown', kind: 'tile', charge: 80, uses: 1, ...JET, color: 0xff6a1a,
+  id: 'meltdown', play: 'jet', name: 'Meltdown', kind: 'tile', slots: 2, charge: MOOD.bar, uses: 1, ...JET, color: 0xff6a1a,
   short: `A flamethrower ${JET.reach} tiles long, the ground keeps burning`,
   desc: `She stops fighting it: a stream of fire pours out of both hands, ${JET.reach} tiles long and 3 wide. Every enemy in it takes ${JET.dmg} fire damage. The ground burns on: whoever still stands there at the start of your next ${JET.turns - 1} turns takes ${JET.ground}. Tall obstacles stop the fire.`
 };

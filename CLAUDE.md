@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.210.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.211.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -569,6 +569,11 @@ Current version: **2.210.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - First person is LOOK ONLY in fights: LOOK AROUND on a piece's card (`gaze`, `startLook`, `endLook`), a tap ends it, nothing can be played in it. The cities keep ISO / BEHIND with their own setting `settings.hubCam`.
   - CAM: tap = CLOSE / MAP, hold = quarter turn (`turnCam`, `camTheta`), stays until CAM is tapped or a new fight.
   - Tests `tests/tapPick.test.mjs`, `tools/e2e-controls.mjs W H tag` (PART=ult | hands, CMD=cleo,.., URL env without a query for live).
+- Who has an ULT (v2.211, Justin 2026-12-29: teams stacked with ULTs overwhelm teams with one; "for now"): only commanders and characters who take TWO squad slots. `ULT_RULE` in monsterUlts.js: `slots: 2` (1 = everybody again), and each ULT's own `slots`. Always ask `monsterUltOf(type)`, never `MONSTER_ULTS[type]`. This replaces every older note about the Dragon, Golem, Fiend and Serpent having ULTs: the code, the AI and the numbers stay, switched off. "2-AP capsules" in Justin's words = 2-slot is Claude's reading (a basic attack costs 2 AP for everybody). Two slots but no ULT yet: Kira, Enforcer.
+  - Therma, On Edge: ONE bar for all her forms (`barKey` in rules.js, `ULT_RULE.shared`), `MOOD.bar` 70 points in every form, back to 0 whenever one goes off; each form's ULT still once per fight (`ultKey`). 300 to 500 fights each: her win rate stays the same (38 / 39%, 49 / 48%, 66 / 66%), a second ULT in one fight drops from 13 to 6% in duels, 26 to 17% with double AP.
+  - `node tools/ult-stack-sim.mjs stack | bars` (MODE=duel | quick | circle | big). The same squad with its ULTs against itself without them, 4 ULTs (3 in a 3v3): duel 62%, Quick Quota 68%, circle 83%. With one ULT 54 / 59 / 71%. Those squads against squads that never had any, without and with the rule: 78 / 68, 68 / 48, 90 / 59%.
+  - Kept as hard as before (the stand-in squad has these four): city packs `QUICK.pack` 0.63, Ankhara 0.63, ladder S2 0.72, ranked ratings. 19 Daily Fights had become one-sided and were replaced, none before day 8 (`FIX=8 node tools/daily-make.mjs 96 24`).
+  - Tests that check how the one-slot ULTs work set `ULT_RULE.slots = 1` first (browser: `__capsule.ultRule.slots = 1`). Tests `tests/ultRule.test.mjs`, `tools/e2e-mult.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

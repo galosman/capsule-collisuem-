@@ -2,7 +2,7 @@
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, ultUses, ultSpeed, usesText, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
-import { MONSTER_ULTS } from './monsterUlts.js';
+import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
 import { DOMES_CONFIG } from './domes.js';
 import { DEMO_LOCK } from './demo.js';
 import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
@@ -361,8 +361,8 @@ export function initCommanderUI(ctx) {
         (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';
       if (on) html += rewardsBox(id);
     }
-    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">EVERYBODY\'S ULTS</b><br>Every ULT builds up by itself while your team deals and takes damage, some fast, some slowly. The ULT button shows your commander\'s and the ones of these characters if they are on your team, and the ready ones light up. One ULT per turn.' +
-      Object.entries(MONSTER_ULTS).filter(([t]) => !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + ' <i style="color:#8ea3c0">(' + ultSpeed(m.charge) + ', ' + usesText(m.uses) + ')</i></span>').join('') + '</div>';
+    html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">WHO HAS AN ULT</b><br>Commanders, and characters who take two slots, if they have one. An ULT builds up while your team deals and takes damage. One ULT per turn.' +
+      Object.entries(MONSTER_ULTS).filter(([t]) => monsterUltOf(t) && ctx.has(t) && !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + ' <i style="color:#8ea3c0">(' + ultSpeed(m.charge) + ', ' + usesText(m.uses) + ')</i></span>').join('') + '</div>';
     // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
     const cid = profile.commander;
     if (canField(cid)) {

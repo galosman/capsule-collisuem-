@@ -14,6 +14,7 @@ const info = () => ev(() => { const i = window.__capsule.finish(); return { acti
 async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await page.waitForTimeout(80); } return false; }
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version', await page.textContent('#ver'));
+await ev(() => { window.__capsule.ultRule.slots = 1; });   // one-slot ULTs are off in the game (v2.211)
 ok(await page.isVisible('#btnDevFinish'), 'dev menu has WATCH ULTIMATE FINISHES');
 await page.locator('#btnDevFinish').scrollIntoViewIfNeeded(); await page.tap('#btnDevFinish'); await page.waitForTimeout(300);
 ok(await page.isVisible('#ufGal'), 'viewer opens');

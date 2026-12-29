@@ -8,12 +8,13 @@
 //
 // How a form works: the unit's `type` changes, so stats, skill, ULT and drawings all follow by themselves. u.base = who she really is,
 // u.mood = the meter (-3 ice .. +3 fire), u.formLeft = how many of her own turns the form still lasts, this one included.
-// Every form has its own ULT with its own uses (ultKey in rules.js). The two form units are never in the ROSTER themselves.
+// Every form has its own ULT, once per fight, but all share one bar that goes back to 0 whenever one of them goes off (barKey in rules.js). The two form units are never in the ROSTER themselves.
 import { GLASSES_ABILITY, HUMAN_DRUG } from './glasses.js';
 
 export const MOOD = {
   steps: 3,         // this far one way and she changes
-  turns: 3          // the turn she changes in + 2 more
+  turns: 3,         // the turn she changes in + 2 more
+  bar: 70           // points her one ULT bar needs, the same in every form (v2.211), so it never jumps when she changes
 };
 export const LOCKED = 99;   // u.formLeft of a form the story holds her in (phases in rules.js): it doesn't count down
 // Her dome (v2.200, Justin: "an ability you can put anywhere, any size, and it's 50/50 what meter goes up: the biggest one 3, small and
@@ -36,11 +37,11 @@ export const FORMS = { hot: 'thermaFire', cold: 'thermaIce' };
 export const THERMA_MOODS = {
   name: 'Therma, On Edge', element: 'Neutral', human: true, roster: true, tester: true, forms: FORMS, squadCost: 2, hp: 140, atk: 22, def: 18, move: 3, range: 3, crit: 0,
   model: 'thermaMoods', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma', support: true, shield: SHIELD,
-  role: 'Three Moods', trait: `Human. She puts up domes for your people and talks to everybody with Glasses Off, but it all gets to her. Firing people up pulls her toward FIRE, calming them pulls her toward ICE, and a dome pulls her either way. ${MOOD.steps} steps too far and she loses control for ${MOOD.turns} turns, with another skill, another ULT and no new domes. Go both ways to stay steady.`,
+  role: 'Three Moods', trait: `Human. She puts up domes for your people and talks to everybody with Glasses Off, but it all gets to her. Firing people up pulls her toward FIRE, calming them pulls her toward ICE, and a dome pulls her either way. ${MOOD.steps} steps too far and she loses control for ${MOOD.turns} turns, with another skill, another ULT and no new domes. All three share one ULT bar: use one and it starts over. Go both ways to stay steady.`,
   ability: { ...GLASSES_ABILITY, desc: GLASSES_ABILITY.desc + ' Each use moves her meter one step, toward ice when she calms, toward fire when she fires up.' }
 };
 export const MOODS_ULT = {
-  ...HUMAN_DRUG, play: 'drug', uses: 1, charge: 65, color: 0xb8a8ff,
+  ...HUMAN_DRUG, play: 'drug', slots: 2, uses: 1, charge: MOOD.bar, color: 0xb8a8ff,
   desc: HUMAN_DRUG.desc + ' These don\'t move her meter.'
 };
 export const formOf = (type) => (type === FORMS.hot ? 'fire' : type === FORMS.cold ? 'ice' : null);

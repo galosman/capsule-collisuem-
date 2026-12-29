@@ -6,6 +6,8 @@ import {
 import { COMMANDER_IDS, ultCharge, ultUses, ultCooldown } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
 import { applyAction, assertInvariants } from './helpers.mjs';
+import { ULT_RULE } from '../src/monsterUlts.js';
+ULT_RULE.slots = 1;   // these test how the ULTs work, the one-slot ones too (switched off in the game, ultRule.test.mjs)
 
 const fresh = (opts = {}) => createState({ map: 'classic', seed: 3, commanders: { player: 'cleo', enemy: 'cleo' }, ...opts });
 const ready = (s, team = 'player') => { s.ult[team].meter = 999; };

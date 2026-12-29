@@ -7,7 +7,11 @@
 // what the whole team does; `charge` = points it needs (small = fast), `uses` = how often per fight. One ULT per turn,
 // 0 AP. Numbers for all of them were set with tools/ult-sim.mjs, run it again after changing one.
 //
-// Adding one: a new entry keyed by monster type with { id, name, kind, turns, desc, ...numbers }, then
+// v2.211 (Justin: "teams stacked with multiple ULT-capable capsules can overwhelm teams that only have one"): besides the commander only
+// characters who take ULT_RULE.slots squad slots have their ULT in a fight. The one-slot ULTs below stay in the file, switched off:
+// ULT_RULE.slots = 1 brings all of them back. Always ask monsterUltOf(type), it knows the rule.
+//
+// Adding one: a new entry keyed by monster type with { id, name, kind, turns, desc, slots (squad slots its owner takes, 1 if not set), ...numbers }, then
 //   - rules.js performMonsterUlt (what happens on cast) and mUltTick (what happens at the start of the owner's turns),
 //   - `play` = how the computer uses it (ultSense.js; an old kind of ULT on a new character needs nothing more), main.js playMonsterUlt / zone or aura visuals.
 // kind: 'self' (the monster itself, no target) | 'tile' (a tile within `range`; `radius` zone around it; with `reach` instead:
@@ -19,6 +23,7 @@ import { MELTDOWN } from './fireTherma.js';
 import { MOODS_ULT } from './thermaMoods.js';
 import { PANIC } from './iceTherma.js';
 
+export const ULT_RULE = { slots: 2, shared: true };   // shared = one ULT bar for somebody with several forms (barKey in rules.js)
 export const MONSTER_ULTS = {
   flameDragon: {
     id: 'infernoAura', play: 'flames', name: 'Inferno Aura', kind: 'self', charge: 85, uses: 1, turns: 3, dmg: 11, color: 0xff6a1a,
@@ -45,7 +50,7 @@ export const MONSTER_ULTS = {
   thermaIce: PANIC   // over at once: it has no `turns`, whoever is close misses a turn
 };
 
-export const monsterUltOf = (type) => MONSTER_ULTS[type] || null;
+export const monsterUltOf = (type) => { const m = MONSTER_ULTS[type]; return m && (m.slots || 1) >= ULT_RULE.slots ? m : null; };
 // An ULT by its id. Several characters can share one kind, so the caster decides whose name and numbers count.
 export const ultById = (id, type = null) => (type && MONSTER_ULTS[type] && MONSTER_ULTS[type].id === id ? MONSTER_ULTS[type] : Object.values(MONSTER_ULTS).find((m) => m.id === id) || null);
 export const MONSTER_ULT_TYPES = Object.keys(MONSTER_ULTS);

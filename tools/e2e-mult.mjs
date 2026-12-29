@@ -15,6 +15,13 @@ const shot = (n) => page.screenshot({ path: `${SCRATCH}/vmult-${tag}-${n}.png` }
 
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 console.log('version', await page.textContent('#ver'));
+// v2.211: only commanders and two-slot characters have an ULT. First the game as it is, then the one-slot ULTs switched on again to test how they play.
+await page.tap('#btnCommander'); await page.waitForTimeout(400);
+const rule = await page.textContent('#cmSrc'); ok(/two slots/.test(rule) && !/Inferno Aura|Sanctuary|Blood Frenzy|Maelstrom|Meltdown|Panic/.test(rule), 'the box says who has an ULT, nobody with one slot'); await page.locator('#cmSrc').scrollIntoViewIfNeeded(); await shot('rule');
+await page.tap('#cmDone'); await page.waitForTimeout(300); await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2800);
+await ev(() => { const c = window.__capsule; c.state.ult.player.meter = 999; c.refresh(); }); await page.tap('#ultBtn'); await page.waitForTimeout(400);
+ok(!(await page.$('#ultPanel .ultRow')) && (await page.textContent('#ultPanel')).includes('REWRITE THE QUOTA'), 'full bar with the old four on the team: the button opens the commander\'s ULT, no list'); await shot('only-commander');
+await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500); await ev(() => { window.__capsule.ultRule.slots = 1; });
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 const src = await page.textContent('#cmSrc');
 ok(!(await page.$('#cmSrc button')) && src.includes('Inferno Aura') && src.includes('Sanctuary Grove') && src.includes('Blood Frenzy') && src.includes('Maelstrom'), 'no switch any more, the box lists who has a ULT');

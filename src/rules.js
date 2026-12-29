@@ -8,7 +8,7 @@ import { COMMANDERS, CMD, ULT_GAIN } from './commanders.js';
 import { isDrop, dropUlt } from './ultDrops.js';
 import { HUMANS_CONFIG, NEUTRAL, DEVOTEES, ORPHANS } from './humansData.js';
 import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
-import { MONSTER_ULTS, monsterUltOf, ultById } from './monsterUlts.js';
+import { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS, fieldUlt } from './fieldCommanders.js';
 import { pickCracks, landFrom } from './crumble.js';
 import { diveIn, diveSpot, archerSpot, pickArcherSpot } from './serpentTricks.js';
@@ -27,7 +27,7 @@ import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
-export { MONSTER_ULTS, monsterUltOf, ultById };
+export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
 // Stats, formulas and costs are carried over unchanged from the original game.
 
@@ -508,7 +508,7 @@ export function phaseShift(s) {
     const base = her.base || her.type, to = CONFIG.monsters[base].forms[n.form]; Object.assign(ev, { unitId: her.id, from: her.type, to });
     her.base = base; her.type = to; her.mood = 0; her.formLeft = LOCKED; delete her.frozen; delete her.burn; delete her.status;
     if (n.heal) her.hp = Math.max(her.hp, Math.round(her.maxHp * n.heal)); ev.hpAfter = her.hp;
-    if (n.ult && s.ult) { const q = s.ult.player; q.from = q.from || {}; q.from[ultKey(her)] = ultMeter(s, 'player') - monsterUltOf(to).charge; }
+    if (n.ult && s.ult) { const q = s.ult.player; q.from = q.from || {}; q.from[barKey(her)] = ultMeter(s, 'player') - monsterUltOf(to).charge; }
     if (n.fresh) { delete her.acted; her.abilityUsed = null; }
   }
   if (n.fresh) s.ap = ev.ap = apMaxOf(s, 'player');
@@ -1335,12 +1335,14 @@ function domeTurn(s, team) {
 // Charged like the commander's: own speed, own number of uses (0 AP). A monster whose ULT is
 // still running has to wait until it is over. Effects last a few of the owner's turns: auras/frenzy live in u.status,
 // zones (Sanctuary Grove, Maelstrom) in s.zones {id, team, by, x, z, r, turns}.
-// Somebody who changed form has another ULT, charged and counted on its own.
+// Somebody who changed form has another ULT with its own number of uses (ultKey), but only ONE bar for all forms (barKey, v2.211,
+// Justin: "one shared ULT bar that resets to 0 whenever an ULT is used in any form"): before, the other form's was always full already.
+export const barKey = (u) => (ULT_RULE.shared ? u.id : ultKey(u));
 export const ultKey = (u) => (u.base && u.base !== u.type ? u.id + ':' + u.type : u.id);
 export const mUltLeft = (s, u) => Math.max(0, monsterUltOf(u.type).uses - Number((s.ult && s.ult[u.team] && s.ult[u.team].spent && s.ult[u.team].spent[ultKey(u)]) || 0));
 export const mUltSpent = (s, u) => !mUltLeft(s, u);
-export const mUltPct = (s, u) => pctOf(ultPoints(s, u.team, ultKey(u)), monsterUltOf(u.type).charge);
-export const mUltCharged = (s, u) => ultPoints(s, u.team, ultKey(u)) >= monsterUltOf(u.type).charge;
+export const mUltPct = (s, u) => pctOf(ultPoints(s, u.team, barKey(u)), monsterUltOf(u.type).charge);
+export const mUltCharged = (s, u) => ultPoints(s, u.team, barKey(u)) >= monsterUltOf(u.type).charge;
 export const mUltRunning = (s, u) => { const id = monsterUltOf(u.type).id; return !!(u.status && u.status[id]) || zonesOf(s).some((zn) => zn.id === id && zn.by === u.id); };
 export const mUltReady = (s, team) => !ultThisTurn(s, team) && mUltUnits(s, team).some((u) => mUltCharged(s, u) && !mUltBlocked(s, u));
 // Living monsters of the team that still have an unused ULT (frozen/stunned ones included; see mUltBlocked).
@@ -1446,7 +1448,7 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   if (!m || s.winner || s.turn !== u.team || !u.alive || !commanderOfTeam(s, u.team) || ultThisTurn(s, u.team) || !mUltCharged(s, u) || mUltSpent(s, u) || mUltBlocked(s, u)) return null;
   const at = m.kind === 'tile' ? { x, z } : { x: u.x, z: u.z };
   if (m.kind === 'tile' && !mUltTargets(s, u).some((p) => p.x === x && p.z === z)) return null;
-  const g = s.ult[u.team]; spendUlt(s, u.team, ultKey(u)); g.spent[ultKey(u)] = Number(g.spent[ultKey(u)] || 0) + 1;
+  const g = s.ult[u.team]; spendUlt(s, u.team, barKey(u)); g.spent[ultKey(u)] = Number(g.spent[ultKey(u)] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
   if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
   else if (m.id === 'panic') { ev.iced = panicList(s, u).map((o) => { const at = nextStamp(s, o.team); setStatus(o, 'stun', at); setStatus(o, 'iced', at); o.stunTurn = s.turnNumber; return o.id; }); }

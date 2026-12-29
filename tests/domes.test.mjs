@@ -1,6 +1,7 @@
 // The commander's domes (src/domes.js): who is sealed off, what breaks a dome, the stacks, Quota Dome, and the computer around them.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { DOME, DOMES_CONFIG, DOME_KINDS, isDome } from '../src/domes.js';
+import { DOME, DOMES_CONFIG, DOME_KINDS, isDome } from '../src/domes.js'; import { ULT_RULE } from '../src/monsterUlts.js';
+ULT_RULE.slots = 1;   // the Serpent's Maelstrom too, it is switched off in the game
 import { mUltTargets, createState, performDome, performUlt, performAttack, performMove, domeBlocked, movableTiles, attackTargets, previewDamage, endTurn, livingUnits, unitById, symbolOf, cfgOf, cloneState, checkWipeout } from '../src/rules.js';
 import { createDomeMind } from '../src/domePlan.js'; import { planAction } from '../src/ai.js'; import { setUp, readUlts } from '../src/ultSense.js'; import { act } from '../src/foresight.js'; import { autoAction } from '../src/autoPlay.js';
 

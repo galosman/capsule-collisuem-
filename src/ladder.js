@@ -22,7 +22,7 @@ export const STAGES = [
     rules: 'Heavy water map · Serpent-focused AI',
     map: mirror(['..~~....', '.~~~~...', '~~~..F.~', '~..F..~.']), ai: 'normal',
     style: { seaSerpent: { atk: 1.4, aggression: 1.5, water: 3, danger: 0.5 } },
-    enemyAP: 6, symbolHp: 0.85,
+    enemyAP: 6, symbolHp: 0.72,
     cards: [{ id: 'tidalVeil', level: 1 }, { id: 'vitality', level: 2 }, { id: 'sharpened', level: 1 }],
     reward: { boost: { uncommon: 1.3, rare: 1.5 }, bonusLevelChance: 0.15, guaranteeUncommon: true }
   },

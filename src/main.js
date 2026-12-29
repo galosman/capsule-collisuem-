@@ -14,7 +14,7 @@ import {
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
+  MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn, overWater, mustLand, tired, hoversAt,
 } from './rules.js';
@@ -144,7 +144,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.210.0';
+const VERSION = '2.211.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1323,7 +1323,7 @@ function refreshUI() {
   else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
-  else if (ultMode === 'mtile') h = monsterUltOf((U(cu && cu.unit()) || {}).type || 'seaSerpent').reach ? (cu.tile() ? 'Press USE MELTDOWN, or tap another side' : 'Tap the side she should set on fire') : cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
+  else if (ultMode === 'mtile') h = (monsterUltOf((U(cu && cu.unit()) || {}).type) || {}).reach ? (cu.tile() ? 'Press USE MELTDOWN, or tap another side' : 'Tap the side she should set on fire') : cu && cu.tile() ? 'Press USE MAELSTROM, or tap another gold tile' : 'Tap a gold tile to place the whirlpool';
   else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
@@ -4781,6 +4781,7 @@ col = initColiseumUI({
   fresh: (on) => { if (on !== undefined && !!settings.flexNew !== on) { settings.flexNew = on; saveSettings(); } return !!settings.flexNew; }
 });
 cu = initCommanderUI({
+  has: (t) => ROSTER.some((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t)),   // in the game for this player, forms too
   profile, sfx, thumb: monsterThumb,
   status: () => {
     if (!started || menuOpen) return null;
@@ -6108,7 +6109,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
-  gallery: galleryState,
+  gallery: galleryState, ultRule: ULT_RULE,
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
   rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
@@ -6235,7 +6236,7 @@ if (DEV) {
 // Dev mode (v2.37.2, Justin: "a mode where I can watch them all"): DEV: WATCH ULTIMATE FINISHES opens a list of
 // every commander and every monster ULT with FULL / LIGHT buttons, plus PLAY ALL. Each one sets up the battlefield
 // behind the menu with that leader / monster and plays the finish on the nearest enemy (nobody is actually KO'd).
-const GAL_MONSTERS = Object.keys(MONSTER_ULTS);
+const galMonsters = () => Object.keys(MONSTER_ULTS).filter(monsterUltOf);
 let galBusy = false;
 function buildGallery() {
   const st = document.createElement('style');
@@ -6251,13 +6252,13 @@ function buildGallery() {
   g.innerHTML = '<div class="box"><h3>ULTIMATE FINISHES</h3><p>Plays each cutscene on the battlefield behind the menu. Tap or press A to skip one.</p>' +
     '<div class="top"><button id="galAll">▶ PLAY ALL (FULL)</button><button class="l" id="galClose">CLOSE</button></div>' +
     '<h4>COMMANDERS</h4>' + COMMANDER_IDS.map((id) => row('cmd', id, COMMANDERS[id].name, COMMANDERS[id].ult.name + ' · “' + (FINISH_QUOTES[id] || DEFAULT_QUOTE) + '”')).join('') +
-    '<h4>MONSTER ULTS</h4>' + GAL_MONSTERS.map((t) => row('mult', t, CONFIG.monsters[t].name, MONSTER_ULTS[t].name)).join('') + '</div>';
+    '<h4>MONSTER ULTS</h4>' + galMonsters().map((t) => row('mult', t, CONFIG.monsters[t].name, MONSTER_ULTS[t].name)).join('') + '</div>';
   document.body.appendChild(g);
   g.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || galBusy) return;
     e.stopPropagation(); unlock();
     if (b.id === 'galClose') { g.classList.add('hidden'); return; }
-    if (b.id === 'galAll') { galPlay([...COMMANDER_IDS.map((id) => ['cmd', id]), ...GAL_MONSTERS.map((t) => ['mult', t])], 'full'); return; }
+    if (b.id === 'galAll') { galPlay([...COMMANDER_IDS.map((id) => ['cmd', id]), ...galMonsters().map((t) => ['mult', t])], 'full'); return; }
     galPlay([[b.dataset.k, b.dataset.id]], b.dataset.t);
   });
   return g;
