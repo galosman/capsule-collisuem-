@@ -43,7 +43,7 @@ export function applyAction(state, action, rng) {
     const ev = performAttack(state, unitById(state, action.attackerId), unitById(state, action.defenderId), rng);
     if (!ev) throw new Error('AI proposed an illegal attack: ' + JSON.stringify(action));
   } else if (action.type === 'ability') {
-    const ev = performAbility(state, unitById(state, action.unitId), action.x, action.z);
+    const ev = performAbility(state, unitById(state, action.unitId), action.x, action.z, action.how);
     if (!ev) throw new Error('AI proposed an illegal ability: ' + JSON.stringify(action));
   } else if (action.type === 'ult') {
     const ev = performUlt(state, state.turn, action.target || {});

@@ -53,6 +53,7 @@ html.ink #cutIn.e .brush{animation:ciInR 1s cubic-bezier(.2,.8,.2,1) both}
 body.rush #btnSpeed{outline:3px solid #ffd75a;outline-offset:1px}
 #hint.next{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;border-color:#5df0a0;padding:5px 16px;display:flex;flex-direction:column;justify-content:center;gap:1px;touch-action:manipulation}#hint.next small{font-size:10.5px;opacity:.8}#hint.next b{font-size:13.5px;white-space:nowrap}#hint.next{width:max-content;padding:5px 12px}html.ink #hint.next{background:#3556e8;color:#fff}
 #preview .pvK{font-size:14.5px}#preview .pvT{font-size:11px;font-weight:700;opacity:.88;margin-top:2px}
+#preview .pvHow{display:flex;gap:8px;justify-content:center;margin:2px 0 6px}#preview .pvHow button{min-height:44px;padding:0 14px;font-size:12.5px;font-weight:900;opacity:.6}#preview .pvHow button.on{opacity:1;outline:2px solid #c98a2e;outline-offset:1px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
 #setPanel #setTime{min-width:84px;font-size:11.5px;padding-left:6px;padding-right:6px}
 html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

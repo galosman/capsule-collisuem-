@@ -23,8 +23,8 @@ export function forecastAttack(state, a, d, aimed = null) {
   if (hit && hit.ko && (miss || parry)) { const w = strike(state, a, d, { ...(miss ? { aim: 'miss' } : aimed ? { aim: aimed } : {}), ...(parry ? { parry: 'perfect' } : {}) }), c = w && w.list.find((q) => q.id === d.id); hit.sure = !!(c && c.ko); }
   return f;
 }
-export function forecastAbility(state, u, x, z) {
-  const s = cloneState(state), evs = performAbility(s, unitById(s, u.id), x, z); if (!evs) return null;
+export function forecastAbility(state, u, x, z, how = null) {
+  const s = cloneState(state), evs = performAbility(s, unitById(s, u.id), x, z, how); if (!evs) return null;
   // who gets pushed where (`fell` = over the edge), who crashes into something instead
   const all = [evs].flat(), pushes = all.flatMap((e) => e.pushes || []), crashed = all.flatMap((e) => e.hits || []).filter((h) => h.crashed && !h.fell).map((h) => h.unitId);
   return { ...changes(state, s), pushes, crashed };

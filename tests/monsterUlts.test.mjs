@@ -99,7 +99,7 @@ test('Blood Frenzy: more damage, life steal, drains but never kills', () => {
   performMonsterUlt(s, f);
   assert.ok(previewDamage(s, f, t).normal > base);
   f.hp = f.maxHp - 40;
-  const [hit] = performAttack(s, f, t, () => 0.99);
+  const hit = performAttack(s, f, t, () => 0.99).pop();
   assert.ok(hit.leech > 0); assert.equal(f.hp, hit.attackerHp);
   f.hp = 3; endTurn(s); endTurn(s);
   assert.ok(f.alive && f.hp >= 1);

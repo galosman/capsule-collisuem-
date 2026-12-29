@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.204.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.205.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -539,6 +539,11 @@ Current version: **2.204.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Shared Canvas (ability id `mend`, kind 'mend', 2 AP, once a turn): tap a spot within 3 tiles, everybody of hers in the 3x3 heals 18, herself and the commander too, through walls. Targets carry `area` (not `lane`, so a tap on another tile moves it). `mendees(state, u, x, z)` = who gets better.
   - Justin will probably redo her drawings: save the sheet under the same name in /mnt/project-files/commanders/lucien/healer/ and run `python3 -I tools/cut-lucien-healer.py DIR [preview.jpg]` (magenta ground, needs scipy; also cuts the portrait). The story scenes still show `lucienGrown` (navy jacket).
   - Sims `tools/newcomer-sim.mjs lucienHealer 400` (new: CIRCLE=1 = 6v6 circle mode): duel 51%, double AP 49%, Quick Quota 52%, circle mode 46%. At 3 AP / 15 health it was 39%. Tests `tests/artNurse.test.mjs`, `tools/e2e-artnurse.mjs W H tag` (URL env without a query for live, ART=classic).
+- Double + triple hits, Therma talks to herself (v2.205, Justin's dev notes 2026-12-29, items 1 + 3; for everybody):
+  - `src/multiHit.js` `HITS` {shadowFiend 2, bountyHunter 2, kaelYoung 3} (who = Claude's picks) = the only switch. A basic attack for the same 2 AP and ONE action. The whole blow is worked out once and shared out (`shareOf`), so flat buffs, DEF and ULT points count once per attack, never per hit. Each hit rolls its own crit. An Aegis, a perfect parry, Spotted and each of Orphan Man's interceptions meet one hit only (a triple hit uses up both; he himself is unchanged, he is ON HOLD). Counters and Pile-On come once, at the end. performAttack event fields `part` / `of` / `last` / `total` / `combo`.
+  - Therma alone (field Therma, On Edge, the one in her prologue): Glasses Off can be aimed at herself only while none of her people stand (`onHerOwn`; the commander at the back doesn't count). FIRE UP +30 / +60% damage this turn or CALM DOWN 25 / 40% less damage taken through the next enemy turn (`GLASSES.still`, `status.still`). Costs the normal AP and an action, moves On Edge's meter. performAbility / abilityTargets carry `how: 'fire' | 'calm'`; preview buttons `[data-how]`.
+  - Sims new against single hits (`node tools/tweak-sim.mjs`, `'{"hits":1}'`): Fiend 52 / 47 and 46 / 51%, Hunter 44 / 42, Young Kael 55 / 55, all noise. On Edge in Quick Quota 67% with self-talk, 66% before (as a free extra action it was 75%, don't).
+  - Tests `tests/multiHit.test.mjs`, `tests/glasses.test.mjs`, `tools/e2e-multihit.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

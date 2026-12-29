@@ -24,7 +24,7 @@ test('every monster has a class and a skill tag', () => {
     forestGolem: ['defender', 'auto', 'AUTO GUARD'], tidewarden: ['defender', 'timed', 'TIMED PARRY'], enforcer: ['defender', 'timed', 'TIMED PARRY'],
     briarbow: ['ranger', null, 'TIMING SHOT'], pyroclast: ['ranger', null, 'TIMING SHOT'], valkyrie: ['ranger', null, 'DUCK SHOOT'],
     ironKnight: ['melee', null, 'STANDARD'], flameDragon: ['melee', null, 'STANDARD'], seaSerpent: ['melee', null, 'STANDARD'],
-    shadowFiend: ['melee', null, 'STANDARD'], wraith: ['melee', null, 'STANDARD']
+    shadowFiend: ['melee', null, 'DOUBLE HIT'], wraith: ['melee', null, 'STANDARD']
   };
   for (const [t, [cls, parry, tag]] of Object.entries(want)) {
     const c = CONFIG.monsters[t];

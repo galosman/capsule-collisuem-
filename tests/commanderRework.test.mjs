@@ -57,9 +57,9 @@ test('Therma Clear Head: -10% damage taken and ailments cleared at her turn star
   assert.ok(attackTargets(s, fi).length === 0 || true);
   // Clear Head: hit, then her turn cleans a mark.
   sp.status = { mark: { by: 'enemy', turns: 2 } };
-  s.ap = 99; const dmg = previewDamage(s, fi, sp).normal; fi.x = 4; fi.z = 4;
+  s.ap = 99; const dmg = previewDamage(s, fi, sp, { part: { i: 0 } }).normal; fi.x = 4; fi.z = 4;
   const r = performAttack(s, fi, sp, () => 0.99)[0];
-  assert.ok(r.calmCut > 0); assert.equal(r.damage, r.calmCut ? previewDamage(s, fi, sp).normal - r.calmCut || r.damage : r.damage);
+  assert.ok(r.calmCut > 0); assert.equal(r.damage, r.calmCut ? previewDamage(s, fi, sp, { part: { i: 0 } }).normal - r.calmCut || r.damage : r.damage);
   const evs = endTurn(s);
   assert.ok(evs.some((e) => e.id === 'clearHead')); assert.equal(sp.status.mark, undefined);
   assert.ok(attackTargets(s, kn).length >= 0);

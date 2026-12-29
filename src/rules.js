@@ -21,7 +21,8 @@ import { FIRE } from './fireTherma.js';
 import { mendArea } from './artNurse.js';
 import { ICE } from './iceTherma.js';
 import { MOOD, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
-import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
+import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
+import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
@@ -163,6 +164,7 @@ export const ROSTER = Object.keys(CONFIG.monsters).filter((t) => !CONFIG.monster
 Object.assign(CONFIG.monsters, FIELD_UNITS);
 // v2.64 story mission units (storyUnits.js): outside the ROSTER unless `roster: true`.
 Object.assign(CONFIG.monsters, STORY_UNITS);
+for (const [t, n] of Object.entries(HITS)) { const c = CONFIG.monsters[t]; c.trait += ' ' + hitText(t); if (!c.skillTag || c.skillTag === 'STANDARD') c.skillTag = HIT_WORD[n]; }   // v2.205
 ROSTER.push(...Object.keys(STORY_UNITS).filter((t) => STORY_UNITS[t].roster && !STORY_UNITS[t].tester));   // young Kael is also a normal capsule
 // Unreleased capsules (`tester: true`): main.js opens them for testers.
 export function openTesterUnits() { for (const t of Object.keys(STORY_UNITS)) if (STORY_UNITS[t].tester && !ROSTER.includes(t)) ROSTER.push(t); }
@@ -1763,7 +1765,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   const fort = defender.status && defender.status.fortify ? dc.ability.defMult : 1;
   const aEl = matchEl(attacker), dEl = matchEl(defender);
   const pierce = (CONFIG.elements[aEl].pierce || []).includes(dEl) ? ELEMENT_PIERCE : 1;  // Wood vs Water
-  const msk = !o.counter && !o.ability && !!(attacker.status && attacker.status.masterstroke);   // v2.39 Masterstroke
+  const msk = !o.counter && !o.ability && !!((o.part && o.part.i && o.part.msk) || (attacker.status && attacker.status.masterstroke));   // v2.39 Masterstroke
   let defCut = msk ? 0 : o.defPierce ? 1 - o.defPierce : 1;                               // Horus Strike
   if (state.field && !o.counter) defCut *= 1 - teamUp(state, attacker, 'pierce', aPos);        // v2.56 advisor: Falcon's Eye
   const sqd = squadDef(state, defender, dPos);                                              // v2.41 Cellar Squad
@@ -1774,7 +1776,8 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (dc.meltBy && aEl === dc.meltBy) raw *= dc.meltMult;      // Fire melts Glacier Walls
   if (defender.status && defender.status.mark) raw *= MARK_MULT;   // Mark Target: +25% from all sources
   if (o.scale) raw *= o.scale;                                        // ability multipliers (Eruption etc.)
-  const spot = !o.counter && spotted(defender, attacker.team);
+  const basic = !o.counter && !o.ability, hits = basic ? hitsOf(attacker.type) : 1, part = basic ? o.part : null, later = !!(part && part.i);   // v2.205 double / triple hits (multiHit.js)
+  const spot = !o.counter && !later && spotted(defender, attacker.team);
   if (spot) raw *= SPOT_MULT;                                         // Spotted: x2, used up by this hit
   if (!o.counter && attacker.zerk) raw *= 1 + RAGE.dmg;               // London Beak, berserk
   if (defender.zerk) raw *= 1 + RAGE.hurt;
@@ -1790,7 +1793,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (!o.counter && attacker.fume) raw *= 1 + SOOTHE.anger * attacker.fume;                  // v2.183 had to listen to Rafi
   if (!o.counter && attacker.hype) raw *= 1 + CMD.hypeDmg;                                   // v2.39 Glasses Off: HYPE
   if (attacker.status) raw *= glassesMult(attacker);                                         // v2.194 Therma: calmed / fired up
-  const first = !o.counter && !o.ability && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
+  const first = later ? !!part.first : basic && attacker.lead === 'seraphina' && !attacker.cmd && attacker.struckAt !== turnStamp(state);
   if (first) raw *= 1 + CMD.seraFirst;                                                       // v2.39 Quota Energy
   if (!o.counter && attacker.status && attacker.status.bloodFrenzy) raw *= MONSTER_ULTS.shadowFiend.dmgMult;   // Blood Frenzy
   const led = !o.counter && ledBy(state, attacker, aPos);
@@ -1802,19 +1805,24 @@ export function previewDamage(state, attacker, defender, o = {}) {
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   if (state.domes) raw *= (1 + (o.counter ? 0 : stackBonus(attacker).atk)) * (1 - stackBonus(defender).def);   // stacks from a dome
   raw *= grownMult(state, attacker.team, defender);
+  if (defender.status && defender.status.still) raw *= 1 - GLASSES.still[stillOf(defender)];   // v2.205 Therma calmed herself
   if (domed(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender)) raw *= 1 - SHIELD.cut;
   if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
-  const shield = defender.status && defender.status.aegis && !o.ignoreShield ? 0.5 : 1;  // Valkyrie's Aegis
+  const shield = defender.status && defender.status.aegis && !o.ignoreShield && !later ? 0.5 : 1;  // Valkyrie's Aegis
   // Basic attacks only (not counters, not abilities): ranger aim bonus, then the defender's guard/parry.
-  const basic = !o.counter && !o.ability;
   const prof = ac.unitClass === 'ranger' ? (ac.aim || { miss: 1, ...AIM_BONUS }) : null;
   const bonus = basic && prof && (o.aim === 'green' || o.aim === 'gold') ? prof[o.aim] : 0;
   const missMult = basic && prof && o.aim === 'miss' ? prof.miss : 1;      // only a real missed tap; no tap = base
-  const gf = basic && !defender.frozen && !first ? guardFactor(defender.type, o.parry) : 1;   // a frozen defender can't guard; Quota Energy can't be guarded
+  const gf = basic && !defender.frozen && !first ? guardFactor(defender.type, later && o.parry === 'perfect' ? 'miss' : o.parry) : 1;   // a frozen defender can't guard; Quota Energy can't be guarded
   const fin = (v) => guarded(Math.max(1, Math.round(v * shield * missMult)) + bonus, gf);
+  let normal = fin(raw), crit = fin(raw * CONFIG.critMultiplier);
+  if (part) { normal = shareOf(normal, hits, part.i); crit = Math.max(normal, shareOf(crit, hits, part.i)); }
+  else if (hits > 1 && (spot || shield < 1 || o.parry === 'perfect')) {   // these only meet the first hit: add the hits up one by one
+    normal = crit = 0;
+    for (let i = 0; i < hits; i++) { const p = previewDamage(state, attacker, defender, { ...o, part: { i, first, msk } }); normal += p.normal; crit += p.crit; }
+  }
   return {
-    normal: fin(raw),
-    crit: fin(raw * CONFIG.critMultiplier),
+    normal, crit, hits,
     guard: gf, bonus, missMult,
     mult, moodDome: domed(state, defender), pierce: pierce < 1, vessel: !!vessel, spot, dagger, masterstroke: msk, first, tree: !!(state.zones && defender.team !== attacker.team && treeCut(state, defender) < 1), weak: !!(state.alone && state.alone[attacker.team] && !attacker.solo), led, close, line: line < 1, squad: sqd > 0,
     critChance: ac.crit + (state.field && !o.counter ? teamUp(state, attacker, 'crit', aPos) : 0)
@@ -1826,13 +1834,14 @@ export function canAttack(state, attacker, defender) {
     (state.ap >= CONFIG.attackCost || !!(attacker.free && attacker.free.attack)) && attackTargets(state, attacker).includes(defender);
 }
 
-function resolveHit(state, a, d, counter, rng, t = {}) {
-  const p = previewDamage(state, a, d, { counter, aim: t.aim, parry: t.parry });
+function resolveHit(state, a, d, counter, rng, t = {}, part = null) {
+  const p = previewDamage(state, a, d, { counter, aim: t.aim, parry: t.parry, part });
   const crit = rng() < cfgOf(a).crit + (state.field ? teamUp(state, a, 'crit') : 0);   // v2.56 advisor: Whispered Weakness
   const damage = crit ? p.crit : p.normal;
   const shielded = consumeAegis(d);
   const rd = {}, taken = redirect(state, d, damage, a.team, rd);
-  if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke) delete a.status.masterstroke; }
+  if (!counter) { a.struckAt = turnStamp(state); if (p.masterstroke && a.status) delete a.status.masterstroke; }
+  if (part && !part.i) Object.assign(part, { first: p.first, msk: p.masterstroke });   // counts for the whole attack
   const before = d.hp;
   breakStealth(a); breakStealth(d);
   d.hp = Math.max(0, d.hp - taken);
@@ -1850,7 +1859,8 @@ function resolveHit(state, a, d, counter, rng, t = {}) {
   }
   return {
     ...rd, type: 'attack', leech, attackerHp: a.hp, shielded, spot: p.spot || undefined, dagger: p.dagger || undefined, attackerId: a.id, defenderId: d.id, damage: taken, crit, counter, killed, mult: p.mult,
-    guard: counter ? null : guardLabel(d, t.parry), aim: !counter && (p.bonus || p.missMult < 1) ? t.aim : null, bonus: counter ? 0 : p.bonus,
+    ...(part ? { part: part.i, of: p.hits } : {}),
+    guard: counter ? null : guardLabel(d, part && part.i && t.parry === 'perfect' ? 'miss' : t.parry), aim: !counter && !(part && part.i) && (p.bonus || p.missMult < 1) ? t.aim : null, bonus: counter ? 0 : p.bonus,
     ranged: cfgOf(a).range > 1 && !counter, hpAfter: d.hp, from: { x: a.x, z: a.z }, to: { x: d.x, z: d.z }
   };
 }
@@ -1880,7 +1890,9 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
     if (parriesLeft(defender) > 0) defender.parryUsed = (defender.parryUsed || 0) + 1;
     else timing = { ...timing, parry: 'miss' };
   }
-  const events = [resolveHit(state, attacker, defender, false, rng, timing)];
+  const hits = hitsOf(attacker.type), part = hits > 1 ? { i: 0 } : null, events = [];
+  do { events.push(resolveHit(state, attacker, defender, false, rng, timing, part)); } while (part && ++part.i < hits && !state.winner && defender.alive && attacker.alive);
+  if (part) Object.assign(events[events.length - 1], { last: true, total: events.reduce((n, e) => n + e.damage, 0), combo: events.map((e) => ({ damage: e.damage, crit: e.crit, spot: e.spot, guard: e.guard, aim: e.aim, bonus: e.bonus })) });
   if (!state.winner && defender.alive && attacker.alive && timing.parry === 'perfect' && dc0.parryType === 'timed' &&
       dc0.counterStrike && chebyshev(defender, attacker) <= dc0.range) {
     const damage = Math.min(attacker.hp, dc0.counterStrike);
@@ -1983,6 +1995,7 @@ export function endTurn(state) {
     if (st.calm && st.calm === ending) delete st.calm;
     if (st.hush && st.hush.until === ending) delete st.hush;
     if (st.fired && u.team === state.turn) delete st.fired;
+    if (st.still && u.team !== state.turn) delete st.still;
     if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
     if (st.chill && u.team === state.turn && --st.chill.turns <= 0) delete st.chill;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
@@ -2198,7 +2211,9 @@ export const wallTiles = (state, u, d, ab = abilityOf(u)) => wallLine(u.x, u.z, 
 // Ice Cage: the free tiles around `v`. Somebody already standing next to them stays inside with them.
 export const cageTiles = (state, u, v) => cageRing(tilesOf(v)).filter((t) => canFreeze(state, u, t));
 const SLAM_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-// Valid targets: [{x, z, dir?, lane?, unitId?}] (a 'line' ability lists every tile of every useful lane).
+// v2.205 Therma with nobody of hers left to talk to (the commander at the back doesn't count).
+export const onHerOwn = (state, u) => !livingUnits(state, u.team).some((o) => o !== u && !isProp(o) && !cfgOf(o).isSymbol && cfgOf(o).atk > 0);
+// Valid targets: [{x, z, dir?, lane?, unitId?, how?}] (`how` = two choices on one tile, performAbility takes it as its last argument) (a 'line' ability lists every tile of every useful lane).
 export function abilityTargets(state, u) {
   useBoard(state);
   if (abilityBlocked(state, u)) return [];
@@ -2256,6 +2271,7 @@ export function abilityTargets(state, u) {
       const can = side.filter((o) => hears(o) && n(o) < GLASSES.calm.length - 1);
       for (const o of can) out.push({ x: o.x, z: o.z, unitId: o.id, pair: [o, ...can.filter((p) => p !== o).sort((a, b) => chebyshev(a, o) - chebyshev(b, o) || cfgOf(b).atk - cfgOf(a).atk)].slice(0, GLASSES.people).map((p) => p.id) });
     }
+    if (onHerOwn(state, u)) for (const [how, n] of [['fire', fireOf], ['calm', stillOf]]) if (n(u) < GLASSES.calm.length - 1) out.push({ x: u.x, z: u.z, unitId: u.id, pair: [u.id], how });
   } else if (ab.id === 'cleanse') {
     for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
@@ -2348,9 +2364,9 @@ function fireNova(state, u) {
 }
 
 // Uses the unit's ability on tile (x, z). Returns [event] or null if illegal.
-export function performAbility(state, u, x, z) {
+export function performAbility(state, u, x, z, how = null) {
   useBoard(state);
-  const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z);
+  const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z && (!how || p.how === how));
   if (!t) return null;
   const ab = abilityOf(u);
   state.ap -= ab.cost; delete u.encore;
@@ -2458,9 +2474,10 @@ export function performAbility(state, u, x, z) {
   } else if (ab.id === 'glasses') {
     const top = GLASSES.calm.length - 1, step = (n) => (ab.again ? top : n + 1);
     if (ab.again) { u.drug -= 1; ev.left = u.drug; if (!u.drug) delete u.drug; }
-    ev.pair = t.pair; ev.targetId = t.unitId; ev.calm = unitById(state, t.unitId).team !== u.team;
+    ev.pair = t.pair; ev.targetId = t.unitId; ev.calm = t.how ? t.how === 'calm' : unitById(state, t.unitId).team !== u.team; if (t.how) ev.self = t.how;
     for (const o of t.pair.map((id) => unitById(state, id))) {
-      if (ev.calm) { setStatus(o, 'hush', { n: step(hushOf(o)), until: (state.turnNumber + (o.team === 'player' ? 1 : 0)) + ':' + o.team }); delete o.fume; } else setStatus(o, 'fired', step(fireOf(o)));
+      if (t.how === 'calm') { const n = step(stillOf(u)); cleanse(u); setStatus(u, 'still', { n }); }
+      else if (ev.calm) { setStatus(o, 'hush', { n: step(hushOf(o)), until: (state.turnNumber + (o.team === 'player' ? 1 : 0)) + ':' + o.team }); delete o.fume; } else setStatus(o, 'fired', step(fireOf(o)));
     }
     if (!ab.again && CONFIG.monsters[u.type].forms) ev.mood = shiftMood(state, u, ev.calm ? -1 : 1);
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)

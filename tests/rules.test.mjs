@@ -137,9 +137,9 @@ test('attack costs 2 AP, applies damage, the Iron Knight counterattacks when in 
   s.ap = 6;
   const events = performAttack(s, foe, knight, () => 0.99);
   assert.equal(s.ap, 4);
-  assert.equal(events.length, 2, 'hit + counter');
+  assert.equal(events.length, 3, 'double hit + counter');
   assert.equal(events[0].defenderId, knight.id);
-  assert.equal(events[1].counter, true);
+  assert.equal(events[2].counter, true);
   assert.ok(foe.hp < foe.maxHp && knight.hp < knight.maxHp);
 });
 
@@ -151,9 +151,9 @@ test('Iron Knight counterattacks at 80%; other monsters never counter (v2.10)', 
   assert.ok(ctr < base);
   const s2 = flat();
   const serp = place(s2, 'enemy-seaSerpent', 4, 3), f2 = place(s2, 'player-shadowFiend', 3, 3);
-  assert.equal(performAttack(s2, f2, serp, () => 0.99).length, 1, 'Sea Serpent does not counter');
+  assert.equal(performAttack(s2, f2, serp, () => 0.99).filter((e) => e.counter).length, 0, 'Sea Serpent does not counter');
   const events = performAttack(s, fiend, knight, () => 0.99);
-  assert.equal(events[1].damage, ctr);
+  assert.equal(events.find((e) => e.counter).damage, ctr);
 });
 
 test('ranged attacker outside the target range takes no counter', () => {
@@ -312,7 +312,7 @@ test('a counterattack that kills the last attacker wins for the defender', () =>
   const f = place(s, 'player-shadowFiend', 4, 4); f.hp = 1;
   const k = place(s, 'enemy-ironKnight', 4, 5);
   const ev = performAttack(s, f, k, () => 0.99);
-  assert.equal(ev.length, 2);
+  assert.equal(ev.filter((e) => e.counter).length, 1);
   assert.equal(s.winner, 'enemy');
   assert.equal(s.winReason, 'wipeout');
 });

@@ -83,7 +83,8 @@ import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { MEND } from './artNurse.js';
-import { GLASSES, hushOf, fireOf } from './glasses.js';
+import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
+import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
 import { MOOD, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
 import { buildMoodDome, moodTexture, iceOn, iceSpike } from './moodLook.js';
@@ -140,7 +141,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.204.0';
+const VERSION = '2.205.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -512,7 +513,7 @@ const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 
   ward: glowMat(0x9fd8ff, 0.24), calm: glowMat(0xb8a8ff, 0.24), hype: glowMat(0xff6aa8, 0.22), masterstroke: glowMat(0xfff4d0, 0.3),
   // v2.41 orphans: Bram's Hold the Line, Jude's Watch Jammer.
   line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24),
-  hush: glowMat(0xb8a8ff, 0.24), fired: glowMat(0xff6aa8, 0.22) };   // v2.194 Therma on the board: calmed / fired up
+  hush: glowMat(0xb8a8ff, 0.24), fired: glowMat(0xff6aa8, 0.22), still: glowMat(0x8fe6d8, 0.26) };   // v2.194 Therma on the board: calmed / fired up
 // v2.19 sprites: Mark Target = red reticle over the target, Shock Baton stun = blue sparks around the head.
 const statusTex = {};
 function statusSprite(kind) {
@@ -573,7 +574,7 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', 'rime', 'iced', 'tired', 'land', ...extra]) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', ...extra]) {
       const on = u.alive && (k === 'wings' ? !!u.wings : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
       if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k] && (k === 'rime' || k === 'iced')) { const m = iceOn(k, v.ink ? v.ink.h : v.giant ? 2 : 1.5, v.giant ? 1.8 : 1); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
@@ -1218,10 +1219,11 @@ function refreshUI() {
     fore = forecastAttack(state, s, t, steadyAim ? 'green' : null);
     const life = lifeLeft(s, t), hit = fore && fore.list.find((c) => c.id === t.id), ko = !!(hit && hit.ko);
     const share = hit && !ko ? (hit.from - hit.to) / Math.max(1, p.normal) : 1, real = (n) => Math.round(n * share);   // shields and passives of the other side are in it
-    const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">KO ON CRIT</span> ' : '') +
+    const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">' + (p.hits > 1 && critKill(p, life).crits > 1 ? 'KO ON ' + critKill(p, life).crits + ' CRITS' : 'KO ON CRIT') + '</span> ' : '') +
       '<b>' + real(p.normal) + '–' + real(p.crit) + '</b> damage' + (ko ? '' : ' · ' + t.hp + ' → <b>' + (hit ? hit.to : t.hp) + '</b> HP') + apLeft(fore);
     let txt = '';
     koTarget = ko && hit.sure ? t.id : null;
+    if (p.hits > 1) txt += ' · <span class="adv">' + HIT_WORD[p.hits] + ' ' + Array.from({ length: p.hits }, (_, i) => shareOf(real(p.normal), p.hits, i)).join(' + ') + '</span>';
     if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
     if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
     if (p.tree) txt += ' · <span class="dis">TREE AURA −' + Math.round(100 * (1 - treeCut(state, t))) + '%</span>';
@@ -1243,17 +1245,18 @@ function refreshUI() {
     if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * SHIELD.cut) + '%</span>';
     if (hushOf(s)) txt += ' · <span class="res">CALMED −' + Math.round(100 * GLASSES.calm[hushOf(s)]) + '%</span>';
     if (fireOf(s)) txt += ' · <span class="adv">FIRED UP +' + Math.round(100 * GLASSES.fire[fireOf(s)]) + '%</span>';
+    if (stillOf(t)) txt += ' · <span class="res">STEADY −' + Math.round(100 * GLASSES.still[stillOf(t)]) + '%</span>';
     if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
     { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
     if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
     const am = cfgOf(s).aim; if (am) txt += steadyAim ? ' · <span class="adv">auto aim +' + am.green + '</span>' : ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
     if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
-    { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + Math.round(c * 100) + '%</span>'; }
+    { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + (p.hits > 1 ? 'THE FIRST HIT ' : '') + Math.round(c * 100) + '%</span>'; }
     if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = '<div class="pvK">' + head + '</div>' + (txt ? '<div class="pvT">' + txt.replace(/^ · /, '') + '</div>' : ''); prev.classList.remove('hidden');
-    btnA.textContent = 'ATTACK · 2 AP'; btnA.classList.remove('hidden');
+    btnA.textContent = 'ATTACK' + (p.hits > 1 ? ' ×' + p.hits : '') + ' · 2 AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
-    fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z) : null;
+    fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z, aimPick.how) : null;
     prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s, fore) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
   } else { prev.classList.add('hidden'); btnA.classList.add('hidden'); target = null; }
   if (!target) koTarget = null;
@@ -1307,6 +1310,7 @@ function refreshUI() {
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
   else if (ultMode === 'unit') { const un = ultDef(state, 'player'); h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
+  else if (aim && s && aimPick && aimPick.how) h = 'Pick fire up or calm down, then Confirm' + (s.drug ? ' · ' + s.drug + ' free' : '');
   else if (aim && s && s.drug) h = (aimPick ? 'Tap again or press Confirm' : 'Enemies calm down, yours fire up') + ' · ' + s.drug + ' free';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
@@ -1419,7 +1423,7 @@ function showFore(f) {
 }
 function abilityPreview(s, fore = null) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
-  const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
+  const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z && (!t.how || t.how === aimPick.how));
   if (!pick && ab.cage) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — empty tile = wall · person = lock them in ice';
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
@@ -1441,6 +1445,10 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
   if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
   if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
+  if (pick.how) {   // v2.205 nobody left to talk to: herself
+    const calm = pick.how === 'calm', list = calm ? GLASSES.still : GLASSES.fire, n = Math.round(100 * list[ab.again ? list.length - 1 : (calm ? stillOf(s) : fireOf(s)) + 1]);
+    return '<div class="pvHow">' + tg.filter((t) => t.how).map((t) => '<button type="button" data-how="' + t.how + '" class="' + (t.how === pick.how ? 'on' : '') + '">' + (t.how === 'calm' ? 'CALM DOWN' : 'FIRE UP') + '</button>').join('') + '</div>Alone, she talks to herself: ' + (calm ? '<b style="color:#1f9a86">−' + n + '%</b> damage taken until her next turn' : '<b style="color:#d8458a">+' + n + '%</b> damage this turn') + moodPreview(s, ab, calm);
+  }
   if (ab.id === 'glasses') {
     const who = pick.pair.map((id) => U(id)), calm = who[0].team !== s.team, to = (o) => { const list = calm ? GLASSES.calm : GLASSES.fire; return Math.round(100 * list[ab.again ? list.length - 1 : (calm ? hushOf(o) : fireOf(o)) + 1]); };
     return '<b>' + ab.name + '</b>: ' + who.map((o) => nm(o) + ' <b style="color:' + (calm ? '#7a5fe0' : '#d8458a') + '">' + (calm ? '−' : '+') + to(o) + '%</b>').join(' · ') + (calm ? ' damage through their next turn' : ' damage this turn') + moodPreview(s, ab, calm);
@@ -1474,28 +1482,35 @@ function abilityPreview(s, fore = null) {
 }
 const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
 // Rimeback's skill is two things in one: what the picked tile would make of it.
-function aimName(s) { const ab = abilityOf(s); return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
+function aimName(s) { const ab = abilityOf(s); if (aimPick && aimPick.how) return aimPick.how === 'fire' ? 'Fire up' : 'Calm down'; return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
 function startAim() {
   const s = U(sel); if (!playerCanAct() || !s) return;
   if (!abilityOf(s) && s.id === (domer() || {}).id) { if (!cu.openDomes()) sfx.error(); return; }
-  if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
+  if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z, aimPick.how); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
   const why = abilityBlocked(state, s), tg = abilityTargets(state, s);
   if (why || !tg.length) { sfx.error(); return; }
   aim = s.id; target = null;
-  aimPick = abilityOf(s).kind === 'self' ? { x: tg[0].x, z: tg[0].z } : null;
+  aimPick = abilityOf(s).kind === 'self' || tg.every((t) => t.how) ? { x: tg[0].x, z: tg[0].z, how: tg[0].how } : null;   // alone with nobody in reach: only she herself is left
   sfx.select(); refreshUI();
 }
+// Two choices on one tile (Therma alone: fire herself up or calm down): another tap on her, or the buttons in the preview, switch between them.
+function setHow(s, x, z, how) {
+  const list = abilityTargets(state, s).filter((t) => t.how && t.x === x && t.z === z).map((t) => t.how); if (!list.length) return;
+  aimPick = { x, z, how: list.includes(how) ? how : list[0] }; sfx.select(); refreshUI();
+}
+$('preview').addEventListener('click', (e) => { const b = e.target.closest('[data-how]'), s = U(aim); if (b && s && aimPick) setHow(s, aimPick.x, aimPick.z, b.dataset.how); });
 function aimTap(hit) {
   const s = U(aim), tg = abilityTargets(state, s);
   let x, z; if (hit.unitId) { const u = U(hit.unitId); const on = tg.find((p) => covers(u, p.x, p.z)); x = on ? on.x : u.x; z = on ? on.z : u.z; } else { x = hit.x; z = hit.z; }
   const t = tg.find((p) => p.x === x && p.z === z);
   if (!t) return false;
+  if (t.how) { setHow(s, x, z, aimPick && aimPick.x === x && aimPick.z === z && aimPick.how === 'fire' ? 'calm' : 'fire'); return true; }
   if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && !t.cage && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
   aimPick = { x, z }; sfx.select(); refreshUI(); return true;
 }
-async function playerAbility(unitId, x, z) {
+async function playerAbility(unitId, x, z, how) {
   const u = U(unitId), tk = runToken;
-  const evs = performAbility(state, u, x, z); coach.note('ability');
+  const evs = performAbility(state, u, x, z, how); coach.note('ability');
   if (!evs) { sfx.error(); return; }
   if (isDodge(state)) { const d = dodgeFoe(state); if (d.status) delete d.status.mark; if (storyEnding(tk)) return; }   // v2.139 the one move that ends it
   undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
@@ -2372,6 +2387,10 @@ function attackLine(ev) {
   const a = '<b>' + nm(U(ev.attackerId)) + '</b> ', d = nm(U(ev.defenderId));
   if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
   if (ev.pile) return a + 'piles on ' + d + ' for ' + ev.damage + '.';
+  if (ev.combo) {   // v2.205 a double / triple hit is one line
+    const c = ev.combo, one = c[0], notes = [one.spot && 'SPOTTED ×2 on the first', one.aim === 'gold' && 'BULLSEYE +' + one.bonus, one.aim === 'green' && 'CRITICAL +' + one.bonus, one.aim === 'miss' && 'missed shot', one.guard === 'parry' && 'first hit PARRIED', one.guard === 'guard' && 'guarded', one.guard === 'fallback' && 'braced'].filter(Boolean);
+    return a + 'hits ' + d + (c.length > 1 ? ' ' + c.length + ' times' : '') + ' for ' + ev.total + [...(c.length > 1 ? [c.map((h) => h.damage + (h.crit ? ' crit!' : '')).join(' + ')] : one.crit ? ['crit!'] : []), ...notes].join(', ').replace(/^.+$/, ' ($&)') + '.';
+  }
   const tag = [ev.spot && 'SPOTTED ×2', ev.dagger && 'HIDDEN DAGGER ×2', ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +' + ev.bonus, ev.aim === 'green' && 'CRITICAL +' + ev.bonus, ev.aim === 'miss' && 'missed shot', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
   return a + (ev.counter ? 'counters' : 'hits') + ' ' + d + ' for ' + ev.damage + (tag.length ? ' (' + tag.join(', ') + ')' : '') + '.';
 }
@@ -2384,21 +2403,22 @@ async function playAttack(ev) {
   if (ev.strike) { fx.text('COUNTER-STRIKE', pd, { color: '#7fd4ff', size: 0.85, life: 0.9 }); await sleep(220); }
   else if (ev.pile) { fx.text('PILE-ON', pd, { color: '#ff9b6b', size: 0.8, life: 0.8 }); await sleep(160); }
   else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
-  await faceTo(A, pa, pd, 140);
-  sfx.windup();
+  // v2.205 double / triple hits: the first blow winds up, the next ones follow fast from where the attacker stands, the last one brings it home
+  const next = ev.part > 0, more = !!ev.of && !ev.last, lift = 0.32 * (ev.part || 0);
+  if (!next) { await faceTo(A, pa, pd, 140); sfx.windup(); }
   // ink sprites: STATE_02 attack lunge starts with an anticipation pull-back away from the target, leaning back
-  const lungeDir = pd.clone().sub(pa).setY(0).normalize(), back = A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.3) : pa;
+  const lungeDir = pd.clone().sub(pa).setY(0).normalize(), from = next && !ev.ranged ? pa.clone().lerp(pd, 0.55) : pa, back = next && !ev.ranged ? from.clone().addScaledVector(lungeDir, -0.38) : A.ink && !ev.ranged ? pa.clone().addScaledVector(lungeDir, -0.3) : pa;
   const sx = screenSide(lungeDir, A.sign || 1);   // +1 target is screen-right of the attacker
   // v2.51 drawn attack sequences: a 'tap' frame (Kira taps her tablet) plays first, then the wind-up even when ranged
-  if (A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
+  if (!next && A.ink && A.ink.has('tap')) { A.ink.setFrame('tap'); await sleep(120); }
   const atkSeq = !!(A.ink && A.ink.seq && A.ink.seq('attack'));   // v2.63 drawn attack sequence (field Orphan Man's punch) plays through the swing
-  const atkEnd = atkSeq ? gameNow() + A.ink.play('attack') : 0;
+  const atkEnd = atkSeq && !next ? gameNow() + A.ink.play('attack') : 0;
   const land = atkSeq ? A.ink.seq('attack') : null;   // v2.137 a sequence with a `hit` drawing winds up first, so the blow lands on that drawing
-  if (land && land.hit) await sleep(Math.max(0, 1000 * land.hit / land.fps - 300));
+  if (!next && land && land.hit) await sleep(Math.max(0, 1000 * land.hit / land.fps - 300));
   if (A.ink && !atkSeq) A.ink.setFrame(A.ink.has('windup') && (!ev.ranged || A.ink.has('tap')) ? 'windup' : 'attack');   // v2.50.1 wind-up pose, attack pose on the lunge
-  await tween(A.ink ? 190 : 130, (k) => {
+  await tween(next ? 95 : A.ink ? 190 : 130, (k) => {
     const e = ease.out(k); A.body.scale.set(1 + 0.1 * e, 1 - 0.15 * e, 1 + 0.1 * e);
-    if (back !== pa) A.root.position.lerpVectors(pa, back, e);
+    if (back !== pa) A.root.position.lerpVectors(from, back, e);
     if (A.ink) A.ink.lean = sx * 0.2 * e;
   });
   const impact = () => {
@@ -2418,8 +2438,9 @@ async function playAttack(ev) {
     fx.kick(ev.crit ? 0.3 : 0.12); flashUnit(D);
     fx.splash(pd, inkFor(a), { dir: lungeDir, tier: Math.min(ev.killed ? 2 : 3, splashTier(ev.damage, ev)), heavy: !ev.ranged && HEAVY.has(a.type), wave: wets(a), smoke: SHADOWY.has(a.type) && !ev.ranged ? pa : null, side: sx });
     if (!ev.ranged && !(fx.inked && wets(a))) fx.slash(mid, fx.inked ? inkFor(a) : color, { size: ev.crit ? 2.2 : 1.7, side: sx });
-    fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
-    if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
+    if (next && ev.last) fx.text(HIT_WORD[ev.of] + ' ' + ev.total, up(pd, 0.55 + lift), { color: '#ffe9a8', size: 0.8, life: 1.2 });
+    fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, lift ? up(pd, lift) : pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
+    if (next) ; else if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
     else if (ev.mult < 1) fx.text('RESISTED', up(pd, -0.55), { color: '#9db8d8', size: 0.62, life: 1.1 });
     setFrac(D, ev.hpAfter / U(ev.defenderId).maxHp); D.dirty = true; cutFx(D, ev, pd);
     redirectFx(ev, pd);
@@ -2434,7 +2455,7 @@ async function playAttack(ev) {
       if (A.ink) { A.root.position.lerpVectors(pa, kick, Math.sin(k * Math.PI)); A.ink.lean = sx * 0.2 * (1 - k) - sx * 0.12 * Math.sin(k * Math.PI); }
     });
     if (A.ink) leanTo(A, 0, 220);
-    await fx.projectile(up(pa, 0.9), up(pd, 0.85), fx.inked ? inkFor(a) : color, 330);
+    await fx.projectile(up(pa, 0.9), up(pd, 0.85), fx.inked ? inkFor(a) : color, next ? 220 : 330);
     impact();
     if (ev.crit || ev.killed || ev.aim === 'gold') await hitStop(ev.killed ? 60 : 50);
     else if (D.ink) await hitStop(30);
@@ -2442,7 +2463,7 @@ async function playAttack(ev) {
     const end = pa.clone().lerp(pd, 0.55);
     if (A.ink && !atkSeq) A.ink.setFrame('attack');
     let trails = 0;
-    await tween(A.ink ? 115 : 120, (k) => {
+    await tween(next ? 80 : A.ink ? 115 : 120, (k) => {
       // v2.46 the lunge accelerates into the hit (ease-in), hops a little and leans hard forward
       const e = A.ink ? k * k : ease.out(k);
       A.root.position.lerpVectors(back, end, e); A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
@@ -2453,19 +2474,19 @@ async function playAttack(ev) {
     if (ev.crit || ev.killed) await hitStop(ev.killed ? 60 : 50);
     else if (A.ink || D.ink) await hitStop(40);   // every ink melee hit lands with a short freeze
     // follow-through: hold the pose for a beat, then spring home with a small overshoot
-    tween(A.ink ? 280 : 170, (k) => {
+    if (!more) tween(A.ink ? 280 : 170, (k) => {
       if (!A.ink) { A.root.position.lerpVectors(end, pa, ease.out(k)); return; }
       const h = Math.max(0, (k - 0.18) / 0.82), e = ease.back(h);
       A.root.position.lerpVectors(end, pa, e); A.ink.lean = -sx * 0.32 * (1 - ease.out(h));
     }).then(() => { if (A.ink) A.ink.lean = 0; });
   }
   A.body.scale.set(1, 1, 1);
-  if (A.ink && A.ink.has('follow')) { A.ink.setFrame('follow'); await sleep(170); }   // v2.51 follow-through frame
+  if (!more && A.ink && A.ink.has('follow')) { A.ink.setFrame('follow'); await sleep(170); }   // v2.51 follow-through frame
   if (atkEnd > gameNow()) await sleep(Math.min(200, atkEnd - gameNow()));   // let a drawn swing finish
-  if (A.ink) A.ink.setFrame(restFrame(A));
+  if (A.ink && !more) A.ink.setFrame(restFrame(A));
   // reaction
   const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
-  if (roof) await sleep(200); else await tween(D.ink ? 380 : 260, (k) => {
+  if (roof) await sleep(200); else await tween(more ? 110 : D.ink ? 380 : 260, (k) => {
     const sq = Math.sin(k * Math.PI);
     if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, a rocking tilt, then a damped settle
       const j = k < 0.16 ? ease.out(k / 0.16) : 1 - ease.inOut((k - 0.16) / 0.84);
@@ -2476,6 +2497,7 @@ async function playAttack(ev) {
   });
   if (!roof) { D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0; }
   koHow = ev.strike ? 'strike' : ''; if (ev.killed) await deathAnim(D, color); koHow = '';
+  if (more) return;
   A.root.position.copy(pa);
   await sleep(120);
 }
@@ -2631,14 +2653,14 @@ async function showAbility(ev, fx, sfx) {
     logLine('<b>' + nm(u) + '</b> talks to ' + nm(t) + ', who calms down.' + (mad.length ? ' Everybody else gets angrier: +' + Math.round(100 * SOOTHE.anger) + '% damage.' : ''), side);
   } else if (ev.id === 'glasses') {   // v2.194 Therma talks to two people at once
     const who = ev.pair.map((id) => U(id)), q = uPos(who[0]), c = ev.calm ? 0xb8a8ff : 0xff6aa8, css = ev.calm ? '#c9bcff' : '#ff9ac4', b = STORY_BATTLES[match.fight] || {}, say = ev.calm ? b.talk : b.cheer, quick = ev.left !== undefined;
-    const pct = (o) => (ev.calm ? '−' + Math.round(100 * GLASSES.calm[hushOf(o)]) : '+' + Math.round(100 * GLASSES.fire[fireOf(o)])) + '%';
-    await faceTo(v, p, q, quick ? 80 : 140); sfx.select();
-    if (say) { const g = state.goal, line = say[(g.talks || 0) % say.length][0]; g.talks = (g.talks || 0) + 1; chat.stop(); chat.tell([{ id: u.id, text: line }]); logNote('<b>' + nm(u) + '</b>: “' + line + '”', side, 'say'); }
+    const pct = (o) => (ev.self === 'calm' ? '−' + Math.round(100 * GLASSES.still[stillOf(o)]) : ev.calm ? '−' + Math.round(100 * GLASSES.calm[hushOf(o)]) : '+' + Math.round(100 * GLASSES.fire[fireOf(o)])) + '%';
+    if (!ev.self) await faceTo(v, p, q, quick ? 80 : 140); sfx.select();
+    if (say && !ev.self) { const g = state.goal, line = say[(g.talks || 0) % say.length][0]; g.talks = (g.talks || 0) + 1; chat.stop(); chat.tell([{ id: u.id, text: line }]); logNote('<b>' + nm(u) + '</b>: “' + line + '”', side, 'say'); }
     for (let i = 0; i < (quick ? 1 : 2); i++) { fx.ring(p, c, { max: 2.4 + i, life: 0.8 }); await sleep(120); }
     if (ev.calm) sfx.heal(); else sfx.bright();
-    for (const o of who) { const w = uPos(o); fx.ring(w, c, { max: 1.6, life: 0.6 }); fx.text((ev.calm ? 'CALM ' : 'FIRED UP ') + pct(o), up(w, 0.9), { color: css, size: 0.7, life: 1.4 }); }
+    for (const o of who) { const w = uPos(o); fx.ring(w, c, { max: 1.6, life: 0.6 }); fx.text((ev.self === 'calm' ? 'STEADY ' : ev.calm ? 'CALM ' : 'FIRED UP ') + pct(o), up(w, 0.9), { color: css, size: 0.7, life: 1.4 }); }
     syncStatus(); await sleep(quick ? 200 : 380);
-    logLine('<b>' + (ev.mood && ev.mood.form ? CONFIG.monsters[u.base].name : nm(u)) + '</b> takes her glasses off: ' + who.map((o) => nm(o) + ' ' + pct(o)).join(', ') + (ev.calm ? ' damage through their next turn.' : ' damage this turn.'), side);
+    logLine('<b>' + (ev.mood && ev.mood.form ? CONFIG.monsters[u.base].name : nm(u)) + '</b> ' + (ev.self ? 'talks to herself: ' + pct(u) + (ev.calm ? ' damage taken until her next turn.' : ' damage this turn.') : 'takes her glasses off: ' + who.map((o) => nm(o) + ' ' + pct(o)).join(', ') + (ev.calm ? ' damage through their next turn.' : ' damage this turn.')), side);
     if (ev.mood && ev.mood.form) await playMood(u, u.base, ev.mood.form);
   } else if (ev.id === 'stayBack') {   // v2.199 ice Therma: it slips out of her hands and runs along the ground
     const t = U(ev.targetId), q = uPos(t), far = p.distanceTo(q), n = Math.max(3, Math.round(far / 0.42)), run = [], drawn = v.ink && v.ink.seq && v.ink.seq('attack');
@@ -3395,7 +3417,7 @@ async function playAiAction(a, team, tk) {
     if (tk !== runToken) return false;
     const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', sly ? adv : moveLine(ev));
   } else if (a.type === 'ability') {
-    const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z);
+    const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z, a.how);
     if (!evs) return false;
     const gone = evs.flatMap((ev) => ev.swap || []).map((m) => views.get(m.unitId)).filter(Boolean); for (const v of gone) v.walk = true;   // Waypoint: drawn on the old tiles until they blink over
     refreshUI(); await camWait(hiddenNow(state, u) && !mine ? [] : [u, { x: a.x, z: a.z }]); if (tk !== runToken) return false;
@@ -3422,7 +3444,7 @@ async function playAiAction(a, team, tk) {
     for (const ev of evs) {
       await playAttack(ev);
       if (tk !== runToken) return false;
-      logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
+      if (!ev.of || ev.last) logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
     }
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return false;   // auto play
@@ -3675,7 +3697,7 @@ async function playerAttack(attackerId, defenderId) {
   for (const ev of evs) {
     await playAttack(ev);
     if (tk !== runToken) return;
-    logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
+    if (!ev.of || ev.last) logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0);
@@ -4260,7 +4282,7 @@ const pcModal = () => { const root = gpRoot(); return { root, loose: !!root && [
 function pcConfirm() {
   if (cu && cu.isOpen()) { if (!gpUseUlt()) sfx.error(); return; }
   if (aim) {
-    if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1) { aimPick = { x: tg[0].x, z: tg[0].z }; sfx.select(); refreshUI(); } else sfx.error(); return; }
+    if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1 || tg.every((t) => t.how)) { aimPick = { x: tg[0].x, z: tg[0].z, how: tg[0].how }; sfx.select(); refreshUI(); } else sfx.error(); return; }
     startAim(); return;
   }
   if (sel && target) { playerAttack(sel, target); return; }
@@ -4494,7 +4516,7 @@ function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
-  const perks = [c.human && 'human · no element', c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
+  const perks = [c.human && 'human · no element', HITS[type] && HIT_WORD[HITS[type]].toLowerCase(), c.footprint && '2 tiles · 2 team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
   const worn = later ? '' : profile.variantOf(type), pic = later ? monsterThumb(type) : worn ? inkPic(type, worn) : tilePic(type);   // a silhouette needs the cut-out figure, not the framed portrait
   t.innerHTML = (later ? '<span class="pic sil"><img alt="" src="' + pic + '"></span>' : '<img class="pic' + (pic && !worn ? ' art' : '') + '" alt="" src="' + (pic || monsterThumb(type)) + '">') + '<div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
     (inkLooks(type).length ? '<span class="vchip" data-ink="' + type + '"' + (worn ? ' style="--v:' + VARIANTS[worn].color + '"' : '') + '>★ ' + (worn ? VARIANTS[worn].name : 'Normal') + ' ▸</span>' : '') +

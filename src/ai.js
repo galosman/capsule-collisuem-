@@ -7,7 +7,8 @@
 import { follows } from './bossTells.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
-import { GLASSES, hushOf, fireOf } from './glasses.js';
+import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
+import { critKill } from './multiHit.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
@@ -186,12 +187,12 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   if (tc.isProp) return 0.2 + (p.normal >= target.hp ? 0.6 : 0) + cageBreak(state, ctx, attacker, target);   // a barricade: only worth it with nothing better to do
   const life = lifeLeft(attacker, target);   // a health cut brings the end closer (London Beak)
   const certainKill = p.normal >= life;
-  const critKill = !certainKill && p.crit >= life;
+  const luck = certainKill ? 0 : critKill(p, life).chance;   // enough crits to finish it
   let s = exp * 0.3 + drinks(attacker, Math.min(exp, target.hp)) * 0.25;
   if (certainKill) s += 10 + tc.hp / 25;
-  else if (critKill) s += (10 + tc.hp / 25) * p.critChance;
+  else s += (10 + tc.hp / 25) * luck;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
-  if (!tc.isSymbol && lastOne(state, target)) s += certainKill ? 500 : critKill ? 500 * p.critChance : 0; // last monster = win
+  if (!tc.isSymbol && lastOne(state, target)) s += certainKill ? 500 : 500 * luck; // last monster = win
   s += (p.mult - 1) * 6;                                   // elemental advantage
   s += (1 - target.hp / target.maxHp) * 4;                 // focus the wounded
   if (ctx.ownSymbol && chebyshev(target, ctx.ownSymbol) <= 3) s += 2.5;  // clear threats near our Symbol
@@ -337,7 +338,7 @@ function abilityOptions(state, ctx, prof, u) {
   const targets = abilityTargets(state, u);
   if (!targets.length) return [];
   const ab = abilityOf(u), out = [];
-  const act = (t) => ({ type: 'ability', unitId: u.id, x: t.x, z: t.z });
+  const act = (t) => ({ type: 'ability', unitId: u.id, x: t.x, z: t.z, ...(t.how ? { how: t.how } : {}) });
   if (ab.id === 'fortify') {
     // Worth it when it is about to soak hits and has nothing better to do than hold.
     const danger = dangerAt(state, ctx, u, u.x, u.z) * prof.danger;
@@ -500,7 +501,9 @@ function abilityOptions(state, ctx, prof, u) {
     const swings = Math.floor((state.ap - ab.cost) / CONFIG.attackCost), up = (n) => (ab.again ? GLASSES.calm.length - 1 : n + 1);
     for (const t of targets) {
       const pair = t.pair.map((id) => unitById(state, id)); let v = 0;
-      if (pair[0].team !== u.team) {
+      if (t.how === 'calm') v = dangerAt(state, ctx, u, u.x, u.z) * 0.25 * (GLASSES.still[up(stillOf(u))] - GLASSES.still[stillOf(u)]);   // v2.205 alone: she talks to herself
+      else if (t.how) v = Math.max(0, ...attackTargets(state, u).map((f) => previewDamage(state, u, f).normal)) * (GLASSES.fire[up(fireOf(u))] - GLASSES.fire[fireOf(u)]) * Math.max(0, Math.min(swings, swingsLeft(state, u) - 1)) * 0.5;
+      else if (pair[0].team !== u.team) {
         for (const f of pair) if (livingUnits(state, u.team).some((m) => !isProp(m) && chebyshev(m, f) <= cfgOf(f).move + cfgOf(f).range)) v += cfgOf(f).atk * 0.2 * (GLASSES.calm[up(hushOf(f))] - GLASSES.calm[hushOf(f)]);
       } else {
         const gain = pair.map((a) => (attackedOut(state, a) || doneFor(state, a) ? 0 : Math.max(0, ...ctx.foes.filter((f) => !isProp(f) && chebyshev(a, f) <= cfgOf(a).move + cfgOf(a).range).map((f) => previewDamage(state, a, f).normal)) * (GLASSES.fire[up(fireOf(a))] - GLASSES.fire[fireOf(a)]))).sort((a, b) => b - a);
@@ -635,7 +638,9 @@ function candidates(state, team, prof, rng) {
     }
     // The next attack ends its turn (two actions, then it is stuck): a quick skill that is worth it, and leaves enough AP for that attack, goes first.
     const last = hit > 0 && swingsLeft(state, u) === 1, ab = last && abilityOf(u);
-    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
+    // Therma alone fires herself up BEFORE she swings, if that doesn't cost her a swing.
+    const spare = (c2) => hit > 0 && swingsLeft(state, u) > 0 && Math.min(swingsLeft(state, u) - 1, Math.floor((state.ap - c2) / CONFIG.attackCost)) >= Math.min(swingsLeft(state, u), Math.floor(state.ap / CONFIG.attackCost));
+    for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (o.action.how === 'fire' && o.score >= 0.4 && spare(abilityOf(u).cost) ? hit : 0) + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
     if (c.shield) { const o = shieldChoice(state, ctx, prof, u); if (o) consider(o.score, o.action); }
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);

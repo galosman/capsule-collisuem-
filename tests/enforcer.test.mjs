@@ -82,7 +82,7 @@ test('shared hitbox: it hits from either tile and is hit on either tile', () => 
   s.turn = 'enemy'; s.ap = 6;
   assert.ok(attackTargets(s, f).includes(e));
   const back = performAttack(s, f, e, () => 0.99);
-  assert.equal(back.length, 1, 'Enforcer does not counterattack');
+  assert.equal(back.filter((e) => e.counter).length, 0, 'Enforcer does not counterattack');
 });
 
 test('lava under either half burns it once per turn', () => {

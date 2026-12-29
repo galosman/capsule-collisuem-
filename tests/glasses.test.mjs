@@ -1,10 +1,11 @@
 // Therma on the field (v2.194): Glasses Off and her ULT Human Drug.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, cfgOf, abilityOf, abilityTargets, abilityBlocked, performAbility, performUlt, endTurn, canAttack, previewDamage, stunned, calmed, actionsLeft, ultDef, apMaxOf, cloneState, CONFIG } from '../src/rules.js';
-import { GLASSES, hushOf, fireOf } from '../src/glasses.js';
+import { createState, cfgOf, abilityOf, abilityTargets, abilityBlocked, performAbility, performUlt, endTurn, canAttack, previewDamage, stunned, calmed, actionsLeft, ultDef, apMaxOf, cloneState, CONFIG, openTesterUnits } from '../src/rules.js';
+import { GLASSES, hushOf, fireOf, stillOf } from '../src/glasses.js';
 import { planAction } from '../src/ai.js';
 import { fieldUlt } from '../src/fieldCommanders.js';
+import { applyAction } from './helpers.mjs';
 
 function setup() {
   const s = createState({ seed: 3, commanders: { player: 'therma', enemy: 'cleo' }, field: { player: { advisor: 'rescueKwame' } }, teams: { player: ['ironKnight', 'valkyrie', 'briarbow', 'tidewarden', 'wraith'] } });
@@ -44,4 +45,24 @@ test('Human Drug: free, stronger uses this turn, only from the field', () => {
 test('the computer uses her for what she is there for', () => {
   const { s, foes } = setup(); s.ap = apMaxOf(s, 'player'); s.ult.player.meter = 100; assert.equal(planAction(s, 'player', 'normal', () => 0.5).type, 'ult');
   s.ult.player.meter = 0; const a = planAction(s, 'player', 'normal', () => 0.5); assert.ok(foes.length && a.type !== 'end');
+});
+
+// v2.205 Justin: "calm and empower herself, potentially as a solo fallback so her kit isn't dead if all teammates are KO'd"
+test('alone she talks to herself: fire up or calm down, one action each, only when nobody else stands', () => {
+  const { s, t, mine, foes: [e] } = setup(), self = () => abilityTargets(s, t).filter((p) => p.how);
+  assert.equal(self().length, 0); mine.slice(1).forEach((u) => { u.alive = false; u.hp = 0; }); assert.equal(self().length, 0, 'one friend left: she talks to them');
+  mine[0].alive = false; mine[0].hp = 0; assert.deepEqual(self().map((p) => p.how), ['fire', 'calm']); s.ap = 9; const rest = () => { t.acted = null; };
+  const give = previewDamage(s, t, e).normal, take = previewDamage(s, e, t).normal;
+  t.status = { mark: { by: 'enemy', turns: 2 } }; const hurt = previewDamage(s, e, t).normal; assert.ok(hurt > take);
+  assert.equal(performAbility(s, t, t.x, t.z, 'fire')[0].self, 'fire'); near(previewDamage(s, t, e).normal, give * 1.3);
+  assert.equal(actionsLeft(s, t), 1); performAbility(s, t, t.x, t.z, 'calm'); near(previewDamage(s, e, t).normal, take * 0.75); assert.ok(!t.status.mark, 'the Mark is off'); assert.equal(fireOf(t), 1, 'still fired up');
+  assert.equal(actionsLeft(s, t), 0); rest(); performAbility(s, t, t.x, t.z, 'calm'); near(previewDamage(s, e, t).normal, take * 0.6); assert.ok(!self().some((p) => p.how === 'calm'));
+  assert.equal(s.ap, 9 - 3 * GLASSES.cost);
+  endTurn(s); assert.equal(stillOf(t), 2, 'through the enemy turn'); assert.equal(fireOf(t), 0); endTurn(s); assert.equal(stillOf(t), 0);
+});
+test('Therma, On Edge alone: talking to herself moves her meter too, and the computer uses it', () => {
+  openTesterUnits(); const s = createState({ seed: 3, teams: { player: ['thermaMoods', 'ironKnight', 'valkyrie', 'briarbow'] } }); for (const row of s.board) row.fill('Plains');
+  const t = s.units.find((u) => u.type === 'thermaMoods'), foes = s.units.filter((u) => u.team === 'enemy' && !cfgOf(u).isSymbol); s.units.filter((u) => u.team === 'player' && u !== t && !cfgOf(u).isSymbol).forEach((u) => { u.alive = false; u.hp = 0; });
+  t.x = 3; t.z = 4; foes.forEach((u, i) => { u.x = 1 + i; u.z = 2; }); s.ap = 9; performAbility(s, t, 3, 4, 'fire'); assert.equal(t.mood, 1); performAbility(s, t, 3, 4, 'calm'); assert.equal(t.mood || 0, 0);
+  let used = 0; for (let i = 0; i < 12; i++) { const c = cloneState(s); const me = c.units.find((u) => u.id === t.id); me.status = {}; me.acted = null; c.ap = 6; for (let k = 0; k < 8 && !c.winner; k++) { const a = planAction(c, 'player', 'normal', () => (i + 0.5) / 12); if (!a || a.type === 'end') break; if (a.how) used++; applyAction(c, a); } } assert.ok(used > 0, 'the computer talks to herself too');
 });

@@ -29,7 +29,7 @@ export function act(s, a, rng) {
   switch (a.type) {
     case 'move': return !!performMove(s, unitById(s, a.unitId), a.x, a.z);
     case 'attack': return !!performAttack(s, unitById(s, a.attackerId), unitById(s, a.defenderId), rng);
-    case 'ability': return !!performAbility(s, unitById(s, a.unitId), a.x, a.z);
+    case 'ability': return !!performAbility(s, unitById(s, a.unitId), a.x, a.z, a.how);
     case 'ult': return !!performUlt(s, s.turn, a.target || {});
     case 'mult': return !!performMonsterUlt(s, unitById(s, a.unitId), a.x, a.z);
     case 'snap': return !!performSnap(s, unitById(s, a.unitId));
