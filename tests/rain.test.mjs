@@ -26,6 +26,7 @@ test('starts, changes and stops with the place, the sound setting and the tab', 
   rain.set('therma'); rain.set('khemet'); await rest(); assert.equal(on(), 0, 'left before it was loaded');
   rain.set('south'); await rest(); assert.equal(rain.state().file, 'light'); assert.equal(on(), 1);
   rain.hide(true); assert.equal(on(), 0); rain.hide(false); await rest(); assert.equal(on(), 1);
-  ch = null; rain.set('south'); assert.equal(on(), 0, 'effects off');
+  ch = null; rain.set('south'); assert.equal(on(), 0, 'rain off');
+  rain.set(null); ch = { ctx, out: node() }; rain.sample(); rain.sample(); await rest(); assert.equal(on(), 1, 'one short sample in the settings');
   globalThis.fetch = real;
 });

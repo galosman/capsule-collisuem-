@@ -1,7 +1,7 @@
 // Pictures or short clips with a few words, full screen (v2.139): the end of Sera's prologue. The words and the shots are in
 // squareStory.js: shots = [{ src, video, sound, hold, music, lines: [[speaker, text], ...], playOut }]. `video` = a clip without sound
 // (tall 9:16), `src` its first picture (shown until it runs, or for good if the phone can't play it), `sound` = the clip's sound
-// as its own file (goes through the game's sound, so iPhones play it and the sound switch counts). `score` = { src, loop, vol } on the first shot = one piece of music through all shots, whatever the pace of
+// as its own file (goes through the game's sound, so iPhones play it and the sound switch counts). `score` = { src, loop, vol, to ('rain' = on the Rain slider) } on the first shot = one piece of music through all shots, whatever the pace of
 // the taps; it fades out after the last picture. `pan` = [from, to, ms] slides an upright phone's view over a wide clip.
 // `playOut` = the clip runs to
 // its last picture before the next shot takes over: that is what the straight cut to a clip with the same framing needs.
@@ -66,7 +66,7 @@ export function playStills({ shots, who, name = '', calm = false, onShot = null,
     requestAnimationFrame(() => ov.classList.add('on'));
     for (let n = 0; n < shots.length && !over; n++) {
       say.classList.remove('on'); if (n) { hint.style.visibility = 'hidden'; await rest(shots[n - 1].after || 700); if (!over && shots[n - 1].playOut) await ran(vids[n - 1]); if (over) break; }
-      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (shots[n].pan && !calm) { const [a, b, ms] = shots[n].pan; for (const q of layers[n].tagName === 'IMG' ? [layers[n]] : layers[n].querySelectorAll('img,video')) if (q.animate) q.animate([{ objectPosition: a + '% 50%' }, { objectPosition: b + '% 50%' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); } if (onShot) onShot(shots[n]); if (clip && score && !song) song = clip(score.src, score.loop, score.vol); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
+      me.shot = n; me.line = -1; await roll(vids[n]); if (over) break; layers.forEach((i, k) => i.classList.toggle('on', k === n)); if (shots[n].pan && !calm) { const [a, b, ms] = shots[n].pan; for (const q of layers[n].tagName === 'IMG' ? [layers[n]] : layers[n].querySelectorAll('img,video')) if (q.animate) q.animate([{ objectPosition: a + '% 50%' }, { objectPosition: b + '% 50%' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); } if (onShot) onShot(shots[n]); if (clip && score && !song) song = clip(score.src, score.loop, score.vol, score.to); if (clip && shots[n].sound) { if (hush) hush(); hush = clip(shots[n].sound); }
       hint.style.visibility = 'hidden'; await rest(shots[n].hold || 1200);
       for (const [id, text] of shots[n].lines) {
         if (over) break; me.line++; const w = who[id] || { name: id, color: '#ffd0a0' }, b = document.createElement('b'); b.textContent = w.name.toUpperCase(); say.style.setProperty('--c', w.color); say.replaceChildren(b, text.replace(/\{name\}/g, name)); say.classList.add('on'); hint.style.visibility = ''; await rest(0);

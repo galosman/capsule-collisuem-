@@ -1,5 +1,5 @@
 // Real rain (v2.193, Justin's recordings: light, medium and the full one). It plays wherever the game draws rain, softly under
-// the music, on the Effects slider. One file is about 250 KB and is only fetched once you stand in that rain.
+// the music, on its own Rain slider (soundMix.js; its usual place is 50%, so what you hear is a quarter of `vol`). One file is about 250 KB and is only fetched once you stand in that rain.
 //
 // A new rainy place: one line in RAIN under its theme (walkable places and battle maps share the theme names).
 //   file = light | medium | heavy, vol = loudness, inside = heard through walls and glass.
@@ -19,7 +19,7 @@ export const RAIN = {
 };
 export const rainAt = (theme) => (theme && Object.hasOwn(RAIN, theme) ? RAIN[theme] : null);
 
-// channel() = { ctx, out } of the effects, or null while there is no sound (nothing tapped yet, effects off).
+// channel() = { ctx, out } of the rain, or null while there is no sound (nothing tapped yet, rain off).
 export function createRain(channel) {
   let now = null, want = null, hidden = false;   // now = { spec, file, src, g, dead }
   const files = new Map();                       // only the last recording stays in memory (about 8 MB unpacked)
@@ -51,7 +51,20 @@ export function createRain(channel) {
       node.connect(g).connect(ch.out); s.start(t, LOOP[0] + Math.random() * (LOOP[1] - LOOP[0]));
     }).catch(() => {});
   }
+  // A few seconds of it for the sound settings, when it isn't raining where you are.
+  let trying = null;
+  function sample() {
+    const ch = channel(); if (now || !ch || trying) return;
+    const me = trying = {};
+    load(ch.ctx, 'medium').then((buf) => {
+      if (now || !channel()) { trying = null; return; }
+      const { ctx } = ch, s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+      s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(RAIN.therma.vol, t + 0.2); g.gain.setValueAtTime(RAIN.therma.vol, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3);
+      s.connect(g).connect(ch.out); s.start(t, 1, 3.1); s.onended = () => { g.disconnect(); if (trying === me) trying = null; };
+    }).catch(() => { trying = null; });
+  }
   return {
+    sample,
     set(theme) { want = rainAt(theme); sync(); },
     hide(on) { hidden = on; sync(); },           // the tab is in the background
     state: () => (now ? { file: now.spec.file, inside: !!now.spec.inside, playing: !!now.src } : null)

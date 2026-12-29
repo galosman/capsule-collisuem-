@@ -50,7 +50,7 @@ import { Fx, tween, sleep, ease } from './fx.js';
 import { setPace, pace, gameNow, after, steady } from './pace.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
 import { QuotaAura, powerOf, auraColor } from './aura.js';
-import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine, fxChannel } from './audio.js';
+import { sfx, unlock, setLevels, videoSound, voiceSample, audioState, playClip, loadClip, cine as cineSfx, preloadCine, rainChannel } from './audio.js';
 import { initUltFinish, FINISH_QUOTES, DEFAULT_QUOTE } from './ultFinish.js';
 import { initPolish } from './polish.js';
 import { DARK_MAPS, MODES as SKY_MODES } from './dayNight.js';
@@ -139,7 +139,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.201.0';
+const VERSION = '2.202.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -181,7 +181,7 @@ readMix(settings);
 let movieOn = false;   // a movie is running, it brings its own music
 function applySound() { const l = levels(settings); setLevels(l); setMusicEnabled(!movieOn && l.all > 0 && l.music > 0); setMusicVolume(settings.musicVol); }
 // v2.193 it rains where you are: the walkable place, or the board of the fight. Not under movies, stills or the phone call.
-const rain = createRain(fxChannel);
+const rain = createRain(rainChannel);
 function updateRain() { rain.set(movieOn || callNow || stillsTheme !== undefined ? null : ex && ex.active ? ex.zone.theme : started && state ? themeOf(state) : null); }
 document.addEventListener('visibilitychange', () => rain.hide(document.hidden));
 applySound();
@@ -4339,7 +4339,7 @@ const soundRows = initSoundRows({ settings, onChange: (id, done) => {
   unlock(); applySound();
   if (!done) return;
   saveSettings(); refreshUI();
-  if (id === 'voice') voiceSample(); else if (id !== 'music') sfx.hit();   // hear how loud it is now
+  if (id === 'voice') voiceSample(); else if (id === 'rain') rain.sample(); else if (id !== 'music') sfx.hit();   // hear how loud it is now
 } });
 soundRows.add($('soundRows'));
 ui2 = initPolish({ soundRows, settings, saveSettings, sfx, onKeys: () => pc.open(), onQuality: () => setQuality(QUALITY_MODES[(QUALITY_MODES.indexOf(qualityMode()) + 1) % QUALITY_MODES.length]), dev: DEV_TOOLS ? { on: DEV, set: () => switchDev(), ask: () => started && !state.winner } : null, onLog: () => blog.open(), auto: DEV ? { on: () => autoOn, ok: () => autoOk(), set: () => setAuto(!autoOn) } : null, onMap: DEV ? () => { unlock(); travel.open(); } : null, onChange: () => { if (fx.brush) { fx.brush.on = settings.juice !== false; if (!fx.brush.on) fx.brush.clear(); } if (aura) { aura.on = settings.juice !== false; if (!aura.on) aura.clear(); } dangerCache.sig = ''; setTiming(settings.timing); if (state) refreshUI(); } });
@@ -5855,7 +5855,7 @@ ex = initExplore({
   },
   onMissionAhead: (shots) => { if (shots.length) loadShots(shots); },
   onMissionStills: async (s) => {
-    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop, vol = 1) => playClip(u, vol, { loop, keep: false }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
+    await playStills({ shots: s.shots, who: CAMPAIGN_SPEAKERS, name: heroName(), calm: !settings.juice || fx.reduced, clip: (u, loop, vol = 1, to = 'voice') => playClip(u, vol, { loop, keep: false, to }), onShot: (q) => { if (q.music !== undefined) { stillsTheme = q.music; updateMusic(); } } });
     stillsTheme = undefined;
   },
   onMissionDone: (m) => missionDone(m),

@@ -1,4 +1,4 @@
-// v2.193 real rain: in the rainy cities, rooms and battle maps, nowhere else; on the Effects slider; quiet under the music.
+// v2.193 real rain: in the rainy cities, rooms and battle maps, nowhere else; on its own Rain slider (v2.202), quiet under the music.
 // Usage: node tools/e2e-rain.mjs 390 844 portrait   (URL env var for the live site without a query)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import { launch, installRoutes, watch } from './lib.mjs';
@@ -27,9 +27,9 @@ for (const [id, file] of [['therma', 'medium'], ['outskirts', 'medium'], ['south
   ok(await falls(file), id + ': ' + JSON.stringify(await rain())); await wait(3500); while (await ev(() => window.__capsule.explore().scene)) { await ev(() => window.__capsule.explore().skipScene()); await wait(400); }
   if (file) { loud[id] = await db(); console.log('     loudness', loud[id], 'dB'); }
   if (id === 'therma') {   // against the music at its usual loudness, and the sliders
-    await slide('fx', 0); ok(await falls(null), 'effects off = no rain'); await slide('music', 60); await wait(3000); const m = []; for (let i = 0; i < 4; i++) m.push(await db()); console.log('     the city\'s music alone', Math.max(...m), 'dB');
-    ok(loud.therma < Math.max(...m) + 3, 'the rain stays under the music'); await slide('music', 0); await slide('fx', 100); ok(await falls('medium'), 'effects on again'); await wait(2500);
-    await slide('fx', 50); await wait(500); const q = await db(); ok(q < loud.therma - 7, 'effects at 50%: ' + q + ' dB'); await slide('fx', 100);
+    await slide('rain', 0); ok(await falls(null), 'rain off = no rain'); await slide('music', 60); await wait(3000); const m = []; for (let i = 0; i < 4; i++) m.push(await db()); console.log('     the city\'s music alone', Math.max(...m), 'dB');
+    ok(loud.therma < Math.max(...m) - 6, 'the rain stays well under the music'); await slide('music', 0); await slide('fx', 0); await slide('rain', 50); ok(await falls('medium'), 'rain on again, effects off'); await wait(2500);
+    await slide('rain', 100); await wait(500); const q = await db(); ok(q > loud.therma + 9 && q < loud.therma + 15, 'rain at 100% (the old loudness): ' + q + ' dB'); await slide('rain', 50); await slide('fx', 100);
   }
   await ev(() => window.__capsule.explore().exit()); ok(await falls(null), id + ': gone in the menu');
 }

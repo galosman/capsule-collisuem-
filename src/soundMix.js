@@ -5,6 +5,7 @@ export const KINDS = [
   { id: 'all', label: 'Everything', on: 'soundOn', vol: 'soundVol', start: 1 },
   { id: 'music', label: 'Music', on: 'music', vol: 'musicVol', start: 0.6 },
   { id: 'fx', label: 'Effects', on: 'fxOn', vol: 'fxVol', start: 1 },
+  { id: 'rain', label: 'Rain', on: 'rainOn', vol: 'rainVol', start: 0.5 },   // v2.202 Justin: the rain was way too loud; 100% = the loudness it had before
   { id: 'voice', label: 'Voices + movies', on: 'voiceOn', vol: 'voiceVol', start: 1 }
 ];
 const clamp = (v, or) => (v !== null && Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : or);
@@ -12,7 +13,7 @@ const clamp = (v, or) => (v !== null && Number.isFinite(+v) ? Math.max(0, Math.m
 // Fills in what a save from before v2.156 doesn't have. Its one sound switch (`muted`) silenced effects, voices and movies.
 export function readMix(settings) {
   for (const k of KINDS) {
-    if (settings[k.on] === undefined) settings[k.on] = k.id === 'fx' || k.id === 'voice' ? !settings.muted : true;
+    if (settings[k.on] === undefined) settings[k.on] = k.id === 'rain' ? settings.fxOn && settings.fxVol > 0 : k.id === 'fx' || k.id === 'voice' ? !settings.muted : true;   // the rain used to belong to the effects
     settings[k.vol] = clamp(settings[k.vol], k.start);
   }
   delete settings.muted;

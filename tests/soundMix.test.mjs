@@ -4,17 +4,18 @@ import { readFileSync } from 'node:fs';
 import { KINDS, readMix, levels, setLevel, flip, gainOf } from '../src/soundMix.js';
 
 test('a new player hears everything, music at its usual 60%', () => {
-  assert.deepEqual(levels(readMix({})), { all: 1, music: 0.6, fx: 1, voice: 1 });
+  assert.deepEqual(levels(readMix({})), { all: 1, music: 0.6, fx: 1, rain: 0.5, voice: 1 });
 });
 test('old saves keep their choices: muted silenced effects and voices, music had its own switch', () => {
   const s = readMix({ muted: true, music: true, musicVol: 0.2 });
-  assert.deepEqual(levels(s), { all: 1, music: 0.2, fx: 0, voice: 0 });
+  assert.deepEqual(levels(s), { all: 1, music: 0.2, fx: 0, rain: 0, voice: 0 });
   assert.ok(!('muted' in s));
-  assert.deepEqual(levels(readMix({ muted: false, music: false, musicVol: 0.8 })), { all: 1, music: 0, fx: 1, voice: 1 });
+  assert.deepEqual(levels(readMix({ muted: false, music: false, musicVol: 0.8 })), { all: 1, music: 0, fx: 1, rain: 0.5, voice: 1 });
+  assert.equal(levels(readMix({ fxOn: false })).rain, 0, 'no effects meant no rain');
   assert.deepEqual(levels(readMix(s)), levels(s), 'reading twice changes nothing');
 });
 test('broken numbers in a save fall back or are clamped', () => {
-  assert.deepEqual(levels(readMix({ soundVol: 'x', musicVol: null, fxVol: 7, voiceVol: -1 })), { all: 1, music: 0.6, fx: 1, voice: 0 });
+  assert.deepEqual(levels(readMix({ soundVol: 'x', musicVol: null, fxVol: 7, voiceVol: -1 })), { all: 1, music: 0.6, fx: 1, rain: 0.5, voice: 0 });
 });
 test('slider and speaker', () => {
   const s = readMix({});

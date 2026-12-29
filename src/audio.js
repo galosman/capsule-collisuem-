@@ -5,15 +5,15 @@ let ctx = null;
 
 // v2.156 loudness per kind of sound: effects and voices (+ movies) each have a channel, the music brings its own (music.js),
 // and all of them run through `main`. New sounds connect to out.fx or out.voice, never to ctx.destination.
-const lv = { all: 1, fx: 1, voice: 1 };
-let out = null;   // { main, fx, voice }
+const lv = { all: 1, fx: 1, rain: 1, voice: 1 };
+let out = null;   // { main, fx, rain, voice }
 export function setLevels(l) {
   for (const k in lv) lv[k] = l[k];
-  if (out) for (const [k, g] of [['all', out.main], ['fx', out.fx], ['voice', out.voice]]) g.gain.setTargetAtTime(gainOf(lv[k]), ctx.currentTime, 0.03);
+  if (out) for (const [k, g] of [['all', out.main], ['fx', out.fx], ['rain', out.rain], ['voice', out.voice]]) g.gain.setTargetAtTime(gainOf(lv[k]), ctx.currentTime, 0.03);
 }
 const fxOff = () => !ctx || !(lv.all && lv.fx);
-// Where a long-running effect (rain.js) plays; null = no sound yet, or the effects are off.
-export const fxChannel = () => (fxOff() || !out ? null : { ctx, out: out.fx });
+// Where the rain (rain.js) plays; null = no sound yet, or the rain is off.
+export const rainChannel = () => (!ctx || !out || !(lv.all && lv.rain) ? null : { ctx, out: out.rain });
 export const voiceOff = () => !(lv.all && lv.voice);
 export const voiceLevel = () => gainOf(lv.all) * gainOf(lv.voice);
 
@@ -28,9 +28,9 @@ export function videoSound(v) {
 }
 
 function wire() {
-  out = { main: ctx.createGain(), fx: ctx.createGain(), voice: ctx.createGain() };
-  out.main.gain.value = gainOf(lv.all); out.fx.gain.value = gainOf(lv.fx); out.voice.gain.value = gainOf(lv.voice);
-  out.fx.connect(out.main); out.voice.connect(out.main); out.main.connect(ctx.destination);
+  out = { main: ctx.createGain(), fx: ctx.createGain(), rain: ctx.createGain(), voice: ctx.createGain() };
+  out.main.gain.value = gainOf(lv.all); out.fx.gain.value = gainOf(lv.fx); out.rain.gain.value = gainOf(lv.rain); out.voice.gain.value = gainOf(lv.voice);
+  out.fx.connect(out.main); out.rain.connect(out.main); out.voice.connect(out.main); out.main.connect(ctx.destination);
 }
 
 // Must be called from a user gesture (iOS requirement).
@@ -146,9 +146,10 @@ const clipCache = new Map();
 // Have a clip ready before it is needed.
 export const loadClip = (url) => playClip(url, 0);
 // loop = [from, to] in seconds: goes round and round between the two until it is stopped. stop(s) fades out over s seconds.
-export function playClip(url, vol = 1, { loop = null, keep = true } = {}) {
+export function playClip(url, vol = 1, { loop = null, keep = true, to = 'voice' } = {}) {   // to = 'rain': a recording that belongs to the rain slider
   let src = null, g = null, stopped = false;
-  if (!ctx || voiceOff()) return () => {};
+  const off = () => !(lv.all && lv[to]);
+  if (!ctx || off()) return () => {};
   (async () => {
     try {
       let buf = clipCache.get(url);
@@ -160,9 +161,9 @@ export function playClip(url, vol = 1, { loop = null, keep = true } = {}) {
         buf = await new Promise((ok, bad) => { const p = ctx.decodeAudioData(data, ok, bad); if (p && p.catch) p.catch(bad); });
         if (keep) clipCache.set(url, buf);
       }
-      if (stopped || voiceOff()) return;
+      if (stopped || off()) return;
       g = ctx.createGain(); g.gain.value = vol;
-      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(out.voice); src.start();
+      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(out[to]); src.start();
     } catch (e) { clipCache.set(url, null); }
   })();
   return (fade = 0) => { stopped = true; try { if (src && fade) { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade); } else if (src) src.stop(); } catch (e) { /* already stopped */ } };
