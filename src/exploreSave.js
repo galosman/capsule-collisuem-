@@ -4,14 +4,15 @@ import { CARDS, CARD_IDS } from './cards.js';
 import { isDrop, PACK, CITY_NAMES } from './ultDrops.js';
 import { CLOCK, wrap } from './dayNight.js';
 import { PAINTINGS } from './seraRoad.js';
-import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, levelAt, levelInfo, spent } from './storyPassive.js';
+import { RANK_GIFTS, RANK_GIFT_CAP } from './levelSync.js';
+import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, levelAt, levelInfo, spent, stepAt } from './storyPassive.js';
 
 const KEY = 'capsule.explore.v1';
 export const PRICES = { common: 40, uncommon: 90, rare: 180 };
 const SLOTS = ['common', 'uncommon', 'rare'];
 
 export function createExploreSave(storage) {
-  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', hour: CLOCK.start, slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null, gallery: 0 });
+  const fresh = () => ({ gold: 0, caches: [], cleared: [], pos: {}, offers: {}, seen: [], where: 'square', hour: CLOCK.start, slums: false, xp: 0, pts: cleanPoints(null, 1), ults: [], ult: null, dry: {}, newUlts: [], charm: null, gallery: 0, gifts: 0, storySync: false });
   const read = () => { try { return storage ? JSON.parse(storage.getItem(KEY)) : null; } catch { return null; } };
   const write = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ } };
   const strs = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 200) : []);
@@ -30,7 +31,7 @@ export function createExploreSave(storage) {
     // Found ULTs (ultDrops.js): which ones, the one you carry (null = the commander's own), wins per city without its ULT.
     const ults = [...new Set(strs(d.ults).filter(isDrop))], dry = {};
     for (const c of Object.keys(CITY_NAMES)) { const n = Math.floor(d.dry && d.dry[c]); if (n > 0) dry[c] = Math.min(n, PACK.sure - 1); }
-    return { hour: Number.isFinite(d.hour) ? wrap(d.hour) : CLOCK.start, gallery: Math.max(0, Math.floor(d.gallery) || 0), charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
+    return { hour: Number.isFinite(d.hour) ? wrap(d.hour) : CLOCK.start, gallery: Math.max(0, Math.floor(d.gallery) || 0), charm: PAINTINGS[d.charm] ? d.charm : null, ults, ult: ults.includes(d.ult) ? d.ult : null, dry, newUlts: strs(d.newUlts).filter((id) => ults.includes(id)), gold: Math.max(0, Math.floor(d.gold) || 0), caches: strs(d.caches), cleared, pos, offers, seen: strs(d.seen), where: typeof d.where === 'string' ? d.where : 'ashford', slums: d.slums !== false, gifts: Math.max(0, Math.min(RANK_GIFTS, Math.floor(d.gifts) || 0)), storySync: d.storySync === true, xp, pts: cleanPoints(d.pts, levelAt(xp)) };
   };
   let data = sanitize(read());
 
@@ -55,6 +56,15 @@ export function createExploreSave(storage) {
     get level() { return levelAt(data.xp); }, get levelInfo() { return levelInfo(data.xp); },
     get points() { return { ...data.pts }; }, get freePoints() { return levelAt(data.xp) - 1 - spent(data.pts); },
     addXp(n) { const before = levelAt(data.xp); data.xp += Math.max(0, Math.floor(n)); write(); return { gain: n, before, after: levelAt(data.xp) }; },
+    // Ranked's head start (levelSync.js): `best` = the highest division ever reached. Each promotion counts once, also when it
+    // has nothing left to give because you are already level 3. Your progress inside the level stays. Returns the levels gained.
+    rankGift(best) {
+      const owed = Math.min(RANK_GIFTS, Math.floor(best) || 0) - data.gifts; if (owed <= 0) return 0;
+      const from = levelAt(data.xp); for (let i = 0; i < owed && levelAt(data.xp) < RANK_GIFT_CAP; i++) data.xp += stepAt(levelAt(data.xp));
+      data.gifts += owed; write(); return levelAt(data.xp) - from;
+    },
+    // Level Sync in the main story: a fight never counts more than its own level. Off = your full level counts.
+    get storySync() { return data.storySync; }, setStorySync(on) { data.storySync = !!on; write(); },
     setLevel(n) { let x = 0; while (levelAt(x) < Math.min(n, LEVEL_MAX)) x += 10; data.xp = x; data.pts = cleanPoints(data.pts, levelAt(x)); write(); },   // dev
     // One point into a track (d = 1) or back out (d = -1). Returns whether anything changed.
     spendPoint(t, d = 1) {

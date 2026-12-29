@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.206.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.207.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -549,6 +549,12 @@ Current version: **2.206.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - In every city and room you walk as whoever leads your Story team (Justin's pick; `roamer()` in explore.js, `profile.storyCommander`). Only a mission may set `walker` or `fans` (tested). Lines the player says in a city scene have `who: 'you'` = that commander's name and picture, so write them to fit anybody. Strangers recognize Sera only at the press conference.
   - Leaving through the menu ends everything that was going on: anything in explore.js that waits (scene, fade, chant, trip, chase) has to ask `still(here())` afterwards, or it goes on in the next place.
   - Tests `tests/freeRoam.test.mjs`, `tools/e2e-freeroam.mjs W H tag` (ART=classic, URL env without a query for live).
+- Level sync (v2.207, Justin 2026-12-29: prologues count level 3 at most, "Lv. 30 is an intentional casual accessibility valve", main story uncapped): `src/levelSync.js` = the ONE place that says which Story level a fight uses (`getEffectiveCommanderLevel`, `fightSync`). It hands createState finished numbers (`grown`), saves are never touched. The level = the leveled passive (exploreSave), NOT the commander levels (looks only).
+  - Prologues: cap 3 (`syncCap` on the origin's card in campaign.js, null = none), USE FULL LEVEL per prologue on Origin Select and on the lose screen (campaignSave `full`). In a prologue the enemy never answers your points. Their fights now pay Story XP once (`PROLOGUE_XP`), quietly unless you level up. Before this, prologues ignored the level completely.
+  - Main story: full level by default, switch LEVEL SYNC on the passive page (`storySync`) = never more than the fight's own level. Replaces the older "no help" rule: both switches are Justin's, never lock a reward behind them, no shaming.
+  - Ranked's first three promotions give one Story level each, up to level 3 (`rankGift(best)`, idempotent, run at every start too).
+  - `LEVEL_MAX` is 30 now (was 31). Phattra's card has the HARD START badge (`difficultyWarning`), her tomb raid isn't built.
+  - Tests `tests/levelSync.test.mjs`, `tools/e2e-levelsync.mjs W H tag` (PART=clamp | fresh | story, URL env without a query for live), sims `node tools/sync-sim.mjs 100 tomb` (header; solid and casual player at every level).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

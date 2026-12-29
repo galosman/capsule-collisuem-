@@ -13,7 +13,7 @@ export const TRACKS = {
   tactician: { name: 'Tactician', color: '#ffd75a', per: 0.1, apEvery: 3, text: 'Your ULT fills faster, +1 AP every 3 points' }
 };
 export const TRACK_IDS = Object.keys(TRACKS);
-export const TRACK_MAX = 10, LEVEL_MAX = 1 + TRACK_MAX * TRACK_IDS.length;
+export const TRACK_MAX = 10, LEVEL_MAX = 30;   // Justin: up to level 30, so 29 points, one short of all three tracks full
 export const MATCH = 0.03;   // what the enemy gets back (damage dealt and taken) per point you have up to its own level
 
 // lv = the fight's level, xp = what a win pays. `once` = only the first win.
@@ -35,6 +35,7 @@ export function levelInfo(xp) {
   while (level < LEVEL_MAX && into >= stepOf(level)) { into -= stepOf(level); level++; }
   return level >= LEVEL_MAX ? { level, into: 0, need: 0, frac: 1 } : { level, into, need: stepOf(level), frac: into / stepOf(level) };
 }
+export const stepAt = (level) => (level >= LEVEL_MAX ? 0 : stepOf(level));
 export const levelAt = (xp) => levelInfo(xp).level;
 
 // Points per track, cleaned up: whole numbers, at most TRACK_MAX each and never more than the level has given.
@@ -52,8 +53,9 @@ export function trackText(t, n) {
   return '+' + Math.round(100 * d.per * n) + '% ULT speed' + (n >= d.apEvery ? ' · +' + Math.floor(n / d.apEvery) + ' AP' : '');
 }
 // createState's `grown` for one fight, or null when nothing changes (not a story fight, or no points spent).
-export function grownFor(pts, fightId) {
-  const f = FIGHTS[fightId], n = spent(pts); if (!f || !n) return null;
+// `f` = the fight's level where it isn't in FIGHTS (prologues, levelSync.js).
+export function grownFor(pts, fightId, f = FIGHTS[fightId]) {
+  const n = spent(pts); if (!f || !n) return null;
   const even = 1 + MATCH * Math.min(f.lv - 1, n), T = TRACKS;
   return { deal: (1 + T.striker.per * pts.striker) / even, take: even / (1 + T.protector.per * pts.protector),
     ult: 1 + T.tactician.per * pts.tactician, ap: Math.floor(pts.tactician / T.tactician.apEvery) };

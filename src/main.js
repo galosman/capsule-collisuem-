@@ -108,7 +108,8 @@ import { playPhoneCall, callOpen, callNext, skipCall, callState } from './phoneC
 import { playFootsteps, stepsOpen, skipSteps } from './footsteps.js';
 import { TELL_NAMES, follows } from './bossTells.js';
 import { bossOptions } from './bossTuning.js';
-import { FIGHTS, fightLevel, grownFor } from './storyPassive.js';
+import { FIGHTS, fightLevel } from './storyPassive.js';
+import { PROLOGUE_XP, fightSync } from './levelSync.js';
 import { forecastAttack, forecastAbility } from './forecast.js';
 import { createBattleSave, dropCost } from './battleSave.js';
 import { dayNumber, dailyFight, dailySetup, dailyDice, dailyResult, createDailySave, BOARDS, GAVE_UP } from './daily.js';
@@ -141,7 +142,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.206.0';
+const VERSION = '2.207.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3087,7 +3088,7 @@ const storyPlay = {
   sfx, fx, tween, sleep, up: (v, y) => up(v, y), posOf: (u) => uPos(u), world: (x, z) => { const c = Math.max(0, Math.min(SIZE - 1, x)), r = Math.max(0, Math.min(SIZE - 1, z)), p = world(c, r); p.x += (x - c) * TS; p.z += (z - r) * TS; return p; },
   faceTo, camWait: (l, n) => camWait(l, n), focus: (l) => focusOn(l), flash: flashUnit, logLine, logNote,
   finished: () => {
-    const b = STORY_BATTLES[match.fight]; mission.set('won:' + b.id); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true;
+    const b = STORY_BATTLES[match.fight]; mission.set('won:' + b.id); payPrologue(b.id); if (!xpGiven) profile.addXp(mission.base, 'win'); xpGiven = true;
     if (b.last.at) mission.save.setPos(mission.zone().id, ...b.last.at);   // where they stop running
     backToMission();
   },
@@ -3112,7 +3113,7 @@ function lampTo(k) {
   for (const v of views.values()) if (v.ink) v.body.traverse((o) => { if (o.material && o.material.userData.flash) o.material.color.setHex(0xffffff).lerp(c.setHex(b.people), k); });
 }
 const lampAt = () => { const l = arena.group.userData.lamp; return l ? l.getWorldPosition(new THREE.Vector3()) : null; };
-const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { mission.set('won:' + match.fight); xpGiven = true; quietNow = false; backToMission(); } });
+const knock = createKnockPlay({ ...storyPlay, lampTo, lampAt, finished: () => { mission.set('won:' + match.fight); payPrologue(match.fight); xpGiven = true; quietNow = false; backToMission(); } });
 // v2.149 caught alive: Seraphina ends the fight with her art ULT (caughtPlay.js), then the result screen comes up as usual.
 const caught = createCaughtPlay({
   ...storyPlay, power: (v) => powerUp(v), burst: (v) => powerRelease(v), calm: (v) => { if (aura) aura.calmDown(v.id); unpress(); },
@@ -3216,6 +3217,10 @@ async function playSaved(ev) {
   await (left ? sleep(520) : gone);
 }
 function paintGoalChip() {
+  paintGoalText(); const y = match.sync, el = $('goalChip'); if (!el || !y || !y.isClamped || state.winner || el.classList.contains('hidden')) return;
+  const s = document.createElement('span'); s.className = 'sync'; s.textContent = 'LV ' + y.effectiveLevel + ' SYNC'; el.appendChild(s);
+}
+function paintGoalText() {
   let el = $('goalChip');
   if (state.win && goalGroup.userData.spots !== spotKey()) syncGoal();
   const wm = started && !state.winner ? winModeOf(state) : null;
@@ -3555,7 +3560,18 @@ function paintRetry(w) {
 $('btnRetry').addEventListener('click', () => { unlock(); $('result').classList.add('hidden'); newGame(); updateMusic(); });
 // v2.114 the leveled passive (storyPassive.js): XP for a story win. Losing pays nothing, but says what to do about it.
 // v2.177 Lucien's painting comes on top (seraRoad.js), in every fight that has a level.
-const grownNow = (id) => (FIGHTS[id] ? withPainting(grownFor(ex.save.points, id), ex.save.charm) : null);
+// v2.207 which level counts is levelSync.js's business: prologues are capped, the main story isn't unless you switch Level Sync on.
+// The fight gets finished numbers, so leveling up in the middle of one changes nothing until the next.
+const syncOf = (id, origin = null) => fightSync(ex.save.level, ex.save.points, { fightId: id, origin, full: !!origin && campaign.fullLevel(origin.id), storySync: ex.save.storySync });
+const grownNow = (id, y = syncOf(id)) => (FIGHTS[id] ? withPainting(y.grown, ex.save.charm) : y.grown);
+const saySync = (y) => { if (y && y.isClamped) logLine('Level sync: you fight at <b>level ' + y.effectiveLevel + '</b> here. Your level ' + y.trueLevel + ' is safe and counts again afterwards.', 'p'); };
+// A prologue fight pays Story XP too, the first time you win it. Quiet: only a new level gets a box.
+const payPrologue = (id) => (PROLOGUE_XP[id] && mission && ORIGINS[mission.id] && !match.solo && ex.save.see('xp-' + id) ? ex.save.addXp(PROLOGUE_XP[id]) : null);
+// Lost while synced: say it, and offer the switch right there.
+function syncHelp() {
+  const y = match.sync; if (!y || !y.isClamped) return null; const o = match.mode === 'mission' && mission ? ORIGINS[mission.id] : null;
+  return { text: 'Level sync was on: you fought at level ' + y.effectiveLevel + ' of your ' + y.trueLevel + '. Both ways are fine, nothing is locked behind it.', label: 'USE FULL LEVEL ' + y.trueLevel, done: 'FULL LEVEL ON · TRY AGAIN', run: () => { if (o) campaign.setFullLevel(o.id, true); else ex.save.setStorySync(false); sfx.select(); } };
+}
 const sayPainting = (id) => { const p = FIGHTS[id] && PAINTINGS[ex.save.charm]; if (p) logLine('🎨 Lucien’s painting, <b>' + p.name + '</b>: ' + p.text + '.', 'p'); };
 // v2.174 the found ULTs (ultDrops.js). TESTERS ONLY until Justin has played it: set ULT_DROPS to true to open it to everybody.
 const ULT_DROPS = TESTER;
@@ -3572,9 +3588,10 @@ function paintDrops(w, id) {
   passiveUI.drops(got, !got.includes(c) && c && !ex.save.ults.includes(c) ? c : null);
 }
 function paintPassive(w, id, first) {
-  const f = FIGHTS[id]; if (!f) { passiveUI.result(null); return; }
+  const f = FIGHTS[id], help = w === 'player' ? null : syncHelp();
+  if (!f) { const r = w === 'player' ? payPrologue(id) : null; passiveUI.result(r && r.after > r.before ? r : null, '', help); return; }
   if (w === 'player') { ex.save.setCharm(null); passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
-  passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + 'Beat story packs, new or old, to level up and come back stronger.' : '');
+  passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + 'Beat story packs, new or old, to level up and come back stronger.' : '', help);
 }
 
 function finishGame() {
@@ -4708,11 +4725,11 @@ function paintRanked() {
 }
 $('segClimb').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.climb = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 // A ranked fight is over (or you walked out of it): exactly once per fight.
-function settleRanked(result) { if (!match.foe || match.paid) return null; match.paid = true; const before = profile.rank, s = profile.settleRank(result); rankNote = ''; return { before, s }; }
+function settleRanked(result) { if (!match.foe || match.paid) return null; match.paid = true; const before = profile.rank, s = profile.settleRank(result); rankNote = ''; return { before, s, gift: ex.save.rankGift(profile.rank.best) }; }
 function paintRankResult(r) {
   let box = $('resultRank'); if (!box) { box = document.createElement('div'); box.id = 'resultRank'; $('resultText').after(box); }
   box.classList.toggle('hidden', !r); if (!r) return;
-  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec))); blog.add('Ranked: ' + (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.', r.s.delta >= 0 ? 'p' : 'e');
+  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec))) + (r.gift ? '<p class="rkNext"><b>★ STORY LEVEL ' + ex.save.level + '</b> A present for your promotion. Spend the point in Story mode, YOUR PASSIVE.</p>' : ''); blog.add('Ranked: ' + (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.', r.s.delta >= 0 ? 'p' : 'e');
 }
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
 function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
@@ -4990,7 +5007,7 @@ function newGame() {
     pack = isQuickPack(wild) ? packFight(wild, ex.zone) : null;   // the packs in the cities are Quick Quotas, bosses full fights
     if (pack) sq = QUICK.squad;
     opts = pack ? pack.opts : { arena: ex.zone.arena || ex.zone.theme, ...bossOptions(wild.id, wild.symbolHp || 1) };
-    opts.grown = grownNow(wild.id); opts.ults = foundUlt(wild.id); opts.domes = domesFor();
+    { const y = syncOf(wild.id); match.sync = y.info; opts.grown = grownNow(wild.id, y); } opts.ults = foundUlt(wild.id); opts.domes = domesFor();
   } else if (foe) {   // v2.129 ranked: the same AP and health for both, the opponent only plays better
     match = { mode: 'ranked', stage: null, ai: foe.ai, style: foe.style, think: foe.think, foe }; enemyCards = []; opts = fieldOf(foe); sq = foe.size; rankNote = '';
   } else if (ladder) {
@@ -5023,6 +5040,7 @@ function newGame() {
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
   if (wild && fightLevel(wild.id)) logLine('Level ' + fightLevel(wild.id) + ' fight. Your passive is level ' + ex.save.level + (ex.save.freePoints ? ', with ' + ex.save.freePoints + ' unspent' : '') + '.', 'p');
+  saySync(match.sync);
   if (wild && wild.boss) { const b = bossView(wild.rival); logLine('BOSS: <b>' + b.name + '</b>, ' + b.title + ' (' + b.passive.name + ' · ULT ' + b.ult.name + '). Beat the boss or everyone on their side. Protect <b>' + COMMANDERS[profile.commander].name + '</b>.'); }
   else if (wild && wild.human) logLine('The <b>' + wild.name + '</b> jumps you! ' + (pack ? 'Two KOs win it, or smash their capsule nest (Symbol).' : 'Smash their capsule nest (Symbol) or beat every fighter.') + ' Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
   else if (wild) logLine('A wild <b>' + CONFIG.monsters[wild.type].name + '</b> pack attacks! ' + (pack ? 'Two KOs win it, or smash their capsule nest (Symbol).' : 'Smash their capsule nest (Symbol) or defeat every monster.') + ' Protect <b>' + COMMANDERS[profile.commander].name + '</b>.');
@@ -5297,7 +5315,8 @@ function missionFight(id, squad, solo = false) {
   if (b.crashOut) readyMovie(b.crashOut.src);
   const so = storyBattle(id, squad, (t) => profile.isUnlocked(t));
   if (so.story.goal && so.story.goal.snares && mission) layTraps(so, solo ? () => true : mission.has);   // v2.147 only the traps you laid well
-  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown: grownNow(id), ults: foundUlt(id), domes: grownNow(id) && id !== 'beak' ? domesFor() : null });
+  const y = syncOf(id, (mission && ORIGINS[mission.id]) || null), grown = grownNow(id, y); match.sync = y.info;
+  state = createState({ seed: (Math.random() * 1e9) | 0, ...so, cpu: { enemy: match.ai }, grown, ults: foundUlt(id), domes: grown && FIGHTS[id] && id !== 'beak' ? domesFor() : null });
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
@@ -5306,7 +5325,7 @@ function missionFight(id, squad, solo = false) {
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
   logLine('<b>' + b.name + '</b>. ' + b.goalText + (b.fixed ? '' : ' Protect <b>' + heroName() + '</b>.'));
-  sayPainting(id);
+  sayPainting(id); saySync(match.sync);
   blog.turn(1, state.turn); refreshUI(); updateMusic();
   const tk = runToken, boss = b.noSymbol && state.units.find((u) => u.team === 'enemy');
   if (isHold(state) || isDodge(state)) camSquad(); else if (boss) focusOn([boss]);   // look at what you are up against first, then back to your squad
@@ -5889,7 +5908,7 @@ function inkSmear(v, team) {
 }
 
 /* ------------------------------ exploration hub ------------------------------ */
-cg = initCampaignUI({ save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name, tester: TESTER });
+cg = initCampaignUI({ level: () => ex.save.level, save: campaign, sfx, thumb: monsterThumb, portrait: (t, fight) => portraitOf((CONFIG.monsters[t] && CONFIG.monsters[t].modelAs) || t) || (STORY_ART.includes(t) ? 'assets/sprites/' + (fight && (STORY_BATTLES[fight].outfits || []).includes(t) ? skinOf(t).art : t) + '.png' : t === 'fieldOrphan' ? 'assets/avatars/orphan.webp' : null), owns: (t) => profile.isUnlocked(t), cmdName: (id) => COMMANDERS[id].name, tester: TESTER });
 $('btnOrigins').addEventListener('click', openOrigins);
 ex = initExplore({
   sky: () => settings.sky, renderer, store, profile, sfx, dev: DEV, tester: TESTER,
@@ -5945,6 +5964,7 @@ ex = initExplore({
 
 /* ------------------------------ boot ------------------------------ */
 const menuLive = initMenuLive({ THREE, scene, fx, posAt, softTexture, getState: () => state, getViews: () => views });
+ex.save.rankGift(profile.rank.best);   // promotions from before v2.207 (or a fight dropped by an update) count too
 state = idleState();
 buildWorld(); fitCamera(false); layout(); paintMenu(); refreshUI(); frame();
 window.__capsuleReady = true;
