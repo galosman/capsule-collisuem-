@@ -36,6 +36,7 @@ export const CONFIG = {
   startingAP: 6,
   attackCost: 2,
   moveApCap: 2,
+  hoverTurns: 2,          // v2.203: a flyer still over water at the end of its team's 2nd turn in a row has to land and is Tired (no walking on its next turn)
   flyOverCost: 2,         // flyers pay this (Move used) to pass over water / crates / gaps, like a walker in forest. Trees cost them 1.          // v2.12: one move never costs more than 2 AP, so a high Move stat is worth having
   lavaDamage: 5,
   critMultiplier: 1.55,
@@ -63,7 +64,7 @@ export const CONFIG = {
   monsters: {
     // Abilities (`ability`) are not movement: self buffs, support, debuffs, heavy attacks. Some monsters have none
     // and simply carry better stats. Only the two assassins keep a movement `special`.
-    flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 90, atk: 26, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls. +20% ATK on lava, immune to lava.' },
+    flameDragon: { flying: true, name: 'Flame Dragon', element: 'Fire', hp: 90, atk: 26, def: 13, move: 3, range: 2, crit: 0.08, model: 'dragon', role: 'Ranged striker', trait: 'No ability — top-tier ATK, hits from 2 tiles away. Flies over water, trees and low walls, and can stop over water for 1 turn. +20% ATK on lava, immune to lava.' },
     ironKnight: { movement: 'march', oneMove: true, oneAttack: true, name: 'Iron Knight', element: 'Light', hp: 112, atk: 22, def: 25, move: 2, range: 1, crit: 0.04, counter: 0.8, model: 'knight', role: 'Bulwark', trait: 'The only monster that counterattacks (80% damage). Heavy armor: moves once and attacks once per turn.', ability: { id: 'fortify', name: 'Fortify', kind: 'self', cost: 2, defMult: 1.6, desc: '+60% DEF until your next turn, but it cannot move. Counters still hit.' } },
     seaSerpent: { movement: 'stride', name: 'Sea Serpent', element: 'Water', hp: 102, atk: 24, def: 19, move: 3, range: 1, crit: 0.07, model: 'serpent', waterWalk: true, role: 'Skirmisher', trait: 'No ability — solid all-round stats, crosses water, +20% DEF in water.' },
     shadowFiend: { movement: 'stride', name: 'Shadow Fiend', element: 'Dark', hp: 70, atk: 26, def: 9, move: 4, range: 1, crit: 0.28, model: 'fiend', role: 'Assassin', trait: 'Fast, fragile, 28% critical chance.', special: { name: 'Shadow Step', kind: 'leap', offsets: DIAG2, cost: 2, desc: 'Skips diagonally over a block, landing 2 tiles away.' } },
@@ -693,7 +694,7 @@ export function cfgOf(u) {
     if (!zc) { zc = { ...c, ability: c.zerkAbility }; zerkCache.set(c, zc); }
     c = zc;
   }
-  if (held(u)) {   // v2.199 feet frozen to the floor
+  if (held(u) || tired(u)) {   // v2.199 feet frozen to the floor, v2.203 worn out from flying
     let hc = heldCache.get(c);
     if (!hc) { hc = { ...c, move: 0 }; heldCache.set(c, hc); }
     c = hc;
@@ -965,7 +966,7 @@ export function reviveSpot(s, u) {
   for (let r = 1; r <= 2 && !best; r++) for (let z = sym.z - r; z <= sym.z + r; z++) for (let x = sym.x - r; x <= sym.x + r; x++) {
     if (best || Math.max(Math.abs(x - sym.x), Math.abs(z - sym.z)) !== r) continue;
     const tiles = tilesOf(u, x, z);
-    if (tiles.every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, u) && Number.isFinite(enterCost(u, terrainAt(s, t.x, t.z))))) best = { x, z };
+    if (tiles.every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, u) && standsOn(u, terrainAt(s, t.x, t.z)))) best = { x, z };
   }
   return best;
 }
@@ -1422,8 +1423,48 @@ export function enterCost(unit, terrain) {
   const c = cfgOf(unit);
   if (!Number.isFinite(CONFIG.terrain[terrain].move)) return Infinity;   // obstacles and gaps, even for the Symbol
   if (c.isSymbol) return 1;
-  if (terrain === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk) return Infinity;
+  if (terrain === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk) return c.flying && !c.footprint ? CONFIG.flyOverCost : Infinity;
   return CONFIG.terrain[terrain].move;
+}
+// v2.203 flyers over water (Justin: "hover over water tiles ... only for 1 turn ... forced to land ... Tired"). They may end a move
+// over water. `u.hover` = how many of its own turns in a row ended there; at CONFIG.hoverTurns it drops onto the nearest free land.
+export const hoversAt = (u, terrain) => { if (terrain !== 'Water') return false; const c = cfgOf(u); return !!c.flying && !c.footprint && !c.isSymbol && !c.waterWalk && CONFIG.terrain.Water.impassableTo.includes(c.element); };
+export const overWater = (s, u) => u.alive && hoversAt(u, terrainAt(s, u.x, u.z));
+export const mustLand = (s, u) => (u.hover || 0) >= CONFIG.hoverTurns - 1 && overWater(s, u);   // this turn is its last one up there
+export const tired = (u) => !!(u.status && u.status.tired);
+// Standing on it for good, not just flying over it (where somebody may be put down: start tiles, the bench, a revival).
+export const standsOn = (u, terrain) => !hoversAt(u, terrain) && Number.isFinite(enterCost(u, terrain));
+export function landSpot(s, u) {
+  const domes = domesOf(s), roof = domeIn(domes, u.x, u.z), home = symbolOf(s, u.team), far = (x, z, o) => Math.hypot(x - o.x, z - o.z);
+  let best = null;
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    const t = terrainAt(s, x, z), c = cfgOf(u); if (!standsOn(u, t) || unitAt(s, x, z, u) || domeIn(domes, x, z) !== roof) continue;
+    const bad = (t === 'Lava' && c.element !== 'Fire' && !c.lavaImmune) || (s.doomed || []).some((q) => q.x === x && q.z === z);
+    const v = [chebyshev({ x, z }, u), bad ? 1 : 0, far(x, z, u), home ? far(x, z, home) : 0];   // nearest first; equally near: solid ground, then toward its own base
+    const i = best ? v.findIndex((n, k) => Math.abs(n - best.v[k]) > 1e-9) : 0;
+    if (!best || (i >= 0 && v[i] < best.v[i])) best = { x, z, v };
+  }
+  return best && { x: best.x, z: best.z };
+}
+function forceLand(s, u, why) {
+  const to = landSpot(s, u); if (!to) return null;   // no free land anywhere: it stays up
+  const from = { x: u.x, z: u.z }, mz = medicOf(s, u);
+  u.x = to.x; u.z = to.z; if (mz) { mz.x = to.x; mz.z = to.z; }
+  delete u.hover; setStatus(u, 'tired', nextStamp(s, u.team));
+  return { type: 'land', why, unitId: u.id, team: u.team, from, to };
+}
+// The end of a team's turn: whoever is still over water. Also anybody whose borrowed wings just ran out up there.
+function hoverTurn(s, lostWings) {
+  const out = [];
+  for (const u of s.units) {
+    if (!u.alive) continue;
+    if (lostWings.includes(u)) { if (!cfgOf(u).isSymbol && !Number.isFinite(enterCost(u, terrainAt(s, u.x, u.z)))) { const ev = forceLand(s, u, 'wings'); if (ev) out.push(ev); } continue; }
+    if (u.team !== s.turn) continue;
+    if (!overWater(s, u)) { delete u.hover; continue; }
+    u.hover = (u.hover || 0) + 1;
+    if (u.hover >= CONFIG.hoverTurns) { const ev = forceLand(s, u, 'hover'); if (ev) out.push(ev); }
+  }
+  return out;
 }
 
 // Natural movement styles (cfg.movement):
@@ -1435,7 +1476,7 @@ export function enterCost(unit, terrain) {
 // `maxTiles` (the Move stat) caps the terrain-weighted distance of one move; AP is charged per step, but one
 // move never costs more than CONFIG.moveApCap (2) AP, so a fast monster's full move is worth it (v2.12).
 // Flying (cfg.flying, v2.12: Flame Dragon, Valkyrie): forest costs 1; water, low obstacles (crates) and gaps
-// cost CONFIG.flyOverCost (2) to pass over, and it must land on a tile it could stand on. Never over units or tall obstacles. Flyers don't slide on ice.
+// cost CONFIG.flyOverCost (2) to pass over. It may stop over water (v2.203, see hoverTurn), never over a crate or a gap. Never over units or tall obstacles. Flyers don't slide on ice.
 // A charging Nova Cannon doubles the AP cost of every step (and the cap).
 export const movementOf = (u) => cfgOf(u).movement || 'walk';
 export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
@@ -1594,7 +1635,7 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
-export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime));   // a charging Solarion may still move (double AP)
+export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime || u.status.tired));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || doneFor(s, u)) && !(u.free && u.free.move);
@@ -1933,6 +1974,7 @@ export function endTurn(state) {
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;
     if (st.iced && st.iced === ending) { delete st.iced; u.rimed = state.turnNumber; }
+    if (st.tired && st.tired === ending) delete st.tired;
     if (st.rime && st.rime === ending) { delete st.rime; u.rimed = state.turnNumber; }
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
@@ -1944,10 +1986,11 @@ export function endTurn(state) {
     if (st.chill && u.team === state.turn && --st.chill.turns <= 0) delete st.chill;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
   }
+  const lostWings = [];
   // v2.33 Rewrite the Quota: element shifts and wings count down on the caster's turns; Cleo's opening rush ends.
   for (const u of state.units) {
     if (u.elx && u.elx.by === state.turn && --u.elx.turns <= 0) delete u.elx;
-    if (u.wings && u.wings.by === state.turn && --u.wings.turns <= 0) delete u.wings;
+    if (u.wings && u.wings.by === state.turn && --u.wings.turns <= 0) { delete u.wings; lostWings.push(u); }
     if (u.rush && u.team === state.turn) delete u.rush;
     if (u.hype && u.hype.by === state.turn && --u.hype.turns <= 0) delete u.hype;
   }
@@ -1957,6 +2000,7 @@ export function endTurn(state) {
   if (state.domes) for (const d of domesOf(state)) if (d.team !== state.turn) for (const u of underDome(state, d)) if (u.team === state.turn) u.domed = state.turnNumber;   // spent this turn locked in
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
   for (const u of state.units) if (u.alive && u.formLeft && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
+  calmed0.push(...hoverTurn(state, lostWings));
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;
@@ -2336,7 +2380,7 @@ export function performAbility(state, u, x, z) {
     // Knockback geometry from giantMonstersData (farthest target first); damage uses the normal formula.
     ev.dir = t.dir; ev.lane = t.lane; ev.pushes = [];
     // Tiles on the other side of a dome's wall count as rock: nobody there is hit, nobody is pushed through.
-    const view = { board: state.board.map((row, z) => row.map((q, x) => (sealed(state, u, { x, z }) ? 'Pillar' : q))), units: state.units.filter((v) => !isDome(v) && !sealed(state, u, v)).map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk, hp: Infinity, alive: v.alive })) };
+    const view = { board: state.board.map((row, z) => row.map((q, x) => (sealed(state, u, { x, z }) ? 'Pillar' : q))), units: state.units.filter((v) => !isDome(v) && !sealed(state, u, v)).map((v) => ({ ...v, element: cfgOf(v).element, waterWalk: cfgOf(v).waterWalk || hoversAt(v, 'Water'), hp: Infinity, alive: v.alive })) };
     const plan = resolveLockdownSlam(view, view.units.find((v) => v.id === u.id), t.dirName, { ability: { ...ENFORCER.ability, power: ab.power, crashBonus: ab.crashBonus } });
     for (const h of plan.hits) {
       const f = unitById(state, h.unitId), firm = treeCut(state, f) < 1;   // Tree Aura: nobody in the circle can be pushed

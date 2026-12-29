@@ -40,7 +40,7 @@ test('a slam says where people land, and who crashes instead', () => {
   const s = createState({ teams: { player: ['enforcer', 'ironKnight', 'flameDragon', 'forestGolem'] }, commanders: { player: 'cleo', enemy: 'kael' } });
   for (const row of s.board) row.fill('Plains'); const [a, b] = livingUnits(s, 'enemy').filter((u) => u.type !== 'symbol'), e = s.units.find((u) => u.type === 'enforcer');
   for (const u of s.units) if (![a, b, e].includes(u) && u.type !== 'symbol') u.alive = false;
-  Object.assign(e, { x: 3, z: 4 }); Object.assign(a, { x: 3, z: 3 }); Object.assign(b, { x: 4, z: 3 }); s.board[2][4] = 'Water'; s.ap = 4; b.type = 'flameDragon'; a.hp = b.hp = 90;
+  Object.assign(e, { x: 3, z: 4 }); Object.assign(a, { x: 3, z: 3 }); Object.assign(b, { x: 4, z: 3 }); s.board[2][4] = 'Water'; s.ap = 4; b.type = 'pyroclast'; a.hp = b.hp = 90;
   const t = abilityTargets(s, e).find((q) => q.lane.some((p) => p.z === 3)), f = forecastAbility(s, e, t.x, t.z);
   assert.deepEqual(f.pushes, [{ unitId: a.id, from: { x: 3, z: 3 }, to: { x: 3, z: 2 } }]); assert.deepEqual(f.crashed, [b.id]);
 });

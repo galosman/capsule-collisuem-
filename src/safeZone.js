@@ -7,7 +7,7 @@
 // state.subs = {cost, walk, at: {team: turn stamp of the last sub}}, state.bench = {team: [units waiting]}, u.cameIn = turn stamp.
 // ALL the numbers are in SAFE.
 import {
-  CONFIG, ROSTER, RARE, cfgOf, enterCost, fieldLeader, inBounds, isGiantType, isProp, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
+  CONFIG, ROSTER, RARE, cfgOf, standsOn, fieldLeader, inBounds, isGiantType, isProp, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
 } from './rules.js';
 import { distanceField } from './ai.js';
 
@@ -39,7 +39,7 @@ export function zoneTiles(s, team, inside = inZoneTile) {
 export const atHome = (s, u) => tilesOf(u).every((t) => inZoneTile(s, u.team, t.x, t.z));
 
 /* ---------------- placement ---------------- */
-const fits = (s, u, x, z) => tilesOf(u, x, z).every((t) => inBounds(t.x, t.z) && inStartZone(s, u.team, t.x, t.z) && terrainAt(s, t.x, t.z) !== 'Lava' && Number.isFinite(enterCost(u, terrainAt(s, t.x, t.z))));
+const fits = (s, u, x, z) => tilesOf(u, x, z).every((t) => inBounds(t.x, t.z) && inStartZone(s, u.team, t.x, t.z) && terrainAt(s, t.x, t.z) !== 'Lava' && standsOn(u, terrainAt(s, t.x, t.z)));
 // Tiles of its zone a piece may start on. A corner it could never walk (or hop) out of is left out.
 export function placeTiles(s, u) {
   useBoard(s);
@@ -101,7 +101,7 @@ export function subBlocked(s, u) {
   if (s.ap < s.subs.cost) return 'ap';
   return null;
 }
-const standsThere = (s, type, t) => Number.isFinite(enterCost({ type }, terrainAt(s, t.x, t.z)));
+const standsThere = (s, type, t) => standsOn({ type }, terrainAt(s, t.x, t.z));
 // Who could take this piece's place (the bench, minus anybody who can't stand on that tile).
 export const subOptions = (s, u) => (subBlocked(s, u) ? [] : benchOf(s, u.team).filter((b) => standsThere(s, b.type, u)));
 export const subHp = (out, inn) => Math.max(1, Math.min(inn.maxHp, Math.floor(inn.maxHp * out.hp / out.maxHp + 1e-6)));

@@ -56,9 +56,9 @@ test('water blocks non-swimmers but not the Sea Serpent', () => {
   s.board[7][3] = 'Water';
   const serpent = unitById(s, 'player-seaSerpent'); // 2,7 next to the water
   assert.ok(reachable(s, serpent).dist.has(key(3, 7)), 'serpent can enter water');
-  const dragon = place(s, 'player-flameDragon', 3, 6); // directly above the water
-  assert.ok(!reachable(s, dragon).dist.has(key(3, 7)), 'dragon cannot enter water');
-  assert.ok(reachable(s, dragon).dist.has(key(3, 5)), 'but can walk elsewhere');
+  const fiend = place(s, 'player-shadowFiend', 3, 6); // directly above the water
+  assert.ok(!reachable(s, fiend).dist.has(key(3, 7)), 'the fiend cannot enter water');
+  assert.ok(reachable(s, fiend).dist.has(key(3, 5)), 'but can walk elsewhere');
 });
 
 test('the start formation boxes the Dragon in until a neighbour steps aside', () => {
@@ -419,7 +419,7 @@ test('Iron Knight marches: 1 tile per AP in any of 8 directions, no squeezing be
   assert.ok(!r.dist.has(key(4, 4)) || r.dist.get(key(4, 4)) > 1, 'no diagonal squeeze between two blocked tiles');
 });
 
-test('flyers cross water, trees, crates and gaps but never land on them; tall pillars and units still block', () => {
+test('flyers cross water, trees, crates and gaps, may stop over water (v2.203) but not over crates or gaps; tall pillars and units still block', () => {
   const mk = () => {
     const s = createState({ map: 'khemet', teams: { player: ['valkyrie', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend'] } });
     s.board = s.board.map((r) => r.map(() => 'Plains'));
@@ -429,11 +429,11 @@ test('flyers cross water, trees, crates and gaps but never land on them; tall pi
   let s = mk(); let d = place(s, 'player-flameDragon', 4, 4);
   s.board[4][5] = 'Water';
   let r = reachable(s, d);
-  assert.ok(!r.dist.has(key(5, 4)), 'cannot land in water');
+  assert.equal(r.dist.get(key(5, 4)), 2, 'may stop over water');
   assert.equal(r.dist.get(key(6, 4)), 2, 'flies over water (2 + 1 of Move 3, capped at 2 AP)');
   assert.ok(!r.dist.has(key(7, 4)), 'crossing costs 2 of the Move');
   assert.ok(r.paths.get(key(6, 4)).every((p) => p.fly));
-  s.board[4][5] = 'Crate'; r = reachable(s, d); assert.equal(r.dist.get(key(6, 4)), 2, 'over a crate');
+  s.board[4][5] = 'Crate'; r = reachable(s, d); assert.ok(!r.dist.has(key(5, 4)), 'not on a crate'); assert.equal(r.dist.get(key(6, 4)), 2, 'over a crate');
   s.board[4][5] = 'Void'; r = reachable(s, d); assert.equal(r.dist.get(key(6, 4)), 2, 'over a gap');
   s.board[4][5] = 'Pillar'; r = reachable(s, d); assert.ok(!r.dist.has(key(6, 4)) || r.paths.get(key(6, 4)).length > 2, 'not straight through a pillar');
   s.board[4][5] = 'Forest'; r = reachable(s, d);
@@ -443,7 +443,7 @@ test('flyers cross water, trees, crates and gaps but never land on them; tall pi
   r = reachable(s, d); assert.ok(r.dist.has(key(5, 4)), 'flyers can stop on ice (no slide)');
   const v = unitById(s, 'player-valkyrie'); v.alive = true; v.x = 4; v.z = 3;
   s.board[3][5] = 'Water'; s.board[3][6] = 'Plains'; r = reachable(s, v);
-  assert.ok(r.dist.has(key(6, 3)) && !r.dist.has(key(5, 3)), 'Valkyrie flies too');
+  assert.ok(r.dist.has(key(6, 3)) && r.dist.has(key(5, 3)), 'Valkyrie flies too');
   assert.ok(!CONFIG.monsters.seaSerpent.flying && !CONFIG.monsters.wraith.flying);
 });
 

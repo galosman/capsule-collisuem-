@@ -12,7 +12,7 @@ import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
-  enterCost, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
+  enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
@@ -214,6 +214,8 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   return s;
 }
 
+// v2.203 what stopping over water costs a flyer: a little on the first turn, a lot when it would be forced down.
+const HOVER = { first: 0.4, last: 4 };
 function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   const c = cfgOf(unit);
   let v = 0;
@@ -227,6 +229,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (state.tell && unit.team === 'player' && state.tell.tiles.some((q) => q.x === x && q.z === z)) v -= state.tell.dmg / 4;   // a shown boss attack lands here
   if (state.tell && unit.team === 'player' && follows(state.tell, unit, x, z)) v -= state.tell.dmg / 6;   // stopping right beside the purple: he turns after them
   if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
+  if (t === 'Water' && hoversAt(unit, t)) v -= unit.hover ? HOVER.last : HOVER.first;   // over water: next turn it has to come back, or it drops and can't walk
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
   v += spotBonus(state, ctx.ults, unit, x, z);

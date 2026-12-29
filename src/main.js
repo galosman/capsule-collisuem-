@@ -15,7 +15,7 @@ import {
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
-  fieldLeader, inBounds, justIn,
+  fieldLeader, inBounds, justIn, overWater, mustLand, tired, hoversAt,
 } from './rules.js';
 import { performDome, domeBlocked, undomeable } from './rules.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
@@ -139,7 +139,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.202.0';
+const VERSION = '2.203.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -531,6 +531,15 @@ function statusSprite(kind) {
     } else if (kind === 'wings') {  // Rewrite the Quota: wings
       g.fillStyle = '#f4f8ff'; g.shadowColor = '#bfe6ff'; g.shadowBlur = 12;
       for (const s of [-1, 1]) { g.beginPath(); g.moveTo(64, 70); g.quadraticCurveTo(64 + s * 30, 18, 64 + s * 60, 30); g.quadraticCurveTo(64 + s * 44, 52, 64 + s * 52, 64); g.quadraticCurveTo(64 + s * 30, 66, 64, 82); g.fill(); }
+    } else if (kind === 'tired') {   // v2.203 worn out from flying: it can't walk this turn
+      g.fillStyle = '#cfe0ff'; g.strokeStyle = '#1a2440'; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [x, y, n] of [[34, 92, 46], [66, 62, 58], [100, 28, 40]]) { g.font = '900 ' + n + 'px sans-serif'; g.lineWidth = 10; g.strokeText('Z', x, y); g.fillText('Z', x, y); }
+    } else if (kind === 'land') {   // its last turn over water: an arrow down to a wave
+      g.lineJoin = 'round';
+      for (const [col, w] of [['#2a1600', 18], ['#ffb43a', 10]]) {
+        g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(64, 12); g.lineTo(64, 72); g.moveTo(40, 50); g.lineTo(64, 76); g.lineTo(88, 50); g.stroke();
+        g.beginPath(); g.moveTo(14, 104); for (let i = 0; i < 4; i++) g.quadraticCurveTo(26 + i * 25, i % 2 ? 120 : 88, 39 + i * 25, 104); g.stroke();
+      }
     } else if (kind.startsWith('el-')) {   // Rewrite the Quota: element shift ring in the new element's colour
       const el = kind.slice(3), col = '#' + CONFIG.elements[el].color.toString(16).padStart(6, '0');
       g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 14; g.lineWidth = 9;
@@ -550,6 +559,8 @@ function statusSprite(kind) {
   if (kind === 'mark') { sp.scale.set(0.95, 0.95, 1); sp.position.y = 0.75; }
   else if (kind === 'spot') { sp.scale.set(0.62, 0.62, 1); sp.position.y = 1.55; }
   else if (kind === 'wings') { sp.scale.set(1.25, 1.25, 1); sp.position.y = 0.72; sp.renderOrder = 3; sp.material.depthTest = true; }
+  else if (kind === 'tired') { sp.scale.set(0.6, 0.6, 1); }
+  else if (kind === 'land') { sp.scale.set(0.6, 0.6, 1); }
   else if (kind.startsWith('el-')) { sp.scale.set(0.42, 0.42, 1); sp.position.set(0.42, 1.25, 0); }
   else { sp.scale.set(0.95, 0.75, 1); sp.position.y = 1.32; }
   return sp;
@@ -561,9 +572,9 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', 'rime', 'iced', ...extra]) {
-      const on = u.alive && (k === 'wings' ? !!u.wings : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
-      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', 'rime', 'iced', 'tired', 'land', ...extra]) {
+      const on = u.alive && (k === 'wings' ? !!u.wings : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
+      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k] && (k === 'rime' || k === 'iced')) { const m = iceOn(k, v.ink ? v.ink.h : v.giant ? 2 : 1.5, v.giant ? 1.8 : 1); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
         const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
@@ -1054,7 +1065,7 @@ function terrainNote(u) {
   let note = 'None';
   if (t === 'Forest') note = c.element === 'Wood' ? '+20% DEF, heals on entry' : '−10% DEF, costs 2 AP to enter';
   else if (t === 'Lava') note = c.element === 'Fire' ? '+20% ATK, immune to burns' : 'Burns 5 HP at turn start';
-  else if (t === 'Water') note = c.element === 'Water' ? '+20% DEF' : 'Water';
+  else if (t === 'Water') note = c.element === 'Water' ? '+20% DEF' : hoversAt(u, t) ? (mustLand(state, u) ? 'last turn up there, then it drops and is Tired' : 'flying over it, 1 turn only') : 'Water';
   else if (t === 'Ice') note = 'Ice — stop here and you slide 1 tile';
   else note = 'Open ground';
   return (t === 'Lava' && themeOf(state) === 'khemet' ? 'Cursed rift' : t) + ' · ' + note;
@@ -1289,6 +1300,7 @@ function refreshUI() {
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
+  else if (s && overStop(s, pendMove)) h = overStop(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose ' + (ultDef(state, 'player').rows ? 'the middle row' : 'a row') + ' for ' + ultDef(state, 'player').name;
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
@@ -1300,6 +1312,9 @@ function refreshUI() {
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + (s.status && s.status.iced ? ' is frozen solid and misses this turn' : ' is stunned — it skips this turn');
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
   else if (s && s.alive && s.status && s.status.charge) h = 'Charging Nova — moving costs double AP, the red lane moves with it';
+  else if (act && confirmEnd && dropping()) h = nm(dropping()) + ' is still over water: it will drop and be Tired';
+  else if (s && s.alive && mustLand(state, s)) h = movableTiles(state, s).length ? 'Fly back to land this turn, or it drops and is Tired' : 'It drops onto the nearest land when you end your turn, then it is Tired';
+  else if (s && s.alive && tired(s)) h = cfgOf(s).name + ' is Tired: it can\'t move this turn, but it can still fight';
   else if (s && s.alive && doneFor(state, s) && !s.encore && !s.drug && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
@@ -1312,7 +1327,7 @@ function refreshUI() {
   $('hint').classList.toggle('coach', !!tip);
   if (ultMode && birdEye && !(cu && cu.area && cu.area() && cu.area().x != null)) h += matchMedia('(pointer: coarse)').matches ? ' · pinch to zoom' : ' · scroll to zoom';
   if (tip) $('hint').innerHTML = '<i>TIP</i> ' + pc.words(tip);
-  else if (nx) $('hint').innerHTML = '<small>' + (isFrozen(s) || stunned(state, s) || justIn(state, s) ? h : cfgOf(s).name + (doneFor(state, s) || attackedOut(state, s) ? ' is done' : ' has nothing to do right now')) + '</small><b data-gp="RB">NEXT: ' + nm(nx).toUpperCase() + ' ▶</b>';
+  else if (nx) $('hint').innerHTML = '<small>' + (tired(s) || isFrozen(s) || stunned(state, s) || justIn(state, s) ? h : cfgOf(s).name + (doneFor(state, s) || attackedOut(state, s) ? ' is done' : ' has nothing to do right now')) + '</small><b data-gp="RB">NEXT: ' + nm(nx).toUpperCase() + ' ▶</b>';
   else $('hint').textContent = gp.on ? gpHint(h) : pc.words(h);
   paintGoalChip(); paintWinBtn(); paintAuto(); if (prUI) prUI.sync();
   layout();
@@ -3191,6 +3206,22 @@ function paintGoalChip() {
   if (g && g.kind === 'guard') { const n = Math.max(0, ...livingUnits(state, 'enemy').map((u) => u.fume || 0)); if (n) el.textContent += ' · ANGER +' + Math.round(100 * SOOTHE.anger * n) + '%'; }
   if (g && g.dive) el.textContent += canDive(state) ? ' · DIVE READY' : ' · NO DIVE FOR ' + diveIn(state);   // always there: it decides when to use the ULT
 }
+// v2.203 a flyer picks a tile over water: what that means for it (empty = it isn't one)
+const overStop = (s, p) => (!s || !p || !hoversAt(s, terrainAt(state, p.x, p.z)) ? '' : s.hover ? 'Still over water: it will drop and be Tired' : 'Over water for 1 turn only, land by next turn');
+const dropping = () => (prac() ? null : livingUnits(state, 'player').find((u) => mustLand(state, u)));   // who falls if you end your turn now
+// It stayed over water too long: a flapping dive onto the nearest land.
+async function playLand(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
+  const b = uPos(u); if (unseen(u)) { v.root.position.copy(b); return; }
+  await camWait([u, ev.from], 120);
+  const a = v.root.position.clone(); await faceTo(v, a, b, 90); sfx.swoosh(); if (v.ink) v.ink.lean = -screenSide(b.clone().sub(a), v.sign || 1) * 0.2;
+  await tween(420, (k) => { v.root.position.lerpVectors(a, b, ease.inOut(k)); v.root.position.y += Math.sin(k * Math.PI) * 0.35 + Math.sin(k * 22) * 0.05 * (1 - k); });
+  v.root.position.copy(b); if (v.ink) leanTo(v, 0, 200);
+  sfx.step(); fx.ring(b, 0xcfe0ff, { max: 1.1, life: 0.4 }); fx.burst(up(b, 0.08), 0xcfe0ff, { count: 12, speed: 1.3, size: 0.18, life: 0.5, gravity: 0.5 });
+  fx.text('TIRED', up(b, 0.9), { color: '#cfe0ff', size: 0.75, life: 1.4 }); syncStatus();
+  logLine('<b>' + nm(u) + '</b> ' + (ev.why === 'wings' ? 'loses its wings over the water and' : 'was over water too long,') + ' drops onto the nearest land and is Tired: no moving next turn.', sideOf(u));
+  await sleep(420);
+}
 async function playMelt(ev) {
   const ws = ev.ids.map((id) => views.get(id)).filter(Boolean);
   if (!ws.length) return;
@@ -3245,6 +3276,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'ability') await playAbility(ev);
     else if (ev.type === 'burn' || ev.type === 'passive') await playCmdEvent(ev);
     else if (ev.type === 'melt') await playMelt(ev);
+    else if (ev.type === 'land') await playLand(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'mood') await playMood(U(ev.unitId), ev.from, ev.to);
     else if (ev.type === 'stealth') await playStealth(ev);
@@ -4195,6 +4227,7 @@ function gpHint(h) {
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
+  if (overStop(U(sel), pendMove)) return overStop(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (sel) return 'Ⓐ move / attack · Ⓧ skill · Ⓑ back · LB RB squad · ☰ end turn';
   return 'Ⓐ select · LB RB squad · Ⓨ ULT · RT camera · ☰ end turn · ⧉ info / menu';
@@ -4321,9 +4354,10 @@ function switchDev(mode = !DEV) { sfx.select(); if (setDevMode(rawStore, mode)) 
 $('btnEnd').addEventListener('click', () => {
   unlock();
   if (!playerCanAct()) return;
-  if (!prac() && hasUsefulAction(state) && !confirmEnd) {
+  const drop = dropping();
+  if (!prac() && (hasUsefulAction(state) || drop) && !confirmEnd) {
     $('btnEnd').textContent = gp.on ? 'PRESS ☰ AGAIN TO END' : pc.words('TAP AGAIN TO END TURN'); sfx.select();
-    confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); return;
+    confirmEnd = setTimeout(() => { confirmEnd = null; refreshUI(); }, 2300); if (drop) refreshUI(); return;
   }
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   endPlayerTurn();
@@ -4427,7 +4461,7 @@ function monsterThumb(type, team = 'player', N = 128, cmd = null, skin = wornSki
 const hexOf = (n) => '#' + n.toString(16).padStart(6, '0');
 const MOVE_LABEL = { walk: 'Walks · 1 tile per AP', stride: 'Strides · 2 straight tiles per AP', hop: 'Hops · skips 1 tile, 2 AP per hop', march: 'Marches · any direction, diagonals too · moves once, attacks once per turn' };
 const moveLabel = (c) => c.isSymbol ? 'Walks · 1 tile' : c.footprint ? 'Walks · moves its whole 2-tile body, 1 tile per AP' :
-  (c.flying ? 'Flies · over water, trees and low walls · ' : '') + MOVE_LABEL[c.movement || 'walk'] + (c.move > 2 ? ' · max 2 AP a move' : '');
+  (c.flying ? 'Flies · over trees and low walls, over water for 1 turn at a time · ' : '') + MOVE_LABEL[c.movement || 'walk'] + (c.move > 2 ? ' · max 2 AP a move' : '');
 const STAT_MAX = { hp: 125, atk: 30, def: 25, move: 4, range: 3 };
 let teamDraft = null, teamSize = TEAM_SIZE;
 // v2.47 any-size squads: Skirmish fights use settings.squad slots per side (1-8); a ranked fight brings its own size (3, 5 or 6); the five rivals, story and wild fights stay 5.
@@ -5637,6 +5671,7 @@ function frame() {
     if (!v.root.visible) continue;
     // the active unit floats a little higher with a quicker bob so it reads at a glance
     v.body.position.y = v.id === ringId && !v.giant ? 0.06 + Math.sin(T * 3.4) * 0.05 : Math.sin(T * 2.1 + v.phase) * 0.028;
+    { const hu = U(v.id), want = hu && overWater(state, hu) ? 0.24 : 0; if (want || v.lift) { v.lift = (v.lift || 0) + (want - (v.lift || 0)) * Math.min(1, dt * 7); if (!want && v.lift < 0.004) v.lift = 0; v.body.position.y += v.lift + (want ? Math.sin(T * 3.1 + v.phase) * 0.03 : 0); } }   // v2.203 a flyer hovers over the water
     if (v.cmd) {
       v.cmdAnim(T, dt);
       const cu = U(v.id); v.aura.visible = !!(cu && cu.alive && ultReady(state, cu.team)) && !auraOn();

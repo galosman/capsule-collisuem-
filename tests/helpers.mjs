@@ -23,7 +23,7 @@ export function assertInvariants(state) {
     }
     const c = cfgOf(u);
     for (const { x, z } of tilesOf(u)) { const t = terrainAt(state, x, z);
-    if (t === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk && !c.isSymbol && u.moved) {
+    if (t === 'Water' && CONFIG.terrain.Water.impassableTo.includes(c.element) && !c.waterWalk && !c.isSymbol && !c.flying && u.moved) {
       throw new Error(u.id + ' entered water illegally');
     } }
   }

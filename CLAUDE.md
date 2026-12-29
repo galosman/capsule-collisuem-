@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.202.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.203.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -532,6 +532,9 @@ Current version: **2.202.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - END TURN asks again whenever somebody can still do something, also with 1 AP left.
   - Silent record per character: `profile.record` {id: {f fights, w wins, k KOs, c circles}}, filled by `deeds()`, shown nowhere yet.
   - Older browser tests skip the tap guard (`window.__e2eNoHold`). Test `tools/e2e-result.mjs W H tag` (ART=classic, URL env without a query for live).
+- Flyers over water (v2.203, Justin 2026-12-29: "can only remain over water for 1 turn", then "forced to land" + "Tired"; replaces every older note that flyers can't land on water): Flame Dragon, Valkyrie and anybody with Cleo's wings may end a move over water (costs 2 of the Move). `u.hover` = how many of its own turns in a row ended there (touching land in between doesn't reset it); at `CONFIG.hoverTurns` 2 `hoverTurn` in endTurn drops it onto `landSpot` (nearest free land, lava last) and sets `status.tired` = no walking on its next turn, fighting is fine. One turn of Tired and "can't be cleansed" are Claude's picks. Wings that run out over water = the same. Crates and gaps still can't be landed on.
+  - `standsOn(u, terrain)` = somewhere a piece can be PUT (start tiles, bench, revival); `enterCost` now lets a flyer onto water. Event `land` → `playLand`; signs over the piece: arrow into a wave = last turn up there, ZZZ = Tired. The computer: `HOVER` in ai.js. A slam can push a flyer out over water without a crash.
+  - Sims (`node tools/hover-sim.mjs 150 flameDragon`): the computer stops over water in 1 to 2% of its flyers' turns, win rates unchanged (Dragon 62%, Valkyrie 49%). Tests `tests/hover.test.mjs`, `tools/e2e-hover.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
