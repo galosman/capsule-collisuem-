@@ -16,7 +16,7 @@ await page.waitForTimeout(1200);
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 const ovOpen = () => ev(() => { const o = document.getElementById('pfOv'); return !!o && !o.classList.contains('hidden'); });
 if (await ovOpen()) await ev(() => document.querySelector('#pfOv .pfX').click());
-for (const mode of ['tac', 'pov']) {
+for (const mode of ['tac', 'close']) {
   while ((await cam()).mode !== mode) { await page.tap('#btnView'); await page.waitForTimeout(1500); }
   await ev(() => { const s = window.__capsule.state; s.ult.player.meter = 100; s.ult.player.used = 0; s.ult.player.from = {}; delete s.ult.player.at; window.__capsule.refresh(); });
   await page.waitForTimeout(300);
@@ -30,7 +30,7 @@ for (const mode of ['tac', 'pov']) {
   await ev(() => window.__capsule.cu().close());
   await page.waitForTimeout(2500);
   c = await cam();
-  ok(!c.bird && c.eff === mode, `${mode}: cancel returns to ${mode} (eff ${c.eff})`);
+  ok(!c.bird && c.eff === 'tac' && c.mode === mode, `${mode}: cancel returns to ${mode} (eff ${c.eff})`);
 }
 const errs = logs.filter((l) => /error/i.test(l)); ok(!errs.length, 'no console errors ' + errs.join(' | '));
 await browser.close();

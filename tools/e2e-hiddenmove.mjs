@@ -23,17 +23,17 @@ const play = ({ from, to, others, hidden = true, act = null, cam = 'tac' }) => e
   for (const u of s.units) if (spots[u.id]) u.alive = true;
   const f = s.units.find((u) => u.id === 'enemy-shadowFiend'); f.stealth = hidden; f.movedAt = f.abilityUsed = null;
   for (const u of s.units) { const v = c.views.get(u.id), p = c.world(u.x, u.z); v.root.position.set(p.x, p.y, p.z); v.root.visible = u.alive; }
-  while (c.cam && window.__cam !== cam) { document.getElementById('btnView').click(); window.__cam = cam === 'pov' ? (document.querySelector('#btnView small').textContent === 'BEHIND' ? 'pov' : null) : 'tac'; }
-  c.refresh(); await new Promise((r) => setTimeout(r, 900));
+  while (c.cam.mode !== cam) c.cycleCam();
+  c.refresh(); for (let i = 0, was = ''; i < 20; i++) { await new Promise((r) => setTimeout(r, 500)); const now = c.cam.target.map((t) => t.toFixed(3)).join(); if (now === was) break; was = now; }   // the camera has come to rest
   const v = c.views.get(f.id), seen = [], fxAt = [], bodies = [];
   v.root.traverse((o) => { if (o.isMesh) { bodies.push([o, o.onBeforeRender]); o.onBeforeRender = () => { const p = v.root.position, q = c.world(0, 0), t = c.world(1, 0).x - q.x; seen.push(+(((p.x - q.x) / t)).toFixed(2)); }; } });
   const kit = c.fx, keep = {}; for (const n of ['burst', 'ring', 'text', 'flash', 'smoke', 'streak']) { keep[n] = kit[n]; kit[n] = function (p, ...a) { fxAt.push(n); return keep[n].call(this, p, ...a); }; }
   let ring = 0, on = true; const look = () => { if (c.ringShown()) ring++; if (on) requestAnimationFrame(look); }; look();
-  const cam0 = JSON.stringify(c.cam.target), rows = c.logRows('all').length;
+  const cam0 = c.cam.target.slice(), rows = c.logRows('all').length;
   const did = await c.playAction(act || { type: 'move', unitId: f.id, x: to[0], z: to[1] });
   on = false; for (const [o, b] of bodies) o.onBeforeRender = b; for (const n in keep) delete kit[n];
   const log = c.logRows('all').slice(rows).map((r) => r.text || r.html || JSON.stringify(r)).join(' | ');
-  return { did, at: [f.x, f.z], drawn: seen.length, first: seen[0], fx: fxAt, ring, moved: JSON.stringify(c.cam.target) !== cam0, log };
+  return { did, at: [f.x, f.z], drawn: seen.length, first: seen[0], fx: fxAt, ring, moved: c.cam.target.some((t, i) => Math.abs(t - cam0[i]) > 0.05), log };
 }, { from, to, others, hidden, act, cam });
 const far = { 'player-ironKnight': [0, 6], 'player-wraith': [1, 6], 'player-symbol': [0, 7], 'enemy-symbol': [7, 0] };
 let r = await play({ from: [6, 2], to: [4, 2], others: far, hidden: false });
@@ -49,8 +49,6 @@ console.log('  ends next to you', JSON.stringify(r));
 ok(r.did && r.drawn > 0 && r.first <= 4.5, 'ending within 2 tiles: appears only for the last steps (first seen at column ' + r.first + ')');
 r = await play({ from: [4, 2], to: [6, 2], others: { ...far, 'player-ironKnight': [2, 2] } });
 console.log('  walks away', JSON.stringify(r)); ok(r.did && r.drawn > 0, 'walking out of sight: seen until it is out of reach');
-r = await play({ from: [6, 2], to: [4, 2], others: far, cam: 'pov' });
-console.log('  shoulder view', JSON.stringify(r)); ok(r.did && r.drawn === 0 && await ev(() => window.__capsule.cam.pov !== 'enemy-shadowFiend'), 'shoulder view: not drawn, not followed');
 const errs = logs.filter((l) => /pageerror|Error/.test(l));
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 await browser.close();

@@ -104,12 +104,12 @@ await ev(() => { const c = window.__capsule; c.state.ult.player.meter = 999; c.r
 await page.waitForTimeout(300);
 await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(400);
 ok(await ev(() => !!document.querySelector('#ultPanel .rwRow')), 'ULT panel shows size + element buttons');
-await page.tap('#ultPanel button[data-size="3"]'); await page.waitForTimeout(150);
+await page.tap('#aimMore'); await page.waitForTimeout(200); await page.tap('#ultPanel button[data-size="3"]'); await page.waitForTimeout(150);
 await page.tap('#ultPanel button[data-el="Water"]'); await page.waitForTimeout(150);
 await ev(() => window.__capsule.cu().setArea(5, 4)); await page.waitForTimeout(300);
 const pick = await ev(() => document.querySelector('#ultPanel .pick').innerText);
 console.log('  ' + pick);
-ok(/Caught: \d+ enem/.test(pick), 'panel counts who is caught');
+ok(/\d+ enem\w+, \d+ of yours/.test(pick), 'panel counts who is caught');
 await page.screenshot({ path: `${SCRATCH}/dev-${tag}-rewrite-pick.png` });
 await page.tap('#ultUse');
 await until(() => !window.__capsule.busy); await page.waitForTimeout(800);

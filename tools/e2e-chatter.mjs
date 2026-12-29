@@ -46,9 +46,9 @@ ok(await talking(12000), 'a real KO gets a line: ' + (await ev(() => window.__ca
 await ev(() => { Math.random = window.__r; });
 await page.screenshot({ path: `${SCRATCH}/chat-${tag}-ko.png` });
 await quiet();
-// Shoulder camera: still inside the screen.
+// The other camera: still inside the screen.
 await ev(() => window.__capsule.cycleCam()); await page.waitForTimeout(1500);
-await say('hurt', spy); ok(await talking(4000), 'shoulder camera line'); i = await info(); ok(i.inside && !i.hit.length, 'shoulder camera: on screen, clear of the HUD ' + i.hit);
+await say('hurt', spy); ok(await talking(4000), 'second camera line'); i = await info(); ok(i.inside && !i.hit.length, 'second camera: on screen, clear of the HUD ' + i.hit);
 await page.screenshot({ path: `${SCRATCH}/chat-${tag}-pov.png` });
 // Opening the menu cuts it off; the ⚙ switch turns it off for good.
 await page.tap('#btnMenu'); await page.waitForTimeout(400); ok(await quiet(), 'the menu silences it');

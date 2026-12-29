@@ -199,10 +199,16 @@ export function initProfiles(ctx) {
   /* ---------------- monster card ---------------- */
   const LABELS = [['HP', 'hp'], ['ATK', 'atk'], ['DEF', 'def'], ['MOVE', 'move'], ['RANGE', 'range']];
   const MAX = { hp: 200, atk: 30, def: 25, move: 4, range: 4 };
+  // The card of any piece on the board. On your turn it also has LOOK AROUND: stand behind them and look, nothing else (v2.209).
   function openMonster(u) {
     if (!u) return;
-    if (cfgOf(u).commander) { openCommander(u); return; }
-    if (cfgOf(u).advisor) { openAdvisor(u); return; }
+    if (cfgOf(u).commander) openCommander(u); else if (cfgOf(u).advisor) openAdvisor(u); else openPiece(u);
+    if (!ctx.canLook || !ctx.canLook(u)) return;
+    const b = document.createElement('button'); b.id = 'pfLook'; b.textContent = '👁 LOOK AROUND FROM HERE';
+    b.style.cssText = 'width:100%;min-height:46px;margin-top:12px'; $('pfBody').appendChild(b);
+    b.addEventListener('click', () => { click(); close(); ctx.look(u); });
+  }
+  function openPiece(u) {
     const base = CONFIG.monsters[u.type], c = cfgOf(u), el = CONFIG.elements[c.element] || {}, col = el.color != null ? hexOf(el.color) : '#8dbfff';
     let rows = '';
     for (const [lab, k] of LABELS) {

@@ -28,7 +28,7 @@ await ev(() => { window.__capsule.timing.aim = window.__capsule.timing.aim || 'g
 const hint = () => page.textContent('#hint'), moves = () => ev(() => window.__capsule.overlayModes().filter(([, m]) => /move/i.test(m)).length);
 const hit = async () => { await ev(([a, d]) => { const c = window.__capsule; window.__hit = c.attack(a, d); }, ids); await until(page, () => !window.__capsule.busy); await page.waitForTimeout(500); await ev(([a]) => window.__capsule.selected !== a && window.__capsule.select(a), ids); await page.waitForTimeout(300); };
 await hit(); ok(/1 action left, then stuck here/.test(await hint()) && await moves() > 0, 'after one hit it can still walk: ' + await hint());
-await hit(); ok(/used both actions/.test(await hint()) && !(await moves()), 'after the second hit it is stuck: ' + await hint()); await page.screenshot({ path: `${SCRATCH}/turns-stuck-${tag}.png` });
+await hit(); ok(/used both actions|is done/.test(await hint()) && !(await moves()), 'after the second hit it is stuck: ' + await hint()); await page.screenshot({ path: `${SCRATCH}/turns-stuck-${tag}.png` });
 await ev(() => { const b = document.getElementById('btnEnd'); b.click(); if (window.__capsule.state.turn === 'player') b.click(); });
 ok(await until(page, () => window.__capsule.state.winner || (window.__capsule.state.turnNumber === 2 && window.__capsule.state.turn === 'player' && !window.__capsule.busy), null, 90000), 'the enemy plays its turn and gives it back'); ok(await ev(() => window.__capsule.state.winner || window.__capsule.state.ap >= 12), 'round 2: 12 AP');
 const errs = logs.filter((l) => /error/i.test(l) && !/404/.test(l)); ok(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

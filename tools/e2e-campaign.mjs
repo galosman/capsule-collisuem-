@@ -134,7 +134,7 @@ if (PART !== 'kael') {
     await page.touchscreen.tap(at.x, at.y); await wait(400); if (await ev(() => window.__capsule.aiming)) await click('#btnAbility'); await until(() => !window.__capsule.busy); await wait(900);
     await ev(() => { const c = window.__capsule, o = c.state.units.find((u) => u.type === 'fieldOrphan'); if (c.selected !== o.id) c.select(o.id); }); await wait(400); console.log('  hint: ' + await page.textContent('#hint'));
   }
-  ok(await ev(() => window.__capsule.state.units.filter((u) => u.status && u.status.aegis).length === 2), 'two people are shielded'); ok(/\(DONE\)/.test(await page.textContent('#btnAbility')) && /used both actions/.test(await page.textContent('#hint')), 'then he is stuck: ' + await page.textContent('#hint')); await shot('breakout-stuck');
+  ok(await ev(() => window.__capsule.state.units.filter((u) => u.status && u.status.aegis).length === 2), 'two people are shielded'); ok(/\(DONE\)/.test(await page.textContent('#btnAbility')) && /used both actions|is done/.test(await page.textContent('#hint')), 'then he is stuck: ' + await page.textContent('#hint')); await shot('breakout-stuck');
   await ev(() => window.__capsule.endTurn()); ok(await until(() => window.__capsule.state.turn === 'player' && !window.__capsule.busy, null, 90000), 'enemy turn'); await wait(1200); await shot('breakout-r2');
   await win(); ok(await scene('cell-end'), 'ending scene'); await wait(900); await shot('cellar-end'); await skip();
   await map('orphan', 'THE DOCKS');

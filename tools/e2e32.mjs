@@ -61,8 +61,8 @@ ok(await ev(() => { const c = window.__capsule, a = c.aura && c.aura(); return c
 await shot('ready');
 await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(300);
 // v2.39 Glasses Off: pick HYPE, tap one of ours, USE.
-ok((await page.textContent('#ultPanel')).includes('GLASSES OFF') && (await page.textContent('#ultPanel')).includes('HYPE'), 'panel offers Glasses Off CALM / HYPE');
-await page.tap('#ultPanel button[data-mode=hype]'); await page.waitForTimeout(200);
+ok((await page.textContent('#ultPanel')).includes('GLASSES OFF') && /CALM|HYPE/.test(await page.textContent('#aimFlip')), 'panel offers Glasses Off CALM / HYPE');
+if ((await page.textContent('#aimFlip')).includes('CALM')) await page.tap('#aimFlip'); await page.waitForTimeout(200);
 const mineU = await ev(() => { const u = window.__capsule.state.units.find((v) => v.team === 'player' && v.alive && v.type !== 'symbol'); return { x: u.x, z: u.z, id: u.id }; });
 const mp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [mineU.x, mineU.z]);
 await page.touchscreen.tap(mp.x, mp.y); await page.waitForTimeout(300);
@@ -82,7 +82,7 @@ await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(200);
 ok(await ev(() => document.getElementById('ultUse').disabled), 'Rewrite needs a square first');
 const pt = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.1), [row.x, row.z]);
 await page.touchscreen.tap(pt.x, pt.y); await page.waitForTimeout(300);
-ok(/Caught: [1-9]/.test(await page.textContent('#ultPanel')), 'tapping the board places the square on that enemy');
+ok(/[1-9] enem\w+, \d of yours/.test(await page.textContent('#ultPanel')), 'tapping the board places the square on that enemy');
 await shot('rewrite-pick');
 await page.tap('#ultUse'); await page.waitForTimeout(3500);
 ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !!(u.elx && u.elx.el === 'Water'); }, row.id), 'enemy in the square turned Water');

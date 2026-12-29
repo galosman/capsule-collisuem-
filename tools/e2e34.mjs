@@ -18,7 +18,7 @@ const onCanvas = (p) => ev(({ x, y }) => { const e = document.elementFromPoint(x
 await page.goto('http://game.test/index.html', { waitUntil: 'load' }); await page.waitForTimeout(1200);
 await page.tap('#btnStart'); await page.waitForTimeout(3500);
 if (await ovOpen()) await closeOv();
-for (const mode of ['tac', 'pov']) {
+for (const mode of ['tac', 'close']) {
   if ((await ev(() => window.__capsule.cam.mode)) !== mode) { await page.tap('#btnView'); await page.waitForTimeout(2200); }
   // select a monster: slim card
   const id = await ev(() => { const c = window.__capsule; const u = c.state.units.find((v) => v.alive && v.team === 'player' && v.type === 'seaSerpent'); c.select(u.id); return u.id; });
@@ -27,7 +27,8 @@ for (const mode of ['tac', 'pov']) {
   ok(card.h < (w > h ? 120 : 110), `${mode}: slim card ${Math.round(card.h)}px tall`);
   await page.screenshot({ path: `${SCRATCH}/v34-${tag}-${mode}-selected.png` });
   // hold an enemy piece on screen
-  const foe = await ev(() => { const c = window.__capsule; for (const u of c.state.units.filter((v) => v.alive && v.team === 'enemy')) { const p = c.screenOf(u.x, u.z, 0.6); if (p.x > 20 && p.x < innerWidth - 20 && p.y > 90 && p.y < innerHeight - 200) return { id: u.id, p }; } return null; });
+  if (mode === 'close') { await ev(() => { const c = window.__capsule, u = c.state.units.find((v) => v.type === 'seaSerpent' && v.team === 'player'), f = c.state.units.find((v) => v.team === 'enemy' && v.type === 'ironKnight'); const n = [[0, -1], [1, 0], [1, -1], [0, -2], [2, 0]].map(([x, z]) => [u.x + x, u.z + z]).find(([x, z]) => c.state.board[z] && c.state.board[z][x] && !c.state.units.some((q) => q.alive && q.x === x && q.z === z)); f.x = n[0]; f.z = n[1]; const p = c.world(f.x, f.z); c.views.get(f.id).root.position.set(p.x, p.y, p.z); }); await page.waitForTimeout(400); }   // the close view only shows the neighbourhood
+  const foe = await ev(() => { const c = window.__capsule; for (const u of c.state.units.filter((v) => v.alive && v.team === 'enemy')) { const p = c.screenOf(u.x, u.z, 0.6); if (p.x > 20 && p.x < innerWidth - 20 && p.y > 90 && p.y < innerHeight - (innerWidth > innerHeight ? 90 : 200)) return { id: u.id, p }; } return null; });
   if (!foe || !(await onCanvas(foe.p))) { ok(false, mode + ': no enemy on screen to hold'); continue; }
   await hold(foe.p.x, foe.p.y, 700);
   ok(await ovOpen(), `${mode}: holding ${foe.id} opens its full card`);

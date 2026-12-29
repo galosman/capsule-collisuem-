@@ -79,6 +79,7 @@ await ev(() => { delete window.__capsule.state.ult.player.at; window.__capsule.r
 await page.tap('#ultBtn'); await page.waitForTimeout(300); await page.tap('#ultPanel .ultRow[data-key=cmd]'); await page.waitForTimeout(300);
 await ev(() => window.__capsule.cu().setArea(3, 3)); await page.waitForTimeout(200); await page.tap('#ultUse'); await page.waitForTimeout(3500);
 ok(await ev(() => window.__capsule.state.ult.player.used === 1), 'commander ULT used');
+await page.waitForFunction(() => !window.__capsule.busy, null, { timeout: 20000 });
 await ev(() => window.__capsule.endTurn());
 await page.waitForFunction(() => { const c = window.__capsule; return c.state.winner || (c.state.turn === 'player' && !c.busy); }, null, { timeout: 90000 });
 const st = await ev(() => ({ aura: window.__capsule.state.units.find((u) => u.id === 'player-flameDragon').status.infernoAura, zones: window.__capsule.state.zones.map((z) => z.turns) }));
