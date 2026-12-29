@@ -63,9 +63,10 @@ ok((await page.textContent('#xAct')).includes('SEALED'), 'Mayor is SEALED: ' + a
 await page.tap('#xAct'); await page.waitForTimeout(300);
 ok(!(await ev(() => window.__capsule.started)) && (await page.textContent('#xToast')).includes('cordon'), 'sealed Mayor does not start a fight');
 await shot('sealed');
-// Walking into the rail yard starts a wild fight on the Azurea arena.
+// The rail yard pack waits for SPAR, then a fight on the Azurea arena.
 await tp(18.5, 19.3); await tapAt(20.5, 20.3, 0.6);
-ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 6000), 'rail yard fight on walking in');
+await page.waitForTimeout(1500); ok(!(await page.evaluate(() => window.__capsule.started)), 'walking into them starts nothing'); await page.tap('#xAct');
+ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 6000), 'rail yard fight');
 ok(await ev(() => window.__capsule.state.arena) === 'quickAzurea', 'on the small rooftop board');
 await page.waitForTimeout(2000);
 await page.tap('#btnMenu'); await page.waitForTimeout(300);

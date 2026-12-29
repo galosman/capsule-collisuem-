@@ -10,13 +10,12 @@
 //              'F' balustrade, 'L' fire brazier, 'x' clay jars, 'b' urn, 'P' temple plaza, 'D' tomb court,
 //              'G' gate / temple doors, 'O' palm tree, 'K' obelisk                    ('O', 'K' solid)
 // Story (v2.22): an exit can have `to` (zone id) + `arrive` {x, z, face} + `requires` (encounter ids to clear first).
-// An encounter can be a `boss` (never starts by walking into it, only via ENGAGE) and `requires` other encounters.
+// An encounter can be a `boss` (CHALLENGE) and `requires` other encounters.
 
 // The Quota Black Market (v2.77) is in blackMarket.js with its own list of cells.
 // Therma City (v2.39) adds: 'r' wet asphalt road, 'S' civic hall steps, 'H' command HQ floor (walkable);
 //              'B' crowd barricade, 'g' HQ wall, 'h' holo table, 'k' command desk, 'f' fountain, 'u' podium, 'p' protester,
 //              't' rail trench, 'Y' spotlight tower, 's' subway stairs, 'O' tree, 'm' tall tenement (solid).
-import { FANS } from './seraFame.js';
 import { PLACE_NAMES } from './placeNames.js';
 import { ROOMS, withRooms } from './storyRooms.js';
 import { SQUARE } from './squareZone.js';
@@ -205,17 +204,17 @@ const THERMA = {
     // Justin's people of Therma City (his "Therma's Assistant" sheets, 2026-12-27). Kwame, Sora, Rafi and Nadia are her four
     // main assistants: they are in the war room (storyRooms.js). The lines are placeholders. Everybody else = `crowd` below.
     { id: 't1', art: 'tcNalani', x: 12, z: 13, coat: 0x3a4a6a, hat: 0x1a1e2a, lines: ['Rent doubled. Again.', 'Then the Mayor spoke and… I feel great?'] },
-    { id: 't2', art: 'tcJem', x: 20, z: 12, coat: 0x6a2a3a, hat: 0xd8c8a0, sera: ['The quota is coming for us… oh. It’s YOU.', 'Repent! Except you. You’re doing great.'], lines: ['The quota is coming for us all!', 'Repent! Or at least recycle!'] },
+    { id: 't2', art: 'tcJem', x: 20, z: 12, coat: 0x6a2a3a, hat: 0xd8c8a0, lines: ['The quota is coming for us all!', 'Repent! Or at least recycle!'] },
     { id: 't3', art: 'tcCarlos', x: 8, z: 20, coat: 0x4a5236, hat: 0x26302a, lines: ['Train to Azurea? Locked since the riots.', 'Mayor says next week. She said that last week.'] },
-    { id: 't4', art: 'tcDevon', x: 23, z: 9, coat: 0x2a3a5a, hat: 0x0e1420, sera: ['War room is off-limits. For you? Still.', 'My cousin says you fixed his neighbour.'], lines: ['War room is off-limits.', 'Something got loose in the server racks.'] },
-    { id: 'tAdriana', art: 'tcAdriana', x: 9, z: 12, coat: 0x9a3a7a, hat: 0x2a1e1a, sera: ['Seraphina! Is it true? You cleanse Quotas?', 'One word, Art Cleanser! Just one!'], lines: ['We are live from Civic Hall, and it is loud!', 'One word for the evening news? Anything. Please.'] },
+    { id: 't4', art: 'tcDevon', x: 23, z: 9, coat: 0x2a3a5a, hat: 0x0e1420, lines: ['War room is off-limits.', 'Something got loose in the server racks.'] },
+    { id: 'tAdriana', art: 'tcAdriana', x: 9, z: 12, coat: 0x9a3a7a, hat: 0x2a1e1a, lines: ['We are live from Civic Hall, and it is loud!', 'One word for the evening news? Anything. Please.'] },
     { id: 'tIsaiah', art: 'tcIsaiah', x: 17, z: 7, coat: 0x3a3632, hat: 0x1c1a18, lines: ['Forty crates in, thirty-nine out. Daily.', 'If you see a crate walking, tell me.'] },
-    { id: 'tEli', art: 'tcEli', x: 13, z: 9, coat: 0x23283a, hat: 0x1c1a18, sera: ['Cleansed? There is no clause for cleansed.', 'I read the whole contract. You’re not in it.'], lines: ['Read what you sign. All of it. Twice.', 'A quota is a contract. Contracts have small print.'] },
-    { id: 'tLin', art: 'tcLin', x: 11, z: 18, coat: 0x23283a, hat: 0x15161c, sera: ['Name? …Never mind. Everybody knows.', 'Could you sign here? It’s not a form.'], lines: ['New here? Name, district, quota number.', 'Off that train? You talk to me first.'] },
+    { id: 'tEli', art: 'tcEli', x: 13, z: 9, coat: 0x23283a, hat: 0x1c1a18, lines: ['Read what you sign. All of it. Twice.', 'A quota is a contract. Contracts have small print.'] },
+    { id: 'tLin', art: 'tcLin', x: 11, z: 18, coat: 0x23283a, hat: 0x15161c, lines: ['New here? Name, district, quota number.', 'Off that train? You talk to me first.'] },
     { id: 'tElena', art: 'tcElena', x: 26, z: 11, coat: 0x3a3632, hat: 0x4a3024, lines: ['Bridge shut, trains shut, everybody late.', 'And I am the one with the timetable.'] },
     { id: 'tPriya', art: 'tcPriya', x: 15, z: 15, coat: 0xc8b890, hat: 0x1e1814, lines: ['People tell you everything by a fountain.', 'You look tired. Sit for a minute.'] },
     { id: 'tAstrid', art: 'tcAstrid', x: 26, z: 15, coat: 0x2a3040, hat: 0xc8a860, lines: ['Dispatch, checkpoint is still blocked. Yes, still.', 'Stay on this side of the barrier.'] },
-    { id: 'tYara', art: 'tcYara', x: 4, z: 8, coat: 0x2a5a64, hat: 0xc8843a, sera: ['You make my archive shorter. Thank you.', 'Is it true they just… stop?'], lines: ['Every quota this city paid is in here.', 'The old ones are the sad ones.'] },
+    { id: 'tYara', art: 'tcYara', x: 4, z: 8, coat: 0x2a5a64, hat: 0xc8843a, lines: ['Every quota this city paid is in here.', 'The old ones are the sad ones.'] },
     { id: 'tMaeve', art: 'tcMaeve', x: 28, z: 13, coat: 0x2a4a3a, hat: 0x8a3a1e, lines: ['Shh. There is a signal over the river.', 'Gone again. It does that.'] },
     { id: 'tTing', art: 'tcTing', x: 21, z: 16, coat: 0x2a4a9a, hat: 0xa8b0c0, lines: ['Six channels and all of them are shouting.', 'You get used to it. You really don’t.'] },
     { id: 'tJelani', art: 'tcJelani', x: 7, z: 14, coat: 0x8a7450, hat: 0x1e1814, lines: ['Every screen on this street? I fixed that. Twice.', 'Hear that hum? That is money.'] },
@@ -228,7 +227,7 @@ const THERMA = {
   ],
   signs: [{ text: 'WORLD FREEDOM AT ALL COSTS', x: 8.5, z: 5.4, y: 3.9 }, { text: 'COMMAND HQ', x: 25, z: 8.4, y: 2.5 }],
   labels: [{ text: '⚠ RAIL YARD', kind: 'wild', x: 18.5, z: 18.6, y: 2.0 }, { text: 'NIGHT MARKET · CARDS', kind: 'trader', x: 9.5, z: 16.6, y: 3.0 }],
-  fans: FANS, crowd: { sheet: 'assets/ink/crowd-therma.webp', across: 8, down: 4, walk: 74, stand: 26, night: 0.7, off: 'DH=S', to: [8.5, 7.5],
+  crowd: { sheet: 'assets/ink/crowd-therma.webp', across: 8, down: 4, walk: 74, stand: 26, night: 0.7, off: 'DH=S', to: [8.5, 7.5],
     rally: [[4, 9], [5, 10], [6, 9], [3, 10], [10, 10], [11, 9], [12, 10], [6, 12], [11, 12], [2, 9], [5, 9], [4, 10], [7, 10], [10, 9], [11, 10], [2, 10], [12, 9], [6, 10], [4, 12], [5, 12], [12, 12], [7, 12]] },
   scenes: { enter: 'therma-arrive', cleared: 'therma-cordon', bossBefore: 'therma-boss', bossWon: 'therma-won' },
   preview: { rects: [...THERMA_SUBWAY.rects, ...THERMA_SOUTH_GATE.rects], exits: [...THERMA_SUBWAY.exits, ...THERMA_SOUTH_GATE.exits] }
@@ -338,8 +337,9 @@ export function floodFrom(grid, x, z) {
   return seen;
 }
 
+// v2.206 (Justin) no fight ever starts by walking into somebody: every one waits for its button (SPAR / CHALLENGE).
 // Interaction ranges (cells, from the entity centre to the player).
-export const RANGE = { encounter: 2.3, aggro: 1.15, cache: 1.7, trader: 2.0, npc: 1.9, travel: 1.7, exit: 2.2, bubble: 3.4 };
+export const RANGE = { encounter: 2.3, cache: 1.7, trader: 2.0, npc: 1.9, travel: 1.7, exit: 2.2, bubble: 3.4 };
 const centre = (e, solidCell) => (solidCell ? { x: e.x + 0.5, z: e.z + 0.5 } : { x: e.x, z: e.z });
 // Story gates: an exit or a boss opens once every encounter it `requires` is cleared.
 // done.dev (?dev mode): every story gate and boss is open, for testing.
@@ -364,10 +364,5 @@ export function nearestInteractable(zone, pos, done, goals = []) {
   for (const s of zone.spots || []) consider('spot', s, centre(s), s.r || RANGE.npc);   // v2.64 story missions
   if (!best) for (const e of zone.encounters) if (rematch(e, done)) consider('encounter', e, centre(e), RANGE.encounter);   // v2.114 beaten packs, for XP
   return best;
-}
-// A wild encounter close enough to start a fight by walking into it.
-export function aggroEncounter(zone, pos, done) {
-  for (const e of zone.encounters) if (!e.boss && !done.cleared(e.id) && dist(pos, centre(e)) <= RANGE.aggro) return e;
-  return null;
 }
 export const entityCentre = centre;

@@ -6,6 +6,7 @@
 // Rules of the story: the brother keeps his name to himself and his sister's is never said either. London Beak lives.
 // Claude's picks, not confirmed: it is three evenings later, everything Therma says about the others, tapping along with the chant.
 
+import { FANS } from './seraFame.js';
 const UP = 'seen:pc-snatch';
 // Civic plaza: the steps of the hall are the stage, the crowd fills the square in front of it.
 const FENCE = (r) => r[4] === 'B' && r[1] === 11;
@@ -14,7 +15,7 @@ export const pressZone = (CITY) => ({   // CITY = Therma City (campaignZones.js 
   ...CITY, id: 'pressDay', name: 'Civic Hall', short: 'CIVIC HALL', walker: 'cmd:seraphina', alone: true, preview: undefined, tester: false,
   spawn: { x: 14.5, z: 13.6, face: -Math.PI / 2 },
   rects: CITY.rects.filter((r) => !FENCE(r)), cells: [...CITY.cells.filter((c) => c[2] !== 'p'), [2, 8, 'Y'], [13, 7, 'Y']],
-  fans: undefined, travel: undefined, trader: null, exits: [], caches: [], encounters: [], scenes: {}, labels: [],
+  fans: FANS, travel: undefined, trader: null, exits: [], caches: [], encounters: [], scenes: {}, labels: [],
   signs: [{ text: 'THE SOUTH IS SAFE TONIGHT', x: 8.5, z: 5.4, y: 3.9 }, ...CITY.signs.slice(1)],
   // Everybody on these cells faces the stage and cheers (crowd.js); they step aside for you, and a few more walk about.
   crowd: { ...CITY.crowd, walk: 24, stand: 14, rally: AUDIENCE, to: [8.5, 6.5], mission: true },

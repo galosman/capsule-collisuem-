@@ -79,8 +79,8 @@ export const SOUTH_SCENES = {
     { who: 'narrator', text: 'North of Ashford, over the river. The smoke comes down before the rain does.', focus: null },
     { who: 'narrator', text: 'By day these streets work: the mill, the coal barges, the market. Every coin goes to keeping a family indoors.', focus: { x: 12, z: 14 } },
     { who: 'narrator', text: 'By night they bolt the doors.', focus: { x: 5, z: 7 } },
-    { who: 'orphan', text: 'Someone is standing under that arch.' },
-    { who: 'orphan', text: '…He was.', focus: null }
+    { who: 'you', text: 'Someone is standing under that arch.' },
+    { who: 'you', text: '…He was.', focus: null }
   ],
   'south-quiet': [
     { who: 'narrator', text: 'The goons are gone, the yard is quiet, and the barges are moving again.', focus: { x: 20, z: 13 } },

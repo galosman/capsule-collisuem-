@@ -1,5 +1,5 @@
 // Capsule Coliseum — story cut scenes for the exploration hub (v2.22). Pure data, no DOM.
-// A scene is a list of shots: who speaks (`who`: 'orphan' | 'warden' | 'enforcer' | 'narrator'), the line, and where the
+// A scene is a list of shots: who speaks (`who`: 'you' = whoever you walk as in the cities | 'warden' | 'enforcer' | 'narrator'), the line, and where the
 // camera looks (`focus`, zone cell coordinates; omitted = keep the last focus, null focus = the player).
 // Scenes play once each (exploreSave `seen`); the zone says when (hubZones.js `scenes`).
 
@@ -10,6 +10,7 @@ import { CAMPAIGN_SPEAKERS, CAMPAIGN_SCENES } from './campaignScenes.js';
 export const SPEAKERS = {
   ...OUTSKIRTS_SPEAKERS,
   ...CAMPAIGN_SPEAKERS,   // v2.64 story campaign
+  you: { name: 'You', color: '#d8f0ff' },   // the leader of your Story team; explore.js puts in their name and picture
   orphan: { name: 'Orphan Man', color: '#d8f0ff' },
   warden: { name: 'Ankhara', color: '#e2b444' },
   enforcer: { name: 'Gate Enforcer', color: '#ff8a7a' },
@@ -36,7 +37,7 @@ export const SCENES = {
     { who: 'narrator', text: 'Khemet – the Border Necropolis. Sand, ruins, and a rift that never stops burning.', focus: null },
     { who: 'warden', text: 'Another trespasser from the snow.', focus: { x: 15.5, z: 7 } },
     { who: 'warden', text: 'Three packs roam my ruins. Survive them, and I will break my own ward to face you.' },
-    { who: 'orphan', text: 'Three packs. Then you.', focus: null }
+    { who: 'you', text: 'Three packs. Then you.', focus: null }
   ],
   // All three Khemet packs cleared: the boss's ward falls.
   'khemet-ward': [
@@ -47,7 +48,7 @@ export const SCENES = {
   // Right before the boss fight (first time only).
   'khemet-boss': [
     { who: 'warden', text: 'No one crosses the border while I keep the seal.', focus: { x: 15.5, z: 7.3 } },
-    { who: 'orphan', text: 'Then I break the seal.', focus: null },
+    { who: 'you', text: 'Then I break the seal.', focus: null },
     { who: 'warden', text: 'Ashford sends a scrap-runner? Then let the sands judge you.', focus: { x: 15.5, z: 7.3 } }
   ],
   // Back in Khemet after beating the boss.
@@ -63,7 +64,7 @@ export const SCENES = {
     { who: 'narrator', text: 'The crowd goes quiet on her first word, and roars on her second.' },
     { who: 'therma', text: 'And who stepped off the Ashford train? A scrap-runner, carrying capsules into MY city.' },
     { who: 'therma', text: 'A riot at the bridge. Wild capsules on the rails. Something loose in my war room. Fix those, and I will hear you out.' },
-    { who: 'orphan', text: 'Three messes. Then we talk.', focus: null }
+    { who: 'you', text: 'Three messes. Then we talk.', focus: null }
   ],
   // All three trouble spots settled: the police cordon around the Mayor comes down.
   'therma-cordon': [
@@ -74,7 +75,7 @@ export const SCENES = {
   // Right before the boss fight (first time only).
   'therma-boss': [
     { who: 'therma', text: 'You want the Azurea line? Then show me you can hold a city together.', focus: { x: 8.5, z: 8.6 } },
-    { who: 'orphan', text: 'I hold my squad together. That is enough.', focus: null },
+    { who: 'you', text: 'I hold my squad together. That is enough.', focus: null },
     { who: 'therma', text: 'We will see. Crowd! Hype them up for me. Freedom at all costs!', focus: { x: 8.5, z: 8.6 } }
   ],
   // Back in Therma City after beating the Mayor.
@@ -91,7 +92,7 @@ export const SCENES = {
     { who: 'host', text: 'Rich politicians, buying years they never earned. Poor souls, selling the last one they have.', focus: { x: 20, z: 17.6 } },
     { who: 'host', text: 'And now and then an ambitious queen, who wants more than any one life can hold.', focus: { x: 29.5, z: 21 } },
     { who: 'auctioneer', text: 'Forty days, barely touched! Who will start me at two hundred?', focus: { x: 20, z: 13 } },
-    { who: 'orphan', text: 'I’m only looking.', focus: null },
+    { who: 'you', text: 'I’m only looking.', focus: null },
     { who: 'auctioneer', text: 'Looking costs extra. My guards, my collectors and a crate of loose capsules will take your payment.', focus: { x: 20, z: 13 } }
   ],
   'market-open': [
@@ -100,7 +101,7 @@ export const SCENES = {
   ],
   'market-boss': [
     { who: 'auctioneer', text: 'Ladies and gentlemen, lot nineteen: one scrap-runner, slightly used.', focus: { x: 20, z: 12.6 } },
-    { who: 'orphan', text: 'Not for sale.', focus: null },
+    { who: 'you', text: 'Not for sale.', focus: null },
     { who: 'auctioneer', text: 'Everything is for sale. Do I hear a bid?', focus: { x: 20, z: 12.6 } }
   ],
   'market-won': [

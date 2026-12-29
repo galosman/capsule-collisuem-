@@ -2,6 +2,7 @@
 // Own Three.js scene + orthographic camera, drawn with the game's renderer while the hub is open (main.js frame()).
 // The static city is merged into a few vertex-coloured meshes (≈ 3 draw calls), so walking stays smooth on an iPhone.
 // Rules / layout live in hubZones.js (pure); progress in exploreSave.js. New zones = new ZONES entries + a look here.
+import { COMMANDERS } from './commanders.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel, wornSkin, softTexture } from './models.js';
 import { art } from './artStyle.js';
@@ -16,7 +17,7 @@ import { createArrival } from './arrivalCard.js';
 import { createChant } from './chant.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
-import { ZONES, placeAt, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, aggroEncounter, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
+import { ZONES, placeAt, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
 import { fightLevel } from './storyPassive.js';
 import { SCENES, SPEAKERS } from './story.js';
 import { PROPS } from './storyProps.js';
@@ -889,8 +890,11 @@ export function initExplore(deps) {
   let built = null, active = false, busy = false;
   const builtBy = {};   // zone id -> built scene (rebuilt when a gate / the temple seal changes)
   // Exits and bosses whose look depends on story progress.
-  const asSera = () => !!zone.fans && !mission && profile.commander === 'seraphina';   // she leads: you walk as her
-  const lookSig = () => (asSera() ? 'sera' : '') + (profile.skinOn && profile.skinOn(asSera() ? 'seraphina' : 'orphan') ? 'skin' : '');   // Orphan Man's recolour rebuilds the hub too
+  // v2.206 (Justin) who you are on the map. A mission decides for itself (`walker`); in free roam you are the SAME person in
+  // every city and room, whatever story you played last: whoever leads your Story team (Justin's pick, 2026-12-29).
+  const roamer = () => profile.storyCommander || 'orphan';
+  const walkAs = () => (mission ? zone.walker || 'cmd:hero' : 'cmd:' + roamer());
+  const lookSig = () => roamer() + (profile.skinOn && profile.skinOn(roamer()) ? ' skin' : '');   // another leader or their recolour rebuilds the hub too
   const errandSig = () => (mission ? [] : (zone.errands || []).flatMap((e) => [...(finished(e, save.seen) ? ['er:' + e.id] : []), ...e.steps.flatMap((s) => (s.spots || []).filter((q) => save.seen('er:' + e.id + ':' + q.id)).map((q) => 'er:' + q.id))]));   // what a job changed in the city (lights on)
   const openSig = () => (mission ? [mission.id, zone.walker, zone.crimson, zone.dark, zone.hushed, zone.cells.length, ...zone.npcs.map((n) => n.id), ...zone.encounters.map((e) => e.id), ...zone.spots.map((s) => s.id)].join(',') : '') + [...errandSig(), ...zone.exits.filter((x) => exitOpen(x, done)).map((x) => x.id), ...zone.encounters.filter((e) => e.boss && save.cleared(e.id)).map((e) => e.id)].sort().join(',');
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -902,7 +906,7 @@ export function initExplore(deps) {
 
   // Player state (cell units, continuous).
   const me = { x: zone.spawn.x, z: zone.spawn.z, face: zone.spawn.face, moving: false };
-  let path = null, pending = null, aggroBlock = new Set(), near = null, lastSave = 0;
+  let path = null, pending = null, near = null, lastSave = 0;
   const keys = new Set(); let stick = { x: 0, y: 0, id: null };
 
   /* ---------- scene ---------- */
@@ -910,7 +914,7 @@ export function initExplore(deps) {
     const sig = openSig(), have = builtBy[zone.id];
     if (have && have.sig === sig && have.look === lookSig()) { built = have; return; }
     if (have) have.scene.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== QUAD && o.geometry !== ROCK && o.geometry !== PRISM && o.isMesh && (o.parent === have.city.group || o.userData.cityLine)) o.geometry.dispose(); });
-    build(new Set(sig ? sig.split(',') : [])); built.sig = sig; built.look = lookSig(); builtBy[zone.id] = built;
+    build(new Set(sig ? sig.split(',') : [])); built.sig = sig; built.look = lookSig(); built.mission = !!mission; builtBy[zone.id] = built;
   }
   function build(open) {
     const scene = new THREE.Scene();
@@ -922,8 +926,8 @@ export function initExplore(deps) {
     if (art.ink) { const s = zoneScenery(zone, grid, (ch) => WALKABLE.has(ch)); if (s) scene.add(s); const l = zoneLife(zone, grid, (ch) => WALKABLE.has(ch), () => me, city.smoke); if (l) scene.add(l); const c = (!mission || (zone.crowd && zone.crowd.mission)) && crowdMesh(zone, grid, { loud: () => chant.level, me: () => me, share: () => (dark() ? zone.crowd.night || 1 : 1), dim: () => (dark() ? 0.8 : 0.94) }); if (c) scene.add(c); }   // v2.94 painted sumi-e scenery, v2.95 cats, crows, lanterns, banners, v2.178 chimney smoke
     const shines = []; city.group.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.vertexColors && o.material.blending === THREE.NormalBlending && o !== city.roof && o !== city.evening) shines.push(o.material); });   // windows, signs, fire
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.5, 140);
-    // Player: Orphan Man, the squad lead.
-    const pl = zone.walker ? hubModel(zone.walker.startsWith('cmd:') ? 'symbol' : zone.walker, 'player', zone.walker.startsWith('cmd:') ? zone.walker.slice(4) : null, 0.95) : hubModel('symbol', 'player', mission ? 'hero' : asSera() ? 'seraphina' : 'orphan', 0.95);   // `walker` = you are somebody else in here
+    // The player.
+    const as = walkAs(), cmd = as.startsWith('cmd:') ? as.slice(4) : null, pl = hubModel(cmd ? 'symbol' : as, 'player', cmd, 0.95);
     pl.root.add(ringMesh(0x5fe0ff, 0.46, 0.05)); pl.root.add(blob(0.34)); scene.add(pl.root);
     // Wild encounters: a battle model each, a red ring and a "!" when close.
     const encs = zone.encounters.map((e) => {
@@ -1087,7 +1091,7 @@ export function initExplore(deps) {
   function paintSquad() {
     const box = $('xSquad'); box.innerHTML = '';
     const add = (src, lead) => { const d = document.createElement('div'); d.className = 'sq' + (lead ? ' lead' : ''); if (src) { const i = new Image(); i.src = src; i.alt = ''; d.appendChild(i); } box.appendChild(d); };
-    add(deps.thumb('symbol', 'player', 96, asSera() ? 'seraphina' : 'orphan'), true);
+    add(deps.thumb('symbol', 'player', 96, roamer()), true);
     for (const t of profile.team) add(deps.portrait(t) || deps.thumb(t, 'player', 96));
     const ed = document.createElement('div'); ed.className = 'ed'; ed.textContent = '✎ TEAM'; box.appendChild(ed);
     if (deps.passiveChip) deps.passiveChip(box);
@@ -1130,7 +1134,7 @@ export function initExplore(deps) {
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
   }
   const bondOpen = (e) => e.id === 'bond' && !mission && !!deps.onBond && deps.bondOpen();   // the Bond Table starts Cleo's prologue
-  const ACT = { encounter: ['⚔ ENGAGE', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], spot: ['✦ USE', ''], travel: ['✈ TRAVEL MAP', ''], exit: ['🔒 LOCKED', 'lock'] };
+  const ACT = { encounter: ['⚔ SPAR', 'enc'], cache: ['✦ OPEN CACHE', ''], trader: ['◆ TRADE', ''], npc: ['💬 TALK', ''], spot: ['✦ USE', ''], travel: ['✈ TRAVEL MAP', ''], exit: ['🔒 LOCKED', 'lock'] };
   function paintAct() {
     const b = $('xAct');
     if (!near || busy) { b.classList.add('hidden'); return; }
@@ -1140,7 +1144,8 @@ export function initExplore(deps) {
     if (near.kind === 'spot') { label = near.e.act; sub = near.e.sub; }
     if (near.kind === 'exit' && bondOpen(near.e)) { label = '▶ SIT DOWN'; cls = ''; sub = 'CLEO\'S PROLOGUE'; }   // v2.146
     if (near.kind === 'encounter' && near.e.boss) { if (isOpen(near.e, done)) label = '⚔ CHALLENGE'; else { label = '🔒 SEALED'; cls = 'lock'; } sub = 'BOSS · ' + near.e.name.split(',')[0].toUpperCase(); }
-    if (near.kind === 'encounter' && !mission) { if (rematch(near.e, done)) label = '⚔ FIGHT AGAIN'; if (fightLevel(near.e.id)) sub += ' · LV ' + fightLevel(near.e.id); }
+    if (near.kind === 'encounter' && mission) label = '⚔ ENGAGE';
+    if (near.kind === 'encounter' && !mission) { if (rematch(near.e, done)) label = '⚔ SPAR AGAIN'; if (fightLevel(near.e.id)) sub += ' · LV ' + fightLevel(near.e.id); }
     if (near.kind === 'exit' && exitOpen(near.e, done)) { label = '➜ TRAVEL'; cls = ''; sub = near.e.label; }
     else if (near.kind === 'exit' && near.e.to) sub = 'SEALED';
     b.className = cls; b.innerHTML = label + '<small>' + sub + '</small>';
@@ -1173,11 +1178,11 @@ export function initExplore(deps) {
       }
     } else for (const o of built.npcs) {
       if (o.n.away || (chatty && o !== chatty)) continue;   // a packed street: only whoever is nearest talks, or the bubbles pile up
-      const c = entityCentre(o.n, true), says = o.n.sera && asSera() ? o.n.sera : o.n.night && dark() ? o.n.night : o.n.lines;
+      const c = entityCentre(o.n, true), says = o.n.night && dark() ? o.n.night : o.n.lines;
       if (theirs || (mission && !(near && near.e === o.n))) continue;   // crowded story rooms: only the person you are next to speaks
       if (Math.hypot(me.x - c.x, me.z - c.z) < reach) { bubble('n' + o.n.id, says[o.line % says.length], X(c.x), 1.75, Z(c.z)); inside('n' + o.n.id); }
     }
-    const folk = asSera() && !scene && built.scene.getObjectByName('crowd');
+    const folk = zone.fans && !scene && built.scene.getObjectByName('crowd');
     if (folk && folk.visible && !(chatty && far(chatty) < reach)) {
       const f = (built.fans || (built.fans = fanTalk(zone.fans)))(T, folk.userData.crowd.list, me);
       if (f) { bubble('fan', f.text, X(f.p.x + f.p.px), 2.15, Z(f.p.z + f.p.pz)); inside('fan'); }
@@ -1186,7 +1191,7 @@ export function initExplore(deps) {
     if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c && Math.hypot(me.x - c.x, me.z - c.z) >= RANGE.bubble) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
     if (near && near.kind !== 'npc') {
       const c = entityCentre(near.e, near.kind === 'cache'), red = near.kind === 'encounter';
-      bubble('mark', '!', X(c.x), red ? 1.9 : near.kind === 'exit' ? 1.2 : 1.25 + 0.06 * Math.sin(T * 6), Z(c.z), 'mark' + (red ? ' red' : ''));
+      bubble('mark', red && !mission ? '⚔' : '!', X(c.x), red ? 1.9 : near.kind === 'exit' ? 1.2 : 1.25 + 0.06 * Math.sin(T * 6), Z(c.z), 'mark' + (red ? ' red' : ''));
     }
     for (const [k, el] of bubbles) if (!el.dataset.seen) { el.remove(); bubbles.delete(k); }
   }
@@ -1215,9 +1220,9 @@ export function initExplore(deps) {
   }
   function errandWith(n) {
     const t = !mission && errandTalk(zone, n.id, save.seen, save.cleared); if (!t) return false;
-    sfx.select(); busy = true; path = null; paintAct();
+    const still = here(); sfx.select(); busy = true; path = null; paintAct();
     playScene(t.scene).then(() => {
-      busy = false; if (!active || mission) return;   // left in the middle of it: the job stays as it was
+      if (!still()) return; busy = false;   // left in the middle of it: the job stays as it was
       t.flags.forEach((f) => save.see(f));
       if (t.gold) { save.addGold(t.gold); paintCounts(); sfx.bright(); toast('<b>' + t.errand.name.toUpperCase() + '</b><br>Done · +' + t.gold + ' GOLD', 2600); }
       refreshErrands();
@@ -1279,19 +1284,25 @@ export function initExplore(deps) {
   function openShop() { sfx.select(); shop.classList.remove('hidden'); paintShop(); }
   $('xShopDone').addEventListener('click', () => { sfx.deselect(); shop.classList.add('hidden'); });
 
+  // v2.206 a visit = from walking into a place until you leave it. Whatever is still waiting (a scene, a fade, a fight about to
+  // start) asks `still()` first, so nothing of one story ever goes on over the menu or in the next city.
+  let visit = 0;
+  const here = () => { const v = visit; return () => active && v === visit; };
   async function engage(e) {
     if (busy) return;
+    const still = here();
     if (e.boss && !isOpen(e, done)) { sfx.error(); toast('🔒 ' + e.locked); return; }
     busy = true; path = null; pending = null; built.marker.visible = false; paintAct();
     save.setPos(zone.id, me.x, me.z, me.face);
     if (mission) {   // v2.64 pick the squad first; backing out leaves you where you stand
       sfx.select(); const go = await deps.onMissionFight(mission, e);
-      if (!go) { busy = false; return; }
-      sfx.windup(); await fade(true); leave(true); deps.onBattle(e); fade(false); return;
+      if (!still()) return; if (!go) { busy = false; return; }
+      sfx.windup(); await fade(true); if (!still()) { fade(false); return; } leave(true); deps.onBattle(e); fade(false); return;
     }
     if (e.boss && zone.scenes && zone.scenes.bossBefore) await playScene(zone.scenes.bossBefore);
+    if (!still()) return;
     sfx.windup(); toast(e.boss ? '⚔ <b>BOSS: ' + e.name.toUpperCase() + '</b><br>' + e.blurb : '⚔ <b>' + (e.human ? e.name.toUpperCase() : 'WILD ' + CONFIG.monsters[e.type].name.toUpperCase()) + '!</b><br>' + e.blurb, 1200);
-    setTimeout(() => { leave(); deps.onBattle(e); }, 850);
+    setTimeout(() => { if (!still()) return; leave(); deps.onBattle(e); }, 850);
   }
   // Walk through an open gate into another zone (fade out, swap the scene, fade in, then any story beats).
   const fadeEl = document.createElement('div'); fadeEl.id = 'xFade'; document.body.appendChild(fadeEl);
@@ -1299,16 +1310,16 @@ export function initExplore(deps) {
   const fade = (on) => new Promise((res) => { fadeEl.classList.toggle('on', on); setTimeout(res, 420); });
   async function travel(x) {
     if (busy) return;
-    busy = true; path = null; pending = null; built.marker.visible = false; paintAct(); sfx.select();
+    const still = here(); busy = true; path = null; pending = null; built.marker.visible = false; paintAct(); sfx.select();
     save.setPos(zone.id, me.x, me.z, me.face);
-    await fade(true);
+    await fade(true); if (!still()) { fade(false); return; }
     if (!mission) worldSave.passTime(CLOCK.trip);
     useZone(x.to); save.setPos(zone.id, x.arrive.x, x.arrive.z, x.arrive.face); save.setWhere(zone.id);
     prepare(); busy = false;
     if (deps.onZone) deps.onZone(zone);
     const card = arrival.show(zone); if (!card) toast('<b>' + zone.name.toUpperCase() + '</b>', 1800);
-    if (card) { busy = true; fade(false); await card; busy = false; if (!active) return; } else await fade(false);
-    storyBeats();
+    if (card) { busy = true; fade(false); await card; if (!still()) return; busy = false; } else await fade(false);
+    if (still()) storyBeats();
   }
 
   /* ---------- story missions (v2.64) ---------- */
@@ -1317,7 +1328,7 @@ export function initExplore(deps) {
   async function missionBeat(act) {
     if (!mission || busy) return;
     busy = true; path = null; pending = null; paintAct();
-    const m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
+    const still = here(), m = mission; let fresh = !!act;   // fresh = something just happened (not: you walked back in)
     if (act) await act();
     await moveOn();
     for (let s = m.step(); mission === m && active && s && (s.k === 'scene' || s.k === 'video' || s.k === 'steps' || s.k === 'call' || s.k === 'stills'); s = m.step()) {
@@ -1327,6 +1338,7 @@ export function initExplore(deps) {
       else if (s.k === 'video') { await deps.onMissionVideo(s); m.set('seen:' + s.id); } else if (await playScene(s.id)) { fresh = true; if (s.card && mission === m) await arrival.picture(s.card.src, s.card.text, 3000, ''); } else break;
       await moveOn();
     }
+    if (!still()) return;
     busy = false;
     const st = mission === m && active && m.step(); if (st && st.k === 'chase') startChase(st); else if (st && st.k === 'flee') startFlee(st); else if (st && st.k === 'dash') haul.start(st);
     else if (st && st.k === 'battle' && st.auto && fresh) { const e = zone.encounters.find((q) => q.id === st.fight); if (e) engage(e); }
@@ -1336,8 +1348,8 @@ export function initExplore(deps) {
   async function moveOn() {
     if (!mission || !active) return;
     if (deps.onMissionAhead) deps.onMissionAhead(mission.ahead());
-    const m = mission, to = m.zone(); if (to.id === zone.id) { refreshMission(); return; }
-    await fade(true); if (mission !== m || !active) { fade(false); return; }
+    const still = here(), m = mission, to = m.zone(); if (to.id === zone.id) { refreshMission(); return; }
+    await fade(true); if (mission !== m || !still()) { fade(false); return; }
     const at = m.step() && m.step().stand; if (at) save.setPos(to.id, ...at);
     useZone(); goal = null; prepare(); refreshMission(); if (deps.onZone) deps.onZone(zone); await fade(false);
   }
@@ -1368,9 +1380,9 @@ export function initExplore(deps) {
   }
   function endChase() { if (!chase) return; chase.scene.remove(chase.v.root); chase = null; }
   async function lostHim() {
-    const s = chase.s; busy = true; endChase(); sfx.error(); toast('<b>YOU LOST HIM</b><br>Try again. He runs, so run.', 2200);
-    await fade(true); me.x = s.start[0] + 0.5; me.z = s.start[1] + 0.5; me.face = Math.PI; for (const o of built.mates) { o.x = me.x; o.z = me.z + 0.6; } placeCamera(true); await fade(false);
-    busy = false; if (mission && active) startChase(s);
+    const still = here(), s = chase.s; busy = true; endChase(); sfx.error(); toast('<b>YOU LOST HIM</b><br>Try again. He runs, so run.', 2200);
+    await fade(true); if (!still()) { fade(false); return; } me.x = s.start[0] + 0.5; me.z = s.start[1] + 0.5; me.face = Math.PI; for (const o of built.mates) { o.x = me.x; o.z = me.z + 0.6; } placeCamera(true); await fade(false);
+    if (!still()) return; busy = false; startChase(s);
   }
   function runChase(dt) {
     const c = chase, d = Math.hypot(me.x - c.x, me.z - c.z), home = c.i >= c.path.length;
@@ -1413,10 +1425,10 @@ export function initExplore(deps) {
   function toFleeStart(run) { me.x = run.start[0] + 0.5; me.z = run.start[1] + 0.5; me.face = Math.PI; path = null; pending = null; if (built) { built.marker.visible = false; for (const o of built.mates) { o.x = me.x; o.z = me.z + 0.3; } } placeCamera(true); }
   function endFlee() { if (!flee) return; flee.scene.remove(flee.arrow); flee.arrow.geometry.dispose(); flee.arrow.material.dispose(); flee = null; }
   async function fellIn() {
-    const { s, G, run, plan } = flee; busy = true; path = null; endFlee(); sfx.error(); quake = 0.8; puff(me.x, me.z, 0x9ab0b8, 2);
+    const still = here(), { s, G, run, plan } = flee; busy = true; path = null; endFlee(); sfx.error(); quake = 0.8; puff(me.x, me.z, 0x9ab0b8, 2);
     toast('<b>THE GROUND WAS FASTER</b><br>Again. Keep moving and follow the arrow.', 2200);
-    await fade(true); grid = buildGrid(zone); for (const c of plan.cells) G.place(c.k); toFleeStart(run); paintRadarBase(); await fade(false);
-    busy = false; if (mission && active) startFlee(s);
+    await fade(true); if (!still()) { fade(false); return; } grid = buildGrid(zone); for (const c of plan.cells) G.place(c.k); toFleeStart(run); paintRadarBase(); await fade(false);
+    if (!still()) return; busy = false; startFlee(s);
   }
   function dropCell(c) {
     const f = flee; f.live.splice(f.live.indexOf(c), 1); setCell(grid, c.x, c.z, '~'); f.wait.push(c); f.drops.push({ c, t: 0, rx: hash(c.x, c.z, 1) - 0.5, rz: hash(c.x, c.z, 2) - 0.5 });
@@ -1453,8 +1465,8 @@ export function initExplore(deps) {
     quake: (n) => { if (!(deps.calm && deps.calm())) quake = Math.max(quake, n); }, face: (v) => { if (art.ink) faceBillboard(v, cam()); },
     arrived: (s) => { const m = mission; me.moving = false; missionBeat(() => { m.set('seen:' + s.id); }); },
     async caught(s) {
-      const m = mission; busy = true; path = null; sfx.error(); toast('<b>THEY LOOKED INSIDE</b><br>“Good evening,” says the carpet. Try again.', 2400);
-      await fade(true); me.x = s.from[0]; me.z = s.from[1]; me.face = 0; placeCamera(true); await fade(false); busy = false; if (mission === m && active) haul.start(s);
+      const still = here(); busy = true; path = null; sfx.error(); toast('<b>THEY LOOKED INSIDE</b><br>“Good evening,” says the carpet. Try again.', 2400);
+      await fade(true); if (!still()) { fade(false); return; } me.x = s.from[0]; me.z = s.from[1]; me.face = 0; placeCamera(true); await fade(false); if (!still()) return; busy = false; haul.start(s);
     }
   });
   function paintGoal() {
@@ -1463,7 +1475,7 @@ export function initExplore(deps) {
     el.innerHTML = '<small>' + (job ? 'JOB · ' + job.name.toUpperCase() : 'OBJECTIVE') + '</small><b></b>' + (flee ? '<p style="color:#ff8a8a;font-weight:900">THE GROUND IS FALLING BEHIND YOU</p>' : chase ? '<p style="color:#ff8a8a;font-weight:900">⏱ ORIN\'S WATCH · 0:' + String(Math.max(0, chase.shown)).padStart(2, '0') + '</p>' : tip ? '<p>' + tip + '</p>' : ''); el.querySelector('b').textContent = goal.text;
   }
   async function playGame(s) {   // v2.179 the shooting gallery in the bar, just for fun
-    busy = true; path = null; sfx.select(); paintAct(); await deps.onGallery({}); busy = false;
+    busy = true; path = null; sfx.select(); paintAct(); const still = here(); await deps.onGallery({}); if (still()) busy = false;
   }
   function useSpot(s) {
     if (!mission && s.game === 'gallery') return playGame(s);
@@ -1550,6 +1562,7 @@ export function initExplore(deps) {
   function endMission() {
     if (!mission) return;
     endChase(); endFlee(); haul.end();
+    for (const b of Object.values(builtBy)) if (b.mission) b.sig = null;   // v2.206 its people stand where the story left them: drawn afresh next time
     mission = null; save = worldSave; goal = null; document.body.classList.remove('mission', 'xJob'); $('xGoal').classList.add('hidden'); useZone(worldSave.where); built = null;
   }
 
@@ -1574,7 +1587,7 @@ export function initExplore(deps) {
   let scene = null, propUp;   // propUp = the close-up on screen
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
-  const speakerImg = (who) => outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
+  const speakerImg = (who) => who === 'you' ? deps.thumb('symbol', 'player', 96, roamer()) : outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
   function stageOf(l) {
     if (l.focus !== undefined) scene.focus = l.focus;
     if (l.zoom) scene.zoom = l.zoom;   // v2.168 closer, for the rest of the talk
@@ -1599,7 +1612,7 @@ export function initExplore(deps) {
   }
   function movePick(d) { const b = [...$('xPick').children]; if (!scene || !b.length) return; for (let n = 0; n < b.length; n++) { scene.pick = (scene.pick + d + b.length) % b.length; if (!b[scene.pick].disabled) break; } b.forEach((q, i) => q.classList.toggle('on', i === scene.pick)); sfx.select(); }
   function showLine() {
-    const l = scene.lines[scene.i], sp = SPEAKERS[l.who] || SPEAKERS.narrator;
+    const l = scene.lines[scene.i], sp = l.who === 'you' ? { ...SPEAKERS.you, name: COMMANDERS[roamer()].name } : SPEAKERS[l.who] || SPEAKERS.narrator;
     stageOf(l); $('xPick').classList.add('hidden'); $('xLine').classList.remove('pick');
     const img = $('xWho'), src = speakerImg(l.who);
     img.style.display = src ? '' : 'none'; if (src) img.src = src;
@@ -1623,7 +1636,7 @@ export function initExplore(deps) {
   }
   function playScene(id) {
     const hits = haul.bumps(), lines = SCENES[id] && SCENES[id].map((l) => ({ ...l, text: named(l.bumps ? l.bumps[Math.min(2, hits)].replaceAll('{n}', hits) : l.text) }));
-    if (!lines || !lines.some(told) || save.seen(id) || scene) return Promise.resolve(false);
+    if (!active || !lines || !lines.some(told) || save.seen(id) || scene) return Promise.resolve(false);
     return new Promise((resolve) => {
       scene = { id, lines, i: 0, focus: null, t: 0, shown: 0, resolve, pov };
       path = null; pending = null; if (built) built.marker.visible = false;
@@ -1658,10 +1671,12 @@ export function initExplore(deps) {
   $('xSkip').addEventListener('click', () => { sfx.deselect(); skipScene(); });
   // Story beats for the current zone, in order (each plays once).
   async function storyBeats() {
-    const sc = zone.scenes || {};
+    const still = here(), sc = zone.scenes || {};
     if (sc.enter) await playScene(sc.enter);
+    if (!still()) return;
     const packs = sc.clearedBy || zone.encounters.filter((e) => !e.boss).map((e) => e.id);
     if (sc.cleared && packs.length && packs.every((id) => save.cleared(id))) await playScene(sc.cleared);
+    if (!still()) return;
     const boss = zone.encounters.find((e) => e.boss);
     if (boss && sc.bossWon && save.cleared(boss.id)) await playScene(sc.bossWon);
   }
@@ -1689,7 +1704,7 @@ export function initExplore(deps) {
     }
     let tx, tz;
     if (best) {
-      if (near && near.e === best.e) { interact(near); return; }
+      if (near && near.e === best.e) { if (best.kind !== 'encounter' || mission) interact(near); else sfx.select(); return; }   // v2.206 a fight only ever starts with its button
       tx = Math.floor(best.c.x); tz = Math.floor(best.c.z); pending = best;
     } else {
       ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -1700,7 +1715,7 @@ export function initExplore(deps) {
     const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: tx, z: tz });
     if (!p) { sfx.error(); return; }
     path = p;
-    if (best && best.kind === 'encounter' && !best.e.boss) path.push({ x: best.c.x - 0.5, z: best.c.z - 0.5, exact: true });
+    if (best && best.kind === 'encounter') while (path.length > 1 && Math.hypot(path[path.length - 2].x + 0.5 - best.c.x, path[path.length - 2].z + 0.5 - best.c.z) < RANGE.encounter - 0.5) path.pop();   // stop in front of them
     const end = path[path.length - 1] || { x: Math.floor(me.x), z: Math.floor(me.z) };
     built.marker.position.set(X(end.x + 0.5), 0.05, Z(end.z + 0.5)); built.marker.visible = !best;
     sfx.move();
@@ -1924,9 +1939,6 @@ export function initExplore(deps) {
     // Interactions.
     if (!busy && !scene) {
       near = nearestInteractable(zone, me, done, goal ? goal.at : []);
-      for (const id of [...aggroBlock]) { const e = zone.encounters.find((x) => x.id === id); if (!e || Math.hypot(me.x - e.x, me.z - e.z) > RANGE.aggro + 0.4) aggroBlock.delete(id); }
-      const ag = aggroEncounter(zone, me, done);
-      if (ag && !mission && !aggroBlock.has(ag.id)) engage(ag);
     }
     if (scene) near = null;
     paintAct();
@@ -1968,7 +1980,6 @@ export function initExplore(deps) {
     if (late.length) setTimeout(() => toast('⚙ <b>' + late.join(', ') + '</b> joined your roster for battles you already won · add them in Edit Team', 3200), 400);
     const p = save.pos(zone.id);
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
-    aggroBlock = new Set(zone.encounters.filter((e) => Math.hypot(me.x - e.x, me.z - e.z) <= RANGE.aggro + 0.4).map((e) => e.id));
     path = null; pending = null; built.marker.visible = false; near = null;
     document.body.classList.toggle('xRoom', !!zone.room);
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
@@ -1978,20 +1989,20 @@ export function initExplore(deps) {
   }
   function enter() {
     if (!mission && save.where !== zone.id) useZone(save.where);
-    busy = false;
+    busy = false; visit++;
     active = true; document.body.classList.add('exploring'); hud.classList.remove('hidden');
     prevClear = renderer.getClearAlpha();
     pov = deps.getCam ? deps.getCam() === 'pov' : pov;
     prepare();
     if (deps.onActive) deps.onActive(true);
-    const beats = () => { if (mission) { refreshMission(); missionBeat(); } else storyBeats(); }, card = arrival.show(zone, true), m = mission;
-    if (card) { busy = true; card.then(() => { if (active && mission === m) { busy = false; beats(); } }); } else beats();
+    const beats = () => { if (mission) { refreshMission(); missionBeat(); } else storyBeats(); }, card = arrival.show(zone, true), still = here();
+    if (card) { busy = true; card.then(() => { if (still()) { busy = false; beats(); } }); } else beats();
   }
   const gridSolidAt = (x, z) => !WALKABLE.has(cellAt(grid, Math.floor(x), Math.floor(z)));
   function leave(keep = false) {
-    arrival.skip(true);
-    endFlee(); haul.end(); quake = 0;
-    if (scene) { const s = scene; if (mission && !keep) { scene = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); if (deps.onScene) deps.onScene(null); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
+    visit++; arrival.skip(true);
+    endFlee(); haul.end(); quake = thump = 0; chant.stop();
+    if (scene) { const s = scene; if (mission && !keep) { scene = null; me.pose = null; document.body.classList.remove('xScene'); sceneEl.classList.add('hidden'); if (deps.onScene) deps.onScene(null); s.resolve(false); } else endScene(); }   // leaving a mission mid-scene: it plays again next time
     if (deps.onHear) deps.onHear(1); darkEl.classList.add('hidden');
     active = false; document.body.classList.remove('exploring'); hud.classList.add('hidden'); shop.classList.add('hidden');
     for (const el of bubbles.values()) el.remove(); bubbles.clear(); keys.clear(); padMove = { x: 0, y: 0 };
@@ -2027,6 +2038,7 @@ export function initExplore(deps) {
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },
     pose: (id) => { const o = built && built.npcs.find((q) => q.n.id === id), m = !o && built && mission ? built.mates[mission.party.indexOf(id)] : null, bb = o ? o.p.ud && o.p.ud.ink : m && m.v.ud.ink; return bb ? bb.state + ' ' + bb.li : ''; },
     get flee() { return flee && { d: flee.d, front: flee.front, done: flee.done, left: flee.live.length }; }, get goalSteps() { return flee && ((x, z) => flee.plan.steps(x, z)); },
+    get walker() { return walkAs(); },
     get chase() { return chase && { x: chase.x, z: chase.z, i: chase.i, n: chase.path.length, left: chase.left }; }, set chaseLeft(v) { if (chase) chase.left = v; },
     tapGround(x, z) { const p = findPath(grid, { x: Math.floor(me.x), z: Math.floor(me.z) }, { x: Math.floor(x), z: Math.floor(z) }); if (p) { path = p; pending = null; } return !!p; },
     free: (x, z) => !gridSolidAt(x, z), get me() { return me; }, get pov() { return pov; }, setPov, get camYaw() { return camYaw; }, get near() { return near; }, get busy() { return busy; },

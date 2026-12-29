@@ -47,7 +47,7 @@ for (let i = 0; i < 40 && await ev(() => window.__capsule.explore().scene); i++)
 await page.waitForTimeout(800); ok(/LV \d/.test(await page.textContent('#xSquad .lv')), 'chip: ' + await page.textContent('#xSquad .lv')); await shot('city');
 await page.tap('#xSquad .lv'); await page.waitForTimeout(300); ok(await page.isVisible('#plOv') && !(await page.isVisible('#team')), 'chip opens the passive, not the team'); await page.tap('#plOv .pfX');
 const P = th ? [27, 18.5] : [25.5, 18.5]; await ev(([x, z]) => { const m = window.__capsule.explore().me; m.x = x; m.z = z + 1; }, P); await page.waitForTimeout(700);
-ok((await page.textContent('#xAct')).includes('FIGHT AGAIN'), 'a beaten pack: ' + await page.textContent('#xAct')); await shot('pack');
+ok((await page.textContent('#xAct')).includes('SPAR AGAIN'), 'a beaten pack: ' + await page.textContent('#xAct')); await shot('pack');
 ok(!(await ev(() => window.__capsule.started)), 'it does not jump you'); await page.tap('#xAct'); await until(() => window.__capsule.started && !window.__capsule.state.winner); await page.waitForTimeout(1500);
 const gold = await ev(() => window.__capsule.explore().save.gold); await ev(() => window.__capsule.forceEnd('player', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(500);
 ok(/\+\d+ XP/.test(await page.textContent('#resultLv')) && await ev(() => window.__capsule.explore().save.gold) === gold && await page.isVisible('#btnRetry'), 'XP again, no gold twice, FIGHT AGAIN: ' + await page.textContent('#resultLv')); await shot('grind');

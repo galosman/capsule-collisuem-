@@ -22,7 +22,7 @@ test('Khemet and Therma City both lead to the market and back, and every end is 
     const Z = withPreview(ZONES[id], true), into = Z.exits.find((x) => x.to === 'market'), out = M.exits.find((x) => x.to === id);
     for (const [zone, at] of [[M, into.arrive], [Z, out.arrive]]) assert.ok(reach(zone).has(Math.floor(at.x) + ',' + Math.floor(at.z)), zone.id);
     for (const [zone, e] of [[Z, into], [M, out]]) assert.ok([...reach(zone)].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - e.x, z + 0.5 - e.z) <= 1.6; }), zone.id + ' ' + e.id);
-    for (const e of M.encounters) assert.ok(Math.hypot(into.arrive.x - e.x, into.arrive.z - e.z) > RANGE.aggro + 0.5, e.id);
+    for (const e of M.encounters) assert.ok(Math.hypot(into.arrive.x - e.x, into.arrive.z - e.z) > 1.15 + 0.5, e.id);
     for (const e of [...Z.encounters, ...Z.exits, ...Z.caches]) assert.ok([...reach(Z)].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - e.x, z + 0.5 - e.z) <= 2.2; }), Z.id + ' ' + e.id);
   }
 });

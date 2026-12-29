@@ -19,7 +19,7 @@ test('every city has a travel point you can walk to, in open ground', () => {
   for (const id of Object.keys(ZONES)) {
     const z = zoneOf(id, true), g = buildGrid(z), t = z.travel, seen = floodFrom(g, Math.floor(z.spawn.x), Math.floor(z.spawn.z)); assert.ok(t, id);
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) assert.ok(seen.has((Math.floor(t.x) + a) + ',' + (Math.floor(t.z) + b)), id + ' blocked at ' + a + ',' + b);
-    for (const e of z.encounters) assert.ok(Math.hypot(e.x - t.x, e.z - t.z) > RANGE.aggro + 1.5, id + ' too close to a fight');
+    for (const e of z.encounters) assert.ok(Math.hypot(e.x - t.x, e.z - t.z) > 1.15 + 1.5, id + ' too close to a fight');
     assert.equal(nearestInteractable(z, { x: t.x, z: t.z + 0.9 }, { cleared: () => false, cache: () => false }).kind, 'travel', id);
   }
 });

@@ -1,4 +1,5 @@
 import { FANS, fanTalk } from '../src/seraFame.js';
+import { CAMPAIGN_ZONES } from '../src/campaignZones.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,8 +40,8 @@ test('the banter: only the four, short enough for a phone, everybody gets a turn
   const b = banterTalk(BANTER), seen = new Set(); let lines = 0; for (let t = 0; t < 400; t += 0.1) { const l = b.at(t); if (l && l.fresh) { lines++; seen.add(l.text); } }
   assert.equal(seen.size, new Set(BANTER.flat().map((l) => l[1])).size, 'every line once before anything repeats'); assert.ok(lines >= seen.size);
 });
-test('strangers recognize Seraphina, one at a time, in lines that fit on a phone', () => {
-  assert.equal(ZONES.therma.fans, FANS); for (const l of [...FANS, ...ZONES.therma.npcs.flatMap((n) => n.sera || [])]) assert.ok(l.length <= 44, l);
+test('at the press conference strangers recognize Seraphina, one at a time, in lines that fit on a phone', () => {
+  assert.equal(CAMPAIGN_ZONES.pressDay.fans, FANS); for (const l of FANS) assert.ok(l.length <= 44, l);
   const f = fanTalk(FANS, () => 0.5), near = { x: 1, z: 1, a: 1 }, list = [{ x: 9, z: 9, a: 1 }, near]; assert.equal(f(0, list, { x: 1, z: 1 }), null);
   const s = f(2, list, { x: 1, z: 1 }); assert.equal(s.p, near); assert.equal(f(2.5, list, { x: 1, z: 1 }), s); assert.equal(f(3, list, { x: 20, z: 1 }), null);
 });

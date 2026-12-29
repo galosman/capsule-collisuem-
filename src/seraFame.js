@@ -1,6 +1,6 @@
 // Seraphina is famous (Justin, 2026-12-27: "sera is damn near famous at this point ... people bump into her and ask is it true
-// she cleans quotas?"). In a zone with `fans: FANS` you walk as her whenever she leads your Story team, and passers-by who
-// come close speak up. People with a name have their own `sera` lines (hubZones.js). ALL words are placeholders by Claude.
+// she cleans quotas?"). v2.206 (Justin: a story never leaks into free roam): only in a story zone with `fans: FANS` where you
+// are her, today the press conference (pressStory.js). ALL words are placeholders by Claude.
 // Keep a line under 44 letters, it has to fit on a phone in one row.
 export const FANS = [
   'Is it true? You cleanse Quotas?', 'Oh! Sorry. Wait. Are you HER?', 'That’s her. That’s the Art Cleanser.', 'My brother has one. Could you… look at him?',

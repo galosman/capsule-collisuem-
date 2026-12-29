@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ZONES, buildGrid, isSolid, moveCircle, findPath, floodFrom, nearestInteractable, aggroEncounter, RANGE } from '../src/hubZones.js';
+import { ZONES, buildGrid, isSolid, moveCircle, findPath, floodFrom, nearestInteractable, RANGE } from '../src/hubZones.js';
 import { createExploreSave, PRICES } from '../src/exploreSave.js';
 import { isValidTeam, createState } from '../src/rules.js';
 import { CARDS } from '../src/cards.js';
@@ -19,7 +19,7 @@ for (const zone of Object.values(ZONES)) {
   test(zone.id + ': every encounter, cache, NPC, exit and the trader can be reached from the spawn', () => {
     const seen = floodFrom(grid, Math.floor(zone.spawn.x), Math.floor(zone.spawn.z));
     const near = (cx, cz, r) => [...seen].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r; });
-    for (const e of zone.encounters) assert.ok(near(e.x, e.z, RANGE.aggro), 'encounter ' + e.id);
+    for (const e of zone.encounters) assert.ok(near(e.x, e.z, 1.15), 'encounter ' + e.id);
     for (const c of zone.caches) assert.ok(near(c.x + 0.5, c.z + 0.5, RANGE.cache - 0.2), 'cache ' + c.id);
     for (const n of zone.npcs) assert.ok(near(n.x + 0.5, n.z + 0.5, RANGE.npc - 0.2), 'npc ' + n.id);
     for (const x of zone.exits) assert.ok(near(x.x, x.z, RANGE.exit - 0.2), 'exit ' + x.id);
@@ -64,12 +64,11 @@ test('pathfinding goes around the canal and to a solid target\'s side', () => {
   assert.ok(Math.max(Math.abs(end.x - 2), Math.abs(end.z - 2)) === 1);
 });
 
-test('interactables: nearest wins, cleared/opened ones disappear, walking into a wild monster aggroes', () => {
+test('interactables: nearest wins, cleared/opened ones disappear, a pack only offers its fight', () => {
   const z = ZONES.ashford, e = z.encounters[0];
   assert.equal(nearestInteractable(z, { x: e.x + 1.5, z: e.z }, none).kind, 'encounter');
   assert.equal(nearestInteractable(z, { x: e.x + 1.5, z: e.z }, { cache: () => false, cleared: (id) => id === e.id }), null);
-  assert.equal(aggroEncounter(z, { x: e.x + 0.5, z: e.z }, none), e);
-  assert.equal(aggroEncounter(z, { x: e.x + 2, z: e.z }, none), null);
+  assert.equal(nearestInteractable(z, { x: e.x, z: e.z }, none).kind, 'encounter');
   const c = z.caches[0];
   assert.equal(nearestInteractable(z, { x: c.x + 1.5, z: c.z + 1.5 }, none).kind, 'cache');
   assert.equal(nearestInteractable(z, { x: z.trader.x, z: z.trader.z + 1.5 }, none).kind, 'trader');

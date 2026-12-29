@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIGHTS, LEVEL_MAX, TRACK_IDS, TRACK_MAX, cleanPoints, grownFor, levelAt, levelInfo, spent, trackText } from '../src/storyPassive.js';
-import { ZONES, aggroEncounter, nearestInteractable, stillThere } from '../src/hubZones.js';
+import { ZONES, nearestInteractable, stillThere } from '../src/hubZones.js';
 import { STORY_BATTLES } from '../src/storyBattles.js';
 import { createExploreSave } from '../src/exploreSave.js';
 import { createState, previewDamage, symbolOf } from '../src/rules.js';
@@ -36,10 +36,10 @@ test('in a fight: nothing without points, even up to the fight\'s level, better 
   assert.ok(hit(over, 'player') > hit(null, 'player')); assert.ok(hit(over, 'enemy') < hit(null, 'enemy'));
   const a = createState({ seed: 1 }), b = createState({ seed: 1, grown: over }); assert.equal(b.ap, a.ap + 2); assert.equal(b.apBy.enemy, a.apBy.enemy); assert.equal(symbolOf(b, 'enemy').hp, symbolOf(a, 'enemy').hp); assert.equal(a.grown, undefined);
 });
-test('beaten packs stay and can be fought again, bosses do not, and they never jump you', () => {
+test('beaten packs stay and can be fought again, bosses do not', () => {
   for (const z of Object.values(ZONES)) for (const e of z.encounters) {
     const done = { cleared: () => true, cache: () => true, again: true }; assert.equal(stillThere(e, done), !e.boss); assert.equal(stillThere(e, { ...done, again: false }), false);
-    const pos = { x: e.x, z: e.z }; assert.equal(aggroEncounter(z, pos, done), null); const n = nearestInteractable(z, pos, done); if (e.boss) assert.ok(!n || n.kind !== 'encounter' || n.e !== e); 
+    const pos = { x: e.x, z: e.z }; const n = nearestInteractable(z, pos, done); if (e.boss) assert.ok(!n || n.kind !== 'encounter' || n.e !== e); 
   }
   const z = ZONES.ashford, e = z.encounters[0], n = nearestInteractable(z, { x: e.x, z: e.z }, { cleared: () => true, cache: () => true, again: true }); assert.equal(n.e, e);
 });

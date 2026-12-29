@@ -18,7 +18,7 @@ test('the train runs both ways and drops you on walkable ground, clear of any fi
   for (const [zone, at] of [[S, out.arrive], [A, back.arrive]]) {
     const seen = floodFrom(buildGrid(zone), Math.floor(zone.spawn.x), Math.floor(zone.spawn.z));
     assert.ok(seen.has(Math.floor(at.x) + ',' + Math.floor(at.z)), zone.id);
-    for (const e of zone.encounters) assert.ok(Math.hypot(at.x - e.x, at.z - e.z) > RANGE.aggro + 0.5, e.id);
+    for (const e of zone.encounters) assert.ok(Math.hypot(at.x - e.x, at.z - e.z) > 1.15 + 0.5, e.id);
   }
 });
 test('its own town: no lift, no road to the Black Market; it hints and never names the man in the hat', () => {

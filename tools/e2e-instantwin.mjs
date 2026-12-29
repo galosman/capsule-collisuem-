@@ -19,7 +19,7 @@ const skip = async () => { await wait(400); for (let i = 0; i < 12 && await ev((
 const result = () => until(() => !document.getElementById('result').classList.contains('hidden'));
 const fightOn = () => until(() => window.__capsule.started && !window.__capsule.state.winner && !window.__capsule.explore().active);
 const beside = (g) => ev((g) => { const e = window.__capsule.explore(); for (const r of [1.05, 1.4]) for (let a = 0; a < 16; a++) { const x = g.x + Math.cos(a / 16 * 6.28) * r, z = g.z + Math.sin(a / 16 * 6.28) * r; if (e.free(x, z)) { e.stop(); e.me.x = x; e.me.z = z; return; } } }, g);
-const wild = async (id) => {   // walk up to it; packs jump you, a boss waits for CHALLENGE
+const wild = async (id) => {   // walk up to it; packs wait for SPAR, a boss for CHALLENGE
   await beside(await ev((q) => { const c = window.__capsule.explore().zone.encounters.find((x) => x.id === q); return { x: c.x, z: c.z }; }, id)); await wait(500);
   if (await ev(() => !window.__capsule.started && !window.__capsule.explore().scene) && await page.isVisible('#xAct')) await click('#xAct');
   await skip(); ok(await fightOn() && await ev((q) => window.__capsule.match.enc === q, id), id + ': fight starts'); await wait(2500);

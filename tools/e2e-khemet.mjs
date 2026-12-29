@@ -67,9 +67,10 @@ ok((await page.textContent('#xAct')).includes('SEALED'), 'boss is SEALED: ' + aw
 await page.tap('#xAct'); await page.waitForTimeout(300);
 ok(!(await ev(() => window.__capsule.started)) && (await page.textContent('#xToast')).includes('ward'), 'sealed boss does not start a fight');
 await shot('sealed');
-// Walking into a wild pack still starts a fight (Dune Stalkers).
+// A wild pack waits for SPAR (Dune Stalkers).
 await tp(8.5, 6.5); await tapAt(5.5, 6.5, 0.6);
-ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 5000), 'Khemet wild pack fight on walking in');
+await page.waitForTimeout(1500); ok(!(await page.evaluate(() => window.__capsule.started)), 'walking into them starts nothing'); await page.tap('#xAct');
+ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 5000), 'Khemet wild pack fight');
 ok(await ev(() => window.__capsule.state.arena) === 'quickKhemet', 'on the small Khemet board');
 await page.waitForTimeout(2000);
 await page.tap('#btnMenu'); await page.waitForTimeout(300);

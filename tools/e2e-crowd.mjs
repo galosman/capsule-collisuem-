@@ -19,15 +19,9 @@ console.log('draw calls', await ev(() => __capsule.explore().renderInfo())); awa
 const go = async (x, z, n, h) => { await ev(([x, z, h]) => { const e = __capsule.explore(); if (h) e.setHour(h); e.me.x = x; e.me.z = z; e.me.face = Math.PI; }, [x, z, h]); await nap(1800); await shot(n); };
 await go(8.5, 12.5, 'hall'); await go(20.5, 10.5, 'avenue'); await go(19.5, 15.5, 'night', 1);
 if (!process.env.QUICK) { await ev(() => __capsule.explore().setPov(true)); await go(15.5, 10.5, 'behind', 13); await ev(() => __capsule.explore().setPov(false)); }
-// Seraphina leads: you walk as her, and strangers recognize her.
+// Seraphina leads: in free roam nothing of her story shows (v2.206), strangers only recognize her at the press conference (e2e-freeroam.mjs).
 await ev(() => { const e = __capsule.explore(); __capsule.profile.setCommander('seraphina'); e.setHour(13); e.travel(e.zone.exits.find((x) => x.id === 'warroom')); }); await until(() => __capsule.explore().zone.id === 'warroom' && !__capsule.explore().busy);
-await ev(() => { const e = __capsule.explore(); e.travel(e.zone.exits[0]); }); await until(() => __capsule.explore().zone.id === 'therma' && !__capsule.explore().busy); await go(9.5, 12.5, 'sera');
-const near = () => ev(() => [...document.querySelectorAll('.xb:not(.mark)')].map((e) => e.textContent).join(' / ')); ok(/Is it true\? You cleanse|just one!/i.test(await near()), 'the reporter knows Sera: ' + await near());
-if (art === 'ink') {
-  let said = ''; const lines = (await import('../src/seraFame.js')).FANS;
-  for (const [x, z] of [[17.5, 17.5], [9.5, 8.5], [18.5, 10.5], [22.5, 21.5], [9.5, 8.5]]) { if (said) break; await ev(([x, z]) => { const e = __capsule.explore(); e.me.x = x; e.me.z = z; }, [x, z]); for (let t = 0; t < 24 && !said; t++) { await nap(250); said = (await near()).split(' / ').find((q) => lines.includes(q)) || ''; } }
-  await shot('fans'); ok(said, 'strangers speak up: ' + said);
-}
+await ev(() => { const e = __capsule.explore(); e.travel(e.zone.exits[0]); }); await until(() => __capsule.explore().zone.id === 'therma' && !__capsule.explore().busy); ok(await ev(() => __capsule.explore().walker) === 'cmd:seraphina', 'you walk as your Story commander');
 // The war room: the four talk to each other, and one of them answers you.
 await ev(() => { const e = __capsule.explore(); e.travel(e.zone.exits.find((x) => x.id === 'warroom')); }); ok(await until(() => __capsule.explore().zone.id === 'warroom' && !__capsule.explore().busy), 'up to the war room');
 const seen = new Set(); for (let i = 0; i < 110 && seen.size < 3; i++) { const t = await ev(() => [...document.querySelectorAll('.xb:not(.mark)')].filter((e) => e.style.display !== 'none').map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.left >= 0 && r.right <= innerWidth]; })); for (const [s, fits] of t) { if (!seen.has(s)) { if (!fits) ok(false, 'cut off: ' + s); if (!seen.size) await shot('war'); } seen.add(s); } await nap(400); }

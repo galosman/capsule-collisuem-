@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.205.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.206.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -544,6 +544,11 @@ Current version: **2.205.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Therma alone (field Therma, On Edge, the one in her prologue): Glasses Off can be aimed at herself only while none of her people stand (`onHerOwn`; the commander at the back doesn't count). FIRE UP +30 / +60% damage this turn or CALM DOWN 25 / 40% less damage taken through the next enemy turn (`GLASSES.still`, `status.still`). Costs the normal AP and an action, moves On Edge's meter. performAbility / abilityTargets carry `how: 'fire' | 'calm'`; preview buttons `[data-how]`.
   - Sims new against single hits (`node tools/tweak-sim.mjs`, `'{"hits":1}'`): Fiend 52 / 47 and 46 / 51%, Hunter 44 / 42, Young Kael 55 / 55, all noise. On Edge in Quick Quota 67% with self-talk, 66% before (as a free extra action it was 75%, don't).
   - Tests `tests/multiHit.test.mjs`, `tests/glasses.test.mjs`, `tools/e2e-multihit.mjs W H tag` (ART=classic, URL env without a query for live).
+- Free roam cleaned up (v2.206, Justin 2026-12-29; replaces every older note about walking into packs, `aggroEncounter`, `RANGE.aggro`, ENGAGE in cities, `walker` on rooms and "you walk as Sera in Therma City"):
+  - No fight starts by walking into anybody. The button does it: SPAR / SPAR AGAIN for packs, CHALLENGE for bosses (missions still say ENGAGE). Tapping a pack only walks up to it.
+  - In every city and room you walk as whoever leads your Story team (Justin's pick; `roamer()` in explore.js, `profile.storyCommander`). Only a mission may set `walker` or `fans` (tested). Lines the player says in a city scene have `who: 'you'` = that commander's name and picture, so write them to fit anybody. Strangers recognize Sera only at the press conference.
+  - Leaving through the menu ends everything that was going on: anything in explore.js that waits (scene, fade, chant, trip, chase) has to ask `still(here())` afterwards, or it goes on in the next place.
+  - Tests `tests/freeRoam.test.mjs`, `tools/e2e-freeroam.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

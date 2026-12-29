@@ -67,7 +67,8 @@ const winWild = async () => {
   ok(await until(() => !document.getElementById('result').classList.contains('hidden'), 9000), 'result screen'); await page.waitForTimeout(600);
 };
 await tp(22.6, 21.5);
-await ev(() => window.__capsule.explore().tapGround(21.2, 21.5)); ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 8000), 'the Debt Collectors jump you');
+await ev(() => window.__capsule.explore().tapGround(21.2, 21.5)); await page.waitForTimeout(1500); ok(!(await page.evaluate(() => window.__capsule.started)), 'walking into them starts nothing'); await page.tap('#xAct');
+ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 8000), 'the Debt Collectors fight');
 ok(await ev(() => window.__capsule.state.theme === 'market' && window.__capsule.state.arena === 'quickAzurea'), 'fight in the market look'); await page.waitForTimeout(2500); await shot('fight');
 await winWild(); ok((await page.textContent('#btnAgain')) === 'BACK TO BLACK MARKET', 'button: ' + await page.textContent('#btnAgain')); await page.tap('#btnAgain'); await page.waitForTimeout(900);
 ok((await page.textContent('#xCount')).includes('WILD 2') && await ev(() => window.__capsule.explore().zone.id === 'market'), 'back in the market: ' + await page.textContent('#xCount'));

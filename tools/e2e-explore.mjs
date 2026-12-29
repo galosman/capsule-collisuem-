@@ -117,10 +117,12 @@ ok(await page.isVisible('#menu') && !(await ev(() => window.__capsule.explore().
 await page.tap('#btnExplore'); await page.waitForTimeout(600);
 b = await me(); ok(Math.hypot(b.x - spot.x, b.z - spot.z) < 0.05, 'back at the same spot');
 
-// Wild encounter: tap the Flame Dragon in the yard -> walk in -> battle on the Ashford arena.
+// Wild encounter: tap the Flame Dragon in the yard -> walk up -> SPAR -> battle on the Ashford arena.
 await tp(21, 6);
 await tapAt(25.5, 4.5, 0.6);
-ok(await until(() => window.__capsule.started, 14000), 'walking into the wild Flame Dragon starts a battle');
+ok(await until(() => (window.__capsule.explore().near || {}).kind === 'encounter' && !window.__capsule.explore().me.moving, 14000), 'walked up to the Flame Dragon');
+await page.waitForTimeout(1500); ok(!(await page.evaluate(() => window.__capsule.started)), 'walking into them starts nothing'); await page.tap('#xAct');
+ok(await until(() => window.__capsule.started, 14000), 'SPAR starts the battle');
 const enc = await ev(() => ({ mode: window.__capsule.match.mode, arena: window.__capsule.state.arena, foes: window.__capsule.state.units.filter((u) => u.team === 'enemy').map((u) => u.type) }));
 ok(enc.mode === 'wild' && enc.arena === 'quickAshford' && enc.foes.includes('flameDragon') && enc.foes.includes('pyroclast'), 'wild battle on Ashford vs the Ember Pack: ' + JSON.stringify(enc));
 ok(await page.isVisible('#hud') && !(await page.isVisible('#xHud')), 'battle HUD back, hub HUD hidden');
@@ -152,7 +154,7 @@ await page.waitForTimeout(400); await shot('after');
 
 // Lose path: engage the Sea Serpent via the button, quit the fight -> back to the hub, encounter still there.
 await tp(29, 4.5); await page.waitForTimeout(250);
-ok((await page.textContent('#xAct')).includes('ENGAGE'), 'ENGAGE button near the Sea Serpent');
+ok((await page.textContent('#xAct')).includes('SPAR'), 'SPAR button near the Sea Serpent');
 await page.tap('#xAct');
 ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 6000), 'Sea Serpent battle started');
 await page.waitForTimeout(2200);
@@ -161,7 +163,7 @@ await ev(() => { const b = document.getElementById('btnQuit'); b.click(); b.clic
 ok(await ev(() => window.__capsule.explore().active), 'quitting a wild fight returns to the hub');
 ok(!(await ev(() => window.__capsule.explore().save.cleared('ash-tide'))), 'Sea Serpent still there');
 await page.waitForTimeout(500);
-ok(!(await ev(() => window.__capsule.started)), 'no instant re-aggro on the return spot');
+ok(!(await ev(() => window.__capsule.started)), 'no fight by itself on the return spot');
 
 // Shoulder (first-person style) camera: the CAM button, walking relative to the view, drag to look, shared setting.
 await tp(13.5, 10.5);

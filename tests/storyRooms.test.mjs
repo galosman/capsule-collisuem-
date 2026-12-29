@@ -4,14 +4,13 @@ import { ROOMS, ROOM_IDS, ROOM_ARENAS } from '../src/storyRooms.js';
 import { ZONES, zoneOf, placeAt, buildGrid, floodFrom, exitOpen, nearestInteractable, RANGE } from '../src/hubZones.js';
 import { ARENAS, ARENA_ORDER } from '../src/arenas.js';
 import { PLACE_NAMES } from '../src/placeNames.js';
-import { COMMANDERS } from '../src/commanders.js';
 import { createState } from '../src/rules.js';
 
 const none = { cleared: () => false, cache: () => false }, reach = (z) => floodFrom(buildGrid(z), Math.floor(z.spawn.x), Math.floor(z.spawn.z)), key = (p) => Math.floor(p.x) + ',' + Math.floor(p.z);
 test('a regular player never gets in and sees no door', () => {
   for (const id of ROOM_IDS) {
     assert.equal(ROOMS[id].tester, true); assert.equal(zoneOf(id).id, 'ashford'); assert.equal(zoneOf(id, true), ROOMS[id]); assert.equal(placeAt(id), ROOMS[id]); assert.ok(!ZONES[id]);
-    assert.ok(!ZONES[ROOMS[id].city].exits.some((x) => x.to === id)); assert.equal(ROOMS[id].short, PLACE_NAMES[id].toUpperCase()); if (ROOMS[id].walker) assert.ok(COMMANDERS[ROOMS[id].walker.slice(4)]); else assert.equal(id, 'bar');   // the bar (v2.177) is a place for whoever you are
+    assert.ok(!ZONES[ROOMS[id].city].exits.some((x) => x.to === id)); assert.equal(ROOMS[id].short, PLACE_NAMES[id].toUpperCase()); assert.equal(ROOMS[id].walker, undefined);   // v2.206 you stay who you are
   }
 });
 test('the door in the city leads in, the door in the room leads out, and neither traps you', () => {
@@ -20,7 +19,7 @@ test('the door in the city leads in, the door in the room leads out, and neither
     assert.ok(exitOpen(into, none) && exitOpen(out, none)); assert.equal(out.to, city.id);
     assert.ok(inside.has(key(into.arrive)) && inside.has(key(room.spawn)), id + ' arrive'); assert.ok(outside.has(key(out.arrive)), id + ' back in the city');
     assert.equal(nearestInteractable(room, into.arrive, none).e.id, out.id); assert.equal(nearestInteractable(city, out.arrive, none).e.id, id, 'the door is what you use there');
-    for (const e of city.encounters) assert.ok(Math.hypot(e.x - out.arrive.x, e.z - out.arrive.z) > RANGE.aggro + 0.5, id + ' next to ' + e.id);
+    for (const e of city.encounters) assert.ok(Math.hypot(e.x - out.arrive.x, e.z - out.arrive.z) > 1.15 + 0.5, id + ' next to ' + e.id);
     const floor = buildGrid(room).join('').match(/[.=S]/g).length; assert.equal(inside.size, floor, id + ' has a corner nobody can reach');
   }
 });

@@ -30,7 +30,7 @@ test('the south gate works both ways, the road south reaches the toll bridge, ev
   for (const n of [...Z.npcs, ...Z.caches]) assert.ok(near(a, { x: n.x + 0.5, z: n.z + 0.5 }, 1.8), n.id); assert.ok(near(a, Z.trader, RANGE.trader));
   for (const e of Z.errands) for (const s of e.steps) for (const q of s.spots || []) assert.ok(near(a, q, 1.5), q.id);
   for (const n of Z.npcs) for (const [x, z] of n.walk || []) assert.ok(a.has(x + ',' + z), n.id + ' ' + x + ',' + z);
-  for (const x of [out, back]) for (const e of Z.encounters.concat(T.encounters)) assert.ok(Math.hypot(e.x - x.arrive.x, e.z - x.arrive.z) > RANGE.aggro + 0.5 || !(Z.encounters.includes(e) === (x === out)), e.id);
+  for (const x of [out, back]) for (const e of Z.encounters.concat(T.encounters)) assert.ok(Math.hypot(e.x - x.arrive.x, e.z - x.arrive.z) > 1.15 + 0.5 || !(Z.encounters.includes(e) === (x === out)), e.id);
 });
 test('three fights: real squads, a level each, no children, every face exists', () => {
   assert.equal(O.encounters.length, 3);

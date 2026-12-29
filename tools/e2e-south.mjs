@@ -56,7 +56,8 @@ await tp(9, 14); await page.tap('#xCam'); await page.waitForTimeout(1500); ok(aw
 await tp(22.6, 21.5); await page.keyboard.down('d'); await page.waitForTimeout(100); await page.keyboard.up('d');
 ok(await ev(() => { const e = window.__capsule.explore(); return !e.free(19.5, 17) && e.free(19.5, 21.9); }), 'the canal blocks, the bridge does not');
 await tp(25.6, 11.4); await ev(() => window.__capsule.explore().tapGround(28, 10.8));
-ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 9000), 'the Coal Yard Crew jump you');
+await page.waitForTimeout(1500); ok(!(await page.evaluate(() => window.__capsule.started)), 'walking into them starts nothing'); await page.tap('#xAct');
+ok(await until(() => window.__capsule.started && window.__capsule.match.mode === 'wild', 9000), 'the Coal Yard Crew fight');
 ok(await ev(() => window.__capsule.state.theme === 'south' && window.__capsule.state.arena === 'quickAshford'), 'fight in the look of the South');
 ok(await ev(() => { const s = window.__capsule.state, v = window.__capsule.views; const u = s.units.find((x) => x.team === 'enemy' && x.type === 'thug'); return u.alias === 'Yard Docker' && !!v.get(u.id).ink; }), 'the thug is drawn as the Yard Docker'); await page.waitForTimeout(3000); await shot('fight');
 await page.tap('#btnView'); await page.waitForTimeout(1500); await shot('fight-map');

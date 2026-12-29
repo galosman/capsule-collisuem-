@@ -137,6 +137,7 @@ export function createProfile(storage, opts = {}) {
     // The 5 monsters taken into battle, in spawn order.
     get team() { return story() ? storyTeam() : data.team.slice(); },
     // The commander that leads the player's team (replaces the Symbol on the board).
+    get storyCommander() { return storyCmd(); },   // who you walk around as in the cities
     get commander() { return story() ? storyCmd() : data.commander; },
     // Story mode only: who you have earned so far, whatever mode you are in.
     earned: (id) => earned(id), isCommanderEarned: (id) => cmdEarned(id),
