@@ -36,8 +36,12 @@ export const ORIGINS = {
   cleo: { id: 'cleo', name: 'Cleo', place: 'The Quota Black Market', form: 'cleo', img: 'assets/portraits/cleoHood.jpg', line: 'White hood up, one nervous brother, and a market where nobody asks who you are.', ready: true, preview: true },
   therma: { id: 'therma', name: 'Therma', place: 'Eight years prior', form: 'therma', img: 'assets/avatars/therma.webp', line: 'A young therapist, and a city that won\'t calm down.', ready: true, preview: true },
   seraphina: { id: 'seraphina', name: 'Seraphina', place: 'The Square, Ashford', form: 'seraphina_artist', img: 'assets/portraits/seraphinaYoung.jpg', line: 'Two friends, one shared wall, and paint on everything. This is where the story begins.', ready: true, first: true },
-  phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo\'s protégé leads the spies tonight.' }
+  phattra: { id: 'phattra', name: 'Phattra', place: 'The West Side', form: 'phattra_protege', img: 'assets/avatars/phattra.webp', line: 'Cleo sends her protégée into a tomb a rival city left behind. Something still guards it.',
+    recommendedLevel: 3, syncCap: 3, difficultyWarning: 'intermediate_hard' }
 };
+// Level sync (levelSync.js), optional on any card: `syncCap` = the highest Story level that counts in there (none given = 3,
+// null = no cap), `recommendedLevel` = what its fights are built for (words only), `difficultyWarning`.
+export const WARNINGS = { intermediate_hard: { tag: 'HARD START', text: 'Hard start. Easier after another origin, but you can walk in now and leave whenever you like.' } };
 // Later missions of the main story (v2.85). Same shape as an origin, but they open no commander and are never your origin.
 // Return to Aethel: `preview` = testers only until Justin has played it and opens it.
 export const CHAPTERS = {

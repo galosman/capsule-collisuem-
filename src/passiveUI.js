@@ -28,6 +28,7 @@ const CSS = `
 #resultUlt{margin:4px 0 14px;padding:12px;border-radius:14px;background:#2b2410;border:1.5px solid #ffd75a;text-align:left;font-size:12.5px;line-height:1.45;color:#e9dfc6}
 #resultUlt b{display:block;font-size:16px;letter-spacing:.06em;color:#fff}#resultUlt .k{font-weight:900;letter-spacing:.1em;color:#ffd75a;font-size:11px}#resultUlt button{width:100%;margin-top:9px;min-height:44px}
 #resultUlt.dry{background:#0c1a2e;border-color:#ffffff33;color:#c6d5e9}
+#plOv .sy{display:flex;gap:10px;align-items:center;padding:10px 0 0;border-top:1px solid #ffffff1f}#plOv .sy div{flex:1}#plOv .sy b{font-size:13px;letter-spacing:.08em}#plOv .sy small{display:block;font-size:12px;line-height:1.35;color:#c2cbd8}#plOv .sy button{flex:none;min-width:64px;min-height:44px}#plOv .sy button[aria-pressed=true]{background:#c9962e;color:#140d02;border-color:#ffe2a0}
 #plOv .done{width:100%;margin-top:12px}
 #resultLv{margin:4px 0 14px;padding:10px 12px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff33;text-align:left;font-size:12px;color:#c6d5e9}
 #resultLv b{color:#eef4ff;letter-spacing:.06em;font-size:14px}#resultLv .g{float:right;font-weight:900;color:#ffd75a;font-size:15px}
@@ -76,8 +77,10 @@ export function createPassiveUI({ save, sfx, dev = false, ults = false, own = ()
       TRACK_IDS.map((t) => { const d = TRACKS[t], n = pts[t];
         return '<div class="tr"><button data-t="' + t + '" data-d="-1" aria-label="Take a point out of ' + d.name + '"' + (n ? '' : ' disabled') + '>−</button><div><b style="color:' + d.color + '">' + d.name.toUpperCase() + ' ' + n + '</b><small>' + (n ? trackText(t, n) : d.text) + '</small><span class="pips">' +
           Array.from({ length: TRACK_MAX }, (_, k) => '<i' + (k < n ? ' style="background:' + d.color + '"' : '') + '></i>').join('') + '</span></div><button data-t="' + t + '" data-d="1" aria-label="Put a point into ' + d.name + '"' + (free && n < TRACK_MAX ? '' : ' disabled') + '>+</button></div>'; }).join('') +
+      (i.level > 1 ? '<div class="sy"><div><b>LEVEL SYNC</b><small>' + (s.storySync ? 'On: a story fight never counts more than its own level.' : 'Off: your full level counts in every story fight. Switch it on for tighter fights.') + ' Rewards stay the same.</small></div><button id="plSync" aria-pressed="' + s.storySync + '">' + (s.storySync ? 'ON' : 'OFF') + '</button></div>' : '') +
       '<button class="done primary">DONE</button>' + (dev ? '<div style="display:flex;gap:8px;margin-top:10px"><button class="dv" data-l="1" style="flex:1">DEV: LEVEL 1</button><button class="dv" data-l="' + (i.level + 3) + '" style="flex:1">DEV: +3 LEVELS</button></div>' : '');
     bindTabs();
+    const sy = sheet.querySelector('#plSync'); if (sy) sy.addEventListener('click', () => { save().setStorySync(!save().storySync); sfx.select(); const y = sheet.scrollTop; paint(); sheet.scrollTop = y; });
     sheet.querySelectorAll('.dv').forEach((b) => b.addEventListener('click', () => { save().setLevel(+b.dataset.l); grant(); sfx.select(); paint(); onChange(); }));
     sheet.querySelectorAll('.tr button').forEach((b) => b.addEventListener('click', () => { if (save().spendPoint(b.dataset.t, +b.dataset.d)) { (+b.dataset.d > 0 ? sfx.select : sfx.deselect)(); paint(b); onChange(); } else sfx.error(); }));
     for (const q of ['.pfX', '.done']) sheet.querySelector(q).addEventListener('click', close);
@@ -89,14 +92,17 @@ export function createPassiveUI({ save, sfx, dev = false, ults = false, own = ()
 
   // Result screen: r = addXp's answer, or null (not a story fight, or lost). `hint` = one line for whoever just lost to a boss.
   let last = null;
-  function result(r, hint = '') {
+  // `help` = { text, label, done, run }: one more line with its own button (lost while level sync was on).
+  function result(r, hint = '', help = null) {
     let box = document.getElementById('resultLv');
     if (!box) { box = document.createElement('div'); box.id = 'resultLv'; document.getElementById('resultXp').after(box); }
-    last = [r, hint]; box.classList.toggle('hidden', !r && !hint); if (!r && !hint) return;
+    last = [r, hint, help]; box.classList.toggle('hidden', !r && !hint && !help); if (!r && !hint && !help) return;
     const s = save(), i = s.levelInfo, free = s.freePoints, up = r && r.after > r.before;
     box.innerHTML = (r && r.gain ? '<span class="g">+' + r.gain + ' XP</span>' : '') + '<b>YOUR PASSIVE · LV ' + i.level + '</b><br>' + progress(i) + bar(i) + (up ? '<div class="up">★ LEVEL ' + r.after + '!</div>' : '') +
-      (hint ? '<div style="margin-bottom:8px">' + hint + '</div>' : '') + (free || hint ? '<button id="btnPassive">' + (free ? 'SPEND ' + pointsWord(free) : 'LOOK AT YOUR PASSIVE') + '</button>' : '');
-    const b = box.querySelector('button'); if (b) b.addEventListener('click', () => open());
+      (hint ? '<div style="margin-bottom:8px">' + hint + '</div>' : '') + (free || hint ? '<button id="btnPassive">' + (free ? 'SPEND ' + pointsWord(free) : 'LOOK AT YOUR PASSIVE') + '</button>' : '') +
+      (help ? '<div style="margin:8px 0">' + help.text + '</div><button id="btnFullLevel"' + (help.used ? ' disabled' : '') + '>' + (help.used ? help.done : help.label) + '</button>' : '');
+    const h = box.querySelector('#btnFullLevel'); if (h) h.addEventListener('click', () => { help.run(); help.used = true; result(...last); });
+    const b = box.querySelector('#btnPassive'); if (b) b.addEventListener('click', () => open());
   }
   // What the won fight dropped: ids, or one quiet line about this city's ULT (`dry` = its id) while it still hides.
   let lastDrop = null;
