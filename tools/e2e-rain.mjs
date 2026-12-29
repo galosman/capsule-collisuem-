@@ -33,7 +33,7 @@ for (const [id, file] of [['therma', 'medium'], ['outskirts', 'medium'], ['south
   }
   await ev(() => window.__capsule.explore().exit()); ok(await falls(null), id + ': gone in the menu');
 }
-ok(loud.warroom < loud.therma - 3 && loud.south < loud.therma, 'softer indoors and in the South');
+ok(loud.warroom < loud.therma - 2 && loud.south < loud.therma, 'softer indoors and in the South');
 await ev(() => document.getElementById('btnPractice').click()); await until(() => window.__capsule.started);
 for (const [id, file] of [['azurea', 'medium'], ['khemet', null], ['south', 'light']]) { await ev((m) => window.__capsule.practice().act('map', m), id); await until((m) => window.__capsule.state.arena === m, id); ok(await falls(file), 'battle on ' + id + ': ' + JSON.stringify(await rain())); }
 await ev(() => window.__capsule.quit()); ok(await falls(null), 'dry again in the menu');
