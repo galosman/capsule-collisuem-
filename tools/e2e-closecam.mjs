@@ -47,11 +47,10 @@ await touch('touchStart', [[mx, my]]); for (let i = 1; i <= 6; i++) await touch(
 let b = await cam(); ok(Math.hypot(a.target[0] - b.target[0], a.target[2] - b.target[2]) > 0.3 && Math.abs(a.dist - b.dist) < 0.5, 'one finger slides the map');
 await touch('touchStart', [[mx - 30, my], [mx + 30, my]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[mx - 30 - i * 8, my], [mx + 30 + i * 8, my]]); await touch('touchEnd', []); await settle();
 a = b; b = await cam(); ok(b.dist < a.dist - 1 && b.zoom > 0, `pinch zooms (${a.dist.toFixed(1)} -> ${b.dist.toFixed(1)})`);
-// CAM button: whole map -> behind -> close
+// CAM button: whole map -> close
 await page.tap('#btnView'); await page.waitForTimeout(1800); c = await cam();
 const corners = await ev(() => { const c = window.__capsule, n = c.state.board.length - 1; return [[0, 0], [n, 0], [0, n], [n, n]].map(([x, z]) => c.screenOf(x, z, 0)).every((p) => p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight); });
 ok(c.mode === 'tac' && corners, 'CAM shows the whole map');
-await page.tap('#btnView'); await page.waitForTimeout(1500); ok((await cam()).eff === 'pov', 'CAM again: behind');
 await page.tap('#btnView'); await page.waitForFunction(() => Math.abs(window.__capsule.cam.fov - 38) < 0.5, null, { timeout: 20000 }).catch(() => {}); await settle(); c = await cam(); ok(c.mode === 'close' && Math.abs(c.fov - 38) < 0.5 && !c.zoom && c.dist < c.fit * 0.95, `CAM again: close (${c.dist.toFixed(1)} of ${c.fit.toFixed(1)}, fov ${c.fov.toFixed(1)})`);
 // enemy turn: whoever acts is on screen while it moves
 await ev(() => { window.__seen = {}; const c = window.__capsule, pos = {}; window.__iv = setInterval(() => { if (c.state.turn !== 'enemy') return; for (const u of c.state.units) { if (u.team !== 'enemy' || !u.alive || u.stealth) continue; const v = c.views.get(u.id).root.position, k = v.x.toFixed(2) + v.z.toFixed(2); if (pos[u.id] && pos[u.id] !== k) { const p = c.screenOf(v.x / 1.35 + (c.state.board.length - 1) / 2, v.z / 1.35 + (c.state.board.length - 1) / 2, 0.5); const o = window.__seen[u.id] = window.__seen[u.id] || { n: 0, off: 0 }; o.n++; if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) o.off++; } pos[u.id] = k; } }, 40); });

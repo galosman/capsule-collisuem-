@@ -57,7 +57,7 @@ if (!PART || PART === 'wear') {   // dev: everything open
   for (const v of ['gilded_ink', 'overclocked', 'zero_quota']) {
     await click('#btnDevInk'); await click('#btnStart'); ok(await until((x) => window.__capsule.state.units.some((u) => u.variant === x), 20000, v), v + ' turns up');
     await until(() => document.querySelector('#banner.ink')); await page.waitForTimeout(350); await shot(v); await until(calm); await shot(v + '-2');
-    if (v === 'overclocked') { await ev(() => { const C = window.__capsule; C.select(C.state.units.find((u) => u.type === 'seaSerpent').id); }); await click('#btnView'); await click('#btnView'); await page.waitForTimeout(1800); await shot('pov'); await click('#btnView'); }
+    if (v === 'overclocked') { await ev(() => { const C = window.__capsule; C.select(C.state.units.find((u) => u.type === 'seaSerpent').id); }); await page.waitForTimeout(1200); await shot('pov'); }
     await ev(() => window.__capsule.quit()); await until(() => !document.getElementById('menu').classList.contains('hidden'));
   }
   await ctx.close();

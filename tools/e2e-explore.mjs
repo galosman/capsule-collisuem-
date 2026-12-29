@@ -170,7 +170,7 @@ await tp(13.5, 10.5);
 ok((await page.textContent('#xCam')).includes('ISO'), 'CAM button shows ISO');
 await page.tap('#xCam'); await page.waitForTimeout(500);
 ok(await ev(() => window.__capsule.explore().pov) && (await page.textContent('#xCam')).includes('BEHIND'), 'CAM switches to the shoulder view');
-ok(await ev(() => window.__capsule.settings.cam) === 'pov', 'same camera setting as the battle CAM button');
+ok(await ev(() => window.__capsule.settings.hubCam) === 'pov' && await ev(() => window.__capsule.cam.mode) !== 'pov', 'remembered for the cities, fights keep their own camera');
 await page.waitForTimeout(600); await shot('pov');
 a = await me(); const yaw = await ev(() => window.__capsule.explore().camYaw);
 await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.up('w');

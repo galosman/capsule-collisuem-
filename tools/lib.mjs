@@ -2,7 +2,8 @@ import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
 
-const require = createRequire('/opt/npm-tools/noop.js');
+// Playwright lives in another folder on every kind of test machine
+const require = createRequire(fs.existsSync('/opt/npm-tools') ? '/opt/npm-tools/noop.js' : '/opt/node-tools/noop.js');
 export const { chromium } = require('playwright');
 
 export const SCRATCH = process.env.SCRATCH || '/tmp/capsule-scratch';

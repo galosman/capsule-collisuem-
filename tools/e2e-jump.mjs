@@ -19,7 +19,7 @@ if (await ovOpen()) await ev(() => document.querySelector('#pfOv .pfX').click())
 ok(!(await hidden('jumpBtn')), 'TEAM button shown in a fight');
 const box = await ev(() => { const r = document.getElementById('jumpBtn').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
 ok(box[0] >= 0 && box[2] <= w && box[1] > 60 && box[3] <= h, 'TEAM button on screen ' + box.map(Math.round));
-for (const mode of ['tac', 'pov']) {
+for (const mode of ['tac', 'close']) {
   if ((await ev(() => window.__capsule.cam.mode)) !== mode) { await page.tap('#btnView'); await page.waitForTimeout(1500); }
   await page.tap('#jumpBtn'); await page.waitForTimeout(300);
   ok(!(await hidden('jumpBar')), mode + ': strip opens');
@@ -33,13 +33,11 @@ for (const mode of ['tac', 'pov']) {
   await page.tap(`#jumpBar .jc[data-id="${pick}"]`); await page.waitForTimeout(1800);
   ok(await hidden('jumpBar'), mode + ': strip closes after a pick');
   ok(await ev(() => window.__capsule.selected) === pick, `${mode}: tapping ${pick} selects it`);
-  if (mode === 'pov') ok(await ev(() => window.__capsule.cam.pov) === pick, 'pov: camera jumps to it');
   await page.screenshot({ path: `${SCRATCH}/vjump-${tag}-${mode}-picked.png` });
   await page.tap('#jumpBtn'); await page.waitForTimeout(300);
   await page.tap(`#jumpBar .jc[data-id="${foes[1]}"]`); await page.waitForTimeout(1800);
   const lk = await ev(() => ({ lock: window.__capsule.lockId, insp: window.__capsule.insp, sel: window.__capsule.selected, pov: window.__capsule.cam.pov }));
   ok(lk.lock === foes[1] && lk.insp === foes[1] && !lk.sel, `${mode}: tapping enemy ${foes[1]} locks on it`);
-  if (mode === 'pov') ok(lk.pov === foes[1], 'pov: camera follows the enemy');
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
   ok((await ev(() => window.__capsule.selected) || '').startsWith('player-'), mode + ': arrow key steps to one of yours');
   // the strip closes on a board tap without doing anything else

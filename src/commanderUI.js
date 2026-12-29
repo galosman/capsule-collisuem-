@@ -30,6 +30,20 @@ body.tmOn #ultBtn,body.tmOn #ultPanel{display:none}
 #ultPanel .rwRow button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
 #ultPanel .rwEl.Fire{color:#ff8a6a}#ultPanel .rwEl.Water{color:#7cc8ff}#ultPanel .rwEl.Wood{color:#8fe09a}#ultPanel .rwEl.Light{color:#ffe08a}#ultPanel .rwEl.Dark{color:#c6a8ff}#ultPanel .rwEl.on{color:#1d1400}
 @media (max-height:520px) and (orientation:landscape){#ultPanel{left:auto;right:calc(8px + var(--sar,0px));top:58px;bottom:auto;width:300px;max-width:300px;margin:0;padding:10px 12px}#ultPanel:has(.ultList){width:350px;max-width:350px}#ultPanel p{display:none}#ultPanel .ultList{max-height:calc(100vh - 150px)}#ultPanel .ultRow{min-height:42px}}
+/* v2.209 while a ULT is aimed (body.ultAim) the panel is one slim bar at the very bottom: name + what it would do, everybody it can go on as portraits, USE. The other buttons step aside. */
+#ultPanel .aimTop{display:flex;align-items:center;gap:8px}#ultPanel .aimTop button{flex:none;min-width:44px;min-height:44px;padding:0 8px;font-size:12px;font-weight:900}#ultPanel .aimTop .tx{flex:1;min-width:0}
+#ultPanel .aimTop h4{font-size:12.5px;line-height:1.15;overflow-wrap:anywhere}#ultPanel .aimTop .pick{margin:2px 0 0;font-size:11.5px;line-height:1.25;font-weight:700}
+#ultPanel .aimLow{display:flex;gap:8px;margin-top:7px;align-items:stretch}#ultPanel .aimLow #ultUse{flex:1 0 92px;min-height:48px;padding:0 8px;font-size:13px}#ultPanel .aimLow:has(.aimPics) #ultUse{flex:none;width:92px}
+#ultPanel .aimPics{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding:3px}#ultPanel .aimPics::-webkit-scrollbar{display:none}
+#ultPanel .aimPics button{position:relative;flex:none;width:54px;min-height:0;padding:2px 2px 3px;border-radius:10px;touch-action:manipulation}#ultPanel .aimPics img{display:block;width:40px;height:40px;margin:0 auto;object-fit:contain;border-radius:7px;pointer-events:none}
+#ultPanel .aimPics b{display:block;font-size:9px;line-height:1.2;font-weight:800;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}#ultPanel .aimPics s{display:block;height:4px;margin-top:2px;border-radius:3px;background:#8886;overflow:hidden;pointer-events:none}
+#ultPanel .aimPics s i{display:block;height:100%;background:#3f8cff}#ultPanel .aimPics .e s i{background:#e8344c}#ultPanel .aimPics em{position:absolute;right:1px;top:1px;min-width:19px;padding:1px 3px;border-radius:9px;background:#b3261e;color:#fff!important;font:900 10.5px system-ui,sans-serif;pointer-events:none}
+#ultPanel .aimPics button.on{outline:3px solid #ffc23a;outline-offset:-1px;background:linear-gradient(#ffe7a0,#efc04c)!important;color:#1d1400}#ultPanel .aimOpt{display:none;margin-top:6px}#ultPanel.opts .aimOpt{display:block}
+@media (max-width:899px) and (orientation:portrait){body.ultAim #ultPanel{bottom:calc(8px + var(--sab,0px));padding:8px 9px}}
+@media (max-height:520px) and (orientation:landscape){body.ultAim #ultPanel{padding:8px 9px}}
+@media not all and (min-width:900px) and (min-height:600px){body.ultAim :is(#ticker,#dock,#card,#preview,#ultBtn,#jumpBtn,#btnAuto,#hint:not(.coach)){visibility:hidden!important}body.ultAim.gp #hint{visibility:visible!important}body.ultAim #hint{bottom:calc(158px + var(--sab,0px))!important}}
+body.looking :is(#hud,#ultBtn,#jumpBtn,#btnAuto,#btnDanger,#rivalChip,#say,#circleArrow){visibility:hidden!important}
+#lookPill{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--sab,0px));z-index:9;min-height:48px;padding:6px 18px;border-radius:14px;border:2px solid #1b1814;background:#f3ead8f2;color:#1b1814;font:700 12px system-ui,-apple-system,sans-serif;white-space:nowrap}#lookPill b{display:block;font-size:14px;letter-spacing:.06em}body.looking #lookPill{display:block}
 .cmOv{z-index:30}.cmList{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .cmCard{display:flex;gap:10px;text-align:left;padding:10px;border-radius:14px;border:1.5px solid #ffffff1c;background:#0c1a2e;align-items:flex-start;cursor:pointer}
 .cmCard.on{border-color:#ffc23a;box-shadow:0 0 0 2px #ffc23a55}.cmCard.lk{opacity:.55}
@@ -81,13 +95,30 @@ export function initCommanderUI(ctx) {
   btn.innerHTML = '<i><b>ULT</b><small>0%</small></i>'; document.body.appendChild(btn);
   const panel = document.createElement('div'); panel.id = 'ultPanel'; panel.className = 'panel hidden'; document.body.appendChild(panel);
   // v2.130 one list for the whole team: pickKey = whose ULT is being aimed ('cmd' or a unit id), null = the list.
-  let open = false, pickKey = null, pickRow = null, pickUnit = null, pickTile = null, seen = '';
+  let optOpen = false, open = false, pickKey = null, pickRow = null, pickUnit = null, pickTile = null, seen = '';
   // Rewrite the Quota (v2.33): square size, effect and element are kept between casts' panels.
   const pickArea = { x: null, z: null, size: 3, effect: 'element', el: 'Water' };
   const drop = () => { pickKey = pickRow = pickUnit = pickTile = null; pickArea.x = pickArea.z = null; };
-  const close = () => { open = false; drop(); panel.classList.add('hidden'); ctx.onMode(null); };
+  const close = () => { open = false; optOpen = false; drop(); panel.classList.add('hidden'); ctx.onMode(null); };
   const toList = () => { drop(); ctx.onMode(null); paint(); };
   // The left button of a ULT's own panel: back to the list, or out when there is no list.
+  /* The slim bar while aiming: { s, name, text, opt: [label, html] the choices folded behind one button, tap(label) instead when
+     there are only two, use: [words, ok], go() }. The portraits come from ctx.targets(): everybody this ULT can go on, a tap puts it there. */
+  function aimBar({ s, name, text, opt = null, flip = null, use, go, back = null }) {
+    const old = panel.querySelector('.aimPics'), x = old ? old.scrollLeft : 0, list = ctx.targets(pickKey);
+    panel.innerHTML = '<div class="aimTop">' + (back || backBtn(s).replace('◀ BACK', '◀').replace('>CANCEL', ' aria-label="Cancel">✕')) + '<div class="tx"><h4>' + esc(name.toUpperCase()) + '</h4><div class="pick">' + text + '</div></div>' +
+      (flip ? '<button id="aimFlip">' + flip[0] + ' ⇄</button>' : opt ? '<button id="aimMore" aria-expanded="' + optOpen + '">' + opt[0] + (optOpen ? ' ▴' : ' ▾') + '</button>' : '') + '</div>' +
+      (opt ? '<div class="aimOpt">' + opt[1] + '</div>' : '') +
+      '<div class="aimLow">' + (list.length ? '<div class="aimPics">' + list.map((t) => '<button data-to="' + esc(t.id) + '" class="' + (t.team === 'enemy' ? 'e' : 'm') + (t.on ? ' on' : '') + '" aria-label="' + esc(t.name) + '"><img alt="" src="' + esc(t.img) + '"><b>' + esc(t.name) + '</b><s><i style="width:' + t.hp + '%"></i></s>' + (t.n > 1 ? '<em>×' + t.n + '</em>' : '') + '</button>').join('') + '</div>' : '') +
+      '<button id="ultUse" class="primary"' + (use[1] ? '' : ' disabled') + '>' + use[0] + '</button></div>';
+    panel.classList.remove('hidden'); panel.classList.toggle('opts', !!opt && optOpen); bindBack();
+    const row = panel.querySelector('.aimPics'), on = row && row.querySelector('.on');
+    if (row) { row.scrollLeft = x; if (on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + 54 > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - (row.clientWidth - 54) / 2; }
+    panel.querySelectorAll('.aimPics button').forEach((b) => b.addEventListener('click', () => ctx.aimAt(pickKey, b.dataset.to)));
+    if (flip) $('aimFlip').addEventListener('click', () => { click(); flip[1](); });
+    if (opt) $('aimMore').addEventListener('click', () => { click(); optOpen = !optOpen; paint(); ctx.refresh(); });
+    $('ultUse').addEventListener('click', go);
+  }
   const backBtn = (s) => (s.options.length > 1 || s.domes ? '<button id="ultBack">◀ BACK</button>' : '<button id="ultCancel">CANCEL</button>');
   const bindBack = () => { const b = $('ultBack'), c = $('ultCancel'); if (b) b.addEventListener('click', () => { click(); toList(); }); if (c) c.addEventListener('click', () => { const back = pickKey === 'shield' && shieldUnit; click(); close(); if (back) ctx.pick(back); }); };
   btn.addEventListener('click', () => {
@@ -123,11 +154,10 @@ export function initCommanderUI(ctx) {
   }
   function paintDome(s) {
     const A = pickArea, c = DOMES_CONFIG[domeKind], at = A.x != null ? ctx.domeInfo(domeKind, A.x, A.z) : null;
-    panel.innerHTML = '<div class="who">' + esc(COMMANDERS[s.cmd].name.toUpperCase()) + ' · ONE DOME EVERY ' + s.domes.every + ' TURNS</div><div class="domeRow">' + s.domes.list.map((d) => '<button data-dome="' + d.kind + '" style="--dc:#' + d.color.toString(16).padStart(6, '0') + '" class="' + (d.kind === domeKind ? 'on' : '') + '"' + (d.why ? ' disabled' : '') + '>' + esc(d.name.toUpperCase()) + '<small>' + d.cost + ' AP</small></button>').join('') + '</div>' +
-      '<div class="pick">' + (at ? at.text : esc(c.short) + '. Tap the board to place it.') + '</div><div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (at && !at.why ? '' : ' disabled') + '>PUT IT UP · ' + c.cost + ' AP</button></div>';
-    panel.classList.remove('hidden'); bindBack();
-    $('ultUse').addEventListener('click', () => { const k = domeKind, x = A.x, z = A.z; close(); ctx.useDome(k, x, z); });
-    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); domeKind = b.dataset.dome; paint(); ctx.refresh(); }));
+    aimBar({ s, name: c.name, text: at ? at.text : esc(c.short) + '. Tap the board or a face. One dome every ' + s.domes.every + ' turns.',
+      opt: [esc(c.name.replace(' Dome', '').toUpperCase()), '<div class="domeRow">' + s.domes.list.map((d) => '<button data-dome="' + d.kind + '" style="--dc:#' + d.color.toString(16).padStart(6, '0') + '" class="' + (d.kind === domeKind ? 'on' : '') + '"' + (d.why ? ' disabled' : '') + '>' + esc(d.name.toUpperCase()) + '<small>' + d.cost + ' AP</small></button>').join('') + '</div>'],
+      use: ['PUT IT UP<br>' + c.cost + ' AP', at && !at.why], go: () => { const k = domeKind, x = A.x, z = A.z; close(); ctx.useDome(k, x, z); } });
+    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); domeKind = b.dataset.dome; optOpen = false; paint(); ctx.refresh(); }));
   }
   // Therma's dome (thermaMoods.js SHIELD): size, tap the board, put it up. Opened by her own button, not from the list.
   let shieldId = 'medium', shieldUnit = null;
@@ -140,11 +170,10 @@ export function initCommanderUI(ctx) {
   function stepShield(d) { const l = ctx.shieldSizes(shieldUnit).filter((z) => !z.why).map((z) => z.id); if (l.length) { click(); setShield(l[(l.indexOf(shieldId) + d + l.length) % l.length]); } }
   function paintShield() {
     const A = pickArea, sizes = ctx.shieldSizes(shieldUnit), z = sizes.find((q) => q.id === shieldId), info = ctx.shieldInfo(shieldUnit, shieldId, A.x, A.z);
-    panel.innerHTML = '<div class="who">THERMA · PICK A SIZE</div><div class="domeRow">' + sizes.map((q) => '<button data-shield="' + q.id + '" style="--dc:#4a9cff" class="' + (q.id === shieldId ? 'on' : '') + '"' + (q.why ? ' disabled' : '') + '>' + q.name.toUpperCase() + ' ' + q.n + '×' + q.n + '<small>' + q.cost + ' AP</small></button>').join('') + '</div>' +
-      '<div class="pick">' + info + '</div><div class="row"><button id="ultCancel">CANCEL</button><button id="ultUse" class="primary"' + (A.x != null && !z.why ? '' : ' disabled') + '>PUT IT UP · ' + z.cost + ' AP</button></div>';
-    panel.classList.remove('hidden'); bindBack();
-    $('ultUse').addEventListener('click', () => { const id = shieldId, u = shieldUnit, x = A.x, y = A.z; close(); ctx.useShield(u, id, x, y); });
-    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); setShield(b.dataset.shield); }));
+    aimBar({ s: null, back: '<button id="ultCancel" aria-label="Cancel">✕</button>', name: z.name + ' dome ' + z.n + '×' + z.n, text: info,
+      opt: ['SIZE', '<div class="domeRow">' + sizes.map((q) => '<button data-shield="' + q.id + '" style="--dc:#4a9cff" class="' + (q.id === shieldId ? 'on' : '') + '"' + (q.why ? ' disabled' : '') + '>' + q.name.toUpperCase() + ' ' + q.n + '×' + q.n + '<small>' + q.cost + ' AP</small></button>').join('') + '</div>'],
+      use: ['PUT IT UP<br>' + z.cost + ' AP', A.x != null && !z.why], go: () => { const id = shieldId, u = shieldUnit, x = A.x, y = A.z; close(); ctx.useShield(u, id, x, y); } });
+    panel.querySelectorAll('.domeRow button').forEach((b) => b.addEventListener('click', () => { click(); optOpen = false; setShield(b.dataset.shield); }));
   }
   function paintList(s) {
     seen = look(s);
@@ -158,11 +187,8 @@ export function initCommanderUI(ctx) {
   // A monster's ULT: Maelstrom wants a tile on the board, the others just USE.
   function paintMonster(s, o) {
     const m = MONSTER_ULTS[o.type], tile = m.kind === 'tile';   // compact while picking a tile, so the board stays visible
-    panel.innerHTML = '<div class="who">' + esc(o.who.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(m.name.toUpperCase()) + '</h4>' +
-      (tile ? '<div class="pick">' + (m.reach ? (pickTile ? ctx.jetCaught(o.key, pickTile) + ' Tap another side to turn her.' : 'Tap the side she should set on fire.') : pickTile ? 'Whirlpool centred on the gold square. Tap another gold tile to move it.' : 'Tap a gold tile on the board to place it.') + '</div>' : '<p>' + esc(m.desc) + '</p>' + (m.play === 'panic' ? '<div class="pick">' + ctx.panicCaught(o.key) + '</div>' : '')) +
-      '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (tile && !pickTile ? ' disabled' : '') + '>USE ' + esc(m.name.toUpperCase()) + '</button></div>';
-    panel.classList.remove('hidden'); bindBack();
-    $('ultUse').addEventListener('click', () => { const id = o.key, t = pickTile; close(); ctx.useMonster(id, t); });
+    aimBar({ s, name: m.name, text: tile ? (m.reach ? (pickTile ? ctx.jetCaught(o.key, pickTile) : 'Tap the side she should set on fire, or a face.') : pickTile ? ctx.poolCaught(o.key, pickTile) : 'Tap a gold tile or a face.') : esc(m.desc) + (m.play === 'panic' ? ' ' + ctx.panicCaught(o.key) : ''),
+      use: [tile ? 'USE' : 'USE ' + esc(m.name.toUpperCase()), !tile || !!pickTile], go: () => { const id = o.key, t = pickTile; close(); ctx.useMonster(id, t); } });
   }
   const setTile = (t) => { if (!open) return; pickTile = t; click(); paint(); ctx.refresh(); };
   function paint() {
@@ -176,47 +202,38 @@ export function initCommanderUI(ctx) {
     if (pickKey !== 'cmd') { paintMonster(s, mine); return; }
     const c = COMMANDERS[s.cmd], u = mine.ult;
     let pick = '', ok = true;
-    if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.' + (ctx.ultWarn({ z: pickRow }) || ''); ok = pickRow != null; }
+    if (u.kind === 'row') { pick = pickRow == null ? 'Tap the board or a face to choose a row.' : 'Row ' + (pickRow + 1) + ': ' + ctx.rowVictims(pickRow) + ' enem' + (ctx.rowVictims(pickRow) === 1 ? 'y' : 'ies') + ' in the rift.' + (ctx.ultWarn({ z: pickRow }) || ''); ok = pickRow != null; }
     if (u.kind === 'enemy') {
       const f = pickUnit && ctx.unitName(pickUnit);
-      pick = f ? 'Target: ' + esc(f) + ' — frozen until your next turn.' : 'Tap a glowing enemy on the board to freeze it.';
+      pick = f ? 'Target: ' + esc(f) + ' — frozen until your next turn.' : 'Tap a glowing enemy or a face to freeze it.';
       ok = !!f;
     }
     if (u.id === 'closingTime') { const n = ctx.doomed(u.under); pick = n ? '<b>' + n + '</b> enem' + (n === 1 ? 'y falls' : 'ies fall') + ' right now.' : 'Nobody is that weak yet.'; ok = n > 0; }
     if (u.kind === 'ally') {   // v2.39 Masterstroke
       const f = pickUnit && ctx.unitName(pickUnit);
-      pick = f ? 'Chosen: ' + esc(f) + ' — cleansed, free move + free attack, next hit ignores DEF.' : 'Tap one of your glowing monsters.';
+      pick = f ? 'Chosen: ' + esc(f) + ' — cleansed, free move + free attack, next hit ignores DEF.' : 'Tap one of your people, or a face.';
       ok = !!f;
     }
     if (u.kind === 'area' && (u.modes || u.shape || u.fixed)) {   // v2.39 Glasses Off (CALM / HYPE) and Crimson Wave (+ cross)
       const A = pickArea, dome = u.id === 'quotaDome' && A.x != null ? ctx.domeInfo(u.id, A.x, A.z) : null, caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size, A.effect) : null;
       const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + (u.fixed ? ' caught' : ' hit for <b>' + s.pen + '</b>');
       const n = caught ? (A.effect === 'hype' ? caught.mine : caught.foes) : 0;
-      panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4>' +
-        (u.modes ? '<div class="rwRow">' + u.modes.map((m) => '<button data-mode="' + m + '" class="' + (A.effect === m ? 'on' : '') + '">' + m.toUpperCase() + '</button>').join('') + '</div>' +
-          '<p style="margin:4px 0">' + (A.effect === 'hype' ? 'Your units in the 3×3: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies in the 3×3 can\'t attack or use abilities on their next turn.') + '</p>'
-          : u.fixed ? '<p style="margin:4px 0">' + esc(u.desc) + '</p>' : '<p style="margin:4px 0">Stored penalty: <b>' + s.pen + '</b> damage to every enemy monster in the + cross.</p>') +
-        '<div class="pick">' + (dome ? dome.text : caught ? '<b>' + n + '</b> ' + who + '. Tap to move it.' + (ctx.ultWarn(A) || '') : 'Tap the board to place it.') + '</div>' +
-        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught && !(dome && dome.why) ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
-      panel.classList.remove('hidden');
-      bindBack();
-      $('ultUse').addEventListener('click', () => { const t = { x: A.x, z: A.z, effect: A.effect }; close(); ctx.use(t); });
-      panel.querySelectorAll('.rwRow button').forEach((b) => b.addEventListener('click', () => { click(); A.effect = b.dataset.mode; paint(); ctx.refresh(); }));
+      const what = u.modes ? (A.effect === 'hype' ? 'Yours: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies can\'t attack or use abilities next turn.') : u.fixed ? esc(u.short || u.desc) : '<b>' + s.pen + '</b> damage to every enemy in the cross.';
+      aimBar({ s, name: u.name, text: dome ? dome.text : caught ? '<b>' + n + '</b> ' + who + '.' + (ctx.ultWarn(A) || '') : what + ' Tap the board or a face.',
+        flip: u.modes ? [A.effect.toUpperCase(), () => { A.effect = u.modes[(u.modes.indexOf(A.effect) + 1) % u.modes.length]; paint(); ctx.refresh(); }] : null,
+        use: ['USE', caught && !(dome && dome.why)], go: () => { const t = { x: A.x, z: A.z, effect: A.effect }; close(); ctx.use(t); } });
       return;
     }
     if (u.kind === 'area') {   // compact: size + effect buttons, then tap the board
       const A = pickArea, els = ['Fire', 'Water', 'Wood', 'Light', 'Dark', 'Neutral'];
       if (A.size > (s.maxSize || 3)) A.size = s.maxSize || 3;   // v2.56 field Cleo: up to 2x2
       const caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size) : null;
-      panel.innerHTML = '<div class="who">' + esc(c.name.toUpperCase()) + ' · ULTIMATE · 0 AP</div><h4>' + esc(u.name.toUpperCase()) + '</h4>' +
-        '<div class="rwRow">' + [1, 2, 3].filter((n) => n <= (s.maxSize || 3)).map((n) => '<button data-size="' + n + '" class="' + (A.size === n ? 'on' : '') + '">' + n + '×' + n + '</button>').join('') + '</div>' +
-        '<div class="rwRow">' + els.map((e) => '<button data-el="' + e + '" class="rwEl ' + e + (A.effect === 'element' && A.el === e ? ' on' : '') + '">' + (e === 'Neutral' ? '⚙' : e.toUpperCase()) + '</button>').join('') +
-        '<button data-wings="1" class="' + (A.effect === 'wings' ? 'on' : '') + '">WINGS</button></div>' +
-        '<div class="pick">' + (caught ? 'Caught: <b>' + caught.foes + '</b> enem' + (caught.foes === 1 ? 'y' : 'ies') + ', <b>' + caught.mine + '</b> of yours (+' + Math.round(CMD.rewriteAtk * 100) + '% ATK). Tap to move it.' : 'Tap the board to place the square.') + '</div>' +
-        '<div class="row">' + backBtn(s) + '<button id="ultUse" class="primary"' + (caught ? '' : ' disabled') + '>USE ' + esc(u.name.toUpperCase()) + '</button></div>';
-      panel.classList.remove('hidden');
-      bindBack();
-      $('ultUse').addEventListener('click', () => { const t = { x: A.x, z: A.z, size: A.size, effect: A.effect, el: A.el }; close(); ctx.use(t); });
+      aimBar({ s, name: u.name, text: caught ? '<b>' + caught.foes + '</b> enem' + (caught.foes === 1 ? 'y' : 'ies') + ', <b>' + caught.mine + '</b> of yours (+' + Math.round(CMD.rewriteAtk * 100) + '% ATK).' : 'Tap the board or a face.',
+        opt: [(A.effect === 'wings' ? 'WINGS' : A.el === 'Neutral' ? '⚙' : A.el.toUpperCase()) + ' ' + A.size + '×' + A.size,
+          '<div class="rwRow">' + [1, 2, 3].filter((n) => n <= (s.maxSize || 3)).map((n) => '<button data-size="' + n + '" class="' + (A.size === n ? 'on' : '') + '">' + n + '×' + n + '</button>').join('') + '</div>' +
+          '<div class="rwRow">' + els.map((e) => '<button data-el="' + e + '" class="rwEl ' + e + (A.effect === 'element' && A.el === e ? ' on' : '') + '">' + (e === 'Neutral' ? '⚙' : e.toUpperCase()) + '</button>').join('') +
+          '<button data-wings="1" class="' + (A.effect === 'wings' ? 'on' : '') + '">WINGS</button></div>'],
+        use: ['USE', !!caught], go: () => { const t = { x: A.x, z: A.z, size: A.size, effect: A.effect, el: A.el }; close(); ctx.use(t); } });
       panel.querySelectorAll('.rwRow button').forEach((b) => b.addEventListener('click', () => {
         click();
         if (b.dataset.size) A.size = Number(b.dataset.size);
@@ -224,6 +241,11 @@ export function initCommanderUI(ctx) {
         else { A.effect = 'element'; A.el = b.dataset.el; }
         paint(); ctx.refresh();
       }));
+      return;
+    }
+    if (['row', 'enemy', 'ally'].includes(u.kind) || u.aura) {
+      aimBar({ s, name: u.name, text: pick || esc(u.desc), use: [u.aura ? 'USE ' + esc(u.name.toUpperCase()) : 'USE', ok],
+        go: () => { const t = u.kind === 'row' ? { z: pickRow } : u.aura ? {} : { unitId: pickUnit }; close(); ctx.use(t); } });
       return;
     }
     if (u.kind === 'fallen') {
@@ -242,7 +264,7 @@ export function initCommanderUI(ctx) {
     panel.querySelectorAll('.fallen button').forEach((b) => b.addEventListener('click', () => { click(); pickUnit = b.dataset.id; paint(); }));
   }
   // Called by main.js when the board is tapped while placing Rewrite the Quota's square.
-  const setArea = (x, z) => { if (!open) return; pickArea.x = x; pickArea.z = z; click(); paint(); ctx.refresh(); };
+  const setArea = (x, z) => { if (!open) return; optOpen = false; pickArea.x = x; pickArea.z = z; click(); paint(); ctx.refresh(); };
   // Called by main.js when the board is tapped while picking a row.
   const setRow = (z) => { if (!open) return; pickRow = z; click(); paint(); ctx.refresh(); };
   // Called by main.js when an enemy is tapped while picking a Life-Break target.

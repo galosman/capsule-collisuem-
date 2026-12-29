@@ -20,11 +20,11 @@ for (const map of ['khemet', 'ashford', 'azurea']) {
   await page.tap('#btnStart'); await page.waitForTimeout(3000); await closeRival();
   const st = await ev(() => window.__capsule.seeThru());
   ok(st.items > 0, `${map}: ${st.items} obstacles/buildings tracked`);
-  if ((await ev(() => window.__capsule.cam.mode)) !== 'pov') { await page.tap('#btnView'); await page.waitForTimeout(1800); }
+  await ev(() => { const c = window.__capsule; c.look(c.state.units.find((u) => u.team === 'player' && u.type !== 'symbol').id); }); await page.waitForTimeout(1800);
   const st2 = await ev(() => window.__capsule.seeThru());
   console.log(`  ${map} shoulder view: faded ${st2.faded}, ghost blocks ${st2.inst}`);
   await page.screenshot({ path: `${SCRATCH}/see-${tag}-${map}.png` });
-  await page.tap('#btnView'); await page.waitForTimeout(600); await page.tap('#btnView'); await page.waitForTimeout(1200);
+  await ev(() => window.__capsule.endLook()); await page.waitForTimeout(1200);
 }
 // focus fade: pick a piece, the others fade; deselect = back
 const alphaOf = () => ev(() => { const c = window.__capsule, out = {}; for (const v of c.views.values()) out[v.id] = v.fade ? v.fade.a : 1; return out; });

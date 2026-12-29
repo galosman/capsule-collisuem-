@@ -7,6 +7,7 @@ import { contactShadowTexture } from './arenaTex.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { createSky } from './skyView.js';
 import { distForTile, closeTilePx, framePoints } from './closeCam.js';
+import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
@@ -143,7 +144,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.209.0';
+const VERSION = '2.210.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -706,7 +707,8 @@ function reserves() {
   const r = baseReserves();
   if (birdEye) {   // bird's-eye aiming: frame the board above the ULT panel (and below the top bar), never under it
     const p = $('ultPanel'), b = p && !p.classList.contains('hidden') && p.getBoundingClientRect();
-    if (b && b.height && b.top > innerHeight * 0.3 && b.left < innerWidth / 2) r.B = Math.max(r.B, innerHeight - b.top + 8);
+    if (b && b.height && document.body.classList.contains('ultAim') && !isWide() && innerWidth > innerHeight && b.left > innerWidth * 0.4) return { L: 10, R: innerWidth - b.left + 8, T: 62, B: 12 };   // a phone held sideways: the bar is on the right, the board gets the rest
+    if (b && b.height && b.top > innerHeight * 0.3 && b.left < innerWidth / 2) r.B = document.body.classList.contains('ultAim') && !isWide() ? innerHeight - b.top + 8 : Math.max(r.B, innerHeight - b.top + 8);
   }
   if (placing) {   // the board moves into what the placement sheet leaves free
     const b = $('plSheet').getBoundingClientRect();
@@ -850,7 +852,7 @@ function focusOn(list, w = 0.3) {   // v2.174.1 without a default the MAP camera
 function fitCamera(animated) {
   const aspect = innerWidth / innerHeight, portrait = aspect < 1, r = reserves();
   applyViewOffset();
-  const az = (portrait ? 16 : 30) * Math.PI / 180, el = (portrait ? 56 : 50) * Math.PI / 180;
+  const az = started && camTheta !== null ? camTheta : (portrait ? 16 : 30) * Math.PI / 180, el = (portrait ? 56 : 50) * Math.PI / 180;
   const half = SIZE * TS / 2 + 0.9, span = 2 * half * (Math.abs(Math.cos(az)) + Math.abs(Math.sin(az)));
   // v2.35: frame for the tactical fov (38), not the fov of the moment: coming back from the shoulder view the fov is
   // still easing down from 54, which used to leave the board framed too close
@@ -901,35 +903,49 @@ function onResize() {
   if (titleLive) { paintHero(); applyViewOffset(); fitCamera(false); }
 }
 /* --------------------------- camera modes (CAM button) --------------------------- */
-// close = near tactical view that follows the action (default, v2.61); tac = the whole board; pov = over-the-shoulder view behind the acting/selected unit (Valkyria-style).
-// top = the sky view while aiming, not in the cycle.
-const CAM_MODES = ['close', 'tac', 'pov'], CAM_LABEL = { close: 'CLOSE', tac: 'WHOLE MAP', pov: 'SHOULDER', top: 'TOP-DOWN' };
+// close = near tactical view that follows the action (default, v2.61); tac = the whole board. Not in the cycle: top = the sky view while aiming;
+// pov = the view behind one piece. v2.209 (Justin: too clunky for real combat) that one is only for looking around: LOOK AROUND on any piece's card
+// (startLook), nothing can be done in it, a tap goes back. The cities keep their own BEHIND camera (settings.hubCam).
+const CAM_MODES = ['close', 'tac'], CAM_LABEL = { close: 'CLOSE', tac: 'WHOLE MAP', pov: 'SHOULDER', top: 'TOP-DOWN' };
 // v2.61: saves from before the close view had 'tac' as the default, so move them over once
+if (settings.hubCam === undefined) settings.hubCam = settings.cam === 'pov' ? 'pov' : 'iso';
+if (settings.cam === 'pov') settings.cam = 'close';
 if (!settings.camV) { if (settings.cam !== 'pov') settings.cam = 'close'; settings.camV = 2; }
 // v2.120: Skirmish opens with Make Your Quota (Justin: "6 v 6 circle mode should be the default"). Older saves move over once, DUEL stays one tap away.
 if (!settings.winV) { settings.win = window.__e2eDuel ? '' : 'quota'; settings.winV = 1; }
 let camMode = CAM_MODES.includes(settings.cam) ? settings.cam : 'close';
 if (window.__e2eCam && camMode === 'close') camMode = window.__e2eCam;   // older browser tests tap tiles all over the board
 let birdEye = false;   // set by refreshUI while a ULT / multi-target ability is being aimed (Justin: too cluttered, impossible in first person)
-const camEff = () => (started && !menuOpen && !(state && state.winner) ? (placing ? 'tac' : birdEye ? 'top' : camMode === 'pov' ? 'pov' : 'tac') : 'tac');
+let gaze = null, gazeZ = 1;   // looking around: the unit id the camera stands behind, and how close
+const camEff = () => (started && !menuOpen && !(state && state.winner) ? (placing ? 'tac' : gaze ? 'pov' : birdEye ? 'top' : 'tac') : 'tac');
 let camLast = 'tac', camLast2 = 'tac', povId = null, povYaw = null, lookYaw = 0, lookPitch = 0, looking = false;
 const camDir = new THREE.Vector3(0, -0.6, -0.8).normalize(), camGoal = new THREE.Vector3(), dirGoal = new THREE.Vector3(), povPivot = new THREE.Vector3(), povPrev = new THREE.Vector3();
 const POV_PITCH = -0.6;
 function cycleCam() {
   camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length];
   settings.cam = camMode; saveSettings(); sfx.select();
-  if (camMode !== 'pov') userMoved = false;
-  camZoom = 0; if (camLast === 'tac' && camEff() === 'tac') fitCamera(true);
+  userMoved = false;
+  camZoom = 0; camTheta = null; if (camLast === 'tac' && camEff() === 'tac') fitCamera(true);
   lookYaw = lookPitch = 0; paintCam();
 }
-function paintCam() { const b = $('btnView'); if (b) { b.querySelector('small').textContent = { close: 'CLOSE', tac: 'MAP', pov: 'BEHIND', top: 'TOP' }[camMode]; b.setAttribute('aria-label', 'Camera: ' + CAM_LABEL[camMode]); } }
+function paintCam() { const b = $('btnView'); if (b) { b.querySelector('small').textContent = { close: 'CLOSE', tac: 'MAP' }[camMode]; b.setAttribute('aria-label', 'Camera: ' + CAM_LABEL[camMode]); } }
 const aliveId = (id) => { const u = U(id); return u && u.alive && views.has(id) && !unseen(u) ? u : null; };
-// Who the shoulder camera follows: the unit acting now, else the selected one, else the last one, else the side to move.
-function povUnit() {
-  let u = aliveId(ringId) || aliveId(sel) || aliveId(lockId) || aliveId(aim);
-  if (!u) { const l = aliveId(povId); if (l && (busy || l.team === state.turn)) u = l; }
-  if (!u) { const mine = state.units.filter((v) => v.alive && v.team === state.turn && views.has(v.id) && !unseen(v)); u = mine.find((v) => !cfgOf(v).isSymbol) || mine[0] || null; }
-  return u;
+const povUnit = () => aliveId(gaze);
+const canLook = (u) => !!u && playerCanAct() && !autoOn && views.has(u.id) && u.alive && !unseen(u) && !isProp(u);
+function startLook(u) {
+  if (!canLook(u)) return;
+  if (cu) cu.close(); aim = aimPick = ultMode = target = pendMove = null; if (jumpOpen) setJump(false); refreshUI();
+  gaze = u.id; gazeZ = 1; povId = null; let p = $('lookPill');
+  if (!p) { p = document.createElement('button'); p.id = 'lookPill'; document.body.appendChild(p); p.addEventListener('click', endLook); }
+  p.innerHTML = '<b>' + nm(u) + '</b>' + (gp.on ? 'Right stick looks around · Ⓑ back' : pc.words('Drag to look around · tap to go back')); document.body.classList.add('looking');
+}
+function endLook() { if (!gaze) return; gaze = null; sfx.deselect(); document.body.classList.remove('looking'); refreshUI(); }
+// Hold CAM: the map turns by a quarter and stays that way until CAM is tapped or a new fight starts.
+let camTheta = null;
+function turnCam(dir = 1) {
+  if (!started || menuOpen || camEff() !== 'tac' || camLast !== 'tac') return;
+  const home = (innerWidth < innerHeight ? 16 : 30) * Math.PI / 180, q = Math.PI / 2, now = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  camTheta = home + (Math.round((now - home) / q) + dir) * q; sfx.select(); fitCamera(true);
 }
 // The sky view (skyView.js): straight down on the whole board while a ULT is aimed (close view + ability: on the gold tiles).
 const sky = createSky(); let skyGoal = null, skyLim = null, skyAt = 0;
@@ -939,6 +955,10 @@ function frameSky() {
   const fitH = Math.max(0.2, (H - r.T - r.B) / H), fitW = Math.max(0.2, (W - r.L - r.R) / W) * (W / H);
   const full = 1.06 * half / (TAN_TAC * Math.min(fitH, fitW)) + 1.5, near = Math.min(full, distForTile(closeTilePx(camFree()), TS, TAN_TAC, H));
   skyLim = { full, near, half: SIZE * TS / 2 }; skyGoal = { x: 0, z: 0, d: full };
+  if (ultMode && skyFocus && SIZE > 10) {   // big maps: come closer to whoever was picked
+    const d = Math.min(full, full * 8.5 / SIZE), room = skyLim.half * (1 - d / full), p = world(skyFocus.x, skyFocus.z), c = (v) => Math.max(-room, Math.min(room, v));
+    skyGoal = { x: c(p.x), z: c(p.z), d };
+  }
   if (camMode === 'close' && aim && !ultMode) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     const add = (x, z) => { const p = world(x, z); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); };
@@ -982,7 +1002,7 @@ function povGoal(dt) {
   const yaw = povYaw + lookYaw, pitch = THREE.MathUtils.clamp(POV_PITCH + lookPitch, -1.25, 0.6);
   dirGoal.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   // high over the unit's shoulder, pulled back: the unit sits low in the frame, the field ahead stays open
-  const wide = Math.min(1, camera.aspect * 1.4), back = (v.giant ? 8.6 : 7.4) + (1 - wide) * 1.4, side = (v.giant ? 0.6 : 0.4) * wide * wide, ph = v.eyeH * 0.6, ahead = 1.3;
+  const wide = Math.min(1, camera.aspect * 1.4), back = ((v.giant ? 8.6 : 7.4) + (1 - wide) * 1.4) * gazeZ, side = (v.giant ? 0.6 : 0.4) * wide * wide, ph = v.eyeH * 0.6, ahead = 1.3;
   camGoal.set(povPivot.x + Math.sin(povYaw) * ahead, povPivot.y + ph, povPivot.z + Math.cos(povYaw) * ahead).addScaledVector(dirGoal, -back);
   camGoal.x += -Math.cos(yaw) * side; camGoal.z += Math.sin(yaw) * side;
   if (camGoal.y < p.y + 0.8) camGoal.y = p.y + 0.8;
@@ -990,6 +1010,7 @@ function povGoal(dt) {
 }
 // Runs every frame instead of the orbit controls when the view is first person or top-down.
 function updateCam(dt) {
+  if (gaze && (!aliveId(gaze) || !playerCanAct())) endLook();
   const eff = camEff();
   slideView(dt);
   if (eff !== camLast) {
@@ -999,7 +1020,7 @@ function updateCam(dt) {
       controls.target.copy(camera.position).addScaledVector(camDir, Math.min(t, 40));
       controls.enabled = true; camera.near = 0.5; camera.updateProjectionMatrix(); camLast = eff; fitCamera(true);
     } else {
-      if (camLast === 'tac') camDir.copy(controls.target).sub(camera.position).normalize();
+      if (camLast === 'tac') { camDir.copy(controls.target).sub(camera.position).normalize(); if (userMoved && closeOn()) camTheta = Math.atan2(-camDir.x, -camDir.z); }   // a map turned by hand stays turned after a ULT
       controls.enabled = false; camera.near = eff === 'pov' ? 0.3 : 0.5; camera.updateProjectionMatrix();
       povId = null; camLast = eff; applyViewOffset();
     }
@@ -1194,6 +1215,7 @@ function refreshUI() {
   if (started && state.turn === 'player' && apSeen.t === state.turnNumber && apSeen.turn === 'player' && state.ap < apSeen.n) sfx.ap(apSeen.n - state.ap);
   apSeen = { t: state.turnNumber, turn: state.turn, n: state.ap };
   // v2.39 bird's-eye: picking a ULT target, or an ability with more than one spot, switches to the top-down view
+  document.body.classList.toggle('ultAim', !!(act && ultMode && cu && cu.isOpen()));
   birdEye = act && (!!ultMode || (!!aim && [...map.values()].filter((v) => v === 'ability' || v === 'abilityPick').length > 1));
   setOverlays(map); camFollow(map, act);
   updateCard();
@@ -3896,6 +3918,49 @@ async function playSub(ev) {
 const subsUI = createSubsUI({ sfx, onReset: () => placeReset(), onStart: () => placeStart(), onSeat: openSeat, onPick: takeSeat, onSubBtn: toggleSub, onSub: playerSub });
 subsUI.canSub = () => false;
 
+/* ------------------------------ ULT aiming by portrait ------------------------------ */
+// v2.209 (Justin: the text box covered the people underneath in the bird's-eye view). While a ULT, a dome or Therma's shield is
+// aimed the panel is one slim bar with everybody it can go on: tap a face and it lands on them, the view slides there. The board
+// still works too. LB / RB, the arrows and Tab walk through the same list.
+let skyFocus = null, aimedAt = null;   // the spot the view moves to / whose face was tapped last
+function aimPlan() {
+  const seen = (l) => l.filter((u) => u && u.alive && !isProp(u) && !unseen(u)), has = (tiles) => seen(livingUnits(state)).filter((u) => tilesOf(u).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z)));
+  const foes = seen(livingUnits(state, 'enemy')), mine = seen(livingUnits(state, 'player')), out = [];
+  // The best of several spots for one person: right on them first, then whoever else it catches.
+  const best = (u, spots, caught) => { let b = null; for (const [i, t] of spots.entries()) { const c = caught(t); if (c.includes(u) && (!b || (t.even && c.length > b.got.length))) b = { u, at: t, got: c, i }; } if (b) out.push(b); };
+  const near = (u, n) => { const l = []; for (let z = u.z - n; z <= u.z + n; z++) for (let x = u.x - n; x <= u.x + n; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) l.push({ x, z, o: Math.abs(x - u.x) + Math.abs(z - u.z) }); return l.sort((a, b) => a.o - b.o); };
+  if (ultMode === 'unit') for (const t of ultTargets(state, 'player')) { const u = U(t.unitId); if (!unseen(u)) out.push({ u, at: { x: u.x, z: u.z }, got: [u] }); }
+  if (ultMode === 'row') for (const u of foes) best(u, [{ x: u.x, z: u.z }], (t) => sandsVictims(state, 'player', t.z));
+  if (ultMode === 'mtile') {
+    const pu = U(cu.unit()), m = pu && monsterUltOf(pu.type), ok = pu ? mUltTargets(state, pu) : [];
+    if (m) for (const u of foes) best(u, near(u, m.radius || 1).filter((t) => ok.some((q) => q.x === t.x && q.z === t.z)), (t) => (m.reach ? has(jetAt(state, pu, m.reach, t.x, t.z) || []) : has(near(t, m.radius))).filter((o) => o.team === 'enemy'));
+  }
+  if (ultMode === 'area' && ultDef(state, 'player').id !== 'quotaDome') {
+    const a = cu.area(), n = ultDef(state, 'player').size || a.size;
+    for (const u of [...foes, ...mine]) best(u, n % 2 ? [{ x: u.x, z: u.z }] : near(u, 1).filter((t) => t.x <= u.x && t.z <= u.z).map((t) => ({ ...t, even: true })), (t) => ultAreaVictims(state, 'player', { ...a, x: t.x, z: t.z }));
+  } else if (ultMode === 'area' || ultMode === 'dome') {
+    const k = ultMode === 'dome' ? cu.dome() : 'quotaDome';
+    for (const u of [...foes, ...mine]) best(u, near(u, 1).filter((t) => !domeBlocked(state, 'player', k, t.x, t.z, k === 'quotaDome')), (t) => has(domeTiles(domeSpot(SIZE, t.x, t.z))));
+  }
+  if (ultMode === 'shield') { const n = shieldSize(cu.shield()).n, ok = (u) => u.team === 'player' && !cfgOf(u).isSymbol && !u.cmd; for (const u of mine.filter(ok)) best(u, near(u, n === 2 ? 1 : 0).map((t) => ({ ...t, even: n === 2 })), (t) => has(shieldTiles(SIZE, n, t.x, t.z)).filter(ok)); }
+  return out.sort((a, b) => b.got.length - a.got.length || (a.u.team === 'player') - (b.u.team === 'player') || a.u.hp - b.u.hp);
+}
+function aimTargets() {
+  if (!ultMode || !cu) return [];
+  const a = cu.area(), t = cu.tile(), now = ultMode === 'unit' ? cu.unit() : null, spot = ultMode === 'row' ? cu.row() : ultMode === 'mtile' ? t && key(t.x, t.z) : a && a.x != null ? key(a.x, a.z) : null;
+  const list = aimPlan(), cur = list.find((p) => p.u.id === aimedAt && (ultMode === 'row' ? p.at.z : key(p.at.x, p.at.z)) === spot);
+  return list.map((p) => ({ id: p.u.id, name: nm(p.u), team: p.u.team, img: unitThumb(p.u, 96), hp: Math.max(4, Math.round(100 * p.u.hp / p.u.maxHp)), n: p.got.length, on: ultMode === 'unit' ? p.u.id === now : cur === p }));
+}
+function aimAt(id) {
+  const p = ultMode && playerCanAct() && aimPlan().find((q) => q.u.id === id); if (!p) return false;
+  aimedAt = id; skyFocus = { x: p.u.x, z: p.u.z }; skyAt = 0;
+  if (sky.on && sky.zoom > 1.02) { const w = world(p.u.x, p.u.z), g = sky.want; sky.slide(w.x - g.x, w.z - g.z); }
+  gpCur.x = p.at.x; gpCur.z = p.at.z;
+  if (ultMode === 'unit') cu.setUnit(id); else if (ultMode === 'row') cu.setRow(p.at.z); else if (ultMode === 'mtile') cu.setTile({ x: p.at.x, z: p.at.z }); else cu.setArea(p.at.x, p.at.z);
+  return true;
+}
+function stepTarget(step) { const l = aimPlan(), i = l.findIndex((p) => p.u.id === aimedAt); if (!l.length) return false; return aimAt(l[i < 0 ? (step > 0 ? 0 : l.length - 1) : (i + step + l.length) % l.length].u.id); }
+
 /* ------------------------------ TEAM jump menu ------------------------------ */
 // v2.28 (Justin: "easiest way to shuffle between your pieces without seeing them, especially in first person";
 // a quick pop-up is fine). One round TEAM button (right side, mirrors the ULT button) opens a strip of portraits:
@@ -3910,6 +3975,7 @@ function jumpTo(u) {
 }
 function jump(team, step) {
   if (!started || menuOpen || state.winner || (ex && ex.active)) return;
+  if (ultMode) { stepTarget(step); return; }
   let list = jumpList(team); if (!list.length) return;
   if (team === 'player' && playerCanAct()) { const ready = list.filter((u) => u.id === sel || canStillAct(state, u)); if (ready.some((u) => u.id !== sel)) list = ready; }   // v2.158 pieces that are finished are skipped
   const cur = team === 'player' ? (sel || lockId) : (lockId || insp);
@@ -3965,30 +4031,43 @@ const syncDpad = () => {
 
 /* ------------------------------ input ------------------------------ */
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function pick(cx, cy) {
+// v2.209 what a tap may use right now: the lit tiles (blue / gold), and whether a unit there is worth a tap.
+const TAP_MOVE = ['move', 'special', 'movePick'], TAP_GOLD = ['ability', 'abilityPick'], anyTileMode = () => ultMode && ultMode !== 'unit' && ultMode !== 'mtile';
+const litNow = () => (aim || ultMode || pracTool || (placing && placing.pick) ? TAP_GOLD : TAP_MOVE);
+const litTile = (x, z, modes) => { const m = overlays.get(key(x, z)); return !!m && m.visible && modes.includes(m.userData.mode); };
+const scrOf = (p, up = 0) => { tmpV.set(p.x, p.y + up, p.z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight }; };
+// How far the finger is from a unit's body: from the nearest of its tiles, so a 2-slot character counts on both.
+const offUnit = (u, cx, cy) => Math.min(...tilesOf(u).map((t) => { const p = scrOf(cfgOf(u).footprint ? world(t.x, t.z) : views.get(u.id).root.position, 0.6); return Math.hypot(p.x - cx, p.y - cy); }));
+function groundAt() {
+  const th = raycaster.intersectObjects(board.group.children.filter((o) => o.userData && (o.userData.type || o.userData.at)), false);
+  if (th.length && th[0].object.userData.at) { const t = th[0].object.userData.at[th[0].instanceId]; return { x: t.x, z: t.z }; }
+  return th.length ? { x: th[0].object.userData.x, z: th[0].object.userData.z } : null;
+}
+// raw = the piece under the finger whatever could be done there (press and hold, right click).
+function pick(cx, cy, raw = false) {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  // Capsules overlap on screen, so among everything under the finger pick the unit whose centre is nearest to it.
-  // In the shoulder view the followed unit stands in front of the lens: taps pass through it to the tiles beyond.
-  const hits = raycaster.intersectObjects(hitboxes, false).filter((h) => { const u = U(h.object.userData.unitId); return u && u.alive && !unseen(u) && !(camLast === 'pov' && u.id === povId && u.id === sel); });   // v2.30: only while it is the selected one; an unselected followed unit can be tapped to select it
-  if (hits.length) {
-    let best = hits[0], bd = Infinity;
-    for (const h of hits) {
-      const v = views.get(h.object.userData.unitId);
-      tmpV.copy(v.root.position); tmpV.y += 0.6; tmpV.project(camera);
-      const d = Math.hypot((tmpV.x * 0.5 + 0.5) * r.width + r.left - cx, (-tmpV.y * 0.5 + 0.5) * r.height + r.top - cy);
-      if (d < bd) { bd = d; best = h; }
-    }
-    return { unitId: best.object.userData.unitId };
+  const seen = [...new Set(raycaster.intersectObjects(hitboxes, false).map((h) => h.object.userData.unitId))].map(U).filter((u) => u && u.alive && !unseen(u));
+  const g = groundAt(), modes = litNow(), all = anyTileMode(), s = U(sel);
+  const want = (u) => (all ? true : modes === TAP_GOLD ? tilesOf(u).some((t) => litTile(t.x, t.z, TAP_GOLD)) : !!(s && s.team === 'player' && u.team !== 'player' && tilesOf(u).some((t) => litTile(t.x, t.z, ['attack']))));
+  const units = seen.map((u) => ({ id: u.id, d: isDome(u) ? 1e4 : offUnit(u, cx, cy), want: want(u), self: u.id === sel && !all }));   // a dome only when nobody inside it was meant
+  // a 2-slot character's far half has no body part to hit: its tiles count as itself
+  const on = g && seenAt(g.x, g.z); if (on && views.has(on.id) && !units.some((q) => q.id === on.id)) units.push({ id: on.id, d: offUnit(on, cx, cy), want: want(on), self: on.id === sel && !all });
+  if (raw) { units.sort((a, b) => a.d - b.d); return units.length ? { unitId: units[0].id } : g; }
+  if (!g && !units.length && !overlays.size) return null;
+  const mid = g && scrOf(world(g.x, g.z)), tile = g && { ...g, use: !on && (all || litTile(g.x, g.z, modes)), d: Math.hypot(mid.x - cx, mid.y - cy) };
+  let spots = [];
+  if (!(tile && tile.use) && !units.length) {
+    const half = (x, z) => { const a = scrOf(world(x, z)), b = scrOf(world(x + 1, z)); return { px: a.x, py: a.y, r: Math.hypot(a.x - b.x, a.y - b.y) / 2 }; };
+    for (const [k, m] of overlays) if (m.visible && modes.includes(m.userData.mode)) { const [x, z] = k.split(',').map(Number); if (!seenAt(x, z)) spots.push({ tile: { x, z }, ...half(x, z) }); }
+    for (const u of livingUnits(state)) if (views.has(u.id) && !unseen(u) && !isDome(u) && (modes === TAP_MOVE || want(u))) for (const t of tilesOf(u)) spots.push({ id: u.id, ...half(t.x, t.z) });
   }
-  const th = raycaster.intersectObjects(board.group.children.filter((o) => o.userData && (o.userData.type || o.userData.at)), false);
-  if (th.length && th[0].object.userData.at) { const t = th[0].object.userData.at[th[0].instanceId]; return { x: t.x, z: t.z }; }
-  if (th.length) return { x: th[0].object.userData.x, z: th[0].object.userData.z };
-  return null;
+  return chooseTap({ tile, units, spots, x: cx, y: cy });
 }
 
 function onTap(cx, cy) {
+  if (gaze) { endLook(); return; }
   if (jumpOpen) { setJump(false); return; }   // a tap on the board just closes the TEAM strip
   if (placing && !menuOpen) { placeTap(pick(cx, cy)); return; }
   if (!playerCanAct()) return;
@@ -4021,7 +4100,7 @@ function handleHit(hit) {
     if (hit && aimTap(hit)) return;
     aim = aimPick = null; sfx.deselect(); refreshUI(); return;   // tapping elsewhere cancels the ability
   }
-  if (!hit) { if (camLast !== 'pov') deselect(); return; }   // shoulder view: a tap on the sky keeps the selection
+  if (!hit) { deselect(); return; }
   const s = U(sel);
   if (hit.unitId) {
     const u = U(hit.unitId);
@@ -4037,15 +4116,12 @@ function handleHit(hit) {
     inspectEnemy(u.id); return;
   }
   if (s && s.alive) {
-    // A Colossus lands so that it covers the tapped tile: anchor there if possible, else one tile to the left.
-    let m = moveMap.get(key(hit.x, hit.z));
-    if (!m && isGiant(s)) for (const t of tilesOf(s, 0, 0)) { m = moveMap.get(key(hit.x - t.x, hit.z - t.z)); if (m) break; }
+    // A two-tile piece lands so that it covers the tapped tile; tapping either tile of the picked place confirms it.
+    const to = landing(tilesOf(s, 0, 0), hit.x, hit.z, (x, z) => moveMap.has(key(x, z)), pendMove && pendMove.id === s.id ? pendMove : null), m = to && moveMap.get(key(to.x, to.z));
     if (m) {
       if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: m.cost }; sfx.tick(); refreshUI(); return; }
       pendMove = null; playerMove(s, m.x, m.z); return;
     }
-    // shoulder view: a tap that went through the followed unit onto its own tile keeps it selected
-    if (camLast === 'pov' && covers(s, hit.x, hit.z)) return;
   }
   const roof = state.domes && domeAt(state, hit.x, hit.z); if (roof && insp !== roof.id) { inspectEnemy(roof.id); return; }   // what is this dome?
   deselect();
@@ -4056,7 +4132,7 @@ let tapInfo = null;
 // Press and hold a piece (any side, any time in a fight) to open its full monster card; the hold is not a tap.
 let holdTimer = null, swallowClick = 0;
 document.addEventListener('click', (e) => { if (performance.now() < swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
-const HOLD_MS = 420;
+const HOLD_MS = 420, slop = (e) => (e.pointerType === 'mouse' ? 10 : 16);   // a thumb wobbles more than a mouse before it counts as a drag
 function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
 dom.addEventListener('pointerdown', (e) => {
   unlock(); pts.set(e.pointerId, 1); skyPts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancelHold();
@@ -4064,10 +4140,10 @@ dom.addEventListener('pointerdown', (e) => {
   if (pts.size === 1) {
     const ti = tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, ok: true };
     if (canRush() && !e.button) rushT = setTimeout(() => { rushT = null; if (tapInfo === ti && ti.ok) { ti.ok = false; ti.held = true; rushOn('touch'); } }, 200);   // the card waits for your own turn
-    else if (started && !menuOpen && pf && !e.button) holdTimer = setTimeout(() => {
+    else if (started && !menuOpen && !gaze && pf && !e.button) holdTimer = setTimeout(() => {
       holdTimer = null;
       if (tapInfo !== ti || !ti.ok || (pf.isOpen && pf.isOpen())) return;
-      const hit = pick(ti.x, ti.y), u = hit && hit.unitId && U(hit.unitId);
+      const hit = pick(ti.x, ti.y, true), u = hit && hit.unitId && U(hit.unitId);
       if (!u) return;
       ti.ok = false; ti.held = true; sfx.select(); pf.openMonster(u);
     }, HOLD_MS);
@@ -4080,6 +4156,7 @@ const skySpot = () => { const a = [...skyPts.values()], n = a.length; return { x
 function skyMove(e) {
   const p = skyPts.get(e.pointerId); if (!p) return;
   const a = skySpot(); p.x = e.clientX; p.y = e.clientY;
+  if (gaze) { const g = skySpot().gap; if (a.gap > 20 && g > 20) gazeZ = THREE.MathUtils.clamp(gazeZ * a.gap / g, 0.4, 1.3); return; }
   if (!skyOn() || !tapInfo || tapInfo.ok || tapInfo.held) return;
   const b = skySpot(), w = skyWpp(sky.want.d); sky.slide(-(b.x - a.x) * w, -(b.y - a.y) * w);
   if (a.gap > 20 && b.gap > 20) sky.zoomBy(b.gap / a.gap, ...skyMid(b.x, b.y), skyWpp);
@@ -4093,8 +4170,8 @@ dom.addEventListener('pointermove', (e) => {
     }
     lookFrom = { id: e.pointerId, x: e.clientX, y: e.clientY };
   } else lookFrom = null;
-  if (pts.has(e.pointerId) && tapInfo && (pts.size > 1 || Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10)) camUser(pts.size > 1);
-  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 10) { tapInfo.ok = false; cancelHold(); }
+  if (pts.has(e.pointerId) && tapInfo && (pts.size > 1 || Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > slop(e))) camUser(pts.size > 1);
+  if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > slop(e)) { tapInfo.ok = false; cancelHold(); }
   skyMove(e);
 });
 dom.addEventListener('pointerup', (e) => {
@@ -4103,7 +4180,7 @@ dom.addEventListener('pointerup', (e) => {
   if (tapInfo && tapInfo.ok && e.pointerId === tapInfo.id && performance.now() - tapInfo.t < 650) { if (e.button === 2) rightClick(e.clientX, e.clientY); else if (!e.button) onTap(e.clientX, e.clientY); }
   if (!pts.size) tapInfo = null;
 });
-dom.addEventListener('wheel', (e) => { if (skyOn()) sky.zoomBy(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0022), ...skyMid(e.clientX, e.clientY), skyWpp); else requestAnimationFrame(() => camUser(true)); }, { passive: true });
+dom.addEventListener('wheel', (e) => { if (gaze) gazeZ = THREE.MathUtils.clamp(gazeZ * Math.exp(THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0022), 0.4, 1.3); else if (skyOn()) sky.zoomBy(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0022), ...skyMid(e.clientX, e.clientY), skyWpp); else requestAnimationFrame(() => camUser(true)); }, { passive: true });
 dom.addEventListener('contextmenu', (e) => e.preventDefault());
 dom.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); skyPts.delete(e.pointerId); lookFrom = null; looking = false; cancelHold(); if (tapInfo) tapInfo.ok = false; });
 
@@ -4200,8 +4277,9 @@ function gpBattle(f, dt) {
     let b = snap[0], bd = Infinity; for (const t of snap) { const d = Math.hypot(t.x - gpCur.x, t.z - gpCur.z); if (d < bd) { bd = d; b = t; } }
     gpSetCur(b.x, b.z, true);
   }
-  if (f.dir) gpMoveCur(f.dir);
   const P = f.pressed, act = playerCanAct();
+  if (gaze) { if (['A', 'B', 'RT', 'VIEW', 'MENU'].some((k) => P.has(k))) endLook(); return; }
+  if (f.dir) gpMoveCur(f.dir);
   if (placing) {
     if (P.has('A')) placeTap(gpHit()); else if (P.has('B')) placeDrop(); else if (P.has('X')) openSeat(0); else if (P.has('Y')) placeReset(); else if (P.has('MENU')) placeStart(); else if (P.has('VIEW')) openMenu();
     return;
@@ -4318,8 +4396,9 @@ const pcCanBack = () => !!(pracTool || (cu && cu.isOpen()) || aim || pendMove ||
 // Right click: one step back; with nothing to take back, the full card of the piece under the mouse.
 function rightClick(x, y) {
   if (!started || menuOpen || state.winner) return;
+  if (gaze) { endLook(); return; }
   if (jumpOpen) { setJump(false); return; }
-  const hit = pick(x, y), u = hit && hit.unitId && U(hit.unitId);
+  const hit = pick(x, y, true), u = hit && hit.unitId && U(hit.unitId);
   if (!playerCanAct() || !(pracTool || (cu && cu.isOpen()) || aim || pendMove || target)) { if (u && pf) { sfx.select(); pf.openMonster(u); return; } }
   if (playerCanAct() && pcCanBack()) gpBack();
 }
@@ -4352,6 +4431,7 @@ function pcAct(id, e) {
   if ((r && !loose) || !started || state.winner || menuOpen) return false;
   unlock();
   if (placing) { if (id === 'confirm') placeStart(); else if (id === 'back') { if (placing.pick) placeDrop(); else openMenu(); } else if (id === 'help') pc.open(); return true; }
+  if (gaze) { if (id === 'back' || id === 'confirm' || id === 'cam') endLook(); return true; }
   if (id === 'cam') { cycleCam(); return true; }
   if (id === 'speed') { toggleSpeed(); return true; }
   if (id === 'danger') { $('setDanger').click(); return true; }
@@ -4375,6 +4455,7 @@ function pcAct(id, e) {
 function pcDigit(n) {
   if (!started || state.winner || menuOpen || (ex && ex.active) || pcCovered() || document.body.classList.contains('tmOn')) return false;
   const { root, loose } = pcModal(); if (root && !loose) return false;
+  if (ultMode) { const p = aimPlan()[n - 1]; if (p) aimAt(p.u.id); return true; }
   const u = jumpList('player')[n - 1]; if (u) jumpTo(u); return true;
 }
 // nothing of a fight is on: keys show no badges and the camera keys do nothing
@@ -4443,7 +4524,14 @@ $('btnEnd').addEventListener('click', () => {
 $('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
 $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); undo(); });
-$('btnView').addEventListener('click', () => { unlock(); cycleCam(); });
+{   // tap = close / whole map, hold = a quarter turn (and on, every 0.7 s)
+  const b = $('btnView'); let t = null, held = false;
+  const stop = () => { clearInterval(t); t = null; };
+  b.addEventListener('pointerdown', (e) => { if (e.button) return; held = false; stop(); t = setTimeout(() => { held = true; turnCam(1); t = setInterval(() => turnCam(1), 700); }, 380); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, stop);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('click', () => { if (held) { held = false; return; } unlock(); cycleCam(); });
+}
 paintCam();
 uf = initUltFinish({ sfx, cineSfx, playClip, videoSound });
 $('btnLog').addEventListener('click', () => blog.open());
@@ -4679,7 +4767,7 @@ pf = initProfiles({
   isReached: (i) => stageOpen(profile.ladderCleared, i),
   inspected: () => U(insp),
   ultInfo: (team) => state.cmd && state.cmd[team] ? { pct: ultPct(state, team), used: ultUsed(state, team), cd: ultCd(state, team), cooldown: ultDef(state, team).cooldown || 0, def: swapped(state, team) ? ultDef(state, team) : null } : null,
-  onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }
+  onClose: () => { if (menuOpen) paintMenu(); refreshUI(); }, canLook, look: startLook
 });
 const paintExtras = initResultExtras();
 dailyUI = initDailyUI({
@@ -4709,7 +4797,9 @@ cu = initCommanderUI({
     const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
     return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, domes: domesNow(), maxSize: ultMaxSize(state, 'player'), pen: def.id === 'crimsonWave' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
-  onMode: (m) => { ultMode = m; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
+  targets: aimTargets, aimAt: (k, id) => aimAt(id),
+  poolCaught: (id, t) => { const r = monsterUltOf(U(id).type).radius, who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => Math.max(Math.abs(q.x - t.x), Math.abs(q.z - t.z)) <= r)); return who.length ? 'Catches <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
+  onMode: (m) => { ultMode = m; skyFocus = aimedAt = null; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
   areaCaught: (x, z, size, effect) => { const v = ultAreaVictims(state, 'player', { x, z, size, effect }); return { foes: v.filter((u) => u.team === 'enemy').length, mine: v.filter((u) => u.team === 'player').length }; },
   doomed: (under) => livingUnits(state, 'enemy').filter((f) => doomedBy(state, 'player', f, under)).length,
@@ -5067,7 +5157,7 @@ function newGame() {
   rollInk();
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false; runPaid = false; inkGot = [];
-  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
@@ -5083,6 +5173,7 @@ function newGame() {
   if (!wild && !foe && isQuick()) { match.goal = QUICK_GOALS[Math.floor(Math.random() * QUICK_GOALS.length)]; logLine('⭐ Bonus: ' + goalText(match.goal) + '.', 'p'); }
   if (pack) logLine('Quick Quota: your first three go in. Change the order in Edit Team.', 'p');
   if (camMode === 'close' && !settings.camTip) { settings.camTip = 1; saveSettings(); logLine('Drag to slide the map, pinch to zoom. <b>CAM</b> shows the whole board.'); }
+  if (!settings.turnTip) { settings.turnTip = 1; saveSettings(); logLine('Hold <b>CAM</b> to turn the map by a quarter.'); }
   if (ladder || (foe && foe.rival >= 0)) { const rv = rivalOf(foe ? foe.rival : stageIdx); if (rv) logLine(rv.name + ', ' + rv.title + ': “' + rv.introDialogue.join(' ') + '”'); }
   blog.turn(1, state.turn);
   refreshUI();
@@ -5118,7 +5209,7 @@ function dailyFightNow(n) {
   state = createState({ ...dailySetup(day), cpu: { enemy: match.ai } });
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = xpGiven = match.free; runPaid = false; inkGot = [];
-  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
   buildWorld(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden'); userMoved = false; syncTitle(); fitCamera(true);
   logLine('Daily Fight #' + n + ': <b>' + B.name + '</b>. ' + B.twist);
@@ -5193,7 +5284,7 @@ async function resumeFight() {
   state = f.state; useBoard(state);
   ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
   rewardGiven = false; xpGiven = !!f.xpGiven; runPaid = !!f.runPaid; inkGot = f.inkGot || [];
-  started = true; busy = state.turn !== 'player' || !!state.winner; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  started = true; busy = state.turn !== 'player' || !!state.winner; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
   buildWorld(); if (f.mission && STORY_BATTLES[match.fight].night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.restore(f.log); blog.close();
   menuOpen = false; $('menu').classList.add('hidden'); userMoved = false; syncTitle(); fitCamera(true);
   logLine('The fight goes on where you left it.', 'p'); camSquad(); refreshUI(); updateMusic();
@@ -5353,7 +5444,7 @@ function missionFight(id, squad, solo = false) {
   state.theme = b.crimson ? b.theme + 'Red' : b.theme;
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
-  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
   buildWorld(); if (b.night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);
@@ -5415,7 +5506,7 @@ function pracBoard(spec) {
   state = PR.practiceState({ seed: pracSeed(), field: fieldOpt(spec.cmds.player), ...spec });
   state.cpu = { enemy: match.ai }; if (domesFor()) state.domes = { player: { cd: 0, n: 0 } };
   match.map = spec.map; pracTool = null; ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
-  undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camKey = '';
+  undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
   buildWorld(); userMoved = false; syncTitle(); fitCamera(true); blog.turn(1, state.turn); refreshUI();
 }
 const pracLists = () => ({ player: PR.pieces(state, 'player').map((u) => u.type), enemy: PR.pieces(state, 'enemy').map((u) => u.type) });
@@ -5835,12 +5926,25 @@ function frame() {
 // in unison). HP bars stay faint at full health unless the piece is active, picked or targeted.
 // v2.47 focus fade (Justin: less clutter): while you pick a piece, every other piece fades a little (⚙ Focus fade
 // slider, Off to Strong). The picked piece and its target stay solid. Any action snaps everyone back at once.
+// v2.209 pieces whose picture covers the middle of a tile the picked one could walk to: they turn to ghosts, and taps go through them (tapPick.js).
+let frontAt = 0, frontIds = new Set();
+function inFront() {
+  const now = performance.now(); if (now - frontAt < 160) return frontIds; frontAt = now; frontIds = new Set();
+  const lit = []; for (const [k, m] of overlays) if (m.visible && TAP_MOVE.includes(m.userData.mode)) { const [x, z] = k.split(',').map(Number); lit.push(scrOf(world(x, z))); }
+  if (!lit.length) return frontIds;
+  for (const v of views.values()) {
+    if (!v.root.visible) continue;
+    const a = scrOf(v.root.position), b = scrOf(v.root.position, v.ink ? v.ink.h * 0.92 : 1.7), w = Math.abs(a.y - b.y) * (v.giant ? 0.7 : 0.36);
+    if (lit.some((p) => p.y < a.y - 6 && p.y > b.y && Math.abs(p.x - a.x) < w)) frontIds.add(v.id);
+  }
+  return frontIds;
+}
 function focusFade(dt) {
   const f = +settings.focusFade || 0, on = f > 0.001 && started && state && !state.winner && !busy && !cine && !menuOpen && !(ex && ex.active);
-  const focus = on ? sel || insp : null;
+  const focus = on && !gaze ? sel || insp : null, front = focus && sel === focus && !aim && !ultMode ? inFront() : null;
   for (const v of views.values()) {
     const keep = !focus || isDodge(state) || v.id === focus || v.id === target || v.id === ringId || v.id === lockId || (!settings.fadeFoes && (U(v.id) || {}).team !== 'player');
-    const want = keep ? 1 : 1 - 0.75 * f;
+    const cover = front && front.has(v.id), want = !keep ? Math.min(1 - 0.75 * f, cover ? 0.3 : 1) : 1;
     const fd = v.fade || (v.fade = { o: v.root, a: 1, mats: null });
     if (v.flashing || Math.abs(fd.a - want) < 0.001) continue;
     fd.a = !on ? want : fd.a + Math.sign(want - fd.a) * Math.min(Math.abs(want - fd.a), dt * 4);
@@ -5991,8 +6095,8 @@ ex = initExplore({
   onActive: (on) => { controls.enabled = !on; },
   onZone: () => { if (mission && mission.def.film) filmScreen(mission.zone().id === mission.def.zone); updateMusic(); paintMenu(); },
   onScene: (id) => { if (id) updateMusic(); else setTimeout(updateMusic, 600); },   // the end waits a moment, so scenes in a row share one song
-  getCam: () => camMode,
-  setCam: (m) => { camMode = m === 'pov' ? 'pov' : camMode === 'pov' ? 'close' : camMode; settings.cam = camMode; saveSettings(); paintCam(); }
+  getCam: () => settings.hubCam,
+  setCam: (m) => { settings.hubCam = m === 'pov' ? 'pov' : 'iso'; saveSettings(); }
 });
 
 /* ------------------------------ boot ------------------------------ */
@@ -6016,7 +6120,7 @@ window.__capsule = {
   get selected() { return sel; }, get lockId() { return lockId; }, jump: (t, s) => jump(t, s), get insp() { return insp; },
   knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
-  get rush() { return rush && pace(); },
+  get rush() { return rush && pace(); }, get gaze() { return gaze; }, look: (id) => startLook(U(id)), endLook, turnCam,
   get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(), rain: () => rain.state(),
   screenOf(x, z, yOff = 0.3) {
@@ -6030,7 +6134,7 @@ window.__capsule = {
   auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
   playAction: (a, team = 'enemy') => playAiAction(a, team, runToken), ringShown: () => selRing.visible,   // tests: one computer action on screen
   world: (x, z) => world(x, z), refresh: () => refreshUI(), zoneCount: () => zoneGroup.children.length,
-  pushSpots: () => pushGroup.userData.at || [],
+  pushSpots: () => pushGroup.userData.at || [], pickAt: (x, y) => pick(x, y),   // what a tap at these pixels means
   overlayModes: () => [...overlays].filter(([, m]) => m.visible).map(([k, m]) => [k, m.userData.mode]),
   // v2.33 polish hooks
   quality: () => ({ mode: qualityMode(), level: qLevel, ratio: renderer.getPixelRatio(), shadow: key1.castShadow, set: setQuality }), pc: () => ({ open: pc.isOpen(), held: [...pc.held], hover: !!(hover.mesh && hover.mesh.visible) }),

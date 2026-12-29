@@ -13,7 +13,7 @@ await until(() => !!window.__capsule); await page.waitForTimeout(1200); await ev
 await ev(() => { const o = document.getElementById('pfOv'); if (o && !o.classList.contains('hidden')) document.querySelector('#pfOv .pfX').click(); });
 const ready = () => ev(() => { const s = window.__capsule.state; s.ult.player.meter = 100; s.ult.player.used = 0; s.ult.player.from = {}; delete s.ult.player.at; s.ult.player.cd = 0; window.__capsule.refresh(); });
 const cdp = await ctx.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-for (const mode of ['close', 'tac', 'pov']) {
+for (const mode of ['tac', 'close']) {
   for (let i = 0; i < 4 && (await cam()).mode !== mode; i++) { await ev(() => document.getElementById('btnView').click()); await page.waitForTimeout(1500); }
   await ready();
   // record every drawn frame of the swing: how far the picture jumps from one to the next, per 16 ms of real time
@@ -23,9 +23,9 @@ for (const mode of ['close', 'tac', 'pov']) {
   }));
   ok(await until(() => { const s = window.__capsule.cam.sky; return s && s.settled; }), `${mode}: the sky view arrives (${rec.filter((d) => d > 0.01).length} frames, biggest turn ${Math.max(...rec)} degrees)`);
   await page.waitForTimeout(500); await shot(mode);
-  if (mode !== 'pov') { await ev(() => window.__capsule.cu().close()); ok(await until(() => !window.__capsule.cam.bird), `${mode}: cancel leaves it`); await page.waitForTimeout(1200); }
+  if (mode !== 'close') { await ev(() => window.__capsule.cu().close()); ok(await until(() => !window.__capsule.cam.bird), `${mode}: cancel leaves it`); await page.waitForTimeout(1200); }
 }
-let c = await cam(); const d0 = c.sky.d, mid = [w / 2, h * 0.4];
+let c = await cam(); const d0 = c.sky.d, mid = [w > h && h < 600 ? w * 0.3 : w / 2, h * 0.4];
 await touch('touchStart', [[mid[0] - 40, mid[1]], [mid[0] + 40, mid[1]]]);
 for (let i = 1; i <= 8; i++) { await touch('touchMove', [[mid[0] - 40 - i * 8, mid[1]], [mid[0] + 40 + i * 8, mid[1]]]); await page.waitForTimeout(40); }
 await touch('touchEnd', []); await page.waitForTimeout(1200); c = await cam();
