@@ -82,6 +82,7 @@ import { layTraps } from './beakHunt.js';
 import { PAINTINGS, withPainting } from './seraRoad.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
+import { MEND } from './artNurse.js';
 import { GLASSES, hushOf, fireOf } from './glasses.js';
 import { MOOD, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
@@ -139,7 +140,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.203.0';
+const VERSION = '2.204.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1159,7 +1160,7 @@ function refreshUI() {
   } else if (act && aim) {
     const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
     for (const t of tg) map.set(key(t.x, t.z), 'ability');
-    if (pick) for (const t of (pick.lane || (pick.pair ? pick.pair.map((id) => U(id)) : [pick]))) map.set(key(t.x, t.z), 'abilityPick');
+    if (pick) for (const t of (pick.lane || pick.area || (pick.pair ? pick.pair.map((id) => U(id)) : [pick]))) map.set(key(t.x, t.z), 'abilityPick');
     if (abilityOf(s).id === 'regrowth') for (const a of livingUnits(state, s.team)) if (a !== s && chebyshev(a, s) === 1) map.set(key(a.x, a.z), 'abilityPick');
   } else if (act && s && s.alive) {
     const sp = reachable(state, s).special;
@@ -1424,6 +1425,7 @@ function abilityPreview(s, fore = null) {
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
+  if (ab.id === 'mend') return '<b>' + ab.name + '</b>: everybody of yours in the marked 3x3 · once per turn';
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
@@ -2246,6 +2248,7 @@ function noTargetText(ab, short) {
   if (ab.id === 'glasses') return short ? 'NOBODY' : 'NOBODY IN REACH';
   if (ab.id === 'cleanse') return short ? 'TOO STRONG' : 'NO WEAK QUOTA IN REACH';
   if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
+  if (ab.id === 'mend') return short ? 'ALL HEALTHY' : 'NOBODY HURT IN REACH';
   if (ab.id === 'regrowth' || ab.id === 'offering') return 'NO ALLY NEARBY';
   if (ab.kind === 'enemy' || ab.kind === 'arc' || ab.kind === 'line' || ab.kind === 'slam') return 'NO TARGET';
   if (ab.kind === 'ally') return 'NO ALLY IN RANGE';
@@ -2552,6 +2555,14 @@ async function showAbility(ev, fx, sfx) {
     for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     await sleep(450);
     logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
+  } else if (ev.id === 'mend') {   // v2.204 Lucien: the drawing leaves the book and opens over the whole spot
+    const at = world(ev.at.x, ev.at.z), R = MEND.radius + 0.5, blue = 0x5cc8f0, green = 0x8df0a7;
+    if (ev.at.x !== u.x || ev.at.z !== u.z) { sfx.shoot(); await fx.projectile(up(p, 1.0), up(at, 0.4), blue, 240); }
+    sfx.heal(); fx.ring(at, blue, { max: R * 1.5, life: 0.8 }); after(130, () => fx.ring(at, green, { max: R * 1.15, life: 0.7 })); fx.burst(up(at, 0.4), blue, { count: 26, speed: 2.4, size: 0.2 });
+    for (const h of ev.heals) { const o = U(h.unitId), w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / o.maxHp); w.dirty = true; } if (unseen(o)) continue; const q = uPos(o); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), green, { count: 14, speed: 1.4 }); await sleep(70); }
+    await sleep(380);
+    logLine('<b>' + nm(u) + '</b> shares a drawing: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
+    const f = ev.heals.map((h) => U(h.unitId)).find((o) => o !== u); if (f) sayFor('help', u.id, f.id);
   } else if (ev.id === 'decree') {   // v2.56 field Cleo points the Life Staff
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 140); sfx.shoot(); await fx.projectile(up(p, 1.0), up(q, 0.9), 0xffb84a, 260);

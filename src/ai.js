@@ -16,7 +16,7 @@ import {
   abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
-  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
+  rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
 import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood } from './ultSense.js';
@@ -347,6 +347,14 @@ function abilityOptions(state, ctx, prof, u) {
     let v = 0;
     for (const a of livingUnits(state, u.team)) if (a !== u && chebyshev(a, u) === 1) v += Math.min(ab.heal, a.maxHp - a.hp) * (cfgOf(a).isSymbol ? 0.5 : 0.32);
     out.push({ score: v, action: act(targets[0]) });
+  } else if (ab.id === 'mend') {   // the spot that does the most good; somebody about to fall counts more
+    let best = null;
+    for (const t of targets) {
+      let v = -1.2;
+      for (const a of mendees(state, u, t.x, t.z)) v += Math.min(ab.heal, a.maxHp - a.hp) * (cfgOf(a).isSymbol ? 0.4 : 0.32) * (a.hp < a.maxHp * 0.4 ? 1.25 : 1);
+      if (!best || v > best.score) best = { score: v, action: act(t) };
+    }
+    if (best) out.push(best);
   } else if (ab.id === 'aegis') {
     for (const t of targets) {
       const a = unitById(state, t.unitId);

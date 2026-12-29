@@ -24,7 +24,7 @@ test('who has abilities: 21 of 26, with a mix of types and costs', () => {
     scrapper: 'barricade:2', thug: 'stim:1', bountyHunter: 'mark:2', enforcerRecruit: 'baton:4', rescueKwame: 'holdLine:2', rescueSora: 'offering:1', rescueTherma: 'glasses:1', fieldTherma: 'glasses:1', rimeback: 'glacierWall:3',
     horusBlade: 'horusStrike:3', compassScout: 'waypoint:2', veiledSpy: 'spot:2', trayServant: 'offering:1',
     kira: 'formation:1', talia: 'hitRun:3', bram: 'holdLine:2', ezra: 'longShot:3', jude: 'jam:2', fieldOrphan: 'aegis:2', fieldCleo: 'decree:2', fieldPhattra: 'jam:2', fieldKael: 'baton:4',
-    londonBeak: 'lastCall:3', thermaMoods: 'glasses:1', thermaFire: 'flameBurst:3', thermaIce: 'stayBack:2', dockworker: 'holdLine:2', stoker: 'baton:4', watchman: 'mark:2', fishSeller: 'offering:1',
+    londonBeak: 'lastCall:3', lucienHealer: 'mend:2', thermaMoods: 'glasses:1', thermaFire: 'flameBurst:3', thermaIce: 'stayBack:2', dockworker: 'holdLine:2', stoker: 'baton:4', watchman: 'mark:2', fishSeller: 'offering:1',
     youngKira: 'offering:1', youngBram: 'holdLine:2', youngTalia: 'hitRun:3', youngJude: 'jam:2', keyWarden: 'baton:4', dutyWatch: 'mark:2', seraphinaYoung: 'mark:2', lucien: 'offering:1', squareMason: 'holdLine:2', aethelSerpent: 'eruption:4', cleoHood: 'decree:2', cleoBrother: 'baton:3',
     beakBoss: 'lastCall:3', huntSeraphina: 'hitRun:3', huntLucien: 'offering:1', huntGuard: 'holdLine:2', huntBrother: 'mark:2', roadSera: 'cleanse:3', roadLucien: 'offering:1', roadCarter: 'holdLine:2', roadRafi: 'soothe:2' });   // v2.41 Orphan Man on the field: Shield Projection
   for (const t of ['flameDragon', 'seaSerpent', 'shadowFiend', 'tidewarden', 'wraith']) assert.equal(CONFIG.monsters[t].ability, undefined, t + ' is stat-only');

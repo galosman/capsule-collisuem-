@@ -140,6 +140,14 @@ export const PAIRS = {
     fall: [['kael: Another one I could not reach.']],
     ult: [['enforcerRecruit: The academy never taught us THAT.']]
   },
+  'seraphina+lucienHealer': {   // best friends since art school (Justin's canon); "Lucy" is her nickname
+    start: [['seraphina: Got your book, Lucy?', 'lucienHealer: Always. Got mine, got yours.'], ['lucienHealer: Together?', 'seraphina: Together.']],
+    ko: [['lucienHealer: Show-off.', 'seraphina: You were watching, though.'], ['seraphina: Lucy! With the book?!', 'lucienHealer: It is a heavy book.']],
+    hurt: [['seraphina: Lucy, behind me. Now.', 'lucienHealer: I am fine. I am fine!'], ['lucienHealer: Sera, you are hurt. Hold still.', 'seraphina: In a minute.']],
+    fall: [['seraphina: Lucy? LUCY!'], ['lucienHealer: Sera, no. Get up. Please.']],
+    help: [['seraphina: What did you draw this time?', 'lucienHealer: Us. Hold still.']],
+    ult: [['lucienHealer: Now THAT is a finished piece.']]
+  },
   'seraphina+enforcerRecruit': {
     start: [['enforcerRecruit: Is it true you never miss?', 'seraphina: Watch the brushwork.']],
     ko: [['seraphina: Rough lines. Good instinct.']],
@@ -194,6 +202,7 @@ export const VOICES = {
   thermaMoods: { start: ['Stay close to me. All of you.'], ko: ['Breathe. It\'s over.'] },
   thermaIce: { start: ['Could you... not stand so close?'], ko: ['I\'m sorry. I\'m so sorry.'] },
   thermaFire: { start: ['Everybody. Step back.'], ko: ['I said STEP BACK.'] },
+  lucienHealer: { start: ['There is room on this page for everybody.'], ko: ['Sorry! Sorry. Are you all right?'] },
   londonBeak: { start: ['No rush. I can wait.'], ko: ['There. That is better.'] },
   kaelYoung: { start: ['Point me at them.'], ko: ['Stay down. Please.'] },
   flameDragon: { start: ['* eager crackle'], ko: ['* smug puff of smoke'] },

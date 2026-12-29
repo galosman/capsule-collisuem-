@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.203.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.204.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -535,6 +535,10 @@ Current version: **2.203.0** (marker: `<meta name="game-version">`, "VERSION x.y
 - Flyers over water (v2.203, Justin 2026-12-29: "can only remain over water for 1 turn", then "forced to land" + "Tired"; replaces every older note that flyers can't land on water): Flame Dragon, Valkyrie and anybody with Cleo's wings may end a move over water (costs 2 of the Move). `u.hover` = how many of its own turns in a row ended there (touching land in between doesn't reset it); at `CONFIG.hoverTurns` 2 `hoverTurn` in endTurn drops it onto `landSpot` (nearest free land, lava last) and sets `status.tired` = no walking on its next turn, fighting is fine. One turn of Tired and "can't be cleansed" are Claude's picks. Wings that run out over water = the same. Crates and gaps still can't be landed on.
   - `standsOn(u, terrain)` = somewhere a piece can be PUT (start tiles, bench, revival); `enterCost` now lets a flyer onto water. Event `land` → `playLand`; signs over the piece: arrow into a wave = last turn up there, ZZZ = Tired. The computer: `HOVER` in ai.js. A slam can push a flyer out over water without a crash.
   - Sims (`node tools/hover-sim.mjs 150 flameDragon`): the computer stops over water in 1 to 2% of its flyers' turns, win rates unchanged (Dragon 62%, Valkyrie 49%). Tests `tests/hover.test.mjs`, `tools/e2e-hover.mjs W H tag` (ART=classic, URL env without a query for live).
+- Lucien, the area healer (v2.204, Justin 2026-12-29: "aoe healer", six sheets of her in a cardigan with the art book): capsule `lucienHealer`, 1 slot, open to everybody, Story after ladder stage 4 (with Seraphina), no ULT. `src/artNurse.js` = ALL numbers + words. Justin's canon for her (memory /lucien.md): a support who casts with her art book, every ability = art, sharing, giving; add no lore. Names and numbers are Claude's picks.
+  - Shared Canvas (ability id `mend`, kind 'mend', 2 AP, once a turn): tap a spot within 3 tiles, everybody of hers in the 3x3 heals 18, herself and the commander too, through walls. Targets carry `area` (not `lane`, so a tap on another tile moves it). `mendees(state, u, x, z)` = who gets better.
+  - Justin will probably redo her drawings: save the sheet under the same name in /mnt/project-files/commanders/lucien/healer/ and run `python3 -I tools/cut-lucien-healer.py DIR [preview.jpg]` (magenta ground, needs scipy; also cuts the portrait). The story scenes still show `lucienGrown` (navy jacket).
+  - Sims `tools/newcomer-sim.mjs lucienHealer 400` (new: CIRCLE=1 = 6v6 circle mode): duel 51%, double AP 49%, Quick Quota 52%, circle mode 46%. At 3 AP / 15 health it was 39%. Tests `tests/artNurse.test.mjs`, `tools/e2e-artnurse.mjs W H tag` (URL env without a query for live, ART=classic).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

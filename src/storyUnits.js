@@ -17,6 +17,7 @@ import { THERMA_FIRE } from './fireTherma.js';
 import { THERMA_MOODS } from './thermaMoods.js';
 import { THERMA_ICE } from './iceTherma.js';
 
+import { ART_NURSE } from './artNurse.js';
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
 
@@ -40,6 +41,7 @@ export const STORY_UNITS = {
     trait: `Human (Neutral). Patient, until he isn't. Rage: +1 each of his turns when nobody was knocked out, any knockout calms him by ${RAGE.calm}. Full (${RAGE.full}) = he snaps within ${RAGE.warn} turns, no way back. Berserk ${RAGE.turns} turns: Red Arc, +${RAGE.dmg * 100}% damage, no Pile-On, but he takes +${RAGE.hurt * 100}%.`,
     ability: LAST_CALL, zerkAbility: RED_ARC
   },
+  lucienHealer: ART_NURSE,   // v2.204 Lucien the art nurse (artNurse.js), a normal capsule for everybody
   thermaMoods: THERMA_MOODS, thermaFire: THERMA_FIRE, thermaIce: THERMA_ICE,   // v2.199 one Therma and her two forms (thermaMoods.js), testers only
   dockworker: {
     name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', coat: 0xb8a888, hat: 0x3a3a3a, unitClass: 'defender',

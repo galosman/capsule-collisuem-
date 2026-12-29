@@ -30,6 +30,7 @@ export const PORTRAITS = {
   bram: 'assets/portraits/bram.jpg',
   ezra: 'assets/portraits/ezra.jpg',
   jude: 'assets/portraits/jude.jpg',
+  lucienHealer: 'assets/portraits/lucienHealer.jpg',   // v2.204 from the idle drawing
   roadLucien: 'assets/portraits/lucienGrown.jpg', huntLucien: 'assets/portraits/lucienGrown.jpg',   // v2.188 grown Lucien, from the standing drawing
   aethelSerpent: 'assets/portraits/aethelSerpent.jpg',   // v2.171 Seaperiar, from the close-up on Justin's turnaround
   // v2.41 Orphan Man on the field (fieldCommanders.js): his photo.

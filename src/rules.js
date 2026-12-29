@@ -18,6 +18,7 @@ import { isDodge, dodgeReady, dodger } from './dodgeGoal.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
+import { mendArea } from './artNurse.js';
 import { ICE } from './iceTherma.js';
 import { MOOD, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, glassesMult } from './glasses.js';
@@ -2239,6 +2240,8 @@ export function abilityTargets(state, u) {
     for (const a of allies) if (canSwap(state, u, a, ab.range)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'offering') {
     for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'mend') {   // v2.204 Lucien: every tile whose 3x3 holds somebody hurt (`area`; a tap on another tile moves the drawing)
+    for (const t of mendArea(u.x, u.z, SIZE, ab.range)) if (!sealed(state, u, t) && mendees(state, u, t.x, t.z).length) out.push({ x: t.x, z: t.z, area: mendArea(t.x, t.z, SIZE, ab.radius) });
   } else if (ab.id === 'spot') {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !spotted(f, u.team) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'mark') {
@@ -2276,6 +2279,9 @@ export function abilityTargets(state, u) {
   }
   return out;
 }
+
+// Who a Shared Canvas on (x, z) would heal: the hurt ones of her side, everybody once, the Commander and herself too.
+export const mendees = (state, u, x, z) => livingUnits(state, u.team).filter((a) => !isProp(a) && a.hp < a.maxHp && !shut(state, u, a) && tilesOf(a).some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) <= abilityOf(u).radius));
 
 // Damage an ability hit would do (no crit, no counter). Exported for the forecast and the AI.
 export function abilityDamage(state, attacker, defender, scale = 1) {
@@ -2358,6 +2364,9 @@ export function performAbility(state, u, x, z) {
       const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal;
       ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
     }
+  } else if (ab.id === 'mend') {
+    ev.area = t.area;
+    for (const a of mendees(state, u, x, z)) { const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal; ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } }); }
   } else if (ab.id === 'aegis') {
     const a = unitById(state, t.unitId); setStatus(a, 'aegis', true); ev.targetId = a.id;
   } else if (ab.id === 'eruption') {
