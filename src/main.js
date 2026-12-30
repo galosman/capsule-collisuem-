@@ -144,7 +144,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.213.0';
+const VERSION = '2.214.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4844,7 +4844,7 @@ function foeCard(f) {
 let rankNote = '';   // why points went missing outside of a fight's end
 function paintRanked() {
   const rec = profile.rank;
-  $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote) + (DEV ? '<div class="seg xtra" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button><button id="btnDevKind">DEV: NEXT KIND</button></div>' : '');
+  $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote, profile.rankStop) + (DEV ? '<div class="seg xtra" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button><button id="btnDevKind">DEV: NEXT KIND</button></div>' : '');
   pages.fold($('rankCard'), 'rank');
   if (!DEV) return;
   const jump = (div, pts, gate) => { profile.setRank({ ...rec, div, pts, gate, streak: 0 }); idleKey = null; sfx.select(); paintMenu(); }, i = rankIndex(rec.div);
@@ -4858,7 +4858,7 @@ function settleRanked(result) { if (!match.foe || match.paid) return null; match
 function paintRankResult(r) {
   let box = $('resultRank'); if (!box) { box = document.createElement('div'); box.id = 'resultRank'; $('resultText').after(box); }
   box.classList.toggle('hidden', !r); if (!r) return;
-  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec))) + (r.gift ? '<p class="rkNext"><b>★ STORY LEVEL ' + ex.save.level + '</b> A present for your promotion. Spend the point in Story mode, YOUR PASSIVE.</p>' : ''); blog.add('Ranked: ' + (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.', r.s.delta >= 0 ? 'p' : 'e');
+  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec)), profile.rankStop) + (r.gift ? '<p class="rkNext"><b>★ STORY LEVEL ' + ex.save.level + '</b> A present for your promotion. Spend the point in Story mode, YOUR PASSIVE.</p>' : ''); blog.add('Ranked: ' + (profile.rankDone ? rankName(r.s.rec.div) + ', the top of the demo.' : (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.'), r.s.delta >= 0 ? 'p' : 'e');
 }
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
 function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
@@ -5062,7 +5062,7 @@ function paintMenu() {
   $('btnQuit').classList.toggle('hidden', !inGame);
   $('btnExplore').classList.toggle('hidden', inGame || story); $('btnPractice').classList.toggle('hidden', inGame);
   if (ex) $('btnExplore').querySelector('span').textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + placeNow().short;
-  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
+  if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' && !profile.rankDone ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
   { const n = document.querySelectorAll('.mTiles>button:not(.hidden)').length; document.querySelector('.mTiles').style.setProperty('--cols', n === 6 || n === 5 ? 3 : 4); }   // no lonely tile in a row
   menuFramed();
 }
@@ -5254,7 +5254,7 @@ function dropWaiting(pay) {
   fights.clear(); if (!pay) return;
   if (f.match.mode === 'daily' && !f.match.free && !f.state.winner) daily.settle(f.match.day.n, GAVE_UP);
   const c = dropCost(f, STREAK_MODES);
-  if (c.rank) { const s = profile.settleRank('loss'); rankNote = 'You left a fight: ' + (s.delta ? '−' + Math.abs(s.delta) + ' points.' : 'counted as a loss.'); }
+  if (c.rank) { const s = profile.settleRank('loss'); rankNote = profile.rankDone ? '' : 'You left a fight: ' + (s.delta ? '−' + Math.abs(s.delta) + ' points.' : 'counted as a loss.'); }
   if (c.streak) profile.settleStreak('loss');
 }
 const waitingName = (f) => {
@@ -5271,7 +5271,7 @@ let dropSure = null;
 function paintWaiting() {
   const f = waiting, show = !started && !!(f || waitingOld); waitBox.classList.toggle('hidden', !show); if (!show) return;
   if (!f) { waitBox.innerHTML = '<p>The game was updated, so the fight you left can\'t be continued. It doesn\'t count as a loss.</p><button id="resumeOk" class="drop">OK</button>'; return; }
-  const c = dropCost(f, STREAK_MODES), cost = f.state.winner ? '' : f.match.mode === 'daily' && !f.match.free ? ' Leaving it uses up your try of the day.' : c.rank ? ' Leaving it counts as a loss.' : c.streak && profile.streak.current > 0 ? ' Leaving it ends your win streak.' : '';
+  const c = dropCost(f, STREAK_MODES), cost = f.state.winner ? '' : f.match.mode === 'daily' && !f.match.free ? ' Leaving it uses up your try of the day.' : c.rank && !profile.rankDone ? ' Leaving it counts as a loss.' : c.streak && profile.streak.current > 0 ? ' Leaving it ends your win streak.' : '';
   waitBox.innerHTML = '<p><b></b><span></span></p><button id="btnResume" class="primary">RESUME BATTLE</button><button id="btnDrop" class="drop">' + (dropSure ? 'TAP AGAIN TO DROP IT' : 'DROP IT') + '</button>';
   waitBox.querySelector('b').textContent = waitingName(f); waitBox.querySelector('span').textContent = 'Turn ' + f.state.turnNumber + '.' + cost;
 }
@@ -5330,7 +5330,7 @@ function quitFight() {
   if (match.mode === 'mission' && mission) { sfx.undo(); backToMission(); return; }
   if (match.mode === 'practice') { match = IDLE_MATCH(); pracTool = null; }
   if (match.mode === 'daily') { if (!state.winner) settleDaily(GAVE_UP); match = IDLE_MATCH(); }
-  if (match.mode === 'ranked' && started && !state.winner) { const r = settleRanked('loss'); if (r) rankNote = 'You walked out of a fight: ' + (r.s.delta ? '−' + Math.abs(r.s.delta) + ' points.' : 'counted as a loss.'); }
+  if (match.mode === 'ranked' && started && !state.winner) { const r = settleRanked('loss'); if (r && !profile.rankDone) rankNote = 'You walked out of a fight: ' + (r.s.delta ? '−' + Math.abs(r.s.delta) + ' points.' : 'counted as a loss.'); }
   const toHub = match.mode === 'wild' && wildEnc;
   if (!state.winner) endRun('loss'); resetToIdle(); sfx.undo();
   if (toHub) backToHub(); else openMenu();
@@ -6173,12 +6173,17 @@ $('btnKeys').addEventListener('click', () => { sfx.select(); pc.open(); }); pain
   }
 }
 if (DEV || (DEMO_ON && DEV_TOOLS)) { const v = $('ver'); if (v) { v.textContent += DEV ? ' · DEV MODE' : ' · DEMO PREVIEW'; v.style.color = '#ffb347'; } }
+if (profile.rankStop) $('howRanked').insertAdjacentHTML('beforeend', ' In the demo the climb ends at ' + rankName(profile.rankStop) + ' and the rank is yours to keep.');
 if (DEV_TOOLS) {   // v2.69 the same switch as in ⚙, at the end of the menu's settings
   const g = document.createElement('div'); g.className = 'group'; g.id = 'devGroup';
   g.innerHTML = '<label>DEV MODE</label><div class="seg" id="segDev"><button data-v="on">CHEATS ON</button><button data-v="off">CHEATS OFF</button><button data-v="demo">DEMO</button></div>' +
     '<p>On: everything unlocked, test buttons, its own saves. Off: the real game with your real progress. You keep the unfinished prologues either way. Demo: what a new demo player would see, with its own save. Only you see this. Switching reloads the game.</p>';
+  if (DEMO_ON && profile.rankStop) {   // the end of the demo's Ranked without the seven wins before it
+    g.insertAdjacentHTML('beforeend', '<div class="seg"><button id="btnDemoRank">DEMO: ONE WIN FROM ' + rankName(profile.rankStop).toUpperCase() + '</button></div>');
+    g.querySelector('#btnDemoRank').addEventListener('click', () => { profile.setRank({ ...profile.rank, div: profile.rankStop - 1, pts: 90 }); settings.mode = 'ladder'; settings.climb = 'ranked'; saveSettings(); idleKey = null; sfx.select(); pages.show('main'); paintMenu(); });
+  }
   $('devTools').appendChild(g); $('btnDevPage').classList.remove('hidden');
-  for (const b of g.querySelectorAll('button')) { const now = DEV ? 'on' : DEMO_ON ? 'demo' : 'off'; b.classList.toggle('on', b.dataset.v === now); b.addEventListener('click', () => { if (b.dataset.v !== now) switchDev(b.dataset.v); }); }
+  for (const b of g.querySelectorAll('#segDev button')) { const now = DEV ? 'on' : DEMO_ON ? 'demo' : 'off'; b.classList.toggle('on', b.dataset.v === now); b.addEventListener('click', () => { if (b.dataset.v !== now) switchDev(b.dataset.v); }); }
 }
 // Dev mode: try any shot style (incl. standby ones) on every player ranger. AUTO = each monster's own style.
 if (DEV) {

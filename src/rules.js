@@ -612,8 +612,8 @@ export function defaultTeam(size = TEAM_SIZE) {
   return pool.slice(0, size);
 }
 // A random valid team of `size` slots for the skirmish foe (common monsters and humans; at most one 2-slot piece).
-export function randomTeam(size, rng = Math.random) {
-  const pool = ROSTER.filter((t) => !RARE.includes(t) && !STORY_UNITS[t]);   // no story characters as random foes
+export function randomTeam(size, rng = Math.random, from = null) {
+  const pool = from || ROSTER.filter((t) => !RARE.includes(t) && !STORY_UNITS[t]);   // no story characters as random foes
   for (let tries = 0; tries < 50; tries++) {
     const out = [], bag = pool.slice();
     while (teamSlots(out) < size && bag.length) {

@@ -13,7 +13,8 @@ export const DEMO = {
   on: false,
   units: ['kaelYoung', 'kira', 'bram', 'flameDragon', 'ironKnight', 'seaSerpent', 'shadowFiend', 'forestGolem'],   // the last five = the basic team
   commanders: ['kael', 'cleo', 'orphan'],
-  teaser: ['londonBeak']
+  teaser: ['londonBeak'],
+  rankStop: 2   // Ranked ends here: 2 = Bronze I (ranked.js counts 0 Bronze III, 1 Bronze II, 2 Bronze I, 3 Silver III ..). null = no end
 };
 export const DEMO_LOCK = 'In the full game';
 // Order for Edit Team in the demo: playable, teaser, then everybody else.

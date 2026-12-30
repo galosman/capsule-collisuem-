@@ -2,14 +2,18 @@
 // the computer picking one action at a time, with a random squad. node tools/rank-sim.mjs [fights] [rank 0-6 or all] [gate = the rank-up fight]
 // KIND=quick | duel | circle = only that kind of fight (default all three, they should be about equally hard)
 // ME=3 = the stand-in thinks like the opponents of rank 3 and drafts as well as they do. SEED=first fight
+// DEMO=1 = your side only has the demo's characters and commanders (demo.js), DEMO=both = the opponents too, DEMO=start = the squad a new demo player starts with
 // TRY='{"plans":4,"look":2}' or 'null' = other thinking, DRAFT=3 = another draft, for tuning KIND_PLAY
 import { createState, endTurn, mulberry32, randomTeam } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { createForesight } from '../src/foresight.js';
 import { rivalSetup } from '../src/ladderRivals.js';
 import { foeFor, fieldOf, kindFor, KINDS, KIND_IDS, playOf, freshRank, RANKS, DIVS, LEGEND, draft } from '../src/ranked.js';
+import { DEMO } from '../src/demo.js';
+import { createProfile } from '../src/profile.js';
 import { applyAction } from '../tests/helpers.mjs';
 const [N = 30, which = 'all', gate] = process.argv.slice(2), E = process.env, S0 = +(E.SEED || 0), CMDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
+const M = E.DEMO, mine = M ? DEMO.commanders : CMDS, fresh = createProfile({ getItem: () => null, setItem() {} }, { demo: DEMO });
 const minds = { player: createForesight(), enemy: createForesight() };
 for (let k = 0; k < RANKS.length; k++) for (const kind of gate ? ['duel'] : E.KIND ? [E.KIND] : KIND_IDS) {
   if (which !== 'all' && +which !== k) continue; if (gate && k === RANKS.length - 1) continue;
@@ -18,8 +22,9 @@ for (let k = 0; k < RANKS.length; k++) for (const kind of gate ? ['duel'] : E.KI
     const rng = mulberry32(77 + i * 31), rec = { ...freshRank(1000 + i * 101), div: Math.min(LEGEND, k * DIVS + (gate ? 2 : 1)), pts: gate ? 100 : 0, gate: k };
     while (kindFor(rec) !== kind || (!gate && foeFor(rec).rival >= 0)) rec.n++;
     const f = foeFor(rec), rs = f.rival >= 0 ? rivalSetup(f.rival) : null;
+    if (M === 'both' && f.team) { f.team = randomTeam(size, rng, DEMO.units); f.cmd = DEMO.commanders[i % DEMO.commanders.length]; }
     if (E.TRY) f.think = E.TRY === 'null' ? null : { ...(f.think || {}), ...JSON.parse(E.TRY) }; if (E.DRAFT) f.team = draft(+E.DRAFT, rng, kind);
-    const s = createState({ ...fieldOf(f), seed: f.seed, cpu: { enemy: f.ai }, teams: { player: ME ? draft(ME.draft, rng, kind) : randomTeam(size, rng), enemy: f.team }, commanders: { player: CMDS[i % 6], enemy: rs ? rs.kit : f.cmd }, rival: rs ? rs.rival : null });
+    const s = createState({ ...fieldOf(f), seed: f.seed, cpu: { enemy: f.ai }, teams: { player: ME ? draft(ME.draft, rng, kind) : M === 'start' ? fresh.teamFor(size) : randomTeam(size, rng, M ? DEMO.units : undefined), enemy: f.team }, commanders: { player: mine[(i + Math.floor(i / 6)) % mine.length], enemy: rs ? rs.kit : f.cmd }, rival: rs ? rs.rival : null });
     minds.player.forget(); minds.enemy.forget(); let n = 0;
     while (!s.winner && n++ < 160) {
       const t = s.turn, me = t === 'player' ? ME : f, t0 = performance.now(); let g = 0;

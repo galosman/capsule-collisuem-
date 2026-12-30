@@ -56,8 +56,11 @@ export function stakes(rec) {
   return { win: Math.max(10, r.win - top) + hot + (atGate(rec) ? GATE_BONUS : 0), loss: Math.min(40, r.loss + top), hot };
 }
 
-// result: 'win' | 'loss' | 'draw'. Returns { rec, delta, move: 'up' | 'down' | 'shield' | 'gate' | null, rank: a new rank (not only a division) }.
-export function settle(old, result) {
+// The demo's climb has a last step (demo.js `rankStop`): once reached the rank is safe, fights go on just for fun.
+export const atStop = (rec, stop = null) => stop != null && rec.div >= stop;
+// result: 'win' | 'loss' | 'draw'. stop = the last division of a climb that ends (null = the full game). Returns { rec, delta, move: 'up' | 'down' | 'shield' | 'gate' | 'stop' | null, rank: a new rank (not only a division) }.
+export function settle(old, result, stop = null) {
+  if (atStop(old, stop)) return { rec: { ...old, n: old.n + 1, wins: old.wins + (result === 'win'), losses: old.losses + (result === 'loss') }, delta: 0, move: null, rank: false };
   const rec = { ...old, n: old.n + 1 }, st = stakes(old), door = atGate(old); let move = null;
   if (result === 'win') {
     rec.wins++; rec.streak = Math.max(0, rec.streak) + 1;
@@ -78,6 +81,7 @@ export function settle(old, result) {
     }
     if (move !== 'shield' && rec.div < SHIELD_UNTIL) rec.shield = Math.min(SHIELD, rec.shield + 1);
   }
+  if (move === 'up' && atStop(rec, stop)) { rec.pts = 0; rec.streak = 0; move = 'stop'; }
   if (rec.div > rec.best) { rec.best = rec.div; rec.bestPts = 0; }
   if (rec.div === LEGEND) rec.bestPts = Math.max(rec.bestPts, rec.pts);
   const delta = result === 'win' ? st.win : result === 'loss' ? (move === 'shield' || !old.div ? rec.pts - old.pts : -st.loss) : 0;

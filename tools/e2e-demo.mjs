@@ -76,7 +76,21 @@ const raw = (k) => JSON.parse(localStorage.getItem(k) || 'null');
   await D.click('.cmCard[data-id=kael]'); await D.wait(300); await D.click('#cmDone'); await D.wait(200);
   await D.click('#btnStart'); await D.wait(2000); ok(await D.ev(() => window.__capsule.state.cmd.player) === 'kael', 'a demo fight starts');
   ok(await D.ev(raw, KEY).then((p) => JSON.stringify(p) === JSON.stringify(mine)), 'the real save was not touched');
-  await D.ev(() => window.__capsule.quit()); await D.wait(400); await D.click('#segDev button[data-v=off]'); await D.page.waitForTimeout(500); await D.ready();
+  await D.ev(() => window.__capsule.quit()); await D.wait(400);
+  /* Ranked ends at Bronze I */
+  const rk = () => D.ev(() => window.__capsule.profile.rank), card = () => D.text('#rankCard'), view = async (n, id = 'climbGroup') => { await D.ev((x) => document.getElementById(x).scrollIntoView(), id); await D.wait(300); await D.shot(n); };
+  const rf = async (who) => { await D.click('#btnStart'); await D.page.waitForFunction(() => window.__capsule.match.mode === 'ranked' && document.getElementById('menu').classList.contains('hidden')); await D.wait(700); if (who) await D.ev((x) => window.__capsule.forceEnd(x, 'symbol'), who); else return; await D.page.waitForFunction(() => !document.getElementById('result').classList.contains('hidden'), null, { timeout: 20000 }); await D.wait(400); };
+  await D.click('#segMode button[data-v=ladder]'); await D.click('#segClimb button[data-v=ranked]'); await D.wait(500);
+  ok(/BRONZE III/.test(await card()) && /Silver to Legend: in the full game/.test(await card()), 'demo Ranked opens at Bronze III, Silver and up are the full game'); await view('ranked');
+  await rf('player'); ok((await rk()).pts === 30, 'a win counts in the demo'); await D.click('#btnToMenu'); await D.wait(400);
+  await D.click('#btnDemoRank'); await D.wait(500); ok(/10 points to Bronze I, the top of the demo/.test(await card()), 'one win away');
+  await rf('player'); ok(/TOP OF THE DEMO/.test(await D.text('#resultRank')) && /BRONZE I/.test(await D.text('#resultRank')) && (await rk()).div === 2, 'Bronze I: ' + await D.text('#resultRank')); await D.shot('ranked-top');
+  await D.click('#btnToMenu'); await D.wait(500); ok(/JUST FOR FUN/.test(await card()) && !(await D.page.locator('#rankCard .rkStake').count()), 'nothing at stake any more'); await view('ranked-done');
+  await rf('enemy'); { const q = await rk(); ok(q.div === 2 && q.pts === 0 && q.losses === 1, 'a loss costs nothing'); } ok(!/−|\+0/.test(await D.text('#resultRank')), 'and says nothing about points'); await D.shot('ranked-loss');
+  await D.click('#btnToMenu'); await D.wait(400); await rf(null); await D.click('#btnMenu'); await D.wait(300); ok(await D.text('#btnQuit') === 'QUIT FIGHT', 'quitting is free too'); await D.click('#btnQuit'); await D.click('#btnQuit'); await D.wait(500);
+  ok((await rk()).div === 2 && !/walked out/.test(await card()), 'still Bronze I'); await D.click('#segMode button[data-v=skirmish]'); await D.wait(300);
+  ok(await D.ev(raw, KEY).then((p) => JSON.stringify(p) === JSON.stringify(mine)), 'the real save (and its rank) is still untouched');
+  await D.click('#segDev button[data-v=off]'); await D.page.waitForTimeout(500); await D.ready();
   ok(await D.ev(() => { const p = window.__capsule.profile; return p.commander === 'seraphina' && p.team.join() === 'londonBeak,solarion,wraith,valkyrie,briarbow'; }), 'back to the full game: everything as it was'); await D.ctx.close();
 }
 const errs = logs.filter((l) => /\[(error|pageerror)\]/.test(l) && !/GPU stall|ReadPixels/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 5).join(' | '));

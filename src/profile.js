@@ -7,7 +7,7 @@ import { RIVAL_IDS } from './ladderRivals.js';
 import { DEMO_LOCK } from './demo.js';
 import { XP, LEVEL_XP, FIELD_LEVEL, FIELD_FROM_START, REWARDS, RELATED, levelInfo, levelFor, skinSource, STORY_AVATARS } from './progress.js';
 import { isOutfit, skinUnit } from './skins.js';
-import { cleanRank, freshRank, settle } from './ranked.js';
+import { cleanRank, freshRank, settle, atStop } from './ranked.js';
 import { VARIANTS, cleanUnlocked, cleanWorn } from './inkTouched.js';
 import { DIALS, STREAK_TITLES, cleanStreak, settleStreak, starTitles } from './streak.js';
 
@@ -202,7 +202,8 @@ export function createProfile(storage, opts = {}) {
     },
     // The ranked Coliseum (ranked.js): a finished fight moves the record; returns what happened to it.
     get rank() { return { ...data.rank }; },
-    settleRank(result) { const s = settle(data.rank, result); data.rank = s.rec; write(); return s; },
+    get rankStop() { return demo && demo.rankStop != null ? demo.rankStop : null; }, get rankDone() { return atStop(data.rank, api.rankStop); },   // the demo's climb ends
+    settleRank(result) { const s = settle(data.rank, result, api.rankStop); data.rank = s.rec; write(); return s; },
     setRank(rec) { data.rank = cleanRank(rec, data.rank.seed); write(); return api.rank; },   // dev mode only
     // --- the Coliseum win streak (v2.154) ---
     get streak() { return { ...data.coliseumStreak }; },

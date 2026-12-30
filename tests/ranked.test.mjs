@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft } from '../src/ranked.js';
+import { DEMO } from '../src/demo.js';
 import { QUICK } from '../src/quickQuota.js';
 import { ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
 import { createForesight } from '../src/foresight.js';
@@ -19,6 +20,16 @@ test('a rival guards every new rank: stop at 100, win the rank-up fight, the doo
   const lost = settle(s.rec, 'loss'); assert.equal(lost.rec.div, 2); assert.ok(!atGate(lost.rec) && lost.rec.pts === 88);
   s = settle(s.rec, 'win'); assert.equal(s.rec.div, 3); assert.equal(s.rec.gate, 1); assert.ok(s.rank);
   s = settle({ ...s.rec, div: 2, pts: 95, streak: 0 }, 'win'); assert.equal(s.rec.div, 3, 'no second rank-up fight after a drop');
+});
+test('the demo climb ends at Bronze I: the rank is safe there, fights go on for nothing; the full game never stops', () => {
+  const stop = DEMO.rankStop; assert.equal(rankName(stop), 'Bronze I');
+  let s = settle(at({ div: 1, pts: 90, streak: 4 }), 'win', stop); assert.equal(s.move, 'stop'); assert.equal(s.rec.div, 2); assert.equal(s.rec.pts, 0); assert.equal(s.rec.best, 2);
+  for (const w of ['loss', 'loss', 'win', 'win', 'win', 'win', 'draw', 'loss']) { const old = s.rec; s = settle(old, w, stop); assert.equal(s.delta, 0); assert.equal(s.move, null); assert.equal(s.rec.div, 2); assert.equal(s.rec.pts, 0); assert.equal(s.rec.n, old.n + 1); assert.ok(!atGate(s.rec)); }
+  assert.equal(s.rec.wins, 5); assert.equal(s.rec.losses, 3);
+  assert.equal(settle(at({ div: 1, pts: 90 }), 'win').move, 'up'); assert.equal(settle(at({ div: 1, pts: 5 }), 'loss', stop).rec.pts, -7);
+  const st = mem(), d = createProfile(st, { demo: DEMO }), full = createProfile(mem()); assert.equal(full.rankStop, null);
+  for (let i = 0; i < 30; i++) { d.settleRank('win'); full.settleRank('win'); }
+  assert.ok(d.rankDone && d.rank.div === 2 && d.rank.wins === 30); assert.ok(full.rank.div > 2 && !full.rankDone); assert.ok(createProfile(st, { demo: DEMO }).rankDone);
 });
 test('losing: a 30 point cushion, then you drop; Bronze III is the floor', () => {
   let s = settle(at({ div: 12, gate: 4, pts: 0 }), 'loss'); assert.equal(s.rec.div, 12); assert.equal(s.rec.pts, -23);
