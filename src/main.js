@@ -2776,7 +2776,7 @@ async function showAbility(ev, fx, sfx) {
     await tween(200, (k) => { v.body.position.set(dx * (1 - k), 0, dz * (1 - k)); if (v.ink) v.ink.lean = -sx * 0.35 * (1 - k); });
     if (v.ink) { v.ink.lean = 0; v.ink.setFrame(restFrame(v)); }
     await finishHits(ev.hits, red);
-    logLine('<b>' + nm(u) + '</b> swings a Red Arc: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + '.', side);
+    logLine('<b>' + nm(u) + '</b> uses ' + (abilityOf(u) || { name: 'Red Arc' }).name + ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + '.', side);
   } else if (ev.id === 'horusStrike') {  // Horus Blade: emerald slash through the armour
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 120); sfx.windup();
