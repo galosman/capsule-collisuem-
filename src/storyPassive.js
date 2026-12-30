@@ -13,9 +13,8 @@ export const TRACKS = {
   tactician: { name: 'Tactician', color: '#ffd75a', per: 0.1, apEvery: 3, text: 'Your ULT fills faster, +1 AP every 3 points' }
 };
 export const TRACK_IDS = Object.keys(TRACKS);
-export const TRACK_MAX = 10, LEVEL_MAX = 30;   // Justin: up to level 30, so 29 points, one short of all three tracks full
+export const LEVEL_MAX = 10, TRACK_MAX = LEVEL_MAX - 1;   // Justin 2026-12-30: "go back to level ten... lets make this game hard, Elden Ring did fine" (was 30)
 export const MATCH = 0.03;   // what the enemy gets back (damage dealt and taken) per point you have up to its own level
-export const FADE = 0.5;    // every point ABOVE the fight's level takes back this much of that (Justin 2026-12-29: level 30 is the casual way through). At its own level a fight is untouched.
 
 // lv = the fight's level, xp = what a win pays. `once` = only the first win.
 export const FIGHTS = {
@@ -26,7 +25,7 @@ export const FIGHTS = {
   'out-passes': { lv: 6, xp: 80 }, 'out-strippers': { lv: 6, xp: 80 }, 'out-drain': { lv: 6, xp: 80 },
   'sou-goons': { lv: 7, xp: 80 }, 'sou-yard': { lv: 7, xp: 80 }, 'sou-canal': { lv: 7, xp: 80 },
   'tol-crew': { lv: 2, xp: 50 }, 'tol-robbers': { lv: 2, xp: 50 }, toll: { lv: 2, xp: 60, once: true }, petbeast: { lv: 3, xp: 90, once: true }, rafi: { lv: 3, xp: 70, once: true },
-  serpent: { lv: 8, xp: 200, once: true }, beak: { lv: 10, xp: 250, once: true }, valen: { lv: 12, xp: 300, once: true }
+  serpent: { lv: 8, xp: 200, once: true }, beak: { lv: 10, xp: 250, once: true }, valen: { lv: 10, xp: 300, once: true }
 };
 export const fightLevel = (id) => (FIGHTS[id] ? FIGHTS[id].lv : 0);
 
@@ -40,9 +39,13 @@ export const stepAt = (level) => (level >= LEVEL_MAX ? 0 : stepOf(level));
 export const levelAt = (xp) => levelInfo(xp).level;
 
 // Points per track, cleaned up: whole numbers, at most TRACK_MAX each and never more than the level has given.
+// Too many = the same mix, scaled down (biggest remainder first), so an old save from the time of level 30 keeps its style.
 export function cleanPoints(pts, level) {
-  const out = {}; let left = level - 1;
-  for (const t of TRACK_IDS) { out[t] = Math.max(0, Math.min(TRACK_MAX, left, Math.floor(pts && pts[t]) || 0)); left -= out[t]; }
+  const own = Object.fromEntries(TRACK_IDS.map((t) => [t, Math.max(0, Math.min(TRACK_MAX, Math.floor(pts && pts[t]) || 0))]));
+  const n = spent(own), room = Math.max(0, level - 1); if (n <= room) return own;
+  const share = TRACK_IDS.map((t) => ({ t, v: own[t] * room / n })), out = Object.fromEntries(share.map((s) => [s.t, Math.floor(s.v)]));
+  let left = room - spent(out);
+  for (const s of share.sort((a, b) => (b.v % 1) - (a.v % 1))) if (left > 0 && own[s.t] > out[s.t]) { out[s.t]++; left--; }
   return out;
 }
 export const spent = (pts) => TRACK_IDS.reduce((n, t) => n + (pts[t] || 0), 0);
@@ -57,7 +60,7 @@ export function trackText(t, n) {
 // `f` = the fight's level where it isn't in FIGHTS (prologues, levelSync.js).
 export function grownFor(pts, fightId, f = FIGHTS[fightId]) {
   const n = spent(pts); if (!f || !n) return null;
-  const own = f.lv - 1, even = 1 + MATCH * Math.max(0, Math.min(own, n) - FADE * Math.max(0, n - own)), T = TRACKS;
+  const even = 1 + MATCH * Math.min(f.lv - 1, n), T = TRACKS;
   return { deal: (1 + T.striker.per * pts.striker) / even, take: even / (1 + T.protector.per * pts.protector),
     ult: 1 + T.tactician.per * pts.tactician, ap: Math.floor(pts.tactician / T.tactician.apEvery) };
 }

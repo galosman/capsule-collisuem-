@@ -153,7 +153,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.235.0';
+const VERSION = '2.236.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3850,7 +3850,7 @@ function paintPassive(w, id, first) {
   const f = FIGHTS[id], help = w === 'player' ? null : syncHelp();
   if (!f) { const r = w === 'player' ? payPrologue(id) : null; passiveUI.result(r && r.after > r.before ? r : null, '', help); return; }
   if (w === 'player') { ex.save.setCharm(null); passiveUI.result(!f.once || first ? ex.save.addXp(f.xp) : null); return; }
-  passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + 'Beat story packs, new or old, to level up and come back stronger.' : '', help);
+  passiveUI.result(null, f.once ? 'This is a level ' + f.lv + ' fight' + (ex.save.level > f.lv ? '. ' : ' and you are level ' + ex.save.level + '. ') + (ex.save.levelInfo.need ? 'Beat story packs, new or old, to level up and come back stronger.' : 'That is the top level: a different squad or ULT can turn it.') : '', help);
 }
 
 function finishGame() {

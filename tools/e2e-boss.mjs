@@ -9,10 +9,10 @@ const browser = await launch(), ctx = await browser.newContext({ viewport: { wid
 const page = await ctx.newPage(), logs = []; watch(page, logs, { closeCam: false }); if (!process.env.URL) await installRoutes(page, ROOT);
 const ev = (f, a) => page.evaluate(f, a), ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const until = (f, ms = 60000) => page.waitForFunction(f, null, { timeout: ms, polling: 200 }).then(() => true, () => false), shot = (n) => page.screenshot({ path: `${SCRATCH}/boss-${tag}-${n}.png` });
-await page.addInitScript(({ zone, at }) => {
+await page.addInitScript(({ zone, at, top }) => {
   if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
-  localStorage.setItem('capsule.explore.v1', JSON.stringify({ gold: 0, caches: [], cleared: ['ash-ember', 'ash-tide', 'ash-enforcer', 'khe-dune', 'khe-pyre', 'khe-tomb', 'the-riot', 'the-rail', 'the-hq', ...(zone === 'therma' ? ['khe-boss'] : [])], pos: { [zone]: { x: at[0], z: at[1], face: 0 } }, offers: {}, seen: ['khemet-arrive', 'khemet-ward', 'khemet-boss', 'therma-arrive', 'therma-cordon', 'therma-boss', 'ashford-gate'], where: zone }));
-}, B);
+  localStorage.setItem('capsule.explore.v1', JSON.stringify({ ...(top ? { xp: 11600, pts: { protector: 10, striker: 10, tactician: 9 } } : {}), gold: 0, caches: [], cleared: ['ash-ember', 'ash-tide', 'ash-enforcer', 'khe-dune', 'khe-pyre', 'khe-tomb', 'the-riot', 'the-rail', 'the-hq', ...(zone === 'therma' ? ['khe-boss'] : [])], pos: { [zone]: { x: at[0], z: at[1], face: 0 } }, offers: {}, seen: ['khemet-arrive', 'khemet-ward', 'khemet-boss', 'therma-arrive', 'therma-cordon', 'therma-boss', 'ashford-gate'], where: zone }));
+}, { ...B, top: !!process.env.TOP });
 await page.goto(URL, { waitUntil: 'load' }); await page.waitForTimeout(1500); console.log('version', await ev(() => window.__capsule.version));
 await page.tap('#btnExplore'); await page.waitForTimeout(1500);
 ok((await page.textContent('#xAct')).includes('CHALLENGE'), 'boss can be challenged'); await page.tap('#xAct');
@@ -33,6 +33,10 @@ const after = await ev((l) => l.map(([id]) => window.__capsule.state.units.find(
 // losing
 const lose = async () => { await until(() => window.__capsule.state.turn === 'player'); await page.waitForTimeout(600); await ev(() => window.__capsule.forceEnd('enemy', 'symbol')); await until(() => !document.getElementById('result').classList.contains('hidden')); await page.waitForTimeout(500); };
 await lose(); ok(await page.isVisible('#btnRetry') && !(await page.$('#btnHelp')), 'loss: FIGHT AGAIN, no help'); ok(/level \d fight/.test(await page.textContent('#resultLv')), 'it says how to get stronger: ' + await page.textContent('#resultLv')); await shot('lost');
+if (process.env.TOP) {   // TOP=1: an old level 30 save at the top level 10, up to the first loss
+  const t = await page.textContent('#resultLv'), m = await ev(() => window.__capsule.explore().save.points); ok(/LV 10/.test(t) && /highest level/.test(t) && /top level/.test(t) && !/level up and/.test(t), 'top level: ' + t);
+  ok(m.protector === 3 && m.striker === 3 && m.tactician === 3, 'the old mix, scaled down'); await page.tap('#btnPassive'); await page.waitForTimeout(400); await shot('top'); ok(!logs.some((l) => l.startsWith('[pageerror]')), 'no errors'); await browser.close(); process.exit();
+}
 await page.tap('#btnPassive'); await page.waitForTimeout(400); const free = await ev(() => window.__capsule.explore().save.freePoints); ok(free >= 3, 'points from an old save: ' + free); await shot('passive');
 const sb = await ev(() => { const b = document.querySelector('#plOv .sheet').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }); ok(sb, 'passive screen fits');
 for (const t of ['striker', 'tactician', 'tactician', 'tactician'].slice(0, free)) await page.tap(`#plOv [data-t=${t}][data-d="1"]`);

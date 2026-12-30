@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.235.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.236.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -602,9 +602,9 @@ Current version: **2.235.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Prologues: cap 3 (`syncCap` on the origin's card in campaign.js, null = none), USE FULL LEVEL per prologue on Origin Select and on the lose screen (campaignSave `full`). In a prologue the enemy never answers your points. Their fights now pay Story XP once (`PROLOGUE_XP`), quietly unless you level up. Before this, prologues ignored the level completely.
   - Main story: full level by default, switch LEVEL SYNC on the passive page (`storySync`) = never more than the fight's own level. Replaces the older "no help" rule: both switches are Justin's, never lock a reward behind them, no shaming.
   - Ranked's first three promotions give one Story level each, up to level 3 (`rankGift(best)`, idempotent, run at every start too).
-  - `LEVEL_MAX` is 30 now (was 31). Phattra's card has the HARD START badge (`difficultyWarning`), her tomb raid isn't built.
+  - Phattra's card has the HARD START badge (`difficultyWarning`), her tomb raid isn't built.
   - Tests `tests/levelSync.test.mjs`, `tools/e2e-levelsync.mjs W H tag` (PART=clamp | fresh | story, URL env without a query for live), sims `node tools/sync-sim.mjs 100 tomb` (header; solid and casual player at every level).
-  - v2.210 a boss gives its matching bonus back above its own level (`FADE` in storyPassive.js; coordinator's call on Justin's "Lv. 30 is the casual way through"). At or below a fight's own level nothing changed. Casual computer at level 20 / 30: Serpent 53 / 91%, Mayor 56 / 87, London Beak 64 / 96 (300 fights each; before 21 / 67, 33 / 64, 35 / 78). Older sims above a boss's own level in this file are from before.
+  - v2.236 THE TOP LEVEL IS 10 (Justin 2026-12-30: "go back to level ten... lets make this game hard, Elden Ring did fine"). `LEVEL_MAX` 10, so 9 points, all may go into one track. Replaces every older note about level 30, `FADE` (gone) and "casual accessibility valve". Old saves keep their XP; too many points are scaled down with the same mix (`cleanPoints`). No fight has a level above 10 (tested). Win rates at level 10, 200 fights, solid / casual computer: Ankhara 72 / 13%, Mayor 50 / 3, Auctioneer 41 / 2, Serpent 21 / 0, London Beak 13 / 6.
 - Touch controls + camera (v2.209, Justin 2026-12-29, dev notes 5 to 8; how = Claude's picks). Replaces every older note about the BEHIND camera in fights, the big ULT panel and which piece a tap hits.
   - Aiming a ULT, a commander's dome or Therma's shield = `body.ultAim`: one slim bar (`aimBar` in commanderUI.js) with a face for everybody it can go on (×n = how many it catches there), USE, and size / element behind ONE button (`#aimMore`, `#aimFlip` when there are only two). On phones the other buttons step aside. A NEW kind of target = a branch in `aimPlan()` (main.js); LB / RB, arrows, Tab and the number keys walk the same list. On maps over 10x10 the sky view comes closer to the picked person (`skyFocus`).
   - Taps: `src/tapPick.js` (pure) decides, `pick()` in main.js feeds it. A blue / gold tile wins over a bystander covering it, a near miss snaps to the closest useful spot, a 2-slot piece can be tapped on either tile and lands with whichever half fits (`landing`). `node tools/tap-audit.mjs W H maps squad types` = share of tiles a thumb hits (was 80 to 95% in the close view, now 100%). Hook `__capsule.pickAt(x, y)`.
