@@ -32,6 +32,13 @@ ok(await ev(() => document.body.classList.contains('xChanting')), 'the crowd cha
 // 3. Therma City afterwards
 await start(); await nap(1500); ok(await ev(() => __capsule.explore().zone.id === 'therma' && __capsule.explore().walker === 'cmd:phattra'), 'Therma City: you are your commander again, not Seraphina'); ok(await quiet() && await ev(() => document.getElementById('xGoal').classList.contains('hidden')), 'no scene, no objective');
 await ev(() => { const e = __capsule.explore(); e.me.x = 9.5; e.me.z = 12.9; }); await nap(3500); const talk = await ev(() => [...document.querySelectorAll('.xb')].map((e) => e.textContent).join(' / ')); ok(!/cleanse|Seraphina|Art Cleanser/i.test(talk), 'nobody takes you for her: ' + talk); await shot('therma');
+// nobody talks by themselves; TALK = one line, gone when you walk off
+{ const lines = () => ev(() => [...document.querySelectorAll('.xb:not(.mark)')].map((e) => e.textContent).join(' | ')), folk = await ev(() => __capsule.explore().zone.npcs.filter((n) => !n.walk && !n.hours).map((n) => [n.x, n.z])); let loud = '', met = 0;
+  const to = (q) => ev(([x, z]) => { const m = __capsule.explore().me; m.x = x + 0.5; m.z = z + 1.4; }, q);
+  for (const q of folk) { await to(q); await nap(350); loud += await lines(); if (await ev(() => (__capsule.explore().near || {}).kind === 'npc')) met++; }
+  ok(!loud && met >= 5, `past ${met} people, not a word ` + loud);
+  let last = ''; for (const q of folk) { await to(q); await nap(350); if (await ev(() => (__capsule.explore().near || {}).kind !== 'npc')) continue; await click('xAct'); await nap(300); const a = await lines(); await click('xAct'); await nap(300); const z = await lines(); ok(a && z && !/ \| /.test(a + z), 'TALK: ' + a + ' / ' + z); await shot('talk'); last = q; break; }
+  const away = folk.find((q) => Math.hypot(q[0] - last[0], q[1] - last[1]) > 9); await to(away); await nap(400); ok(await lines() === '', 'walk off and it is gone'); }
 // your own pick is what counts: another leader = another walker, and still no story of hers in the city
 ok(await lead('seraphina'), 'Seraphina leads now'); await click('xMenu'); await nap(800); await start(); ok(await ev(() => __capsule.explore().walker) === 'cmd:seraphina' && await quiet(), 'you walk as her because you picked her, no scene starts');
 await ev(() => { __capsule.explore().playScene('therma-boss'); }); await until(() => __capsule.explore().scene === 'therma-boss');

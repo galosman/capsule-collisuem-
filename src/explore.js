@@ -947,7 +947,7 @@ export function initExplore(deps) {
     });
     const caches = zone.caches.map((c) => { const k = chest(); k.root.position.set(X(c.x + 0.5), 0, Z(c.z + 0.5)); k.root.rotation.y = Math.PI / 4; scene.add(k.root); return { c, k }; });
     const mates = (mission ? mission.party : []).map((type) => { const cmd = type.startsWith('cmd:') ? type.slice(4) : null, v = hubModel(cmd ? 'symbol' : type, 'player', cmd, 0.95); v.root.add(blob(0.34)); scene.add(v.root); const dry = !grid || !isSolid(grid, Math.floor(me.x), Math.floor(me.z + 0.9)); return { type, v, x: me.x, z: me.z + (dry ? 0.9 : 0), face: 0, moving: false }; });
-    const npcs = zone.npcs.filter((n) => !n.still || art.ink).map((n, i) => { const p = person(n); if (n.still) p.root.visible = !!p.ud; else p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = n.still ? 2.3 : n.face !== undefined ? n.face : i; scene.add(p.root); return { n, p, line: 0, phase: i * 1.7 }; });
+    const npcs = zone.npcs.filter((n) => !n.still || art.ink).map((n, i) => { const p = person(n); if (n.still) p.root.visible = !!p.ud; else p.root.add(blob(0.26)); p.root.position.set(X(n.x + 0.5), 0, Z(n.z + 0.5)); p.root.rotation.y = n.still ? 2.3 : n.face !== undefined ? n.face : i; scene.add(p.root); return { n, p, line: -1, phase: i * 1.7 }; });
     const trader = zone.trader ? townsperson(0x6a4a2a, 0x2a1e14) : null; if (trader) { trader.root.position.set(X(zone.trader.x), 0, Z(zone.trader.z - 0.4)); scene.add(trader.root); }
     if (art.ink) { for (const o of npcs) if (!o.p.ud) inkifyTree(o.p.root, { convert: false }); if (trader) inkifyTree(trader.root, { convert: false }); for (const o of caches) inkifyTree(o.k.root, { convert: false }); }
     let post = null;   // v2.84 travel point: a signpost you can walk through, on a violet ring
@@ -1165,32 +1165,30 @@ export function initExplore(deps) {
   }
   function inside(key) { const el = bubbles.get(key), w = el.offsetWidth / 2 + 8; el.style.left = Math.max(w, Math.min(innerWidth - w, parseFloat(el.style.left))) + 'px'; }   // never cut off at the side of a phone
   const far = (o) => { const c = entityCentre(o.n, true); return Math.hypot(me.x - c.x, me.z - c.z); };
+  const sayOf = (o) => { const l = o.n.night && dark() ? o.n.night : o.n.lines; return l[Math.max(0, o.line) % l.length]; };
   function updateBubbles(T) {
     for (const el of bubbles.values()) el.dataset.seen = '';
     const theirs = !scene && haul.bubbles();   // the two of them are talking: nobody else does
-    const reach = zone.crowd ? 2.2 : RANGE.bubble;   // in a crowd you have to walk up to somebody
-    const chatty = zone.crowd && !zone.banter ? built.npcs.filter((o) => !o.n.away).sort((p, q) => far(p) - far(q))[0] : null;
-    if (zone.banter && !scene && !mission) {   // the people of a room talk to each other; TALK = one of them answers you first
-      const talk = built.banter || (built.banter = banterTalk(zone.banter)), told = built.npcs.find((o) => o.told > T);
-      if (told) talk.pause(T, 1.5);
-      const l = told ? { who: told.n.id, text: told.n.lines[told.line % told.n.lines.length] } : talk.at(T), o = l && built.npcs.find((q) => q.n.id === l.who);
+    // Nobody talks by themselves (Justin 2026-12-30: "only when you talk to them"): TALK sets o.told, walking off ends it.
+    const talking = scene || theirs ? null : built.npcs.find((o) => o.told > T && !o.n.away && far(o) < RANGE.earshot);
+    if (zone.banter && !scene && !mission) {   // a room: whoever you talk to answers, then the others chime in once
+      const talk = built.banter || (built.banter = banterTalk(zone.banter)), told = talking;
+      if (told) { talk.pause(T, 1.2); built.chat = 'soon'; }
+      const l = !built.chat ? null : told ? { who: told.n.id, text: sayOf(told) } : talk.at(T), o = l && built.npcs.find((q) => q.n.id === l.who);
+      if (l && !told) built.chat = 'on'; else if (!l && built.chat === 'on') built.chat = null;   // one conversation, then quiet again
       if (o) {
         const c = entityCentre(o.n, true); if (l.crash) { o.jolt = T; quake = Math.max(quake, 0.5); sfx.block(); }
         bubble('banter', l.text, X(c.x), 2.35, Z(c.z)); inside('banter');
       }
-    } else for (const o of built.npcs) {
-      if (o.n.away || (chatty && o !== chatty)) continue;   // a packed street: only whoever is nearest talks, or the bubbles pile up
-      const c = entityCentre(o.n, true), says = o.n.night && dark() ? o.n.night : o.n.lines;
-      if (theirs || (mission && !(near && near.e === o.n))) continue;   // crowded story rooms: only the person you are next to speaks
-      if (Math.hypot(me.x - c.x, me.z - c.z) < reach) { bubble('n' + o.n.id, says[o.line % says.length], X(c.x), 1.75, Z(c.z)); inside('n' + o.n.id); }
+    } else if (talking) {
+      const n = talking.n, c = entityCentre(n, true); bubble('n' + n.id, sayOf(talking), X(c.x), 1.75, Z(c.z)); inside('n' + n.id);
     }
     const folk = zone.fans && !scene && built.scene.getObjectByName('crowd');
-    if (folk && folk.visible && !(chatty && far(chatty) < reach)) {
+    if (folk && folk.visible && !talking) {
       const f = (built.fans || (built.fans = fanTalk(zone.fans)))(T, folk.userData.crowd.list, me);
       if (f) { bubble('fan', f.text, X(f.p.x + f.p.px), 2.15, Z(f.p.z + f.p.pz)); inside('fan'); }
     }
-    if (zone.trader && Math.hypot(me.x - zone.trader.x, me.z - zone.trader.z) < RANGE.bubble) bubble('trader', zone.trader.line, X(zone.trader.x), 2.0, Z(zone.trader.z - 0.4));
-    if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c && Math.hypot(me.x - c.x, me.z - c.z) >= RANGE.bubble) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
+    if (!mission && !scene) for (const e of offers(zone, save.seen, save.cleared)) { const n = zone.npcs.find((q) => q.id === e.giver), c = n && entityCentre(n, true); if (c) bubble('job' + e.id, '!', X(c.x), 1.9, Z(c.z), 'mark'); }   // v2.179 somebody has a job for you
     if (near && near.kind !== 'npc') {
       const c = entityCentre(near.e, near.kind === 'cache'), red = near.kind === 'encounter';
       bubble('mark', red && !mission ? '⚔' : '!', X(c.x), red ? 1.9 : near.kind === 'exit' ? 1.2 : 1.25 + 0.06 * Math.sin(T * 6), Z(c.z), 'mark' + (red ? ' red' : ''));
@@ -1208,7 +1206,7 @@ export function initExplore(deps) {
     if (n.kind === 'spot') return useSpot(n.e);
     if (n.kind === 'travel') return openTravel();
     if (n.kind === 'npc' && errandWith(n.e)) return;
-    if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); o.line++; o.told = T + 3.5; sfx.select(); return; }
+    if (n.kind === 'npc') { const o = built.npcs.find((x) => x.n === n.e); for (const q of built.npcs) q.told = 0; o.line++; o.told = T + 2.4 + sayOf(o).length * 0.05; sfx.select(); return; }
     if (n.kind === 'exit') { if (exitOpen(n.e, done)) return travel(n.e); if (bondOpen(n.e)) return deps.onBond(); sfx.error(); toast('🔒 ' + n.e.msg); }
   }
   /* ---------- errands (v2.179, errands.js): small jobs in a city ---------- */
@@ -1249,7 +1247,7 @@ export function initExplore(deps) {
   }
   function paintShop() {
     const offers = CARDS_ON ? save.offers(zone.id, profile.collection) : [], list = $('xShopList'); list.innerHTML = '';
-    $('xShopInfo').innerHTML = 'You have <span class="gold">◆ ' + save.gold + ' gold</span>. Win wild fights and open caches to earn more.';
+    $('xShopInfo').innerHTML = (zone.trader.line ? '“' + zone.trader.line + '”<br>' : '') + 'You have <span class="gold">◆ ' + save.gold + ' gold</span>. Win wild fights and open caches to earn more.';
     // v2.19: the Black Market Thug is for hire here too (until he is on your roster).
     for (const [id, h] of Object.entries(HUMAN_UNLOCK)) {
       if (!h.price || profile.earned(id) || profile.demoLocked(id)) continue;
@@ -1927,7 +1925,7 @@ export function initExplore(deps) {
       if (o.n.walk && bb && bb.has && bb.has('walk') && !o.act && !o.n.frame) { const w = o.going && !scene ? 'walk' : 'idle'; if (bb.state !== w) bb.setFrame(w); if (o.going) { bb.tick(T); o.p.body.position.y = 0; } }   // v2.178 a drawn walk
       if (drawn) bb.tick(T);
       const c = entityCentre(o.n, true);
-      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.bubble && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z) + (o.n.shy ? Math.PI : 0);   // shy = turns away (v2.148)
+      if (Math.hypot(me.x - c.x, me.z - c.z) < RANGE.notice && o.n.face === undefined) o.p.root.rotation.y = Math.atan2(me.x - c.x, me.z - c.z) + (o.n.shy ? Math.PI : 0);   // shy = turns away (v2.148)
     }
     if (built.post) built.post.userData.gem.rotation.y = T * 1.2;
     if (built.trader) built.trader.body.rotation.y = Math.sin(T * 0.8) * 0.4;

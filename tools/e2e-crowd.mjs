@@ -24,8 +24,11 @@ await ev(() => { const e = __capsule.explore(); __capsule.profile.setCommander('
 await ev(() => { const e = __capsule.explore(); e.travel(e.zone.exits[0]); }); await until(() => __capsule.explore().zone.id === 'therma' && !__capsule.explore().busy); ok(await ev(() => __capsule.explore().walker) === 'cmd:seraphina', 'you walk as your Story commander');
 // The war room: the four talk to each other, and one of them answers you.
 await ev(() => { const e = __capsule.explore(); e.travel(e.zone.exits.find((x) => x.id === 'warroom')); }); ok(await until(() => __capsule.explore().zone.id === 'warroom' && !__capsule.explore().busy), 'up to the war room');
+await nap(5000); ok(await ev(() => !document.querySelector('.xb:not(.mark)')), 'quiet until you talk to somebody');
+await ev(() => { const e = __capsule.explore(); e.me.x = 13.6; e.me.z = 5; }); await nap(700); await ev(() => document.getElementById('xAct').click());
 const seen = new Set(); for (let i = 0; i < 110 && seen.size < 3; i++) { const t = await ev(() => [...document.querySelectorAll('.xb:not(.mark)')].filter((e) => e.style.display !== 'none').map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.left >= 0 && r.right <= innerWidth]; })); for (const [s, fits] of t) { if (!seen.has(s)) { if (!fits) ok(false, 'cut off: ' + s); if (!seen.size) await shot('war'); } seen.add(s); } await nap(400); }
 ok(seen.size >= 3, 'banter: ' + [...seen].join(' / '));
-await ev(() => { const e = __capsule.explore(); e.me.x = 13.6; e.me.z = 5; }); await nap(700); await ev(() => document.getElementById('xAct').click()); await nap(500); const said = await ev(() => [...document.querySelectorAll('.xb')].map((e) => e.textContent).join('|')); ok(/radio is off|talk to them first/.test(said), 'Kwame answers: ' + said); await shot('kwame');
+await nap(9000); ok(await ev(() => !document.querySelector('.xb:not(.mark)')), 'then it is quiet again');
+await ev(() => document.getElementById('xAct').click()); await nap(500); const said = await ev(() => [...document.querySelectorAll('.xb')].map((e) => e.textContent).join('|')); ok(/radio is off|talk to them first/.test(said), 'Kwame answers: ' + said); await shot('kwame');
 const errs = log.filter((l) => /pageerror|Error/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
 await b.close(); process.exit(bad ? 1 : 0);
