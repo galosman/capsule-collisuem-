@@ -119,6 +119,8 @@ import { initDailyUI } from './dailyUI.js';
 import { goalText, goalMet, QUICK_GOALS } from './goals.js';
 import { bestPlay, noteKo } from './bestPlay.js';
 import { initSkillText, moreHTML, shortSkill } from './skillText.js';
+import { PRESETS, PRESET_IDS, presetTeam, sameTeam } from './presets.js';
+import { initPresetsUI } from './presetsUI.js';
 import { initResultExtras } from './resultExtras.js';
 import { STREAK_TITLES } from './streak.js';
 import { QUICK, isQuickPack, packFight, firstSlots } from './quickQuota.js';
@@ -144,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.214.0';
+const VERSION = '2.215.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4336,6 +4338,7 @@ function gpRoot() {
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
   if ((e = vis('daily'))) return { el: e, back: () => $('dyBack').click() };
   if ((e = vis('flex'))) return { el: e, back: () => col.closeFlex() };
+  if ((e = vis('ready'))) return { el: e, back: () => $('rdClose').click() };
   if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
   if ((e = vis('deck'))) return { el: e, back: () => $('btnDeckDone').click() };
   if ((e = vis('result'))) return { el: e, back: null };
@@ -4692,7 +4695,7 @@ function paintTeam() {
   for (let i = teamSlots(teamDraft); i < teamSize; i++) { const b = document.createElement('button'); b.className = 'tslot'; b.textContent = 'EMPTY'; slots.appendChild(b); }
   list.classList.toggle('compact', settings.teamView !== 'details');
   $('btnTeamView').textContent = settings.teamView === 'details' ? 'COMPACT' : 'DETAILS';
-  paintTeamChips();
+  paintTeamChips(); presetsUI.paintButton(!inStory(), presetNow());
   const q = $('teamSearch').value.trim().toLowerCase(), chip = TEAM_CHIPS.find((c) => c.id === teamChip) || TEAM_CHIPS[0];
   let shown = 0;
   for (const type of DEMO_ON ? demoOrder(ROSTER) : ROSTER) {
@@ -4714,6 +4717,40 @@ function paintTeam() {
   $('teamInfo').textContent = n === teamSize ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (teamSize - n) + ' more slot' + (teamSize - n > 1 ? 's' : '') + ' (' + n + '/' + teamSize + ')';
   $('btnTeamDone').textContent = n === teamSize ? 'DONE' : 'FILL ' + (teamSize - n) + ' MORE';
 }
+/* team presets (v2.215): presets.js has the ready-made teams, profile.myTeams the player's own, presetsUI.js the page. Free modes only: Story mode has the people you earned. */
+const presetGet = (id) => PRESETS[id] || profile.myTeams.find((t) => t.id === id);
+const presetSquad = (id, n) => (PRESETS[id] ? presetTeam(id, n) : profile.fitTeam(presetGet(id).squad, n));
+const presetNow = () => [...PRESET_IDS, ...profile.myTeams.map((t) => t.id)].find((id) => { const p = presetGet(id); return p.cmd === profile.commander && (p.adv || null) === fieldAdv() && sameTeam(presetSquad(id, teamSize), teamDraft || []); }) || null;
+// Sets the squad for this fight size. A ready-made one also for the sizes the game itself brings (3v3, 5v5, 6v6) where you never built one of your own.
+function usePreset(id) {
+  const p = presetGet(id), was = settings.oldTeam || { teams: {} }, kept = [];
+  if (!presetNow()) { was.cmd = profile.commander; was.adv = fieldAdv(); }
+  for (const n of new Set([teamSize, ...(PRESETS[id] ? [3, 5, 6] : [])])) {
+    const mine = profile.ownTeam(n);
+    if (n !== teamSize && mine) { kept.push(n + 'v' + n); continue; }
+    if (mine || !was.teams[n]) was.teams[n] = profile.teamFor(n);
+    profile.setTeamFor(n, presetSquad(id, n));
+  }
+  settings.field = { ...(settings.field || {}) }; if (p.adv) settings.field[p.cmd] = p.adv; else delete settings.field[p.cmd];
+  profile.setCommander(p.cmd); settings.oldTeam = was; saveSettings(); presetDone(p.name + ' is ready, ' + COMMANDERS[p.cmd].name + ' leads.' + (kept.length ? ' Your own ' + kept.join(' and ') + ' squad stays.' : ''));
+}
+function presetBack() {
+  const was = settings.oldTeam; delete settings.oldTeam;
+  for (const [n, t] of Object.entries(was.teams)) profile.setTeamFor(+n, t);
+  if (was.cmd && profile.setCommander(was.cmd)) { settings.field = { ...(settings.field || {}) }; if (was.adv) settings.field[was.cmd] = was.adv; else delete settings.field[was.cmd]; }
+  saveSettings(); presetDone('Your old team is back.');
+}
+function presetDone(text) {
+  teamDraft = profile.teamFor(teamSize); idleKey = null; paintTeam(); $('teamInfo').textContent = text; document.querySelector('#team .sheet').scrollTop = 0;
+  myLazyArt().then(() => { idleKey = null; if (menuOpen) refreshIdle(); });
+}
+const presetsUI = initPresetsUI({
+  sfx, size: () => teamSize, on: presetNow, open: (id) => !DEMO_ON || !PRESETS[id] || !!PRESETS[id].demo, get: presetGet, squad: presetSquad, use: usePreset, canGoBack: () => !!settings.oldTeam, goBack: presetBack,
+  mine: () => profile.myTeams, full: () => teamSlots(teamDraft) === teamSize, changed: () => paintTeam(),
+  save: (name, id) => profile.saveMine(id ? { name } : { name, cmd: profile.commander, adv: fieldAdv(), squad: teamDraft }, id), drop: (id) => profile.dropMine(id),
+  pic: (t, locked) => (locked ? monsterThumb(t) : tilePic(t) || monsterThumb(t)), nameOf: (t) => CONFIG.monsters[t].name, cmdName: (id) => COMMANDERS[id].name,
+  face: (id, locked) => { const q = !locked && portraitEntry(id); return q ? q.src : monsterThumb('symbol', 'player', 128, id); }
+});
 // v2.28 quick filters: one active chip at a time; the search box matches any text on a tile (name, element,
 // class, ability, perks), every word must match.
 const TEAM_CHIPS = [

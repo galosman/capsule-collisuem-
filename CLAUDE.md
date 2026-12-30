@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.214.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.215.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -579,6 +579,12 @@ Current version: **2.214.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `node tools/ult-stack-sim.mjs stack | bars` (MODE=duel | quick | circle | big). The same squad with its ULTs against itself without them, 4 ULTs (3 in a 3v3): duel 62%, Quick Quota 68%, circle 83%. With one ULT 54 / 59 / 71%. Those squads against squads that never had any, without and with the rule: 78 / 68, 68 / 48, 90 / 59%.
   - Kept as hard as before (the stand-in squad has these four): city packs `QUICK.pack` 0.63, Ankhara 0.63, ladder S2 0.72, ranked ratings. 19 Daily Fights had become one-sided and were replaced, none before day 8 (`FIX=8 node tools/daily-make.mjs 96 24`).
   - Tests that check how the one-slot ULTs work set `ULT_RULE.slots = 1` first (browser: `__capsule.ultRule.slots = 1`). Tests `tests/ultRule.test.mjs`, `tools/e2e-mult.mjs`.
+- Team presets (v2.215, Justin 2026-12-30: "5 should do", beginner friendly, a 3 tip guide each, "make sure 2 beginner teams are available for the demo", then "add the preset system and general"): the TEAM PRESETS button in Edit Team, free modes only (hidden in Story mode). Names, squads and tips are Claude's picks.
+  - `src/presets.js` = the five ready-made ones as data (header says how to change one): Fast Hands (Kael) + Stand Together (Orphan Man) are the demo's two, Sharpshooters (Seraphina), Never Down (Therma), One Big Hit (Cleo). One list per team, most important first, covers 1v1 to 8v8; whoever a tip names has to be in it at 3v3, 5v5 and 6v6 (tested). USE sets the leader too, and the squads for this size + 3v3 / 5v5 / 6v6, except sizes where the player built their own (`profile.ownTeam`). PUT MY OLD TEAM BACK = `settings.oldTeam`.
+  - The player's own: `profile.myTeams` (12 at most, name + leader + advisor + squad), `fitTeam` makes one fit another size, loading it sets only the size you are in. "In general" = the coordinator's reading.
+  - Store idea (Justin: "maybe", NOT built): a team sold with an outfit = one more field in its entry.
+  - Sims `node tools/preset-sim.mjs 160 [team] [quick|duel|circle]` against random squads, Quick Quota / duel / circle: Fast Hands 55 / 65 / 68%, Stand Together 71 / 53 / 81, Sharpshooters 58 / 66 / 78, Never Down 81 / 54 / 84, One Big Hit 65 / 68 / 53.
+  - Tests `tests/presets.test.mjs`, `tools/e2e-presets.mjs W H tag` (ART=classic, URL env without a query for live). Page `src/presetsUI.js`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

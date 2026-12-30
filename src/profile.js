@@ -1,7 +1,8 @@
 // Capsule Coliseum — saved progress (collection, deck, win count). Storage is injected so Node tests work.
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
-import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isValidTeam, squadOk } from './rules.js';
+import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isGiantType, isValidTeam, squadOk } from './rules.js';
+import { presetOf, sameTeam, MINE_MAX, MINE_NAME } from './presets.js';
 import { HUMAN_UNLOCK } from './humansData.js';
 import { RIVAL_IDS } from './ladderRivals.js';
 import { DEMO_LOCK } from './demo.js';
@@ -39,7 +40,7 @@ export function createProfile(storage, opts = {}) {
     return !RARE.includes(id) || !!(d && d.ladder && d.ladder.cleared >= LADDER_STAGES);
   };
   const isUnlocked = (id) => (story() ? earned(id) : allowed(id));
-  const fresh = () => ({ ...cleanColiseum({}), wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, record: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
+  const fresh = () => ({ ...cleanColiseum({}), myTeams: [], wins: 0, losses: 0, collection: starterCollection(), deck: ['vitality', 'sharpened', 'bulwark'], ladder: { cleared: 0 }, team: ORIGINAL_TEAM.slice(), player: { name: '', avatar: '' }, used: {}, record: {}, commander: 'cleo', recruits: [], xp: {}, skins: [], fieldKept: [], cmds: [], rank: freshRank(1 + Math.floor(Math.random() * 2e9)) });
   // Keeps known monsters, no repeats, max 5 slots (a Colossus takes 2); tops up from the original team if short.
   // Commanders: unlocked by clearing their ladder stage (unlockAt = stages cleared); Cleo is the default.
   const cmdAllowed = (id) => !!COMMANDERS[id] && !COMMANDERS[id].hidden && allowed(id);
@@ -52,7 +53,7 @@ export function createProfile(storage, opts = {}) {
     const team = [];
     for (const id of (Array.isArray(t) ? t : [])) {
       if (!ROSTER.includes(id) || !can(id) || team.includes(id) || teamSlots(team) + squadCost(id) > size) continue;
-      if (squadCost(id) > 1 && team.some((x) => squadCost(x) > 1)) continue;
+      if (isGiantType(id) && team.some(isGiantType)) continue;   // the same limit as isValidTeam
       team.push(id);
     }
     for (const id of [...ORIGINAL_TEAM, ...ROSTER]) if (teamSlots(team) < size && !team.includes(id) && squadCost(id) === 1 && can(id)) team.push(id);
@@ -109,7 +110,10 @@ export function createProfile(storage, opts = {}) {
     const storyCmd = cmdEarned(d.storyCmd, mine) ? d.storyCmd : null, storyTeam = Array.isArray(d.storyTeam) ? fixTeam(d.storyTeam, (id) => earned(id, mine)) : null;
     const squads = {};
     for (const [k, t] of Object.entries(d.squads && typeof d.squads === 'object' ? d.squads : {})) if (squadOk(+k) && +k !== TEAM_SIZE) squads[k] = fixTeam(t, allowed, +k);
-    return { ...cleanColiseum(d), rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, record, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
+    // Teams the player saved under a name, for the free modes. The squad is kept as it was built; fitTeam makes it fit another size.
+    const myTeams = (Array.isArray(d.myTeams) ? d.myTeams : []).filter((t) => t && cmdAllowed(t.cmd) && Array.isArray(t.squad) && t.squad.some((x) => ROSTER.includes(x) && allowed(x))).slice(0, MINE_MAX)
+      .map((t, i) => ({ id: 'my' + (i + 1), name: cleanName(t.name).slice(0, MINE_NAME) || 'My team ' + (i + 1), cmd: t.cmd, adv: typeof t.adv === 'string' ? t.adv : null, squad: t.squad.filter((x, k, a) => ROSTER.includes(x) && a.indexOf(x) === k).slice(0, 8) }));
+    return { ...cleanColiseum(d), myTeams, rank: cleanRank(d.rank, base.rank.seed), wins, xp, skins, fieldKept, cmds, ladder, player, used, record, commander, storyCmd, storyTeam, recruits, squads, team: fixTeam(d.team, allowed), losses: Math.max(0, Math.floor(d.losses) || 0), collection: Object.keys(collection).length ? collection : base.collection, deck };
   };
   data = sanitize(read());
   if (!cmdAllowed(data.commander)) data.commander = firstCmd(data);   // a brand-new save in the demo
@@ -194,6 +198,22 @@ export function createProfile(storage, opts = {}) {
     teamFor(n) {
       if (!squadOk(n) || n === TEAM_SIZE) return api.team;
       return (data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, allowed, n)).slice();
+    },
+    // Teams saved under a name (presets.js). saveMine: a new one without `id`, else that one gets a new name. Returns its id, or null (12 at most).
+    get myTeams() { return JSON.parse(JSON.stringify(data.myTeams)); },
+    saveMine(t, id) {
+      const old = data.myTeams.find((x) => x.id === id), name = cleanName(t.name).slice(0, MINE_NAME).trim();
+      if (id) { if (!old || !name) return null; old.name = name; write(); return id; }
+      if (data.myTeams.length >= MINE_MAX || !cmdAllowed(t.cmd) || !isValidTeam(t.squad, teamSlots(t.squad))) return null;
+      let k = 1; while (data.myTeams.some((x) => x.id === 'my' + k)) k++;
+      data.myTeams.push({ id: 'my' + k, name: name || 'My team ' + k, cmd: t.cmd, adv: t.adv || null, squad: t.squad.slice() }); write(); return 'my' + k;
+    },
+    dropMine(id) { data.myTeams = data.myTeams.filter((x) => x.id !== id); write(); },
+    fitTeam: (list, n) => fixTeam(list, allowed, n),
+    // The squad you built for n slots yourself, or null: nothing saved, the original five, or a ready-made team (presets.js).
+    ownTeam(n) {
+      const t = n === TEAM_SIZE ? data.team : data.squads && data.squads[n]; if (!t || presetOf(t, n)) return null;
+      return n === TEAM_SIZE && sameTeam(t, ORIGINAL_TEAM) ? null : t.slice();
     },
     setTeamFor(n, list) {
       if (!squadOk(n) || n === TEAM_SIZE) return api.setTeam(list);
