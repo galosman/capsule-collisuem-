@@ -6,7 +6,7 @@
 // BANTER = little talks, one after another, in any order. A line = [who, what they say] or [who, what they say, 'crash'] =
 // something falls over and that person jumps. Keep a line under 44 letters, it has to fit on a phone in one row.
 export const TEAM = [
-  { id: 'wKwame', art: 'tcKwame', x: 14, z: 6, coat: 0x5a5a34, hat: 0x1e1814, lines: ['Mayor. I’ll go and talk to them first.', 'My radio is off. I checked. Twice.'] },
+  { id: 'wKwame', art: 'kwame', x: 14, z: 6, coat: 0x2e2c2a, hat: 0x1e1814, lines: ['Mayor. I’ll go and talk to them first.', 'My radio is off. I checked. Twice.'] },
   { id: 'wSora', art: 'tcSora', x: 5, z: 6, coat: 0xd86a2a, hat: 0x15161c, lines: ['You haven’t slept. Doctor’s orders: sleep.', 'This bandage? Paper cut. Four of them.'] },
   { id: 'wRafi', art: 'tcRafi', x: 8, z: 11, coat: 0x8a2030, hat: 0x1e1814, lines: ['Breathe in, Mayor. No? People hate that.', 'Everybody is calm. I made sure. Loudly.'] },
   { id: 'wNadia', art: 'tcNadia', x: 12, z: 3, coat: 0x34302c, hat: 0x1e1814, lines: ['Room is secure. That vase was a risk.', 'If I say move, you move. Mind the baton.'] }
@@ -20,7 +20,7 @@ export const BANTER = [
   [['wSora', 'Rafi, hold still. One small stitch.'], ['wRafi', 'You’re stitching my sleeve to yours.'], ['wSora', '…We walk to the clinic together. Slowly.']],
   [['wRafi', 'The dock workers and I had a good talk.'], ['wKwame', 'They threw you in the river.'], ['wRafi', 'Calmly.']],
   [['wNadia', 'Nobody gets past me.'], ['wSora', 'You’re standing on my bag.'], ['wNadia', 'And it didn’t get past me.']],
-  [['wKwame', 'I negotiate. I never raise my voice.'], ['wKwame', '…WHO took my clipboard?'], ['wNadia', 'It’s under your arm.'], ['wKwame', 'Good. It’s been found. Well done, everyone.']],
+  [['wKwame', 'I negotiate. I never raise my voice.'], ['wKwame', '…WHO took my rope?'], ['wNadia', 'It’s in your hand.'], ['wKwame', 'Good. It’s been found. Well done, everyone.']],
   [['wSora', 'Day nine without an accident.'], ['wRafi', 'Yours or everybody’s?'], ['wSora', 'Careful with th—', 'crash'], ['wSora', 'Day zero.']]
 ];
 

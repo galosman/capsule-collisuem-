@@ -23,7 +23,7 @@ export const pressZone = (CITY) => ({   // CITY = Therma City (campaignZones.js 
   npcs: [
     { id: 'p-therma', art: 'cmd:therma', x: 8, z: 6, face: 0, lines: ['Good, you came. Up here, next to Lucien.'] },
     { id: 'p-brother', art: 'huntBrother', scale: 0.92, x: 5, z: 7, face: 0, lines: ['I only came because you said there’d be a chair.'] },
-    { id: 'p-kwame', art: 'tcKwame', scale: 0.92, x: 6, z: 7, face: 0, lines: ['Stage is clear. Exits are clear. My schedule is not.'] },
+    { id: 'p-kwame', art: 'kwame', scale: 0.92, x: 6, z: 7, face: 0, lines: ['Stage is clear. Exits are clear. My schedule is not.'] },
     { id: 'p-lucien', art: 'huntLucien', x: 10, z: 7, face: 0, lines: ['There’s so many of them. Why are there so many of them?'] },
     { id: 'p-reporter', art: 'tcAdriana', scale: 0.92, x: 7, z: 9, face: Math.PI, lines: ['Is this thing on? It’s on. We’re live.'] }
   ]
@@ -86,5 +86,5 @@ export const PRESS_STEPS = [
 // The same ending by itself, for testers who haven't beaten him yet.
 export const PRESS_MISSION = {
   id: 'pressDay', zone: 'pressDay', name: 'Seraphina the Great', base: 'seraphina', party: [], chapter: true, coda: PRESS_CODA,
-  art: ['huntLucien', 'tcKwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
+  art: ['huntLucien', 'kwame', 'huntBrother', 'slumLamplighter', ...PRESS_ART], steps: PRESS_STEPS
 };

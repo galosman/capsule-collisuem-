@@ -138,10 +138,7 @@
     "n": 12,
     "fps": 8
    },
-   "walk": {
-    "n": 6,
-    "fps": 10
-   },
+   "walk": { "n": 4, "fps": 6 },
    "hit": {
     "n": 6,
     "fps": 12,
@@ -502,7 +499,7 @@
   "valen": {"h": 3.294, "y0": -0.1795, "smooth": true, "lazy": true, "loops": {"idle": {"n": 12, "fps": 5, "i": [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, "walk": {"n": 6, "fps": 8}, "raise": {"n": 6, "fps": 8, "once": true}, "attack": {"n": 5, "fps": 9, "once": true, "hit": 3}, "hit": {"n": 6, "fps": 10, "once": true}, "ult": {"n": 12, "fps": 6, "once": true}, "ko": {"n": 5, "fps": 5, "once": true}}, "reuse": {"call": {"from": "ult", "i": [2, 4, 6, 8, 9, 9, 10, 11], "fps": 8, "once": true}, "flare": {"from": "raise", "i": [0, 1, 2, 3, 4, 5], "fps": 8, "once": true}, "skill": {"from": "attack", "i": [0, 0, 1, 2, 3, 3, 4], "fps": 9, "once": true}, "windup": {"from": "raise", "i": [0, 1, 2, 3, 4, 5], "fps": 8, "once": true}}},
   "valenBoss": {"as": "valen"}, "boneSoldier": {"h": 1.72, "y0": -0.033, "smooth": true, "lazy": true, "frames": ["rise"]}, "warKwame": {"as": "kwame"}, "warSora": {"as": "tcSora"}, "warNadia": {"as": "tcNadia"},
   "beakBoss": {"as": "londonBeak"}, "huntSeraphina": {"as": "seraphina"}, "huntLucien": {"as": "lucienHealer"}, "huntGuard": {"as": "kwame"}, "huntBrother": {"as": "slumLamplighter"},
-  "roadRafi": {"as": "tcRafi"}, "roadKwame": {"as": "tcKwame"}, "roadSora": {"as": "tcSora"}, "roadNadia": {"as": "tcNadia"}, "roadCook": {"as": "baker"}, "roadGuest": {"as": "orangeSeller"}, "pineChief": {"as": "mkRedCloak"}, "pineBrute": {"as": "mkBrute"}, "pineSlinger": {"as": "mkLookout"}, "pineRunner": {"as": "ldnThief"},
+  "roadRafi": {"as": "tcRafi"}, "roadKwame": {"as": "kwame"}, "roadSora": {"as": "tcSora"}, "roadNadia": {"as": "tcNadia"}, "roadCook": {"as": "baker"}, "roadGuest": {"as": "orangeSeller"}, "pineChief": {"as": "mkRedCloak"}, "pineBrute": {"as": "mkBrute"}, "pineSlinger": {"as": "mkLookout"}, "pineRunner": {"as": "ldnThief"},
   "ldnCoalman": {"h": 2.30, "smooth": true, "lazy": true},
   "ldnSweep": {"h": 1.87, "smooth": true, "lazy": true},
   "ldnDocker": {"h": 2.26, "smooth": true, "lazy": true},
@@ -572,7 +569,7 @@
   "outSpark": { "as": "slumLamplighter" },
   "outCook": { "as": "slumCook" },
   "tcIsaiah": {"h": 2.32, "smooth": true, "lazy": true},
-  "kwame": {"h": 2.521, "y0": -0.1166, "smooth": true, "lazy": true, "loops": {"idle": {"n": 6, "fps": 5}, "walk": {"n": 4, "fps": 7, "i": [0, 2, 1, 3]}, "throw": {"n": 12, "fps": 10, "once": true}, "hit": {"n": 6, "fps": 10, "once": true, "i": [0, 2, 3, 4, 5]}, "ko": {"n": 6, "fps": 7, "once": true}}, "reuse": {"attack": {"from": "throw", "i": [3, 5, 7, 8, 9, 10], "fps": 10, "hit": 3, "once": true}, "skill": {"from": "throw", "i": [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 10], "fps": 10, "once": true}}},
+  "kwame": {"h": 2.521, "y0": -0.1166, "smooth": true, "lazy": true, "loops": {"idle": {"n": 6, "fps": 5}, "walk": { "n": 4, "fps": 6 }, "throw": {"n": 12, "fps": 10, "once": true}, "hit": {"n": 6, "fps": 10, "once": true, "i": [0, 2, 3, 4, 5]}, "ko": {"n": 6, "fps": 7, "once": true}}, "reuse": {"attack": {"from": "throw", "i": [3, 5, 7, 8, 9, 10], "fps": 10, "hit": 3, "once": true}, "skill": {"from": "throw", "i": [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 10], "fps": 10, "once": true}}},
   "tcKwame": {"h": 2.36, "smooth": true, "lazy": true},
   "tcDevon": {"h": 2.37, "smooth": true, "lazy": true},
   "tcJelani": {"h": 2.28, "smooth": true, "lazy": true},
@@ -600,10 +597,10 @@
   "outPatronA": { "as": "mkDealer" },
   "outPatronB": { "as": "slumWorker" },
  "rescueTherma": {"as": "therma"}, "thermaFire": {"h": 2.499, "y0": -0.0443, "smooth": true, "lazy": true,
-  "loops": {"idle": {"n": 5, "fps": 7, "i": [0, 1, 2, 1, 0, 3, 4, 3]}, "walk": {"n": 4, "fps": 7}, "jet": {"n": 6, "fps": 8}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 3, "i": [0, 1, 2, 3, 3, 4]}, "charge": {"n": 5, "fps": 9, "once": true}, "hit": {"n": 6, "fps": 11, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}, "cool": {"n": 6, "fps": 6, "once": true}},
+  "loops": {"idle": {"n": 5, "fps": 7, "i": [0, 1, 2, 1, 0, 3, 4, 3]}, "walk": { "n": 4, "fps": 6 }, "jet": {"n": 6, "fps": 8}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 3, "i": [0, 1, 2, 3, 3, 4]}, "charge": {"n": 5, "fps": 9, "once": true}, "hit": {"n": 6, "fps": 11, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}, "cool": {"n": 6, "fps": 6, "once": true}},
   "reuse": {"ult": {"from": "charge", "i": [0, 1, 2, 3, 4, 4], "fps": 7, "once": true}, "raise": {"from": "jet", "i": [0, 0], "fps": 12, "once": true}, "flame": {"from": "jet", "i": [1, 2, 3, 4], "fps": 10}, "letgo": {"from": "jet", "i": [5, 5], "fps": 8, "once": true}}},
  "thermaMoods": {"as": "therma"}, "thermaIce": {"h": 2.463, "y0": -0.0452, "smooth": true, "lazy": true,
-  "loops": {"idle": {"n": 6, "fps": 3, "i": [0, 1, 1, 2, 3, 3, 4, 5]}, "ice": {"n": 6, "fps": 6, "once": true}, "walk": {"n": 4, "fps": 6}, "hit": {"n": 4, "fps": 8, "once": true}, "ko": {"n": 5, "fps": 6, "once": true}},
+  "loops": {"idle": {"n": 6, "fps": 3, "i": [0, 1, 1, 2, 3, 3, 4, 5]}, "ice": {"n": 6, "fps": 6, "once": true}, "walk": { "n": 4, "fps": 6 }, "hit": {"n": 4, "fps": 8, "once": true}, "ko": {"n": 5, "fps": 6, "once": true}},
   "reuse": {"attack": {"from": "ice", "i": [0, 2, 3, 3, 4], "fps": 9, "once": true, "hit": 2}, "skill": {"from": "ice", "i": [0, 1, 2, 3, 3, 3], "fps": 7, "once": true}, "letgo": {"from": "ice", "i": [4, 4, 4, 5, 5], "fps": 5, "once": true}, "ult": {"from": "ice", "i": [0, 1, 1, 1, 1, 1], "fps": 5, "once": true}, "burst": {"from": "ice", "i": [2, 3, 3, 3, 3, 3], "fps": 7, "once": true}}},
  "rescueKwame": {"as": "kwame"},
  "rescueSora": {"as": "tcSora"},

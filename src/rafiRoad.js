@@ -70,7 +70,7 @@ export const RAFI_SPEAKERS = {
   roadRafi: { name: 'Rafi', color: '#ff9aa8', img: FACE + 'tcRafi.png' },
   roadChief: { name: 'Bandit Chief', color: '#ff8a6a', img: FACE + 'mkRedCloak.png' },
   roadSlinger: { name: 'Bandit', color: '#c8b0d8', img: FACE + 'mkLookout.png' },
-  roadKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'tcKwame.png' },
+  roadKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
   roadSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
   roadNadia: { name: 'Nadia', color: '#b8a8ff', img: FACE + 'tcNadia.png' },
   roadCook: { name: 'The Sushi Cook', color: '#ffb890', img: FACE + 'baker.png' },

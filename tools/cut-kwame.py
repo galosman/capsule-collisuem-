@@ -1,7 +1,7 @@
 """Cut Kwame's sheets (Justin's: 6 drawings in a row on white, facing right) into assets/sprites/kwame.png + kwame/<state>_NN.png.
 Run: python3 -I tools/cut-kwame.py /mnt/project-files/kwame/sheets [preview.jpg]   (needs numpy, pillow, scipy)
 A redrawn sheet = same file name, run it again and copy the printed h / y0 into the manifest.
-walk.jpeg has 4 drawings on magenta; they alternate in the order 1, 3, 2, 4 (one leg: strike, lift, pass; then the other plants) (manifest "i"). In idle, hit and walk he faces LEFT on the sheets, so those are mirrored (MIRROR).
+walk.jpeg has 4 drawings on magenta; afterwards copy walk_*.png to /mnt/project-files/walks/before/kwame and run tools/smooth-walks.py, it makes the even walk of them. In idle, hit and walk he faces LEFT on the sheets, so those are mirrored (MIRROR).
 Paper = what reaches the rim plus every closed gap over 232 (rope loops, dart ring, under the arms). His collar and the dart are darker, so they stay."""
 import sys, os
 import numpy as np
