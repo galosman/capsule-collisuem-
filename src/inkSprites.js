@@ -101,7 +101,8 @@ function aliases() {
   for (const [id, o] of ENTRIES) {
     const src = o && o.as;
     if (typeof src !== 'string' || !SPRITE_ART[src]) continue;
-    ALIAS[id] = src; SPRITE_ART[id] = SPRITE_ART[src]; FLAT_IMG[id] = FLAT_IMG[src];
+    ALIAS[id] = src; { const a = SPRITE_ART[src], k = +o.scale; SPRITE_ART[id] = k ? { ...a, h: a.h * k, y0: a.y0 * k } : a; }   // v2.233 "scale" next to "as": the same drawings, another size
+    FLAT_IMG[id] = FLAT_IMG[src];
     if (FRAME_IMG[src]) FRAME_IMG[id] = FRAME_IMG[src];
     if (LOOP_IMG[src]) LOOP_IMG[id] = LOOP_IMG[src];
   }

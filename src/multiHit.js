@@ -6,7 +6,7 @@
 // the hits, so DEF isn't taken off two or three times, a flat bonus isn't added two or three times and the ULT meters get the same.
 // Different per hit: every hit rolls its own crit (on its share), and whatever is used up by ONE hit only meets the first one:
 // Aegis, a perfect parry, Spotted, one of Orphan Man's two interceptions. Counters and Pile-On come once, after the last hit.
-export const HITS = { shadowFiend: 2, bountyHunter: 2, kaelYoung: 3 };
+export const HITS = { shadowFiend: 2, bountyHunter: 2, kaelYoung: 3, sphinxBullBig: 2 };
 export const HIT_WORD = { 2: 'DOUBLE HIT', 3: 'TRIPLE HIT' };
 const TEXT = {
   2: 'Double Hit: a normal attack strikes twice for half each. Each hit can crit, and a shield or parry only stops the first.',

@@ -22,6 +22,7 @@ import { mendArea } from './artNurse.js';
 import { ICE } from './iceTherma.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
+import { PAIR } from './sphinxBull.js';
 import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
@@ -554,7 +555,7 @@ function besideHim(s, u, c, reach) {
   }
   return best;
 }
-const RISEN_CLEAR = ['status', 'burn', 'frozen', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'acted', 'fury', 'zerk', 'encore', 'drug', 'chain', 'cut', 'downed', 'fell', 'served', 'hover', 'fume'];
+const RISEN_CLEAR = ['status', 'burn', 'frozen', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'abilityUsed2', 'bitAt', 'acted', 'fury', 'zerk', 'encore', 'drug', 'chain', 'cut', 'downed', 'fell', 'served', 'hover', 'fume'];
 function recall(s, c, scene) {
   useBoard(s); const ids = [];
   for (const u of fallenOf(s, c.team)) {
@@ -828,6 +829,12 @@ export function cfgOf(u) {
     if (!zc) { zc = { ...c, ability: c.zerkAbility }; zerkCache.set(c, zc); }
     c = zc;
   }
+  if (u.sk2 && c.ability2) c = second2(c);   // v2.233 asked about their other skill (`second`)
+  if (u.status && u.status.leash) {   // v2.233 Two-Legs' Leash
+    let lc = leashCache.get(c);
+    if (!lc) { lc = { ...c, move: Math.max(1, c.move - 1) }; leashCache.set(c, lc); }
+    c = lc;
+  }
   if (held(u) || tired(u)) {   // v2.199 feet frozen to the floor, v2.203 worn out from flying
     let hc = heldCache.get(c);
     if (!hc) { hc = { ...c, move: 0 }; heldCache.set(c, hc); }
@@ -838,7 +845,13 @@ export function cfgOf(u) {
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
   return w;
 }
-const aliasCache = new Map(), heldCache = new Map();
+const aliasCache = new Map(), heldCache = new Map(), leashCache = new Map(), secondCache = new Map();
+const second2 = (c) => { let k = secondCache.get(c); if (!k) { k = { ...c, ability: c.ability2 }; secondCache.set(c, k); } return k; };
+// v2.233 Two skills on one character (`ability2`, so far only Sphinx & Bull). Everything about a skill asks cfgOf(u).ability; while `u.sk2` is
+// set that is the second one. second(u, fn) = fn with the second skill in hand; performAbility and the AI's actions name it with how: 's2'.
+export function second(u, fn) { const was = u.sk2; u.sk2 = 1; try { return fn(); } finally { if (was) u.sk2 = was; else delete u.sk2; } }
+// What a normal attack costs this one (Nip & Scratch: 1 AP).
+export const hitCost = (u) => CONFIG.monsters[u.type].attackCost || CONFIG.attackCost;
 function leadCfg(u) {
   if (!u.lead && u.alias) {   // v2.64 story: the enemy Symbol under its own name; v2.81 enemies dressed as locals
     const b = jammed(u) ? jamCfg(modCfg(u)) : modCfg(u); let a = aliasCache.get(u.alias);
@@ -1157,7 +1170,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.roped; delete u.status.iced; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.roped; delete u.status.iced; delete u.status.leash; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -1605,16 +1618,42 @@ export function mUltArea(s, u, x, z, m = monsterUltOf(u.type)) {
 }
 const onTiles = (tiles, o) => tilesOf(o).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z));
 // Who the ULTs of Kael, Seraphina, Orphan Man, Cleo and Phattra catch (heroes.js), on both sides. The commander at the back never counts among one's own.
+export const atOnce = (type) => !!HERO_ULTS2[type] || (monsterUltOf(type) || {}).play === 'quake';
 export function heroCaught(s, u, x = u.x, z = u.z) {
   const m = monsterUltOf(u.type), tiles = mUltArea(s, u, x, z, m), own = livingUnits(s, u.team).filter((o) => !isProp(o) && !cfgOf(o).isSymbol);
   const inA = (o) => onTiles(tiles, o), foes = m.play === 'ward' ? [] : livingUnits(s, opposing(u.team)).filter((o) => !beyond(null, o) && !fogged(s, o) && inA(o));
-  return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
+  return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'quake' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
 }
 const breakable = (s, o) => !isProp(o) && !cfgOf(o).isSymbol && !o.cmd && !isBoss(s, o) && !o.frozen && !thawed(s, o);
+// v2.233 Somebody is hit and thrown one tile back. Blocked = a bit more damage; over an edge or a gap (Azurea) = they fall. Never pushed:
+// commanders, bosses, two-tile giants, walls, whoever stands in a Tree Aura.
+function knock(s, u, f, dmg, [dx, dz], ev) {
+  const x = f.x + dx, z = f.z + dz, firm = isProp(f) || cfgOf(f).isSymbol || f.cmd || isGiant(f) || isBoss(s, f) || treeCut(s, f) < 1 || !(dx || dz);
+  const land = inBounds(x, z), free = land && !unitAt(s, x, z) && standsOn(f, terrainAt(s, x, z)) && !sealed(s, f, { x, z }), crash = !firm && !free, fell = crash && s.fall && !lowest(s, f) && (!land || terrainAt(s, x, z) === 'Void');
+  const r = hit(s, u, f, dmg + (crash && !fell ? PAIR.crash : 0)); ev.hits.push(r); if (crash && !fell) { r.crashed = true; r.crash = PAIR.crash; }
+  if (!f.alive || firm || r.fogged) return;
+  const from = { x: f.x, z: f.z }, mz = medicOf(s, f);
+  if (free) { f.x = x; f.z = z; if (mz) { mz.x = x; mz.z = z; } ev.pushes.push({ unitId: f.id, from, to: { x, z } }); }
+  else if (fell) { ev.pushes.push({ unitId: f.id, from, to: { x, z }, fell: true }); r.fell = true; r.damage += f.hp; f.hp = 0; f.alive = false; r.killed = true; r.hpAfter = 0; checkWipeout(s); }
+}
+// They turn into the beast for the rest of the fight: 0 AP, no action, the same share of health.
+export const canTurn = (s, u) => !!CONFIG.monsters[u.type].turnsInto && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
+export function performTurn(s, u) {
+  if (!u || !canTurn(s, u)) return null;
+  const from = u.type, to = CONFIG.monsters[from].turnsInto, share = u.hp / u.maxHp;
+  u.maxHp = Math.round(u.maxHp * CONFIG.monsters[to].hp / CONFIG.monsters[from].hp); u.hp = Math.max(1, Math.round(u.maxHp * share)); u.base = u.base || from; u.type = to; if (u.cut) u.cut.hp = cutLine(u);
+  return { type: 'turn', unitId: u.id, team: u.team, from, to, hp: u.hp, maxHp: u.maxHp };
+}
 function heroUlt(s, u, m, x, z, ev) {
   const { own, foes, tiles } = heroCaught(s, u, x, z); ev.area = tiles; ev.play = m.play; ev.units = [];
   const strike = (dmg) => { ev.damage = dmg; for (const f of foes) { if (s.winner) break; ev.hits.push(hit(s, { team: u.team }, f, grow(s, u.team, f, dmg))); } };
-  if (m.play === 'wave') strike(crossDamage(u, m));
+  if (m.play === 'quake') {   // Overdrive: whoever stands farthest away goes first, so nobody is pushed into a tile that is about to be free
+    ev.damage = m.dmg; ev.pushes = [];
+    for (const f of foes.slice().sort((a, b) => chebyshev(b, u) - chebyshev(a, u))) {
+      if (s.winner) break; knock(s, { team: u.team }, f, grow(s, u.team, f, m.dmg), [Math.sign(f.x - u.x), Math.sign(f.z - u.z)], ev);
+      if (f.alive && !isProp(f) && !cfgOf(f).isSymbol && !f.cmd) f.burn = { dmg: PAIR.burn, turns: PAIR.burnTurns, by: u.team };
+    }
+  } else if (m.play === 'wave') strike(crossDamage(u, m));
   else if (m.play === 'burst') { ev.freed = own.filter((o) => cleanse(o)).map((o) => o.id); strike(m.dmg); }
   else if (m.play === 'ward') for (const o of own) { setStatus(o, 'ward', { hp: m.ward, turns: m.turns }); ev.units.push(o.id); }
   else if (m.play === 'break') for (const o of foes) { o.frozen = { by: u.team }; ev.units.push(o.id); }
@@ -1628,7 +1667,7 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   if (m.kind === 'tile' && !mUltTargets(s, u).some((p) => p.x === x && p.z === z)) return null;
   const g = s.ult[u.team]; spendUlt(s, u.team, barKey(u)); g.spent[ultKey(u)] = Number(g.spent[ultKey(u)] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
-  if (HERO_ULTS2[u.type]) heroUlt(s, u, m, x, z, ev);
+  if (atOnce(u.type)) heroUlt(s, u, m, x, z, ev);
   else if (m.id === 'reSummon') { const r = recall(s, u); ev.ids = r ? r.ids : []; }
   else if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
   else if (m.id === 'panic') {
@@ -2078,7 +2117,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
 
 export function canAttack(state, attacker, defender) {
   return !state.winner && attacker.alive && defender.alive && state.turn === attacker.team && attacker.team !== defender.team &&
-    (state.ap >= CONFIG.attackCost || !!(attacker.free && attacker.free.attack)) && attackTargets(state, attacker).includes(defender);
+    (state.ap >= hitCost(attacker) || !!(attacker.free && attacker.free.attack)) && attackTargets(state, attacker).includes(defender);
 }
 
 function resolveHit(state, a, d, counter, rng, t = {}, part = null) {
@@ -2128,7 +2167,7 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   if (!canAttack(state, attacker, defender)) return null;
   attacker.attackedAt = turnStamp(state);
   if (attacker.free && attacker.free.attack) attacker.free.attack = false;   // Last March
-  else { state.ap -= CONFIG.attackCost; countAction(state, attacker); }
+  else { state.ap -= hitCost(attacker); countAction(state, attacker); }
   const dc0 = cfgOf(defender);
   // A timed parry spends one of the defender's parries this turn (tap or not); out of parries = no parry.
   if (defender.frozen && timing.parry) timing = { ...timing, parry: undefined };   // frozen: no parry
@@ -2154,6 +2193,12 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
     const dc = cfgOf(defender);
     // v2.10: only monsters with a `counter` multiplier (the Iron Knight) counterattack.
     if (dc.counter && !dc.isSymbol && dc.atk > 0 && !defender.frozen && chebyshev(defender, attacker) <= dc.range) events.push(resolveHit(state, defender, attacker, true, rng));
+  }
+  // v2.233 Respect Us!: the first one each turn who hits the beast from the next tile pays for it.
+  if (!state.winner && cfgOf(defender).respect && defender.alive && attacker.alive && !defender.frozen && defender.bitAt !== turnStamp(state) && chebyshev(defender, attacker) === 1 && !sealed(state, defender, attacker)) {
+    defender.bitAt = turnStamp(state); const r = hit(state, defender, attacker, PAIR.bite);
+    events.push({ ...r, type: 'attack', strike: true, respect: true, attackerId: defender.id, defenderId: attacker.id, damage: r.damage, crit: false, counter: true, killed: r.killed, mult: 1,
+      ranged: false, hpAfter: attacker.hp, from: { x: defender.x, z: defender.z }, to: { x: attacker.x, z: attacker.z } });
   }
   // v2.33 Pile-On: every other foe next to the attacker gets a free swing at it.
   for (const n of pileOnFoes(state, attacker, defender)) {
@@ -2236,6 +2281,7 @@ export function endTurn(state) {
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;
     if (st.iced && st.iced === ending) { delete st.iced; u.rimed = state.turnNumber; }
+    if (st.leash && u.team === state.turn) delete st.leash;
     if (st.tired && st.tired === ending) delete st.tired;
     if (st.rime && st.rime === ending) { delete st.rime; u.rimed = state.turnNumber; }
     if (st.roped && st.roped === ending) { delete st.roped; u.rimed = state.turnNumber; }
@@ -2400,8 +2446,8 @@ export function hasUsefulAction(state, team = state.turn) {
   return livingUnits(state, team).some((u) => canStillAct(state, u));
 }
 // Anything left for this one piece: a hit, a step, a skill, a swap (v2.158: NEXT skips everybody else)
-export const canStillAct = (state, u) => ((state.ap >= CONFIG.attackCost || !!(u.free && u.free.attack)) && attackTargets(state, u).length > 0) ||
-  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || !shieldBlocked(state, u) || !!(state.subs && !subBlocked(state, u));
+export const canStillAct = (state, u) => ((state.ap >= hitCost(u) || !!(u.free && u.free.attack)) && attackTargets(state, u).length > 0) ||
+  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || (!!CONFIG.monsters[u.type].ability2 && second(u, () => abilityTargets(state, u).length > 0)) || !shieldBlocked(state, u) || !!(state.subs && !subBlocked(state, u));
 
 /* ------------------------------ abilities ------------------------------ */
 // ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).
@@ -2449,7 +2495,7 @@ export function abilityBlocked(state, u) {
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';
   if (doneFor(state, u) && !ab.again) return 'done';
-  if (ab.once && u.abilityUsed === turnStamp(state)) return 'used';
+  if (ab.once && (u.sk2 ? u.abilityUsed2 : u.abilityUsed) === turnStamp(state)) return 'used';
   if (state.ap < ab.cost) return 'ap';
   return null;
 }
@@ -2594,7 +2640,7 @@ export function kingNeeds(s, u, k) {
   if (k.hp < k.maxHp * 0.8 && u.served !== 'heal' && !phaseWaits(s)) return 'heal';   // while he only waits for his next phase, a heal would hold it up
   return 'power';
 }
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime || a.status.roped)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime || a.status.roped || a.status.leash)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -2657,13 +2703,14 @@ export function performAbility(state, u, x, z, how = null) {
   return evs;
 }
 function abilityGoes(state, u, x, z, how) {
+  if (how === 's2') return second(u, () => abilityGoes(state, u, x, z, null));
   useBoard(state);
   const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z && (!how || p.how === how));
   if (!t) return null;
   const ab = abilityOf(u);
   state.ap -= ab.cost; delete u.encore;
   if (!ab.again && !ab.quick) countAction(state, u);   // his free Last Call is no action
-  u.abilityUsed = turnStamp(state);
+  if (u.sk2) u.abilityUsed2 = turnStamp(state); else u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
   if (ab.id === 'stringLoop') { ev.tie = tieString(state, u, t); ev.to = t.to; ev.targetId = t.unitId; }
   else if (ab.id === 'fortify') setStatus(u, 'fortify', true);
@@ -2758,7 +2805,7 @@ function abilityGoes(state, u, x, z, how) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; delete a.status.leash; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
@@ -2806,7 +2853,7 @@ function abilityGoes(state, u, x, z, how) {
     ev.hits.push(hit(state, u, f, fin ? f.hp : abilityDamage(state, u, f, ab.mult), ab.id)); ev.targetId = f.id; ev.finish = fin; ev.alone = alone;
     // A knockout: he may do it again for free this turn (still one enemy each, same rules).
     if (!f.alive && !isProp(f) && u.alive && !state.winner && (u.chain || 0) < RAGE.chain) { u.chain = (u.chain || 0) + 1; u.encore = true; u.abilityUsed = null; ev.again = true; }
-  } else if (ab.kind === 'arc') {   // Red Arc, Flame Burst
+  } else if (ab.kind === 'arc' && ab.id !== 'fetch') {   // Red Arc, Flame Burst
     ev.dir = t.dir; ev.lane = t.lane;
     if (ab.id === 'flameBurst') { ev.heat = Math.min(FIRE.heat, u.hp - 1); u.hp -= ev.heat; ev.hpAfter = u.hp; }
     for (const f of new Set(foesOn(state, u, t.lane))) {
@@ -2814,6 +2861,13 @@ function abilityGoes(state, u, x, z, how) {
       if (ab.id === 'flameBurst' && f.alive && !isProp(f) && !cfgOf(f).isSymbol) f.burn = { ...FIRE.burn, by: u.team };
       if (state.winner) break;
     }
+  } else if (ab.id === 'fetch') {   // v2.233 Sphinx & Bull: the three tiles in front, everybody one tile back
+    ev.dir = t.dir; ev.lane = t.lane; ev.pushes = [];
+    for (const f of [...new Set(foesOn(state, u, t.lane))]) { if (state.winner) break; knock(state, u, f, abilityDamage(state, u, f, ab.mult), t.dir, ev); }
+  } else if (ab.id === 'leash') {
+    const f = unitById(state, t.unitId); ev.targetId = f.id;
+    ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult)));
+    if (f.alive && !isProp(f) && !cfgOf(f).isSymbol && !cfgOf(f).solid) { setStatus(f, 'leash', 1); ev.leashed = true; }
   } else if (ab.id === 'horusStrike') {
     const f = unitById(state, t.unitId);
     ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;

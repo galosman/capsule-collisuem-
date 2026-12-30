@@ -5,7 +5,7 @@
 //   mind.next(state, team, level, rng, style)           the next action, thinking to the end at once (tests, sims)
 //   await mind.nextSoon(..., pause)               the same, but calls pause() every few ms so the picture never freezes
 // The plan is kept while the fight goes as pictured; a crit, a parry or a KO that was not expected makes it think again.
-import { cloneState, endTurn, livingUnits, cfgOf, isProp, isBones, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap, performDome, performShield } from './rules.js';
+import { cloneState, endTurn, livingUnits, cfgOf, isProp, isBones, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap, performTurn, performDome, performShield } from './rules.js';
 import { performSub } from './safeZone.js';
 import { planAction, DIFFICULTY } from './ai.js';
 
@@ -32,6 +32,7 @@ export function act(s, a, rng) {
     case 'ability': return !!performAbility(s, unitById(s, a.unitId), a.x, a.z, a.how);
     case 'ult': return !!performUlt(s, s.turn, a.target || {});
     case 'mult': return !!performMonsterUlt(s, unitById(s, a.unitId), a.x, a.z);
+    case 'turn': return !!performTurn(s, unitById(s, a.unitId));
     case 'snap': return !!performSnap(s, unitById(s, a.unitId));
     case 'dome': return !!performDome(s, s.turn, a.kind, a.x, a.z);
     case 'shield': return !!performShield(s, unitById(s, a.unitId), a.size, a.x, a.z, rng);

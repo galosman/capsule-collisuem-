@@ -20,6 +20,7 @@ import {
 } from './rules.js';
 import { performDome, domeBlocked, undomeable } from './rules.js';
 import { isHero, personOf, crossDamage } from './heroes.js';
+import { createPairPlay } from './pairPlay.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
 import { createDomePlay, domeHint, stackText } from './domePlay.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
@@ -89,6 +90,8 @@ import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
+import { atOnce, canTurn, performTurn, second, hitCost } from './rules.js';   // v2.233 Sphinx & Bull
+import { PAIR } from './sphinxBull.js';
 import { STRING, spotOf, stringsOf, endOf } from './stringLoop.js';
 import { stringFelt, isBoss, onLeash } from './rules.js';
 import { buildString } from './stringLook.js';
@@ -150,7 +153,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.232.0';
+const VERSION = '2.233.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -427,7 +430,7 @@ function menuFramed() {
 let started = false, menuOpen = true, busy = false, runToken = 0;
 let sel = null, insp = null, target = null, ringId = null, ringColor = 0xffe08a;
 let cu = null, ultMode = null, ultAnnounced = {};   // commander UI, 'row' while picking a Sands row, ULT-ready log once per team
-let aim = null, aimPick = null;   // ability targeting: unit id, and the tile picked (tap again to confirm)
+let aim = null, aimPick = null, aimTwo = false;   // ability targeting: unit id, and the tile picked (tap again to confirm)
 let undoStack = [], autoEnd = null, confirmEnd = null, confirmQuit = null;
 const views = new Map(), hitboxes = [];
 let board = null, overlays = new Map(), moveMap = new Map();
@@ -521,7 +524,7 @@ const STATUS_MAT = { fortify: glowMat(0x8fb8ff, 0.22), aegis: glowMat(0xffd36b, 
   // v2.39 commander statuses (simple bubbles): Architect's Ward, Glasses Off CALM / HYPE, Masterstroke.
   ward: glowMat(0x9fd8ff, 0.24), calm: glowMat(0xb8a8ff, 0.24), hype: glowMat(0xff6aa8, 0.22), masterstroke: glowMat(0xfff4d0, 0.3),
   // v2.41 orphans: Bram's Hold the Line, Jude's Watch Jammer.
-  line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24),
+  line: glowMat(0xc8a06a, 0.26), jam: glowMat(0xff8a3a, 0.24), leash: glowMat(0x9a5aff, 0.26),
   hush: glowMat(0xb8a8ff, 0.24), fired: glowMat(0xff6aa8, 0.22), still: glowMat(0x8fe6d8, 0.26) };   // v2.194 Therma on the board: calmed / fired up
 // v2.19 sprites: Mark Target = red reticle over the target, Shock Baton stun = blue sparks around the head.
 const statusTex = {};
@@ -583,7 +586,7 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', ...extra]) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'leash', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', ...extra]) {
       const on = u.alive && (k === 'wings' ? !!u.wings : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
       if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k] && (k === 'rime' || k === 'iced')) { const m = iceOn(k, v.ink ? v.ink.h : v.giant ? 2 : 1.5, v.giant ? 1.8 : 1); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
@@ -687,7 +690,7 @@ function buildWorld() {
   if (started && settings.juice && state.cmd) for (const t of ['player', 'enemy']) if (state.cmd[t] === 'therma') { const w = wornSkin(leaderOf(t).rival ? leaderOf(t).rival.id : 'therma', t); setTimeout(() => glassesShot.prefetch(w), 2500); }
   // ^ v2.100 Therma's close-up, ready before the first ULT
   if (fx.brush) fx.brush.clear(); if (aura) aura.clear();
-  seeThru.clear(boardHolder); if (chat) chat.reset();
+  seeThru.clear(boardHolder); if (chat) chat.reset(); pair.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   if (state.night) nightfall();   // v2.180 a city fight after dark
@@ -1134,12 +1137,14 @@ function updateCard() {
   $('cBar').parentNode.style.setProperty('--cut', u.cut ? (u.cut.hp / u.maxHp * 100) + '%' : '0%');
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
-  const st = u.status || {}, tags = [u.stack && stackText(u) + (u.stack.turns ? ' for ' + u.stack.turns + ' more turn' + (u.stack.turns > 1 ? 's' : '') : ' and growing'), st.chill && '❄ Chilled: walking costs double', st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)', u.solo && '◉ Fire Aura (' + u.solo.turns + ' turn' + (u.solo.turns > 1 ? 's' : '') + ')', medicOf(state, u) && '◉ White Aura', treeCut(state, u) < 1 && '◉ In the Tree Aura (takes less, can\'t be pushed)'].filter(Boolean);
+  const st = u.status || {}, tags = [u.stack && stackText(u) + (u.stack.turns ? ' for ' + u.stack.turns + ' more turn' + (u.stack.turns > 1 ? 's' : '') : ' and growing'), st.chill && '❄ Chilled: walking costs double', st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)', st.leash && '➰ Leashed (−1 move)', u.solo && '◉ Fire Aura (' + u.solo.turns + ' turn' + (u.solo.turns > 1 ? 's' : '') + ')', medicOf(state, u) && '◉ White Aura', treeCut(state, u) < 1 && '◉ In the Tree Aura (takes less, can\'t be pushed)'].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
   if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
+  if (c.turnsInto) lines.push('✦ Transform (free): the beast for the rest of the fight.');
+  if (c.ability2) lines.push('✦ ' + c.ability2.name + ' (' + c.ability2.cost + ' AP): ' + c.ability2.desc);
   if (c.ability) lines.push('✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + c.ability.desc);
-  if (!c.special && !c.ability && !c.isSymbol && !c.isProp) lines.push('No ability — relies on raw stats.');
+  if (!c.special && !c.ability && !c.turnsInto && !c.isSymbol && !c.isProp) lines.push('No ability — relies on raw stats.');
   const sk = $('cSkill'); sk.textContent = lines.join('\n'); sk.style.display = lines.length ? '' : 'none'; sk.style.whiteSpace = 'pre-line';
   if (pf) pf.syncCardPic(u);
   card.classList.remove('hidden');
@@ -1150,11 +1155,12 @@ function playerCanAct() { return started && !menuOpen && !busy && !placing && !s
 
 function refreshUI() {
   devUltFill(); pracFill(); keepSoon();
+  if (!aim) aimTwo = false; for (const u of state.units) if (u.sk2 && !(aimTwo && aim === u.id)) delete u.sk2;   // v2.233 which of two skills is being aimed
   syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
-  if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; }
+  if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; if (s) delete s.sk2; }
   if (pracTool && !(prac() && act)) pracTool = null;
   if (ultMode === 'shield' ? !act || !!shieldBlocked(state, U(cu.shieldUnit())) : ultMode === 'dome' ? !act || !domesNow().ready : ultMode && (!act || !(ultMode[0] === 'm' ? mUltReady(state, 'player') : ultReady(state, 'player')))) ultMode = null;
   const domeNow = act && cu ? (ultMode === 'dome' ? cu.dome() : ultMode === 'area' && ultDef(state, 'player').id === 'quotaDome' ? 'quotaDome' : null) : null, asUlt = domeNow === 'quotaDome';
@@ -1170,7 +1176,7 @@ function refreshUI() {
     if (pu && pt) for (const t of mUltArea(state, pu, pt.x, pt.z)) { const o = seenAt(t.x, t.z); map.set(key(t.x, t.z), o && o.team === 'enemy' ? 'attack' : 'abilityPick'); }
   } else if (act && ultMode === 'mself') {
     const pu = cu && U(cu.unit()), m = pu && monsterUltOf(pu.type);
-    if (pu && isHero(pu.type)) {   // everybody it reaches: enemies red, yours gold
+    if (pu && atOnce(pu.type)) {   // everybody it reaches: enemies red, yours gold
       const c = heroCaught(state, pu); if (m.radius) for (const t of c.tiles) map.set(key(t.x, t.z), 'ability');
       for (const o of [...c.own, ...c.foes]) if (!unseen(o)) for (const q of tilesOf(o)) map.set(key(q.x, q.z), o.team === 'enemy' ? 'attack' : 'abilityPick');
     } else if (deadUlt()) { for (const r of risingNow(state, pu)) for (const q of tilesOf(U(r.id), r.x, r.z)) map.set(key(q.x, q.z), 'abilityPick');   // where they will stand
@@ -1211,7 +1217,7 @@ function refreshUI() {
       for (const t of tilesOf(s, m.x, m.z)) if (!covers(s, t.x, t.z)) map.set(key(t.x, t.z), sp.has(key(m.x, m.z)) ? 'special' : 'move');
       moveMap.set(key(m.x, m.z), m);
     }
-    if (state.ap >= CONFIG.attackCost || (s.free && s.free.attack)) for (const t of attackTargets(state, s)) for (const q of tilesOf(t)) map.set(key(q.x, q.z), 'attack');
+    if (state.ap >= hitCost(s) || (s.free && s.free.attack)) for (const t of attackTargets(state, s)) for (const q of tilesOf(t)) map.set(key(q.x, q.z), 'attack');
   } else if (act && U(insp) && U(insp).team === 'enemy' && U(insp).alive) {
     const e = U(insp), c = cfgOf(e);
     const r = reachable(state, e);
@@ -1298,7 +1304,7 @@ function refreshUI() {
     { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + (p.hits > 1 ? 'THE FIRST HIT ' : '') + Math.round(c * 100) + '%</span>'; }
     if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
     prev.innerHTML = '<div class="pvK">' + head + '</div>' + (txt ? '<div class="pvT">' + txt.replace(/^ · /, '') + '</div>' : ''); prev.classList.remove('hidden');
-    btnA.textContent = 'ATTACK' + (p.hits > 1 ? ' ×' + p.hits : '') + ' · 2 AP'; btnA.classList.remove('hidden');
+    btnA.textContent = 'ATTACK' + (p.hits > 1 ? ' ×' + p.hits : '') + ' · ' + hitCost(s) + ' AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
     fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z, aimPick.how) : null;
     prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s, fore) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
@@ -1318,7 +1324,7 @@ function refreshUI() {
   syncSub(act ? s : null); syncHomes();
   $('btnSnap').classList.toggle('hidden', !(act && s && !aim && canSnap(state, s)));   // v2.71 London Beak, meter full
   { const b = $('btnShield'), w = act && s && s.alive && s.team === 'player' && cfgOf(s).shield && !aim ? shieldBlocked(state, s) : 'none'; b.classList.toggle('hidden', w === 'none'); b.disabled = !!w; b.classList.toggle('on', ultMode === 'shield'); b.textContent = '✦ DOME' + (w === 'done' ? ' (DONE)' : w === 'ap' ? ' (NO AP)' : ' · 1–3 AP'); }
-  syncStatus(); domeFx.tags();
+  paintTwo(act ? s : null); syncStatus(); domeFx.tags();
   { const a = domeNow && cu.area(), k = a && a.x != null ? domeNow : null, at = k && domeSpot(SIZE, a.x, a.z); domeFx.ghost(k, k && posAt(k, at.x, at.z), k && domeBlocked(state, 'player', k, a.x, a.z, asUlt)); }
 
   // top bar
@@ -1370,7 +1376,7 @@ function refreshUI() {
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
   else if (s && s.alive && s.team === 'player' && onLeash(state, s)) h = nm(s) + ' is on the string: can\'t walk farther from the other end until it falls';
-  else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
+  else if (s && s.alive) h = canTurn(state, s) ? 'Tap TRANSFORM to become the beast for the rest of the fight, it\'s free' : state.ap < hitCost(s) ? 'Only ' + state.ap + ' AP left — attacks cost ' + hitCost(s) : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (cfgOf(s).ability2 ? ' · Two skills' : abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && isDome(U(insp))) h = domeHint(U(insp));
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
   else if (act && deadReady()) h = deadReady() + ' · tap ULT';
@@ -1391,11 +1397,11 @@ let pendMove = null, apSeen = { t: -1, turn: '', n: 0 }, dangerCache = { sig: ''
 function dangerTiles() {
   const sig = state.turnNumber + '|' + SIZE + '|' + state.units.map((u) => (u.alive ? u.id + ':' + u.x + ',' + u.z + (u.status && u.status.stun ? 's' : '') + (u.frozen ? 'f' : '') + (u.stealth ? 'h' : '') : '')).join(';');
   if (sig === dangerCache.sig) return dangerCache.set;
-  const set = new Set(), budget = apMaxOf(state, 'enemy') - CONFIG.attackCost;
+  const set = new Set(), all = apMaxOf(state, 'enemy');
   for (const e of livingUnits(state, 'enemy')) {
     const c = cfgOf(e);
     if (isProp(e) || !(c.atk > 0) || isFrozen(e) || (e.status && e.status.stun) || hiddenNow(state, e)) continue;
-    const r = reachable(state, e);
+    const r = reachable(state, e), budget = all - hitCost(e);
     for (const [k, cost] of r.dist) {
       if (cost > budget && cost > 0) continue;
       const [x, z] = k.split(',').map(Number);
@@ -1528,6 +1534,11 @@ function abilityPreview(s, fore = null) {
     const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), life = lifeLeft(s, t, ab.id), R0 = '<span style="color:#ff6b81">';
     return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= life ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol || life < t.hp ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP') + (life < t.hp && d < life ? ' · <b>CUTS HEALTH</b>: dies at ' + (t.hp - life) + ' HP this turn' : '')) + (d >= life && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
   }
+  if (ab.id === 'fetch') {
+    const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team && !unseen(w)))];
+    return '<b>' + ab.name + '</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (fore ? f.map((w) => { const p = fore.pushes.find((q) => q.unitId === w.id); return p ? ' · ' + nm(w) + (p.fell ? ' <span class="kob">FALLS</span>' : ' lands on orange') : fore.crashed.includes(w.id) ? ' · ' + nm(w) + ' <span class="adv">CRASHES +' + PAIR.crash + '</span>' : ''; }).join('') : '') + ' · no counter';
+  }
+  if (ab.id === 'leash') { const t = U(pick.unitId); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + abilityDamage(state, s, t, ab.mult) + '</b>' + (cfgOf(t).isSymbol || isProp(t) ? '' : ' · −1 move next turn') + ' · no counter'; }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
     return '<b>' + ab.name + '</b> ' + ARC_SHAPES[ARC.shape] + ': ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (ab.id === 'flameBurst' ? ' · keeps burning · costs her ' + Math.min(FIRE.heat, s.hp - 1) + ' health' : '') + ' · no counter';
@@ -1548,12 +1559,13 @@ function abilityPreview(s, fore = null) {
 const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
 // Rimeback's skill is two things in one: what the picked tile would make of it.
 function aimName(s) { const ab = abilityOf(s); if (ab.id === 'stringLoop') return ab.name; if (aimPick && aimPick.how) return aimPick.how === 'fire' ? 'Fire up' : 'Calm down'; return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
-function startAim() {
+function startAim(two = false) {
   const s = U(sel); if (!playerCanAct() || !s) return;
+  if (!aim && two === true && cfgOf(s).ability2) { aimTwo = true; s.sk2 = 1; } else if (!aim) aimTwo = false;
   if (!abilityOf(s) && s.id === (domer() || {}).id) { if (!cu.openDomes()) sfx.error(); return; }
   if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z, aimPick.how); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
   const why = abilityBlocked(state, s), tg = abilityTargets(state, s);
-  if (why || !tg.length) { sfx.error(); return; }
+  if (why || !tg.length) { delete s.sk2; sfx.error(); return; }
   aim = s.id; target = null;
   aimPick = abilityOf(s).kind === 'self' || tg.every((t) => t.how && !t.to) ? { x: tg[0].x, z: tg[0].z, how: tg[0].how } : null;   // alone with nobody in reach: only she herself is left
   sfx.select(); refreshUI();
@@ -1680,7 +1692,7 @@ async function monsterUltScene(ev, fx) {
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
   const dead = ev.id === 'reSummon'; if (dead) for (const id of ev.ids) { const o = views.get(id); if (o) o.root.visible = false; }   // his drawings and his aura come after the cut-in (playDead)
-  const ultPose = !dead && v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
+  const ultPose = !dead && m.play !== 'quake' && v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
   if (!dead) { await powerUp(v, { monster: true }); powerRelease(v); }
   fx.splashCast(p, inkFor(u));
   sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); if (!fx.inked) fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
@@ -1706,7 +1718,7 @@ async function monsterUltScene(ev, fx) {
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
     fx.burst(up(at, 0.3), col, { count: 40, speed: 2.4, size: 0.3, life: 1 });
   }
-  if (ev.id !== 'meltdown') await playMultHits(ev, col);
+  if (ev.id !== 'meltdown' && ev.play !== 'quake') await playMultHits(ev, col);
   logLine(ev.id === 'panic' ? (ev.iced.length ? 'Frozen solid until their next turn is over: ' + ev.iced.map((id) => nm(U(id))).join(', ') + '.' : 'Nobody was close enough to freeze.') : ev.id === 'humanDrug' ? ev.times + ' free, stronger uses of Glasses Off this turn.' : ev.play ? heroUltLog(ev, m) : ev.id === 'meltdown' ? 'The ground burns for ' + (m.turns - 1) + ' more turns.' : m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
   if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
@@ -1714,6 +1726,7 @@ async function monsterUltScene(ev, fx) {
 // v2.228 Kael, Seraphina, Orphan Man and Cleo as characters (heroes.js): the same look as their ULT from the back line, hits come after it.
 async function playHeroUlt(ev, u, m, fx) {
   const col = m.color, hex = '#' + col.toString(16).padStart(6, '0'), p = uPos(u);
+  if (ev.play === 'quake') { await pair.quake(ev, u, views.get(u.id), fx); return; }
   if (ev.play === 'ward') sfx.block(); else for (const t of ev.area) { const q = world(t.x, t.z); if (fx.inked) fx.dab(q, col); else fx.ring(q, col, { max: 1.15, life: 0.58 }); fx.burst(up(q, 0.15), col, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.play === 'wave') await sleep(30); }
   if (ev.play === 'wave') sfx.lava(); else if (ev.play === 'burst') { sfx.lava(); fx.flash(up(p, 0.9), col, { size: 4 }); } else if (ev.play === 'rewrite') sfx.bright(); else if (ev.play === 'break') sfx.parry();
   const mark = async (ids, word, c) => { for (const id of ids || []) { const o = U(id), q = uPos(o), w = views.get(id); if (unseen(o)) continue; fx.ring(q, col, { max: 1.4, life: 0.6 }); if (w) w.flashT = 0.3; fx.text(word, up(q, 1.2), { color: c, size: 0.72, life: 1.2 }); await sleep(60); } };
@@ -1722,6 +1735,7 @@ async function playHeroUlt(ev, u, m, fx) {
 }
 function heroUltLog(ev, m) {
   const n = (l, one, more) => l.length + ' ' + (l.length === 1 ? one : more), foes = (l) => n(l, ev.team === 'player' ? 'enemy' : 'of yours', ev.team === 'player' ? 'enemies' : 'of yours');
+  if (ev.play === 'quake') return m.name + ': ' + (ev.hits.length ? pair.list(ev.hits.filter((h) => !h.fogged)) + '. Whoever still stands burns for 2 turns.' : 'nobody was there.');
   if (ev.play === 'wave') return m.name + ': ' + ev.damage + ' damage to ' + foes(ev.hits) + '.';
   if (ev.play === 'burst') return m.name + ': ' + foes(ev.hits) + ' burned' + (ev.freed.length ? ', ' + ev.freed.length + ' freed' : '') + '.';
   if (ev.play === 'ward') return m.name + ': ' + n(ev.units, 'person', 'people') + ' shielded, ' + m.ward + ' damage each.';
@@ -1847,7 +1861,7 @@ function syncShields(T, dt) {
 }
 // Her meter: only while she is picked or looked at, right after it moved, or while a form lasts.
 function syncMoodFx(v, T) {
-  const u = U(v.id); if (!u || !(u.base || CONFIG.monsters[u.type].forms)) return;
+  const u = U(v.id); if (!u || !CONFIG.monsters[u.base || u.type].forms) return;
   const live = u.alive && started && !titleLive && !unseen(u);
   if (!v.moodFx) { v.moodFx = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); v.moodFx.renderOrder = 11; v.root.add(v.moodFx); }
   const m = moodOf(u); if (v.moodAt !== m) { if (v.moodAt !== undefined) v.moodShow = T + 2.2; v.moodAt = m; }
@@ -2499,6 +2513,7 @@ function aimSub(c) {
 }
 function attackLine(ev) {
   const a = '<b>' + nm(U(ev.attackerId)) + '</b> ', d = nm(U(ev.defenderId));
+  if (ev.respect) return a + 'bites back: ' + d + ' loses ' + ev.damage + '. Respect Us!';
   if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
   if (ev.pile) return a + 'piles on ' + d + ' for ' + ev.damage + '.';
   if (ev.combo) {   // v2.205 a double / triple hit is one line
@@ -2514,7 +2529,8 @@ async function playAttack(ev) {
   const pa = posAt(a.type, ev.from.x, ev.from.z), pd = posAt(U(ev.defenderId).type, ev.to.x, ev.to.z), roof = isDome(U(ev.defenderId));
   if (roof) { const c = pd.clone(), d = pa.clone().sub(c).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); const m = Math.max(Math.abs(d.x), Math.abs(d.z)); pd.copy(c).addScaledVector(d, TS * 1.4 / m); }   // the blow lands on the shell, from inside or outside
   ringId = ev.attackerId; ringColor = ev.counter ? 0xffb347 : (a.team === 'player' ? 0xffe08a : 0xff5a72);
-  if (ev.strike) { fx.text('COUNTER-STRIKE', pd, { color: '#7fd4ff', size: 0.85, life: 0.9 }); await sleep(220); }
+  if (ev.respect) { fx.text('RESPECT US!', pd, { color: '#d0a0ff', size: 0.85, life: 0.9 }); await sleep(200); }
+  else if (ev.strike) { fx.text('COUNTER-STRIKE', pd, { color: '#7fd4ff', size: 0.85, life: 0.9 }); await sleep(220); }
   else if (ev.pile) { fx.text('PILE-ON', pd, { color: '#ff9b6b', size: 0.8, life: 0.8 }); await sleep(160); }
   else if (ev.counter) { fx.text('COUNTER', pd, { color: '#ffb347', size: 0.8, life: 0.8 }); await sleep(220); }
   // v2.205 double / triple hits: the first blow winds up, the next ones follow fast from where the attacker stands, the last one brings it home
@@ -2850,7 +2866,9 @@ async function showAbility(ev, fx, sfx) {
     await finishHits(ev.hits, fire); syncStatus();
     if (v.ink) v.ink.setFrame(restFrame(v));
     logLine('<b>' + nm(u) + '</b> bursts into flames: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + (ev.heat ? '. It costs her ' + ev.heat + '.' : '.'), side);
-  } else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
+  } else if (ev.id === 'fetch') await pair.fetch(ev, u, v, fx);
+  else if (ev.id === 'leash') await pair.leash(ev, u, v, fx);
+  else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
     await faceTo(v, p, c, 110); sfx.windup(); if (!unseen(u)) beakSound('swing');
     const dx = (c.x - p.x) * 0.45, dz = (c.z - p.z) * 0.45, sx = screenSide({ x: dx, z: dz }, v.sign || 1);
@@ -2964,18 +2982,7 @@ async function showAbility(ev, fx, sfx) {
     sfx.crit(); fx.kick(0.4); { const c = ev.lane.reduce((s0, t) => s0.add(world(t.x, t.z)), new THREE.Vector3()).multiplyScalar(1 / ev.lane.length); fx.crack(c, inkFor(u), { size: 4.4, hold: 2.2 }); }
     for (const t of ev.lane) { const q = world(t.x, t.z); fx.ring(q, 0xffdf8a, { max: 1.6, life: 0.5 }); fx.burst(up(q, 0.15), 0xffe7a8, { count: 18, speed: 2.4, life: 0.5, gravity: 0.6 }); }
     for (const h of ev.hits) { await abilityHitFx(h, 0xffdf8a, true); if (h.crashed) fx.text('CRASH +' + h.crash, up(posAt(U(h.unitId).type, h.at.x, h.at.z), -0.5), { color: '#ff9b6b', size: 0.62, life: 1.1 }); }
-    // knockback
-    await Promise.all((ev.pushes || []).map((pu) => {
-      const w = views.get(pu.unitId), t = U(pu.unitId); if (!w) return null;
-      const a = posAt(t.type, pu.from.x, pu.from.z), b = posAt(t.type, pu.to.x, pu.to.z);
-      if (pu.fell) {   // Azurea: over the ledge and down into the clouds
-        return tween(240, (k) => { w.root.position.lerpVectors(a, b, ease.out(k)); }).then(() => {
-          fx.text('FELL!', up(b, 0.6), { color: '#c9b8ff', size: 0.9, life: 1.1 });
-          return tween(520, (k) => { w.root.position.set(b.x, b.y - 7 * k * k, b.z); w.root.rotation.z = k * 1.4; });
-        }).then(() => { w.root.visible = false; w.root.rotation.z = 0; w.hp.sprite.visible = false; });
-      }
-      return tween(240, (k) => { w.root.position.lerpVectors(a, b, ease.out(k)); w.root.position.y += Math.sin(k * Math.PI) * 0.35; }).then(() => w.root.position.copy(b));
-    }));
+    await pair.pushed(ev.pushes, fx);
     await finishHits(ev.hits, 0xffdf8a);
     logLine('<b>' + nm(u) + '</b> uses Lockdown Slam' + (ev.hits.length ? ': ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.crashed ? ' (crash)' : '') + (h.killed ? ' (KO)' : '')).join(', ') : '') + '.', side);
   } else if (ev.id === 'nova' && ev.phase === 'charge') {
@@ -3524,7 +3531,7 @@ const quotaUI = createQuotaUI({
 function cancelAuto() { if (autoEnd) { clearTimeout(autoEnd); autoEnd = null; } }
 function checkAutoEnd() {
   cancelAuto();
-  if (prac() || !playerCanAct() || hasUsefulAction(state)) return;   // practice: your turn never ends by itself
+  if (prac() || !playerCanAct() || hasUsefulAction(state) || livingUnits(state, 'player').some((u) => canTurn(state, u))) return;   // practice: your turn never ends by itself
   const tk = runToken;
   autoEnd = setTimeout(() => {
     autoEnd = null;
@@ -3645,6 +3652,9 @@ async function playAiAction(a, team, tk) {
   } else if (a.type === 'recall' || a.type === 'bones') {
     const ev = (a.type === 'recall' ? performRecall : performBones)(state, U(a.unitId)); if (!ev) return false;
     ringId = null; refreshUI(); await playDead(ev, tk); if (tk !== runToken) return false;
+  } else if (a.type === 'turn') {
+    const ev = performTurn(state, U(a.unitId)); if (!ev) return false;
+    ringId = a.unitId; await playTurn(ev); if (tk !== runToken) return false;
   } else if (a.type === 'snap') {
     const ev = performSnap(state, U(a.unitId)); if (!ev) return false;
     await playSnap(ev, tk); if (tk !== runToken) return false;
@@ -4127,7 +4137,7 @@ function aimPlan() {
   if (ultMode === 'row') for (const u of foes) best(u, [{ x: u.x, z: u.z }], (t) => sandsVictims(state, 'player', t.z));
   if (ultMode === 'mtile') {
     const pu = U(cu.unit()), m = pu && monsterUltOf(pu.type), ok = pu ? mUltTargets(state, pu) : [];
-    if (m) for (const u of m.play === 'rewrite' ? [...foes, ...mine] : foes) best(u, near(u, m.radius || 1).filter((t) => ok.some((q) => q.x === t.x && q.z === t.z)), (t) => { if (!isHero(pu.type)) return has(mUltArea(state, pu, t.x, t.z)).filter((o) => o.team === 'enemy'); const c = heroCaught(state, pu, t.x, t.z); return seen([...c.foes, ...c.own]); });
+    if (m) for (const u of m.play === 'rewrite' ? [...foes, ...mine] : foes) best(u, near(u, m.radius || 1).filter((t) => ok.some((q) => q.x === t.x && q.z === t.z)), (t) => { if (!atOnce(pu.type)) return has(mUltArea(state, pu, t.x, t.z)).filter((o) => o.team === 'enemy'); const c = heroCaught(state, pu, t.x, t.z); return seen([...c.foes, ...c.own]); });
   }
   if (ultMode === 'area' && ultDef(state, 'player').id !== 'quotaDome') {
     const a = cu.area(), n = ultDef(state, 'player').size || a.size;
@@ -4306,7 +4316,7 @@ function handleHit(hit) {
       if (target === u.id) { playerAttack(s.id, u.id); return; }
       target = u.id; insp = u.id; sfx.select(); refreshUI(); return;
     }
-    if (s && state.ap < CONFIG.attackCost && attackTargets(state, s).includes(u)) { sfx.error(); logLine('Attacks cost 2 AP — you have ' + state.ap + '.'); }
+    if (s && state.ap < hitCost(s) && attackTargets(state, s).includes(u)) { sfx.error(); logLine('Attacks cost ' + hitCost(s) + ' AP — you have ' + state.ap + '.'); }
     else if (s && s.alive && attackedOut(state, s) && chebyshev(s, u) <= cfgOf(s).range) { sfx.error(); logLine('<b>' + cfgOf(s).name + '</b> ' + (doneFor(state, s) ? 'has used both actions this turn.' : 'has no attacks left this turn.') + ''); }
     inspectEnemy(u.id); return;
   }
@@ -4501,6 +4511,8 @@ function gpBattle(f, dt) {
   }
   if (P.has('B')) { gpBack(); return; }
   if (P.has('X') && (ultMode === 'shield' || (sel && aim && !aimPick && cfgOf(U(sel)).shield))) { openShield(); return; }   // X again: from Glasses Off to the dome
+  if (P.has('X') && sel && !$('btnTwo').classList.contains('hidden') && canTurn(state, U(sel))) { twoNow(); return; }
+  if (P.has('X') && sel && aim && !aimPick && cfgOf(U(sel)).ability2) { const two = !aimTwo; startAim(); startAim(two); if (!aim && two) startAim(); return; }   // X again: their other skill
   if (P.has('X')) { if (sel) startAim(); else sfx.error(); return; }
   if (P.has('Y')) { if (cu && cu.isOpen() && gpUseUlt()) return; const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); return; }
   if (P.has('MENU')) { $('btnEnd').click(); }
@@ -4643,7 +4655,7 @@ function pcAct(id, e) {
   else if (id === 'skill') { if (sel) startAim(); else sfx.error(); }
   else if (id === 'ult') { if (!(cu && cu.isOpen() && gpUseUlt())) { const b = $('ultBtn'); if (b && !b.classList.contains('hidden')) b.click(); } }
   else if (id === 'sub') { if (subsUI.canSub()) toggleSub(); else sfx.error(); }
-  else if (id === 'snap') { const b = ['btnSnap', 'btnShield'].map($).find((q) => !q.classList.contains('hidden')); if (b) b.click(); }
+  else if (id === 'snap') { const b = ['btnSnap', 'btnShield', 'btnTwo'].map($).find((q) => !q.classList.contains('hidden')); if (b) b.click(); }
   else if (id === 'undo') $('btnUndo').click();
   else if (id === 'end') $('btnEnd').click();
   return true;
@@ -4844,7 +4856,7 @@ const inkPic = (type, v) => monsterThumb(type, 'player', 128, null, wornSkin(typ
 // v2.228 the commander can't be on the squad too (Justin).
 const leads = (type) => !!personOf(type) && profile.commander === personOf(type);
 function monsterTile(type, on) {
-  const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
+  const c = CONFIG.monsters[type], big = c.turnsInto && CONFIG.monsters[c.turnsInto], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : '') + (leads(type) ? ' leads' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.human && 'human · no element', HITS[type] && HIT_WORD[HITS[type]].toLowerCase(), c.footprint ? '2 tiles · 2 team slots' : c.squadCost > 1 && c.squadCost + ' team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
@@ -4852,15 +4864,16 @@ function monsterTile(type, on) {
   t.innerHTML = (later ? '<span class="pic sil"><img alt="" src="' + pic + '"></span>' : '<img class="pic' + (pic && !worn ? ' art' : '') + '" alt="" src="' + (pic || monsterThumb(type)) + '">') + '<div class="tx"><div class="nm">' + c.name + '<i>' + elemLabel(c.element).toUpperCase() + '</i></div>' +
     (inkLooks(type).length ? '<span class="vchip" data-ink="' + type + '"' + (worn ? ' style="--v:' + VARIANTS[worn].color + '"' : '') + '>★ ' + (worn ? VARIANTS[worn].name : 'Normal') + ' ▸</span>' : '') +
     (later ? '<div class="fullG">' + DEMO_LOCK.toUpperCase() + '</div>' : '') + '<div class="clsrow">' + classBadge(c) + '</div>' +
-    '<div class="cl">' + (c.ability ? '✦ ' + c.ability.name : c.special ? '◆ ' + c.special.name : 'Raw stats') + (monsterUltOf(type) ? ' · ★ ULT' : '') + ' · ' + c.hp + ' HP · ' + c.atk + ' ATK</div>' +
+    '<div class="cl">' + (c.turnsInto ? '✦ Transform · ★ ULT' : c.ability ? '✦ ' + c.ability.name : c.special ? '◆ ' + c.special.name : 'Raw stats') + (monsterUltOf(type) ? ' · ★ ULT' : '') + ' · ' + c.hp + ' HP · ' + c.atk + ' ATK</div>' +
     '<div class="ds">' + c.role + (perks.length ? ' · ' + perks.join(' · ') : '') + '</div>' +
     '<div class="mv">➜ ' + moveLabel(c) + '</div>' +
     '<div class="stats">' + bar('HP', 'hp') + bar('ATK', 'atk') + bar('DEF', 'def') + bar('MOV', 'move') + bar('RNG', 'range') + '</div>' +
     (c.ability ? '<div class="ab">✦ ' + c.ability.name + ' (' + c.ability.cost + ' AP): ' + moreHTML(shortSkill(c.ability), c.ability.desc, true) + '</div>' : '') +
+    (big ? '<div class="ab">✦ TRANSFORM (free, from turn 1 on): the beast for the rest of the fight, ' + big.hp + ' HP, ' + big.atk + ' ATK, ' + big.def + ' DEF, Move ' + big.move + '.</div>' + [big.ability, big.ability2].map((a) => '<div class="ab">✦ ' + a.name + ' (' + a.cost + ' AP, as the beast): ' + moreHTML(shortSkill(a), a.desc, true) + '</div>').join('') + '<div class="ab">★ ULT ' + monsterUltOf(c.turnsInto).name + ' (as the beast): ' + moreHTML(monsterUltOf(c.turnsInto).short + '.', monsterUltOf(c.turnsInto).desc, true) + '</div>' : '') +
     (c.shield ? '<div class="ab">✦ ' + c.shield.name + ' (1 to 3 AP): ' + moreHTML(shortSkill(c.shield), c.shield.desc, true) + '</div>' : '') +
     (c.special ? '<div class="sp">◆ ' + c.special.name + ' (' + c.special.cost + ' AP dash): ' + moreHTML(shortSkill(c.special), c.special.desc, true) + '</div>' : '') +
     (monsterUltOf(type) ? '<div class="ab">★ ULT ' + monsterUltOf(type).name + ': ' + moreHTML(monsterUltOf(type).short + '.', monsterUltOf(type).desc, true) + '</div>' : '') +
-    (!c.ability && !c.special ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
+    (!c.ability && !c.special && !big ? '<div class="na">No ability — strong raw stats instead.</div>' : '') + '</div>' +
     '<span class="badge">' + (locked ? '🔒' : leads(type) ? 'LEADS' : on ? 'IN' : 'ADD') + '</span>';
   return t;
 }
@@ -4946,7 +4959,7 @@ const TEAM_CHIPS = [
   ...['Fire', 'Water', 'Wood', 'Light', 'Dark'].map((el) => ({ id: el, label: el.toUpperCase(), color: hexOf(CONFIG.elements[el].color), test: (c) => c.element === el })),
   { id: 'Neutral', label: '⚙ HUMAN', color: hexOf(CONFIG.elements.Neutral.color), test: (c) => c.element === 'Neutral' },
   ...Object.entries(CLASS_INFO).map(([k, v]) => ({ id: k, label: v.icon + ' ' + v.label, color: v.color, test: (c) => c.unitClass === k })),
-  { id: 'ability', label: '✦ ABILITY', color: '#ffd36b', test: (c) => !!c.ability }
+  { id: 'ability', label: '✦ ABILITY', color: '#ffd36b', test: (c) => !!c.ability || !!c.turnsInto }
 ];
 let teamChip = 'all';
 function paintTeamChips() {
@@ -5017,6 +5030,7 @@ col = initColiseumUI({
 // Who one of the four's ULT catches, in one line (the aim bar).
 function heroText(u, at = u) {
   const m = monsterUltOf(u.type), c = heroCaught(state, u, at.x, at.z), names = (l) => l.filter((o) => !unseen(o)).map(nm).join(', '), foes = names(c.foes), own = names(c.own);
+  if (m.play === 'quake') return foes ? '<b>' + m.dmg + '</b> damage, burning and thrown back: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'wave') return foes ? '<b>' + crossDamage(u, m) + '</b> damage: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'burst') return (foes ? '<b>' + m.dmg + '</b> damage: <b>' + foes + '</b>.' : 'No enemy is close enough.') + ' Your people nearby are freed from whatever holds or weakens them.';
   if (m.play === 'ward') return 'A shield for the next ' + m.ward + ' damage: <b>' + own + '</b>.';
@@ -5036,7 +5050,7 @@ function deadText(v) {   // his own panel
 }
 const deadUlt = () => { const v = ultMode === 'mself' && cu && U(cu.unit()), m = v && monsterUltOf(v.type); return m && m.play === 'dead' ? v : null; };
 cu = initCommanderUI({
-  has: (t) => ROSTER.some((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t)),   // in the game for this player, forms too
+  has: (t) => ROSTER.some((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t) || CONFIG.monsters[r].turnsInto === t),   // in the game for this player, forms too
   profile, sfx, thumb: monsterThumb,
   status: () => {
     if (!started || menuOpen) return null;
@@ -5054,8 +5068,8 @@ cu = initCommanderUI({
     return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, domes: domesNow(), maxSize: ultMaxSize(state, 'player'), pen: def.id === 'crimsonWave' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
   targets: aimTargets, aimAt: (k, id) => aimAt(id),
-  heroSelf: (id) => { const u = U(id); return isHero(u.type) ? heroText(u) : monsterUltOf(u.type).play === 'dead' ? deadText(u) : ''; },
-  poolCaught: (id, t) => { if (isHero(U(id).type)) return heroText(U(id), t); const r = monsterUltOf(U(id).type).radius, who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => Math.max(Math.abs(q.x - t.x), Math.abs(q.z - t.z)) <= r)); return who.length ? 'Catches <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
+  heroSelf: (id) => { const u = U(id); return atOnce(u.type) ? heroText(u) : monsterUltOf(u.type).play === 'dead' ? deadText(u) : ''; },
+  poolCaught: (id, t) => { if (atOnce(U(id).type)) return heroText(U(id), t); const r = monsterUltOf(U(id).type).radius, who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => Math.max(Math.abs(q.x - t.x), Math.abs(q.z - t.z)) <= r)); return who.length ? 'Catches <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
   onMode: (m) => { ultMode = m; skyFocus = aimedAt = null; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,
   areaCaught: (x, z, size, effect) => { const v = ultAreaVictims(state, 'player', { x, z, size, effect }); return { foes: v.filter((u) => u.team === 'enemy').length, mine: v.filter((u) => u.team === 'player').length }; },
@@ -6052,6 +6066,26 @@ async function playRage(ev, tk = runToken) {
   fx.text('BERSERK', up(p, 1.3), { color: '#ff3a3a', size: 1.1, life: 1.4 });
   await sleep(420);
 }
+/* ---- v2.233 Sphinx & Bull (sphinxBull.js, pairPlay.js): the button next to ABILITY turns them, later it is their second skill ---- */
+const pair = createPairPlay({
+  unit: U, views, at: uPos, posAt, world, up, name: nm, unseen, sfx, tween, ease, wait: sleep, faceTo, hit: abilityHitFx, finish: finishHits, rest: restFrame, log: logLine, sync: syncStatus, camWait, scene,
+  chat: () => chat, swap: swapView, powerUp, powerRelease, alive: () => { const tk = runToken; return () => tk === runToken; }
+});
+const playTurn = (ev) => (unseen(U(ev.unitId)) ? void swapView(U(ev.unitId)) : pair.turn(ev, fx));
+function paintTwo(s) {
+  const b = $('btnTwo'), ok = s && s.alive && s.team === 'player' && !aim, turn = ok && canTurn(state, s), ab = ok && !turn && cfgOf(s).ability2; b.classList.toggle('hidden', !turn && !ab); b.classList.toggle('on', turn); if (turn) { b.disabled = false; b.textContent = '✦ TRANSFORM · FREE'; }
+  if (!ab) return;
+  const why = second(s, () => abilityBlocked(state, s)), none = !why && !second(s, () => abilityTargets(state, s).length); b.disabled = !!why || none;
+  b.textContent = '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'jammed' ? ' (JAMMED)' : why === 'done' ? ' (DONE)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why ? ' (NOT NOW)' : none ? ' (NOBODY IN REACH)' : '');
+}
+async function twoNow() {
+  const u = sel && U(sel), tk = runToken; if (!playerCanAct() || !u) return;
+  if (!canTurn(state, u)) { startAim(true); return; }
+  const ev = performTurn(state, u); if (!ev) { sfx.error(); return; }
+  undoStack = []; aim = aimPick = null; target = null; pendMove = null; busy = true; refreshUI();
+  await playTurn(ev); if (tk !== runToken) return;
+  busy = false; refreshUI(); checkAutoEnd();
+}
 async function snapNow() {
   const u = sel && U(sel), tk = runToken; if (!playerCanAct() || !u) return;
   const ev = performSnap(state, u); if (!ev) { sfx.error(); return; }
@@ -6065,6 +6099,7 @@ async function snapNow() {
   $('btnAbility').after(b); b.addEventListener('click', () => { unlock(); snapNow(); });
   const d = document.createElement('button'); d.id = 'btnShield'; d.className = 'hidden'; d.textContent = '✦ DOME';
   $('btnAbility').after(d); d.addEventListener('click', () => { unlock(); openShield(); });
+  const w = document.createElement('button'); w.id = 'btnTwo'; w.className = 'hidden'; $('btnAbility').after(w); w.addEventListener('click', () => { unlock(); twoNow(); });
 }
 
 /* ------------------------------ main loop ------------------------------ */

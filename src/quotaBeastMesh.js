@@ -1,11 +1,11 @@
 // The stand-in for the Quota beast (quotaBeast.js) in Classic 3D: the dog with the cat on its back, as house pets
 // or cursed and huge. Facing +Z, feet on 0. userData.sway(t) breathes and moves the tail.
-export const PET_BODY = { petBeast: 'small', petBeastBig: 'big' };
+export const PET_BODY = { petBeast: 'small', petBeastBig: 'big', sphinxBull: 'small', sphinxBullBig: 'big' };
 export function buildPetMesh(THREE, type) {
   const kind = PET_BODY[type], big = kind === 'big', nap = false;
   const M = (color, em = 0x000000, ei = 0.5, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, emissive: em, emissiveIntensity: ei, flatShading: true });
   const fur = M(big ? 0x4a3a58 : 0xc99a68), pale = M(big ? 0x6a5878 : 0xf0dcb8), ink = M(0x241634, 0x3a1466, 0.6, 0.35), glow = M(0xb070ff, 0x9a4aff, 1.8), nose = M(0x1a1416), eye = big ? M(0xe8c8ff, 0xc080ff, 2.2) : M(0x1a1416), red = M(0xc83a34), gold = M(0xf0c04a, 0x6a4a08, 0.6, 0.3), fang = M(0xf4ead2);
-  const root = new THREE.Group(), all = new THREE.Group(); root.add(all); all.scale.setScalar(big ? 1.75 : 1);
+  const root = new THREE.Group(), all = new THREE.Group(); root.add(all); all.scale.setScalar(type === 'sphinxBullBig' ? 1.35 : big ? 1.75 : 1);
   const add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1, to = all) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; to.add(o); return o; };
   const ball = (r, m, ...a) => add(new THREE.IcosahedronGeometry(r, 1), m, ...a), cone = (r, h, m, ...a) => add(new THREE.ConeGeometry(r, h, 5), m, ...a);
   const low = nap ? -0.17 : 0, chest = ball(0.2, fur, 0, 0.36 + low, 0.08, 1, 0.95, 1.05), rump = ball(0.19, fur, 0, 0.34 + low, -0.2, 1, 0.95, 1.05); ball(0.15, pale, 0, 0.31 + low, 0.18, 0.9, 0.9, 0.8);

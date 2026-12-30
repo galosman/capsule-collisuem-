@@ -227,6 +227,8 @@ export const VOICES = {
   cassius: { start: ['* armor creaks'], ko: ['* rests the axe on his shoulder'] },
   kwame: { start: ['I tried talking to them. Rope it is.'], ko: ['Stay down. I\'ll untie you later.'] },
   sora: { start: ['Bandages, check. Tape, check. Ow. Check.'], ko: ['Does anybody need a medic? Not you.'] },
+  sphinxBull: { start: ['Our own water bowl. That is all we asked for.', 'Whoever wins gets to throw the ball. Right, Bull?'], ko: ['Bad human.'] },
+  sphinxBullBig: { start: ['How do YOU like the leash?'], ko: ['Did you ever fill the bowl? No.', 'Stay. Good human.'] },
   lucienHealer: { start: ['There is room on this page for everybody.'], ko: ['Sorry! Sorry. Are you all right?'] },
   londonBeak: { start: ['No rush. I can wait.'], ko: ['There. That is better.'] },
   kaelYoung: { start: ['Point me at them.'], ko: ['Stay down. Please.'] },

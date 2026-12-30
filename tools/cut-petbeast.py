@@ -1,4 +1,4 @@
-"""Cut the Quota beast (Justin's cat and dog): sprites petBeastBig (his 8 sheets on magenta, facing right) and petBeast (the two as house pets, his picture on white).
+"""Cut the Quota beast (Justin's cat and dog): sprites petBeastBig (his 9 sheets on magenta, facing right) and petBeast (the two as house pets, his picture on white).
 Run: python3 -I tools/cut-petbeast.py /mnt/project-files/quota-beast [preview.jpg]   (needs numpy, pillow, scipy)
 A redrawn sheet = same file name in sheets/, run it again and copy the printed h / y0 into the manifest.
 idle1..3 + walk have 4 drawings of 1024 px, the other sheets 6 smaller ones: those are scaled by UP. Everybody stands in the middle of their cell."""
@@ -9,7 +9,7 @@ from scipy import ndimage as nd
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = sys.argv[1]; PREV = sys.argv[2] if len(sys.argv) > 2 else None; OUT = f'{REPO}/assets/sprites/petBeastBig'
 sys.path.insert(0, f'{REPO}/tools'); from sprite_palette import save
 SCALE, UP, STAND, H_STAND, H_PAIR = .42, 914 / 640, 914, 3.3, 1.75   # height on the sheets, in the game, and of the two as pets
-SETS = {'idle': ['idle1', 'idle2', 'idle3'], 'walk': ['walk'], 'windup': ['windup'], 'attack': ['attack'], 'hit': ['hit'], 'ko': ['ko']}
+SETS = {'idle': ['idle1', 'idle2', 'idle3'], 'walk': ['walk'], 'windup': ['windup'], 'attack': ['attack'], 'hit': ['hit'], 'ko': ['ko'], 'ult': ['ult']}
 def key(c):   # magenta away; the cat's purple fire is much less pink than the ground, so it stays
     pink = np.clip(np.minimum(c[..., 0], c[..., 2]) - c[..., 1], 0, 255); al = np.clip((236 - pink) / 118, 0, 1); al[al < .08] = 0; a = np.maximum(al, .08)[..., None]
     rgb = np.where(al[..., None] < 1, (c - np.array([254, 1, 252]) * (1 - a)) / a, c).clip(0, 255)
@@ -47,7 +47,7 @@ l2, _ = nd.label((al > .3), np.ones((3, 3))); s2 = np.bincount(l2.ravel()); s2[0
 rgb = np.where(al[..., None] > .02, (c - 255 * (1 - al[..., None])) / np.maximum(al[..., None], .02), 0).clip(0, 255); ys, xs = np.nonzero(al > .05); p = np.dstack([rgb, al * 255])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 k = 420 / p.shape[0]; pair = shrink(p, k, 3, 3, (round(p.shape[1] * k) + 6, 426)); print('petBeast', pair.size, round(save(pair, f'{REPO}/assets/sprites/petBeast.png')), 'KB', '"h":', H_PAIR)
 if PREV:
-    W, Hh = ims['idle'][0].size; flat = [ims['idle'][:6], ims['idle'][6:], ims['walk'] + [pair], ims['windup'], ims['attack'], ims['hit'], ims['ko']]; P = Image.new('RGB', (W * 6, Hh * len(flat)), (90, 160, 90))
+    W, Hh = ims['idle'][0].size; flat = [ims['idle'][:6], ims['idle'][6:], ims['walk'] + [pair], ims['windup'], ims['attack'], ims['hit'], ims['ko'], ims['ult']]; P = Image.new('RGB', (W * 6, Hh * len(flat)), (90, 160, 90))
     for j, r in enumerate(flat):
         for i, im in enumerate(r): P.paste(im, (W * i, Hh * j), im)
     P.save(PREV, quality=88)

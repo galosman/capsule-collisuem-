@@ -16,6 +16,7 @@ for (const map of maps) for (const cam of ['close', 'tac']) {
   // bring the two sides together, so pieces stand in front of each other like in the middle of a fight
   await ev(() => { const c = window.__capsule, s = c.state, n = s.board.length, free = (x, z) => x >= 0 && z >= 0 && x < n && z < n && ['Plains', 'Forest', 'Ice'].includes(s.board[z][x]) && !s.units.some((u) => u.alive && u.x === x && u.z === z);
     const spots = []; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if ((x * 2 + z) % 3 === 0 && free(x, z)) spots.push([x, z, Math.hypot(x - n / 2, z - n / 2)]); spots.sort((a, b) => a[2] - b[2]);
+    for (const u of s.units) if (u.type === 'sphinxBull') { u.type = 'sphinxBullBig'; u.maxHp = u.hp = 140; }   // the tall one
     const us = s.units.filter((u) => u.alive && u.type !== 'symbol' && u.type !== 'enforcer'); us.forEach((u, i) => { const k = spots.splice(0, 1)[0]; if (k) { u.x = k[0]; u.z = k[1]; } }); c.syncViews(); c.refresh(); });
   await page.waitForTimeout(400);
   const T = { move: [0, 0, 0], attack: [0, 0, 0] }, why = {}; let shot = 0;

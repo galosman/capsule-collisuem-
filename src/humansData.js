@@ -53,7 +53,8 @@ export const HUMAN_UNLOCK = {
   cassius: { recruit: true, how: 'He isn\'t on your side in Story mode.' },
   ...Object.fromEntries(['kael', 'seraphina', 'orphan', 'cleo', 'phattra'].map((id) => [id, { recruit: true, how: 'In Story mode only as your commander.' }])),   // v2.226 heroes.js
   kwame: { recruit: true, how: 'He isn\'t on your team in Story mode yet.' },
-  sora: { recruit: true, how: 'She isn\'t on your team in Story mode yet.' }
+  sora: { recruit: true, how: 'She isn\'t on your team in Story mode yet.' },
+  sphinxBull: { recruit: true, how: 'They aren\'t on your team in Story mode.' }
 };
 
 export const HUMANS_CONFIG = { ...HUMANS, barricade: BARRICADE };

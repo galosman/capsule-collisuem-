@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { CONFIG } from '../src/rules.js'; import { MONSTER_ULTS } from '../src/monsterUlts.js';
 import { SHORT, MAX, shortSkill, shortTrait, moreHTML } from '../src/skillText.js';
-const all = Object.entries(CONFIG.monsters).flatMap(([id, c]) => ['ability', 'zerkAbility', 'special'].filter((k) => c[k]).map((k) => [id, c[k]]));
+const all = Object.entries(CONFIG.monsters).flatMap(([id, c]) => ['ability', 'ability2', 'zerkAbility', 'special'].filter((k) => c[k]).map((k) => [id, c[k]]));
 
 test('every skill has one plain sentence that fits two lines on a phone', () => {
   for (const [id, a] of all) {

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.232.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.233.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -641,6 +641,13 @@ Current version: **2.232.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The fight `petbeast`: wear the two pets down to a quarter, only Sera's Art Cleanse ends part one, then they get up as `petBeastBig`. New for any boss: phase fields `become` (turns into another unit type, full health) and `by: 'cleanse'` (`wantsCleanse`, battle field `washChip`), battle field `rants` {attack name: [[line, line], ...]} = what it shouts as an attack shows, cfg `shrinks` = beaten, it turns back into that type.
   - Art: `python3 -I tools/cut-petbeast.py /mnt/project-files/quota-beast [preview.jpg]` (needs scipy), sprites petBeast + petBeastBig (lazy); Classic 3D = quotaBeastMesh.js. The watches page = `assets/cutscenes/pet_watches.webp`.
   - Sims `node tools/story-sim.mjs 80 petbeast`: 69%, 7 rounds. Tests `tests/quotaBeast.test.mjs`, `tools/e2e-beast.mjs W H tag` (ART=classic, URL env without a query for live).
+- Sphinx & Bull for everybody (v2.233, Justin 2026-12-30, his spec + "I like the recommended"): capsule `sphinxBull`, 2 slots on ONE tile, free modes + Ranked + Practice; not in Story mode, "In the full game" in the demo. `src/sphinxBull.js` = ALL numbers and words. The story fight's Puffy & Roofy (`petBeast`, quotaBeast.js) keep their own numbers, only the drawings are shared (manifest `as` with `scale`).
+  - Starts as pets (attack 1 AP = cfg `attackCost`, read with `hitCost(u)`, nothing else). TRANSFORM (cfg `turnsInto`, `canTurn` / `performTurn`, action `turn`): their own turn, from turn 1, free, no action, health share kept, for the rest of the fight, gives no ULT charge. Becomes `sphinxBullBig`.
+  - A piece can have a SECOND skill: cfg `ability2`. While `u.sk2` is set, cfgOf hands it out as `ability`, so every ability function works for it: wrap in `second(u, () => ...)`, or performAbility(..., 's2') / action `how: 's2'`. Used once is kept apart (`abilityUsed2`). Purple `#btnTwo` (also TRANSFORM; key G, pad: X twice).
+  - Fetch This! (1x3 in front, push 1), Two-Legs' Leash (`status.leash`, -1 Move next turn), Respect Us! (first blow from the next tile each enemy turn costs 5, not while frozen or stunned), ULT Overdrive (`play: 'quake'`, `atOnce`). `knock()` in rules.js = damage + push for any skill, `src/pairPlay.js` = the scenes, `pushed` there also moves people hit by the Enforcer's slam.
+  - Sims (`node tools/newcomer-sim.mjs sphinxBull 500`), Quick Quota / 3v3 / 5v5 / 5v5 double AP / circle: 59 / 56 / 51 / 54 / 50%.
+  - Missing art: the pets have one drawing, no walk or attack. Their beast sheets: /mnt/project-files/quota-beast/, cut by tools/cut-petbeast.py (the ULT sheet too, so the story boss could use `ult`).
+  - Tests `tests/sphinxBull.test.mjs`, `tools/e2e-sphinxbull.mjs W H tag` (ART=classic, URL env without a query for live). `tools/e2e29.mjs` has been out of date since long before this.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -23,6 +23,7 @@ import { THERMA_FIRE } from './fireTherma.js';
 import { THERMA_MOODS } from './thermaMoods.js';
 import { THERMA_ICE } from './iceTherma.js';
 
+import { SPHINX_BULL } from './sphinxBull.js';
 import { ART_NURSE } from './artNurse.js';
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
@@ -51,6 +52,7 @@ export const STORY_UNITS = {
   },
   ...DEAD_KINGS,   // v2.218 Valen, First Maiden, Cassius for everybody (deadKing.js)
   ...HEROES,   // v2.228 Kael, Seraphina, Orphan Man, Cleo as two-slot characters (heroes.js)
+  ...SPHINX_BULL,   // v2.233 Sphinx & Bull, two forms (sphinxBull.js)
   ...CITY_TEAM,   // v2.229 Kwame and Sora for everybody (cityTeam.js)
   lucienHealer: ART_NURSE,   // v2.204 Lucien the art nurse (artNurse.js), a normal capsule for everybody
   thermaMoods: THERMA_MOODS, thermaFire: THERMA_FIRE, thermaIce: THERMA_ICE,   // v2.199 one Therma and her two forms (thermaMoods.js)

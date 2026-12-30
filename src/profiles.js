@@ -208,6 +208,14 @@ export function initProfiles(ctx) {
     b.style.cssText = 'width:100%;min-height:46px;margin-top:12px'; $('pfBody').appendChild(b);
     b.addEventListener('click', () => { click(); close(); ctx.look(u); });
   }
+  // v2.233 what somebody turns into for the rest of a fight: its picture, numbers, skills and ULT on the same card.
+  function otherForm(c) {
+    const id = c.turnsInto, b = id && CONFIG.monsters[id]; if (!b) return ''; const m = monsterUltOf(id), pic = portraitOf(id), row = (n, v) => '<span style="margin-right:10px">' + n + ' <b>' + v + '</b></span>';
+    return '<div class="pfBox ab pfForm"><b style="color:#c9a0ff">✦ TRANSFORM</b> · FREE, from turn 1 on, for the rest of the fight<div style="display:flex;gap:10px;align-items:center;margin-top:8px">' + (pic ? '<img alt="" src="' + pic + '" style="width:84px;height:84px;border-radius:12px;object-fit:cover">' : '') +
+      '<div style="line-height:1.7">' + row('HP', b.hp) + row('ATK', b.atk) + row('DEF', b.def) + row('MOVE', b.move) + '<br>Health stays at the same share.</div></div></div>' +
+      [b.ability, b.ability2].filter(Boolean).map((a) => '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(a.name) + '</b> · ' + a.cost + ' AP · as the beast<br>' + moreHTML(shortSkill(a), a.desc) + '</div>').join('') +
+      (m ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(m.name) + '</b> · as the beast, ' + usesText(m.uses) + '<br>' + moreHTML(m.short + '.', m.desc) + '</div>' : '');
+  }
   function openPiece(u) {
     const base = CONFIG.monsters[u.type], c = cfgOf(u), el = CONFIG.elements[c.element] || {}, col = el.color != null ? hexOf(el.color) : '#8dbfff';
     let rows = '';
@@ -218,7 +226,7 @@ export function initProfiles(ctx) {
     }
     const perks = [c.waterWalk && 'Crosses water', c.lavaImmune && 'Lava-proof', c.lavaAttackBonus && '+' + c.lavaAttackBonus + ' ATK from lava', c.forestHeal && 'Heals ' + c.forestHeal + ' in forests',
       c.crit && Math.round(c.crit * 100) + '% crit chance', c.counter && 'Counterattacks at ' + Math.round(c.counter * 100) + '% (only monster that counters)', c.aim && 'Accuracy ' + Math.round(c.aim.acc * 100) + ' · timed shot +' + c.aim.green + '/+' + c.aim.gold + (c.aim.miss < 1 ? ' · missed shot −' + Math.round((1 - c.aim.miss) * 100) + '%' : ' · a miss still hits'), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + ' per enemy turn'].filter(Boolean);
-    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && (st.iced ? '❄ Frozen solid' : '⚡ Stunned'), st.rime && '❄ Feet frozen', st.roped && '➰ Tied down', st.tired && '💤 Tired, can\'t move', (u.base || base.forms) && u.id && '◆ ' + moodText(u)].filter(Boolean);
+    const st = u.status || {}, tags = [st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova', u.frozen && '❄ Frozen', st.stim && '💉 Stimmed', st.mark && '◎ Marked', st.stun && (st.iced ? '❄ Frozen solid' : '⚡ Stunned'), st.rime && '❄ Feet frozen', st.leash && '➰ Leashed, −1 move', st.roped && '➰ Tied down', st.tired && '💤 Tired, can\'t move', CONFIG.monsters[u.base || u.type].forms && u.id && '◆ ' + moodText(u)].filter(Boolean);
     const art = foeLook(u.type, u.team) ? null : portraitOf(u.type);   // an enemy dressed as a local shows that drawing
     const html = (art ? '<img class="pfMon art" alt="' + esc(c.name) + '" src="' + art + '" style="margin-top:8px">' : '<img class="pfMon" alt="' + esc(c.name) + '" src="' + thumb(u.type, u.team, 256) + '" style="margin-top:8px">') +
       '<div class="pfName">' + esc(c.name.toUpperCase()) + '</div>' +
@@ -229,10 +237,11 @@ export function initProfiles(ctx) {
       '<div class="pfTbl" style="--rc:' + col + '">' + rows + '</div>' +
       '<div class="pfSub" style="text-align:left;font-size:10.5px">Green numbers are ' + (CARDS_ON ? 'bonuses from cards.' : 'active bonuses.') + '</div>' +
       (c.ability ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability.name) + '</b> · ' + c.ability.cost + ' AP<br>' + moreHTML(shortSkill(c.ability), c.ability.desc) + '</div>' : '') +
+      (c.ability2 ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.ability2.name) + '</b> · ' + c.ability2.cost + ' AP<br>' + moreHTML(shortSkill(c.ability2), c.ability2.desc) + '</div>' : '') + otherForm(c) +
       (c.shield ? '<div class="pfBox ab"><b style="color:#f4c66a">✦ ' + esc(c.shield.name) + '</b> · 1 TO 3 AP<br>' + moreHTML(shortSkill(c.shield), c.shield.desc) + '</div>' : '') +
       (monsterUltOf(u.type) ? '<div class="pfBox ab"><b style="color:#ffd75a">★ ULT · ' + esc(monsterUltOf(u.type).name) + '</b> · ' + (monsterUltOf(u.type).turns ? monsterUltOf(u.type).turns + ' turns, ' : '') + usesText(monsterUltOf(u.type).uses) + ', ' + ultSpeed(monsterUltOf(u.type).charge) + '<br>' + moreHTML(monsterUltOf(u.type).short + '.', monsterUltOf(u.type).desc) + '</div>' : '') +
       (c.special ? '<div class="pfBox sp"><b style="color:#d9b8ff">◆ ' + esc(c.special.name) + '</b> · ' + c.special.cost + ' AP dash<br>' + moreHTML(shortSkill(c.special), c.special.desc) + '</div>' : '') +
-      (!c.ability && !c.special && !c.isSymbol && !/^No ability/.test(c.trait || '') ? '<div class="pfBox">No ability — this one wins with raw stats.</div>' : '') +
+      (!c.ability && !c.special && !c.turnsInto && !c.isSymbol && !/^No ability/.test(c.trait || '') ? '<div class="pfBox">No ability — this one wins with raw stats.</div>' : '') +
       (perks.length ? '<div class="pfBox"><b>Perks:</b> ' + esc(perks.join(' · ')) + '</div>' : '') +
       (c.trait ? '<div class="pfBox tr" style="color:#c6d5e9">' + moreHTML(shortTrait(c.trait), c.trait) + '</div>' : '') +
       '<div class="pfQuote">' + esc(bioOf(u.type)) + '</div>';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, endTurn, unitById, performAttack, reachable, key, previewDamage, ultReady,
-  ultPct, ultUsed, mUltPct, mUltCharged, mUltLeft, MONSTER_ULTS, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, mUltTargets, inMaelstrom, hasUsefulAction, cloneState, mulberry32, openTesterUnits } from '../src/rules.js';
+  ultPct, ultUsed, mUltPct, mUltCharged, mUltLeft, MONSTER_ULTS, performUlt, livingUnits, mUltReady, mUltUnits, performMonsterUlt, mUltTargets, inMaelstrom, hasUsefulAction, cloneState, mulberry32, openTesterUnits, performTurn } from '../src/rules.js';
 import { COMMANDER_IDS, ultCharge, ultUses, ultCooldown } from '../src/commanders.js';
 import { planAction } from '../src/ai.js';
 import { applyAction, assertInvariants } from './helpers.mjs';
@@ -35,7 +35,7 @@ test('every ULT charges by itself: fast ones are ready first, and using one leav
 test('uses: a ULT goes off as often as its number says, and never while it is still running', () => {
   openTesterUnits();
   for (const type of Object.keys(MONSTER_ULTS).filter((t) => t !== 'valen')) {   // Valen's needs somebody down: deadKing.test.mjs
-    const s = fresh(type.startsWith('therma') ? { teams: { player: ['thermaMoods', 'ironKnight', 'seaSerpent', 'shadowFiend'] } } : isHero(type) ? { teams: { player: [type, 'ironKnight', 'seaSerpent', 'shadowFiend'] }, commanders: { player: 'therma', enemy: 'phattra' } } : {}), u = unitById(s, 'player-' + (type.startsWith('therma') ? 'thermaMoods' : type)), m = MONSTER_ULTS[type]; if (type !== u.type) { u.base = u.type; u.type = type; u.formLeft = 99; }   // Therma's forms
+    const s = fresh(type.startsWith('therma') ? { teams: { player: ['thermaMoods', 'ironKnight', 'seaSerpent', 'shadowFiend'] } } : isHero(type) || type === 'sphinxBullBig' ? { teams: { player: [type === 'sphinxBullBig' ? 'sphinxBull' : type, 'ironKnight', 'seaSerpent', 'shadowFiend'] }, commanders: { player: 'therma', enemy: 'phattra' } } : {}), u = unitById(s, 'player-' + (type.startsWith('therma') ? 'thermaMoods' : type === 'sphinxBullBig' ? 'sphinxBull' : type)), m = MONSTER_ULTS[type]; if (type === 'sphinxBullBig') performTurn(s, u); if (type !== u.type) { u.base = u.type; u.type = type; u.formLeft = 99; }   // Therma's forms
     for (let k = 0; k < m.uses; k++) {
       assert.equal(mUltLeft(s, u), m.uses - k); s.ult.player.meter += m.charge; next(s); const at = m.reach ? mUltTargets(s, u)[0] : u; assert.ok(performMonsterUlt(s, u, at.x, at.z), type + ' use ' + (k + 1));
       s.ult.player.meter += m.charge; next(s); assert.equal(performMonsterUlt(s, u), null, 'still running');

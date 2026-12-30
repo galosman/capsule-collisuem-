@@ -44,6 +44,8 @@ export const BIOS = {
   cassius: 'He wore a crown once. The armor stayed on, and so did the axe.',
   kwame: 'The Mayor sends him to talk to people first. He never raises his voice, he always has a rope, and his radio is on whenever he says something he shouldn\'t.',
   sora: 'Therma City\'s favorite medic. She has bandaged half the city, and herself more often than that.',
+  sphinxBull: 'A cat who does the talking and a dog who does the biting. Nobody ever filled the water bowl or threw the ball, and both of them remember.',
+  sphinxBullBig: 'Two broken watches, one grudge. Sphinx keeps the list of everybody who ever pulled a leash, and Bull goes and fetches them.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';

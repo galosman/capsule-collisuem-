@@ -1,14 +1,16 @@
 // Double and triple hits (v2.205): one basic attack, several smaller hits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, performAttack, previewDamage, attackTargets, actionsLeft, cloneState, CONFIG, guardFactor, cfgOf } from '../src/rules.js';
+import { createState, performAttack, previewDamage, attackTargets, actionsLeft, cloneState, CONFIG, guardFactor, cfgOf, performTurn } from '../src/rules.js';
 import { HITS, HIT_WORD, shareOf, critKill } from '../src/multiHit.js';
 import { forecastAttack } from '../src/forecast.js';
 
 const no = () => 0.99, sum = (l) => l.reduce((a, b) => a + b, 0), blows = (evs) => evs.filter((e) => e.of).map((e) => e.damage);
 function duel(a, d, o = {}) {
-  const s = createState({ seed: 2, teams: { player: [a, 'ironKnight', 'seaSerpent', 'forestGolem', 'valkyrie'], enemy: [d, 'ironKnight', 'seaSerpent', 'flameDragon', 'briarbow'].filter((t, i) => !i || t !== d).concat('wraith').slice(0, 5) }, ...o });
+  const pets = a === 'sphinxBullBig';   // two slots, and they start as pets
+  const s = createState({ seed: 2, teams: { player: pets ? ['sphinxBull', 'ironKnight', 'seaSerpent', 'forestGolem'] : [a, 'ironKnight', 'seaSerpent', 'forestGolem', 'valkyrie'], enemy: [d, 'ironKnight', 'seaSerpent', 'flameDragon', 'briarbow'].filter((t, i) => !i || t !== d).concat('wraith').slice(0, 5) }, ...o });
   for (const row of s.board) row.fill('Plains');
+  if (pets) performTurn(s, s.units.find((u) => u.type === 'sphinxBull' && u.team === 'player'));
   const at = s.units.find((u) => u.team === 'player' && u.type === a), df = s.units.find((u) => u.team === 'enemy' && u.type === d);
   s.units.filter((u) => !cfgOf(u).isSymbol).forEach((u, i) => { u.x = i % 8; u.z = u.team === 'player' ? 7 : 0; }); at.x = 3; at.z = 4; df.x = 3; df.z = 3; df.hp = df.maxHp = 400; s.ap = 9;
   return { s, at, df };

@@ -7,7 +7,7 @@ openTesterUnits();
 test('nobody who takes one slot has an ULT, and `slots` says what the squad slots say', () => {
   assert.equal(ULT_RULE.slots, 2);
   for (const t of ROSTER) if (squadCost(t) < 2) assert.equal(monsterUltOf(t), null, t);
-  for (const [t, m] of Object.entries(MONSTER_ULTS)) { const owner = ROSTER.find((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t)); assert.ok(owner, t); assert.equal(m.slots || 1, squadCost(owner), t); }
+  for (const [t, m] of Object.entries(MONSTER_ULTS)) { const owner = ROSTER.find((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t) || CONFIG.monsters[r].turnsInto === t); assert.ok(owner, t); assert.equal(m.slots || 1, squadCost(owner), t); }
 });
 test('the old four fight without an ULT, their commander keeps theirs', () => {
   const s = createState({ map: 'classic', seed: 3, commanders: { player: 'cleo', enemy: 'kael' }, teams: { player: ORIGINAL_TEAM, enemy: ORIGINAL_TEAM } });

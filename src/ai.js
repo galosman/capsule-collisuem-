@@ -1,7 +1,7 @@
 // Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
 // planAction() looks at the current state and returns ONE next action for `team`:
 //   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} |
-//   {type:'shield', unitId, size, x, z} (Therma's dome) | {type:'snap', unitId} (London Beak) | {type:'end'}
+//   {type:'shield', unitId, size, x, z} (Therma's dome) | {type:'snap', unitId} (London Beak) | {type:'turn', unitId} (Sphinx & Bull) | {type:'end'}
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import { follows } from './bossTells.js';
@@ -17,7 +17,7 @@ import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, cloneState, performMove, performAttack, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  canTurn, hitCost, second, kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   abilityBlocked, callerOf, fallenOf, medicSeen, isBones, kingNeeds, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -163,7 +163,7 @@ const styleOf = (prof, unit) => (prof.style && prof.style[unit.type]) || NO_STYL
 function cageBreak(state, ctx, attacker, block) {
   const v = block.cage && unitById(state, block.cage);
   if (!v || !v.alive) return 0;
-  if (v.team !== attacker.team) return cfgOf(v).isSymbol ? (swingsLeft(state, attacker) > 1 && state.ap >= 2 * CONFIG.attackCost ? 5 : 1.5) : 0;
+  if (v.team !== attacker.team) return cfgOf(v).isSymbol ? (swingsLeft(state, attacker) > 1 && state.ap >= 2 * hitCost(attacker) ? 5 : 1.5) : 0;
   if (v !== attacker) return cfgOf(v).isSymbol ? 0 : 1;
   if (movableTiles(state, attacker).length) return 0;   // out already, or it can jump over the ice
   return Math.max(1, 5 - 0.5 * Math.max(0, ctx.distTo(attacker, block.x, block.z) - ctx.distTo(attacker, attacker.x, attacker.z) + 1));
@@ -173,7 +173,7 @@ function cageBreak(state, ctx, attacker, block) {
 // somebody weak, the more so when the team can finish the job this turn. Otherwise walking past it is the better plan, it is gone soon.
 function domeBreak(state, attacker, dome, dmg) {
   const roof = domeAt(state, attacker.x, attacker.z), inside = underDome(state, dome), left = Math.ceil(dome.hp / Math.max(1, dmg));
-  const swings = Math.floor(state.ap / CONFIG.attackCost), now = left <= swings;
+  const swings = Math.floor(state.ap / hitCost(attacker)), now = left <= swings;
   const friends = inside.filter((u) => u.team === attacker.team), foes = inside.filter((u) => u.team !== attacker.team && !isProp(u));
   const lasts = dome.life > 1 ? 1 : 0.55;   // it falls by itself next round
   if (roof === dome) return foes.length && !now ? 1.5 : (now ? 6 : 3.2) * lasts;
@@ -271,7 +271,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   v -= Math.max(0, d - (c.range > 1 ? c.range - 1 : 0)) * 1.4 * prof.aggression * (st.aggression === undefined ? 1 : st.aggression) * (ctx.goals && ctx.goals.length ? ctx.hunt : ctx.urgency);   // with an objective to play for, the Symbol can wait (ctx.hunt)
   if (ctx.goals) v += goalPull(state, ctx.goals, unit, x, z, ctx.goalDist(unit, x, z));
   // value of the best attack available from here, if AP remains
-  if (apAfter >= CONFIG.attackCost) {
+  if (apAfter >= hitCost(unit)) {
     let best = 0;
     for (const target of attackTargets(state, unit, { x, z })) best = Math.max(best, attackScore(state, ctx, prof, unit, { x, z }, target));
     v += best * (wantsBlood(ctx.ults, unit) ? 1.3 : 0.9);
@@ -574,6 +574,8 @@ function abilityOptions(state, ctx, prof, u) {
       const f = unitById(state, t.unitId);
       out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult)) - (ab.id === 'hitRun' ? 1.2 : 1.6), action: act(t) });
     }
+  } else if (ab.id === 'leash') {   // v2.233: at range it is a hit they can't answer, next to them mostly the slow
+    for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult), u, ab) + (cfgOf(f).isSymbol || isProp(f) ? 0 : chebyshev(f, u) > 1 ? 1.2 : 0.3) - 1.2, action: act(t) }); }
   } else if (ab.id === 'cleanSlate') {   // v2.228 Seraphina: a blow that ignores what protects them, or help for a friend
     for (const t of targets) {
       const o = unitById(state, t.unitId);
@@ -713,7 +715,8 @@ function candidates(state, team, prof, rng) {
       if (near && state.ap >= 3 && !quiet) consider(1.5 + near * 1.5, { type: 'snap', unitId: u.id });
     }
     let hit = 0;
-    if (state.ap >= CONFIG.attackCost || (u.free && u.free.attack)) {
+    if (canTurn(state, u) && ctx.foes.some((f) => !isProp(f) && chebyshev(f, u) <= CONFIG.monsters[c.turnsInto].move + 2)) consider(28, { type: 'turn', unitId: u.id });   // v2.233 Sphinx & Bull: somebody to bite (else lastOption, after a run on the pets' quick legs)
+    if (state.ap >= hitCost(u) || (u.free && u.free.attack)) {
       for (const t of attackTargets(state, u)) { const v = attackScore(state, ctx, prof, u, u, t); hit = Math.max(hit, v); consider(v, { type: 'attack', attackerId: u.id, defenderId: t.id }); }
     }
     // The next attack ends its turn (two actions, then it is stuck): a quick skill that is worth it, and leaves enough AP for that attack, goes first.
@@ -721,6 +724,7 @@ function candidates(state, team, prof, rng) {
     // Therma alone fires herself up BEFORE she swings, if that doesn't cost her a swing.
     const spare = (c2) => hit > 0 && swingsLeft(state, u) > 0 && Math.min(swingsLeft(state, u) - 1, Math.floor((state.ap - c2) / CONFIG.attackCost)) >= Math.min(swingsLeft(state, u), Math.floor(state.ap / CONFIG.attackCost));
     for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (o.action.how === 'fire' && o.score >= 0.4 && spare(abilityOf(u).cost) ? hit : 0) + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
+    if (c.ability2) for (const o of second(u, () => abilityOptions(state, ctx, prof, u))) consider(o.score, { ...o.action, how: 's2' });
     if (c.shield) { const o = shieldChoice(state, ctx, prof, u); if (o) consider(o.score, o.action); }
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
@@ -939,6 +943,7 @@ function waveBest(state, team) {
 // ULTs that are cast as the last thing in a turn: the Golem's grove, once everybody has gathered in it (ultSense.js), and
 // the old Fogfall, when the Commander or 2+ monsters are in reach.
 function lastOption(state, team) {
+  const pet = livingUnits(state, team).find((u) => canTurn(state, u)); if (pet) return { type: 'turn', unitId: pet.id };   // free, and nobody wants to be a kitten in their turn
   if (mUltReady(state, team)) { const ctx = buildContext(state, team, DIFFICULTY.normal), grove = lastCast(state, ctx.ults); if (grove) return grove; }
   if ((swapped(state, team) ? swapped(state, team) !== 'steamCurtain' : commanderOfTeam(state, team) !== 'mist') || !ultReady(state, team)) return null;
   const sym = symbolOf(state, team), mine = monsters(state, team);
@@ -965,7 +970,7 @@ function wayToHit(s, u, t) {
   return best && at(best.x, best.z, best.c);
 }
 const freeHit = (u) => !!(u.free && u.free.attack);
-const blows = (s, u, ap) => Math.min(swingsLeft(s, u), Math.floor(ap / CONFIG.attackCost) + (freeHit(u) ? 1 : 0));
+const blows = (s, u, ap) => Math.min(swingsLeft(s, u), Math.floor(ap / hitCost(u)) + (freeHit(u) ? 1 : 0));
 const orders = (l) => (l.length < 2 ? [l] : l.flatMap((a, i) => orders(l.filter((_, k) => k !== i)).map((r) => [a, ...r])));
 export function winningBlow(state, team) {
   for (const t of fallWins(state, team)) {
@@ -975,7 +980,7 @@ export function winningBlow(state, team) {
     const most = list.reduce((n, o) => n + o.w.dmg * Math.max(0, blows(state, o.u, state.ap - o.w.walk)), 0);
     if (most < lifeLeft(null, t)) continue;
     // the ones who hit hardest for their AP, up to four, in every order
-    const top = list.sort((a, b) => (freeHit(b.u) - freeHit(a.u)) || b.w.dmg / (CONFIG.attackCost + b.w.walk / 2) - a.w.dmg / (CONFIG.attackCost + a.w.walk / 2)).slice(0, 4).map((o) => o.u.id);
+    const top = list.sort((a, b) => (freeHit(b.u) - freeHit(a.u)) || b.w.dmg / (hitCost(b.u) + b.w.walk / 2) - a.w.dmg / (hitCost(a.u) + a.w.walk / 2)).slice(0, 4).map((o) => o.u.id);
     for (const order of orders(top)) {
       const s = cloneState(state); let first = null;
       for (const id of order) {

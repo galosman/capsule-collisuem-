@@ -24,6 +24,7 @@ export const FINISH_QUOTES = {
   thermaMoods: 'Breathe. It\'s over now.',
   thermaIce: 'Why is it so cold in here?',     // v2.227 lettered on Justin's art
   thermaFire: 'Session closed!',                // v2.227 lettered on Justin's art
+  sphinxBullBig: 'Our own water bowl!',   // Justin's name for the attack
   valen: 'I don\'t lose.',   // placeholder, Justin writes his words
   londonBeak: 'You, you are perfect!!!',        // v2.71 Justin's caption on his splash art
   seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
