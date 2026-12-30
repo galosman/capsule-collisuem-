@@ -2691,7 +2691,7 @@ function fireNova(state, u) {
 // Who keeps the player's team standing? Only asked in the hard boss fights (a boss that shows its big attacks): health given to others is
 // counted in `u.mended`, and from MEDIC_FROM points on the boss's side knows. The one who healed most, still standing and in sight.
 export const MEDIC_FROM = 35, MEDIC_DEF = 20;   // a healer in heavy armor (the Forest Golem) is left alone: hunting him made Ankhara easier (stand-in 39 -> 48%)
-export const hardBoss = (s) => !!((s.boss && s.boss.tell) || (s.goal && s.goal.kind === 'beat' && s.goal.tell));
+export const hardBoss = (s) => !!((s.boss && s.boss.tell) || (s.goal && s.goal.kind === 'beat' && s.goal.tell && !s.goal.minor));
 export function medicSeen(s) {
   if (!hardBoss(s)) return null;
   let best = null; for (const u of livingUnits(s, 'player')) if ((u.mended || 0) >= MEDIC_FROM && !cfgOf(u).isSymbol && cfgOf(u).def < MEDIC_DEF && !fogged(s, u) && (!best || u.mended > best.mended)) best = u;

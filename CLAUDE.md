@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.236.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.238.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -653,6 +653,12 @@ Current version: **2.236.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Sims (`node tools/newcomer-sim.mjs sphinxBull 500`), Quick Quota / 3v3 / 5v5 / 5v5 double AP / circle: 59 / 56 / 51 / 54 / 50%.
   - Missing art: the pets have one drawing, no walk or attack. Their beast sheets: /mnt/project-files/quota-beast/, cut by tools/cut-petbeast.py (the ULT sheet too, so the story boss could use `ult`).
   - Tests `tests/sphinxBull.test.mjs`, `tools/e2e-sphinxbull.mjs W H tag` (ART=classic, URL env without a query for live). `tools/e2e29.mjs` has been out of date since long before this.
+- S Class, the old ironworks in the South (v2.238, Justin 2026-12-30: the S class talk, Kwame leading, an industrial factory, five layout pictures in /mnt/project-files/south-factory/refs/): story chapter `southJob` between `rafiRoad` and `beakHunt`, TESTERS ONLY (`preview: true` in CHAPTERS), `#btnChapter-southJob`.
+  - `src/southFactory.js` = ALL words, the five places (yard, dock, roofs, machine hall, foundry), people, three fights, numbers. `src/factoryLook.js` = the drawing: `WALLS[id]` + `PROP[glyph]` are written once and used for the walkable place AND the battlefield around the board (themes facYard, facDock, facRoofs, facHall, facFoundry).
+  - THE SMUGGLER IS JUSTIN'S (still working on him): no name, face or powers in here (tested), the chapter stops at the vault door (`part` = TO BE CONTINUED). When he exists: his fight = last step in `facfoundry` on the map ARENAS.facFoundry, delete `part`, then move `MOTHER_STEP` from beakHunt.js right behind it.
+  - Justin's lines: "better supporting cast for Kwame than you and Lucy", "Me?", "sooo mayor", "She's a busy gal." Everything else spoken, the Quota watches he smuggles, the route and the fights are Claude's picks. No fight on the way through the city and none in the dock (Justin: no filler fights).
+  - Fights, each with its own rule: yard = beat the foreman, his whistle calls men in rounds 3 + 5; roofs = get Kwame (`huntGuard`) to the hatch, men keep coming up behind; hall = beat the operator, hammers and steam shown a turn ahead. Sims `node tools/story-sim.mjs 120 facyard | facroofs | fachall`: 85 / 69 / 80%.
+  - Dock + foundry have battle maps without a fight (Practice, testers). Tests `tests/southFactory.test.mjs`, `tools/e2e-ironworks.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

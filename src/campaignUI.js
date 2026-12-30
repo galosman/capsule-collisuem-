@@ -131,7 +131,7 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, leve
       $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
     }
     if (o.chapter) {
-      const p = open('<div id="cgDone"><div class="logo-kicker">CHAPTER COMPLETE</div><div class="logo">' + esc(o.name.toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
+      const p = open('<div id="cgDone"><div class="logo-kicker">' + (MISSIONS[id].part ? 'TO BE CONTINUED' : 'CHAPTER COMPLETE') + '</div><div class="logo">' + esc(o.name.toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (MISSIONS[id].part ? '<p class="nt">' + esc(MISSIONS[id].part) + '</p>' : '') + (MISSIONS[id].coda ? '<p class="nt"><i>' + esc(MISSIONS[id].coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">CONTINUE</button>');
       $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); }); return p;
     }
     const p = open('<div id="cgDone"><div class="logo-kicker">' + (MISSIONS[id].part ? 'TO BE CONTINUED' : 'PROLOGUE COMPLETE') + '</div><div class="logo">' + esc(MISSIONS[id].name.toUpperCase()) + '</div><img alt="" src="' + o.img + '"><p class="nt">' +

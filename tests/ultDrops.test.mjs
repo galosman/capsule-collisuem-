@@ -19,7 +19,7 @@ test('every drop has its texts, a source that exists and a short line that fits 
     if (f.pack) assert.ok(Object.keys(FIGHTS).some((k) => cityDrop(k) === id), id);
     if (f.secret) assert.ok(d.hint && sourceText(id) === d.hint);
   }
-  for (const id of Object.keys(FIGHTS).filter((k) => FIGHTS[k].once && k !== 'toll' && k !== 'rafi' && k !== 'petbeast' && k !== 'valen')) assert.ok(bossDrop(id), id + ' gives nothing');
+  for (const id of Object.keys(FIGHTS).filter((k) => FIGHTS[k].once && k !== 'toll' && k !== 'rafi' && k !== 'petbeast' && k !== 'valen' && !k.startsWith('fac'))) assert.ok(bossDrop(id), id + ' gives nothing');
   for (const id of ['whiteAura', 'fireAura', 'treeAura']) { assert.equal(DROPS[id].ult.turns, 3); assert.match(DROPS[id].ult.desc, /The price:/); }
 });
 test('a pack gives its ULT within PACK.sure wins, a boss at once, nothing twice', () => {

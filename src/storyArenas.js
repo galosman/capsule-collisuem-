@@ -12,9 +12,11 @@ import { OUTSKIRTS_LOOK, outskirtsTile, outskirtsObstacle, outskirtsSurroundings
 import { WAR_LOOK, warTile, warObstacle, warSurroundings } from './warLook.js';
 import { BLAST_LOOK, blastTile, blastObstacle, blastSurroundings } from './blastLook.js';
 import { TRAMYARD_LOOK, tramTile, tramObstacle, tramSurroundings } from './levelFiveLook.js';
+import { FACTORY_LOOKS, isFactory, factoryTiles, factoryObstacle, factorySurroundings } from './factoryLook.js';
 
 const AETHEL_TILES = { Plains: 0x9c9080, Water: 0x4d7078, Forest: 0x6f7a58, Lava: 0x5c0f1e, Ice: 0x9cc8e6 };
 export const STORY_LOOKS = {
+  ...FACTORY_LOOKS,   // v2.238 the old ironworks in the South (factoryLook.js)
   ...ROOM_LOOKS,   // v2.163 tech room, hideout, palace, war room (storyRoomsLook.js)
   aethel: {   // overcast noon, wet stone, warm lamps (Justin's harbor pictures)
     bg: 'linear-gradient(180deg,#8fa0a8 0%,#c9cfc9 45%,#a9aca4 100%)',
@@ -72,7 +74,7 @@ export const storyPaint = (T) => {
     blotches(g, rnd, 7, 'rgba(10,8,6,A)', 0.35); grain(g, rnd, 1100, 0.1); crack(g, rnd, 40 + rnd() * 160, 40 + rnd() * 160, 7);
   };
   return {
-    ...roomTiles(T), 'market.Plains': marketTile(T), 'outskirts.Plains': outskirtsTile(T), 'outskirts.Water': (g, rnd, base) => ripples(g, rnd, base), 'tramyard.Plains': tramTile(T), 'blast.Plains': blastTile(T), 'warfield.Plains': warTile(T), 'pineroad.Plains': pineTile(T), 'tollbridge.Plains': bridgeTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
+    ...factoryTiles(T), ...roomTiles(T), 'market.Plains': marketTile(T), 'outskirts.Plains': outskirtsTile(T), 'outskirts.Water': (g, rnd, base) => ripples(g, rnd, base), 'tramyard.Plains': tramTile(T), 'blast.Plains': blastTile(T), 'warfield.Plains': warTile(T), 'pineroad.Plains': pineTile(T), 'tollbridge.Plains': bridgeTile(T), 'square.Plains': squareTile(T), 'bathroom.Plains': bathTile(T),
     'aethelRuins.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 6, 'rgba(14,12,10,A)', 0.42); crack(g, rnd, 60 + rnd() * 130, 60 + rnd() * 130, 6); },
     'tollbridge.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRuins.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethel.Plains': setts, 'aethelRed.Plains': setts, 'cellar.Plains': flags, 'south.Plains': (g, rnd, base) => { setts(g, rnd, base); blotches(g, rnd, 5, 'rgba(12,11,10,A)', 0.4); },
     'aethel.Water': (g, rnd, base) => ripples(g, rnd, base), 'aethelRed.Water': (g, rnd, base) => ripples(g, rnd, base), 'cellar.Water': (g, rnd, base) => ripples(g, rnd, base), 'south.Water': (g, rnd, base) => ripples(g, rnd, base),
@@ -81,6 +83,7 @@ export const storyPaint = (T) => {
 };
 
 export function storyObstacle(kit, kind, theme, x, z) {
+  if (isFactory(theme)) return factoryObstacle(kit, theme, kind, x, z);
   if (isRoom(theme)) return roomObstacle(kit, kind, theme, x, z);
   if (theme === 'market') return marketObstacle(kit, kind, x, z);
   if (theme === 'outskirts') return outskirtsObstacle(kit, kind, x, z);
@@ -125,6 +128,7 @@ export function storyObstacle(kit, kind, theme, x, z) {
 }
 
 export function storySurroundings(kit, theme, size, ts, look, rnd) {
+  if (isFactory(theme)) return factorySurroundings(kit, theme, size, ts, look);
   if (isRoom(theme)) return roomSurroundings(kit, theme, size, ts, look);
   if (theme === 'market') return marketSurroundings(kit, size, ts, look, rnd);
   if (theme === 'outskirts') return outskirtsSurroundings(kit, size, ts, look, rnd);

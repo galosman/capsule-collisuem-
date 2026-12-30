@@ -21,6 +21,7 @@ import { BLAST_STREET } from './thermaRescue.js';
 import { VALEN_ZONE } from './valenFight.js';
 import { PINE_WOOD } from './quotaBeast.js';
 import { PINE_ROAD, ROAD_WARROOM, SUSHI_ZONE } from './rafiRoad.js';
+import { JOB_ZONES } from './southFactory.js';
 import { SERA_HOME } from './homeZone.js';
 import { BAR_NIGHT } from './offHours.js';
 
@@ -141,6 +142,7 @@ export const CAMPAIGN_ZONES = {
   nightcamp: CAMP_ZONE,
   warfield: VALEN_ZONE,   // v2.208 (valenFight.js)
   pinewood: PINE_WOOD,   // v2.232 the morning before the bandits (quotaBeast.js)
+  ...JOB_ZONES,   // v2.238 the S class mission (southFactory.js)
   pineroad: PINE_ROAD, roadwar: ROAD_WARROOM, sushibar: SUSHI_ZONE,   // v2.183 (rafiRoad.js)
   southHunt: HUNT_ZONE,   // v2.147 the South while Seraphina looks for London Beak (beakHunt.js)
   pressDay: pressZone(ZONES.therma),   // v2.183 the square in front of Civic Hall, full of people (pressStory.js)

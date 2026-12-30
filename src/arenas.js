@@ -67,6 +67,19 @@ export const ARENAS = {
       '..._...._...'
     ]
   },
+  // v2.238 two places in the old ironworks nobody fights in yet (southFactory.js). The foundry waits for Justin's villain.
+  facDock: {
+    name: 'Under the Ironworks', short: 'IRONWORKS DOCK', size: 10, theme: 'facDock',
+    note: 'The old dock under the ironworks, 10×10. The canal cuts it in four, with a way across at every side.',
+    twist: 'Canal: only Water units stand in it, flyers cross it. Everyone else needs a crossing.',
+    rows: ['....~~....', '.C.C~~....', '.P........', '....~~...P', '~~..~~...C', 'C...~~..~~', 'P...~~....', '........P.', '....~~C.C.', '....~~....']
+  },
+  facFoundry: {
+    name: 'The Foundry', short: 'FOUNDRY', size: 10, theme: 'facFoundry',
+    note: 'Molten iron on four sides of an open middle, 10×10.',
+    twist: 'Molten iron burns whoever stands in it (Lava).',
+    rows: ['P.........', '.LLL..L...', '.LL....L..', '.L.C....L.', '..........', '..........', '.L....C.L.', '..L....LL.', '...L..LLL.', '.........P']
+  },
   // v2.179 outside the south gate: not in ARENA_ORDER either, same rule as the South.
   outskirts: {
     name: 'The Outskirts', short: 'OUTSKIRTS', size: 10, theme: 'outskirts',
