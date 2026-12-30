@@ -1,6 +1,6 @@
 // v2.208 Therma vs. Valen: three phases that no amount of damage can skip, forms the story locks, the two who re-rise, the words.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { abilityTargets, hardBoss, medicSeen, wakeBones, createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds, performRecall, performBones, bonesBlocked, fallenOf, callable, isBones, stunned, movableTiles, monstersLeft, previewDamage } from '../src/rules.js';
+import { abilityTargets, attackTargets, hardBoss, medicSeen, wakeBones, createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds, performRecall, performBones, bonesBlocked, fallenOf, callable, isBones, stunned, movableTiles, monstersLeft, previewDamage } from '../src/rules.js';
 import { storyBattle, STORY_BATTLES } from '../src/storyBattles.js';
 import { VALEN_BATTLE, VALEN_SCENES, VALEN_SPEAKERS, VALEN_ZONE, VALEN_MISSION } from '../src/valenFight.js';
 import { grownFor } from '../src/storyPassive.js';
@@ -149,4 +149,12 @@ test('Sora can heal herself, here and in Therma\'s prologue; the other healers w
   const s = createState({ seed: 3, ...storyBattle('valen') }), a = s.units.find((u) => u.type === 'warSora'); s.ap = 8; a.hp = 50;
   assert.ok(abilityTargets(s, a).some((t) => t.unitId === a.id)); assert.ok(performAbility(s, a, a.x, a.z)); assert.equal(a.hp, 70); assert.equal(s.ap, 7); assert.ok(!a.mended, 'healing herself is not what the boss hunts');
   assert.ok(CONFIG.monsters.rescueSora.ability.self); assert.ok(!CONFIG.monsters.trayServant.ability.self);
+});
+
+test('Sora hits from two tiles away, her heal still needs her next to them (v2.222)', () => {
+  const s = createState({ seed: 3, ...storyBattle('valen') }), a = s.units.find((u) => u.type === 'warSora'), b = boss(s), k = s.units.find((u) => u.type === 'warKwame');
+  for (const t of ['warSora', 'rescueSora']) { assert.equal(CONFIG.monsters[t].range, 2); assert.equal(CONFIG.monsters[t].ability.range, 1); }
+  for (const u of s.units) if (![a, b, k].includes(u) && u.type !== 'symbol') u.alive = false;
+  s.board = s.board.map((r) => r.map(() => 'Plains')); a.x = 4; a.z = 4; b.x = 6; b.z = 4; k.x = 2; k.z = 4; k.hp = 40; a.hp = a.maxHp;
+  assert.ok(attackTargets(s, a).some((f) => f.id === b.id)); assert.ok(!abilityTargets(s, a).some((t) => t.unitId === k.id));
 });

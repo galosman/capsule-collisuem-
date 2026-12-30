@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.221.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.222.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -558,6 +558,7 @@ Current version: **2.221.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - v2.220 (Justin: only their walking and hitting is free, "summoning should be 1 AP"; replaces "free for the boss and the playable Valen" above): `BONES.cost` / `RAISE.cost` 1, still not one of his two actions, still every second turn. Playable Valen now 52% in 3v3, 53 in 5v5, 41 in Quick Quota, about 72 in the circle (only 54 fights).
   - v2.220 (Justin: "valon could have definitely killed my boss but didn't"): `winningBlow` in ai.js runs before everything else on Normal and Hard: if the blows of this turn together win the fight (the other commander, or goal.keep when the battle says `fatal: true`), they are played. Before, 22 of 97 such turns were let go, and the computer didn't know that Therma's fall ends the fight. London Beak has no `fatal` on purpose. Ladder, city bosses, London Beak within noise; Valen 310 health for it (stand-in 26%).
   - v2.221 Sora can heal herself (Justin 2026-12-30: she struggles in close combat): ability flag `self: true` on an `offering`, for warSora + rescueSora (Therma's prologue); other healers don't have it. Kwame's kit is to be reworked, Justin hasn't said how.
+  - v2.222 Sora hits from 2 tiles away (Justin 2026-12-30: her ATTACK, not her heal, which still needs her next to them), warSora + rescueSora. Two tiles and Valen's 330 health (was 310) are Claude's picks: 300 fights each, stand-in 21% before, 32% with it, 24% at 330. `SORA=3 node tools/valen-sim.mjs 300` = other ranges.
   - Valen had 295 health in v2.219: the stand-in won about 25%. `MEDIC=0 node tools/valen-sim.mjs 200`.
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):
   - Result sheet: `#resultBody` scrolls, `#resultBtns` is always on screen. Taps are ignored for `RESULT_HOLD` 500 ms (`holdResult` in main.js), so a last tap of the fight can't start the next one. Unlocks are lines in `#resultRun` (`col.line`), no toast; `#btnFlex.dot` = something new in CUSTOMIZE (`settings.flexNew`). New things a win can bring = a line there, never a popup.

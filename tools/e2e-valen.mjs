@@ -44,6 +44,12 @@ if (process.env.SORA) {
   await ev(() => { const c = window.__capsule, s = c.state, u = s.units.find((q) => q.type === 'warSora'); for (const q of s.units) if (q !== u && q.team === 'player') q.hp = q.maxHp; u.hp = 50; s.ap = 8; c.syncViews(); c.select(u.id); }); await wait(900);
   await click('#btnAbility'); await wait(1300); const p = await ev(() => { const u = window.__capsule.state.units.find((q) => q.type === 'warSora'); return window.__capsule.screenOf(u.x, u.z); }); await (w < 1000 ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y)); await wait(600); await shot('sora'); console.log(await page.textContent('#preview'), '|', await page.textContent('#btnAbility'));
   await click('#btnAbility'); await wait(1500); ok(await ev(() => { const s = window.__capsule.state; return s.units.find((q) => q.type === 'warSora').hp === 70 && s.ap === 7; }), 'Sora heals herself for 1 AP'); ok(await ev(() => JSON.stringify(window.__capsule.logRows().slice(-3)).includes('patches herself up')), 'and the log says so');
+  // v2.222: she hits somebody two tiles away
+  const foe = await ev(() => { const c = window.__capsule, s = c.state, a = s.units.find((q) => q.type === 'warSora'), f = s.units.find((q) => q.type === 'valenBoss'); a.acted = 0; s.ap = 8;
+    for (const [dx, dz] of [[0, -2], [2, 0], [-2, 0], [0, 2]]) { const x = a.x + dx, z = a.z + dz, free = (i, j) => s.board[j] && ['Plains', 'Forest'].includes(s.board[j][i]) && !s.units.some((q) => q.alive && q !== f && q.x === i && q.z === j); if (free(x, z) && free(a.x + dx / 2, a.z + dz / 2)) { f.x = x; f.z = z; break; } }
+    c.syncViews(); c.select(a.id); return { id: f.id, hp: f.hp, x: f.x, z: f.z, d: Math.max(Math.abs(f.x - a.x), Math.abs(f.z - a.z)) }; }); await wait(1500);
+  const q = await ev((f) => window.__capsule.screenOf(f.x, f.z), foe); await (w < 1000 ? page.touchscreen.tap(q.x, q.y) : page.mouse.click(q.x, q.y)); await wait(700); await shot('sora-range'); console.log(foe, await page.textContent('#preview')); await click('#btnAttack'); await wait(500); await shot('sora-throw'); await wait(1800);
+  ok(foe.d === 2 && await ev((f) => window.__capsule.state.units.find((u) => u.id === f.id).hp < f.hp, foe), 'Sora hits from two tiles away');
   ok(!logs.filter((l) => !/^\[warning\]/.test(l)).length, 'no errors'); await browser.close(); process.exit();
 }
 // DEAD=1 = only this part: his ULT and the skeletons. Run it next to the full test.

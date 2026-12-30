@@ -142,7 +142,7 @@ export const RESCUE_UNITS = {
     ability: { id: 'holdLine', name: 'Street\'s Closed', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
   },
   rescueSora: {
-    name: 'Sora', element: 'Neutral', human: true, hp: 96, atk: 18, def: 13, move: 4, range: 1, crit: 0.05, model: 'rescueSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
+    name: 'Sora', element: 'Neutral', human: true, hp: 96, atk: 18, def: 13, move: 4, range: 2, crit: 0.05, model: 'rescueSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
     role: 'Medic', trait: 'Human (Neutral). First day on the job. Fast, brave, and already bandaged.',
     ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, self: true, desc: 'Heals herself or an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },

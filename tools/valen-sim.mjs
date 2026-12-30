@@ -12,6 +12,7 @@ if (e.GATE) B.goal.phases[2].below = +e.GATE; if (e.HP) M.valenBoss.hp = +e.HP; 
 if (e.DEAD) for (const t of ['undeadCassius', 'undeadMaiden']) { M[t].hp = Math.round(M[t].hp * e.DEAD); M[t].atk = Math.round(M[t].atk * e.DEAD); }
 if (e.CALL) Object.assign(RECALL, JSON.parse(e.CALL)); if (e.BONES) Object.assign(BONES, JSON.parse(e.BONES)); if (e.BONE) Object.assign(M.boneSoldier, JSON.parse(e.BONE));   // CALL='{"turns":1}' BONES='{"max":0}' BONE='{"atk":12}'
 if (e.MAIDEN) Object.assign(M.undeadMaiden.ability, JSON.parse(e.MAIDEN));   // MAIDEN='{"cost":0,"heal":20}' = her skill
+if (e.SORA) M.warSora.range = +e.SORA;   // SORA=2 = how far she can hit
 if (e.MEDIC) MEDIC.on = e.MEDIC !== '0';   // MEDIC=0 = nobody goes after the healer
 const served = {}, dead = { calls: 0, back: 0, bones: 0 };
 let w = 0, r = 0; const why = {}, lost = [0, 0, 0], at = [[], []];

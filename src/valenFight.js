@@ -24,7 +24,7 @@ const FACE = 'assets/sprites/', WON = 'won:valen';
 /* ------------------------------ how hard it is ------------------------------ */
 // Easier: lower `hp` first, then `ap`, then the `dmg` of the big attacks. Check with: node tools/valen-sim.mjs 80 (HP=, ATK=.. try other numbers)
 export const VALEN = {
-  hp: 310, atk: 29, def: 20, playerAp: 8, ap: 5,
+  hp: 330, atk: 29, def: 20, playerAp: 8, ap: 5,
   ice: { below: 0.72, turn: 3, ap: 5 },        // phase 2 at 72% health, or in round 3. How he calls the dead: deadCall.js
   fire: { below: 0.55, ap: 7, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
 };
@@ -196,7 +196,7 @@ export const VALEN_UNITS = {
     ability: { id: 'holdLine', name: 'Stand in Front', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
   },
   warSora: {
-    name: 'Sora', element: 'Neutral', human: true, hp: 104, atk: 21, def: 15, move: 4, range: 1, crit: 0.05, model: 'warSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
+    name: 'Sora', element: 'Neutral', human: true, hp: 104, atk: 21, def: 15, move: 4, range: 2, crit: 0.05, model: 'warSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
     role: 'Medic', trait: 'Human (Neutral). Everything in her bag that needed a battery is dead. The bandages aren\'t.',
     ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, self: true, desc: 'Heals herself or an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
