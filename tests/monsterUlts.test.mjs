@@ -33,7 +33,7 @@ test('every ULT charges by itself: fast ones are ready first, and using one leav
 
 test('uses: a ULT goes off as often as its number says, and never while it is still running', () => {
   openTesterUnits();
-  for (const type of Object.keys(MONSTER_ULTS)) {
+  for (const type of Object.keys(MONSTER_ULTS).filter((t) => t !== 'valen')) {   // Valen's needs somebody down: deadKing.test.mjs
     const s = fresh(type.startsWith('therma') ? { teams: { player: ['thermaMoods', 'ironKnight', 'seaSerpent', 'shadowFiend'] } } : {}), u = unitById(s, 'player-' + (type.startsWith('therma') ? 'thermaMoods' : type)), m = MONSTER_ULTS[type]; if (type !== u.type) { u.base = u.type; u.type = type; u.formLeft = 99; }   // Therma's forms
     for (let k = 0; k < m.uses; k++) {
       assert.equal(mUltLeft(s, u), m.uses - k); s.ult.player.meter += m.charge; next(s); const at = m.reach ? mUltTargets(s, u)[0] : u; assert.ok(performMonsterUlt(s, u, at.x, at.z), type + ' use ' + (k + 1));

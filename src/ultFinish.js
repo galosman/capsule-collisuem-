@@ -24,6 +24,7 @@ export const FINISH_QUOTES = {
   thermaMoods: 'Breathe. It\'s over now.',
   thermaIce: 'I told you to stay back.',
   thermaFire: 'You wanted me to feel something?',
+  valen: 'I don\'t lose.',   // placeholder, Justin writes his words
   londonBeak: 'You, you are perfect!!!',        // v2.71 Justin's caption on his splash art
   seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
 };

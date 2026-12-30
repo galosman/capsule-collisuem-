@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.217.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.218.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -542,6 +542,14 @@ Current version: **2.217.0** (marker: `<meta name="game-version">`, "VERSION x.y
     - Sims with it: about 29% at level 1 (295 health, was 305), 10 rounds instead of 9.7. `BONES='{"max":0}' CALL='{"turns":1}' node tools/valen-sim.mjs 150`. Test: `DEAD=1 SOLO=1 node tools/e2e-valen.mjs W H tag`.
   - Look `src/warLook.js`: 1500 swords + 700 arrows instanced. Art: `python3 -I tools/cut-valen.py /mnt/project-files/commanders/valen/sheets [preview.jpg]`, sprite id `valen` (lazy). The ladder's Valen Skyreign keeps his pixel art.
   - Sims `node tools/valen-sim.mjs 100` (LV=12, HP=, DEAD=..): 28% at level 1 and at 12, level 30 always wins but still plays all three phases (about 6 rounds). Tests `tests/valenFight.test.mjs`, `tools/e2e-valen.mjs W H tag` (SOLO=1, ART=classic, URL env without a query for live).
+- Valen, First Maiden and Former King Cassius for everybody (v2.218, Justin 2026-12-30: "add valen and his allies to the game"): free modes, Ranked, Practice; not in Story mode, "In the full game" in the demo. `src/deadKing.js` = ALL their numbers and words. The boss fight keeps its own versions in valenFight.js. All numbers are Claude's picks.
+  - CASSIUS' SPECIAL MOVE IS JUSTIN'S ("I'll give him something cool"): the empty `ability` slot in deadKing.js, don't invent one. Until then he only attacks and his card says so.
+  - Valen, 2 slots: ability Raise the Dead (id `raise`, 3 AP, once a turn, two skeletons at most, you pick the tile), ULT Re-Summon the Dead (`play: 'dead'`, charge 85, once): whoever fell in the last two turns stands up at half health. cfg `recall: 'ult'` = a charged ULT, `recall: true` = the boss's clock. Skeletons act as you end your turn, hold no circle, can't be subbed, don't count as a KO.
+  - First Maiden: with Valen on the team her king is always him; without him (or once he fell) the player picks any friend within 4 (`anyKing`). Free, once a turn.
+  - Random squads (circle mode, quick fights, Ranked) may hold them: cfg `foe: true`. `brings` = drawings that load along. `foeArt` in main.js swaps the stand-in piece once a foe's lazy drawings are there.
+  - A sim that plays the player's side has to call `bonesGo` (tests/helpers.mjs) before endTurn, or Valen's skeletons stand still.
+  - Sims: `tools/newcomer-sim.mjs` (new ULT='{"charge":90}') Valen about 53% in 3v3, 5v5 and Quick Quota, 60 in the circle; Maiden 47 to 59, Cassius 43 to 60. `tools/squad-duel.mjs valen,firstMaiden,cassius` (a fixed core against random squads): Quick Quota 40, 3v3 57, 5v5 61, circle 58%. At 2 AP per skeleton Valen won 69 to 74% of the duels.
+  - Tests `tests/deadKing.test.mjs`, `tools/e2e-deadking.mjs W H tag` (ART=classic, URL env without a query for live).
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):
   - Result sheet: `#resultBody` scrolls, `#resultBtns` is always on screen. Taps are ignored for `RESULT_HOLD` 500 ms (`holdResult` in main.js), so a last tap of the fight can't start the next one. Unlocks are lines in `#resultRun` (`col.line`), no toast; `#btnFlex.dot` = something new in CUSTOMIZE (`settings.flexNew`). New things a win can bring = a line there, never a popup.
   - Skill texts: `src/skillText.js` `SHORT` = one plain sentence per ability / dash id (`MAX` 86 characters), the full rules stay in the data and show behind MORE (cards, Edit Team). A NEW SKILL needs a SHORT line (tested, numbers in it have to match).

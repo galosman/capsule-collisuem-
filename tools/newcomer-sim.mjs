@@ -4,14 +4,15 @@
 // played by somebody who goes for that form on purpose and uses everything in it)
 import { createState, endTurn, mulberry32, randomTeam, openTesterUnits, bigTurnsFor, CONFIG, ROSTER, abilityOf, abilityTargets, cfgOf, isProp, chebyshev, shieldBlocked, mUltReady, mUltSpent, mUltCharged, mUltBlocked, panicList, holdList } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
+import { MONSTER_ULTS } from '../src/monsterUlts.js';
 import { ARENA_ORDER } from '../src/arenas.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { createForesight } from '../src/foresight.js';
 import { QUICK, quickRule } from '../src/quickQuota.js';
-import { applyAction } from '../tests/helpers.mjs';
+import { applyAction, bonesGo } from '../tests/helpers.mjs';
 openTesterUnits(); const types = process.argv[2].split(','); for (const t of types) if (!ROSTER.includes(t)) ROSTER.push(t);   // Therma's forms on their own
 const E = process.env, size = E.CIRCLE ? 6 : E.QUICK ? QUICK.squad : +(E.SIZE || 5), BOARDS = ['quickKhemet', 'quickAshford', 'quickAzurea'], FROM = +(E.FROM || 0);
-const N = Number(process.argv[3] || 200); Object.assign(CONFIG.monsters[types[0]], JSON.parse(process.env.STATS || '{}'));
+const N = Number(process.argv[3] || 200); Object.assign(CONFIG.monsters[types[0]], JSON.parse(process.env.STATS || '{}')); if (E.ULT) Object.assign(MONSTER_ULTS[types[0]], JSON.parse(E.ULT));   // ULT='{"charge":90}'
 // A person who wants one form: talks in one direction whenever there is a listener, the big dome helps it along, then every skill and ULT of the form.
 function onPurpose(s, team, want, rng) {
   const u = s.units.find((x) => x.alive && x.team === team && (x.base || x.type) === 'thermaMoods'); if (!u) return null;
@@ -31,7 +32,7 @@ for (const type of types) {
     const rng = mulberry32(7000 + (i >> 1)), base = randomTeam(size, rng); if (base.includes(type)) continue;
     const me = i % 2 ? 'enemy' : 'player', k = base.findIndex((t) => (CONFIG.monsters[t].squadCost || 1) === 1), two = CONFIG.monsters[type].squadCost === 2 ? base.findLastIndex((t) => (CONFIG.monsters[t].squadCost || 1) === 1) : -1, mine = base.map((t, j) => (j === k ? type : t)).filter((t, j) => j !== two || j === k), cmd = COMMANDER_IDS[(i >> 1) % COMMANDER_IDS.length];
     const s = createState({ squad: size, ...(E.CIRCLE ? { map: 'court14', win: 'quota', winOpts: { overtime: true } } : E.QUICK ? { map: BOARDS[(i >> 1) % 3], win: 'quick' } : { map: ARENA_ORDER[(i >> 1) % ARENA_ORDER.length] }), seed: 900 + (i >> 1), commanders: { player: cmd, enemy: cmd }, teams: me === 'player' ? { player: mine, enemy: base } : { player: base, enemy: mine }, bigTurns: E.QUICK ? quickRule('skirmish') : E.BIG || E.CIRCLE ? bigTurnsFor(size) : false }), minds = { player: createForesight(), enemy: createForesight() };
-    let t = 0; while (!s.winner && t++ < 200) { const who = s.turn; let g = 0; minds[who].forget(); while (!s.winner && s.turn === who && g++ < 60) { const a = (E.PLAY && who === me && onPurpose(s, who, E.PLAY, rng)) || (E.THINK ? minds[who].next(s, who, 'normal', rng, null, { plans: 3, again: 2 }) : planAction(s, who, 'normal', rng)), u = s.units.find((x) => x.id === (a.unitId || a.attackerId)); if (u && (u.base || u.type) === type && who === me) { const k = (u.type === type ? '' : u.type + ':') + a.type; did[k] = (did[k] || 0) + 1; } if (!applyAction(s, a, rng)) break; } if (!s.winner) endTurn(s); }
+    let t = 0; while (!s.winner && t++ < 200) { const who = s.turn; let g = 0; minds[who].forget(); while (!s.winner && s.turn === who && g++ < 60) { const a = (E.PLAY && who === me && onPurpose(s, who, E.PLAY, rng)) || (E.THINK ? minds[who].next(s, who, 'normal', rng, null, { plans: 3, again: 2 }) : planAction(s, who, 'normal', rng)), u = s.units.find((x) => x.id === (a.unitId || a.attackerId)); if (u && (u.base || u.type) === type && who === me) { const k = (u.type === type ? '' : u.type + ':') + a.type; did[k] = (did[k] || 0) + 1; } if (!applyAction(s, a, rng)) break; } bonesGo(s, rng); if (!s.winner) endTurn(s); }
     n++; rounds += s.turnNumber; if (s.winner === me) win++;
   }
   console.log(type.padEnd(14), Math.round(100 * win / n) + '%', n + ' fights', (rounds / n).toFixed(1) + ' rounds', JSON.stringify(did));

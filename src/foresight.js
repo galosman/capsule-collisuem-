@@ -5,7 +5,7 @@
 //   mind.next(state, team, level, rng, style)           the next action, thinking to the end at once (tests, sims)
 //   await mind.nextSoon(..., pause)               the same, but calls pause() every few ms so the picture never freezes
 // The plan is kept while the fight goes as pictured; a crit, a parry or a KO that was not expected makes it think again.
-import { cloneState, endTurn, livingUnits, cfgOf, isProp, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap, performDome, performShield } from './rules.js';
+import { cloneState, endTurn, livingUnits, cfgOf, isProp, isBones, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap, performDome, performShield } from './rules.js';
 import { performSub } from './safeZone.js';
 import { planAction, DIFFICULTY } from './ai.js';
 
@@ -45,7 +45,7 @@ export function standing(s, team, W = WORTH) {
   if (s.winner) return s.winner === team ? 1000 : s.winner === 'draw' ? 0 : -1000;
   let v = 0;
   for (const u of livingUnits(s)) {
-    if (isProp(u)) continue;
+    if (isProp(u)) continue; if (isBones(u)) { v += (u.team === team ? 1 : -1) * W.alive * 0.35; continue; }
     const life = u.hp / u.maxHp, w = cfgOf(u).isSymbol ? W.base * life : W.alive + W.life * life;
     v += u.team === team ? w : -w;
   }

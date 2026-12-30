@@ -2,7 +2,8 @@ import {
   CONFIG, performMove, performAttack, endTurn, unitById, livingUnits, movableTiles, attackTargets,
   opposing, SIZE, ultReady, attackTargets as reachOf, reachable, symbolOf, unitAt, terrainAt, cfgOf, performAbility, tilesOf, performUlt, performMonsterUlt, performSnap, performDome, performShield, diveIfHurt, phaseShift, ultDodged, performRecall, performBones
 } from '../src/rules.js';
-import { planAction } from '../src/ai.js';
+import { planAction, boneStep } from '../src/ai.js';
+import { wakeBones } from '../src/rules.js';
 import { isDome } from '../src/domes.js';
 import { performSub } from '../src/safeZone.js';
 import { wayOut, follows } from '../src/bossTells.js';
@@ -95,6 +96,11 @@ export function heroUlt(s) {
   if (livingUnits(s, 'player').some((u) => reachOf(s, u).length) && !ultDodged(s, 'player', at)) return performUlt(s, 'player', at);   // a person waits until she can't dive
   return null;
 }
+// The player's skeletons act by themselves as that side ends its turn (main.js bonesTurn): call it before endTurn.
+export function bonesGo(state, rng) {
+  if (state.winner || state.turn !== 'player' || !wakeBones(state, 'player')) return;
+  let a, n = 0; while (!state.winner && n++ < 24 && (a = boneStep(state, 'player'))) applyAction(state, a, rng);
+}
 export function playAiTurn(state, team, level, rng, style = null) {
   let guard = 0;
   while (!state.winner && state.turn === team) {
@@ -103,6 +109,7 @@ export function playAiTurn(state, team, level, rng, style = null) {
     if (!applyAction(state, action, rng)) break;
     assertInvariants(state);
   }
+  bonesGo(state, rng);
 }
 
 // A deliberately dumb opponent: random legal actions.

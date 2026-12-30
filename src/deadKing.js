@@ -1,0 +1,37 @@
+// Valen, First Maiden and Former King Cassius as characters everybody can play (v2.218, Justin 2026-12-30: "add valen and his allies to the game").
+// ALL their numbers and words. The boss fight keeps its own versions (valenFight.js: valenBoss, undeadCassius, undeadMaiden), nothing here touches it.
+// Rules: "the dead" in rules.js (raise + reSummon), numbers of the dead themselves in deadCall.js. Free modes only, not part of Story mode.
+//  - Valen takes 2 squad slots (Justin). Ability = a skeleton on a tile next to him, ULT = everybody who fell in the last two turns stands up again.
+//  - First Maiden = "a buff character for valen supporting whatever her king needs" (Justin). While Valen stands, he is her king. Without him the player
+//    picks who she helps, each turn anew (Claude's pick).
+//  - Cassius: HIS SPECIAL MOVE IS JUSTIN'S ("he's a former king so I'll give him something cool"). Don't invent one: put it into `ability` below,
+//    then a line in skillText.js, the rules and ai.js. Until then he only attacks.
+export const RAISE = { cost: 3, max: 2 };   // at 2 AP he won 69 to 74% of the duels, at 3 AP 53 to 54%
+export const DEAD_KING_ULT = {
+  id: 'reSummon', play: 'dead', name: 'Re-Summon the Dead', kind: 'self', slots: 2, charge: 85, uses: 1, color: 0x3fe8dc,
+  short: 'Your fallen stand up again',
+  desc: 'Everybody of yours who fell within the last two turns stands up next to him at half health, skeletons too. They act from your next turn on. The mark where somebody fell shows how many turns are left.'
+};
+export const DEAD_KINGS = {
+  valen: {
+    name: 'Valen', element: 'Neutral', human: true, roster: true, foe: true, squadCost: 2, hp: 126, atk: 27, def: 18, move: 3, range: 1, crit: 0.05, model: 'valen', coat: 0x7a1420, hat: 0x3a3c44, unitClass: 'melee', recall: 'ult', brings: ['boneSoldier'],
+    role: 'The Crimson King', trait: 'Human (Neutral). Never beaten in five hundred years of war. Takes 2 squad slots. He fights with a greatsword and raises skeletons that walk and hit on their own, and his ULT brings back people who just fell.',
+    ability: {
+      id: 'raise', name: 'Raise the Dead', kind: 'raise', once: true, ...RAISE,
+      desc: 'Raises a skeleton on a free tile next to him. From your next turn on it walks and hits by itself, for no AP, as you end your turn. One hit breaks it. Two at a time. Once per turn.'
+    }
+  },
+  firstMaiden: {
+    name: 'First Maiden', element: 'Neutral', human: true, roster: true, foe: true, hp: 76, atk: 18, def: 11, move: 3, range: 1, crit: 0.05, movement: 'stride', model: 'firstMaiden', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee', support: true, serves: 'valen', anyKing: true,
+    role: 'Royal attendant', trait: 'Undead (Neutral). She gives her king whatever he needs most. With Valen on the team that is always him. Without him, you choose who she helps.',
+    ability: {
+      id: 'attend', name: 'For My King', kind: 'ally', cost: 0, range: 4, once: true, heal: 14, ward: 18,
+      desc: 'Lifts her lantern for her king within 4 tiles and gives him what he needs most: takes off whatever holds him, else a shield (18 damage) if two or more enemies stand next to him, else 14 health if he is hurt, else +25% damage and +1 move this turn. Never the same shield or heal twice in a row. Without Valen, pick any friend. Free, once per turn.'
+    }
+  },
+  cassius: {
+    name: 'Former King Cassius', element: 'Neutral', human: true, roster: true, foe: true, hp: 118, atk: 27, def: 20, move: 2, range: 1, crit: 0.05, model: 'cassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
+    ability: null,   // JUSTIN'S: his special move goes here
+    role: 'Former King', trait: 'Undead (Neutral). Slow, heavy armor, a big axe. His special move is still to come.'
+  }
+};

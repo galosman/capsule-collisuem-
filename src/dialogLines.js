@@ -202,6 +202,9 @@ export const VOICES = {
   thermaMoods: { start: ['Stay close to me. All of you.'], ko: ['Breathe. It\'s over.'] },
   thermaIce: { start: ['Could you... not stand so close?'], ko: ['I\'m sorry. I\'m so sorry.'] },
   thermaFire: { start: ['Everybody. Step back.'], ko: ['I said STEP BACK.'] },
+  valen: { start: ['...'], ko: ['...I don\'t lose.'] },   // words of all three: Justin's, these are placeholders. The two royals don't speak.
+  firstMaiden: { start: ['* lifts her lantern'], ko: ['* bows her head'] },
+  cassius: { start: ['* armor creaks'], ko: ['* rests the axe on his shoulder'] },
   lucienHealer: { start: ['There is room on this page for everybody.'], ko: ['Sorry! Sorry. Are you all right?'] },
   londonBeak: { start: ['No rush. I can wait.'], ko: ['There. That is better.'] },
   kaelYoung: { start: ['Point me at them.'], ko: ['Stay down. Please.'] },

@@ -20,9 +20,9 @@ const AW = 2048, AH = 1536;
 export const INK_OF = {
   cleo: 0xffc12e, fieldCleo: 0xffc12e, horusBlade: 0xffb52e, compassScout: 0x35d98a, veiledSpy: 0xb07cff, trayServant: 0xf4d58a,
   auctioneer: 0xffa040, phattra: 0x2fdc9c, fieldPhattra: 0x2fdc9c, therma: 0xb49cff, mayor: 0xb49cff, seraphina: 0x58bfff, roadSera: 0x58bfff, huntSeraphina: 0x58bfff, kael: 0xff7a2e, fieldKael: 0xff7a2e, kaelYoung: 0x4c8dff,
-  orphan: 0x7fc4ff, fieldOrphan: 0x7fc4ff, kira: 0x3f9bff, talia: 0x2fd6d0, bram: 0xffa03a, ezra: 0xa48cff, jude: 0x5fe88a, lucienHealer: 0x5cc8f0, londonBeak: 0xff8a2e, thermaFire: 0xff7a2a, thermaIce: 0x5fc8ff, thermaMoods: 0xb49cff, fieldTherma: 0xb49cff
+  orphan: 0x7fc4ff, fieldOrphan: 0x7fc4ff, kira: 0x3f9bff, talia: 0x2fd6d0, bram: 0xffa03a, ezra: 0xa48cff, jude: 0x5fe88a, lucienHealer: 0x5cc8f0, valen: 0x3fe8dc, valenBoss: 0x3fe8dc, firstMaiden: 0x9fe0ff, cassius: 0x8fb8b4, londonBeak: 0xff8a2e, thermaFire: 0xff7a2a, thermaIce: 0x5fc8ff, thermaMoods: 0xb49cff, fieldTherma: 0xb49cff
 };
-export const HEAVY = new Set(['bram', 'forestGolem', 'enforcer', 'ironKnight', 'rimeback', 'aethelSerpent']);   // their blows crack the ground
+export const HEAVY = new Set(['bram', 'forestGolem', 'enforcer', 'ironKnight', 'rimeback', 'aethelSerpent', 'valen', 'valenBoss', 'cassius']);   // their blows crack the ground
 export const SHADOWY = new Set(['shadowFiend', 'wraith', 'talia', 'compassScout', 'veiledSpy']);               // they strike out of smoke
 
 // Pure reds move toward orange so a splash never reads as blood.

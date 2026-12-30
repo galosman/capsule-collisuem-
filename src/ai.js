@@ -17,7 +17,7 @@ import {
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  callerOf, fallenOf, isBones, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
+  callerOf, fallenOf, isBones, kingNeeds, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -280,7 +280,7 @@ function hitValue(state, target, dmg, by = null, ab = null) {
   const tc = cfgOf(target), life = by ? lifeLeft(by, target, ab.id) : lifeLeft(null, target), kill = dmg >= life;
   let s = Math.min(dmg, target.hp) * 0.3;
   if (!kill && !target.cut && life < target.hp && state.ap - ab.cost >= CONFIG.attackCost) s += (target.hp - life) * 0.12;
-  if (kill) s += 10 + tc.hp / 25;
+  if (kill) s += isBones(target) ? 4 : 10 + tc.hp / 25;   // a skeleton isn't worth dropping everything for
   if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);
   if (!tc.isSymbol && kill && lastOne(state, target)) s += 500;
   return s;
@@ -530,7 +530,17 @@ function abilityOptions(state, ctx, prof, u) {
       if (best > 0) out.push({ score: best * 0.25 * 0.6 + 2.2, action: act(t) });
     }
   } else if (ab.id === 'attend') {   // v2.212 First Maiden: her king first, before he swings
-    out.push({ score: 30, action: act(targets[0]) });
+    // Free, so always worth it; without a king of her own she picks whoever gets the most out of it.
+    const good = (t) => {
+      const k = unitById(state, t.unitId), need = kingNeeds(state, u, k);
+      return need === 'free' ? 9 : need === 'shield' ? 6 : need === 'heal' ? Math.min(ab.heal, k.maxHp - k.hp) * 0.35 + (k.hp < k.maxHp * 0.4 ? 2 : 0)
+        : ctx.foes.some((f) => !isProp(f) && chebyshev(k, f) <= cfgOf(k).move + 1 + cfgOf(k).range) && !attackedOut(state, k) ? cfgOf(k).atk * 0.15 : 0.1;
+    };
+    out.push({ score: 30, action: act(targets.map((t) => ({ t, v: good(t) })).sort((a, b) => b.v - a.v)[0].t) });
+  } else if (ab.id === 'raise') {   // v2.218 Valen: the free tile nearest to a fighter of theirs, sooner the closer they are
+    const people = ctx.foes.filter((f) => !isProp(f)); if (!people.length) return out;
+    const far = (t) => Math.min(...people.map((f) => chebyshev(t, f) + (cfgOf(f).isSymbol ? 1 : 0))), best = targets.map((t) => ({ t, d: far(t) })).sort((a, b) => a.d - b.d)[0];
+    out.push({ score: 5.6 - 0.35 * Math.max(0, best.d - 3), action: act(best.t) });
   } else if (ab.id === 'jam') {
     for (const t of targets) {
       const f = unitById(state, t.unitId), fc = cfgOf(f);
@@ -881,7 +891,7 @@ const lastOne = (s, t) => (s.goal && s.goal.prey && t.type === s.goal.keep) || (
 function deadStep(state, team) {
   const c = callerOf(state, team);
   if (c && recallReady(state, c) && worthCalling(fallenOf(state, team), isBones)) return { type: 'recall', unitId: c.id };
-  if (c && !bonesBlocked(state, c)) return { type: 'bones', unitId: c.id };
+  if (c && cfgOf(c).bones && !bonesBlocked(state, c)) return { type: 'bones', unitId: c.id };
   return boneStep(state, team);
 }
 // The next thing one of the skeletons does by itself, or null: hit the weakest in reach, else walk toward the nearest foe.

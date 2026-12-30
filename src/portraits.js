@@ -30,6 +30,7 @@ export const PORTRAITS = {
   bram: 'assets/portraits/bram.jpg',
   ezra: 'assets/portraits/ezra.jpg',
   jude: 'assets/portraits/jude.jpg',
+  valen: 'assets/portraits/valen.jpg', firstMaiden: 'assets/portraits/firstMaiden.jpg', cassius: 'assets/portraits/cassius.jpg',   // v2.218 from Justin's idle drawings
   lucienHealer: 'assets/portraits/lucienHealer.jpg',   // v2.204 from the idle drawing
   roadLucien: 'assets/portraits/lucienHealer.jpg', huntLucien: 'assets/portraits/lucienHealer.jpg',   // v2.212 her outfit after the prologue is the cardigan (Justin)
   aethelSerpent: 'assets/portraits/aethelSerpent.jpg',   // v2.171 Seaperiar, from the close-up on Justin's turnaround

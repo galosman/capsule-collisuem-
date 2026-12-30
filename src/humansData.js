@@ -47,7 +47,10 @@ export const HUMAN_UNLOCK = {
   kaelYoung: { recruit: true, how: 'Finish Kael\'s prologue, Aethel Harbor, in Story mode to unlock him.' },
   londonBeak: { stage: 4, how: 'Clear Coliseum Ladder stage 4 to unlock.' },
   lucienHealer: { stage: 4, how: 'Clear Coliseum Ladder stage 4, when Seraphina joins you, to unlock her best friend.' },
-  thermaMoods: { recruit: true, how: 'She isn\'t part of Story mode yet.' }
+  thermaMoods: { recruit: true, how: 'She isn\'t part of Story mode yet.' },
+  valen: { recruit: true, how: 'He isn\'t on your side in Story mode.' },
+  firstMaiden: { recruit: true, how: 'She isn\'t on your side in Story mode.' },
+  cassius: { recruit: true, how: 'He isn\'t on your side in Story mode.' }
 };
 
 export const HUMANS_CONFIG = { ...HUMANS, barricade: BARRICADE };

@@ -26,7 +26,7 @@ import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
-import { RECALL } from './deadCall.js';
+import { RECALL, BONES } from './deadCall.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -522,12 +522,17 @@ export function phaseShift(s) {
 // `u.fell` = how many more turns of its own side a fallen piece can still be called back. Only set while somebody on that side can call.
 const deadPhase = (s) => !(s.goal && s.goal.phases) || !!phaseNow(s).dead;   // a boss in phases: from the phase that says so
 export const callerOf = (s, team) => s.units.find((u) => u.alive && u.team === team && CONFIG.monsters[u.type].recall) || null;
+const byUlt = (u) => CONFIG.monsters[u.type].recall === 'ult';   // the playable Valen: a charged ULT instead of a clock
 export const isBones = (u) => !!CONFIG.monsters[u.type].auto;
 export const fallenOf = (s, team) => s.units.filter((u) => !u.alive && u.team === team && u.fell > 0).sort((a, b) => isBones(a) - isBones(b) || b.maxHp - a.maxHp);
 // Can this one still come back? Not if his ULT rests longer than it has left.
-export function callable(s, u) { const c = !u.alive && u.fell > 0 && callerOf(s, u.team); return !!c && deadPhase(s) && (c.callAt || 0) <= s.turnNumber + u.fell - (s.turn === 'enemy' && u.team === 'player' ? 0 : 1); }
+export function callable(s, u) {
+  const c = !u.alive && u.fell > 0 && callerOf(s, u.team); if (!c) return false;
+  if (byUlt(c)) return !!monsterUltOf(c.type) && !!commanderOfTeam(s, c.team) && !mUltSpent(s, c) && mUltPct(s, c) >= 60;   // his ULT is there, or could be in time
+  return deadPhase(s) && (c.callAt || 0) <= s.turnNumber + u.fell - (s.turn === 'enemy' && u.team === 'player' ? 0 : 1);
+}
 const canCall = (s, u) => !!u && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u) && deadPhase(s);
-export const recallReady = (s, u) => canCall(s, u) && CONFIG.monsters[u.type].recall && s.turnNumber >= (u.callAt || 0) && fallenOf(s, u.team).length > 0;
+export const recallReady = (s, u) => canCall(s, u) && CONFIG.monsters[u.type].recall === true && s.turnNumber >= (u.callAt || 0) && fallenOf(s, u.team).length > 0;
 function besideHim(s, u, c, reach) {
   let best = null, bd = 99;
   for (let z = c.z - reach; z <= c.z + reach; z++) for (let x = c.x - reach; x <= c.x + reach; x++) {
@@ -555,10 +560,14 @@ export function bonesBlocked(s, u) {
   return u.bonesAt !== undefined && s.turnNumber - u.bonesAt < b.every ? 'rest' : null;
 }
 export function performBones(s, u) {
-  if (bonesBlocked(s, u)) return null; useBoard(s); const b = CONFIG.monsters[u.type].bones, c = CONFIG.monsters[b.type], at = besideHim(s, { type: b.type }, u, b.reach); if (!at) return null;
-  const n = { id: u.team + '-b' + s.units.length, type: b.type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, cameIn: turnStamp(s) };
+  if (bonesBlocked(s, u)) return null; useBoard(s); const b = CONFIG.monsters[u.type].bones, at = besideHim(s, { type: b.type }, u, b.reach); if (!at) return null;
+  const n = newBones(s, u, at); s.ap -= b.cost; u.bonesAt = s.turnNumber; countAction(s, u); return { type: 'bones', unitId: u.id, team: u.team, ids: [n.id] };
+}
+function newBones(s, u, at) {
+  const type = BONES.type, c = CONFIG.monsters[type];
+  const n = { id: u.team + '-b' + s.units.length, type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, cameIn: turnStamp(s) };
   if (s.cmd && s.cmd[u.team]) n.lead = s.cmd[u.team];
-  s.units.push(n); s.ap -= b.cost; u.bonesAt = s.turnNumber; countAction(s, u); return { type: 'bones', unitId: u.id, team: u.team, ids: [n.id] };
+  s.units.push(n); return n;
 }
 // Their own turn: every skeleton gets one free walk and one free hit. The enemy's wake up as its turn starts, yours when you end your turn.
 export function wakeBones(s, team) { let n = 0; for (const u of livingUnits(s, team)) if (isBones(u) && !stunned(s, u) && !u.frozen) { u.free = { move: true, attack: true }; n++; } return n; }
@@ -656,7 +665,7 @@ export function defaultTeam(size = TEAM_SIZE) {
 }
 // A random valid team of `size` slots for the skirmish foe (common monsters and humans; at most one 2-slot piece).
 export function randomTeam(size, rng = Math.random, from = null) {
-  const pool = from || ROSTER.filter((t) => !RARE.includes(t) && !STORY_UNITS[t]);   // no story characters as random foes
+  const pool = from || ROSTER.filter((t) => !RARE.includes(t) && (!STORY_UNITS[t] || STORY_UNITS[t].foe));   // story characters only if they say so (`foe`)
   for (let tries = 0; tries < 50; tries++) {
     const out = [], bag = pool.slice();
     while (teamSlots(out) < size && bag.length) {
@@ -1394,6 +1403,7 @@ export function mUltBlocked(s, u) {
   if (u.frozen) return 'frozen';
   if (stunned(s, u)) return 'stunned';
   if (mUltRunning(s, u)) return 'active';
+  if (monsterUltOf(u.type).id === 'reSummon' && !fallenOf(s, u.team).length) return 'nobody down';
   return null;
 }
 export const inZone = (zn, u) => tilesOf(u).some((t) => zn.tiles ? zn.tiles.some((q) => q.x === t.x && q.z === t.z) : Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
@@ -1493,7 +1503,8 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   if (m.kind === 'tile' && !mUltTargets(s, u).some((p) => p.x === x && p.z === z)) return null;
   const g = s.ult[u.team]; spendUlt(s, u.team, barKey(u)); g.spent[ultKey(u)] = Number(g.spent[ultKey(u)] || 0) + 1;
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
-  if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
+  if (m.id === 'reSummon') { const r = recall(s, u); ev.ids = r ? r.ids : []; }
+  else if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
   else if (m.id === 'panic') { ev.iced = panicList(s, u).map((o) => { const at = nextStamp(s, o.team); setStatus(o, 'stun', at); setStatus(o, 'iced', at); o.stunTurn = s.turnNumber; return o.id; }); }
   else if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
   else { const zn = m.reach ? { id: m.id, team: u.team, by: u.id, x: u.x, z: u.z, r: m.reach, turns: m.turns, tiles: jetAt(s, u, m.reach, x, z) } : { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }
@@ -2294,6 +2305,7 @@ export function abilityBlocked(state, u) {
   if (jammed(u)) return 'jammed';
   if (isDodge(state) && u.team === 'player' && !dodgeReady(state)) return 'notyet';
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
+  if (ab.id === 'raise' && bonesUp(state, u.team) >= ab.max) return 'max';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';
   if (doneFor(state, u) && !ab.again) return 'done';
@@ -2325,6 +2337,8 @@ export function abilityTargets(state, u) {
   if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'regrowth') {
     if (allies.some((a) => a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.id === 'raise') {   // v2.218 Valen: any free tile next to him a skeleton can stand on
+    for (let z = u.z - 1; z <= u.z + 1; z++) for (let x = u.x - 1; x <= u.x + 1; x++) if (inBounds(x, z) && !unitAt(state, x, z) && !sealed(state, u, { x, z }) && standsOn({ type: BONES.type }, terrainAt(state, x, z))) out.push({ x, z });
   } else if (ab.id === 'barricade') {
     // Any empty neighbouring tile a person could stand on (no water, obstacle or gap).
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -2353,7 +2367,8 @@ export function abilityTargets(state, u) {
   } else if (ab.id === 'decree') {   // v2.56 field Cleo: an ally that can still fight
     for (const a of allies) if (a !== u && !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0 && !a.hype && chebyshev(a, u) <= ab.range) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'attend') {   // v2.212 First Maiden: only her king
-    const k = kingOf(state, u); if (k && chebyshev(k, u) <= ab.range) out.push({ x: k.x, z: k.z, unitId: k.id });
+    const k = kingOf(state, u), list = cfgOf(u).anyKing && !(k && k.type === cfgOf(u).serves) ? allies.filter((a) => a !== u && !isProp(a) && !isBones(a) && !cfgOf(a).isSymbol) : k ? [k] : [];
+    for (const a of list) if (chebyshev(a, u) <= ab.range) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'jam') {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !jammed(f) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'waypoint') {
@@ -2423,7 +2438,7 @@ export function canSwap(state, u, a, range) {
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
 // v2.212 First Maiden stands by her king (`serves` on the unit = who that is; anywhere else, e.g. Practice, whoever hits hardest).
 export function kingOf(s, u) {
-  const list = livingUnits(s, u.team).filter((a) => a !== u && !isProp(a) && !cfgOf(a).isSymbol), who = cfgOf(u).serves;
+  const list = livingUnits(s, u.team).filter((a) => a !== u && !isProp(a) && !isBones(a) && !cfgOf(a).isSymbol), who = cfgOf(u).serves;
   return list.find((a) => a.type === who) || list.sort((a, b) => cfgOf(b).atk - cfgOf(a).atk)[0] || null;
 }
 // What the king needs most right now: free of whatever holds him, a shield against a crowd, health, else strength.
@@ -2544,7 +2559,8 @@ export function performAbility(state, u, x, z, how = null) {
       if (state.winner) break;
     }
     for (const d of foesOn(state, u, t.lane).filter(isDome)) if (!state.winner) ev.hits.push(hit(state, u, d, abilityDamage(state, u, d, ab.power)));
-  } else if (ab.id === 'barricade') {
+  } else if (ab.id === 'raise') ev.ids = [newBones(state, u, { x, z }).id];
+  else if (ab.id === 'barricade') {
     // Max 1 per Scrapper: an older barricade of his crumbles when he builds a new one.
     const old = state.units.find((w) => w.alive && isProp(w) && w.owner === u.id);
     if (old) { old.alive = false; old.hp = 0; old.downed = true; ev.removed = old.id; }

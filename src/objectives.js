@@ -17,7 +17,7 @@
 //   chip(state)   the one short line under the turn counter
 //   limit(state)  optional: who wins at the turn limit ('player' | 'enemy' | 'draw')
 //   wonText, lostText   the result screen
-import { livingUnits, cfgOf, isProp, tilesOf, hiddenNow, opposing } from './rules.js';
+import { livingUnits, cfgOf, isProp, tilesOf, hiddenNow, opposing, isBones } from './rules.js';
 
 export const WIN_MODES = {};
 export const readyModes = () => Object.keys(WIN_MODES).filter((id) => WIN_MODES[id].ready);
@@ -29,7 +29,7 @@ export function setupWin(state, mode, opts) {
 }
 
 // Who counts on a spot: fighters and field commanders. Not the commander's base, not walls, not somebody who is hiding.
-export const canHold = (s, u) => u.alive && !cfgOf(u).isSymbol && !isProp(u) && !hiddenNow(s, u);
+export const canHold = (s, u) => u.alive && !cfgOf(u).isSymbol && !isProp(u) && !isBones(u) && !hiddenNow(s, u);
 export const standsOn = (u, tiles, at = u) => tilesOf({ type: u.type, x: at.x, z: at.z }).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z));
 export const holdersOf = (s, spot, team) => livingUnits(s, team).filter((u) => canHold(s, u) && standsOn(u, spot.tiles));
 // 'player' | 'enemy' | 'both' (contested) | null (empty)

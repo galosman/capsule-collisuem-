@@ -34,6 +34,9 @@ export const BIOS = {
   thermaIce: 'She knows exactly what to tell somebody who panics. She has never found anybody to say it to her. When the glasses come off on a bad day, the room gets very quiet and very cold.',
   lucienHealer: 'Lucy to her friends. Grew up in The Square in Ashford, went to art school with Seraphina, and still walks beside her. Whatever she draws in her art book, she gives away.',
   londonBeak: 'A gentleman of the fog, always early, always polite. He can wait a very long time for the right moment. What he can\'t do is wait forever.',
+  valen: 'A king in a crown of black iron. The war he fights ended five hundred years ago, and nobody has ever managed to tell him.',
+  firstMaiden: 'She stood beside the throne in life, and she still does. Her lantern is always lit for her king.',
+  cassius: 'He wore a crown once. The armor stayed on, and so did the axe.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';

@@ -14,18 +14,20 @@
 //   'frenzy'  hits harder and drinks the damage back (steal, drain)    'pool'   hurts and slows a square of foes (dmg, range, radius)
 // A new kind of ULT needs a new `play` with a case in setUp / lastCast, and one in spotBonus if standing somewhere matters.
 import {
+  fallenOf, isBones,
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
   mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, barKey
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
+import { worthCalling } from './deadCall.js';
 import { sealed } from './domes.js';
 
 export const SENSE = {
-  need: { flames: 24, grove: 26, pool: 30, jet: 34, panic: 46, drug: 30 },   // what a cast has to be worth
+  need: { flames: 24, grove: 26, pool: 30, jet: 34, panic: 46, drug: 30, dead: 22 },   // what a cast has to be worth
   kill: 20, commander: 8, later: 0.7,                        // a KO, the enemy commander caught, a hit that only comes next turn
   walk: 4, risk: 0.6, better: 14,                            // price of an AP spent walking, of a point of extra danger; how much better the spot has to be
   // Only one ULT per turn, so the stronger one goes first (points of win rate one cast brings, tools/ult-sim.mjs).
-  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
+  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, dead: 8, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
   gather: 0.2, stay: 0.3, flee: 0.32, burn: 0.12             // spotBonus, in scores per point
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
@@ -83,7 +85,7 @@ export function spotBonus(s, R, u, x, z) {
 
 // The best thing to do with a charged ULT right now: {score, action} or null.
 export function setUp(s, R, patient = true) {
-  let best = null;
+  let best = null; const team = R.charged.length ? R.charged[0].team : s.turn;
   const take = (v, action) => { if (!best || v > best.v) best = { v, action }; };
   for (const u of R.charged) {
     const m = monsterUltOf(u.type), cast = (x, z) => ({ type: 'mult', unitId: u.id, x, z }), stuck = stunned(s, u);
@@ -133,6 +135,9 @@ export function setUp(s, R, patient = true) {
         if (v > 0 && (!top || v > top.v)) top = { v, p };
       }
       if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(u.x, u.z));
+    } else if (m.play === 'dead') {   // v2.218 Valen: two or more down, or somebody whose last turn it is (worthCalling)
+      const down = fallenOf(s, team); if (stuck || !down.length || !worthCalling(down, isBones)) continue;
+      take(down.reduce((n, f) => n + (isBones(f) ? 5 : 22), 0), cast(u.x, u.z));
     } else if (m.play === 'frenzy') {
       // Right before the first blow. A hurt Fiend gets the most out of it, it drinks the damage back.
       if (stuck || u.hp <= m.drain * 2 || s.ap < CONFIG.attackCost || !swingsLeft(s, u) || !attackTargets(s, u).length) continue;

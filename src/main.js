@@ -146,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.217.0';
+const VERSION = '2.218.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -227,7 +227,7 @@ initSkins((id) => {
   return Object.values(STORY_BATTLES).some((b) => b.outfits && b.outfits.includes(id) && (mission.has('won:' + b.id) || (match && match.mode === 'mission' && match.fight === b.id)));
 });
 // Art that only loads when it's needed: big capsules in one of your teams (`more` = someone just picked), outfits you wear.
-const withForms = (l) => l.flatMap((t) => [t, ...Object.values((CONFIG.monsters[t] && CONFIG.monsters[t].forms) || {})]);   // v2.199 somebody who changes form needs all of their drawings
+const withForms = (l) => l.flatMap((t) => [t, ...Object.values((CONFIG.monsters[t] && CONFIG.monsters[t].forms) || {}), ...((CONFIG.monsters[t] && CONFIG.monsters[t].brings) || [])]);   // v2.199 somebody who changes form needs all of their drawings
 const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...withForms([...profile.fielded, ...more]), ...(settings.field && settings.field.therma ? ['tcKwame', 'tcSora'] : []), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
 await myLazyArt();
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
@@ -692,8 +692,15 @@ function buildWorld() {
   seeThru.track(board.group);
   buildOverlays(); syncZones(true); drawHomes();
   for (const u of state.units) { const v = createView(u); v.facing = initialFacing(u); v.root.rotation.y = v.facing; }
-  syncViews();
+  syncViews(); foeArt();
 }
+// v2.218 a random foe whose drawings only load when somebody fields them (`foe` in deadKing.js): fetch them, then swap the stand-in piece.
+let artDue = null;
+function foeArt() {
+  const types = new Set(state.units.filter((u) => CONFIG.monsters[u.type].foe).map((u) => u.type)), here = state; if (!art.ink || !types.size) return;
+  loadLazyArt(withForms([...types])).then(() => { if (state && here.units.length && state.units.some((u) => types.has(u.type))) artDue = types; });
+}
+function lateArt() { if (busy || !artDue) return; for (const u of state.units) { const v = u.alive && artDue.has(u.type) && views.get(u.id); if (v && !v.ink && hasSpriteArt(u.type)) swapView(u); } artDue = null; }
 function faceTo(v, from, to, ms = 130) {
   const a0 = v.root.rotation.y; let a1 = Math.atan2(to.x - from.x, to.z - from.z);
   // A Colossus never turns sideways (its body would no longer match its tiles): it faces only forward or back.
@@ -1291,7 +1298,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1459,6 +1466,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'attend') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> for ' + nm(t) + ': ' + { free: 'frees them from whatever holds them', shield: 'a shield that takes ' + ab.ward + ' damage', heal: '+' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP', power: '+' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn' }[kingNeeds(state, s, t)] + ' · once per turn'; }
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
+  if (ab.id === 'raise') return '<b>' + ab.name + '</b> here: a skeleton that walks and hits by itself as you end your turn, from your next turn on';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
   if (pick.cage) {
     const v = U(pick.cage), mine = v.team === s.team, company = livingUnits(state).filter((o) => o !== v && !isProp(o) && !unseen(o) && chebyshev(o, v) === 1);
@@ -1632,8 +1640,9 @@ async function monsterUltScene(ev, fx) {
   ringId = u.id; ringColor = 0xffc23a; focusOn(ev.at.x === u.x && ev.at.z === u.z ? [u] : [u, ev.at], 0.5);
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
-  const ultPose = v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
-  await powerUp(v, { monster: true }); powerRelease(v);
+  const dead = ev.id === 'reSummon'; if (dead) for (const id of ev.ids) { const o = views.get(id); if (o) o.root.visible = false; }   // his drawings and his aura come after the cut-in (playDead)
+  const ultPose = !dead && v && v.ink && v.ink.has('ult'); if (ultPose) { if (v.ink.seq && v.ink.seq('ult')) v.ink.play('ult'); else v.ink.setFrame('ult'); }   // v2.50.1 ULT pose while casting
+  if (!dead) { await powerUp(v, { monster: true }); powerRelease(v); }
   fx.splashCast(p, inkFor(u));
   sfx.crit(); fx.flash(up(p, 1.0), col, { size: 3.6 }); if (!fx.inked) fx.ring(p, col, { max: 3.2, life: 0.8 }); fx.burst(up(p, 0.8), col, { count: 46, speed: 3.2, size: 0.26 }); fx.kick(0.25);
   await tween(240, (k) => { if (v) v.body.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI)); });
@@ -1645,6 +1654,7 @@ async function monsterUltScene(ev, fx) {
     banner(m.name.toUpperCase(), mine ? 'p' : 'e', nm(u).toUpperCase() + (CONFIG.monsters[u.type].human ? ' · ULT · ' : ' · MONSTER ULT · ') + (m.turns ? m.turns + ' TURNS' : ''));
     await sleep(600);
   }
+  if (dead) { await playDead({ ...ev, type: 'recall' }, runToken); return; }
   if (ev.id === 'meltdown') await playJet(ev, u, v, m, fx);
   else if (ev.id === 'panic') await playPanic(ev, u, v, fx);
   else if (ev.id === 'humanDrug') {
@@ -2634,7 +2644,8 @@ async function showAbility(ev, fx, sfx) {
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
     sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
     logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with Aegis.', side); sayFor('help', u.id, t.id);
-  } else if (ev.id === 'barricade') {
+  } else if (ev.id === 'raise') await playDead({ type: 'bones', unitId: u.id, team: u.team, ids: ev.ids }, runToken);
+  else if (ev.id === 'barricade') {
     if (ev.removed) { const w = views.get(ev.removed); if (w) deathAnim(w, 0x8a6a4a); }
     const b = U(ev.spawned), q = uPos(b);
     let w = views.get(b.id);
@@ -5919,7 +5930,7 @@ function frame() {
   gpFrame(raw); stepQuality(raw);
   const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw) * (cine ? cine.scale : 1); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
-  if (glLost) return;
+  if (glLost) return; lateArt();
   noteTurn(); stepAuto(); const dq = dt * pace();   // dq = the fight's own time (2x), dt = everything that just lives (idle, weather)
   const tl = syncTitle();
   menuLive.update(dt, tl);

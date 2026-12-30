@@ -44,7 +44,7 @@ test('it takes a win that is there', () => {
 });
 
 test('standing: people, health, commanders and the win % all count', () => {
-  const s = fight(2), even = standing(s, 'player');
+  const s = fight(2); s.units = s.units.filter((u) => cfgOf(u).isSymbol || livingUnits(s, u.team).indexOf(u) < 4); const even = standing(s, 'player');
   s.win.score.player = 40; assert.ok(standing(s, 'player') > even && standing(s, 'enemy') < 0);
   s.win.score.player = 0; livingUnits(s, 'enemy')[1].hp -= 20; assert.ok(standing(s, 'player') > even);
   s.winner = 'enemy'; assert.equal(standing(s, 'player'), -1000);

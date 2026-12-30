@@ -1,7 +1,7 @@
 // Capsule Coliseum: the best play of a fight, one plain line on the result screen (Justin approved 2026-12-25). Pure, no DOM.
 // It only shows up when something really stood out, and the line says exactly what: no hidden score.
 // tale = every knock-out in order: { t: turn, by: unit id or null, who: unit id, how: 'strike' | '' } (main.js noteKo; kept with the fight).
-import { cfgOf, unitById, isProp } from './rules.js';
+import { cfgOf, unitById, isProp, isBones } from './rules.js';
 
 const name = (u) => u.alias || cfgOf(u).name;
 // The kinds, best first. Each one gets { s, won, kos: your knock-outs with `by`, by: unit id -> its knock-outs } and returns { u, text } or null.
@@ -23,5 +23,5 @@ export function bestPlay(tale, s) {
 // One more knock-out for the tale. The killer only counts if it stood on the other side.
 export function noteKo(tale, s, who, by, how = '') {
   if (tale.some((k) => k.who === who)) return; const w = unitById(s, who), a = by && unitById(s, by);
-  if (w && !isProp(w)) tale.push({ t: s.turnNumber, by: a && a.team !== w.team ? by : null, who, how });
+  if (w && !isProp(w) && !isBones(w)) tale.push({ t: s.turnNumber, by: a && a.team !== w.team ? by : null, who, how });
 }

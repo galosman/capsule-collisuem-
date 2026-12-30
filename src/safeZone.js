@@ -90,7 +90,7 @@ export function randomBench(team, n, rng = Math.random) {
 export const benchOf = (s, team) => (s.bench && s.bench[team]) || [];
 // Why this piece can't be swapped out right now, or null.
 export function subBlocked(s, u) {
-  if (!s.subs || !u || !u.alive || isProp(u)) return 'off';
+  if (!s.subs || !u || !u.alive || isProp(u) || cfgOf(u).auto) return 'off';
   if (cfgOf(u).isSymbol || u.cmd) return 'leader';
   if (squadCost(u.type) > 1) return 'big';
   if (s.winner || s.turn !== u.team) return 'turn';
