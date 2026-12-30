@@ -56,8 +56,6 @@ export const SKINS = {
   'npc:outPatronA': { name: 'Violet', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 268, s: 0.2, vk: 1.15, va: 0.02 } }] },
   'npc:outPatronB': { name: 'Teal', rules: [{ from: { h: [32, 24], s: [0.1, 0.62], v: [0.05, 0.33] }, to: { h: 178, s: 0.25, vk: 1.25, va: 0.02 } }] },
   // v2.208 Valen's two dead allies, stand-ins until they have their own art (valenFight.js).
-  'npc:undeadCassius': { name: 'Grave', rules: [{ from: { s: [0, 1], v: [0, 1] }, to: { h: 178, s: 0.34, vk: 0.8, va: 0.03 } }] },
-  'npc:undeadMaiden': { name: 'Grave', rules: [{ from: { s: [0, 1], v: [0, 1] }, to: { h: 186, s: 0.3, vk: 1.05, va: 0.05 } }] },
   enforcerRecruit: { name: 'Crimson Recruit', rules: [{ from: { h: [222, 30], s: [0.35, 1], v: [0, 0.7] }, to: { h: 354, s: 0.7, vk: 1.1, va: 0.02 } }] }
 };
 export const skinOf = (id) => SKINS[id] || null;

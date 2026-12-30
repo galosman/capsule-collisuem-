@@ -1,6 +1,6 @@
 // v2.208 Therma vs. Valen: three phases that no amount of damage can skip, forms the story locks, the two who re-rise, the words.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG } from '../src/rules.js';
+import { createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds } from '../src/rules.js';
 import { storyBattle } from '../src/storyBattles.js';
 import { VALEN_BATTLE, VALEN_SCENES, VALEN_SPEAKERS, VALEN_ZONE, VALEN_MISSION } from '../src/valenFight.js';
 import { grownFor } from '../src/storyPassive.js';
@@ -44,6 +44,17 @@ test('the two undead stand up with phase 2, and again after they fell', () => {
   const dead = () => s.units.filter((u) => u.type.startsWith('undead') && u.alive); assert.equal(dead().length, 2);
   for (const u of dead()) { u.hp = 0; u.alive = false; } for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999;
   for (let i = 0; i < G.phases[1].adds.every + 1 && !dead().length; i++) next(s); assert.equal(dead().length, 2, 'he calls them back');
+});
+
+test('First Maiden gives her king what he needs, never the same shield or heal twice in a row, and never holds up a phase', () => {
+  const s = start(), b = boss(s); smash(s); if (!phaseShift(s)) next(s); const m = s.units.find((u) => u.type === 'undeadMaiden' && u.alive), ab = CONFIG.monsters.undeadMaiden.ability;
+  s.turn = 'enemy'; s.turnNumber = s.goal.since + 1; m.x = 1; m.z = 1; b.x = 4; b.z = 2; delete b.status; for (const [i, u] of s.units.filter((q) => q.team === 'player').entries()) { u.x = i; u.z = 9; }
+  const serve = () => { m.abilityUsed = null; delete m.acted; const e = performAbility(s, m, b.x, b.z); assert.ok(e, abilityBlocked(s, m)); return e[0]; };
+  assert.equal(kingOf(s, m), b); b.hp = b.maxHp; const ap = s.ap; assert.equal(serve().need, 'power'); assert.ok(b.hype); assert.equal(s.ap, ap, 'free'); assert.ok(abilityBlocked(s, m), 'once per turn');
+  b.hp = 100; const e = serve(); assert.equal(e.need, 'heal'); assert.equal(b.hp, 100 + ab.heal); assert.equal(kingNeeds(s, m, b), 'power', 'no second heal in a row');
+  const p = s.units.filter((u) => u.team === 'player' && !u.isSymbol && u.alive); p[0].x = 4; p[0].z = 3; p[1].x = 5; p[1].z = 3; assert.equal(serve().need, 'shield'); assert.equal(b.status.ward.hp, ab.ward);
+  b.status.stun = 'x'; assert.equal(serve().need, 'free'); assert.ok(!(b.status && b.status.stun));
+  m.served = 'power'; delete b.status; b.hp = 1; s.goal.since = s.turnNumber; for (const u of p) { u.z = 9; } assert.equal(kingNeeds(s, m, b), 'power', 'he waits at the line: a heal would hold up the next phase');
 });
 
 test('without any damage phase 2 comes by itself, and losing Therma in any form is losing', () => {

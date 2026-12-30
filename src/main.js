@@ -12,7 +12,7 @@ import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
   CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
-  ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
+  ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
@@ -1455,6 +1455,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'mend') return '<b>' + ab.name + '</b>: everybody of yours in the marked 3x3 · once per turn';
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
+  if (ab.id === 'attend') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> for ' + nm(t) + ': ' + { free: 'frees them from whatever holds them', shield: 'a shield that takes ' + ab.ward + ' damage', heal: '+' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP', power: '+' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn' }[kingNeeds(state, s, t)] + ' · once per turn'; }
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
   if (pick.cage) {
@@ -2618,6 +2619,13 @@ async function showAbility(ev, fx, sfx) {
     await faceTo(v, p, q, 140); sfx.shoot(); await fx.projectile(up(p, 1.0), up(q, 0.9), 0xffb84a, 260);
     sfx.heal(); fx.ring(q, 0xffb84a, { max: 1.8, life: 0.6 }); fx.text('DECREE', up(q, 1.1), { color: '#ffcf6b', size: 0.6, life: 1.1 }); syncStatus(); await sleep(220);
     logLine('<b>' + nm(u) + '</b> issues a Royal Decree: ' + nm(t) + ' hits harder and moves further this turn.', side);
+  } else if (ev.id === 'attend') {   // v2.212 First Maiden lifts the lantern for her king
+    const t = U(ev.targetId), q = uPos(t), w = views.get(t.id), cold = 0x9fe0ff;
+    const [word, col, says] = { free: ['FREED', '#dff4ff', 'frees ' + nm(t) + ' from whatever held him'], shield: ['SHIELDED', '#9fd8ff', 'shields ' + nm(t) + ' (' + abilityOf(u).ward + ' damage)'], heal: ['+' + ((ev.heals[0] || {}).heal || 0), '#8df0a7', 'heals ' + nm(t) + ': +' + ((ev.heals[0] || {}).heal || 0) + ' HP'], power: ['STRONGER', '#ff9a8a', 'gives ' + nm(t) + ' strength: +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn'] }[ev.need];
+    fx.flash(up(p, 1.5), cold, { size: 1.6 }); sfx.shoot(); await fx.projectile(up(p, 1.5), up(q, 1.0), cold, 300);
+    sfx.heal(); fx.ring(q, cold, { max: 2, life: 0.7 }); fx.burst(up(q, 0.6), cold, { count: 22, speed: 1.6 }); fx.text(word, up(q, 1.3), { color: col, size: 0.75, life: 1.3 });
+    for (const h of ev.heals) if (w) { setFrac(w, h.hpAfter / t.maxHp); w.dirty = true; } syncStatus(); await sleep(420);
+    logLine('<b>' + nm(u) + '</b> ' + says + '.', side);
   } else if (ev.id === 'aegis') {
     const t = U(ev.targetId), q = uPos(t);
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);

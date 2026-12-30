@@ -9,7 +9,8 @@
 // wasteland, sealed in a Quota simulation. All tech dies inside, her glasses too. Valen is the undefeated king: his Quota makes him keep
 // fighting, he has never lost, he lost his mind and is depressed, confused and lonely under it. He hoards a Quota artifact; Therma's new
 // tech found it. His ULT re-summons the dead: two undead royal allies, FORMER KING CASSIUS and FIRST MAIDEN. Their kits and lines are
-// open: here they are plain fighters with stand-in art who never speak. The Enforcers (Kael) arrive at the same time, held off by Kwame
+// open, so they never speak. Art: Justin's sheets (tools/cut-royals.py). First Maiden = Justin 2026-12-29: "a buff character for Valen
+// supporting whatever her king needs"; how exactly (ability `attend`, kingNeeds in rules.js) and all numbers are Claude's picks. The Enforcers (Kael) arrive at the same time, held off by Kwame
 // and Sora: a developing beat, left out of this version.
 // Claude's picks, not confirmed: Kwame, Sora and Nadia as the squad, all other words, his other attacks, every number.
 //
@@ -22,7 +23,7 @@ const FACE = 'assets/sprites/', WON = 'won:valen';
 /* ------------------------------ how hard it is ------------------------------ */
 // Easier: lower `hp` first, then `ap`, then the `dmg` of the big attacks. Check with: node tools/valen-sim.mjs 80 (HP=, ATK=.. try other numbers)
 export const VALEN = {
-  hp: 310, atk: 29, def: 20, playerAp: 8, ap: 5,
+  hp: 305, atk: 29, def: 20, playerAp: 8, ap: 5,
   ice: { below: 0.72, turn: 3, ap: 5, dead: 5 },        // phase 2 at 72% health, or in round 3; `dead` = he calls the dead back every so many rounds
   fire: { below: 0.55, ap: 7, dead: 5, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
 };
@@ -95,7 +96,7 @@ export const VALEN_SCENES = {
 };
 export const VALEN_MISSION = {
   id: 'valenWar', zone: 'warfield', name: 'Crimsonburg', base: 'therma', party: [], chapter: true,
-  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcKwame', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'slumMother'],
+  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcKwame', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'cassius', 'firstMaiden'],
   coda: 'Prototype: how this ends isn’t written yet.',
   steps: [
     { k: 'scene', id: 'vl-gate' },
@@ -177,15 +178,16 @@ export const VALEN_UNITS = {
     role: 'The Crimson King', trait: 'Human (Neutral). Five hundred years of war, never beaten. He re-summons the dead: Former King Cassius and First Maiden. Every second round he shows a big attack in purple, and it lands as you end your turn. He fights alone, so only his AP limits how often he strikes. The fight has three phases: his health can’t fall past the end of one before it is over.',
     ability: { ...RED_ARC, name: 'Wide Swing' }
   },
-  // PLACEHOLDERS: Justin decides their kits, words and looks. Stand-in art = Valen's and a townswoman's drawing in grave colours (skins.js
-  // npc:undead..); their own art = <id>.png in assets/sprites, drop the "as" lines in the manifest and those two skins.
+  // Cassius is still a PLACEHOLDER fighter: Justin decides his kit. Neither of them has words yet.
   undeadCassius: {
     name: 'Former King Cassius', element: 'Neutral', human: true, hp: 58, atk: 17, def: 13, move: 2, range: 1, crit: 0, model: 'undeadCassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
     role: 'Undead Royal Ally', trait: 'Undead. Valen calls him back when he falls. (Placeholder fighter: his real skills are still open.)'
   },
   undeadMaiden: {
     name: 'First Maiden', element: 'Neutral', human: true, hp: 42, atk: 15, def: 8, move: 3, range: 1, crit: 0, movement: 'stride', model: 'undeadMaiden', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
-    role: 'Undead Royal Ally', trait: 'Undead. Valen calls her back when she falls. (Placeholder fighter: her real skills are still open.)'
+    role: 'Undead Royal · Support', trait: 'Undead. Valen calls her back when she falls. She gives her king whatever he needs most: frees him, shields him from a crowd, heals him or makes him stronger.',
+    support: true, serves: 'valenBoss',
+    ability: { id: 'attend', name: 'For My King', kind: 'ally', cost: 0, range: 5, once: true, heal: 14, ward: 20, desc: 'Lifts her lantern for her king within 5 tiles and gives him what he needs most: takes off whatever holds him, else a shield (20 damage) if two or more stand next to him, else 14 health if he is hurt, else +25% damage and +1 move this turn. Never the same shield or heal twice in a row. Free, once per turn.' }
   },
   warKwame: {
     name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 24, def: 22, move: 3, range: 1, crit: 0.05, model: 'warKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',

@@ -14,7 +14,7 @@ import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -239,6 +239,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
     // v2.41 field Orphan Man: his hit is very weak (v2.63), so he stays behind his monsters, close enough to
     // intercept for them (3 tiles) and give the advisor's team-up (2 tiles). He still swings when a foe is in reach.
     v -= dangerAt(state, ctx, unit, x, z) * 0.25;
+    if (c.serves) { const k = kingOf(state, unit), d = k ? chebyshev(k, { x, z }) : 0; if (k) v -= Math.max(0, d - c.ability.range) * 5 + (d < 2 ? 1.5 : 0); }   // First Maiden: never too far away to help her king, not in the crowd around him either
     for (const a of livingUnits(state, unit.team)) {
       if (a === unit || isProp(a) || cfgOf(a).isSymbol) continue;
       const d = chebyshev(a, { x, z });
@@ -527,6 +528,8 @@ function abilityOptions(state, ctx, prof, u) {
       for (const f of ctx.foes) if (!isProp(f) && chebyshev(a, f) <= reach) best = Math.max(best, previewDamage(state, a, f).normal);
       if (best > 0) out.push({ score: best * 0.25 * 0.6 + 2.2, action: act(t) });
     }
+  } else if (ab.id === 'attend') {   // v2.212 First Maiden: her king first, before he swings
+    out.push({ score: 30, action: act(targets[0]) });
   } else if (ab.id === 'jam') {
     for (const t of targets) {
       const f = unitById(state, t.unitId), fc = cfgOf(f);

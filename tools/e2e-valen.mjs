@@ -43,6 +43,17 @@ ok(await until(() => window.__capsule.state.units.filter((u) => u.type.startsWit
 ok(await mine(), 'back to the fight'); await wait(900); await shot('p2'); i = await info(); ok(i.dead === 2 && /PHASE 2/.test(i.chip) && i.music === 'warIce', JSON.stringify(i));
 await ev(() => { const s = window.__capsule.state, u = s.units.find((q) => q.type === 'thermaIce'); window.__capsule.select(u.id); }); await wait(500); await shot('p2-her'); ok(!(await page.isVisible('#btnShield')), 'no dome now');
 
+// First Maiden: every kind of help once, on a phone in the enemy's turn
+await ev(() => { const s = window.__capsule.state; window.__held = s.goal.phases[2].below; s.goal.phases[2].below = 0.1; });
+for (const need of ['power', 'heal', 'shield', 'free']) {
+  await strong(); await ev((need) => { const s = window.__capsule.state, b = s.units.find((u) => u.type === 'valenBoss'), m = s.units.find((u) => u.type === 'undeadMaiden'), c = s.units.find((u) => u.type === 'undeadCassius');
+    m.x = Math.max(0, b.x - 2); m.z = Math.max(0, b.z - 2); if (s.units.some((q) => q !== m && q.alive && q.x === m.x && q.z === m.z)) m.z = Math.max(0, m.z - 1); s.board[m.z][m.x] = 'Plains'; for (const u of [m, c]) { u.alive = true; u.hp = u.maxHp; } b.hp = need === 'heal' ? 150 : b.maxHp; delete b.hype; b.status = need === 'free' ? { stun: 'x' } : {}; m.served = need === 'heal' ? 'power' : undefined;
+    s.units.filter((u) => u.team === 'player' && !u.isSymbol).forEach((u, i) => { const n = need === 'shield' && i < 2; if (n) { u.x = b.x + (i ? 1 : -1); u.z = b.z; } }); window.__capsule.syncAll && window.__capsule.syncAll(); window.__capsule.endTurn(); }, need);
+  const word = { power: 'strength', heal: 'heals Valen', shield: 'shields Valen', free: 'frees Valen' }[need];
+  const seen = await until((w) => window.__capsule.logRows().some((r) => JSON.stringify(r).includes(w)), word, 30000); await shot('maiden-' + need); if (!seen) console.log(await ev(() => JSON.stringify([window.__capsule.logRows().slice(-8), window.__capsule.state.units.filter((u) => u.team === 'enemy').map((u) => [u.type, u.x, u.z, u.hp, u.status, u.served])]))); ok(seen, 'First Maiden: ' + need); ok(await mine(), 'and the turn goes on');
+}
+await ev(() => { window.__capsule.state.goal.phases[2].below = window.__held; });
+
 ok(await reach(2), 'phase 3 begins'); i = await info(); ok(i.phase === 2 && i.her === 'thermaFire', 'flame: ' + JSON.stringify(i));
 ok(await line('The war isn'), 'he shouts'); await wait(1500); await shot('c2-strike'); ok(await line('permission'), 'Justin\'s second line'); await wait(300); await shot('c2-permission');
 await until(() => /CRASH OUT/.test(document.body.textContent), null, 20000); await wait(350); await shot('c2-card'); ok(await mine(), 'back to the fight'); await wait(900); await shot('p3'); i = await info(); ok(/PHASE 3/.test(i.chip) && i.music === 'warFlame', JSON.stringify(i));

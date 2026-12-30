@@ -2307,6 +2307,8 @@ export function abilityTargets(state, u) {
     if (formationAllies(state, u).length) out.push({ x: u.x, z: u.z, unitId: u.id });
   } else if (ab.id === 'decree') {   // v2.56 field Cleo: an ally that can still fight
     for (const a of allies) if (a !== u && !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0 && !a.hype && chebyshev(a, u) <= ab.range) out.push({ x: a.x, z: a.z, unitId: a.id });
+  } else if (ab.id === 'attend') {   // v2.212 First Maiden: only her king
+    const k = kingOf(state, u); if (k && chebyshev(k, u) <= ab.range) out.push({ x: k.x, z: k.z, unitId: k.id });
   } else if (ab.id === 'jam') {
     for (const f of foes) if (!isProp(f) && !cfgOf(f).isSymbol && !jammed(f) && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'waypoint') {
@@ -2374,6 +2376,20 @@ export function canSwap(state, u, a, range) {
   return Number.isFinite(enterCost(u, terrainAt(state, a.x, a.z))) && Number.isFinite(enterCost(a, terrainAt(state, u.x, u.z)));
 }
 // Offering (Tray Servant) clears these: stun, freeze, burn, Mark, Spotted and an enemy's element shift.
+// v2.212 First Maiden stands by her king (`serves` on the unit = who that is; anywhere else, e.g. Practice, whoever hits hardest).
+export function kingOf(s, u) {
+  const list = livingUnits(s, u.team).filter((a) => a !== u && !isProp(a) && !cfgOf(a).isSymbol), who = cfgOf(u).serves;
+  return list.find((a) => a.type === who) || list.sort((a, b) => cfgOf(b).atk - cfgOf(a).atk)[0] || null;
+}
+// What the king needs most right now: free of whatever holds him, a shield against a crowd, health, else strength.
+// Never the same twice in a row (except freeing him, and strength if nothing else is needed).
+export function kingNeeds(s, u, k) {
+  if (hasAilment(k)) return 'free';
+  const near = livingUnits(s, opposing(k.team)).filter((f) => !isProp(f) && chebyshev(f, k) === 1).length;
+  if (near >= 2 && u.served !== 'shield' && !(k.status && k.status.ward)) return 'shield';
+  if (k.hp < k.maxHp * 0.8 && u.served !== 'heal' && !phaseWaits(s)) return 'heal';   // while he only waits for his next phase, a heal would hold it up
+  return 'power';
+}
 export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
@@ -2545,6 +2561,13 @@ export function performAbility(state, u, x, z, how = null) {
     ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; if (!abilityOf(a).quick) giveBack(state, a); return a.id; });
   } else if (ab.id === 'decree') {
     const a = unitById(state, t.unitId); a.hype = { by: u.team, turns: 1 }; ev.targetId = a.id;   // ends with this turn
+  } else if (ab.id === 'attend') {
+    const k = unitById(state, t.unitId), need = kingNeeds(state, u, k); ev.targetId = k.id; ev.need = need;
+    if (need === 'free') cleanse(k);
+    else if (need === 'shield') setStatus(k, 'ward', { hp: ab.ward, turns: 2 });   // through your next turn
+    else if (need === 'heal') { const heal = Math.min(ab.heal, k.maxHp - k.hp); k.hp += heal; ev.heals.push({ unitId: k.id, heal, hpAfter: k.hp, at: { x: k.x, z: k.z } }); }
+    else k.hype = { by: u.team, turns: 1 };
+    u.served = need;
   } else if (ab.id === 'jam') {
     const f = unitById(state, t.unitId);
     setStatus(f, 'jam', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
