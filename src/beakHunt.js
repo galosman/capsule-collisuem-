@@ -194,7 +194,7 @@ export const HUNT_MISSION = {
 
 export const HUNT_BATTLE = {
   id: 'beak', name: 'Just Perfect', theme: 'south', arenaName: 'Under the Arch', night: true, cmd: 'hero', slots: 5, ap: { player: BEAK.playerAp, enemy: BEAK.ap }, lead: 'huntSeraphina',
-  lend: ['huntLucien', 'huntGuard', 'huntBrother'], fit: [], pick: ['huntLucien', 'huntGuard', 'huntBrother'], music: 'stage5',
+  lend: ['huntLucien', 'huntGuard', 'huntBrother'], fit: [], pick: ['huntLucien', 'huntGuard', 'huntBrother'], music: 'beakFight',
   enemy: ['beakBoss'], noSymbol: ['enemy'],
   goalText: 'Beat him. If Seraphina falls, the fight is lost.', chip: 'BEAT HIM · KEEP SERA STANDING', lose: 'Seraphina is down, and he is gone in the smoke. Try again.', winTitle: 'CAUGHT', win: 'He is breathing, and he won’t hurt anybody else.',
   crashOut: CRASH_OUT,

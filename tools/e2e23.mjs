@@ -48,7 +48,7 @@ ok(await page.textContent('#soundRows [data-snd=music] b') === '20%', 'volume la
 await page.tap('#soundRows [data-snd=music] button'); await page.waitForTimeout(200);
 ok(await ev(() => document.getElementById('btnMusic').classList.contains('off')), 'menu OFF syncs top button');
 await page.tap('#soundRows [data-snd=music] button'); await page.waitForTimeout(200);
-// ladder stages each get their theme
+// every ladder stage plays the same song (v2.235)
 const prof = JSON.parse(await ev(() => localStorage.getItem('capsule.profile.v1')) || '{}');
 await ev(() => { const p = JSON.parse(localStorage.getItem('capsule.profile.v1') || '{}'); p.ladder = { cleared: 4 }; localStorage.setItem('capsule.profile.v1', JSON.stringify(p)); });
 await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1200);
@@ -61,7 +61,7 @@ for (let i = 0; i < 5; i++) {
   await page.waitForTimeout(200); await fightIfAsked(page);
   await page.waitForTimeout(1500);
   const th = await ev(() => window.__capsule.musicTheme); const l = await loud(1200);
-  ok(th === 'stage' + (i + 1) && l > 0.0005, `ladder stage ${i + 1} -> ${th} rms=${l}`);
+  ok(th === 'arena' && l > 0.0005, `ladder stage ${i + 1} -> ${th} rms=${l}`);
 }
 // win -> fades to menu theme after the stinger
 await ev(() => { const c = window.__capsule; c.state.winner = 'player'; });

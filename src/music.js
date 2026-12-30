@@ -22,6 +22,7 @@ export const THEMES = {
     lead: { vol: 0, density: 0 }
   },
   arena: {
+    track: { src: 'assets/music/twelve-iron-ticks.mp3', loop: 176.842, gain: 0.5 },   // v2.235 Justin's "Twelve Iron Ticks", 112 bars: every fight outside Story mode. No restart: short fights in a row go on in the song
     name: 'Epic Arena', bpm: 116, root: 50, mode: 'minor', prog: [0, 5, 2, 6],
     pad: { type: 'sawtooth', vol: 0.03, cutoff: 1100 },
     bass: { p: '0.0.0.0.0.0.2.3.', vol: 0.11, type: 'sawtooth', cutoff: 500 },
@@ -202,6 +203,28 @@ export const THEMES = {
     pad: { type: 'triangle', vol: 0.045, cutoff: 700 },
     bass: { p: '0.......0.......', vol: 0.1, type: 'sine' },
     arp: { p: '0...2...3...2...', vol: 0.02, type: 'triangle', oct: 1, echo: true }
+  },
+  // v2.235 three more of Justin's songs (2026-12-30): Rafi and the bandits (the same song as `arena`, from the top), Seaperiar, London Beak.
+  banditFight: {
+    track: { src: 'assets/music/twelve-iron-ticks.mp3', loop: 176.842, gain: 0.5, restart: true },
+    name: 'Twelve Iron Ticks', bpm: 152, root: 45, mode: 'dorian', prog: [0, 3, 0, 4],
+    pad: { type: 'sawtooth', vol: 0.032, cutoff: 900 },
+    bass: { p: '0.0.0.3.0.0.2.0.', vol: 0.12, type: 'sawtooth', cutoff: 600 },
+    drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..h...h...h...h.', vol: 0.85 }
+  },
+  serpentFight: {
+    track: { src: 'assets/music/iron-tally.mp3', loop: 166.44, gain: 0.42, restart: true },   // "The Iron Tally", 52 bars
+    name: 'The Iron Tally', bpm: 75, root: 40, mode: 'harmonic', prog: [0, 5, 3, 4],
+    pad: { type: 'sawtooth', vol: 0.032, cutoff: 900 },
+    bass: { p: '0.0.0.3.0.0.2.0.', vol: 0.12, type: 'sawtooth', cutoff: 600 },
+    drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..h...h...h...h.', vol: 0.85 }
+  },
+  beakFight: {
+    track: { src: 'assets/music/last-toll.mp3', loop: 155.294, gain: 0.41, restart: true },   // "The Last Toll of Midnight", 88 bars; starts over before its slow, quiet ending
+    name: 'The Last Toll of Midnight', bpm: 136, root: 45, mode: 'harmonic', prog: [0, 5, 1, 4],
+    pad: { type: 'sawtooth', vol: 0.032, cutoff: 900 },
+    bass: { p: '0.0.0.3.0.0.2.0.', vol: 0.12, type: 'sawtooth', cutoff: 600 },
+    drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..h...h...h...h.', vol: 0.85 }
   },
   beastFight: {
     track: { src: 'assets/music/boss-1.mp3', loop: 166.4, gain: 0.42, restart: true },   // "Boss 1", 104 bars; its last blow lands on the first bar of the next round

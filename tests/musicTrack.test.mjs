@@ -7,6 +7,7 @@ import { COLD_SCENES } from '../src/coldStory.js';
 import { HUNT_SCENES } from '../src/beakHunt.js';
 import { MISSIONS } from '../src/campaign.js';
 import { PET_BATTLE } from '../src/quotaBeast.js';
+import { STORY_BATTLES } from '../src/storyBattles.js';
 import { FRAME, PIECE, pieceAt, lastPiece, pieceOf } from '../src/musicTrack.js';
 
 const songs = Object.entries(THEMES).filter(([, t]) => t.track);
@@ -27,6 +28,11 @@ test('Midnight Quota is the dark talking music, quieter than the walking song', 
   assert.equal(THEMES.darkTalk.track.src, 'assets/music/midnight-quota.mp3');
   assert.ok(THEMES.darkTalk.track.gain < THEMES.exploreSquare.track.gain);
   for (const [id, theme] of Object.entries(SCENE_MUSIC)) { assert.ok(THEMES[theme], theme); assert.ok(COLD_SCENES[id] || HUNT_SCENES[id], id); }
+});
+
+test('Seaperiar, London Beak and the bandits have their own songs', () => {
+  const song = (b) => THEMES[b.music].track.src.split('/').pop();
+  assert.deepEqual([song(STORY_BATTLES.serpent), song(STORY_BATTLES.beak), song(STORY_BATTLES.rafi), song({ music: 'arena' })], ['iron-tally.mp3', 'last-toll.mp3', 'twelve-iron-ticks.mp3', 'twelve-iron-ticks.mp3']);
 });
 
 test('the cat and dog track plays from the first sight of the two until they transform, then Boss 1', () => {

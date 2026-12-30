@@ -241,7 +241,7 @@ export const RAFI_MISSION = {
 // Rafi stands in the middle of them and has to stay standing (goal.keep). Check with: node tools/story-sim.mjs 300 rafi
 export const RAFI_BATTLE = {
   id: 'rafi', name: 'A Calm Voice', theme: 'pineroad', arenaName: 'The Forest Road', cmd: 'hero', slots: 4, ap: { player: 7, enemy: 6 }, lead: 'roadSera',
-  lend: ['roadLucien', 'roadRafi'], fit: [], pick: ['roadLucien', 'roadRafi'], music: 'stage4',
+  lend: ['roadLucien', 'roadRafi'], fit: [], pick: ['roadLucien', 'roadRafi'], music: 'banditFight',
   enemy: ['pineChief', 'pineBrute', 'pineSlinger', 'pineSlinger'], noSymbol: ['enemy'],
   goalText: 'Beat the bandits and keep Rafi standing. If he goes down, the fight is lost.', chip: 'KEEP RAFI STANDING', winTitle: 'RAFI IS SAFE', win: 'He would like to talk about how that felt.', lose: 'Rafi is down, and the bandits take the cart. Try again.',
   goal: { kind: 'guard', keep: 'roadRafi', prey: true, waves: [{ turn: 3, types: ['pineRunner', 'pineRunner'], at: [[1, 1], [7, 1]] }] },

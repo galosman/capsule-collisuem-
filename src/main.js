@@ -153,7 +153,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.234.0';
+const VERSION = '2.235.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -201,7 +201,7 @@ const rain = createRain(rainChannel);
 function updateRain() { rain.set(movieOn || callNow || stillsTheme !== undefined ? null : ex && ex.active ? ex.zone.theme : started && state ? themeOf(state) : null); }
 document.addEventListener('visibilitychange', () => rain.hide(document.hidden));
 applySound();
-// One theme per arena: menu, skirmish arena, or the ladder stage being fought.
+// Menu, every fight outside Story mode ('arena'), or what a city, mission or story fight brings.
 function updateMusic() { pickMusic(); updateRain(); }
 function pickMusic() {
   if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
@@ -211,7 +211,7 @@ function pickMusic() {
   if (!started) { playTheme('menu'); return; }
   const story = match && match.mode === 'mission' && STORY_BATTLES[match.fight], phase = state && state.goal && state.goal.phases && state.goal.phases[Math.min(songPhase, state.goal.phase || 0)];   // v2.208 every phase of a boss fight has its own music
   if (state && state.winner && !(story && story.music && story.goal && story.goal.kind === 'escape')) { playTheme('menu', 3.5); return; }   // a fight you run from keeps its song until you are away
-  playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((phase && phase.music) || (story && story.music) || 'stage3') : 'arena');
+  playTheme(match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((phase && phase.music) || (story && story.music) || 'stage3') : 'arena');
 }
 // Browsers only allow sound after a tap, so start music on the first touch anywhere.
 document.addEventListener('pointerdown', () => { unlock(); updateMusic(); }, { capture: true });

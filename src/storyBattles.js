@@ -96,7 +96,7 @@ export const STORY_BATTLES = {
   // fights = searchParty.js, how hard it is = serpentTuning.js.
   serpent: {
     id: 'serpent', name: 'Her or You', theme: 'aethelRuins', arenaName: 'What Is Left of the Quay', cmd: 'hero', slots: 4, ap: { player: SERPENT.playerAp, enemy: SERPENT.ap }, lead: SEARCH_PARTY.lead,
-    lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'stage5',
+    lend: SEARCH_PARTY.lend, fit: [], pick: SEARCH_PARTY.pick, music: 'serpentFight',
     enemy: ['aethelSerpent'], noSymbol: ['enemy'],
     goalText: 'Beat her. Watch the ground.', chip: 'BEAT THE SERPENT', win: 'The water closes over her.',
     archerTalk: [[['talia', 'bram'], 'Kira, she spawned archers!'], [['kira'], 'Annoying witch.']],   // Justin's lines, the first time only; whoever of the list still stands says it
