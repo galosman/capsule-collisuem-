@@ -28,7 +28,7 @@ export const BANTER = [
 export function banterTalk(list, rnd = Math.random) {
   let bag = [], talk = null, i = 0, until = 0, quiet = 2.5;
   return {
-    pause(now, s) { talk = null; quiet = Math.max(quiet, now + s); },
+    pause(now, s) { talk = null; quiet = now + s; },
     at(now) {
       if (!talk) {
         if (now < quiet) return null;

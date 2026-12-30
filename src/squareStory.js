@@ -108,7 +108,7 @@ export const SQUARE_SCENES = {
   ]
 };
 
-// What people say in a bubble when you stand next to them, one line per tap.
+// What people say in a bubble when you TALK to them, one line per tap (nobody talks by themselves).
 export const SQUARE_LINES = {
   seraphina: ['Lucien paints better than she says.', 'One day this whole wall is mine. I already know the colours.'],
   lucien: ['I left the window open so the paint can dry.', 'I\'m not scared. I\'m just… looking around a lot.'],

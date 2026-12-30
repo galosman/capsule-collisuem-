@@ -339,7 +339,7 @@ export function floodFrom(grid, x, z) {
 
 // v2.206 (Justin) no fight ever starts by walking into somebody: every one waits for its button (SPAR / CHALLENGE).
 // Interaction ranges (cells, from the entity centre to the player).
-export const RANGE = { encounter: 2.3, cache: 1.7, trader: 2.0, npc: 1.9, travel: 1.7, exit: 2.2, bubble: 3.4 };
+export const RANGE = { encounter: 2.3, cache: 1.7, trader: 2.0, npc: 1.9, travel: 1.7, exit: 2.2, notice: 3.4, earshot: 5 };
 const centre = (e, solidCell) => (solidCell ? { x: e.x + 0.5, z: e.z + 0.5 } : { x: e.x, z: e.z });
 // Story gates: an exit or a boss opens once every encounter it `requires` is cleared.
 // done.dev (?dev mode): every story gate and boss is open, for testing.

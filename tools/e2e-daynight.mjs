@@ -12,8 +12,8 @@ await p.goto(URL_ + `index.html?dev&art=${art}`); await p.waitForFunction(() => 
 const set = async (v) => ev((v) => document.querySelector(`#segSky [data-v="${v}"]`).click(), v), when = () => ev(() => document.getElementById('xWhen').textContent), x = (f) => ev(f);
 await ev(() => document.getElementById('btnExplore').click()); await nap(3000); await ev(() => { const e = __capsule.explore(); if (e.scene) e.skipScene(); }); await nap(400);
 ok(/^DAY/.test(await when()), 'it is day: ' + await when());
-const bubble = () => ev(() => [...document.querySelectorAll('.xb')].some((e) => /Carrots|onion/i.test(e.textContent)));
-ok(await until(() => [...document.querySelectorAll('.xb')].some((e) => /Carrots|onion/i.test(e.textContent))), 'the vegetable seller is out');
+const bubble = async () => { await ev(() => { const n = __capsule.explore().near; if (n && n.kind === 'npc') document.getElementById('xAct').click(); }); await nap(300); return ev(() => [...document.querySelectorAll('.xb')].some((e) => /Carrots|onion/i.test(e.textContent))); };
+let there = false; for (let i = 0; i < 20 && !there; i++) there = await bubble(); ok(there, 'the vegetable seller is out');
 await p.screenshot({ path: `${out}/${tag}-day.png` });
 const h0 = await x(() => __capsule.explore().hour); await nap(2500); ok(await x(() => __capsule.explore().hour) > h0, 'time goes by while you are there');
 await x(() => __capsule.explore().setHour(19)); await nap(400); ok(/^SUNSET/.test(await when()), 'sunset');
@@ -22,6 +22,7 @@ await p.screenshot({ path: `${out}/${tag}-night.png` });
 if (art === 'ink') { await x(() => { const e = __capsule.explore(); e.me.x = 11; e.me.z = 9; }); ok(await until(() => { const w = __capsule.explore().watcher; return w && w.a > 0.5; }), 'the man in the top hat is out'); await x(() => __capsule.explore().setHour(13)); ok(await until(() => __capsule.explore().watcher.a === 0, 5000), 'and gone by day'); await x(() => __capsule.explore().setHour(1)); }
 await set('day'); await nap(500); ok(/^DAY/.test(await when()), 'settings: always day'); await set('night'); await nap(500); ok(/^NIGHT/.test(await when()), 'settings: always night'); await set('moves');
 await x(() => { const e = __capsule.explore(), q = e.zone.encounters.find((n) => !n.boss); e.me.x = q.x; e.me.z = q.z; });
+await until(() => (__capsule.explore().near || {}).kind === 'encounter'); await ev(() => document.getElementById('xAct').click());
 ok(await until(() => __capsule.match.mode === 'wild'), 'a fight starts'); ok(await x(() => __capsule.state.night === true), 'and it is fought in the dark'); await nap(1500); await p.screenshot({ path: `${out}/${tag}-fight.png` });
 const errs = log.filter((l) => /pageerror|Error/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
 await b.close(); process.exit(bad ? 1 : 0);

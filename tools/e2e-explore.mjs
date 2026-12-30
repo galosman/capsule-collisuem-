@@ -68,7 +68,9 @@ await tapAt(8.5, 21.5); await page.waitForTimeout(200);
 ok(await until(() => { const m = window.__capsule.explore().me; return Math.hypot(m.x - 8.5, m.z - 21.5) < 0.6; }, 15000), 'tap-to-move crosses the bridge to the far bank');
 
 // NPC speech bubble.
-await tp(15.5, 21.5); await page.waitForTimeout(400);
+const lines = () => ev(() => [...document.querySelectorAll('.xb:not(.mark)')].map((e) => e.textContent).join(' | '));
+await tp(16.4, 21.5); await page.waitForTimeout(700); ok(await lines() === '', 'nobody talks by themselves ' + await lines());
+await ev(() => document.getElementById('xAct').click()); await page.waitForTimeout(300);
 ok(await ev(() => [...document.querySelectorAll('.xb')].some((e) => e.textContent.includes('Canal froze'))), 'NPC speech bubble near the canal');
 await page.waitForTimeout(400); await shot('bubble');
 
