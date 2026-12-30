@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.239.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.240.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -660,6 +660,12 @@ Current version: **2.239.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Fights, each with its own rule: yard = beat the foreman, his whistle calls men in rounds 3 + 5; roofs = get Kwame (`huntGuard`) to the hatch, men keep coming up behind; hall = beat the operator, hammers and steam shown a turn ahead. Sims `node tools/story-sim.mjs 120 facyard | facroofs | fachall`: 85 / 69 / 80%.
   - Dock + foundry have battle maps without a fight (Practice, testers). Tests `tests/southFactory.test.mjs`, `tools/e2e-ironworks.mjs W H tag` (ART=classic, URL env without a query for live).
 - The Whole Town Is Out (v2.239, Justin 2026-12-30: after the smuggler back outside, the town heard about the raid and celebrates, thinking the problem is gone, THEN the mother clip): story chapter `southCheer` between `southJob` and `beakHunt`, TESTERS ONLY. `src/southCheer.js` = ALL words + the place (the ironworks yard at first light, theme `facDawn`, crowd sheet `crowd-south.webp` = `python3 -I tools/therma-people/crowd.py --south`). `MOTHER_STEP` left The Night Walk and ends this chapter; replaces every older note about where it plays. Lines are Claude's placeholders. Test `tools/e2e-cheer.mjs W H tag` (WATCH=1, ART=classic, URL env without a query for live).
+- Rio, bounty hunter and gunslinger (v2.240, Justin 2026-12-30: "add Rio to the game available in all modes wanna test him out"): capsule `rio`, 2 slots, free modes + Ranked + Practice; not in Story mode, "In the full game" in the demo. NO story scenes for him yet: Justin does Sera's story first. `src/rio.js` = ALL numbers and words. The four moves and their names are Justin's, how each one works and the numbers are Claude's picks.
+  - Fan the Hammer = his attack, three shots (multiHit.js), timed with Draw & Release (shots.js `hold`, now live). Bounty Mark (id `bounty`): one contract, kept on RIO as `u.contract`, so there is nothing to cleanse; first hit on it each turn = `u.free {move, steps}` 2 tiles (cfg `slips`). Quick-Draw (id `quickDraw`, second skill): `status.watch`, the first enemy who WALKS onto the line is shot in performMove (event `react`; whoever falls stays on the line). Dead-Eye (`play: 'deadeye'`): 14 to everybody in sight within 4, 32 to the contract anywhere.
+  - A piece of the player's that gets shot on the way can't undo that walk; the path preview warns first (`inLine`). The computer goes round such lines or pays for them (`laneShot` in ai.js). Screen = `src/rioPlay.js`.
+  - Kept for later: random effects from the bounties he caught, ULT charge instead of the free walk.
+  - Art: only Justin's standing sheet exists (`python3 -I tools/cut-rio.py /mnt/project-files/rio/sheets [preview.jpg]`, needs scipy); `attack` and `ult` borrow its drawings (manifest `reuse`). Prompts for the missing sheets: /mnt/project-files/rio/prompts/.
+  - Sims (`tools/newcomer-sim.mjs rio 200`), Quick Quota / 3v3 / 5v5 / circle: 53 / 61 / 56 / 51%. Tests `tests/rio.test.mjs`, `tools/e2e-rio.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

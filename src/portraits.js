@@ -33,6 +33,7 @@ export const PORTRAITS = {
   kael: 'assets/avatars/kael.webp', seraphina: 'assets/avatars/seraphina.webp', orphan: 'assets/avatars/orphan.webp', cleo: 'assets/avatars/cleo.webp', phattra: 'assets/avatars/phattra.webp',   // v2.226 on the squad: their photos
   valen: 'assets/portraits/valen.jpg', firstMaiden: 'assets/portraits/firstMaiden.jpg', cassius: 'assets/portraits/cassius.jpg',   // v2.218 from Justin's idle drawings
   kwame: 'assets/portraits/kwame.jpg', sora: 'assets/portraits/sora.jpg',   // v2.229 from Justin's drawings
+  rio: 'assets/portraits/rio.jpg',   // v2.240 from Justin's drawing
   sphinxBull: 'assets/portraits/sphinxBull.jpg', sphinxBullBig: 'assets/portraits/sphinxBullBig.jpg',   // v2.233 from Justin's drawings
   lucienHealer: 'assets/portraits/lucienHealer.jpg',   // v2.204 from the idle drawing
   roadLucien: 'assets/portraits/lucienHealer.jpg', huntLucien: 'assets/portraits/lucienHealer.jpg',   // v2.212 her outfit after the prologue is the cardigan (Justin)

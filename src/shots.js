@@ -54,7 +54,7 @@ export function ringPlan(atk, def, acc = 0.6) {
   return { ms: Math.round(1250 - 260 * r), at, start: 3, green: [at - g, at + g], gold: [at - k, at + k] };
 }
 
-// Draw & Release (standby): hold to draw, let go in the green near the top. The meter fills in `ms`; past the top
+// Draw & Release (live on Rio): hold to draw, let go in the green near the top. The meter fills in `ms`; past the top
 // the shot misfires (auto-release at full = miss). Tougher foes = faster draw; low acc = narrow, jumpier zone.
 export function holdPlan(atk, def, acc = 0.6, rng = Math.random) {
   const r = tough(atk, def);
@@ -90,7 +90,7 @@ export const SHOT_STYLES = {
     plan: (atk, def, acc) => duckPlan(atk, def, acc) },
   ring: { name: 'LOCK-ON', status: 'standby', tough: true, how: 'A ring closes in on the target. Tap the moment it lines up.',
     plan: (atk, def, acc) => ringPlan(atk, def, acc) },
-  hold: { name: 'DRAW & RELEASE', status: 'standby', tough: true, how: 'Hold to draw the shot, let go in the green. Hold too long and it misfires.',
+  hold: { name: 'DRAW & RELEASE', status: 'live', tough: true, how: 'Hold to draw the shot, let go in the green. Hold too long and it misfires.',
     plan: (atk, def, acc, rng) => holdPlan(atk, def, acc, rng) },
   reticle: { name: 'WEAK SPOT', status: 'live', tough: true, how: 'The reticle wanders. Tap when it covers the glowing weak spot.',
     plan: (atk, def, acc, rng) => reticlePlan(atk, def, acc, rng) }

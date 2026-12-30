@@ -21,6 +21,9 @@ import {
 import { performDome, domeBlocked, undomeable } from './rules.js';
 import { isHero, personOf, crossDamage } from './heroes.js';
 import { createPairPlay } from './pairPlay.js';
+import { createRioPlay, paintPoster } from './rioPlay.js';
+import { RIO } from './rio.js';
+import { hunterOf, watchLane, laneShot, watchDamage, deadEyeDmg } from './rules.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
 import { createDomePlay, domeHint, stackText } from './domePlay.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
@@ -153,7 +156,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.239.0';
+const VERSION = '2.240.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -468,8 +471,8 @@ function inkTileTexture(c) {
   for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(8 + rnd() * 112, rnd() < 0.5 ? 7 + rnd() * 6 : 115 + rnd() * 6, 1 + rnd() * 2, 0, 7); g.fill(); }
   return new THREE.CanvasTexture(c);
 }
-const OV_INK = { danger: 0xff3a1c, movePick: 0x9fb4ff, move: 0x4a68ff, attack: 0xff4a1e, threat: 0xff8a2a, threatMove: 0xe8661a, special: 0xb45cff, ability: 0xffc23a, abilityPick: 0xfff0b0, charge: 0xff2a10 };
-const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a };
+const OV_INK = { danger: 0xff3a1c, movePick: 0x9fb4ff, move: 0x4a68ff, attack: 0xff4a1e, threat: 0xff8a2a, threatMove: 0xe8661a, special: 0xb45cff, ability: 0xffc23a, abilityPick: 0xfff0b0, charge: 0xff2a10, watch: 0xffa01e };
+const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a, watch: 0xffb03a };
 let tileTex = null;
 function buildOverlays() {
   overlayGroup.clear(); overlays = new Map();
@@ -534,7 +537,8 @@ function statusSprite(kind) {
   if (!statusTex[kind]) {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d'); g.lineCap = 'round';
-    if (kind === 'mark') {
+    if (kind === 'bounty') paintPoster(g);   // v2.240 Rio's contract
+    else if (kind === 'mark') {
       g.strokeStyle = '#ff2a3a'; g.shadowColor = '#ff2a3a'; g.shadowBlur = 10; g.lineWidth = 7;
       g.beginPath(); g.arc(64, 64, 40, 0, 7); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 17, 0, 7); g.stroke();
       g.lineWidth = 7; for (const [a, b, cc, d] of [[64, 6, 64, 34], [64, 94, 64, 122], [6, 64, 34, 64], [94, 64, 122, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
@@ -575,6 +579,7 @@ function statusSprite(kind) {
   if (kind === 'mark') { sp.scale.set(0.95, 0.95, 1); sp.position.y = 0.75; }
   else if (kind === 'spot') { sp.scale.set(0.62, 0.62, 1); sp.position.y = 1.55; }
   else if (kind === 'wings') { sp.scale.set(1.25, 1.25, 1); sp.position.y = 0.72; sp.renderOrder = 3; sp.material.depthTest = true; }
+  else if (kind === 'bounty') { sp.material.userData.ghost = true;   /* stays solid while its owner is faded */ sp.scale.set(0.56, 0.56, 1); sp.center.set(1.35, 0.5); sp.position.y = 1.5; }
   else if (kind === 'tired') { sp.scale.set(0.6, 0.6, 1); }
   else if (kind === 'land') { sp.scale.set(0.6, 0.6, 1); }
   else if (kind.startsWith('el-')) { sp.scale.set(0.42, 0.42, 1); sp.position.set(0.42, 1.25, 0); }
@@ -588,9 +593,9 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'leash', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', ...extra]) {
-      const on = u.alive && (k === 'wings' ? !!u.wings : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
-      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'leash', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', 'bounty', ...extra]) {
+      const on = u.alive && (k === 'wings' ? !!u.wings : k === 'bounty' ? !!hunterOf(state, u) : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
+      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k === 'bounty' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k] && (k === 'rime' || k === 'iced')) { const m = iceOn(k, v.ink ? v.ink.h : v.giant ? 2 : 1.5, v.giant ? 1.8 : 1); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
         const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
@@ -857,7 +862,7 @@ function camFollow(map, act) {
   if (k === camKey) return;
   camKey = k; if (!s) return;
   const list = isDodge(state) ? [...state.units] : [s];
-  for (const [q, m] of map) if (m !== 'danger' && m !== 'charge') { const [x, z] = q.split(',').map(Number); list.push(unitAt(state, x, z) || { x, z }); }
+  for (const [q, m] of map) if (m !== 'danger' && m !== 'charge' && m !== 'watch') { const [x, z] = q.split(',').map(Number); list.push(unitAt(state, x, z) || { x, z }); }
   camLook(list, { bias: 0.6 });
 }
 // One focus call for every camera: the whole-board view keeps its small nudge (w), the close view frames the units / tiles.
@@ -1140,7 +1145,7 @@ function updateCard() {
   $('cBar').parentNode.style.setProperty('--cut', u.cut ? (u.cut.hp / u.maxHp * 100) + '%' : '0%');
   $('cAtk').textContent = c.atk || '—'; $('cDef').textContent = c.def; $('cMove').textContent = c.move; $('cRange').textContent = c.range || '—';
   $('cTerrain').textContent = terrainNote(u); $('cTrait').textContent = c.role + ' — ' + c.trait + ' ➜ ' + moveLabel(c) + (u.status && u.status.charge ? ' (double AP while charging)' : '') + '.';
-  const st = u.status || {}, tags = [u.stack && stackText(u) + (u.stack.turns ? ' for ' + u.stack.turns + ' more turn' + (u.stack.turns > 1 ? 's' : '') : ' and growing'), st.chill && '❄ Chilled: walking costs double', st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)', st.leash && '➰ Leashed (−1 move)', u.solo && '◉ Fire Aura (' + u.solo.turns + ' turn' + (u.solo.turns > 1 ? 's' : '') + ')', medicOf(state, u) && '◉ White Aura', treeCut(state, u) < 1 && '◉ In the Tree Aura (takes less, can\'t be pushed)'].filter(Boolean);
+  const st = u.status || {}, tags = [hunterOf(state, u) && '☠ Contract: ' + nm(hunterOf(state, u)) + ' is after them', st.watch && '◎ Quick-Draw: watching a line', u.stack && stackText(u) + (u.stack.turns ? ' for ' + u.stack.turns + ' more turn' + (u.stack.turns > 1 ? 's' : '') : ' and growing'), st.chill && '❄ Chilled: walking costs double', st.fortify && '🛡 Fortified', st.aegis && '✦ Shielded', st.charge && '☀ Charging Nova: fires in ' + st.charge.turns + ' turn' + (st.charge.turns > 1 ? 's' : ''), isFrozen(u) && '❄ Frozen', st.stim && '💉 Stimmed (+40% ATK)', st.mark && '◎ Marked (+25% damage taken)', st.stun && '⚡ Stunned (skips its next turn)', st.leash && '➰ Leashed (−1 move)', u.solo && '◉ Fire Aura (' + u.solo.turns + ' turn' + (u.solo.turns > 1 ? 's' : '') + ')', medicOf(state, u) && '◉ White Aura', treeCut(state, u) < 1 && '◉ In the Tree Aura (takes less, can\'t be pushed)'].filter(Boolean);
   if (tags.length) $('cTerrain').textContent = tags.join(' · ') + ' · ' + $('cTerrain').textContent;
   const lines = [];
   if (c.special) lines.push('◆ ' + c.special.name + ' (' + c.special.cost + ' AP): ' + c.special.desc);
@@ -1162,6 +1167,7 @@ function refreshUI() {
   syncDpad();
   const act = playerCanAct(), s = U(sel);
   const map = new Map(); moveMap = new Map();
+  for (const u of state.units) if (!unseen(u)) for (const t of watchLane(state, u)) map.set(key(t.x, t.z), 'watch');   // v2.240 Rio's line, for both sides
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
   if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; if (s) delete s.sk2; }
   if (pracTool && !(prac() && act)) pracTool = null;
@@ -1358,6 +1364,7 @@ function refreshUI() {
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
+  else if (inLine(s, pendMove)) h = inLine(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
   else if (s && overStop(s, pendMove)) h = overStop(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose ' + (ultDef(state, 'player').rows ? 'the middle row' : 'a row') + ' for ' + ultDef(state, 'player').name;
@@ -1541,6 +1548,8 @@ function abilityPreview(s, fore = null) {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team && !unseen(w)))];
     return '<b>' + ab.name + '</b>: ' + dmgList(f.map((w) => ({ ...w, d: abilityDamage(state, s, w, ab.mult) }))) + (fore ? f.map((w) => { const p = fore.pushes.find((q) => q.unitId === w.id); return p ? ' · ' + nm(w) + (p.fell ? ' <span class="kob">FALLS</span>' : ' lands on orange') : fore.crashed.includes(w.id) ? ' · ' + nm(w) + ' <span class="adv">CRASHES +' + PAIR.crash + '</span>' : ''; }).join('') : '') + ' · no counter';
   }
+  if (ab.id === 'bounty') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': hit them this turn and walk ' + RIO.slip + ' tiles for free' + (s.contract && U(s.contract) && U(s.contract).alive ? ' · lets go of ' + nm(U(s.contract)) : '') + ' · no action used';
+  if (ab.id === 'quickDraw') return '<b>' + ab.name + '</b> · ' + pick.lane.length + ' tile' + (pick.lane.length > 1 ? 's' : '') + ' until your next turn: the first enemy who walks onto it is shot for <b>' + Math.round(100 * RIO.watchDmg) + '%</b>';
   if (ab.id === 'leash') { const t = U(pick.unitId); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + abilityDamage(state, s, t, ab.mult) + '</b>' + (cfgOf(t).isSymbol || isProp(t) ? '' : ' · −1 move next turn') + ' · no counter'; }
   if (ab.kind === 'arc') {
     const f = [...new Set(pick.lane.map((p) => unitAt(state, p.x, p.z)).filter((w) => w && w.team !== s.team))];
@@ -1721,7 +1730,7 @@ async function monsterUltScene(ev, fx) {
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
     fx.burst(up(at, 0.3), col, { count: 40, speed: 2.4, size: 0.3, life: 1 });
   }
-  if (ev.id !== 'meltdown' && ev.play !== 'quake') await playMultHits(ev, col);
+  if (ev.id !== 'meltdown' && ev.play !== 'quake' && ev.play !== 'deadeye') await playMultHits(ev, col);
   logLine(ev.id === 'panic' ? (ev.iced.length ? 'Frozen solid until their next turn is over: ' + ev.iced.map((id) => nm(U(id))).join(', ') + '.' : 'Nobody was close enough to freeze.') : ev.id === 'humanDrug' ? ev.times + ' free, stronger uses of Glasses Off this turn.' : ev.play ? heroUltLog(ev, m) : ev.id === 'meltdown' ? 'The ground burns for ' + (m.turns - 1) + ' more turns.' : m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
   if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
@@ -1730,6 +1739,7 @@ async function monsterUltScene(ev, fx) {
 async function playHeroUlt(ev, u, m, fx) {
   const col = m.color, hex = '#' + col.toString(16).padStart(6, '0'), p = uPos(u);
   if (ev.play === 'quake') { await pair.quake(ev, u, views.get(u.id), fx); return; }
+  if (ev.play === 'deadeye') { await rio.deadEye(ev, u, fx); return; }
   if (ev.play === 'ward') sfx.block(); else for (const t of ev.area) { const q = world(t.x, t.z); if (fx.inked) fx.dab(q, col); else fx.ring(q, col, { max: 1.15, life: 0.58 }); fx.burst(up(q, 0.15), col, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.play === 'wave') await sleep(30); }
   if (ev.play === 'wave') sfx.lava(); else if (ev.play === 'burst') { sfx.lava(); fx.flash(up(p, 0.9), col, { size: 4 }); } else if (ev.play === 'rewrite') sfx.bright(); else if (ev.play === 'break') sfx.parry();
   const mark = async (ids, word, c) => { for (const id of ids || []) { const o = U(id), q = uPos(o), w = views.get(id); if (unseen(o)) continue; fx.ring(q, col, { max: 1.4, life: 0.6 }); if (w) w.flashT = 0.3; fx.text(word, up(q, 1.2), { color: c, size: 0.72, life: 1.2 }); await sleep(60); } };
@@ -1739,6 +1749,7 @@ async function playHeroUlt(ev, u, m, fx) {
 function heroUltLog(ev, m) {
   const n = (l, one, more) => l.length + ' ' + (l.length === 1 ? one : more), foes = (l) => n(l, ev.team === 'player' ? 'enemy' : 'of yours', ev.team === 'player' ? 'enemies' : 'of yours');
   if (ev.play === 'quake') return m.name + ': ' + (ev.hits.length ? pair.list(ev.hits.filter((h) => !h.fogged)) + '. Whoever still stands burns for 2 turns.' : 'nobody was there.');
+  if (ev.play === 'deadeye') return m.name + ': ' + (rio.list(ev.hits.filter((h) => !h.fogged)) || 'nobody in sight') + '.';
   if (ev.play === 'wave') return m.name + ': ' + ev.damage + ' damage to ' + foes(ev.hits) + '.';
   if (ev.play === 'burst') return m.name + ': ' + foes(ev.hits) + ' burned' + (ev.freed.length ? ', ' + ev.freed.length + ' freed' : '') + '.';
   if (ev.play === 'ward') return m.name + ': ' + n(ev.units, 'person', 'people') + ' shielded, ' + m.ward + ' damage each.';
@@ -2306,6 +2317,13 @@ async function animateMove(ev) {
   v.walk = true; await walkPath(ev, v, onlySeen(fx, U(ev.unitId)), onlySeen(sfx, U(ev.unitId))); v.walk = false;
   if (ev.follow) await playFollow(ev);
 }
+// v2.240 Rio's Quick-Draw catches a walker on this step (no step = the whole leap). True = they fell there.
+async function shotOnTheWay(ev, step) {
+  const r = ev.react; if (!r || (step && ev.path[r.i] !== step)) return false;
+  const v = views.get(ev.unitId), on = v.walk; if (v.ink) v.ink.lean = 0;
+  await rio.reaction(ev, fx); v.walk = on; if (!r.hit.killed && v.ink && step && v.ink.has('walk')) v.ink.setFrame('walk');
+  return !!r.hit.killed;
+}
 async function walkPath(ev, v, fx, sfx) {
   const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
   const dest = world(ev.to.x, ev.to.z);
@@ -2328,7 +2346,7 @@ async function walkPath(ev, v, fx, sfx) {
     fx.ring(dest, color, { max: 1.9, life: 0.5 }); fx.burst(up(dest, 0.1), color, { count: 22, speed: 2.2, size: 0.2, life: 0.55 }); fx.kick(0.1);
     await tween(150, (k) => v.body.scale.set(1 + 0.15 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.15 * (1 - k)));
     v.body.scale.set(1, 1, 1);
-    prev = dest;
+    prev = dest; if (await shotOnTheWay(ev)) return;
   } else if (ev.style === 'slide') {
     sfx.move();
     for (const step of ev.path) {
@@ -2336,6 +2354,7 @@ async function walkPath(ev, v, fx, sfx) {
       faceTo(v, from, to, 60);
       await tween(95, (k) => { v.root.position.lerpVectors(from, to, k); });
       fx.burst(up(to, 0.08), color, { count: 6, speed: 0.9, size: 0.16, life: 0.45, gravity: 0.2 }); prev = to;
+      if (await shotOnTheWay(ev, step)) return;
     }
     fx.ring(dest, color, { max: 1.3, life: 0.4 });
   } else {
@@ -2366,7 +2385,7 @@ async function walkPath(ev, v, fx, sfx) {
         await tween(165, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * (v.ink ? 0.13 : 0.2); });
         fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
       }
-      prev = to;
+      prev = to; if (await shotOnTheWay(ev, step)) return;
     }
   }
   v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame(restFrame(v)); }
@@ -2872,6 +2891,7 @@ async function showAbility(ev, fx, sfx) {
     logLine('<b>' + nm(u) + '</b> bursts into flames: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage + (h.killed ? ' (KO)' : '')).join(', ') + (ev.heat ? '. It costs her ' + ev.heat + '.' : '.'), side);
   } else if (ev.id === 'fetch') await pair.fetch(ev, u, v, fx);
   else if (ev.id === 'leash') await pair.leash(ev, u, v, fx);
+  else if (ev.id === 'bounty') await rio.bounty(ev, u, v, fx); else if (ev.id === 'quickDraw') await rio.quickDraw(ev, u, v, fx);
   else if (ev.id === 'redArc') {   // v2.71 berserk: one wide swing over the whole area
     const c = ev.lane.reduce((a, t) => { const w = world(t.x, t.z); a.x += w.x / ev.lane.length; a.z += w.z / ev.lane.length; return a; }, new THREE.Vector3(0, p.y, 0)), red = 0xff2a34;
     await faceTo(v, p, c, 110); sfx.windup(); if (!unseen(u)) beakSound('swing');
@@ -3075,6 +3095,12 @@ async function playFollow(ev) {
   sfx.windup(); fx.flash(up(uPos(b), 2), 0xd04cff, { size: 2.4 }); fx.text('NOT FAR ENOUGH', up(uPos(b), 2.6), { color: '#ecb0ff', size: 0.95, life: 1.7 });
   syncGoal(); paintGoalChip(); for (const t of ev.follow.tiles) fx.ring(world(t.x, t.z), 0xd04cff, { max: 0.7, life: 0.45 });
   logLine('<b>' + nm(b) + '</b> turns after <b>' + nm(u) + '</b>: the purple moves with them. He does that only once per jump.', 'e'); await sleep(450);
+}
+// v2.240 does this path cross an enemy Rio's line?
+function inLine(s, p) {
+  if (!s || !p || !state.units.some((u) => u.alive && u.status && u.status.watch && u.team !== s.team)) return '';
+  const r = reachable(state, s), k = key(p.x, p.z), w = laneShot(state, s, r.paths.get(k) || (r.special.get(k) || {}).path || [p]);
+  return w ? nm(w.by) + ' has that line: he shoots for ' + watchDamage(state, w.by, s) : '';
 }
 const tooClose = (s, p) => !!(s && p && follows(state.tell, s, p.x, p.z));
 async function playStrike(ev) {
@@ -3677,7 +3703,7 @@ async function playAiAction(a, team, tk) {
     if (tk !== runToken) return false;
     if (ev.snare) await playSnare(ev);
     if (tk !== runToken) return false;
-    const adv = '<b>' + nm(u) + '</b> advances.'; logLine(adv, mine ? 'p' : 'e', sly ? adv : moveLine(ev));
+    const adv = '<b>' + nm(u) + '</b> advances.'; if (u.alive || !ev.react) logLine(adv, mine ? 'p' : 'e', sly ? adv : moveLine(ev));
   } else if (a.type === 'ability') {
     const u = U(a.unitId), evs = performAbility(state, u, a.x, a.z, a.how);
     if (!evs) return false;
@@ -3707,6 +3733,7 @@ async function playAiAction(a, team, tk) {
       await playAttack(ev);
       if (tk !== runToken) return false;
       if (!ev.of || ev.last) logLine(attackLine(ev), U(ev.attackerId).team === 'enemy' ? 'e' : 'p');
+      if (ev.slip) rio.slip(ev, fx);
     }
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return false;   // auto play
@@ -3933,8 +3960,10 @@ async function playerMove(unit, x, z) {
   if (!ev) { sfx.error(); return; }
   undoStack.push(snap); undoMarks.set(snap, blog.mark()); logNote(moveLine(ev), 'p'); busy = true; { const v = views.get(unit.id); if (v) v.walk = true; } refreshUI();
   coach.note('move');
+  if (ev.react) undoStack = [];   // v2.240 a shot was fired: no way back
   await animateMove(ev);
   if (tk !== runToken) return;
+  if (ev.react && !unit.alive) { if (sel === unit.id) sel = ringId = null; if (insp === unit.id) insp = null; }
   if (state.winner) { finishGame(); return; }   // v2.64 a mission goal can be reached by walking
   busy = false; refreshUI(); checkAutoEnd();
 }
@@ -3974,6 +4003,7 @@ async function playerAttack(attackerId, defenderId) {
     await playAttack(ev);
     if (tk !== runToken) return;
     if (!ev.of || ev.last) logLine(attackLine(ev), U(ev.attackerId).team === 'player' ? 'p' : 'e');
+    if (ev.slip) rio.slip(ev, fx);
   }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   if (!await playPhase(phaseShift(state))) return;
@@ -4330,7 +4360,7 @@ function handleHit(hit) {
     // A two-tile piece lands so that it covers the tapped tile; tapping either tile of the picked place confirms it.
     const to = landing(tilesOf(s, 0, 0), hit.x, hit.z, (x, z) => moveMap.has(key(x, z)), pendMove && pendMove.id === s.id ? pendMove : null), m = to && moveMap.get(key(to.x, to.z));
     if (m) {
-      if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: m.cost }; sfx.tick(); refreshUI(); return; }
+      if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: s.free && s.free.move ? 0 : m.cost }; sfx.tick(); refreshUI(); return; }
       pendMove = null; playerMove(s, m.x, m.z); return;
     }
   }
@@ -4597,6 +4627,7 @@ function gpHint(h) {
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
+  if (inLine(U(sel), pendMove)) return inLine(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (overStop(U(sel), pendMove)) return overStop(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (sel) return 'Ⓐ move / attack · Ⓧ skill · Ⓑ back · LB RB squad · ☰ end turn';
@@ -4713,7 +4744,7 @@ function pcHover() {
   hover.mesh.visible = !!t;
   if (t) { const p = world(t.x, t.z); hover.mesh.position.set(p.x, p.y + 0.09, p.z); }
   const m = t && overlays.get(key(t.x, t.z));
-  dom.style.cursor = u || (m && m.visible && !['danger', 'threat', 'threatMove', 'charge'].includes(m.userData.mode)) ? 'pointer' : '';
+  dom.style.cursor = u || (m && m.visible && !['danger', 'threat', 'threatMove', 'charge', 'watch'].includes(m.userData.mode)) ? 'pointer' : '';
 }
 // Once per browser: tell PC players where the list is.
 function pcTip() {
@@ -5037,6 +5068,7 @@ col = initColiseumUI({
 function heroText(u, at = u) {
   const m = monsterUltOf(u.type), c = heroCaught(state, u, at.x, at.z), names = (l) => l.filter((o) => !unseen(o)).map(nm).join(', '), foes = names(c.foes), own = names(c.own);
   if (m.play === 'quake') return foes ? '<b>' + m.dmg + '</b> damage, burning and thrown back: <b>' + foes + '</b>.' : 'Nobody stands there.';
+  if (m.play === 'deadeye') return foes ? '<b>' + c.foes.filter((o) => !unseen(o)).map((o) => nm(o) + ' ' + deadEyeDmg(u, o, m)).join(', ') + '</b> damage' + (c.foes.some((o) => o.id === u.contract) ? '.' : '. With a contract on somebody they would take ' + m.marked + '.') : 'Nobody in sight within ' + m.radius + ' tiles.';
   if (m.play === 'wave') return foes ? '<b>' + crossDamage(u, m) + '</b> damage: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'burst') return (foes ? '<b>' + m.dmg + '</b> damage: <b>' + foes + '</b>.' : 'No enemy is close enough.') + ' Your people nearby are freed from whatever holds or weakens them.';
   if (m.play === 'ward') return 'A shield for the next ' + m.ward + ' damage: <b>' + own + '</b>.';
@@ -6078,6 +6110,7 @@ const pair = createPairPlay({
   unit: U, views, at: uPos, posAt, world, up, name: nm, unseen, sfx, tween, ease, wait: sleep, faceTo, hit: abilityHitFx, finish: finishHits, rest: restFrame, log: logLine, sync: syncStatus, camWait, scene,
   chat: () => chat, swap: swapView, powerUp, powerRelease, alive: () => { const tk = runToken; return () => tk === runToken; }
 });
+const rio = createRioPlay({ unit: U, views, at: uPos, world, up, name: nm, unseen, sfx, wait: sleep, faceTo, hit: abilityHitFx, finish: finishHits, rest: restFrame, log: logLine, sync: syncStatus, camWait });
 const playTurn = (ev) => (unseen(U(ev.unitId)) ? void swapView(U(ev.unitId)) : pair.turn(ev, fx));
 function paintTwo(s) {
   const b = $('btnTwo'), ok = s && s.alive && s.team === 'player' && !aim, turn = ok && canTurn(state, s), ab = ok && !turn && cfgOf(s).ability2; b.classList.toggle('hidden', !turn && !ab); b.classList.toggle('on', turn); if (turn) { b.disabled = false; b.textContent = '✦ TRANSFORM · FREE'; }

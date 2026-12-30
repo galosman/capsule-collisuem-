@@ -583,6 +583,7 @@
   "tcPriya": {"h": 2.28, "smooth": true, "lazy": true},
   "tcAstrid": {"h": 2.29, "smooth": true, "lazy": true},
   "tcNadia": {"h": 2.32, "smooth": true, "lazy": true},
+  "rio": {"h": 2.72, "y0": -0.023, "smooth": true, "lazy": true, "loops": {"idle": {"n": 4, "fps": 5}}, "reuse": {"attack": {"from": "idle", "i": [2, 1, 0, 0, 3], "fps": 12, "hit": 1, "once": true}, "ult": {"from": "idle", "i": [2, 1, 0, 3, 0, 3, 0], "fps": 9, "once": true}}},
   "sora": {"h": 2.397, "y0": -0.0669, "smooth": true, "lazy": true, "loops": {"idle": {"n": 12, "fps": 5, "i": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 8, 9, 10, 10, 11]}, "walk": {"n": 4, "fps": 6}, "strike": {"n": 12, "fps": 10, "once": true}, "hit": {"n": 6, "fps": 10, "once": true}, "heal": {"n": 6, "fps": 9, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}}, "reuse": {"attack": {"from": "strike", "i": [2, 4, 5, 6, 7, 8, 9, 10], "fps": 10, "hit": 4, "once": true}, "skill": {"from": "heal", "i": [0, 1, 2, 2, 3, 4, 5], "fps": 9, "once": true}}},
   "tcAdriana": {"h": 2.34, "smooth": true, "lazy": true},
   "tcYara": {"h": 2.28, "smooth": true, "lazy": true},

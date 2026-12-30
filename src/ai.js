@@ -17,7 +17,7 @@ import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, cloneState, performMove, performAttack, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
-  canTurn, hitCost, second, kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
+  laneShot, watchDamage, canTurn, hitCost, second, kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
   abilityBlocked, callerOf, fallenOf, medicSeen, isBones, kingNeeds, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
@@ -568,6 +568,23 @@ function abilityOptions(state, ctx, prof, u) {
     }
   } else if (ab.id === 'cleanse') {   // as good as a knock-out
     for (const t of targets) { const f = unitById(state, t.unitId); out.push({ score: hitValue(state, f, f.hp) - 0.8, action: act(t) }); }
+  } else if (ab.id === 'bounty') {   // v2.240 Rio: somebody he is about to shoot, so he can step back after it; a strong or hurt one is worth more
+    if (state.ap - ab.cost >= CONFIG.attackCost && swingsLeft(state, u)) for (const t of targets) {
+      const f = unitById(state, t.unitId); if (!attackTargets(state, u).includes(f)) continue;
+      const v = Math.max(0, ...[previewDamage(state, u, f).normal].map((d) => hitValue(state, f, d))), old = u.contract && unitById(state, u.contract);
+      out.push({ score: v + BOUNTY.eager - (old && old.alive ? BOUNTY.change : 0), action: act(t) });
+    }
+  } else if (ab.id === 'quickDraw') {   // the line most of them would have to cross to get at his people
+    const seen = new Set(), dmg = (f) => watchDamage(state, u, f), mine = livingUnits(state, u.team).filter((a) => !isProp(a));
+    for (const t of targets) {
+      const k = t.dir.join(); if (seen.has(k)) continue; seen.add(k); let best = 0;
+      for (const f of ctx.foes) {
+        if (isProp(f) || cfgOf(f).isSymbol || t.lane.some((q) => q.x === f.x && q.z === f.z)) continue; const mv = cfgOf(f).move; if (!mv) continue;
+        const goal = mine.reduce((a, b) => (chebyshev(b, f) < chebyshev(a, f) ? b : a)), far = chebyshev(goal, f); if (far <= cfgOf(f).range) continue;
+        const on = t.lane.filter((q) => chebyshev(q, f) <= mv && chebyshev(q, goal) < far).length; if (on) best = Math.max(best, hitValue(state, f, dmg(f)) * Math.min(0.7, 0.3 + on * 0.12));
+      }
+      if (best) out.push({ score: best - 0.6, action: act(t) });
+    }
   } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
     // v2.41 orphans: Talia's strike comes with a free move (worth a little), Ezra's shot reaches 6 tiles.
     for (const t of targets) {
@@ -696,6 +713,7 @@ function subChoices(state, ctx, prof, spare = false) {
 }
 
 // All sensible actions for `team` right now, best first (scores include the profile's noise).
+export const BOUNTY = { eager: 0.8, change: 1.2 };   // Rio: how much he wants a contract before he shoots, and what giving one up is worth
 const SPREAD = 3;   // big turns: what a second walk by the same piece has to be worth on top
 function candidates(state, team, prof, rng) {
   const ctx = buildContext(state, team, prof);
@@ -729,11 +747,13 @@ function candidates(state, team, prof, rng) {
     if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
+    const aimed = !!laneShot(state, u, ctx.allTiles || (ctx.allTiles = Array.from({ length: SIZE * SIZE }, (_, i) => ({ x: i % SIZE, z: Math.floor(i / SIZE) })))), paths = aimed ? reachable(state, u) : null;   // v2.240 Quick-Draw: what a walk through his line costs
+    const shot = (m) => { const sp = paths.special.get(m.x + ',' + m.z), w = laneShot(state, u, (sp ? sp.path : paths.paths.get(m.x + ',' + m.z)) || [m]); return w ? hitValue(state, u, watchDamage(state, w.by, u)) * 0.7 : 0; };
     const again = state.big && u.movedAt === turnStamp(state) ? SPREAD : 0;   // big turns: everybody gets a go before somebody runs twice
     for (const m of movableTiles(state, u)) {
       const cost = freeMove ? 0 : m.cost;
       const there = positionValue(state, ctx, prof, u, m.x, m.z, state.ap - cost);
-      consider(there - here - 0.25 * cost - again, { type: 'move', unitId: u.id, x: m.x, z: m.z });
+      consider(there - here - 0.25 * cost - again - (aimed ? shot(m) : 0), { type: 'move', unitId: u.id, x: m.x, z: m.z });
     }
   }
   for (const o of subChoices(state, ctx, prof)) consider(o.score, o.action);

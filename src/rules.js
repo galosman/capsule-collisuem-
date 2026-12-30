@@ -23,6 +23,7 @@ import { ICE } from './iceTherma.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
 import { PAIR } from './sphinxBull.js';
+import { RIO } from './rio.js';
 import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
@@ -555,7 +556,7 @@ function besideHim(s, u, c, reach) {
   }
   return best;
 }
-const RISEN_CLEAR = ['status', 'burn', 'frozen', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'abilityUsed2', 'bitAt', 'acted', 'fury', 'zerk', 'encore', 'drug', 'chain', 'cut', 'downed', 'fell', 'served', 'hover', 'fume'];
+const RISEN_CLEAR = ['status', 'burn', 'frozen', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'abilityUsed2', 'bitAt', 'acted', 'fury', 'zerk', 'encore', 'drug', 'chain', 'cut', 'downed', 'fell', 'served', 'hover', 'fume', 'contract', 'slipAt'];
 function recall(s, c, scene) {
   useBoard(s); const ids = [];
   for (const u of fallenOf(s, c.team)) {
@@ -835,6 +836,11 @@ export function cfgOf(u) {
     if (!lc) { lc = { ...c, move: Math.max(1, c.move - 1) }; leashCache.set(c, lc); }
     c = lc;
   }
+  if (u.free && u.free.move && u.free.steps) {   // v2.240 Rio's free walk after a shot at his contract is a short one
+    const k = 'S' + u.free.steps; let sc = stepCache.get(c);
+    if (!sc) stepCache.set(c, sc = {});
+    c = sc[k] || (sc[k] = { ...c, move: Math.min(c.move, u.free.steps) });
+  }
   if (held(u) || tired(u)) {   // v2.199 feet frozen to the floor, v2.203 worn out from flying
     let hc = heldCache.get(c);
     if (!hc) { hc = { ...c, move: 0 }; heldCache.set(c, hc); }
@@ -845,7 +851,7 @@ export function cfgOf(u) {
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
   return w;
 }
-const aliasCache = new Map(), heldCache = new Map(), leashCache = new Map(), secondCache = new Map();
+const stepCache = new Map(), aliasCache = new Map(), heldCache = new Map(), leashCache = new Map(), secondCache = new Map();
 const second2 = (c) => { let k = secondCache.get(c); if (!k) { k = { ...c, ability: c.ability2 }; secondCache.set(c, k); } return k; };
 // v2.233 Two skills on one character (`ability2`, so far only Sphinx & Bull). Everything about a skill asks cfgOf(u).ability; while `u.sk2` is
 // set that is the second one. second(u, fn) = fn with the second skill in hand; performAbility and the AI's actions name it with how: 's2'.
@@ -1175,7 +1181,7 @@ function cleanse(u) {
   return had;
 }
 // Clean Slate: every shield and boost comes off (a charged Nova, an ULT still running and what somebody is by nature stay).
-const BOOSTS = ['ward', 'aegis', 'fortify', 'line', 'stim', 'still', 'fired', 'masterstroke'];
+const BOOSTS = ['watch', 'ward', 'aegis', 'fortify', 'line', 'stim', 'still', 'fired', 'masterstroke'];
 export const hasBoost = (o) => !!(o.hype || o.fume || (o.elx && o.elx.by === o.team) || (o.status && BOOSTS.some((k) => o.status[k])));
 function wipeBoosts(o) { const had = hasBoost(o); delete o.hype; delete o.fume; if (o.elx && o.elx.by === o.team) delete o.elx; if (o.status) for (const k of BOOSTS) delete o.status[k]; return had; }
 // v2.39 damage hooks for commander passives, run before a hit lands on d. Returns the damage d still takes and
@@ -1618,12 +1624,32 @@ export function mUltArea(s, u, x, z, m = monsterUltOf(u.type)) {
 }
 const onTiles = (tiles, o) => tilesOf(o).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z));
 // Who the ULTs of Kael, Seraphina, Orphan Man, Cleo and Phattra catch (heroes.js), on both sides. The commander at the back never counts among one's own.
-export const atOnce = (type) => !!HERO_ULTS2[type] || (monsterUltOf(type) || {}).play === 'quake';
+export const atOnce = (type) => !!HERO_ULTS2[type] || (monsterUltOf(type) || {}).play === 'quake' || (monsterUltOf(type) || {}).play === 'deadeye';
 export function heroCaught(s, u, x = u.x, z = u.z) {
+  if (monsterUltOf(u.type).play === 'deadeye') return deadEye(s, u);
   const m = monsterUltOf(u.type), tiles = mUltArea(s, u, x, z, m), own = livingUnits(s, u.team).filter((o) => !isProp(o) && !cfgOf(o).isSymbol);
   const inA = (o) => onTiles(tiles, o), foes = m.play === 'ward' ? [] : livingUnits(s, opposing(u.team)).filter((o) => !beyond(null, o) && !fogged(s, o) && inA(o));
   return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'quake' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
 }
+// v2.240 Rio (rio.js). Who Dead-Eye hits: everybody he sees within its radius, and his contract wherever they are. `tiles` = what he sees.
+function deadEye(s, u) {
+  const m = monsterUltOf(u.type), tiles = [];
+  for (let z = Math.max(0, u.z - m.radius); z <= Math.min(SIZE - 1, u.z + m.radius); z++) for (let x = Math.max(0, u.x - m.radius); x <= Math.min(SIZE - 1, u.x + m.radius); x++) if (!CONFIG.terrain[terrainAt(s, x, z)].tall && clearLine(s, u, { x, z }) && !sealed(s, u, { x, z })) tiles.push({ x, z });
+  const foes = livingUnits(s, opposing(u.team)).filter((f) => !isProp(f) && !beyond(u, f) && !fogged(s, f) && !shut(s, u, f) && (f.id === u.contract || (chebyshev(f, u) <= m.radius && canSee(s, u, f, m.radius))));
+  return { own: [], foes, tiles };
+}
+export const deadEyeDmg = (u, f, m = monsterUltOf(u.type)) => (f.id === u.contract ? m.marked : m.dmg);
+// Who holds a contract on `f` (Rio alive), and the lines Quick-Draw covers right now.
+export const hunterOf = (s, f) => s.units.find((r) => r.alive && r.contract === f.id && r.team !== f.team) || null;
+export const watchLane = (s, r) => (r.alive && r.status && r.status.watch && r.status.watch.shots > 0 && !r.frozen && !stunned(s, r) ? laneTiles(r, r.status.watch.dir, r.status.watch.len, s.board, s) : []);
+// The first Quick-Draw line of theirs somebody would walk onto on this path: {by, i (step), at} or null.
+export function laneShot(s, u, path) {
+  const lanes = []; for (const r of livingUnits(s, opposing(u.team))) { const lane = watchLane(s, r); if (lane.length && !shut(s, r, u)) lanes.push([r, lane]); }
+  if (!lanes.length || isProp(u)) return null;
+  for (let i = 0; i < path.length; i++) for (const [r, lane] of lanes) if (onTiles(lane, { ...u, x: path[i].x, z: path[i].z })) return { by: r, i, at: { x: path[i].x, z: path[i].z } };
+  return null;
+}
+export const watchDamage = (s, r, f) => previewDamage(s, r, f, { scale: RIO.watchDmg, ability: true }).normal;
 const breakable = (s, o) => !isProp(o) && !cfgOf(o).isSymbol && !o.cmd && !isBoss(s, o) && !o.frozen && !thawed(s, o);
 // v2.233 Somebody is hit and thrown one tile back. Blocked = a bit more damage; over an edge or a gap (Azurea) = they fall. Never pushed:
 // commanders, bosses, two-tile giants, walls, whoever stands in a Tree Aura.
@@ -1647,7 +1673,8 @@ export function performTurn(s, u) {
 function heroUlt(s, u, m, x, z, ev) {
   const { own, foes, tiles } = heroCaught(s, u, x, z); ev.area = tiles; ev.play = m.play; ev.units = [];
   const strike = (dmg) => { ev.damage = dmg; for (const f of foes) { if (s.winner) break; ev.hits.push(hit(s, { team: u.team }, f, grow(s, u.team, f, dmg))); } };
-  if (m.play === 'quake') {   // Overdrive: whoever stands farthest away goes first, so nobody is pushed into a tile that is about to be free
+  if (m.play === 'deadeye') { for (const f of foes.slice().sort((a, b) => (b.id === u.contract) - (a.id === u.contract))) { if (s.winner) break; const big = f.id === u.contract; ev.hits.push({ ...hit(s, u, f, grow(s, u.team, f, deadEyeDmg(u, f, m))), big }); } }
+  else if (m.play === 'quake') {   // Overdrive: whoever stands farthest away goes first, so nobody is pushed into a tile that is about to be free
     ev.damage = m.dmg; ev.pushes = [];
     for (const f of foes.slice().sort((a, b) => chebyshev(b, u) - chebyshev(a, u))) {
       if (s.winner) break; knock(s, { team: u.team }, f, grow(s, u.team, f, m.dmg), [Math.sign(f.x - u.x), Math.sign(f.z - u.z)], ev);
@@ -2200,6 +2227,9 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
     events.push({ ...r, type: 'attack', strike: true, respect: true, attackerId: defender.id, defenderId: attacker.id, damage: r.damage, crit: false, counter: true, killed: r.killed, mult: 1,
       ranged: false, hpAfter: attacker.hp, from: { x: defender.x, z: defender.z }, to: { x: attacker.x, z: attacker.z } });
   }
+  if (cfgOf(attacker).slips && attacker.alive && !state.winner && attacker.contract === defender.id && attacker.slipAt !== turnStamp(state)) {   // v2.240 Rio hit his contract
+    attacker.slipAt = turnStamp(state); attacker.free = { ...(attacker.free || {}), move: true, steps: RIO.slip }; events[events.length - 1].slip = true;
+  }
   // v2.33 Pile-On: every other foe next to the attacker gets a free swing at it.
   for (const n of pileOnFoes(state, attacker, defender)) {
     if (state.winner || !attacker.alive) break;
@@ -2253,6 +2283,14 @@ export function performMove(state, unit, x, z) {
   const stamp = turnStamp(state);
   const tied = stringsOf(state).length; syncStrings(state); const snap = stringsOf(state).length < tied || undefined;
   unit.trek = { at: stamp, n: (unit.trek && unit.trek.at === stamp ? unit.trek.n : 0) + n };
+  // v2.240 Rio's Quick-Draw: shot on the first tile of his line, and whoever falls stays there. The walk goes on for everybody else.
+  let react; const line = laneShot(state, unit, path || [{ x, z }]);
+  if (line && !fogged(state, unit)) {
+    const r = line.by, end = { x: unit.x, z: unit.z }; unit.x = line.at.x; unit.z = line.at.z; if (--r.status.watch.shots <= 0) delete r.status.watch;
+    react = { by: r.id, i: line.i, at: line.at, hit: hit(state, r, unit, watchDamage(state, r, unit)) }; syncDeaths(state);
+    if (!unit.alive) return { type: 'move', unitId: unit.id, from, to: line.at, path: path && path.slice(0, line.i + 1), cost, heal: 0, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, snap, react };
+    unit.x = end.x; unit.z = end.z;
+  }
   let heal = 0;
   const c = cfgOf(unit);
   if (onTerrain(state, unit, 'Forest') && c.forestHeal) { heal = Math.min(c.forestHeal, unit.maxHp - unit.hp); unit.hp += heal; }
@@ -2266,7 +2304,7 @@ export function performMove(state, unit, x, z) {
     follow = { by: state.tell.by, tiles: state.tell.tiles.slice() };
   }
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow, snap };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow, snap, react };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
@@ -2387,7 +2425,7 @@ export function endTurn(state) {
   for (const u of livingUnits(state, opposing(next))) u.parryUsed = 0;
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
-    delete u.status.fortify; delete u.status.aegis; delete u.status.line;
+    delete u.status.fortify; delete u.status.aegis; delete u.status.line; delete u.status.watch;
     if (u.status.charge && !u.frozen) {   // a frozen Solarion's Nova waits
       u.status.charge.turns--;
       if (u.status.charge.turns <= 0) { events.push(fireNova(state, u)); if (state.winner) { syncDeaths(state); return events; } }
@@ -2584,6 +2622,8 @@ export function abilityTargets(state, u) {
     if (onHerOwn(state, u)) for (const [how, n] of [['fire', fireOf], ['calm', stillOf]]) if (n(u) < GLASSES.calm.length - 1) out.push({ x: u.x, z: u.z, unitId: u.id, pair: [u.id], how });
   } else if (ab.id === 'cleanse') {
     for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
+  } else if (ab.id === 'bounty') {   // v2.240 a poster, not a shot: no line of sight needed
+    for (const f of foes) if (!isProp(f) && f.id !== u.contract && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
     for (const f of foes) if (chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ ...(isDome(f) ? domeTiles(f).find((t) => !unitAt(state, t.x, t.z)) || domeTiles(f)[4] : { x: f.x, z: f.z }), unitId: f.id });
   } else if (ab.kind === 'slam') {
@@ -2844,7 +2884,9 @@ function abilityGoes(state, u, x, z, how) {
   } else if (ab.id === 'jam') {
     const f = unitById(state, t.unitId);
     setStatus(f, 'jam', { by: u.team, turns: ab.turns }); ev.targetId = f.id;
-  } else if (ab.id === 'hitRun' || ab.id === 'longShot') {
+  } else if (ab.id === 'bounty') { u.contract = t.unitId; ev.targetId = t.unitId; }
+  else if (ab.id === 'quickDraw') { setStatus(u, 'watch', { dir: t.dir, shots: 1, len: ab.length }); ev.dir = t.dir; ev.lane = t.lane; }
+  else if (ab.id === 'hitRun' || ab.id === 'longShot') {
     const f = unitById(state, t.unitId);
     ev.hits.push(hit(state, u, f, abilityDamage(state, u, f, ab.mult))); ev.targetId = f.id;
     if (ab.id === 'hitRun' && u.alive) { u.free = { ...(u.free || {}), move: true }; ev.freeMove = true; }

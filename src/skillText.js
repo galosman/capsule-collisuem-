@@ -2,6 +2,7 @@
 // SHORT is keyed by ability id (a `special` by its kind), so everybody with the same skill shares the sentence and the numbers come
 // from the skill itself. A new skill needs a line here (tested), at most MAX characters = two lines on a phone.
 import { FIRE } from './fireTherma.js';
+import { RIO } from './rio.js';
 export const MAX = 86;
 const pct = (n) => Math.round(100 * (n - 1)) + '%';
 export const SHORT = {
@@ -29,6 +30,8 @@ export const SHORT = {
   longShot: (a) => `Shoot an enemy up to ${a.range} tiles away, if no enemy stands next to you.`,
   jam: (a) => `Jam an enemy within ${a.range} tiles: no skills and 1 less move on their next turn.`,
   cleanSlate: (a) => `Strip an enemy's shields and hit them, or free a friend and heal ${a.heal}.`,
+  bounty: (a) => `Put a contract on an enemy. Hit them, then walk ${RIO.slip} tiles for free.`,
+  quickDraw: (a) => `Watch a line ${a.length} tiles long. The first enemy who walks onto it gets shot.`,
   fetch: () => 'Charge into the 3 tiles in front and throw everybody there back 1 tile.',
   leash: (a) => `Hit an enemy up to ${a.range} tiles away: 1 less move on their next turn.`,
   raise: () => 'Raise a skeleton next to him that walks and hits on its own.',

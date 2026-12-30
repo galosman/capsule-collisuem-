@@ -8,7 +8,7 @@ import { forecastAttack } from '../src/forecast.js';
 const no = () => 0.99, sum = (l) => l.reduce((a, b) => a + b, 0), blows = (evs) => evs.filter((e) => e.of).map((e) => e.damage);
 function duel(a, d, o = {}) {
   const pets = a === 'sphinxBullBig';   // two slots, and they start as pets
-  const s = createState({ seed: 2, teams: { player: pets ? ['sphinxBull', 'ironKnight', 'seaSerpent', 'forestGolem'] : [a, 'ironKnight', 'seaSerpent', 'forestGolem', 'valkyrie'], enemy: [d, 'ironKnight', 'seaSerpent', 'flameDragon', 'briarbow'].filter((t, i) => !i || t !== d).concat('wraith').slice(0, 5) }, ...o });
+  const s = createState({ seed: 2, teams: { player: a === 'rio' ? ['rio', 'ironKnight', 'seaSerpent', 'forestGolem'] : pets ? ['sphinxBull', 'ironKnight', 'seaSerpent', 'forestGolem'] : [a, 'ironKnight', 'seaSerpent', 'forestGolem', 'valkyrie'], enemy: [d, 'ironKnight', 'seaSerpent', 'flameDragon', 'briarbow'].filter((t, i) => !i || t !== d).concat('wraith').slice(0, 5) }, ...o });
   for (const row of s.board) row.fill('Plains');
   if (pets) performTurn(s, s.units.find((u) => u.type === 'sphinxBull' && u.team === 'player'));
   const at = s.units.find((u) => u.team === 'player' && u.type === a), df = s.units.find((u) => u.team === 'enemy' && u.type === d);

@@ -114,7 +114,7 @@ export const playOf = (rank, kind) => ({ ...FOES[rank], ...((KIND_PLAY[kind] || 
 // Win % of squads with this fighter in them (tools/monster-sim.mjs). Anybody not listed counts as 50, so new people just work.
 export const RATING = {
   kael: 49, orphan: 48, cleo: 45, seraphina: 43, phattra: 50, thermaMoods: 42,   // two slots each, tools/newcomer-sim.mjs
-  pyroclast: 66, sphinxBull: 51, flameDragon: 60, kira: 59, ezra: 58, horusBlade: 58, kaelYoung: 58, tidewarden: 55, wraith: 54, briarbow: 53, thug: 52, forestGolem: 48,
+  pyroclast: 66, rio: 55, sphinxBull: 51, flameDragon: 60, kira: 59, ezra: 58, horusBlade: 58, kaelYoung: 58, tidewarden: 55, wraith: 54, briarbow: 53, thug: 52, forestGolem: 48,
   shadowFiend: 48, veiledSpy: 48, londonBeak: 47, ironKnight: 47, trayServant: 47, jude: 46, compassScout: 46, talia: 45, rimeback: 45, bountyHunter: 43, bram: 43,
   scrapper: 41, enforcerRecruit: 40, enforcer: 35
 };
@@ -141,8 +141,8 @@ export function kindFor(rec) {
 // The same for the other two kinds (tools/rank-rating.mjs, 5000 and 2400 fights; the four who lost their ULT were measured again).
 export const RATING_OF = {
   duel: RATING,
-  quick: { sphinxBull: 59, thermaMoods: 66, phattra: 44, seraphina: 57, kael: 54, cleo: 52, orphan: 46, pyroclast: 70, flameDragon: 57, enforcer: 58, kira: 58, forestGolem: 53, seaSerpent: 48, tidewarden: 56, briarbow: 56, horusBlade: 55, bram: 53, veiledSpy: 53, thug: 52, rimeback: 50, ezra: 49, valkyrie: 48, bountyHunter: 47, enforcerRecruit: 46, wraith: 45, ironKnight: 45, shadowFiend: 40, jude: 39, talia: 39, compassScout: 38, scrapper: 37, trayServant: 36 },
-  circle: { sphinxBull: 50, thermaMoods: 40, phattra: 58, kael: 62, cleo: 60, seraphina: 59, orphan: 58, forestGolem: 49, seaSerpent: 51, pyroclast: 61, kira: 56, tidewarden: 56, flameDragon: 55, ironKnight: 53, bram: 52, valkyrie: 52, horusBlade: 52, ezra: 52, briarbow: 51, enforcerRecruit: 51, rimeback: 51, shadowFiend: 45, thug: 47, veiledSpy: 47, wraith: 46, trayServant: 46, talia: 45, compassScout: 44, jude: 44, scrapper: 43, bountyHunter: 43, enforcer: 32 }
+  quick: { rio: 53, sphinxBull: 59, thermaMoods: 66, phattra: 44, seraphina: 57, kael: 54, cleo: 52, orphan: 46, pyroclast: 70, flameDragon: 57, enforcer: 58, kira: 58, forestGolem: 53, seaSerpent: 48, tidewarden: 56, briarbow: 56, horusBlade: 55, bram: 53, veiledSpy: 53, thug: 52, rimeback: 50, ezra: 49, valkyrie: 48, bountyHunter: 47, enforcerRecruit: 46, wraith: 45, ironKnight: 45, shadowFiend: 40, jude: 39, talia: 39, compassScout: 38, scrapper: 37, trayServant: 36 },
+  circle: { rio: 53, sphinxBull: 50, thermaMoods: 40, phattra: 58, kael: 62, cleo: 60, seraphina: 59, orphan: 58, forestGolem: 49, seaSerpent: 51, pyroclast: 61, kira: 56, tidewarden: 56, flameDragon: 55, ironKnight: 53, bram: 52, valkyrie: 52, horusBlade: 52, ezra: 52, briarbow: 51, enforcerRecruit: 51, rimeback: 51, shadowFiend: 45, thug: 47, veiledSpy: 47, wraith: 46, trayServant: 46, talia: 45, compassScout: 44, jude: 44, scrapper: 43, bountyHunter: 43, enforcer: 32 }
 };
 const rate = (team, by) => team.reduce((n, t) => n + (by[t] || 50) * (CONFIG.monsters[t].squadCost || 1), 0);
 export function draft(tries, rng, kind = 'duel') {
