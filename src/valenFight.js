@@ -142,7 +142,7 @@ export const VALEN_BATTLE = {
   lend: ['warKwame', 'warSora', 'warNadia'], fit: [], pick: ['warKwame', 'warSora', 'warNadia'], fixed: true, music: 'warField',
   enemy: ['valenBoss'], noSymbol: ['enemy'], ownHp: 1.25,   // your commander's health
   goalText: 'Get through to Valen. Therma has to stay standing.', chip: 'VALEN · KEEP THERMA STANDING', lose: 'Therma is down. He still has never lost. Try again.', winTitle: 'HE KNEELS', win: 'Nobody ever got this far.',
-  arrive: 'Valen re-summons the dead',
+  arrive: 'Valen re-summons the dead', caller: 'valenBoss',
   phaseChips: ['PHASE 1 · KEEP THERMA STANDING', 'PHASE 2 · THERMA IS ICE', 'PHASE 3 · FLAME MODE'],
   phaseWait: 'HE STILL STANDS · END YOUR TURN',
   scenes: [null, INTO_ICE, INTO_FIRE],

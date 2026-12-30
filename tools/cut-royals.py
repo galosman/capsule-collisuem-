@@ -37,12 +37,7 @@ def place(f):
     p, ax, g, x0, x1, y0, y1 = f; o = np.zeros((H, W, 4), np.uint8); ty, tx = H - F - (g - y0), W // 2 + x0 - ax; o[ty:ty + y1 - y0, tx:tx + x1 - x0] = p[y0:y1, x0:x1].astype(np.uint8); return Image.fromarray(o)
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT): os.remove(f'{OUT}/{f}')
-from scipy.cluster.vq import kmeans2, vq
-def save(im, p):   # own palette: Pillow's octree turned their muted blues and reds grey
-    a = np.asarray(im).astype(np.float32); a[a[..., 3] < 4] = 0; q = a.reshape(-1, 4); see = q[q[:, 3] > 0]; w = np.array([1, 1, 1, .7], np.float32)
-    pal = kmeans2(see[np.random.default_rng(1).choice(len(see), min(9000, len(see)), replace=False)] * w, 239, iter=12, minit='++', seed=1)[0] / w
-    pal = np.vstack([[0, 0, 0, 0], pal]).clip(0, 255).round().astype(np.uint8); idx = np.zeros(len(q), np.uint8); idx[q[:, 3] > 0] = 1 + vq(see * w, pal[1:].astype(np.float32) * w)[0]
-    o = Image.fromarray(idx.reshape(a.shape[:2])); o.putpalette(pal[:, :3].tobytes()); o.save(p, optimize=True, transparency=pal[:, 3].tobytes()); return os.path.getsize(p) / 1024
+sys.path.insert(0, f'{REPO}/tools'); from sprite_palette import save
 ims = {n: [place(f) for f in r] for n, r in figs.items()}
 kb = save(ims['idle'][0], OUT + '.png') + sum(save(im, f'{OUT}/{n}_{i:02d}.png') for n, r in ims.items() for i, im in enumerate(r))
 h = H_STAND * H / STAND; print('canvas', W, H, round(kb), 'KB', '"h":', round(h, 3), '"y0":', round(-h * F / H, 4))

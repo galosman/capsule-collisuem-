@@ -15,6 +15,17 @@ import { NAME_COL } from './escapePlay.js';
 
 const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a' };
 
+// Valen's ULT (Justin's 12 drawings, loop `ult`): sword up, into the ground, the cold fire, the screams, then the blade points forward.
+// Resolves just after he points: that is when the dead stand up; the drawings run on by themselves. Also used when he calls them back later (playWave).
+const COLD = 0x66f0e6, CALL = 1000 / 6;   // one drawing (fps 6 in the manifest)
+export async function callTheDead(d, v, beat, ok = () => true) {
+  const p = v.root.position; if (v.ink && v.ink.seq && v.ink.seq('ult')) v.ink.play('ult');
+  d.sfx.windup(); await beat(CALL * 2); if (!ok()) return;
+  d.sfx.ultDrop(); if (d.juice()) d.fx.kick(0.35); d.fx.ring(p, COLD, { max: 2.2, life: 0.7 }); await beat(CALL); if (!ok()) return;
+  for (let i = 0; i < 3; i++) { d.fx.ring(p, COLD, { max: 2 + i, life: 0.7 }); await beat(CALL); if (!ok()) return; }
+  await beat(CALL); if (!ok()) return; d.sfx.swoosh(); await beat(CALL * 2.5);   // long enough to see the skeletons climb out
+}
+
 export function createPhasePlay(d) {
   let hurry = null, fast = false, on = false;
   const beat = (ms) => (fast ? Promise.resolve() : new Promise((res) => { const t = setTimeout(go, ms); function go() { clearTimeout(t); if (hurry === go) hurry = null; res(); } hurry = go; }));
@@ -50,11 +61,9 @@ export function createPhasePlay(d) {
     async function raise() {   // canon: sword into the ground, dark aura, then the blade points forward
       const ids = ev.raised || []; if (!ids.length) return;
       if (!fast) {
-        const v = V('boss'), p = v.root.position; await d.camWait([boss], 80); pose(v, 'plant'); d.sfx.ultDrop(); if (d.juice()) d.fx.kick(0.3);
-        for (let i = 0; i < 3; i++) { d.fx.ring(p, 0x8a1a3a, { max: 1.6 + i, life: 0.7 }); d.fx.burst(d.up(p, 0.4), 0x3a1030, { count: 20, speed: 1.6, size: 0.34 }); await d.sleep(150); } if (!ok()) return;
-        pose(v, 'point'); await beat(320); if (!ok()) return;
+        const v = V('boss'); await d.camWait([boss], 80); if (!ok()) return; hold(v); await callTheDead(d, v, beat, ok); if (!ok()) return;
       }
-      await d.wave({ type: 'wave', ids });
+      await d.wave({ type: 'wave', ids, called: true });
     }
     async function step(q) {
       if (q.say && !fast) {

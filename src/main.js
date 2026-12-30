@@ -99,7 +99,7 @@ import { isEscape } from './escapeGoal.js';
 import { createEscapePlay, NAME_COL } from './escapePlay.js';
 import { isDodge, dodgeReady, dodgeFoe, stumble } from './dodgeGoal.js';
 import { createKnockPlay } from './knockPlay.js';
-import { createPhasePlay } from './phasePlay.js';
+import { createPhasePlay, callTheDead } from './phasePlay.js';
 import { createCaughtPlay } from './caughtPlay.js';
 import { createFallPlay } from './fallPlay.js';
 import { BATH_DARK } from './homeLook.js';
@@ -144,7 +144,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.212.0';
+const VERSION = '2.213.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3070,6 +3070,8 @@ async function playSpread(ev) {
 }
 async function playWave(ev) {
   const us = ev.ids.map(U).filter(Boolean); if (!us.length) return;
+  const king = ev.called ? null : state.units.find((u) => u.alive && u.type === (STORY_BATTLES[match.fight] || {}).caller), kv = king && views.get(king.id);
+  if (kv) { const tk = runToken; await camWait([king], 80); kv.castUntil = gameNow() + 2300; await callTheDead({ fx, sfx, juice: () => settings.juice !== false }, kv, sleep, () => tk === runToken); if (tk !== runToken) return; }
   await camWait(us, 150); syncViews();
   for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } sfx.windup(); fx.flash(up(p, 0.8), 0xff3a4a, { size: 2.4 }); fx.burst(up(p, 0.4), 0xff3a4a, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
   logLine(((STORY_BATTLES[match.fight] || {}).arrive || 'Reinforcements') + ': ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
