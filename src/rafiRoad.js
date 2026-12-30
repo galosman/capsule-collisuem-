@@ -71,7 +71,7 @@ export const RAFI_SPEAKERS = {
   roadChief: { name: 'Bandit Chief', color: '#ff8a6a', img: FACE + 'mkRedCloak.png' },
   roadSlinger: { name: 'Bandit', color: '#c8b0d8', img: FACE + 'mkLookout.png' },
   roadKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
-  roadSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
+  roadSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'sora/face.png' },
   roadNadia: { name: 'Nadia', color: '#b8a8ff', img: FACE + 'tcNadia.png' },
   roadCook: { name: 'The Sushi Cook', color: '#ffb890', img: FACE + 'baker.png' },
   roadGuest: { name: 'Somebody two stools down', color: '#d8ccb0', img: FACE + 'orangeSeller.png' },
@@ -204,7 +204,7 @@ export const RAFI_SCENES = {
 
 export const RAFI_MISSION = {
   id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['roadLucien'], chapter: true,
-  art: ['roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'tcSora', 'tcNadia'],
+  art: ['roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'sora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
     { k: 'scene', id: 'pr-arrive' },

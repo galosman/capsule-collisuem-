@@ -64,7 +64,7 @@ export const VALEN_ZONE = {
 export const VALEN_SPEAKERS = {
   warTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' },
   warKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
-  warSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
+  warSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'sora/face.png' },
   warNadia: { name: 'Nadia', color: '#b8a8ff', img: FACE + 'tcNadia.png' },
   warValen: { name: 'Valen', color: '#ff7a7a', img: FACE + 'valen.png' }
 };
@@ -98,7 +98,7 @@ export const VALEN_SCENES = {
 };
 export const VALEN_MISSION = {
   id: 'valenWar', zone: 'warfield', name: 'Crimsonburg', base: 'therma', party: [], chapter: true,
-  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
+  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'sora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
   coda: 'Prototype: how this ends isn’t written yet.',
   steps: [
     { k: 'scene', id: 'vl-gate' },

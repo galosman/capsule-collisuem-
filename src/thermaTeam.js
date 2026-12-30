@@ -7,7 +7,7 @@
 // something falls over and that person jumps. Keep a line under 44 letters, it has to fit on a phone in one row.
 export const TEAM = [
   { id: 'wKwame', art: 'kwame', x: 14, z: 6, coat: 0x2e2c2a, hat: 0x1e1814, lines: ['Mayor. I’ll go and talk to them first.', 'My radio is off. I checked. Twice.'] },
-  { id: 'wSora', art: 'tcSora', x: 5, z: 6, coat: 0xd86a2a, hat: 0x15161c, lines: ['You haven’t slept. Doctor’s orders: sleep.', 'This bandage? Paper cut. Four of them.'] },
+  { id: 'wSora', art: 'sora', x: 5, z: 6, coat: 0xd86a2a, hat: 0x15161c, lines: ['You haven’t slept. Doctor’s orders: sleep.', 'This bandage? Paper cut. Four of them.'] },
   { id: 'wRafi', art: 'tcRafi', x: 8, z: 11, coat: 0x8a2030, hat: 0x1e1814, lines: ['Breathe in, Mayor. No? People hate that.', 'Everybody is calm. I made sure. Loudly.'] },
   { id: 'wNadia', art: 'tcNadia', x: 12, z: 3, coat: 0x34302c, hat: 0x1e1814, lines: ['Room is secure. That vase was a risk.', 'If I say move, you move. Mind the baton.'] }
 ];

@@ -38,9 +38,9 @@ export const BLAST_STREET = {
 /* ------------------------------ the words ------------------------------ */
 export const RESCUE_SPEAKERS = {
   rescueKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
-  rescueSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
+  rescueSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'sora/face.png' },
   rescueMan: { name: 'The man with the radio', color: '#ffc46a', img: FACE + 'kwame/face.png' },
-  rescueMedic: { name: 'The medic', color: '#9fe8d8', img: FACE + 'tcSora.png' }
+  rescueMedic: { name: 'The medic', color: '#9fe8d8', img: FACE + 'sora/face.png' }
 };
 const line = (who) => (text, more) => ({ who, text, ...more });
 const T = line('thermaYoung'), N = line('narrator'), K = line('rescueKwame'), S = line('rescueSora'), M = line('rescueMan'), D = line('rescueMedic');
@@ -88,7 +88,7 @@ export const RESCUE_SCENES = {
     T('…Eleventh floor. Nine o’clock. Next patient isn’t until ten.')
   ]
 };
-export const RESCUE_ART = ['rescueTherma', 'rescueKwame', 'rescueSora', 'panicMechanic', 'panicCourier', 'panicClerk', 'tcSora', 'tcCarlos', 'tcLuca', 'tcIsaiah', 'tcPriya', 'tcEli', 'tcElena', 'tcLin'];
+export const RESCUE_ART = ['rescueTherma', 'rescueKwame', 'rescueSora', 'panicMechanic', 'panicCourier', 'panicClerk', 'sora', 'tcCarlos', 'tcLuca', 'tcIsaiah', 'tcPriya', 'tcEli', 'tcElena', 'tcLin'];
 export const RESCUE_STEPS = [
   { k: 'scene', id: 'th-run', zone: 'blastStreet', stand: [3.5, 7.5, Math.PI / 2] },
   { k: 'walk', id: 'th-street', to: [14.5, 8], r: 1.9, goal: 'Get to the people fighting' },

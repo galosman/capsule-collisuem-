@@ -29,7 +29,7 @@ test('they step aside for you, and some go home at night', () => {
   for (let i = 0; i < 90; i++) c.step(1 / 30, null, 0.5); assert.ok(Math.abs(p.px) < 0.02); const out = c.list.filter((q) => q.a > 0.5).length; assert.ok(Math.abs(out - c.list.length / 2) <= 1);
 });
 test('all 20 of Justin\'s people are there: 16 in the city, the four assistants in the war room, Kwame in The Night Walk', () => {
-  const city = ZONES.therma.npcs.map((n) => n.art), team = TEAM.map((n) => n.art); assert.equal(new Set([...city, ...team]).size, 20); assert.deepEqual(team, ['kwame', 'tcSora', 'tcRafi', 'tcNadia']);
+  const city = ZONES.therma.npcs.map((n) => n.art), team = TEAM.map((n) => n.art); assert.equal(new Set([...city, ...team]).size, 20); assert.deepEqual(team, ['kwame', 'sora', 'tcRafi', 'tcNadia']);
   for (const id of [...city, ...team]) { assert.ok(man[id] && man[id].lazy, id); assert.ok(fs.existsSync(new URL(`../assets/sprites/${id}.png`, import.meta.url))); }
   assert.equal(man.huntGuard.as, 'kwame'); assert.equal(HUNT_SPEAKERS.huntGuard.name, 'Kwame'); assert.ok(HUNT_ZONE.npcs.some((n) => n.art === 'huntGuard'));
 });

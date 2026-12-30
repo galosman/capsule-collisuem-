@@ -149,7 +149,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.225.0';
+const VERSION = '2.226.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -231,7 +231,7 @@ initSkins((id) => {
 });
 // Art that only loads when it's needed: big capsules in one of your teams (`more` = someone just picked), outfits you wear.
 const withForms = (l) => l.flatMap((t) => [t, ...Object.values((CONFIG.monsters[t] && CONFIG.monsters[t].forms) || {}), ...((CONFIG.monsters[t] && CONFIG.monsters[t].brings) || [])]);   // v2.199 somebody who changes form needs all of their drawings
-const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...withForms([...profile.fielded, ...more]), ...(settings.field && settings.field.therma ? ['kwame', 'tcSora'] : []), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
+const myLazyArt = (more = []) => (art.ink ? loadLazyArt([...withForms([...profile.fielded, ...more]), ...(settings.field && settings.field.therma ? ['kwame', 'sora'] : []), ...profile.skins.filter(isOutfit).map((id) => skinOf(id).art)]) : Promise.resolve());
 await myLazyArt();
 // v2.62: field versions became a level 5 reward. Whoever was already fielding a commander keeps that one.
 if (!settings.fieldV) { for (const id of Object.keys(settings.field || {})) if (settings.field[id]) profile.keepField(id); settings.fieldV = 1; saveSettings(); }
