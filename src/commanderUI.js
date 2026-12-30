@@ -1,5 +1,6 @@
 // Commander UI (v2.12): the gold ULT button with its meter, the ULT panel (describe / pick a row /
 // pick a fallen monster / USE) and the Choose Commander screen. Markup + CSS are built here.
+import { personOf } from './heroes.js';
 import { COMMANDERS, COMMANDER_IDS, ultCharge, ultCooldown, ultUses, ultSpeed, usesText, CMD } from './commanders.js';
 import { portraitEntry } from './commanderPortraits.js';
 import { MONSTER_ULTS, monsterUltOf } from './monsterUlts.js';
@@ -369,7 +370,7 @@ export function initCommanderUI(ctx) {
       const id = el.dataset.id, was = ctx.squad();
       if (!profile.setCommander(id)) { try { sfx.error(); } catch (e) { /* */ } return; }
       // Whoever leads can't be on the squad too: say who takes the free place.
-      const now = ctx.squad().filter((t) => !was.includes(t)); swapped = was.includes(id) && now.length ? COMMANDERS[id].name + ' leads now, so ' + now.map(ctx.monsterName).join(' and ') + (now.length > 1 ? ' take' : ' takes') + ' the free place in your squad.' : '';
+      const now = ctx.squad().filter((t) => !was.includes(t)); swapped = was.some((t) => personOf(t) === id) && now.length ? COMMANDERS[id].name + ' leads now, so ' + now.map(ctx.monsterName).join(' and ') + (now.length > 1 ? ' take' : ' takes') + ' the free place in your squad.' : '';
       click(); openChooser();
     }));
   }

@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/quotaMode.js';
-import { CONFIG, ROSTER, createState, endTurn, unitById, isValidTeam, squadCost, monsterUltOf, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, performAttack, previewDamage, withoutLeader, heroCaught, stunned, hasBoost, teamSlots, livingUnits } from '../src/rules.js';
+import { CONFIG, ROSTER, createState, endTurn, unitById, isValidTeam, squadCost, monsterUltOf, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, performAttack, previewDamage, withoutLeader, heroCaught, stunned, hasBoost, teamSlots, livingUnits, performMove, movableTiles, thawed } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
-import { HERO_IDS, HEROES, HERO_ULTS2, crossDamage } from '../src/heroes.js';
+import { HERO_IDS, HEROES, HERO_ULTS2, crossDamage, personOf } from '../src/heroes.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { foeFor, freshRank } from '../src/ranked.js';
 import { practiceState, addPiece } from '../src/practice.js';
@@ -17,8 +17,8 @@ const P = (s, t) => unitById(s, 'player-' + t), E = (s, t) => unitById(s, 'enemy
 const noCrit = () => 0.99;
 const store = (o = {}) => { const m = new Map(); return createProfile({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }, o); };
 
-test('all four are in the game with two slots and an ULT of their own', () => {
-  assert.deepEqual(HERO_IDS.slice().sort(), ['cleo', 'kael', 'orphan', 'seraphina']);
+test('all five are in the game with two slots and an ULT of their own', () => {
+  assert.deepEqual(HERO_IDS.slice().sort(), ['cleo', 'kael', 'orphan', 'phattra', 'seraphina']);
   for (const t of HERO_IDS) { assert.ok(ROSTER.includes(t) && COMMANDER_IDS.includes(t)); assert.equal(squadCost(t), 2); assert.equal(monsterUltOf(t), HERO_ULTS2[t]); assert.match(HEROES[t].trait, /Can't be on the squad while/); }
   assert.ok(isValidTeam(['kael', 'cleo', 'ironKnight']));
 });
@@ -60,7 +60,7 @@ test('Orphan Man steps in once per enemy turn, close by, never below a quarter',
   performAttack(s, g, a, noCrit); assert.ok(a.hp < hp, 'only the first one');
   endTurn(s); endTurn(s); s.ap = 9; o.hp = Math.ceil(o.maxHp * 0.25); const h2 = a.hp; put(f, 3, 3); performAttack(s, f, a, noCrit); assert.ok(a.hp < h2, 'too hurt');
 });
-const ult = (hero, x, z, prep) => { const s = start(hero), u = put(P(s, hero), 3, 5); prep && prep(s, u); s.ult.player.meter = 500; return { s, u, ev: performMonsterUlt(s, u, x, z) }; };
+const ult = (hero, x, z, prep, cmds) => { const s = start(hero, cmds), u = put(P(s, hero), 3, 5); prep && prep(s, u); s.ult.player.meter = 500; return { s, u, ev: performMonsterUlt(s, u, x, z) }; };
 test('the four ULTs', () => {
   let r = ult('kael', 3, 3, (s, u) => { u.hp = 60; put(E(s, 'ironKnight'), 3, 1); put(E(s, 'forestGolem'), 5, 3); put(E(s, 'shadowFiend'), 4, 4); });
   assert.deepEqual(r.ev.hits.map((h) => h.unitId).sort(), ['enemy-forestGolem', 'enemy-ironKnight'], 'a cross'); assert.equal(r.ev.damage, crossDamage({ hp: 60, maxHp: r.u.maxHp }));
@@ -68,6 +68,20 @@ test('the four ULTs', () => {
   r = ult('orphan', 3, 5); assert.equal(r.ev.units.length, 4); assert.ok(P(r.s, 'ironKnight').status.ward.hp === 25 && !unitById(r.s, 'player-symbol').status?.ward);
   r = ult('cleo', 3, 3, (s) => { put(E(s, 'ironKnight'), 3, 2); put(P(s, 'ironKnight'), 3, 4); }); assert.ok(P(r.s, 'ironKnight').hype && E(r.s, 'ironKnight').status.jam);
   assert.equal(performMonsterUlt(r.s, r.u, 3, 3), null, 'once');
+});
+test('Phattra: harder after a run, Life-Bind, Life-Break freezes nobody twice in a row and never a commander', () => {
+  let s = start('phattra'), u = put(P(s, 'phattra'), 3, 6), f = put(E(s, 'forestGolem'), 3, 3); const plain = previewDamage(s, u, f).normal; performMove(s, u, 3, 4); assert.ok(previewDamage(s, u, f).normal > plain * 1.2);
+  assert.ok(!abilityTargets(s, u).some((t) => t.unitId === 'enemy-symbol')); performAbility(s, u, 3, 3); assert.ok(f.status.jam);
+  const r = ult('phattra', 3, 3, (s) => { put(E(s, 'ironKnight'), 3, 2); put(E(s, 'forestGolem'), 4, 3); put(E(s, 'shadowFiend'), 4, 4); put(P(s, 'ironKnight'), 2, 3); put(E(s, 'symbol'), 3, 3); }, { player: 'therma', enemy: 'kael' });
+  assert.deepEqual(r.ev.units.slice().sort(), ['enemy-forestGolem', 'enemy-ironKnight']); s = r.s; const k = E(s, 'ironKnight'); endTurn(s); assert.equal(movableTiles(s, k).length, 0); endTurn(s); assert.ok(!k.frozen && thawed(s, k)); r.u.x = 3; r.u.z = 5; assert.ok(!heroCaught(s, r.u, 3, 3).foes.includes(k)); endTurn(s); endTurn(s); assert.ok(!thawed(s, k));
+});
+test('Therma, On Edge and commander Therma are one person', () => {
+  assert.equal(personOf('thermaMoods'), 'therma'); assert.equal(personOf('ironKnight'), null); const T = ['thermaMoods', 'ironKnight', 'forestGolem', 'shadowFiend'];
+  const s = createState({ teams: { player: T, enemy: T }, commanders: { player: 'therma', enemy: 'cleo' } }); assert.ok(!P(s, 'thermaMoods') && E(s, 'thermaMoods'));
+  const p = store(); p.setCommander('cleo'); assert.ok(p.isUnlocked('thermaMoods') && p.setTeam(T)); p.setCommander('therma'); assert.ok(!p.team.includes('thermaMoods') && !p.setTeam(T)); assert.equal(p.setAvatar('thermaMoods'), false); p.setCommander('cleo'); assert.deepEqual(p.team, T);
+  assert.ok(!p.fitTeam(T, 5, 'therma').includes('thermaMoods')); const st = store({ story: () => true }); assert.ok(!st.isUnlocked('thermaMoods'));
+  const q = practiceState({ cmds: { player: 'therma', enemy: 'kael' }, lists: { player: ['ironKnight'], enemy: ['cleo'] } }); assert.equal(addPiece(q, 'thermaMoods', 'player', 4, 4, true), null);
+  for (let n = 0; n < 200; n++) { const f = foeFor({ ...freshRank(5), n, seed: n * 17 }); if (f.team) assert.ok(!f.team.some((t) => personOf(t) === f.cmd)); }
 });
 test('the computer plays them, whole fights stay sound', () => {
   let i = 0; for (const t of HERO_IDS) { const s = start(t); let g = 0; const rng = () => ((i = (i * 16807 + 7) % 2147483647) / 2147483647); while (!s.winner && g++ < 500) if (!applyAction(s, planAction(s, s.turn, 'normal', rng), rng)) break; assertInvariants(s); assert.ok(g > 5); }

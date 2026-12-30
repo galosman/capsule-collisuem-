@@ -1,7 +1,7 @@
 // Placement + subs (safeZone.js): the zone, placing, trading places, who may be swapped and what the newcomer brings along.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, cloneState, endTurn, symbolOf, unitAt, tilesOf, movableTiles, attackTargets, abilityTargets, abilityBlocked, canAttack, hasUsefulAction, cfgOf, ROSTER, squadCost, terrainAt, mulberry32, randomTeam } from '../src/rules.js';
+import { createState, withoutLeader, cloneState, endTurn, symbolOf, unitAt, tilesOf, movableTiles, attackTargets, abilityTargets, abilityBlocked, canAttack, hasUsefulAction, cfgOf, ROSTER, squadCost, terrainAt, mulberry32, randomTeam } from '../src/rules.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inZoneTile, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions, zoneAt, zoneTiles } from '../src/safeZone.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
@@ -92,7 +92,7 @@ test('the computer spends a leftover AP on a better match-up, and keeps whoever 
 test('the computer\'s subs are always legal, over whole fights', () => {
   let subs = 0;
   for (let i = 1; i <= 25; i++) {
-    const rng = mulberry32(i * 77), A = randomTeam(5, rng), B = randomTeam(5, rng), s = make({ seed: i, squad: 5, teams: { player: A, enemy: B } }, { player: randomBench(A, 2, rng), enemy: randomBench(B, 2, rng) }); let guard = 0;
+    const rng = mulberry32(i * 77), A = withoutLeader(randomTeam(5, rng), 'cleo'), B = withoutLeader(randomTeam(5, rng), 'therma'), s = make({ seed: i, squad: 5, teams: { player: A, enemy: B } }, { player: randomBench(A, 2, rng), enemy: randomBench(B, 2, rng) }); let guard = 0;
     while (!s.winner && guard++ < 600) { const a = planAction(s, s.turn, 'normal', rng); if (a.type === 'sub') { assert.equal(subBlocked(s, s.units.find((u) => u.id === a.unitId)), null); subs++; } if (a.type === 'end' || !applyAction(s, a, rng)) { endTurn(s); continue; } assert.equal(benchOf(s, 'player').length, 2); }
   }
   assert.ok(subs > 0, 'it does use them');

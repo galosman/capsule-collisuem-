@@ -3,8 +3,8 @@
 // Steady she puts up domes (SHIELD below) and uses Glasses Off (glasses.js). Every Glasses Off pushes her meter one step: firing
 // people up toward the fire form (fireTherma.js), calming people down toward the ice form (iceTherma.js). At the end of the meter she
 // loses it for a few turns, then she is steady again. Justin: "this Therma won't be a commander, she's too unstable to take the lead, and I think she's a two slot". All
-// numbers and names are Claude's picks. TESTERS ONLY: `tester: true` keeps her
-// out of the ROSTER until openTesterUnits() (rules.js); delete the flag to open her to everybody.
+// numbers and names are Claude's picks. Open to everybody in the free modes since v2.231 (Justin), never next to commander Therma
+// (personOf in heroes.js), not part of Story mode. `tester: true` on a story unit = only testers get it (openTesterUnits in rules.js).
 //
 // How a form works: the unit's `type` changes, so stats, skill, ULT and drawings all follow by themselves. u.base = who she really is,
 // u.mood = the meter (-3 ice .. +3 fire), u.formLeft = how many of her own turns the form still lasts, this one included.
@@ -35,9 +35,9 @@ export function shieldTiles(size, n, x, z) {
 export const shieldOdds = (mood, push) => [push, -push].map((by) => ({ to: mood + by, form: Math.abs(mood + by) >= MOOD.steps }));
 export const FORMS = { hot: 'thermaFire', cold: 'thermaIce' };
 export const THERMA_MOODS = {
-  name: 'Therma, On Edge', element: 'Neutral', human: true, roster: true, tester: true, forms: FORMS, squadCost: 2, hp: 140, atk: 22, def: 18, move: 3, range: 3, crit: 0,
+  name: 'Therma, On Edge', element: 'Neutral', human: true, roster: true, foe: true, forms: FORMS, squadCost: 2, hp: 140, atk: 22, def: 18, move: 3, range: 3, crit: 0,
   model: 'thermaMoods', coat: 0x1c2030, hat: 0x141216, unitClass: 'melee', form: 'therma', support: true, shield: SHIELD,
-  role: 'Three Moods', trait: `Human. She puts up domes for your people and talks to everybody with Glasses Off, but it all gets to her. Firing people up pulls her toward FIRE, calming them pulls her toward ICE, and a dome pulls her either way. ${MOOD.steps} steps too far and she loses control for ${MOOD.turns} turns, with another skill, another ULT and no new domes. All three share one ULT bar: use one and it starts over. Go both ways to stay steady.`,
+  role: 'Three Moods', trait: `Human. She puts up domes for your people and talks to everybody with Glasses Off, but it all gets to her. Firing people up pulls her toward FIRE, calming them pulls her toward ICE, and a dome pulls her either way. ${MOOD.steps} steps too far and she loses control for ${MOOD.turns} turns, with another skill, another ULT and no new domes. All three share one ULT bar: use one and it starts over. Go both ways to stay steady. Can't be on the squad while Therma is your commander.`,
   ability: { ...GLASSES_ABILITY, desc: GLASSES_ABILITY.desc + ' Each use moves her meter one step, toward ice when she calms, toward fire when she fires up.' }
 };
 export const MOODS_ULT = {

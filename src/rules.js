@@ -27,7 +27,7 @@ import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { RECALL, BONES } from './deadCall.js';
-import { HEROES, HERO_ULTS2, crossDamage } from './heroes.js';
+import { HERO_ULTS2, crossDamage, personOf } from './heroes.js';
 import { STRING, stringsOf, endOf, spotOf } from './stringLoop.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
@@ -691,10 +691,10 @@ export function randomTeam(size, rng = Math.random, from = null) {
 // v2.228 (Justin: "obviously if there commanders can't be on the field vice versa"): whoever leads can't also stand on the squad. Somebody
 // ordinary takes the free places, in the same spot of the list.
 export function withoutLeader(types, cmd, size = null) {
-  if (!Array.isArray(types) || !HEROES[cmd] || !types.includes(cmd)) return types;
-  const n = size || teamSlots(types), rest = types.filter((t) => t !== cmd), need = n - teamSlots(rest);
+  const self = (t) => personOf(t) === cmd; if (!Array.isArray(types) || !cmd || !types.some(self)) return types;
+  const n = size || teamSlots(types), rest = types.filter((t) => !self(t)), need = n - teamSlots(rest);
   const subs = defaultTeam(ROSTER.length).filter((t) => !rest.includes(t)).slice(0, Math.max(0, need));
-  return types.flatMap((t) => (t === cmd ? subs : [t]));
+  return types.flatMap((t) => (self(t) ? subs : [t]));
 }
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
@@ -963,7 +963,7 @@ export const isFrozen = (u) => !!(u && u.frozen);
 const cmdFrozen = (s, team) => { const c = s.units.find((u) => u.team === team && u.cmd); return !!(c && (c.frozen || !c.alive)); };   // a fallen field commander can't ULT
 export const ultCd = (s, team) => (s.ult && s.ult[team] && s.ult[team].cd) || 0;
 // Phattra's passive: this unit moved 2+ tiles this turn, so its attacks deal +15%.
-export const vesselBonus = (s, u) => u.lead === 'phattra' && !u.cmd && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
+export const vesselBonus = (s, u) => ((u.lead === 'phattra' && !u.cmd) || !!CONFIG.monsters[u.type].vessel) && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
 // Fogfall: units of a fogged team can't be targeted or damaged by the other side.
 export const fogged = (s, u) => !!(s.fog && s.fog[u.team]) || hiddenNow(s, u);
 export const teamFogged = (s, u) => !!(s.fog && s.fog[u.team]);
@@ -1598,18 +1598,20 @@ export function mUltArea(s, u, x, z, m = monsterUltOf(u.type)) {
   return out;
 }
 const onTiles = (tiles, o) => tilesOf(o).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z));
-// Who the ULTs of Kael, Seraphina, Orphan Man and Cleo catch (heroes.js), on both sides. The commander at the back never counts among one's own.
+// Who the ULTs of Kael, Seraphina, Orphan Man, Cleo and Phattra catch (heroes.js), on both sides. The commander at the back never counts among one's own.
 export function heroCaught(s, u, x = u.x, z = u.z) {
   const m = monsterUltOf(u.type), tiles = mUltArea(s, u, x, z, m), own = livingUnits(s, u.team).filter((o) => !isProp(o) && !cfgOf(o).isSymbol);
   const inA = (o) => onTiles(tiles, o), foes = m.play === 'ward' ? [] : livingUnits(s, opposing(u.team)).filter((o) => !beyond(null, o) && !fogged(s, o) && inA(o));
-  return { own: m.play === 'ward' ? own : m.play === 'wave' ? [] : own.filter(inA), foes: m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
+  return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
 }
+const breakable = (s, o) => !isProp(o) && !cfgOf(o).isSymbol && !o.cmd && !isBoss(s, o) && !o.frozen && !thawed(s, o);
 function heroUlt(s, u, m, x, z, ev) {
   const { own, foes, tiles } = heroCaught(s, u, x, z); ev.area = tiles; ev.play = m.play; ev.units = [];
   const strike = (dmg) => { ev.damage = dmg; for (const f of foes) { if (s.winner) break; ev.hits.push(hit(s, { team: u.team }, f, grow(s, u.team, f, dmg))); } };
   if (m.play === 'wave') strike(crossDamage(u, m));
   else if (m.play === 'burst') { ev.freed = own.filter((o) => cleanse(o)).map((o) => o.id); strike(m.dmg); }
   else if (m.play === 'ward') for (const o of own) { setStatus(o, 'ward', { hp: m.ward, turns: m.turns }); ev.units.push(o.id); }
+  else if (m.play === 'break') for (const o of foes) { o.frozen = { by: u.team }; ev.units.push(o.id); }
   else { for (const o of own) { o.hype = { by: u.team, turns: m.turns }; ev.units.push(o.id); } ev.jammed = foes.map((o) => { setStatus(o, 'jam', { by: u.team, turns: 2 }); return o.id; }); }
 }
 export function performMonsterUlt(s, u, x = u.x, z = u.z) {
@@ -2223,6 +2225,7 @@ export function endTurn(state) {
   // v2.19: what ends with this turn: the Thug's stim, a stun that was served, and one turn of every mark this team placed.
   const ending = turnStamp(state);
   for (const u of state.units) {
+    if (u.frozen && u.team === state.turn) u.rimed = state.turnNumber;   // v2.231 that was a turn spent frozen (thawed)
     const st = u.status; if (!st) continue;
     if (st.stim && u.team === state.turn) delete st.stim;
     if (st.stun && st.stun === ending) delete st.stun;

@@ -47,11 +47,11 @@ export const HUMAN_UNLOCK = {
   kaelYoung: { recruit: true, how: 'Finish Kael\'s prologue, Aethel Harbor, in Story mode to unlock him.' },
   londonBeak: { stage: 4, how: 'Clear Coliseum Ladder stage 4 to unlock.' },
   lucienHealer: { stage: 4, how: 'Clear Coliseum Ladder stage 4, when Seraphina joins you, to unlock her best friend.' },
-  thermaMoods: { recruit: true, how: 'She isn\'t part of Story mode yet.' },
+  thermaMoods: { recruit: true, how: 'In Story mode only as your commander.' },
   valen: { recruit: true, how: 'He isn\'t on your side in Story mode.' },
   firstMaiden: { recruit: true, how: 'She isn\'t on your side in Story mode.' },
   cassius: { recruit: true, how: 'He isn\'t on your side in Story mode.' },
-  ...Object.fromEntries(['kael', 'seraphina', 'orphan', 'cleo'].map((id) => [id, { recruit: true, how: 'In Story mode only as your commander.' }])),   // v2.226 heroes.js
+  ...Object.fromEntries(['kael', 'seraphina', 'orphan', 'cleo', 'phattra'].map((id) => [id, { recruit: true, how: 'In Story mode only as your commander.' }])),   // v2.226 heroes.js
   kwame: { recruit: true, how: 'He isn\'t on your team in Story mode yet.' },
   sora: { recruit: true, how: 'She isn\'t on your team in Story mode yet.' }
 };

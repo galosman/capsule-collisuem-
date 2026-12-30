@@ -18,8 +18,8 @@ const her = () => ev(() => { const c = window.__capsule, u = c.state.units.find(
 const tap = async (x, z) => { const p = await ev(([a, b]) => window.__capsule.screenOf(a, b), [x, z]); await page.touchscreen.tap(p.x, p.y); await wait(450); };
 await open(''); console.log('version', await ev(() => document.querySelector('meta[name=game-version]').content));
 const inTeam = () => ev(() => /THERMA, (ON EDGE|ON FIRE|ICE COLD)/i.test(document.querySelector('#team').textContent));
-await click('#btnTeam'); await wait(900); ok(!(await inTeam()), 'a regular player never sees her');
-await open('dev'); await click('#btnTeam'); await wait(900); ok(await inTeam() && await ev(() => !/THERMA, (ON FIRE|ICE COLD)/i.test(document.querySelector('#team').textContent)), 'testers have one Therma, her forms are not in the list');
+await click('#btnTeam'); await wait(900); ok(await inTeam(), 'a regular player can pick her');
+await open('dev'); await click('#btnTeam'); await wait(900); ok(await inTeam() && await ev(() => !/THERMA, (ON FIRE|ICE COLD)/i.test(document.querySelector('#team').textContent)), 'one Therma, her forms are not in the list');
 await page.fill('#teamSearch', 'therma'); await wait(500); await shot('1-team'); await click('#btnTeamBack'); await wait(300);
 await ev((t) => { window.__capsule.profile.setTeam(t); }, TEAM); await open('dev');
 await click('#segMode button[data-v=skirmish]'); await click('#btnStart'); await until(() => window.__capsule.started); await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 20000); await wait(2500);

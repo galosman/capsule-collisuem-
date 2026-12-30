@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.230.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.231.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -632,6 +632,11 @@ Current version: **2.230.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - A teammate now waits as long as Valen stands and his ULT isn't full (`fallenWait` in rules.js, mark "…"), then two turns as before. Skeletons alone never make it ready ('nobody down'), they only come along, after the teammates (Claude's picks). `risingNow` = who would stand up right now and where.
   - Words on screen = `deadLine` (ULT list), `deadText` (his panel, faces of everybody who returns, gold landing tiles), `deadReady` (hint line) in main.js.
   - Sims unchanged: Quick Quota 44, 3v3 54, 5v5 55, circle 46% before and after. Test `tools/e2e-deadking.mjs` (now with real knock-outs).
+- Phattra + Therma, On Edge for everybody (v2.231, Justin 2026-12-30: "why are therma and phattra not there?"): free modes, Ranked, Practice, random squads; not in Story mode, "In the full game" in the demo. Replaces every older note that On Edge is testers only.
+  - Phattra = the fifth entry in heroes.js: Life-Bind (Jude's jam, range 3), +35% damage after she walked 2 tiles (cfg `vessel`), ULT Life-Break (`play: 'break'`) = a small cross within 3 tiles frozen (`u.frozen`) until her side's next turn; never commanders or bosses, nobody twice in a row (`thawed`). Commander Therma's own people shake it off at the start of their turn (Clear Head), like the commander's version. All of it Claude's picks.
+  - `personOf(type)` in heroes.js = which commander a squad character really is (thermaMoods = therma). Always ask it, never compare ids, for "who leads can't be on the squad".
+  - Sims (newcomer-sim, Quick Quota / 3v3 duel / 5v5 / circle): Phattra 44 / 55 / 50 / 58%, On Edge 66 / 46 / 42 / about 35%. On Edge was left as is: like Kira 64 and the Enforcer 63 she is strong only in 3v3 quick fights, and every cut to her numbers that helped there cost her 3 to 5 points in 5v5 (health 120 alone: 63 / 42, but the Valen fight needs her 140).
+  - Tests `tests/heroes.test.mjs`, `tools/e2e-heroes.mjs`, `tools/e2e-thermamoods.mjs`.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

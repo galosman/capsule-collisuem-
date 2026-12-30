@@ -26,11 +26,11 @@ import { sealed } from './domes.js';
 import { crossDamage } from './heroes.js';
 
 export const SENSE = {
-  need: { flames: 24, grove: 26, pool: 30, jet: 34, panic: 46, drug: 30, dead: 22, wave: 34, burst: 32, ward: 34, rewrite: 30 },   // what a cast has to be worth
+  need: { flames: 24, grove: 26, pool: 30, jet: 34, break: 26, panic: 46, drug: 30, dead: 22, wave: 34, burst: 32, ward: 34, rewrite: 30 },   // what a cast has to be worth
   kill: 20, commander: 8, later: 0.7,                        // a KO, the enemy commander caught, a hit that only comes next turn
   walk: 4, risk: 0.6, better: 14,                            // price of an AP spent walking, of a point of extra danger; how much better the spot has to be
   // Only one ULT per turn, so the stronger one goes first (points of win rate one cast brings, tools/ult-sim.mjs).
-  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, dead: 8, wave: 7, burst: 6.5, ward: 5, rewrite: 4.5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
+  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, dead: 8, wave: 7, burst: 6.5, ward: 5, rewrite: 4.5, break: 6.5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
   gather: 0.2, stay: 0.3, flee: 0.32, burn: 0.12             // spotBonus, in scores per point
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
@@ -146,6 +146,17 @@ export function setUp(s, R, patient = true) {
         const here = { ...u, x: p.x, z: p.z }, risk = p.cost ? SENSE.risk * (m.play === 'wave' ? 0.6 : 1) * (R.danger(u, p.x, p.z) - home) + SENSE.better : 0;
         const at = m.play === 'burst' ? [p] : []; if (m.play === 'wave') for (let z = p.z - m.range; z <= p.z + m.range; z++) for (let x = p.x - m.range; x <= p.x + m.range; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE && !sealed(s, here, { x, z }) && R.foes.some((f) => f.x === x || f.z === z)) at.push({ x, z });
         for (const q of at) { const gain = worth(here, q.x, q.z); if (gain < bar(s, u)) continue; const v = gain - SENSE.walk * p.cost - risk; if (v > 0 && (!top || v > top.v)) top = { v, p, q }; }
+      }
+      if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.q.x, top.q.z));
+    } else if (m.play === 'break') {   // the turns they lose, most of all somebody who would have hit us
+      const home = R.danger(u, u.x, u.z), meets = (f) => R.mine.some((b) => chebyshev(f, b) <= cfgOf(f).move + cfgOf(f).range); let top = null;
+      const worth = (here, x, z) => heroCaught(s, here, x, z).foes.reduce((n, f) => n + (stunned(s, f) ? 0 : (cfgOf(f).atk + (cfgOf(f).ability ? 8 : 4)) * (meets(f) ? 1 : 0.35)), 0);
+      for (const p of spots) {
+        const here = { ...u, x: p.x, z: p.z }, risk = p.cost ? SENSE.risk * 0.6 * (R.danger(u, p.x, p.z) - home) + SENSE.better : 0;
+        for (let z = Math.max(0, p.z - m.range); z <= Math.min(SIZE - 1, p.z + m.range); z++) for (let x = Math.max(0, p.x - m.range); x <= Math.min(SIZE - 1, p.x + m.range); x++) {
+          if (sealed(s, here, { x, z }) || !R.foes.some((f) => chebyshev(f, { x, z }) <= 1)) continue;
+          const gain = worth(here, x, z); if (gain < bar(s, u)) continue; const v = gain - SENSE.walk * p.cost - risk; if (v > 0 && (!top || v > top.v)) top = { v, p, q: { x, z } };
+        }
       }
       if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.q.x, top.q.z));
     } else if (m.play === 'ward') {   // the blows it would take next turn

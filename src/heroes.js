@@ -1,4 +1,4 @@
-// Kael, Seraphina, Orphan Man and Cleo as characters you pick for your squad (v2.226, Justin 2026-12-30: "they should just have 2 ap
+// Kael, Seraphina, Orphan Man, Cleo and Phattra (v2.231) as characters you pick for your squad (v2.228, Justin 2026-12-30: "they should just have 2 ap
 // characters who are on the field honestly"). ALL their numbers and words. Two squad slots each, their own skill and their own ULT.
 // Justin: somebody who is the commander can't also stand on the field, and the other way round (withoutLeader in rules.js, per side).
 // This replaces the "fights from the field with an advisor" switch in the free modes; the field versions in fieldCommanders.js stay for Story mode.
@@ -24,6 +24,11 @@ export const HERO_ULTS2 = {
     id: 'rewriteField', play: 'rewrite', name: 'Rewrite the Quota', kind: 'tile', slots: 2, charge: 70, uses: 1, range: 4, radius: 1, turns: 2, color: 0xffc12e,
     short: 'A 3×3: yours stronger, theirs jammed',
     desc: 'Rewrites a 3×3 within 4 tiles. Your people in it deal +25% damage and get +1 move, this turn and the next. Enemies in it can\'t use skills and have 1 less move through their next turn.'
+  },
+  phattra: {
+    id: 'lifeBreakField', play: 'break', name: 'Life-Break', kind: 'tile', slots: 2, charge: 80, uses: 1, range: 3, radius: 1, shape: 'cross', color: 0x46e0a0,
+    short: 'Freezes a small cross of enemies',
+    desc: 'Freezes everybody of theirs in a small cross within 3 tiles until your next turn: no walking, no attacks, no skills, no guard. Never a commander or a boss, and nobody who was frozen in their last turn.'
   }
 };
 const base = { element: 'Neutral', human: true, roster: true, foe: true, hero: true, squadCost: 2, movement: 'stride', unitClass: 'melee' };
@@ -47,9 +52,17 @@ export const HEROES = {
     ...base, name: 'Cleo', hp: 114, atk: 23, def: 17, move: 4, range: 2, crit: 0.05, model: 'symbol', cmdBody: 'cleo',
     role: 'The Ambitious Queen', trait: 'Human (Neutral). Takes 2 squad slots. Strikes with the Life Staff from 2 tiles away and makes the people around her stronger. Can\'t be on the squad while she is your commander.',
     ability: { id: 'decree', name: 'Royal Decree', kind: 'ally', cost: 2, range: 3, desc: 'Points the Life Staff at a friend within 3 tiles: they deal +25% damage and get +1 move for the rest of this turn.' }
+  },
+  phattra: {
+    ...base, name: 'Phattra', hp: 112, atk: 24, def: 16, move: 4, range: 1, crit: 0.08, model: 'symbol', cmdBody: 'phattra', vessel: true,
+    role: 'Cleo\'s Protégé', trait: 'Human (Neutral). Takes 2 squad slots. No One\'s Vessel: her attacks deal +35% damage after she moved 2 or more tiles that turn. She takes skills away from people and freezes them. Can\'t be on the squad while she is your commander.',
+    ability: { id: 'jam', name: 'Life-Bind', kind: 'enemy', cost: 2, range: 3, turns: 2, desc: 'Binds an enemy within 3 tiles (no line of sight needed): no skills and 1 less move until the end of its next turn. Not the Commander.' }
   }
 };
 export const HERO_IDS = Object.keys(HEROES);
 export const isHero = (type) => !!HEROES[type];
+// Which commander a squad character really is, or null: one person never leads and stands on the squad at once.
+const ALSO = { thermaMoods: 'therma' };
+export const personOf = (type) => (HEROES[type] ? type : ALSO[type] || null);
 // Crimson Wave hits harder the more health he has lost.
 export const crossDamage = (u, m = HERO_ULTS2.kael) => Math.round(m.dmg + (m.dmgMax - m.dmg) * Math.max(0, 1 - u.hp / u.maxHp));

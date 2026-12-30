@@ -220,6 +220,7 @@ export const VOICES = {
   kael: { start: ['I go first. Try to keep up.'], ko: ['Stay down.', 'Next.'] },   // v2.228 the four as characters on the squad
   seraphina: { start: ['Fresh canvas. Let me start.'], ko: ['And that is the last stroke.', 'Clean.'] },
   orphan: { start: ['Stay close to me. I will take it.'], ko: ['I did not think that would work.'] },
+  phattra: { start: ['Hold still. This is quicker if you hold still.'], ko: ['Nobody\'s vessel.', 'She taught me that one.'] },
   cleo: { start: ['I came myself. Be grateful.'], ko: ['Kneeling suits you.', 'Who else?'] },
   valen: { start: ['...'], ko: ['...I don\'t lose.'] },   // words of all three: Justin's, these are placeholders. The two royals don't speak.
   firstMaiden: { start: ['* lifts her lantern'], ko: ['* bows her head'] },

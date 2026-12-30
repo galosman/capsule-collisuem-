@@ -51,7 +51,7 @@ export const STORY_UNITS = {
   ...HEROES,   // v2.228 Kael, Seraphina, Orphan Man, Cleo as two-slot characters (heroes.js)
   ...CITY_TEAM,   // v2.229 Kwame and Sora for everybody (cityTeam.js)
   lucienHealer: ART_NURSE,   // v2.204 Lucien the art nurse (artNurse.js), a normal capsule for everybody
-  thermaMoods: THERMA_MOODS, thermaFire: THERMA_FIRE, thermaIce: THERMA_ICE,   // v2.199 one Therma and her two forms (thermaMoods.js), testers only
+  thermaMoods: THERMA_MOODS, thermaFire: THERMA_FIRE, thermaIce: THERMA_ICE,   // v2.199 one Therma and her two forms (thermaMoods.js)
   dockworker: {
     name: 'Dockworker', element: 'Neutral', human: true, hp: 136, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'dockworker', coat: 0xb8a888, hat: 0x3a3a3a, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). Slow, and very hard to move.',

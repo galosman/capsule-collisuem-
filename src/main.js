@@ -19,7 +19,7 @@ import {
   fieldLeader, inBounds, justIn, overWater, mustLand, tired, hoversAt,
 } from './rules.js';
 import { performDome, domeBlocked, undomeable } from './rules.js';
-import { isHero, crossDamage } from './heroes.js';
+import { isHero, personOf, crossDamage } from './heroes.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
 import { createDomePlay, domeHint, stackText } from './domePlay.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
@@ -150,7 +150,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.230.0';
+const VERSION = '2.231.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1523,7 +1523,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
   if (ab.id === 'formation') { const n = formationAllies(state, s).length; return '<b>Formation Call</b>: ' + n + ' orphan' + (n === 1 ? '' : 's') + ' can use their skill again this turn'; }
-  if (ab.id === 'jam') return '<b>Watch Jammer</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
+  if (ab.id === 'jam') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': no skills and −1 move until the end of its next turn';
   if (ab.id === 'lastCall') {
     const t = U(pick.unitId), fin = lastCallKills(state, t), d = fin ? t.hp : abilityDamage(state, s, t, ab.mult), life = lifeLeft(s, t, ab.id), R0 = '<span style="color:#ff6b81">';
     return '<b>Last Call</b>: ' + nm(t) + (fin ? ' ' + R0 + '<b>FINISHED</b></span>' + (t.hp > t.maxHp * RAGE.weak ? ' · caught alone' : '') : ' <b>' + d + '</b>' + (d >= life ? ' ' + R0 + 'KO</span>' : cfgOf(t).isSymbol || life < t.hp ? '' : ' · finishes at ' + Math.floor(t.maxHp * (caughtAlone(state, t) ? RAGE.alone : RAGE.weak)) + ' HP') + (life < t.hp && d < life ? ' · <b>CUTS HEALTH</b>: dies at ' + (t.hp - life) + ' HP this turn' : '')) + (d >= life && !cfgOf(t).isSymbol ? ' · then again for FREE' : ' · no counter');
@@ -1715,9 +1715,9 @@ async function monsterUltScene(ev, fx) {
 async function playHeroUlt(ev, u, m, fx) {
   const col = m.color, hex = '#' + col.toString(16).padStart(6, '0'), p = uPos(u);
   if (ev.play === 'ward') sfx.block(); else for (const t of ev.area) { const q = world(t.x, t.z); if (fx.inked) fx.dab(q, col); else fx.ring(q, col, { max: 1.15, life: 0.58 }); fx.burst(up(q, 0.15), col, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.play === 'wave') await sleep(30); }
-  if (ev.play === 'wave') sfx.lava(); else if (ev.play === 'burst') { sfx.lava(); fx.flash(up(p, 0.9), col, { size: 4 }); } else if (ev.play === 'rewrite') sfx.bright();
+  if (ev.play === 'wave') sfx.lava(); else if (ev.play === 'burst') { sfx.lava(); fx.flash(up(p, 0.9), col, { size: 4 }); } else if (ev.play === 'rewrite') sfx.bright(); else if (ev.play === 'break') sfx.parry();
   const mark = async (ids, word, c) => { for (const id of ids || []) { const o = U(id), q = uPos(o), w = views.get(id); if (unseen(o)) continue; fx.ring(q, col, { max: 1.4, life: 0.6 }); if (w) w.flashT = 0.3; fx.text(word, up(q, 1.2), { color: c, size: 0.72, life: 1.2 }); await sleep(60); } };
-  if (ev.play === 'ward') await mark(ev.units, 'SHIELD ' + m.ward, hex); else if (ev.play === 'burst') await mark(ev.freed, 'FREED', '#dff4ff'); else if (ev.play === 'rewrite') { await mark(ev.units, 'STRONGER', '#ffcf6b'); await mark(ev.jammed, 'JAMMED', '#c9a6ff'); }
+  if (ev.play === 'ward') await mark(ev.units, 'SHIELD ' + m.ward, hex); else if (ev.play === 'burst') await mark(ev.freed, 'FREED', '#dff4ff'); else if (ev.play === 'rewrite') { await mark(ev.units, 'STRONGER', '#ffcf6b'); await mark(ev.jammed, 'JAMMED', '#c9a6ff'); } else if (ev.play === 'break') await mark(ev.units, 'FROZEN', '#9ff5d0');
   syncStatus(); await sleep(160);
 }
 function heroUltLog(ev, m) {
@@ -1725,6 +1725,7 @@ function heroUltLog(ev, m) {
   if (ev.play === 'wave') return m.name + ': ' + ev.damage + ' damage to ' + foes(ev.hits) + '.';
   if (ev.play === 'burst') return m.name + ': ' + foes(ev.hits) + ' burned' + (ev.freed.length ? ', ' + ev.freed.length + ' freed' : '') + '.';
   if (ev.play === 'ward') return m.name + ': ' + n(ev.units, 'person', 'people') + ' shielded, ' + m.ward + ' damage each.';
+  if (ev.play === 'break') return m.name + ': ' + (ev.units.length ? ev.units.map((id) => nm(U(id))).join(', ') + ' frozen until ' + (ev.team === 'player' ? 'your' : 'their') + ' next turn.' : 'nobody was there to freeze.');
   return m.name + ': ' + ev.units.length + ' stronger, ' + ev.jammed.length + ' without skills and slower.';
 }
 // v2.198 fire Therma's flamethrower: the stream opens straight ahead, swings from one side to the other and back, and everybody it
@@ -2885,9 +2886,10 @@ async function showAbility(ev, fx, sfx) {
   } else if (ev.id === 'jam') {   // v2.41 Jude jams a Quota watch
     const t = U(ev.targetId), q = uPos(t);
     await faceTo(v, p, q, 140); sfx.shoot();
-    await fx.projectile(up(p, 0.9), up(q, 0.9), 0x5ff2ff, 240);
-    fx.burst(up(q, 0.9), 0xff8a3a, { count: 24, speed: 2 }); fx.text('JAMMED', up(q, -0.5), { color: '#ff9a4a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(240);
-    logLine('<b>' + nm(u) + '</b> jams ' + nm(t) + '\'s watch: no skills and −1 move.', side);
+    const bind = u.type === 'phattra' || cfgOf(u).fieldCmd === 'phattra';   // Life-Bind
+    await fx.projectile(up(p, 0.9), up(q, 0.9), bind ? 0x46e0a0 : 0x5ff2ff, 240);
+    fx.burst(up(q, 0.9), bind ? 0xe2b84a : 0xff8a3a, { count: 24, speed: 2 }); fx.text(bind ? 'BOUND' : 'JAMMED', up(q, -0.5), { color: '#ff9a4a', size: 0.75, life: 1.2 }); syncStatus(); await sleep(240);
+    logLine('<b>' + nm(u) + '</b> ' + (bind ? 'binds ' + nm(t) : 'jams ' + nm(t) + '\'s watch') + ': no skills and −1 move.', side);
   } else if (ev.id === 'hitRun' || ev.id === 'longShot') {   // v2.41 Talia's knives / Ezra's long shot
     const t = U(ev.targetId), q = uPos(t), col = ev.id === 'hitRun' ? 0xff4a4a : 0x7fd8ff;
     await faceTo(v, p, q, 120); sfx.windup();
@@ -4822,7 +4824,7 @@ const tilePic = (type) => portraitOf(type) || (art.ink && CONFIG.monsters[type].
 const inkLooks = (type) => VARIANT_IDS.filter((v) => profile.variantOpen(type, v));
 const inkPic = (type, v) => monsterThumb(type, 'player', 128, null, wornSkin(type, 'player'), v);
 // v2.228 the commander can't be on the squad too (Justin).
-const leads = (type) => isHero(type) && profile.commander === type;
+const leads = (type) => !!personOf(type) && profile.commander === personOf(type);
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
   const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : '') + (leads(type) ? ' leads' : ''); t.style.setProperty('--rc', col);
@@ -4870,7 +4872,7 @@ function paintTeam() {
     t.addEventListener('click', (e) => {
       if (e.target.closest('.vchip')) { const all = ['', ...inkLooks(type)]; profile.setVariant(type, all[(all.indexOf(profile.variantOf(type)) + 1) % all.length]); sfx.select(); paintTeam(); return; }
       if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + (profile.demoLocked(type) ? ': ' : inStory() ? ' hasn\'t joined your story yet. ' : ' is locked. ') + profile.unlockHint(type); return; }
-      if (leads(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + ' already leads your team. Pick another commander first, then ' + CONFIG.monsters[type].name + ' can join the squad.'; return; }
+      if (leads(type)) { sfx.error(); $('teamInfo').textContent = COMMANDERS[personOf(type)].name + ' already leads your team. Pick another commander first, then ' + CONFIG.monsters[type].name + ' can join the squad.'; return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
       else if (teamSlots(teamDraft) + squadCost(type) <= teamSize) { teamDraft.push(type); sfx.select(); if (CONFIG.monsters[type].roster) myLazyArt([type]).then(() => { idleKey = null; if ($('team').classList.contains('hidden')) { if (menuOpen) refreshIdle(); } else paintTeam(); }); }
       else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
@@ -5000,6 +5002,7 @@ function heroText(u, at = u) {
   if (m.play === 'wave') return foes ? '<b>' + crossDamage(u, m) + '</b> damage: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'burst') return (foes ? '<b>' + m.dmg + '</b> damage: <b>' + foes + '</b>.' : 'No enemy is close enough.') + ' Your people nearby are freed from whatever holds or weakens them.';
   if (m.play === 'ward') return 'A shield for the next ' + m.ward + ' damage: <b>' + own + '</b>.';
+  if (m.play === 'break') return foes ? 'Freezes <b>' + foes + '</b> until your next turn.' : 'Nobody there she can freeze.';
   return (own ? 'Stronger: <b>' + own + '</b>. ' : '') + (foes ? 'No skills: <b>' + foes + '</b>.' : '') || 'Nobody stands there.';
 }
 // v2.230 Valen's ULT in words (Justin: "not explained well"): who comes back, how long there is, and why not.
@@ -5807,7 +5810,7 @@ function pracAct(name, arg) {
   else if (name === 'reset') pracRebuild({ reset: true });
   else if (name === 'map') { pracOpts().map = arg; settings.practice.map = arg; saveSettings(); pracRebuild({ map: arg }); }
   else if (name === 'cmdP' || name === 'cmdE') pracRebuild({ cmds: { [name === 'cmdP' ? 'player' : 'enemy']: arg } });
-  else if (name === 'add' && isHero(arg.type) && state.cmd[arg.team] === arg.type) { sfx.error(); logLine('<b>' + CONFIG.monsters[arg.type].name + '</b> leads that side already. Change the commander first.'); }
+  else if (name === 'add' && personOf(arg.type) && state.cmd[arg.team] === personOf(arg.type)) { sfx.error(); logLine('<b>' + CONFIG.monsters[arg.type].name + '</b> leads that side already. Change the commander first.'); }
   else if (name === 'add') { sel = insp = null; ringId = null; if (CONFIG.monsters[arg.type].roster) myLazyArt([arg.type]); pracTool = arg; refreshUI(); }
   else if (name === 'ultP' || name === 'ultE') { if (name === 'ultP' && pracOpts().ult) pracSet('ult', false); PR.setUltFill(state, name === 'ultP' ? 'player' : 'enemy', arg / 100); refreshUI(); }
   else if (name === 'apP' || name === 'apE') { if (name === 'apP' && pracOpts().free) pracSet('free', false); PR.setAp(state, name === 'apP' ? 'player' : 'enemy', arg); undoStack = []; refreshUI(); }

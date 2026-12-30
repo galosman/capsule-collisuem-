@@ -10,11 +10,11 @@ import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
 
 const TEAM = ['thermaMoods', 'ironKnight', 'seaSerpent', 'shadowFiend'], store = () => ({ getItem: () => JSON.stringify({ team: TEAM }), setItem() {} });
-test('testers only, two slots, never a commander, her forms are nobody you can pick', () => {
-  assert.ok(!ROSTER.includes('thermaMoods')); openTesterUnits(); assert.ok(ROSTER.includes('thermaMoods')); for (const t of ['thermaFire', 'thermaIce']) assert.ok(!ROSTER.includes(t));
+test('open to everybody, two slots, never a commander, her forms are nobody you can pick', () => {
+  assert.ok(ROSTER.includes('thermaMoods')); for (const t of ['thermaFire', 'thermaIce']) assert.ok(!ROSTER.includes(t));
   assert.equal(squadCost('thermaMoods'), 2); assert.ok(isValidTeam(TEAM)); assert.ok(!isValidTeam([...TEAM, 'forestGolem'])); assert.ok(!COMMANDERS.thermaMoods); assert.ok(COMMANDERS.therma, 'the commander stays');
   const p = createProfile(store()); assert.ok(p.team.includes('thermaMoods')); assert.equal(p.earned('thermaMoods'), false, 'not in Story mode');
-  for (let i = 0; i < 40; i++) assert.ok(!randomTeam(6, mulberry32(i)).includes('thermaMoods'));
+  assert.ok(Array.from({ length: 200 }, (_, i) => randomTeam(6, mulberry32(i))).some((l) => l.includes('thermaMoods')), 'random squads may hold her');
 });
 function setup() {
   const s = createState({ seed: 4, commanders: { player: 'cleo', enemy: 'kael' }, teams: { player: TEAM } }); for (const r of s.board) r.fill('Plains');

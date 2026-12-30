@@ -37,6 +37,7 @@ export const BIOS = {
   kael: 'The Enforcer everybody has heard of. He never raises his voice and never misses with the baton.',
   seraphina: 'An artist who cleanses Quotas with paint and blue fire. Crowds chant her name, and she still blushes about it.',
   orphan: 'He never tells anybody his name. He can barely throw a punch, so he spends every fight standing between his people and the next one.',
+  phattra: 'Cleo found her without a name and gave her one. Nobody puts her in a cage any more, so she does the binding now.',
   cleo: 'The ambitious queen of the West Side. The Life Staff is in her hand, and she expects to be obeyed.',
   valen: 'A king in a crown of black iron. The war he fights ended five hundred years ago, and nobody has ever managed to tell him.',
   firstMaiden: 'She stood beside the throne in life, and she still does. Her lantern is always lit for her king.',

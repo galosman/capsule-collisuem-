@@ -72,5 +72,5 @@ test('the computer plays them: skeletons, the revive ULT, the lantern, whole fig
 });
 test('random squads can hold them, never the boss versions', () => {
   const seen = new Set(); for (let i = 0; i < 300; i++) for (const t of randomTeam(6, mulberry32(i))) seen.add(t);
-  for (const t of KINGS) assert.ok(seen.has(t)); for (const t of ['valenBoss', 'undeadMaiden', 'undeadCassius', 'boneSoldier', 'thermaMoods']) assert.ok(!seen.has(t));
+  for (const t of KINGS) assert.ok(seen.has(t)); for (const t of ['valenBoss', 'undeadMaiden', 'undeadCassius', 'boneSoldier', 'thermaFire', 'thermaIce']) assert.ok(!seen.has(t));
 });
