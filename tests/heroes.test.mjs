@@ -1,0 +1,74 @@
+// v2.228 Kael, Seraphina, Orphan Man and Cleo as characters on the squad (src/heroes.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../src/quotaMode.js';
+import { CONFIG, ROSTER, createState, endTurn, unitById, isValidTeam, squadCost, monsterUltOf, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, performAttack, previewDamage, withoutLeader, heroCaught, stunned, hasBoost, teamSlots, livingUnits } from '../src/rules.js';
+import { planAction } from '../src/ai.js';
+import { HERO_IDS, HEROES, HERO_ULTS2, crossDamage } from '../src/heroes.js';
+import { COMMANDER_IDS } from '../src/commanders.js';
+import { foeFor, freshRank } from '../src/ranked.js';
+import { practiceState, addPiece } from '../src/practice.js';
+import { createProfile } from '../src/profile.js';
+import { applyAction, assertInvariants } from './helpers.mjs';
+
+const FOES = ['ironKnight', 'forestGolem', 'seaSerpent', 'shadowFiend', 'flameDragon'];
+const start = (hero, cmds = { player: 'therma', enemy: 'therma' }, rest = ['ironKnight', 'forestGolem', 'shadowFiend']) => { const s = createState({ teams: { player: [hero, ...rest], enemy: FOES }, commanders: cmds, seed: 3 }); s.board = s.board.map((r) => r.map(() => 'Plains')); s.ap = 9; return s; };
+const P = (s, t) => unitById(s, 'player-' + t), E = (s, t) => unitById(s, 'enemy-' + t), put = (u, x, z) => Object.assign(u, { x, z });
+const noCrit = () => 0.99;
+const store = (o = {}) => { const m = new Map(); return createProfile({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }, o); };
+
+test('all four are in the game with two slots and an ULT of their own', () => {
+  assert.deepEqual(HERO_IDS.slice().sort(), ['cleo', 'kael', 'orphan', 'seraphina']);
+  for (const t of HERO_IDS) { assert.ok(ROSTER.includes(t) && COMMANDER_IDS.includes(t)); assert.equal(squadCost(t), 2); assert.equal(monsterUltOf(t), HERO_ULTS2[t]); assert.match(HEROES[t].trait, /Can't be on the squad while/); }
+  assert.ok(isValidTeam(['kael', 'cleo', 'ironKnight']));
+});
+test('whoever leads is never on the squad too, on either side; the other side may have them', () => {
+  for (const t of HERO_IDS) {
+    const s = createState({ teams: { player: [t, 'ironKnight', 'forestGolem', 'shadowFiend'], enemy: [t, 'ironKnight', 'forestGolem', 'shadowFiend'] }, commanders: { player: t, enemy: 'therma' } });
+    assert.ok(!P(s, t)); assert.ok(E(s, t)); assert.equal(s.units.filter((u) => u.team === 'player' && !CONFIG.monsters[u.type].isSymbol).length, 5);
+  }
+  for (let n = 1; n <= 8; n++) if (n > 1) assert.equal(teamSlots(withoutLeader(['kael', ...FOES.slice(0, n - 2)], 'kael', n)), n);
+});
+test('the saved squad steps back while they lead and is back afterwards', () => {
+  const p = store(); assert.ok(p.setCommander('therma')); const team = ['kael', 'ironKnight', 'forestGolem', 'shadowFiend']; assert.ok(p.setTeam(team));
+  assert.ok(p.setTeamFor(3, ['kael', 'ironKnight']));
+  p.setCommander('kael'); assert.ok(!p.team.includes('kael')); assert.equal(teamSlots(p.team), 5); assert.ok(!p.teamFor(3).includes('kael')); assert.equal(teamSlots(p.teamFor(3)), 3);
+  assert.equal(p.setTeam(team), false); assert.equal(p.setTeamFor(3, ['kael', 'ironKnight']), false);
+  p.setCommander('therma'); assert.deepEqual(p.team, team); assert.deepEqual(p.teamFor(3), ['kael', 'ironKnight']);
+  assert.equal(p.setAvatar('kael'), false, 'their pictures stay a level reward');
+  const st = store({ story: () => true }); for (const t of HERO_IDS) assert.ok(!st.isUnlocked(t), 'not in Story mode');
+});
+test('ranked opponents and practice keep to it as well', () => {
+  const r = freshRank ? freshRank(5) : null; if (r) for (let n = 0; n < 120; n++) { const f = foeFor({ ...r, n, seed: n * 31 }); if (f.team) assert.ok(!f.team.includes(f.cmd)); }
+  const s = practiceState({ cmds: { player: 'cleo', enemy: 'kael' }, lists: { player: ['cleo', 'ironKnight'], enemy: ['cleo'] } });
+  assert.equal(s.units.filter((u) => u.type === 'cleo').length, 1); assert.equal(addPiece(s, 'cleo', 'player', 4, 4, true), null); assert.ok(addPiece(s, 'kael', 'player', 4, 4, true));
+});
+test('Clean Slate wipes an enemy and frees a friend, once a turn', () => {
+  const s = start('seraphina'), u = put(P(s, 'seraphina'), 3, 4), f = put(E(s, 'forestGolem'), 3, 2), a = put(P(s, 'ironKnight'), 4, 4);
+  f.status = { ward: { hp: 40, turns: 2 } }; f.hype = { by: 'enemy', turns: 2 }; assert.ok(hasBoost(f)); const hp = f.hp;
+  assert.ok(abilityTargets(s, u).some((t) => t.x === 3 && t.z === 2)); const [ev] = performAbility(s, u, 3, 2); assert.ok(ev.wiped && !hasBoost(f) && f.hp < hp);
+  assert.ok(abilityBlocked(s, u)); endTurn(s); endTurn(s); s.ap = 9;
+  a.hp = 20; a.status = { mark: { by: 'enemy', turns: 2 } }; put(u, 3, 4); put(a, 4, 4); const [e2] = performAbility(s, u, 4, 4); assert.equal(a.hp, 32); assert.ok(e2.cleansed && !a.status.mark);
+});
+test('her first attack each turn is stronger', () => {
+  const s = start('seraphina'), u = put(P(s, 'seraphina'), 3, 4), f = put(E(s, 'forestGolem'), 3, 3); f.hp = f.maxHp = 400;
+  const one = previewDamage(s, u, f).normal; performAttack(s, u, f, noCrit); assert.ok(previewDamage(s, u, f).normal < one);
+});
+test('Orphan Man steps in once per enemy turn, close by, never below a quarter', () => {
+  const s = start('orphan'), o = put(P(s, 'orphan'), 3, 5), a = put(P(s, 'shadowFiend'), 3, 4), f = put(E(s, 'ironKnight'), 3, 3), g = put(E(s, 'shadowFiend'), 4, 3);
+  endTurn(s); s.ap = 9; const [hp, own] = [a.hp, o.hp]; performAttack(s, f, a, noCrit); assert.equal(a.hp, hp); assert.ok(o.hp < own);
+  performAttack(s, g, a, noCrit); assert.ok(a.hp < hp, 'only the first one');
+  endTurn(s); endTurn(s); s.ap = 9; o.hp = Math.ceil(o.maxHp * 0.25); const h2 = a.hp; put(f, 3, 3); performAttack(s, f, a, noCrit); assert.ok(a.hp < h2, 'too hurt');
+});
+const ult = (hero, x, z, prep) => { const s = start(hero), u = put(P(s, hero), 3, 5); prep && prep(s, u); s.ult.player.meter = 500; return { s, u, ev: performMonsterUlt(s, u, x, z) }; };
+test('the four ULTs', () => {
+  let r = ult('kael', 3, 3, (s, u) => { u.hp = 60; put(E(s, 'ironKnight'), 3, 1); put(E(s, 'forestGolem'), 5, 3); put(E(s, 'shadowFiend'), 4, 4); });
+  assert.deepEqual(r.ev.hits.map((h) => h.unitId).sort(), ['enemy-forestGolem', 'enemy-ironKnight'], 'a cross'); assert.equal(r.ev.damage, crossDamage({ hp: 60, maxHp: r.u.maxHp }));
+  r = ult('seraphina', 3, 5, (s) => { put(E(s, 'ironKnight'), 3, 3); put(P(s, 'ironKnight'), 4, 5).status = { mark: { by: 'enemy', turns: 2 } }; }); assert.ok(r.ev.hits.length === 1 && r.ev.freed.includes('player-ironKnight'));
+  r = ult('orphan', 3, 5); assert.equal(r.ev.units.length, 4); assert.ok(P(r.s, 'ironKnight').status.ward.hp === 25 && !unitById(r.s, 'player-symbol').status?.ward);
+  r = ult('cleo', 3, 3, (s) => { put(E(s, 'ironKnight'), 3, 2); put(P(s, 'ironKnight'), 3, 4); }); assert.ok(P(r.s, 'ironKnight').hype && E(r.s, 'ironKnight').status.jam);
+  assert.equal(performMonsterUlt(r.s, r.u, 3, 3), null, 'once');
+});
+test('the computer plays them, whole fights stay sound', () => {
+  let i = 0; for (const t of HERO_IDS) { const s = start(t); let g = 0; const rng = () => ((i = (i * 16807 + 7) % 2147483647) / 2147483647); while (!s.winner && g++ < 500) if (!applyAction(s, planAction(s, s.turn, 'normal', rng), rng)) break; assertInvariants(s); assert.ok(g > 5); }
+});

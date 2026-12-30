@@ -8,7 +8,6 @@ import { DEMO_LOCK } from './demo.js';
 import { rewardsFor, rewardSkin, FIELD_LEVEL, XP, MAX_LEVEL, rewardReady, rewardUnit, rewardLabel } from './progress.js';
 import { skinOf } from './skins.js';
 import { MISSIONS, originOpen } from './campaign.js';
-import { canField, advisorsFor, fieldUlt, FIELD, FIELD_UNITS } from './fieldCommanders.js';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `
@@ -60,9 +59,6 @@ body.looking :is(#hud,#ultBtn,#jumpBtn,#btnAuto,#btnDanger,#rivalChip,#say,#circ
 #ultBtn small{letter-spacing:-.02em}#ultPanel .ultRow.on{background:linear-gradient(#5a4310,#3a2a08);box-shadow:0 0 0 2px #ffc23a,0 0 14px #ffc23a88}#ultPanel .ultRow u{display:block;height:5px;margin-top:3px;border-radius:5px;background:#8884;overflow:hidden;text-decoration:none}#ultPanel .ultRow u s{display:block;height:100%;border-radius:5px;background:#e0a21a}
 #ultPanel .ultRow small{display:block;font-size:10.5px;line-height:1.25;font-weight:600;letter-spacing:0;opacity:.85}#ultPanel .ultRow em{flex:none;font-style:normal;font-weight:900;font-size:10.5px}
 .cmSrc .seg{display:flex;gap:6px;margin:6px 0}.cmSrc .seg button{flex:1;font-size:11px}.cmSrc .seg button.on{background:linear-gradient(#ffcf4d,#e0a21a);color:#1d1400}
-.cmAdv{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:6px}.cmAdv>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:#0f2238;border:1.5px solid #ffffff1c;cursor:pointer;text-align:center}
-.cmAdv>div.on{border-color:#ffd75a;box-shadow:0 0 0 2px #ffd75a55}.cmAdv img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px solid #ffffff33}
-.cmAdv b{color:#eef4ff;letter-spacing:.06em}.cmAdv small{color:#9fb4d0;font-size:10.5px}
 .cmLv{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10px;font-weight:900;letter-spacing:.08em;color:#ffd75a}
 .xpBar{flex:1;height:7px;border-radius:7px;background:#ffffff1c;overflow:hidden}.xpBar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#e0a21a,#ffe08a)}
 .cmLv small{font-size:10px;color:#9fb4d0;letter-spacing:0}
@@ -187,7 +183,7 @@ export function initCommanderUI(ctx) {
   // A monster's ULT: Maelstrom wants a tile on the board, the others just USE.
   function paintMonster(s, o) {
     const m = MONSTER_ULTS[o.type], tile = m.kind === 'tile';   // compact while picking a tile, so the board stays visible
-    aimBar({ s, name: m.name, text: tile ? (m.reach ? (pickTile ? ctx.jetCaught(o.key, pickTile) : 'Tap the side she should set on fire, or a face.') : pickTile ? ctx.poolCaught(o.key, pickTile) : 'Tap a gold tile or a face.') : esc(m.desc) + (m.play === 'panic' ? ' ' + ctx.panicCaught(o.key) : ''),
+    aimBar({ s, name: m.name, text: tile ? (m.reach ? (pickTile ? ctx.jetCaught(o.key, pickTile) : 'Tap the side she should set on fire, or a face.') : pickTile ? ctx.poolCaught(o.key, pickTile) : 'Tap a gold tile or a face.') : ctx.heroSelf(o.key) || esc(m.desc) + (m.play === 'panic' ? ' ' + ctx.panicCaught(o.key) : ''),
       use: [tile ? 'USE' : 'USE ' + esc(m.name.toUpperCase()), !tile || !!pickTile], go: () => { const id = o.key, t = pickTile; close(); ctx.useMonster(id, t); } });
   }
   const setTile = (t) => { if (!open) return; pickTile = t; click(); paint(); ctx.refresh(); };
@@ -347,6 +343,7 @@ export function initCommanderUI(ctx) {
   // Everybody's own health (v2.132), the bar measured against the toughest one.
   const toughest = Math.max(...COMMANDER_IDS.map((id) => COMMANDERS[id].hp));
   const healthLine = (c) => '<span class="cmHp"><b>' + c.hp + ' HP</b><i><u style="width:' + Math.round(100 * c.hp / toughest) + '%"></u></i></span>';
+  let swapped = '';   // said once under the chosen card
   function openChooser() {
     const again = !ov.classList.contains('hidden'), top = ov.querySelector('.sheet').scrollTop;   // a repaint keeps its place
     let html = '<div class="pfName" style="margin-top:6px">COMMANDER</div><div class="pfSub">Your leader replaces the Symbol. Protect them — if they fall, you lose.' + (ctx.story() && !profile.demo ? ' <b>Story mode:</b> commanders join as you earn them. In Skirmish, Ladder and Practice everyone is open.' : '') + '</div><div class="cmList">';
@@ -359,30 +356,20 @@ export function initCommanderUI(ctx) {
         '<span class="t"><em>Passive · ' + esc(c.passive.name) + ':</em> ' + esc(c.passive.desc) + '</span>' +
         '<span class="t"><em style="color:#ffd75a">' + (ultCooldown(id) ? 'ACTIVE' : 'ULT') + ' · ' + esc(c.ult.name) + ':</em> ' + esc(c.ult.desc) + ' <i style="color:#8ea3c0">(' + (ultCooldown(id) ? 'usable ' : '') + speed(id) + ')</i></span>' +
         (un ? '' : later ? '<span class="lock">🔒 ' + DEMO_LOCK + '</span>' : '<span class="lock">🔒 Clear ladder stage ' + stage + (Object.values(MISSIONS).some((m) => m.base === id && !m.chapter && originOpen(m.id)) ? ' or finish their story prologue' : '') + ' to lead with them in Story mode</span>') + '</div></div>';
+      if (on && swapped) html += '<div class="cmSrc" id="cmSwap">' + esc(swapped) + '</div>';
       if (on) html += rewardsBox(id);
     }
     html += '</div><div class="cmSrc" id="cmSrc"><b style="letter-spacing:.1em;color:#eef4ff">WHO HAS AN ULT</b><br>Commanders, and characters who take two slots, if they have one. An ULT builds up while your team deals and takes damage. One ULT per turn.' +
       Object.entries(MONSTER_ULTS).filter(([t]) => monsterUltOf(t) && ctx.has(t) && !profile.demoLocked(t)).map(([t, m]) => '<span class="mu"><em>' + esc(ctx.monsterName(t)) + ' · ' + esc(m.name) + ':</em> ' + esc(m.desc) + ' <i style="color:#8ea3c0">(' + ultSpeed(m.charge) + ', ' + usesText(m.uses) + ')</i></span>').join('') + '</div>';
-    // v2.41 field commanders: lead from the board (2 slots) with an advisor holding the back line.
-    const cid = profile.commander;
-    if (canField(cid)) {
-      const fa = ctx.field(), fOpen = profile.fieldOpen(cid), u = FIELD_UNITS[FIELD[cid].type], nm = COMMANDERS[cid].name;
-      const P = FIELD[cid].she ? { He: 'She', he: 'she', him: 'her', His: 'Her', his: 'her' } : { He: 'He', he: 'he', him: 'him', His: 'His', his: 'his' };
-      html += '<div class="cmSrc" id="cmField"><b style="letter-spacing:.1em;color:#eef4ff">' + esc(nm.toUpperCase()) + ' FIGHTS FROM</b><div class="seg"><button data-f="home" class="' + (fa ? '' : 'on') + '">THE BACK LINE</button><button data-f="field" class="' + (fa ? 'on' : '') + '"' + (fOpen ? '' : ' disabled') + '>' + (fOpen ? '' : '🔒 ') + 'THE FIELD</button></div>' +
-        (!fOpen ? 'Reach level ' + FIELD_LEVEL + ' with ' + esc(nm) + ' to bring ' + P.him + ' onto the board (now level ' + profile.levelOf(cid) + ').' :
-        (fa ? P.He + ' takes 2 team slots and fights on the board (your first 3 slots join ' + P.him + '): ' + esc(u.hp + ' HP, ATK ' + u.atk + ', DEF ' + u.def + ', Move ' + u.move + ', +' + FIELD[cid].bonusAp + ' AP') + ' for your team each turn while ' + P.he + ' stands. ' + P.He + ' attacks like any capsule' + (u.support ? (u.def >= 25 ? ' (a very weak hit, very high protection)' : ' (range ' + u.range + ', but a weak hit)') : '') + '. <b style="color:#ffd75a">' + esc(u.ability.name) + '</b>: ' + esc(u.ability.desc) + ' ' + (fieldUlt(cid) ? '<b style="color:#ffd75a">ULT · ' + esc(fieldUlt(cid).name) + '</b>: ' + esc(fieldUlt(cid).desc) : P.His + ' ULT is weaker.') + ' If ' + P.he + ' falls you keep fighting, but the ULT is gone for the rest of the fight, with ' + P.his + ' passive and AP.<br><b style="color:#ffd75a">PICK AN ADVISOR</b>: they hold the back line in ' + P.his + ' place. Lose them and you lose.' +
-          '<div class="cmAdv">' + advisorsFor(cid).map((a) => '<div data-adv="' + a.id + '" role="button" class="' + (fa === a.id ? 'on' : '') + '"><img alt="" src="' + esc(a.img) + '"><b>' + esc(a.name.toUpperCase()) + (fa === a.id ? ' ✓' : '') + '</b><small>' + esc(a.title) + '</small><span>' + esc(a.desc) + '</span></div>').join('') + '</div>'
-          : P.He + ' stays at the back line as your king piece. Switch to THE FIELD to bring ' + P.him + ' onto the board with an advisor holding the line.')) + '</div>';
-    }
     $('cmBody').innerHTML = html + '<div class="pfRow"><button id="cmDone" class="primary">DONE</button></div>';
     ov.classList.remove('hidden'); ov.querySelector('.sheet').scrollTop = again ? top : 0;
     bindRewards(ov, openChooser);
     $('cmDone').addEventListener('click', () => { click(); closeChooser(); });
-    ov.querySelectorAll('#cmField .seg button').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.f === 'field' ? (ctx.field() || advisorsFor(cid)[0].id) : null); openChooser(); }));
-    ov.querySelectorAll('#cmField .cmAdv>div').forEach((b) => b.addEventListener('click', () => { click(); ctx.setField(b.dataset.adv); openChooser(); }));
     ov.querySelectorAll('.cmCard').forEach((el) => el.addEventListener('click', () => {
-      const id = el.dataset.id;
+      const id = el.dataset.id, was = ctx.squad();
       if (!profile.setCommander(id)) { try { sfx.error(); } catch (e) { /* */ } return; }
+      // Whoever leads can't be on the squad too: say who takes the free place.
+      const now = ctx.squad().filter((t) => !was.includes(t)); swapped = was.includes(id) && now.length ? COMMANDERS[id].name + ' leads now, so ' + now.map(ctx.monsterName).join(' and ') + (now.length > 1 ? ' take' : ' takes') + ' the free place in your squad.' : '';
       click(); openChooser();
     }));
   }
@@ -393,8 +380,7 @@ export function initCommanderUI(ctx) {
     const img = $('cmSumPic'); if (img.getAttribute('src') !== p.src) img.src = p.src;
     img.style.imageRendering = p.px ? 'pixelated' : ''; img.style.objectFit = p.photo ? 'cover' : 'contain';
     $('cmSumName').textContent = c.name + ' · LV ' + profile.levelOf(id);
-    const fa = canField(id) && ctx.field() && advisorsFor(id).find((a) => a.id === ctx.field());
-    $('cmSumSub').textContent = (fa ? 'ON THE FIELD · advisor ' + fa.name : c.district) + ' · ULT: ' + ((fa && fieldUlt(id)) || c.ult).name;
+    $('cmSumSub').textContent = c.district + ' · ULT: ' + c.ult.name;
   }
   return { paintResult, openShield, stepShield, shield: () => shieldId, shieldUnit: () => shieldUnit, openDomes, dome: () => domeKind, sync, paint, setRow, setUnit, setTile, setArea, area: () => (open ? pickArea : null), tile: () => (open ? pickTile : null), paintMenu, openChooser, isOpen: () => open, row: () => (open ? pickRow : null), unit: () => (open ? pickUnit : null), portrait, close };
 }

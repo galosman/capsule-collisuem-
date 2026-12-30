@@ -6,7 +6,7 @@
 // Like Marvel Rivals: divisions III, II, I of 100 points each, a 30 point cushion under zero before you drop a division, a shield
 // that charges with losses and saves you from one drop (Gold and below), and a top rank that only counts points, without an end.
 // Ours: a rival of the Coliseum guards the door to every new rank. Once beaten, the door stays open, also after a drop.
-import { mulberry32, randomTeam, bigTurnsFor, CONFIG } from './rules.js';
+import { mulberry32, randomTeam, withoutLeader, bigTurnsFor, CONFIG } from './rules.js';
 import { STAGES } from './ladder.js';
 import { RIVALS } from './ladderRivals.js';
 import { COMMANDER_IDS } from './commanders.js';
@@ -113,6 +113,7 @@ const KIND_PLAY = {
 export const playOf = (rank, kind) => ({ ...FOES[rank], ...((KIND_PLAY[kind] || {})[rank] || {}) });
 // Win % of squads with this fighter in them (tools/monster-sim.mjs). Anybody not listed counts as 50, so new people just work.
 export const RATING = {
+  kael: 49, orphan: 48, cleo: 45, seraphina: 43,   // two slots each, tools/newcomer-sim.mjs
   pyroclast: 66, flameDragon: 60, kira: 59, ezra: 58, horusBlade: 58, kaelYoung: 58, tidewarden: 55, wraith: 54, briarbow: 53, thug: 52, forestGolem: 48,
   shadowFiend: 48, veiledSpy: 48, londonBeak: 47, ironKnight: 47, trayServant: 47, jude: 46, compassScout: 46, talia: 45, rimeback: 45, bountyHunter: 43, bram: 43,
   scrapper: 41, enforcerRecruit: 40, enforcer: 35
@@ -140,8 +141,8 @@ export function kindFor(rec) {
 // The same for the other two kinds (tools/rank-rating.mjs, 5000 and 2400 fights; the four who lost their ULT were measured again).
 export const RATING_OF = {
   duel: RATING,
-  quick: { pyroclast: 70, flameDragon: 57, enforcer: 58, kira: 58, forestGolem: 53, seaSerpent: 48, tidewarden: 56, briarbow: 56, horusBlade: 55, bram: 53, veiledSpy: 53, thug: 52, rimeback: 50, ezra: 49, valkyrie: 48, bountyHunter: 47, enforcerRecruit: 46, wraith: 45, ironKnight: 45, shadowFiend: 40, jude: 39, talia: 39, compassScout: 38, scrapper: 37, trayServant: 36 },
-  circle: { forestGolem: 49, seaSerpent: 51, pyroclast: 61, kira: 56, tidewarden: 56, flameDragon: 55, ironKnight: 53, bram: 52, valkyrie: 52, horusBlade: 52, ezra: 52, briarbow: 51, enforcerRecruit: 51, rimeback: 51, shadowFiend: 45, thug: 47, veiledSpy: 47, wraith: 46, trayServant: 46, talia: 45, compassScout: 44, jude: 44, scrapper: 43, bountyHunter: 43, enforcer: 32 }
+  quick: { seraphina: 57, kael: 54, cleo: 52, orphan: 46, pyroclast: 70, flameDragon: 57, enforcer: 58, kira: 58, forestGolem: 53, seaSerpent: 48, tidewarden: 56, briarbow: 56, horusBlade: 55, bram: 53, veiledSpy: 53, thug: 52, rimeback: 50, ezra: 49, valkyrie: 48, bountyHunter: 47, enforcerRecruit: 46, wraith: 45, ironKnight: 45, shadowFiend: 40, jude: 39, talia: 39, compassScout: 38, scrapper: 37, trayServant: 36 },
+  circle: { kael: 62, cleo: 60, seraphina: 59, orphan: 58, forestGolem: 49, seaSerpent: 51, pyroclast: 61, kira: 56, tidewarden: 56, flameDragon: 55, ironKnight: 53, bram: 52, valkyrie: 52, horusBlade: 52, ezra: 52, briarbow: 51, enforcerRecruit: 51, rimeback: 51, shadowFiend: 45, thug: 47, veiledSpy: 47, wraith: 46, trayServant: 46, talia: 45, compassScout: 44, jude: 44, scrapper: 43, bountyHunter: 43, enforcer: 32 }
 };
 const rate = (team, by) => team.reduce((n, t) => n + (by[t] || 50) * (CONFIG.monsters[t].squadCost || 1), 0);
 export function draft(tries, rng, kind = 'duel') {
@@ -157,7 +158,7 @@ export function foeFor(rec) {
   const play = playOf(door ? i + 1 : i, kind), cmd = COMMANDER_IDS[Math.floor(rng() * COMMANDER_IDS.length)], field = K.fields[Math.floor(rng() * K.fields.length)];
   const base = { ...play, kind, size: K.size, gate: door, seed: Math.floor(rng() * 1e9) };
   if (door || visit) { const r = door ? gateRival(i) : Math.floor(rng() * RIVALS.length); return { ...base, rival: r, name: RIVALS[r].name, stage: r, team: null, style: STAGES[r].style }; }   // rivals keep their own squad for now
-  return { ...base, cmd, ...field, team: draft(play.draft, rng, kind), style: null };
+  return { ...base, cmd, ...field, team: withoutLeader(draft(play.draft, rng, kind), cmd), style: null };
 }
 // What createState needs for this fight's board and rules (game, title board and sims all use it).
 export function fieldOf(f) {

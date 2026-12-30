@@ -11,7 +11,7 @@ const ev = (f, a) => page.evaluate(f, a), until = (f, a, ms = 30000) => page.wai
 const shoot = (n) => page.screenshot({ path: `${SCRATCH}/cleo-${tag}-${n}.png` });
 await page.goto(base + '?dev&art=ink', { waitUntil: 'load' }); await until(() => window.__capsuleReady && window.__capsule, null, 60000); console.log('version', await ev(() => window.__capsule.version));
 // field Cleo (the advisor holds the back line), Impact effects on
-await ev(() => { const c = window.__capsule; Object.assign(c.settings, { map: 'classic', chatter: false, devUlt: false, juice: true, field: { cleo: 'horusBlade' } }); c.profile.setCommander('cleo'); document.querySelector('#btnStart').click(); });
+await ev(() => { const c = window.__capsule; Object.assign(c.settings, { map: 'classic', chatter: false, devUlt: false, juice: true }); c.profile.setCommander('cleo'); window.__e2eField = 'horusBlade'; document.querySelector('#btnStart').click(); });
 await until(() => !window.__capsule.busy && window.__capsule.state.turn === 'player' && window.__capsule.started, null, 60000);
 await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 60000); await page.waitForTimeout(600);
 const ID = 'player-fieldCleo';

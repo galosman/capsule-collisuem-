@@ -1,4 +1,4 @@
-// v2.41 field commanders: Choose Commander → Orphan Man → THE FIELD → advisor pick; fight starts with him on the
+// v2.41 field commanders (since v2.228 only the story uses them; window.__e2eField = the advisor puts one on the board): fight starts with Orphan Man on the
 // board (2 slots, 3 monsters, +2 AP), the advisor standee holds the back line, he moves and uses Shield Projection,
 // commander + advisor cards. Usage: SCRATCH=/tmp/capsule-scratch node tools/e2e-field.mjs 390 844 portrait
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
@@ -16,17 +16,10 @@ const shot = (n) => page.screenshot({ path: `${SCRATCH}/field-${tag}-${n}.png` }
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 await page.tap('.cmCard[data-id=seraphina]'); await page.waitForTimeout(300);
-ok(!(await page.isVisible('#cmField')), 'no field switch for a commander without advisors (Seraphina)');
+ok(!(await page.isVisible('#cmField')), 'no FIGHTS FROM switch any more');
 await page.tap('.cmCard[data-id=orphan]'); await page.waitForTimeout(300);
-ok(await page.isVisible('#cmField'), 'Orphan Man shows the FIGHTS FROM switch');
-await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
-ok((await page.$$('#cmField .cmAdv>div')).length === 2, 'two advisors to pick');
-ok(await ev(() => [...document.querySelectorAll('#cmField .cmAdv img')].every((i) => i.complete && i.naturalWidth > 0)), 'advisor portraits load');
-await page.tap('#cmField .cmAdv>div[data-adv=bram]'); await page.waitForTimeout(300);
-ok(await ev(() => document.querySelector('#cmField .cmAdv>div[data-adv=bram]').classList.contains('on')), 'Bram picked');
-await page.locator('#cmField').scrollIntoViewIfNeeded(); await shot('chooser');
+await ev(() => { window.__e2eField = 'bram'; });
 await page.tap('#cmDone'); await page.waitForTimeout(300);
-ok(/ON THE FIELD · advisor Bram/.test(await page.textContent('#cmSumSub')), 'menu line says ON THE FIELD with Bram');
 
 await page.tap('#segMode button[data-v=skirmish]'); await page.tap('#btnStart'); await page.waitForTimeout(2800);
 const st = await ev(() => { const s = window.__capsule.state; return { field: s.field, ap: s.ap, mine: s.units.filter((u) => u.team === 'player').map((u) => [u.type, u.cmd || '', u.adv || '']) }; });
@@ -81,19 +74,14 @@ await page.tap('#pfOv .pfX'); await page.waitForTimeout(250);
   ok(hp1 < pair.hp && pair.hp - hp1 <= 12, 'Orphan Man lands a weak hit (' + (pair.hp - hp1) + ')');
   await ev(() => { const c = window.__capsule, o = c.state.units.find((u) => u.type === 'fieldOrphan' && u.team === 'player'); o.alive = false; o.hp = 0; c.state.ult.player.meter = 999; c.refresh(); });
   await page.waitForTimeout(300);
-  await page.tap('#ultBtn'); await page.waitForTimeout(300);
-  ok(await ev(() => { const r = [...document.querySelectorAll('#ultPanel .ultRow')]; return r[0].disabled && /FALLEN/.test(r[0].textContent) && r.length > 1 && !r[1].disabled; }), 'once he falls his ULT is gone, the monsters keep theirs'); await ev(() => window.__capsule.cu().close());
+  ok(await ev(() => !document.querySelector('#ultBtn').classList.contains('ready') && /DOWN|FALLEN/.test(document.querySelector('#ultBtn').textContent)), 'once he falls his ULT is gone (' + (await page.textContent('#ultBtn')).trim() + ')');
 }
 // v2.56 Cleo on the field with a devotee advisor, then Phattra with Cleo.
 await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.waitForTimeout(800);
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 await page.tap('.cmCard[data-id=cleo]'); await page.waitForTimeout(300);
-await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
-ok((await page.$$('#cmField .cmAdv>div')).length === 5, 'Cleo: five advisors (Phattra + 4 devotees)');
-ok((await page.textContent('#cmField')).includes('Royal Decree') && (await page.textContent('#cmField')).startsWith('CLEO FIGHTS FROM'), 'Cleo field text: her ability, her name');
-await page.tap('#cmField .cmAdv>div[data-adv=veiledSpy]'); await page.waitForTimeout(300);
-await page.locator('#cmField').scrollIntoViewIfNeeded(); await shot('cleo-chooser');
+await ev(() => { window.__e2eField = 'veiledSpy'; });
 await page.tap('#cmDone'); await page.waitForTimeout(300);
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 const cs = await ev(() => { const s = window.__capsule.state; return { f: s.field && s.field.player, mine: s.units.filter((u) => u.team === 'player').map((u) => [u.type, u.cmd || '', u.adv || '']) }; });
@@ -116,8 +104,7 @@ await ev(() => window.__capsule.quit && window.__capsule.quit()); await page.wai
 await page.goto(URL0, { waitUntil: 'load' }); await page.waitForTimeout(1500);
 await page.tap('#btnCommander'); await page.waitForTimeout(400);
 await page.tap('.cmCard[data-id=phattra]'); await page.waitForTimeout(300);
-await page.tap('#cmField .seg button[data-f=field]'); await page.waitForTimeout(300);
-ok((await page.$$('#cmField .cmAdv>div')).length === 1 && await page.isVisible('#cmField .cmAdv>div[data-adv=cleo].on'), 'Phattra: Cleo is her advisor, picked by default');
+await ev(() => { window.__e2eField = 'cleo'; });
 await page.tap('#cmDone'); await page.waitForTimeout(300);
 await page.tap('#btnStart'); await page.waitForTimeout(2800);
 ok(await ev(() => { const s = window.__capsule.state, v = window.__capsule.views.get('player-symbol'); return s.field.player.cmd === 'phattra' && s.field.player.advisor === 'cleo' && !!v; }), 'Phattra on the field, Cleo on the back line');

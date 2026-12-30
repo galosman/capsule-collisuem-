@@ -28,6 +28,7 @@ export const SHORT = {
   holdLine: (a) => `Stand still: friends next to you take ${Math.round(100 * a.cut)}% less damage.`,
   longShot: (a) => `Shoot an enemy up to ${a.range} tiles away, if no enemy stands next to you.`,
   jam: (a) => `Jam an enemy within ${a.range} tiles: no skills and 1 less move on their next turn.`,
+  cleanSlate: (a) => `Strip an enemy's shields and hit them, or free a friend and heal ${a.heal}.`,
   raise: () => 'Raise a skeleton next to him that walks and hits on its own.',
   attend: (a) => `Give the king what he needs: free, shield, heal or strengthen him. Free, once a turn.`,
   decree: (a) => `Power up a friend within ${a.range} tiles: +25% damage and +1 move this turn.`,

@@ -2,6 +2,7 @@
 import { CARDS, starterCollection, slotsForWins } from './cards.js';
 import { COMMANDERS } from './commanders.js';
 import { ROSTER, ORIGINAL_TEAM, TEAM_SIZE, RARE, squadCost, teamSlots, isGiantType, isValidTeam, squadOk } from './rules.js';
+import { isHero } from './heroes.js';
 import { presetOf, sameTeam, MINE_MAX, MINE_NAME } from './presets.js';
 import { HUMAN_UNLOCK } from './humansData.js';
 import { RIVAL_IDS } from './ladderRivals.js';
@@ -62,6 +63,8 @@ export function createProfile(storage, opts = {}) {
     if (big) team.splice(-1, 1, big);
     return team;
   };
+  // v2.228 whoever leads can't stand on the squad too (Justin). The saved squad keeps them, so they are back as soon as somebody else leads.
+  const led = (team, can, size = TEAM_SIZE) => { const c = api.commander; return isHero(c) && team.includes(c) ? fixTeam(team.filter((t) => t !== c), (id) => id !== c && can(id), size) : team; };
   // Story mode's own team and commander. Until they are picked there, Story follows the free ones as far as they are earned.
   const storyTeam = () => fixTeam(data.storyTeam || data.team, (id) => earned(id));
   const storyCmd = () => [data.storyCmd, data.commander].find((id) => id && cmdEarned(id)) || firstCmd(data);
@@ -71,7 +74,7 @@ export function createProfile(storage, opts = {}) {
   const AVATAR_LEVEL = (REWARDS.find((r) => r.kind === 'avatar') || {}).level;
   // A picture is a roster monster, 'cmd:<id>' = a commander's portrait, 'npc:<id>' = someone from the story, or
   // 'rival:<id>' = a ladder rival you have beaten (v2.86, the ladder's prizes).
-  const avatarOpen = (a, d = data) => { const rv = /^rival:(\w+)$/.exec(a || ''); if (rv) { const i = RIVAL_IDS.indexOf(rv[1]); return i >= 0 && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) > i); } const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && earned(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && allowed(a); };
+  const avatarOpen = (a, d = data) => { const rv = /^rival:(\w+)$/.exec(a || ''); if (rv) { const i = RIVAL_IDS.indexOf(rv[1]); return i >= 0 && (!!opts.unlockAll || ((d && d.ladder && d.ladder.cleared) || 0) > i); } const n = /^npc:(\w+)$/.exec(a || ''); if (n) return !!STORY_AVATARS[n[1]] && earned(STORY_AVATARS[n[1]].needs, d); const c = /^cmd:(\w+)$/.exec(a || ''); return c ? RELATED[c[1]] !== undefined && (!!opts.unlockAll || lvl(c[1], d) >= AVATAR_LEVEL) : ROSTER.includes(a) && !isHero(a) && allowed(a); };
   // v2.154 the Coliseum win streak and its looks (streak.js), the Ink-Touched looks you have caught (inkTouched.js).
   const isUnit = (id) => ROSTER.includes(id), has = (list, id) => !!opts.unlockAll || list.includes(id);
   const variantOpen = (unit, v, d = data) => isUnit(unit) && !!VARIANTS[v] && (!!opts.unlockAll || d.unlockedVariants.some((e) => e.unitId === unit && e.variantId === v));
@@ -100,7 +103,7 @@ export function createProfile(storage, opts = {}) {
     const recruits = (Array.isArray(d.recruits) ? d.recruits : []).filter((id, i, a) => HUMAN_UNLOCK[id] && HUMAN_UNLOCK[id].recruit && a.indexOf(id) === i);
     const skins = (Array.isArray(d.skins) ? d.skins : []).filter((id, i, a) => a.indexOf(id) === i && skinOpen(id, { xp, ladder, recruits }));
     const fieldKept = (Array.isArray(d.fieldKept) ? d.fieldKept : []).filter((id, i, a) => RELATED[id] !== undefined && a.indexOf(id) === i);
-    const player = { name: cleanName(p.name), avatar: (ROSTER.includes(p.avatar) && allowed(p.avatar)) || (/^(cmd|npc|rival):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
+    const player = { name: cleanName(p.name), avatar: (ROSTER.includes(p.avatar) && !isHero(p.avatar) && allowed(p.avatar)) || (/^(cmd|npc|rival):/.test(p.avatar) && avatarOpen(p.avatar, { xp, ladder, recruits })) ? p.avatar : '' };
     const used = {};
     for (const [id, n] of Object.entries(d.used && typeof d.used === 'object' ? d.used : {})) if (ROSTER.includes(id) && Math.floor(n) > 0) used[id] = Math.floor(n);
     const record = {};   // v2.196 per character: f fights, w wins, k knock-outs, c circles (Quotas made with them inside), counted from v2.196 on
@@ -139,7 +142,7 @@ export function createProfile(storage, opts = {}) {
     // Avatar is any unlocked roster monster's portrait, or '' for the default.
     setAvatar(id) { if (id !== '' && !avatarOpen(id)) return false; data.player.avatar = id; write(); return true; },
     // The 5 monsters taken into battle, in spawn order.
-    get team() { return story() ? storyTeam() : data.team.slice(); },
+    get team() { return story() ? led(storyTeam(), earned) : led(data.team.slice(), allowed); },
     // The commander that leads the player's team (replaces the Symbol on the board).
     get storyCommander() { return storyCmd(); },   // who you walk around as in the cities
     get commander() { return story() ? storyCmd() : data.commander; },
@@ -190,14 +193,14 @@ export function createProfile(storage, opts = {}) {
     unlockHint: (id) => (!allowed(id) ? DEMO_LOCK + '.' : HUMAN_UNLOCK[id] ? HUMAN_UNLOCK[id].how : RARE.includes(id) ? 'Rare monster — beat all 5 Coliseum Ladder stages to unlock it.' : ''),
     // Replaces the whole team; must fill exactly 5 slots with different roster monsters. Returns true if saved.
     setTeam(list) {
-      if (!isValidTeam(list) || !list.every((id) => isUnlocked(id))) return false;
+      if (!isValidTeam(list) || !list.every((id) => isUnlocked(id)) || (isHero(api.commander) && list.includes(api.commander))) return false;
       data[story() ? 'storyTeam' : 'team'] = list.slice(); write(); return true;
     },
     // v2.47 Skirmish squad sizes: the team for n slots (5 = the main team). A size never saved starts from the
     // main team (trimmed, or topped up with other unlocked monsters).
     teamFor(n) {
       if (!squadOk(n) || n === TEAM_SIZE) return api.team;
-      return (data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, allowed, n)).slice();
+      return led((data.squads && data.squads[n] ? data.squads[n] : fixTeam(data.team, allowed, n)).slice(), allowed, n);
     },
     // Teams saved under a name (presets.js). saveMine: a new one without `id`, else that one gets a new name. Returns its id, or null (12 at most).
     get myTeams() { return JSON.parse(JSON.stringify(data.myTeams)); },
@@ -209,7 +212,7 @@ export function createProfile(storage, opts = {}) {
       data.myTeams.push({ id: 'my' + k, name: name || 'My team ' + k, cmd: t.cmd, adv: t.adv || null, squad: t.squad.slice() }); write(); return 'my' + k;
     },
     dropMine(id) { data.myTeams = data.myTeams.filter((x) => x.id !== id); write(); },
-    fitTeam: (list, n) => fixTeam(list, allowed, n),
+    fitTeam: (list, n, cmd = null) => fixTeam(list.filter((t) => t !== cmd), (id) => id !== cmd && allowed(id), n),
     // The squad you built for n slots yourself, or null: nothing saved, the original five, or a ready-made team (presets.js).
     ownTeam(n) {
       const t = n === TEAM_SIZE ? data.team : data.squads && data.squads[n]; if (!t || presetOf(t, n)) return null;
@@ -217,7 +220,7 @@ export function createProfile(storage, opts = {}) {
     },
     setTeamFor(n, list) {
       if (!squadOk(n) || n === TEAM_SIZE) return api.setTeam(list);
-      if (!isValidTeam(list, n) || !list.every(allowed)) return false;   // other sizes are Skirmish only
+      if (!isValidTeam(list, n) || !list.every(allowed) || (isHero(data.commander) && list.includes(data.commander))) return false;   // other sizes are Skirmish only
       (data.squads = data.squads || {})[n] = list.slice(); write(); return true;
     },
     // The ranked Coliseum (ranked.js): a finished fight moves the record; returns what happened to it.

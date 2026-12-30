@@ -111,6 +111,7 @@ ok(await S((c) => !c.state.winner && c.state.units.find((u) => u.team === 'enemy
 await ev(async () => { const c = window.__capsule, p = c.practice(); const { ROSTER } = await import(new URL('src/rules.js', location.href)); const { STORY_UNITS } = await import(new URL('src/storyUnits.js', location.href)); const { FIELD_UNITS } = await import(new URL('src/fieldCommanders.js', location.href));
   p.act('map', 'azurea');
   for (const t of [...ROSTER, ...Object.keys(FIELD_UNITS), ...Object.keys(STORY_UNITS)]) {
+    if (c.state.units.some((q) => q.team === 'player' && q.cmd === t)) continue;   // whoever leads this side can't stand on the board as well (v2.226)
     for (const u of [...c.state.units]) if (u.team === 'player' && !u.cmd) { c.select(u.id); c.practice().act('remove'); }
     c.practice().act('add', { type: t, team: 'player' }); const k = c.overlayModes().filter(([, m]) => m === 'ability')[20][0].split(',').map(Number); c.tapTile(...k); c.practice().act('done');
     const u = c.state.units.find((q) => q.type === t && q.team === 'player'); if (!u || !c.views.has(u.id)) throw new Error('no view for ' + t); c.select(u.id);

@@ -7,6 +7,7 @@ import {
   CONFIG, createState, unitAt, unitById, tilesOf, isProp, inBounds, terrainAt, enterCost, squadSlots, isGiantType, symbolOf, mUltUnits, livingUnits, useBoard,
   apMaxOf, ORIGINAL_TEAM, fillRage, ultDef
 } from './rules.js';
+import { isHero } from './heroes.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { COMMANDERS } from './commanders.js';
 import { STORY_BATTLES } from './storyBattles.js';
@@ -54,7 +55,7 @@ export function makePiece(s, type, team) {
 }
 // Add a piece at (or, with near, as close as possible to) a tile. Returns the unit, or null if there is no room.
 export function addPiece(s, type, team, x, z, near = false) {
-  if (!CONFIG.monsters[type] || pieces(s, team, false).length >= MAX_PIECES) return null;
+  if (!CONFIG.monsters[type] || pieces(s, team, false).length >= MAX_PIECES || (isHero(type) && s.cmd && s.cmd[team] === type)) return null;   // whoever leads can't stand on the board twice
   const u = makePiece(s, type, team), t = near ? freeSpot(s, u, x, z) : canStand(s, u, x, z) ? { x, z } : null;
   if (!t) return null;
   u.x = t.x; u.z = t.z; s.units.push(u); return u;

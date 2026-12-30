@@ -173,7 +173,7 @@ export function initProfiles(ctx) {
         : '<div class="pfFav" style="font-size:12px;color:#a9c4e6">Finish a fight to find out.</div>') +
       '<div class="pfLab">YOUR NAME</div><input id="pfNameIn" class="pfInput" maxlength="' + NAME_MAX + '" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type your name" value="' + esc(profile.name) + '">' +
       '<div class="pfLab">YOUR PICTURE</div><div class="pfGrid"><button data-a="" class="' + (profile.avatar ? '' : 'on') + '" aria-label="Default picture"><img alt="" src="' + DEFAULT_AVATAR + '" style="border-radius:50%"></button>';
-    for (const t of unlocked) html += '<button data-a="' + t + '" class="' + (profile.avatar === t ? 'on' : '') + '" aria-label="' + esc(CONFIG.monsters[t].name) + '"><img alt="" src="' + thumb(t, 'player', 128) + '"></button>';
+    for (const t of unlocked) if (profile.avatarOpen(t)) html += '<button data-a="' + t + '" class="' + (profile.avatar === t ? 'on' : '') + '" aria-label="' + esc(CONFIG.monsters[t].name) + '"><img alt="" src="' + thumb(t, 'player', 128) + '"></button>';
     for (const id of Object.keys(RELATED)) {
       const a = 'cmd:' + id, e = portraitEntry(id); if (!e || !profile.avatarOpen(a)) continue;
       html += '<button data-a="' + a + '" class="' + (profile.avatar === a ? 'on' : '') + '" aria-label="' + esc(COMMANDERS[id].name) + '"><img alt="" src="' + esc(e.src) + '" style="object-fit:cover;border-radius:10px"></button>';

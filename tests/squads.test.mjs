@@ -1,7 +1,7 @@
 // v2.47 any-size squads (Skirmish SQUAD SIZE 1v1-8v8).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, isValidTeam, randomTeam, defaultTeam, squadSlots, SQUAD_AP, TEAM_SIZE, CONFIG, mulberry32, endTurn, apMaxOf } from '../src/rules.js';
+import { createState, isValidTeam, randomTeam, withoutLeader, defaultTeam, squadSlots, SQUAD_AP, TEAM_SIZE, CONFIG, mulberry32, endTurn, apMaxOf } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { applyAction } from './helpers.mjs';
 import { createProfile } from '../src/profile.js';
@@ -12,7 +12,7 @@ const pieces = (s, t) => s.units.filter((u) => u.team === t && !CONFIG.monsters[
 test('every size spawns a full squad on standable, distinct tiles on every map', () => {
   for (const map of MAPS) for (let n = 1; n <= 8; n++) {
     const rng = mulberry32(n * 13);
-    const teams = { player: randomTeam(n, rng), enemy: randomTeam(n, rng) };
+    const teams = { player: withoutLeader(randomTeam(n, rng), 'cleo', n), enemy: withoutLeader(randomTeam(n, rng), 'kael', n) };
     const s = createState({ map, seed: 3 + n, squad: n, teams, commanders: { player: 'cleo', enemy: 'kael' } });
     for (const t of ['player', 'enemy']) assert.deepEqual(pieces(s, t).map((u) => u.type).sort(), teams[t].slice().sort(), map + ' ' + n + ' ' + t);
     const seen = new Set();

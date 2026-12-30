@@ -1,0 +1,55 @@
+// Kael, Seraphina, Orphan Man and Cleo as characters you pick for your squad (v2.226, Justin 2026-12-30: "they should just have 2 ap
+// characters who are on the field honestly"). ALL their numbers and words. Two squad slots each, their own skill and their own ULT.
+// Justin: somebody who is the commander can't also stand on the field, and the other way round (withoutLeader in rules.js, per side).
+// This replaces the "fights from the field with an advisor" switch in the free modes; the field versions in fieldCommanders.js stay for Story mode.
+// The ids are the commanders' ids on purpose: drawings, ink colours, aura, voice lines, finish art and the demo's list count for both.
+// Free modes only, not part of Story mode (HUMAN_UNLOCK in humansData.js). Skills, ULTs and numbers are Claude's picks.
+export const HERO_ULTS2 = {
+  kael: {
+    id: 'waveField', play: 'wave', name: 'Crimson Wave', kind: 'tile', slots: 2, charge: 80, uses: 1, range: 3, radius: 2, shape: 'cross', dmg: 14, dmgMax: 26, color: 0xe0304a,
+    short: 'A red cross of damage within 3 tiles',
+    desc: 'Drives the baton down on a tile within 3: everybody of theirs in a cross that reaches 2 tiles in each direction takes 14 damage, up to 26 the more health he has lost.'
+  },
+  seraphina: {
+    id: 'masterpiece', play: 'burst', name: 'Masterpiece', kind: 'self', slots: 2, charge: 75, uses: 1, radius: 2, dmg: 18, color: 0x58bfff,
+    short: 'Blue fire hurts them, frees yours',
+    desc: 'Blue fire over everybody within 2 tiles of her: enemies take 18 damage, your people lose everything that holds or weakens them.'
+  },
+  orphan: {
+    id: 'wardField', play: 'ward', name: 'Architect\'s Ward', kind: 'self', slots: 2, charge: 80, uses: 1, ward: 25, turns: 2, color: 0x9fd8ff,
+    short: 'A shield on everybody of yours',
+    desc: 'Everybody of yours on the board, himself included, gets a shield that takes the next 25 damage. It holds until the end of your next turn. The commander at the back gets none.'
+  },
+  cleo: {
+    id: 'rewriteField', play: 'rewrite', name: 'Rewrite the Quota', kind: 'tile', slots: 2, charge: 70, uses: 1, range: 4, radius: 1, turns: 2, color: 0xffc12e,
+    short: 'A 3×3: yours stronger, theirs jammed',
+    desc: 'Rewrites a 3×3 within 4 tiles. Your people in it deal +25% damage and get +1 move, this turn and the next. Enemies in it can\'t use skills and have 1 less move through their next turn.'
+  }
+};
+const base = { element: 'Neutral', human: true, roster: true, foe: true, hero: true, squadCost: 2, movement: 'stride', unitClass: 'melee' };
+export const HEROES = {
+  kael: {
+    ...base, name: 'Kael', hp: 120, atk: 25, def: 19, move: 4, range: 1, crit: 0.1, model: 'symbol', cmdBody: 'kael',
+    role: 'Enforcer', trait: 'Human (Neutral). Takes 2 squad slots. Fast, tough and in the front line, with the baton that drops people to their knees. Can\'t be on the squad while he is your commander.',
+    ability: { id: 'baton', name: 'Baton Break', kind: 'enemy', cost: 4, range: 1, mult: 1.25, once: true, desc: 'A perfect baton strike on an adjacent enemy (no counter) that drops it to its knees: it skips its next turn. Once per turn.' }
+  },
+  seraphina: {
+    ...base, name: 'Seraphina', hp: 112, atk: 25, def: 16, move: 4, range: 1, crit: 0.08, model: 'symbol', cmdBody: 'seraphina', quotaEnergy: true,
+    role: 'The Art Cleanser', trait: 'Human (Neutral). Takes 2 squad slots. Quota Energy: her first attack each turn deals +10% and can\'t be guarded or parried. She wipes shields off enemies and trouble off friends. Can\'t be on the squad while she is your commander.',
+    ability: { id: 'cleanSlate', name: 'Clean Slate', kind: 'brush', cost: 2, range: 2, mult: 1, heal: 12, once: true, desc: 'One stroke, two uses, within 2 tiles. On an enemy: wipes off every shield and boost, then hits like a normal attack (no counter). On a friend: wipes off everything that holds or weakens them and heals 12. Once per turn.' }
+  },
+  orphan: {
+    ...base, name: 'Orphan Man', hp: 140, atk: 20, def: 27, move: 4, range: 1, crit: 0, model: 'symbol', cmdBody: 'orphan', stepsIn: { reach: 2, share: 0.35, times: 1 },
+    role: 'The Nameless Architect', trait: 'Human (Neutral). Takes 2 squad slots. Light hits, strong protection. Remote Interception: once per enemy turn a hit on one of yours within 2 tiles does nothing to them and he takes 35% of it, unless that would leave him under a quarter of his health. Can\'t be on the squad while he is your commander.',
+    ability: { id: 'aegis', name: 'Shield Projection', kind: 'ally', cost: 2, range: 3, desc: 'Projects a barrier onto a friend within 3 tiles: the next hit on them does half damage (lasts until your next turn).' }
+  },
+  cleo: {
+    ...base, name: 'Cleo', hp: 114, atk: 23, def: 17, move: 4, range: 2, crit: 0.05, model: 'symbol', cmdBody: 'cleo',
+    role: 'The Ambitious Queen', trait: 'Human (Neutral). Takes 2 squad slots. Strikes with the Life Staff from 2 tiles away and makes the people around her stronger. Can\'t be on the squad while she is your commander.',
+    ability: { id: 'decree', name: 'Royal Decree', kind: 'ally', cost: 2, range: 3, desc: 'Points the Life Staff at a friend within 3 tiles: they deal +25% damage and get +1 move for the rest of this turn.' }
+  }
+};
+export const HERO_IDS = Object.keys(HEROES);
+export const isHero = (type) => !!HEROES[type];
+// Crimson Wave hits harder the more health he has lost.
+export const crossDamage = (u, m = HERO_ULTS2.kael) => Math.round(m.dmg + (m.dmgMax - m.dmg) * Math.max(0, 1 - u.hp / u.maxHp));

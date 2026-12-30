@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.227.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.228.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -618,6 +618,12 @@ Current version: **2.227.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Store idea (Justin: "maybe", NOT built): a team sold with an outfit = one more field in its entry.
   - Sims `node tools/preset-sim.mjs 160 [team] [quick|duel|circle]` against random squads, Quick Quota / duel / circle: Fast Hands 55 / 65 / 68%, Stand Together 71 / 53 / 81, Sharpshooters 58 / 66 / 78, Never Down 81 / 54 / 84, One Big Hit 65 / 68 / 53.
   - Tests `tests/presets.test.mjs`, `tools/e2e-presets.mjs W H tag` (ART=classic, URL env without a query for live). Page `src/presetsUI.js`.
+- Kael, Seraphina, Orphan Man and Cleo as characters in the squad (v2.228, Justin 2026-12-30: "they should just have 2 ap characters who are on the field honestly", "if there commanders can't be on the field vice versa", "Better than the advisors idea"): picked in Edit Team, 2 slots each, free modes + Ranked for everybody, not in Story mode, demo locks as before (Seraphina locked). `src/heroes.js` = ALL numbers and words, unit types = the commander ids (`HERO_IDS`, `isHero`). Skills, ULTs, numbers are Claude's picks.
+  - Never both at once, per side: the squad drops whoever leads (`withoutLeader` in rules.js, used by the profile getters, Ranked, random squads, practice); others take the free slots, the saved squad stays as it was. Edit Team shows LEADS, Choose Commander says who steps in (`#cmSwap`).
+  - Kael: Baton Break (stun) + Crimson Wave (cross). Seraphina: Clean Slate (wipes a foe's boosts, or frees + heals a friend) + Masterpiece. Orphan Man: Shield Projection, steps in for people within 2 tiles once per enemy turn + Architect's Ward. Cleo: Royal Decree + Rewrite the Quota (3x3: friends stronger, foes without skills).
+  - The "FIGHTS FROM: THE FIELD" switch with advisors is gone from Choose Commander (replaces every older note about it; field Therma + Phattra can't be picked any more). The rules of fieldCommanders.js stay for the story; browser tests put such a piece on the board with `window.__e2eField = '<advisorId>'`.
+  - Sims (`tools/newcomer-sim.mjs kael 600`, Kael / Sera / Orphan / Cleo): Quick Quota 54 / 57 / 46 / 52%, 5v5 49 / 42 / 48 / 45, circle about 62 / 59 / 58 / 60, 3v3 duel 60 / 61 / 56 / 57.
+  - Kael has only one drawing as a fighter so far, no attack / walk sheet. Tests `tests/heroes.test.mjs`, `tools/e2e-heroes.mjs W H tag` (ONLY=kael,cleo, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

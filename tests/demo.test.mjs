@@ -55,10 +55,10 @@ test('the demo list is sound: known ids, fills every squad size, playable from a
 
 test('demo: only the listed characters, the rest say so, and nothing outside the list can be earned', () => {
   const { p, at } = two(mem(), { demo: DEMO });
-  for (const story of [false, true]) { at.story = story; for (const id of ROSTER) if (!DEMO.units.includes(id)) { assert.equal(p.isUnlocked(id), false, id); assert.match(p.unlockHint(id), /full game/); } }
+  for (const story of [false, true]) { at.story = story; for (const id of ROSTER) if (!DEMO.units.includes(id) && !DEMO.commanders.includes(id)) { assert.equal(p.isUnlocked(id), false, id); assert.match(p.unlockHint(id), /full game/); } }
   at.story = false; for (const id of DEMO.units) assert.ok(p.isUnlocked(id), id);
   assert.deepEqual(COMMANDER_IDS.filter((id) => p.isCommanderUnlocked(id)).sort(), [...DEMO.commanders].sort());
   assert.equal(p.recruit('scrapper'), false); assert.equal(p.recruit('kaelYoung'), true); for (let i = 0; i < 5; i++) p.clearStage(i);
   assert.equal(p.earned('londonBeak'), false); assert.equal(p.setTeam(['londonBeak', ...ORIGINAL_TEAM.slice(0, 4)]), false);
-  const o = demoOrder(ROSTER); assert.equal(o.length, ROSTER.length); assert.equal(o[DEMO.units.length], 'londonBeak'); assert.ok(o.slice(0, DEMO.units.length).every((id) => DEMO.units.includes(id)));
+  const o = demoOrder(ROSTER); assert.equal(o.length, ROSTER.length); const open = ROSTER.filter((id) => DEMO.units.includes(id) || DEMO.commanders.includes(id)); assert.equal(o[open.length], 'londonBeak'); assert.ok(o.slice(0, open.length).every((id) => open.includes(id)));
 });

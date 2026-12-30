@@ -570,6 +570,13 @@ function abilityOptions(state, ctx, prof, u) {
       const f = unitById(state, t.unitId);
       out.push({ score: hitValue(state, f, abilityDamage(state, u, f, ab.mult)) - (ab.id === 'hitRun' ? 1.2 : 1.6), action: act(t) });
     }
+  } else if (ab.id === 'cleanSlate') {   // v2.228 Seraphina: a blow that ignores what protects them, or help for a friend
+    for (const t of targets) {
+      const o = unitById(state, t.unitId);
+      if (o.team === u.team) { const heal = Math.min(ab.heal, o.maxHp - o.hp); out.push({ score: heal * 0.32 + (hasAilment(o) ? 4 : 0) - 1.5, action: act(t) }); continue; }
+      const ward = o.status && o.status.ward ? Math.min(o.status.ward.hp, 30) : 0;
+      out.push({ score: hitValue(state, o, abilityDamage(state, u, { ...o, status: {} }, ab.mult)) + ward * 0.25 + (o.hype ? 2.5 : 0), action: act(t) });
+    }
   } else if (ab.id === 'decree') {   // v2.56 field Cleo: hype an ally that can swing this turn
     if (state.ap - ab.cost >= CONFIG.attackCost) for (const t of targets) {
       const a = unitById(state, t.unitId); if (attackedOut(state, a)) continue;

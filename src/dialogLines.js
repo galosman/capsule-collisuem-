@@ -202,6 +202,10 @@ export const VOICES = {
   thermaMoods: { start: ['Stay close to me. All of you.'], ko: ['Breathe. It\'s over.'] },
   thermaIce: { start: ['Could you... not stand so close?'], ko: ['I\'m sorry. I\'m so sorry.'] },
   thermaFire: { start: ['Everybody. Step back.'], ko: ['I said STEP BACK.'] },
+  kael: { start: ['I go first. Try to keep up.'], ko: ['Stay down.', 'Next.'] },   // v2.228 the four as characters on the squad
+  seraphina: { start: ['Fresh canvas. Let me start.'], ko: ['And that is the last stroke.', 'Clean.'] },
+  orphan: { start: ['Stay close to me. I will take it.'], ko: ['I did not think that would work.'] },
+  cleo: { start: ['I came myself. Be grateful.'], ko: ['Kneeling suits you.', 'Who else?'] },
   valen: { start: ['...'], ko: ['...I don\'t lose.'] },   // words of all three: Justin's, these are placeholders. The two royals don't speak.
   firstMaiden: { start: ['* lifts her lantern'], ko: ['* bows her head'] },
   cassius: { start: ['* armor creaks'], ko: ['* rests the axe on his shoulder'] },
