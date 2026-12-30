@@ -88,6 +88,9 @@ import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
+import { STRING, spotOf, stringsOf, endOf } from './stringLoop.js';
+import { stringFelt, isBoss, onLeash } from './rules.js';
+import { buildString } from './stringLook.js';
 import { buildMoodDome, moodTexture, iceOn, iceSpike } from './moodLook.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
@@ -146,7 +149,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.222.0';
+const VERSION = '2.223.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1191,8 +1194,10 @@ function refreshUI() {
     if (pu) for (const t of PR.standTiles(state, pu)) for (const q of tilesOf(pu, t.x, t.z)) map.set(key(q.x, q.z), 'ability');
     if (pu && pracTool.id) for (const q of tilesOf(pu)) map.set(key(q.x, q.z), 'abilityPick');
   } else if (act && aim) {
-    const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z);
-    for (const t of tg) map.set(key(t.x, t.z), 'ability');
+    const tg = abilityTargets(state, s), pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z && (!t.to || t.how === aimPick.how)), body = (t) => (t.unitId ? tilesOf(U(t.unitId)) : [t]);
+    if (tg[0] && tg[0].to) for (const t of tg) { for (const q of body(t)) map.set(key(q.x, q.z), 'ability'); if (pick && t.unitId === pick.unitId) for (const q of body(t.to)) map.set(key(q.x, q.z), 'ability'); }
+    else for (const t of tg) map.set(key(t.x, t.z), 'ability');
+    if (pick && pick.to) { for (const t of [...body(pick), ...body(pick.to)]) map.set(key(t.x, t.z), 'abilityPick'); } else
     if (pick) for (const t of (pick.lane || pick.area || (pick.pair ? pick.pair.map((id) => U(id)) : [pick]))) map.set(key(t.x, t.z), 'abilityPick');
     if (abilityOf(s).id === 'regrowth') for (const a of livingUnits(state, s.team)) if (a !== s && chebyshev(a, s) === 1) map.set(key(a.x, a.z), 'abilityPick');
   } else if (act && s && s.alive) {
@@ -1272,6 +1277,7 @@ function refreshUI() {
     if (p.first) txt += ' · <span class="adv">QUOTA ENERGY +' + Math.round(CMD.seraFirst * 100) + '%, NO GUARD</span>';
     if (p.led) txt += ' · <span class="adv">KIRA +10%</span>';
     if (p.close) txt += ' · <span class="res">POINT-BLANK −40%</span>';
+    for (const o of stringFelt(state, t, p.normal)) if (!unseen(o.unit)) txt += ' · <span class="' + (o.unit.team === 'enemy' ? 'adv' : 'res') + '">STRING ' + nm(o.unit) + ' −' + o.damage + '</span>';
     if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
     if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
     if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
@@ -1343,6 +1349,7 @@ function refreshUI() {
   else if (ultMode === 'area') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the square, or press USE' : 'Tap the board to place the square';
   else if (ultMode === 'unit') { const un = ultDef(state, 'player'); h = cu && cu.unit() ? 'Press USE ' + un.name.toUpperCase() + (un.kind === 'ally' ? ' on ' : ' to freeze ') + nm(U(cu.unit())) : un.kind === 'ally' ? 'Tap one of your gold monsters for ' + un.name : 'Tap a gold enemy to freeze it with ' + un.name; }
   else if (s && s.alive && isFrozen(s)) h = cfgOf(s).name + ' is frozen by Life-Break — it can\'t act this turn';
+  else if (aim && s && abilityOf(s).id === 'stringLoop') h = aimPick ? 'Tap another end, or Confirm' : 'Tap who to tie, then the other end';
   else if (aim && s && aimPick && aimPick.how) h = 'Pick fire up or calm down, then Confirm' + (s.drug ? ' · ' + s.drug + ' free' : '');
   else if (aim && s && s.drug) h = (aimPick ? 'Tap again or press Confirm' : 'Enemies calm down, yours fire up') + ' · ' + s.drug + ' free';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
@@ -1356,6 +1363,7 @@ function refreshUI() {
   else if (s && s.alive && doneFor(state, s) && !s.encore && !s.drug && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
+  else if (s && s.alive && s.team === 'player' && onLeash(state, s)) h = nm(s) + ' is on the string: can\'t walk farther from the other end until it falls';
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && isDome(U(insp))) h = domeHint(U(insp));
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
@@ -1454,9 +1462,19 @@ function showFore(f) {
   const u = by.size && !$('card').classList.contains('hidden') && by.get(insp), el = $('cBar').parentNode;   // the info card's own bar
   el.style.setProperty('--fa', u ? Math.min(u.from, u.to) / u.max * 100 + '%' : '0%'); el.style.setProperty('--fw', u ? Math.abs(u.from - u.to) / u.max * 100 + '%' : '0%'); el.classList.toggle('heal', !!u && u.to > u.from);
 }
+// String Loop in one line: what this pair does until his next turn.
+function stringPreview(s, ab, pick) {
+  const head = '<b>' + ab.name + '</b> · ' + ab.cost + ' AP'; if (!pick) return head + ' — tap who to tie';
+  const a = U(pick.unitId), b = pick.to.unitId ? U(pick.to.unitId) : null, foe = (o) => o.team !== s.team, n = (o) => '<b>' + nm(o) + '</b>', pc = Math.round(100 * STRING.carry) + '%', R = '<b style="color:#d8452e">';
+  if (!b) return n(a) + ' ⟷ ' + ropeName(pick.to) + ': ' + R + 'can\'t walk</b> next turn';
+  const both = n(a) + ' ⟷ ' + n(b) + ': '; if (foe(a) && foe(b)) return both + R + pc + '</b> of each hit spreads';
+  if (!foe(a) && !foe(b)) return both + 'they <b style="color:#1f9a86">split every hit</b>';
+  const [f, o] = foe(a) ? [a, b] : [b, a]; return both + nm(f) + ' feels ' + R + pc + '</b> of every hit on ' + nm(o) + (isBoss(state, f) ? ' · walks free if it leaves' : '');
+}
 function abilityPreview(s, fore = null) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z && (!t.how || t.how === aimPick.how));
+  if (ab.id === 'stringLoop') return stringPreview(s, ab, pick);
   if (!pick && ab.cage) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — empty tile = wall · person = lock them in ice';
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again || !ab.cost ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
@@ -1517,7 +1535,7 @@ function abilityPreview(s, fore = null) {
 }
 const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
 // Rimeback's skill is two things in one: what the picked tile would make of it.
-function aimName(s) { const ab = abilityOf(s); if (aimPick && aimPick.how) return aimPick.how === 'fire' ? 'Fire up' : 'Calm down'; return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
+function aimName(s) { const ab = abilityOf(s); if (ab.id === 'stringLoop') return ab.name; if (aimPick && aimPick.how) return aimPick.how === 'fire' ? 'Fire up' : 'Calm down'; return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
 function startAim() {
   const s = U(sel); if (!playerCanAct() || !s) return;
   if (!abilityOf(s) && s.id === (domer() || {}).id) { if (!cu.openDomes()) sfx.error(); return; }
@@ -1525,7 +1543,7 @@ function startAim() {
   const why = abilityBlocked(state, s), tg = abilityTargets(state, s);
   if (why || !tg.length) { sfx.error(); return; }
   aim = s.id; target = null;
-  aimPick = abilityOf(s).kind === 'self' || tg.every((t) => t.how) ? { x: tg[0].x, z: tg[0].z, how: tg[0].how } : null;   // alone with nobody in reach: only she herself is left
+  aimPick = abilityOf(s).kind === 'self' || tg.every((t) => t.how && !t.to) ? { x: tg[0].x, z: tg[0].z, how: tg[0].how } : null;   // alone with nobody in reach: only she herself is left
   sfx.select(); refreshUI();
 }
 // Two choices on one tile (Therma alone: fire herself up or calm down): another tap on her, or the buttons in the preview, switch between them.
@@ -1534,9 +1552,18 @@ function setHow(s, x, z, how) {
   aimPick = { x, z, how: list.includes(how) ? how : list[0] }; sfx.select(); refreshUI();
 }
 $('preview').addEventListener('click', (e) => { const b = e.target.closest('[data-how]'), s = U(aim); if (b && s && aimPick) setHow(s, aimPick.x, aimPick.z, b.dataset.how); });
+// String Loop: the first tap is one end (his own hand holds the other), the next taps move the other end, the same end again = go.
+function stringTap(s, tg, u, x, z) {
+  u = u || seenAt(x, z); const from = aimPick && tg.filter((t) => t.x === aimPick.x && t.z === aimPick.z), on = (t) => (t.unitId ? !!u && u.id === t.unitId : t.x === x && t.z === z);
+  const now = from && from.find((t) => t.how === aimPick.how), next = from && from.find((t) => on(t.to));
+  if (now && (on(now.to) || on(now))) { playerAbility(s.id, now.x, now.z, now.how); return true; }
+  const mine = tg.filter(on), t = next || mine.find((q) => q.to.unitId === s.id) || mine[0]; if (!t) return false;
+  aimPick = { x: t.x, z: t.z, how: t.how }; sfx.select(); refreshUI(); return true;
+}
 function aimTap(hit) {
   const s = U(aim), tg = abilityTargets(state, s);
   let x, z; if (hit.unitId) { const u = U(hit.unitId); const on = tg.find((p) => covers(u, p.x, p.z)); x = on ? on.x : u.x; z = on ? on.z : u.z; } else { x = hit.x; z = hit.z; }
+  if (abilityOf(s).id === 'stringLoop') return stringTap(s, tg, hit.unitId && U(hit.unitId), x, z);
   const t = tg.find((p) => p.x === x && p.z === z);
   if (!t) return false;
   if (t.how) { setHow(s, x, z, aimPick && aimPick.x === x && aimPick.z === z && aimPick.how === 'fire' ? 'calm' : 'fire'); return true; }
@@ -2220,6 +2247,7 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
+  if (ev.snap) { const u = U(ev.unitId); if (!unseen(u)) fx.text('STRING SNAPS', up(v.root.position, 0.2), { color: '#ffd98a', size: 0.7, life: 1.1 }); logNote('Kwame\'s string snaps.', sideOf(u), 'minor'); }
   v.walk = true; await walkPath(ev, v, onlySeen(fx, U(ev.unitId)), onlySeen(sfx, U(ev.unitId))); v.walk = false;
   if (ev.follow) await playFollow(ev);
 }
@@ -2301,7 +2329,7 @@ async function walkPath(ev, v, fx, sfx) {
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 // v2.53.1 why an ability has nothing to aim at (it used to say NO ROOM for every ability; Justin: "why does Kira's ability say no room?")
 function noTargetText(ab, short) {
-  if (ab.id === 'glasses') return short ? 'NOBODY' : 'NOBODY IN REACH';
+  if (ab.id === 'glasses' || ab.id === 'stringLoop') return short ? 'NOBODY' : 'NOBODY IN REACH';
   if (ab.id === 'cleanse') return short ? 'TOO STRONG' : 'NO WEAK QUOTA IN REACH';
   if (ab.id === 'formation') return short ? 'NOT YET' : 'NO ORPHAN TO REFRESH';
   if (ab.id === 'mend') return short ? 'ALL HEALTHY' : 'NOBODY HURT IN REACH';
@@ -2551,13 +2579,14 @@ async function redirectFx(h, at) {
     if (t && h.ward) blog.defer(n + '\'s ward soaks ' + h.ward + '.', sd, 'minor');
     if (t && h.absorbed) blog.defer(n + ' absorbs ' + h.absorbed + '.', sd, 'minor');
     if (t && h.icpt && U(h.icpt.unitId)) blog.defer('<b>' + nm(U(h.icpt.unitId)) + '</b> intercepts the hit on ' + nm(t) + ' and takes ' + h.icpt.damage + '.', sd, 'minor');
+    for (const q of h.ties || []) if (t && U(q.unitId)) blog.defer('<b>' + nm(U(q.unitId)) + '</b> feels ' + q.damage + ' of it through the string' + (q.killed ? ' and falls' : '') + '.', sideOf(U(q.unitId)), 'minor');
     if (t && h.contract && U(h.contract.unitId)) blog.defer('<b>' + nm(U(h.contract.unitId)) + '</b> takes ' + h.contract.damage + ' for ' + nm(t) + ' (Dual Contract).', sd, 'minor');
   }
   if (h.ward) { fx.text('WARD -' + h.ward, up(at, 0.9), { color: '#9fd8ff', size: 0.62, life: 1.0 }); syncStatus(); }
   if (h.icpt && !h.icpt.killed) sayFor('help', h.icpt.unitId, h.defenderId || h.unitId);
   if (h.absorbed) fx.text('ABSORBED ' + h.absorbed, up(at, -0.55), { color: '#ff7088', size: 0.55, life: 1.0 });
   if (h.calmCut) fx.text('CLEAR HEAD', up(at, -0.55), { color: '#9fe0ff', size: 0.5, life: 0.9 });
-  for (const [r, word, col] of [[h.icpt, 'INTERCEPTED', 0x9fd8ff], [h.contract, 'CONTRACT', 0xffb347]]) {
+  for (const [r, word, col] of [[h.icpt, 'INTERCEPTED', 0x9fd8ff], [h.contract, 'CONTRACT', 0xffb347], ...(h.ties || []).map((q) => [q, q.kind === 'share' ? 'SPLIT' : 'STRING', 0xffd98a])]) {
     if (!r) continue;
     const u = U(r.unitId), v = views.get(r.unitId); if (!u || !v) continue;
     const p = uPos(u);
@@ -2800,6 +2829,12 @@ async function showAbility(ev, fx, sfx) {
     await tween(140, (k) => v.body.position.set((q.x - p.x) * 0.35 * (1 - k), 0, (q.z - p.z) * 0.35 * (1 - k)));
     await finishHits(ev.hits, 0x3fe08a);
     logLine('<b>' + nm(u) + '</b> lands a Horus Strike on ' + nm(t) + ' (ignores half DEF): ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.', side);
+  } else if (ev.id === 'stringLoop') {   // v2.223 Kwame throws a loop (the rope itself: syncStrings)
+    const a = U(ev.targetId), b = ev.to.unitId ? U(ev.to.unitId) : null, far = [a, b].find((o) => o && o !== u) || a, q = uPos(far), end = b ? uPos(b) : world(ev.to.x, ev.to.z);
+    await faceTo(v, p, q, 140); sfx.swoosh(); await tween(260, (k) => { if (v.ink) v.ink.lean = -0.16 * Math.sin(k * Math.PI) * screenSide(q.clone().sub(p).setY(0), 1); });
+    if (v.ink) v.ink.lean = 0; sfx.block(); for (const at of [uPos(a), end]) fx.ring(at, 0xffd98a, { max: 1.3, life: 0.45 });
+    fx.text(b ? 'TIED' : 'HELD', up(uPos(a), -0.4), { color: '#ffd98a', size: 0.75, life: 1.1 }); await sleep(260);
+    logLine('<b>' + nm(u) + '</b> ties ' + nm(a) + ' to ' + (b === u ? 'himself' : b ? nm(b) : 'the ' + ropeName(ev.to)) + '.', side);
   } else if (ev.id === 'holdLine') {   // v2.41 Bram plants his feet
     sfx.block(); fx.kick(0.12); fx.ring(p, 0xc8a06a, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.2), 0xb89a7a, { count: 26, speed: 2.2 });
     await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));
@@ -3118,6 +3153,24 @@ function syncFallen(T) {
     const p = uPos(u), k = u.fell <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + 0.42 + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
   }
   for (; i < fallenGroup.children.length; i++) fallenGroup.children[i].visible = false;
+}
+// Kwame's strings, and the one you are about to throw. A string that goes before its time says so.
+const stringViews = new Map(), ropeName = (t) => { const w = seenAt(t.x, t.z); return w ? nm(w).toLowerCase() : terrainAt(state, t.x, t.z) === 'Crate' ? 'crate' : 'pillar'; };
+function ropeEnd(id, at) {
+  if (!id) return { p: up(world(at.x, at.z), 0.42), r: 0.6 };
+  const u = U(id), v = views.get(id); return u && v && u.alive && !unseen(u) ? { p: up(v.root.position, 0.42), r: v.giant ? 1 : 0.4 } : null;
+}
+function syncStrings(T, dt) {
+  const want = new Map(); if (started && !titleLive) {
+    for (const t of stringsOf(state)) want.set([t.by, t.a, t.b, t.at && t.at.x, t.at && t.at.z].join(), { a: t.a, b: t.b, at: t.at, foe: t.team === 'enemy' });
+    const s = aim && aimPick && U(aim); if (s && !busy && abilityOf(s) && abilityOf(s).id === 'stringLoop') { const a = seenAt(aimPick.x, aimPick.z), at = spotOf(aimPick.how); if (a) want.set('aim' + a.id + aimPick.how, { a: a.id, b: at ? null : aimPick.how.slice(2), at, ghost: true }); }
+  }
+  for (const [k, o] of want) if (!stringViews.has(k)) { const g = buildString(o.foe, o.ghost); scene.add(g); stringViews.set(k, { g, grow: 0, ...o }); }
+  for (const [k, w] of stringViews) {
+    const a = ropeEnd(w.a, null), b = ropeEnd(w.b, w.at);
+    if (!want.has(k)) { scene.remove(w.g); w.g.userData.drop(); stringViews.delete(k); continue; }
+    w.grow = Math.min(1, w.grow + dt * (w.ghost ? 8 : 4)); w.g.visible = !!(a && b); if (w.g.visible) w.g.userData.set(a.p, b.p, T, w.grow, a.r, b.r);
+  }
 }
 // Your own skeletons (Practice for now) act by themselves as you end your turn.
 async function bonesTurn(tk) {
@@ -4478,7 +4531,7 @@ const pcModal = () => { const root = gpRoot(); return { root, loose: !!root && [
 function pcConfirm() {
   if (cu && cu.isOpen()) { if (!gpUseUlt()) sfx.error(); return; }
   if (aim) {
-    if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1 || tg.every((t) => t.how)) { aimPick = { x: tg[0].x, z: tg[0].z, how: tg[0].how }; sfx.select(); refreshUI(); } else sfx.error(); return; }
+    if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1 || tg.every((t) => t.how && !t.to)) { aimPick = { x: tg[0].x, z: tg[0].z, how: tg[0].how }; sfx.select(); refreshUI(); } else sfx.error(); return; }
     startAim(); return;
   }
   if (sel && target) { playerAttack(sel, target); return; }
@@ -5949,7 +6002,7 @@ function frame() {
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
-  syncRings(T, dt); syncShields(T, dt); syncFallen(T);
+  syncRings(T, dt); syncShields(T, dt); syncFallen(T); syncStrings(T, dt);
   for (const o of arena.group.children) if (o.userData.farSide) { const [fx, fz] = o.userData.farSide; o.visible = fx * camera.position.x + fz * camera.position.z < 0; }   // signs that would only show their backs
   for (const v of views.values()) {
     if (!v.root.visible) continue;

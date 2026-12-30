@@ -24,6 +24,7 @@ export const SHORT = {
   mend: (a) => `Pick a spot: everybody of yours in the 3x3 around it heals ${a.heal}.`,
   formation: (a) => `Orphans within ${a.range} tiles can use their skill again this turn.`,
   hitRun: () => 'Hit an enemy next to you, then walk away for free.',
+  stringLoop: (a) => `Ties two people within ${a.range} tiles together, to him, or to an object.`,
   holdLine: (a) => `Stand still: friends next to you take ${Math.round(100 * a.cut)}% less damage.`,
   longShot: (a) => `Shoot an enemy up to ${a.range} tiles away, if no enemy stands next to you.`,
   jam: (a) => `Jam an enemy within ${a.range} tiles: no skills and 1 less move on their next turn.`,

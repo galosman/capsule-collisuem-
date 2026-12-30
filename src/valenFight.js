@@ -16,6 +16,7 @@
 //
 // How the phases work = goal.phases in rules.js (his health stops at `below` until the phase is over, so no burst can skip one).
 // How the scenes in between are played = phasePlay.js, its header lists what a scene can do.
+import { STRING_ABILITY } from './stringLoop.js';
 import { BONES } from './deadCall.js';
 import { RED_ARC } from './rage.js';
 
@@ -193,7 +194,7 @@ export const VALEN_UNITS = {
   warKwame: {
     name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 24, def: 22, move: 3, range: 1, crit: 0.05, model: 'warKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). Eight years with Therma. His radio is quiet for the first time.',
-    ability: { id: 'holdLine', name: 'Stand in Front', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
+    ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },
   warSora: {
     name: 'Sora', element: 'Neutral', human: true, hp: 104, atk: 21, def: 15, move: 4, range: 2, crit: 0.05, model: 'warSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',

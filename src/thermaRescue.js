@@ -8,6 +8,7 @@
 // the people whose Quotas went off, the four under the rubble, how the fight works, and all the words.
 // Left open on purpose: who or what set off the blast. Therma calms people, she can't take a Quota off (that is Sera).
 
+import { STRING_ABILITY } from './stringLoop.js';
 import { GLASSES_ABILITY } from './glasses.js';
 
 const FACE = 'assets/sprites/', WON = 'won:rescue';
@@ -139,7 +140,7 @@ export const RESCUE_UNITS = {
   rescueKwame: {
     name: 'Kwame', element: 'Neutral', human: true, hp: 138, atk: 23, def: 19, move: 3, range: 1, crit: 0.05, model: 'rescueKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
     role: 'Garage Guard', trait: 'Human (Neutral). Came with a flashlight and a radio that won\'t turn off.',
-    ability: { id: 'holdLine', name: 'Street\'s Closed', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants his feet until your next turn: he can\'t move, and allies next to him take 30% less damage.' }
+    ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },
   rescueSora: {
     name: 'Sora', element: 'Neutral', human: true, hp: 96, atk: 18, def: 13, move: 4, range: 2, crit: 0.05, model: 'rescueSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',

@@ -27,6 +27,7 @@ import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { RECALL, BONES } from './deadCall.js';
+import { STRING, stringsOf, endOf, spotOf } from './stringLoop.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -1049,7 +1050,7 @@ export function arcOptions(s, u) {
 }
 // Deaths since the last check: KO meter for the fallen side and Orphan Man's rage for the survivors.
 function syncDeaths(s) {
-  const fell = [];
+  const fell = []; syncStrings(s);
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
@@ -1134,7 +1135,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.iced; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.roped; delete u.status.iced; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -1149,7 +1150,24 @@ function syncPost(s, c) {
   for (const u of s.units) if (u.team === c.team) { if (away) u.leadAway = true; else delete u.leadAway; }
   return away;
 }
+// The string (v2.223, stringLoop.js). Two of one side share a blow before anything else; then the usual hooks; then whatever really
+// landed runs along the string to the other end. It never runs further than that one end.
 function redirect(s, d, damage, byTeam, ev) {
+  if (!s.strings || !byTeam || byTeam === d.team || damage <= 0 || isProp(d) || cfgOf(d).solid) return hooks(s, d, damage, byTeam, ev);
+  const ties = [], feel = (m, n, kind) => {
+    const dmg = Math.min(n, m.hp - lowest(s, m)); if (dmg <= 0) return 0;
+    m.hp -= dmg; breakStealth(m); if (m.team !== byTeam || kind === 'carry') charge(s, opposing(m.team), m, dmg);
+    const killed = m.hp <= 0; if (killed) { m.alive = false; checkWipeout(s); }
+    ties.push({ unitId: m.id, damage: dmg, hpAfter: m.hp, killed, kind }); return dmg;
+  };
+  for (const t of stringsOf(s)) { const m = mateOf(s, t, d); if (m && m.team === d.team && t.team === d.team && damage > 1) damage -= feel(m, Math.min(m.hp - 1, Math.floor(damage * STRING.split)), 'share'); }
+  damage = hooks(s, d, damage, byTeam, ev);
+  const felt = Math.min(d.hp, damage);
+  if (felt > 0) for (const t of stringsOf(s)) { const m = mateOf(s, t, d); if (m && m.team !== t.team) feel(m, Math.max(1, Math.round(felt * STRING.carry)), 'carry'); }
+  if (ties.length) ev.ties = ties;
+  return damage;
+}
+function hooks(s, d, damage, byTeam, ev) {
   if (cfgOf(d).solid) return 0;   // Quota Dome
   if (lowest(s, d)) damage = Math.min(damage, Math.max(0, d.hp - lowest(s, d)));   // v2.69 practice, phase gates
   if (damage <= 0 || !s.cmd || !byTeam || byTeam === d.team || isProp(d)) return damage;
@@ -1188,6 +1206,52 @@ function redirect(s, d, damage, byTeam, ev) {
   }
   return damage;
 }
+
+// The other end of a string, if `u` is one of its ends and the other one is a living person.
+export const mateOf = (s, t, u) => { if (!t.b || (t.a !== u.id && t.b !== u.id)) return null; const m = unitById(s, t.a === u.id ? t.b : t.a); return m && m.alive ? m : null; };
+// What a blow of `dmg` on `d` would do to the other end (the AI and the preview ask): [{unit, damage, kind}]
+export const stringFelt = (s, d, dmg) => stringsOf(s).map((t) => { const m = mateOf(s, t, d); if (!m) return null; return m.team !== t.team ? { unit: m, damage: Math.min(m.hp - lowest(s, m), Math.max(1, Math.round(Math.min(d.hp, dmg) * STRING.carry))), kind: 'carry' } : { unit: m, damage: Math.min(m.hp - 1, Math.floor(dmg * STRING.split)), kind: 'share' }; }).filter((o) => o && o.damage > 0);
+// How far this piece may be from the other end: [{unit, len}]. A boss pulls free instead, and two friends aren't on a leash.
+const leashes = (s, u) => (isBoss(s, u) ? [] : stringsOf(s).filter((t) => t.leash).map((t) => ({ m: mateOf(s, t, u), len: t.leash })).filter((o) => o.m));
+export const onLeash = (s, u) => leashes(s, u).length > 0;
+// Strings that no longer hold: an end or the one who holds it is gone, the object broke, or the two are too far apart.
+function syncStrings(s) {
+  if (!s.strings) return;
+  s.strings = s.strings.filter((t) => {
+    const by = unitById(s, t.by), a = unitById(s, t.a), b = t.b && unitById(s, t.b);
+    const ok = by && by.alive && a && a.alive && (t.b ? b && b.alive && !sealed(s, a, b) && (!t.leash || chebyshev(a, b) <= t.leash) : roped(a) && ropeSpot(s, t.at.x, t.at.z));
+    if (!ok && !t.b && a && a.status) delete a.status.roped;
+    return ok;
+  });
+  if (!s.strings.length) delete s.strings;
+}
+// Something a string can be tied to: a tall or low obstacle, or a wall somebody built. Not the rubble somebody lies under.
+export const ropeSpot = (s, x, z) => { const v = unitAt(s, x, z); return v ? isProp(v) && !isDome(v) : ['Pillar', 'Crate'].includes(terrainAt(s, x, z)) && !stuckLeft(s).some((t) => t.x === x && t.z === z); };
+// Who can be an end: anybody of his side but the commander at the back; of the others nobody who is out of his reach.
+const canTie = (s, u, o, ab) => o.alive && !isProp(o) && !cfgOf(o).isSymbol && !cfgOf(o).solid && !shut(s, u, o) && chebyshev(o, u) <= ab.range && (o.team === u.team || (!o.cmd && !fogged(s, o) && !beyond(u, o)));
+// Every pair he can tie, both ways round, his own hand first: {x, z, unitId, how, to}
+function stringTargets(s, u, ab) {
+  const ends = [u, ...livingUnits(s).filter((o) => o !== u && canTie(s, u, o, ab))], out = [];
+  for (const a of ends) {
+    const list = ends.filter((b) => b !== a && chebyshev(a, b) <= STRING.len && !sealed(s, a, b));
+    if (a === u) list.sort((p, q) => (p.team === u.team) - (q.team === u.team) || chebyshev(p, u) - chebyshev(q, u));
+    for (const b of list) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(b), to: { x: b.x, z: b.z, unitId: b.id } });
+    if (a.team !== u.team && canHold(s, a)) {
+      const near = new Map(); for (const t of tilesOf(a)) for (let z = t.z - 1; z <= t.z + 1; z++) for (let x = t.x - 1; x <= t.x + 1; x++) if (inBounds(x, z) && ropeSpot(s, x, z) && Math.max(Math.abs(x - u.x), Math.abs(z - u.z)) <= ab.range) near.set(key(x, z), { x, z });
+      for (const t of near.values()) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(t), to: t });
+    }
+  }
+  return out;
+}
+export function tieString(s, u, t) {
+  const spot = spotOf(t.how), a = unitById(s, t.unitId), b = spot ? null : unitById(s, t.to.unitId);
+  untie(s, (q) => q.by === u.id);
+  if (spot) setStatus(a, 'roped', nextStamp(s, a.team));
+  const tie = { by: u.id, team: u.team, a: a.id, b: b ? b.id : null };
+  if (spot) tie.at = spot; else if (a.team !== u.team || b.team !== u.team) tie.leash = Math.max(1, chebyshev(a, b));
+  s.strings = [...stringsOf(s), tie]; return tie;
+}
+function untie(s, which) { if (!s.strings) return; for (const q of s.strings) if (which(q) && !q.b) { const a = unitById(s, q.a); if (a && a.status) delete a.status.roped; } s.strings = s.strings.filter((q) => !which(q)); if (!s.strings.length) delete s.strings; }
 
 // Fire Aura: extra health goes first when it ends.
 function endSolo(s, u) { u.maxHp -= u.solo.hp; u.hp = Math.min(u.hp, u.maxHp); delete u.solo; if (s.alone) delete s.alone[u.team]; }
@@ -1675,6 +1739,9 @@ export function reachable(state, unit, maxTiles = cfgOf(unit).move) {
     const k = key(sp.x, sp.z);
     if (!dist.has(k) || sp.cost <= dist.get(k)) { dist.set(k, sp.cost); prev.set(k, origin); special.set(k, sp); }
   }
+  if (state.strings) for (const o of leashes(state, unit)) for (const k of [...dist.keys()]) if (k !== start) {   // Kwame's string
+    const [x, z] = k.split(',').map(Number); if (chebyshev({ ...unit, x, z }, o.m) > o.len) { dist.delete(k); special.delete(k); }
+  }
   return { dist, prev, special, paths };
 }
 
@@ -1753,7 +1820,7 @@ export function pathTo(prev, from, x, z) {
 }
 
 // Tiles the unit may move to right now (respects the AP pool).
-export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime || u.status.tired));   // a charging Solarion may still move (double AP)
+export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime || u.status.roped || u.status.tired));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
 export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || isBones(u) || doneFor(s, u)) && !(u.free && u.free.move);
@@ -1773,7 +1840,8 @@ export const justIn = (s, u) => !!u.cameIn && u.cameIn === turnStamp(s);
 export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun === turnStamp(s)) || justIn(s, u);
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
 // v2.199 ice Therma. `rime` = feet frozen: no walking on that turn, everything else works. `iced` = frozen solid (a stun with its own look).
-export const held = (u) => !!(u.status && u.status.rime);
+export const roped = (u) => !!(u.status && u.status.roped);   // tied to an object: the same as frozen feet, another look
+export const held = (u) => !!(u.status && (u.status.rime || u.status.roped));
 // Nobody is frozen two of their turns in a row, whether it was only the feet or all of them.
 export const thawed = (s, f) => f.rimed !== undefined && f.rimed >= s.turnNumber - (f.team === 'enemy' ? 1 : 0);
 export const canHold = (s, f) => !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !cfgOf(f).solid && !isBoss(s, f) && !fogged(s, f) && !held(f) && !thawed(s, f);
@@ -2074,6 +2142,7 @@ export function performMove(state, unit, x, z) {
   for (const st of path || []) { n += Math.max(Math.abs(st.x - px), Math.abs(st.z - pz)); px = st.x; pz = st.z; }
   if (!path) n = Math.max(Math.abs(x - from.x), Math.abs(z - from.z));
   const stamp = turnStamp(state);
+  const tied = stringsOf(state).length; syncStrings(state); const snap = stringsOf(state).length < tied || undefined;
   unit.trek = { at: stamp, n: (unit.trek && unit.trek.at === stamp ? unit.trek.n : 0) + n };
   let heal = 0;
   const c = cfgOf(unit);
@@ -2088,7 +2157,7 @@ export function performMove(state, unit, x, z) {
     follow = { by: state.tell.by, tiles: state.tell.tiles.slice() };
   }
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow, snap };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
@@ -2104,6 +2173,7 @@ export function endTurn(state) {
     if (st.iced && st.iced === ending) { delete st.iced; u.rimed = state.turnNumber; }
     if (st.tired && st.tired === ending) delete st.tired;
     if (st.rime && st.rime === ending) { delete st.rime; u.rimed = state.turnNumber; }
+    if (st.roped && st.roped === ending) { delete st.roped; u.rimed = state.turnNumber; }
     if (st.mark && st.mark.by === state.turn && --st.mark.turns <= 0) delete st.mark;
     if (st.spot && st.spot.by === state.turn && --st.spot.turns <= 0) delete st.spot;
     if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
@@ -2202,6 +2272,7 @@ export function endTurn(state) {
   }
   // Buffs last "until your next turn"; a charging Nova Cannon counts down and fires.
   // Parries refill when the defender's foe starts a turn (one or two parries per enemy turn).
+  untie(state, (q) => q.team === next);
   for (const u of livingUnits(state, opposing(next))) u.parryUsed = 0;
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
@@ -2365,7 +2436,8 @@ export function abilityTargets(state, u) {
       const lane = cageTiles(state, u, v);
       if (lane.length >= (ab.minTiles || 1)) for (const t of tilesOf(v)) out.push({ x: t.x, z: t.z, unitId: v.id, cage: v.id, lane });
     }
-  } else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
+  } else if (ab.id === 'stringLoop') out.push(...stringTargets(state, u, ab));
+  else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'formation') {
     if (formationAllies(state, u).length) out.push({ x: u.x, z: u.z, unitId: u.id });
   } else if (ab.id === 'decree') {   // v2.56 field Cleo: an ally that can still fight
@@ -2454,7 +2526,7 @@ export function kingNeeds(s, u, k) {
   if (k.hp < k.maxHp * 0.8 && u.served !== 'heal' && !phaseWaits(s)) return 'heal';   // while he only waits for his next phase, a heal would hold it up
   return 'power';
 }
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime || a.status.roped)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -2525,7 +2597,8 @@ function abilityGoes(state, u, x, z, how) {
   if (!ab.again && !ab.quick) countAction(state, u);   // his free Last Call is no action
   u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
-  if (ab.id === 'fortify') setStatus(u, 'fortify', true);
+  if (ab.id === 'stringLoop') { ev.tie = tieString(state, u, t); ev.to = t.to; ev.targetId = t.unitId; }
+  else if (ab.id === 'fortify') setStatus(u, 'fortify', true);
   else if (ab.id === 'regrowth') {
     for (const a of livingUnits(state, u.team)) {
       if (a === u || isProp(a) || chebyshev(a, u) !== 1 || a.hp >= a.maxHp) continue;

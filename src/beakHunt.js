@@ -13,6 +13,7 @@
 //
 // How a trap spot works: the three clues each name one place he walks (GOOD_TRAPS). A trap laid there is a snare on the
 // board; one laid anywhere else catches nothing. Traps can be moved until he is beaten.
+import { STRING_ABILITY } from './stringLoop.js';
 import { SOUTH } from './southZone.js';
 import { MOTHER_STEP } from './motherScene.js';
 import { PRESS_STEPS, PRESS_ART, PRESS_CODA } from './pressStory.js';
@@ -253,7 +254,7 @@ export const HUNT_UNITS = {
   huntGuard: {
     name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'huntGuard', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). One of Therma\'s people, sent to bring everybody home. Slow.',
-    ability: { id: 'holdLine', name: 'Stand in Front', kind: 'self', cost: 2, cut: 0.3, desc: 'Plants their feet until your next turn: can\'t move, and allies next to them take 30% less damage.' }
+    ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },
   huntBrother: {
     name: 'The Brother', element: 'Neutral', human: true, hp: 104, atk: 23, def: 17, move: 3, range: 1, crit: 0.06, model: 'huntBrother', coat: 0x33302a, hat: 0x26231f, unitClass: 'melee',

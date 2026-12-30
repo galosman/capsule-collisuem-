@@ -10,6 +10,8 @@ import { worthCalling } from './deadCall.js';
 import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { critKill } from './multiHit.js';
+import { STRING, stringBy } from './stringLoop.js';
+import { stringFelt } from './rules.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
@@ -215,6 +217,10 @@ function attackScore(state, ctx, prof, attacker, at, target) {
     s -= pd * 0.3 * prof.counterCare;
     if (pd >= attacker.hp) s -= 15 * prof.counterCare;
   }
+  if (state.strings) for (const o of stringFelt(state, target, exp)) {   // Kwame's string: what the other end feels
+    if (o.unit.team !== attacker.team) s += o.damage * 0.3 + (o.damage >= o.unit.hp ? 10 : 0);
+    else s -= o.damage * 0.3 * prof.counterCare + (o.damage >= o.unit.hp ? 12 * prof.counterCare : 0);
+  }
   if (attacker.team === 'enemy') s += medicWorth(state, target);
   if (ctx.goals) s += goalHit(state, ctx.goals, target);   // drive them off the objective
   const st = styleOf(prof, attacker);
@@ -338,6 +344,42 @@ function shieldChoice(state, ctx, prof, u) {
       const v = (mine.reduce((n, m) => n + (tilesOf(m.a).some(in2) ? m.raw : 0), 0) - kept) * SHIELD.cut * prof.danger * DOME_WORTH - 0.45 * size.cost;
       if (!best || v > best.score) best = { score: v, action: { type: 'shield', unitId: u.id, size: size.id, x, z } };
     }
+  }
+  return best;
+}
+
+// String Loop: the best pair he can tie right now, {score, t} or null. Two foes: what this turn's swings would do twice over (tied first,
+// then hit). A foe and somebody of ours who is about to be hit: what comes back. A foe at a wall: a turn it can't come closer.
+function stringChoice(state, ctx, prof, u, targets) {
+  const old = stringBy(state, u), care = 0.5 + prof.danger, team = livingUnits(state, u.team).filter((a) => !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0);
+  const swings = (f, ap) => team.flatMap((a) => {
+    const c = cfgOf(a), n = a === u ? swingsLeft(state, a) - 1 : swingsLeft(state, a), d = chebyshev(a, f), far = d > c.range;
+    return n > 0 && d <= c.range + (movableTiles(state, a).length ? c.move : 0) ? Array(n).fill({ dmg: previewDamage(state, a, f).normal * (far ? 0.6 : 1), cost: CONFIG.attackCost + (far ? 1 / n : 0) }) : [];
+  }).sort((p, q) => q.dmg / q.cost - p.dmg / p.cost).reduce((o, w) => (o.ap >= w.cost ? { ap: o.ap - w.cost, sum: o.sum + w.dmg } : o), { ap, sum: 0 }).sum;
+  const memo = new Map(), sum = (f, ap) => { const k = f.id + ap; if (!memo.has(k)) memo.set(k, swings(f, ap)); return memo.get(k); };
+  const danger = (a) => { const k = 'd' + a.id; if (!memo.has(k)) memo.set(k, dangerAt(state, ctx, a, a.x, a.z)); return memo.get(k); };
+  let best = null;
+  for (const t of targets) {
+    const a = unitById(state, t.unitId), b = t.to.unitId && unitById(state, t.to.unitId); let v, now = 0;
+    if (b && a.team !== u.team && b.team !== u.team) {
+      if (a.id > b.id) continue;
+      const before = Math.max(sum(a, state.ap), sum(b, state.ap)), f = sum(a, state.ap - STRING.cost) >= sum(b, state.ap - STRING.cost) ? a : b, m = f === a ? b : a, after = sum(f, state.ap - STRING.cost), extra = Math.min(m.hp, after * STRING.carry);
+      const net = (extra + Math.min(f.hp, after) - Math.min(f.hp, before)) * 0.3 + (extra >= m.hp ? 8 : 0);
+      if (after <= 0 || net < 1.5 || !team.some((o) => swingsLeft(state, o) > (o === u ? 1 : 0) && attackTargets(state, o).some((w) => (w === a || w === b) && attackScore(state, ctx, prof, o, o, w) > 3))) continue;   // somebody has to be ready to swing right now v = net; now = 1;
+    } else if (b && a.team !== b.team) {
+      if (a.team === u.team) continue;
+      v = Math.min(a.hp, Math.min(b.hp, danger(b)) * STRING.carry) * 0.3 * care - 1.2;
+    } else if (b) {
+      if (a.id > b.id) continue;
+      const [w, h] = a.hp < b.hp ? [a, b] : [b, a], d = danger(w);
+      v = (d >= w.hp && d * (1 - STRING.split) < w.hp && h.hp > d * STRING.split + danger(h) ? 6 : d * 0.05) * care - 1.6;
+    } else {
+      const fc = cfgOf(a), reach = team.filter((o) => chebyshev(o, a) > fc.range && chebyshev(o, a) <= fc.move + fc.range);
+      if (!reach.length || team.some((o) => chebyshev(o, a) <= fc.range)) continue;
+      v = Math.max(...reach.map((o) => previewDamage(state, a, o).normal)) * 0.25 * care - 1;
+    }
+    if (old && !now) v -= 2;   // the string that is up would fall
+    if (!best || v + now * 20 > best.score + best.now * 20) best = { score: v, now, t };
   }
   return best;
 }
@@ -554,6 +596,9 @@ function abilityOptions(state, ctx, prof, u) {
       const skill = fc.ability && f.abilityUsed !== turnStamp(state) ? 2.2 + fc.ability.cost * 0.4 : 0.4;
       out.push({ score: skill + fc.atk * 0.04 - 1.6, action: act(t) });
     }
+  } else if (ab.id === 'stringLoop') {
+    const o = stringChoice(state, ctx, prof, u, targets), top = () => Math.max(0, ...livingUnits(state, u.team).flatMap((a) => (state.ap >= CONFIG.attackCost ? attackTargets(state, a).map((f) => attackScore(state, ctx, prof, a, a, f)) : [])));
+    if (o) out.push({ score: o.now ? o.score + top() : o.score, action: act(o.t) });
   } else if (ab.id === 'holdLine') {
     let v = dangerAt(state, ctx, u, u.x, u.z) * prof.danger * 0.05;
     for (const a of livingUnits(state, u.team)) if (a !== u && !isProp(a) && !cfgOf(a).isSymbol && chebyshev(a, u) === 1) v += dangerAt(state, ctx, a, a.x, a.z) * prof.danger * 0.07;
