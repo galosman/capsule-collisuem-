@@ -26,6 +26,7 @@ import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
+import { RECALL } from './deadCall.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -483,7 +484,8 @@ function volley(s) {
 // level 30 included, can skip a phase or end the fight early. What a phase can bring: `form` 'hot' / 'cold' = Therma (goal.keep) is
 // locked in that form, `strike` { n, part } = the boss cuts down n teammates to what is left (never the last point), `heal` = she has at
 // least this share of her health, `fresh` = full AP and her actions back, `ult` = her form's ULT is ready, `ap` = the boss's AP,
-// `tell` = his new big attacks (the first one in the next round), `adds` { types, every, at } = who stands up again every so many rounds, from the first one on, `clear` = all others go.
+// `tell` = his new big attacks (the first one in the next round), `adds` { types, at } = who stands up as it begins, `dead` = from here on he calls the fallen back and raises skeletons (a phase with
+// `dead` and no `adds` begins with his ULT), `clear` = all others go.
 const gateOf = (s) => (s.goal && s.goal.phases && s.goal.phases[(s.goal.phase || 0) + 1]) || null;
 export const phaseNow = (s) => (s && s.goal && s.goal.phases ? s.goal.phases[s.goal.phase || 0] : null);
 export function phaseFloor(s, d) {
@@ -512,13 +514,54 @@ export function phaseShift(s) {
     if (n.fresh) { delete her.acted; her.abilityUsed = null; }
   }
   if (n.fresh) s.ap = ev.ap = apMaxOf(s, 'player');
-  if (n.adds) ev.raised = raiseAdds(s, n.adds);
+  if (n.adds) { ev.raised = raiseAdds(s, n.adds); b.callAt = s.turnNumber + RECALL.rest; }
+  if (n.dead && !n.adds) { const c = recall(s, b, true); ev.raised = c ? c.ids : []; }
   return ev;
 }
-function addsTurn(s) {
-  const a = (phaseNow(s) || {}).adds, n = s.turnNumber - (s.goal.since || 1); if (!a || n <= 0 || n % a.every) return [];
-  const ids = raiseAdds(s, a); return ids.length ? [{ type: 'wave', ids }] : [];
+/* ------------------------------ the dead (v2.217, Valen: deadCall.js) ------------------------------ */
+// `u.fell` = how many more turns of its own side a fallen piece can still be called back. Only set while somebody on that side can call.
+const deadPhase = (s) => !(s.goal && s.goal.phases) || !!phaseNow(s).dead;   // a boss in phases: from the phase that says so
+export const callerOf = (s, team) => s.units.find((u) => u.alive && u.team === team && CONFIG.monsters[u.type].recall) || null;
+export const isBones = (u) => !!CONFIG.monsters[u.type].auto;
+export const fallenOf = (s, team) => s.units.filter((u) => !u.alive && u.team === team && u.fell > 0).sort((a, b) => isBones(a) - isBones(b) || b.maxHp - a.maxHp);
+// Can this one still come back? Not if his ULT rests longer than it has left.
+export function callable(s, u) { const c = !u.alive && u.fell > 0 && callerOf(s, u.team); return !!c && deadPhase(s) && (c.callAt || 0) <= s.turnNumber + u.fell - (s.turn === 'enemy' && u.team === 'player' ? 0 : 1); }
+const canCall = (s, u) => !!u && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u) && deadPhase(s);
+export const recallReady = (s, u) => canCall(s, u) && CONFIG.monsters[u.type].recall && s.turnNumber >= (u.callAt || 0) && fallenOf(s, u.team).length > 0;
+function besideHim(s, u, c, reach) {
+  let best = null, bd = 99;
+  for (let z = c.z - reach; z <= c.z + reach; z++) for (let x = c.x - reach; x <= c.x + reach; x++) {
+    const r = Math.hypot(x - c.x, z - c.z), d = r === 1 ? 2.1 : r; if (d >= bd) continue;   // corners first: they must not wall him in
+    if (tilesOf(u, x, z).every((t) => inBounds(t.x, t.z) && !unitAt(s, t.x, t.z, u) && !domeAt(s, t.x, t.z) && standsOn(u, terrainAt(s, t.x, t.z)))) { best = { x, z }; bd = d; }
+  }
+  return best;
 }
+const RISEN_CLEAR = ['status', 'burn', 'frozen', 'free', 'elx', 'wings', 'hype', 'stealth', 'quiet', 'loud', 'abilityUsed', 'acted', 'fury', 'zerk', 'encore', 'drug', 'chain', 'cut', 'downed', 'fell', 'served', 'hover', 'fume'];
+function recall(s, c, scene) {
+  useBoard(s); const ids = [];
+  for (const u of fallenOf(s, c.team)) {
+    const at = besideHim(s, u, c, RECALL.reach); if (!at) continue;
+    for (const k of RISEN_CLEAR) delete u[k];
+    u.alive = true; u.hp = isBones(u) ? u.maxHp : Math.ceil(u.maxHp * RECALL.health); u.x = at.x; u.z = at.z; if (!scene) u.cameIn = turnStamp(s); ids.push(u.id);
+  }
+  if (!ids.length) return null;
+  c.callAt = s.turnNumber + RECALL.rest; return { type: 'recall', unitId: c.id, team: c.team, ids };
+}
+export const performRecall = (s, c) => (recallReady(s, c) ? recall(s, c) : null);
+const bonesUp = (s, team) => livingUnits(s, team).filter(isBones).length;
+export function bonesBlocked(s, u) {
+  const b = u && CONFIG.monsters[u.type].bones; if (!b || !canCall(s, u)) return 'turn';
+  if (s.ap < b.cost) return 'ap'; if (bonesUp(s, u.team) >= b.max) return 'max';
+  return u.bonesAt !== undefined && s.turnNumber - u.bonesAt < b.every ? 'rest' : null;
+}
+export function performBones(s, u) {
+  if (bonesBlocked(s, u)) return null; useBoard(s); const b = CONFIG.monsters[u.type].bones, c = CONFIG.monsters[b.type], at = besideHim(s, { type: b.type }, u, b.reach); if (!at) return null;
+  const n = { id: u.team + '-b' + s.units.length, type: b.type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, cameIn: turnStamp(s) };
+  if (s.cmd && s.cmd[u.team]) n.lead = s.cmd[u.team];
+  s.units.push(n); s.ap -= b.cost; u.bonesAt = s.turnNumber; countAction(s, u); return { type: 'bones', unitId: u.id, team: u.team, ids: [n.id] };
+}
+// Their own turn: every skeleton gets one free walk and one free hit. The enemy's wake up as its turn starts, yours when you end your turn.
+export function wakeBones(s, team) { let n = 0; for (const u of livingUnits(s, team)) if (isBones(u) && !stunned(s, u) && !u.frozen) { u.free = { move: true, attack: true }; n++; } return n; }
 function raiseAdds(s, a) {
   const ids = [];
   a.types.forEach((type, i) => {   // whoever isn't standing comes back
@@ -538,7 +581,7 @@ function goalTurn(s) {
   if (g.kind === 'escape' && s.turnNumber >= g.turns) { goalWon(s); s.winReason = 'story'; return out; }
   if (g.kind === 'rescue') { const ev = digOut(s); if (ev) out.push(ev); if (s.winner) return out; const more = heard(s).filter((t) => t.from === s.turnNumber); if (more.length) out.push({ type: 'heard', out: more.map((t) => t.i) }); }
   if (g.kind === 'rescue' && s.turnNumber > g.turns) { s.winner = 'enemy'; s.winReason = 'escort'; return out; }
-  if (g.phases) { const ev = phaseShift(s); if (ev) out.push(ev); out.push(...addsTurn(s)); }
+  if (g.phases) { const ev = phaseShift(s); if (ev) out.push(ev); }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
   if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const b = g.rage && !g.raged && theBoss(s);
@@ -998,13 +1041,13 @@ function syncDeaths(s) {
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
-    u.downed = true; if (hasRage(u)) { delete u.zerk; delete u.fury; }
+    u.downed = true; if (callerOf(s, u.team) && !cfgOf(u).isSymbol && !isProp(u) && !u.freed) u.fell = RECALL.turns + (s.turn === u.team ? 1 : 0); if (hasRage(u)) { delete u.zerk; delete u.fury; }
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (s.goal && s.goal.keep === (u.base || u.type) && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
     if (isDome(u)) domeBroke(s, u);
     if (s.zones) s.zones = s.zones.filter((zn) => zn.id !== SHIELD.id || zn.by !== u.id);   // Therma's dome falls with her
-    if (cfgOf(u).isSymbol || isProp(u)) continue;
+    if (cfgOf(u).isSymbol || isProp(u) || isBones(u)) continue;
     fell.push(u); calmRage(s);
     if (!s.ult) continue;
     gain(s, u.team, ULT_GAIN.ko);
@@ -1699,8 +1742,8 @@ export function pathTo(prev, from, x, z) {
 export const isRooted = (u) => !!(u.status && (u.status.fortify || u.status.line || u.status.rime || u.status.tired));   // a charging Solarion may still move (double AP)
 // v2.18 action limits (Justin: "like the OG one, one movement one attack"): cfg.oneMove / cfg.oneAttack
 // = that monster may move / attack only once per turn (a Last March free action still works).
-export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || doneFor(s, u)) && !(u.free && u.free.move);
-export const attackedOut = (s, u) => swingsLeft(s, u) <= 0 && !(u.free && u.free.attack);
+export const movedOut = (s, u) => ((!!cfgOf(u).oneMove && u.movedAt === turnStamp(s)) || isBones(u) || doneFor(s, u)) && !(u.free && u.free.move);
+export const attackedOut = (s, u) => (isBones(u) || swingsLeft(s, u) <= 0) && !(u.free && u.free.attack);
 // Two actions per turn, attacks and skills alike (ACTIONS above).
 const actionsUsed = (s, u) => (u.acted && u.acted.at === turnStamp(s) ? u.acted.n : 0);
 export const actionsLeft = (s, u) => (s.actions ? Math.max(0, (cfgOf(u).actions || s.actions) - actionsUsed(s, u)) : Infinity);
@@ -2073,6 +2116,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
   for (const u of state.units) if (u.alive && u.formLeft && u.formLeft < LOCKED && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
   calmed0.push(...hoverTurn(state, lostWings));
+  for (const u of state.units) if (!u.alive && u.fell && u.team === state.turn && --u.fell <= 0) delete u.fell;   // too late to call them back
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;
@@ -2172,11 +2216,12 @@ export function endTurn(state) {
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
   if (next === 'player' && state.boss && state.boss.tell) events.push(...tellTurn(state, state.boss.tell, symbolOf(state, 'enemy')));
   syncDeaths(state);
+  if (next === 'enemy' && !state.winner) wakeBones(state, next);
   return events;
 }
 
 // Monsters (everything but the Symbol) still alive for a team.
-export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u)).length;   // v2.63: field commanders fight, so they count
+export const monstersLeft = (state, team) => livingUnits(state, team).filter((u) => !cfgOf(u).isSymbol && !isProp(u) && !isBones(u)).length;   // v2.63: field commanders fight, so they count
 
 // A team that loses all of its monsters loses the match, even if its Symbol still stands.
 export function checkWipeout(state) {

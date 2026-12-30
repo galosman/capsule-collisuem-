@@ -1,5 +1,5 @@
 // v2.208 Therma vs. Valen: the way in, three phases with their scenes, a level 30 burst that can't skip one, SKIP, losing and trying again, the placeholder ending.
-// Usage: node tools/e2e-valen.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2, SOLO=1 = only the boss fight button, SHOTS=dir)
+// Usage: node tools/e2e-valen.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2, DEAD=1 = only his ULT + skeletons, SOLO=1 = only the boss fight button, SHOTS=dir)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
@@ -36,6 +36,23 @@ if (!process.env.SOLO) {
 ok(await until(() => window.__capsule.started && window.__capsule.match.fight === 'valen'), 'the fight starts'); await wait(3200); await shot('p1'); console.log(JSON.stringify(await info()), JSON.stringify(await ev(() => window.__capsule.renderInfo())));
 ok(await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 60000), 'the art is in');
 
+// DEAD=1 = only this part: his ULT and the skeletons. Run it next to the full test.
+if (process.env.DEAD) {
+ok(await reach(1), 'phase 2'); await wait(300); await click('#ppSkip'); ok(await mine(), 'skipped'); await wait(400);
+// his ULT: the two royals and two skeletons fell a moment ago, their marks are on the board, he calls all of them back; then he raises a skeleton
+await strong(); await ev(() => { const c = window.__capsule, s = c.state, b = s.units.find((u) => u.type === 'valenBoss'), R = s.units.filter((u) => u.type.startsWith('undead')), P = s.units.filter((u) => u.team === 'player' && !u.isSymbol);
+  window.__held = s.goal.phases[2].below; s.goal.phases[2].below = 0.1; b.x = 4; b.z = 3; b.hp = b.maxHp; P.forEach((u, i) => { u.x = [1, 3, 5, 7, 8][i]; u.z = 9; }); const spots = [[2, 6], [6, 6], [4, 6], [7, 7]];
+  s.units = s.units.filter((u) => u.type !== 'boneSoldier'); for (const i of [0, 1]) s.units.push({ id: 'enemy-t' + i, type: 'boneSoldier', team: 'enemy', x: 0, z: 0, hp: 10, maxHp: 10, alive: true });
+  [...R.slice(0, 2), ...s.units.filter((u) => u.type === 'boneSoldier')].forEach((u, i) => { u.x = spots[i][0]; u.z = spots[i][1]; s.board[u.z][u.x] = 'Plains'; u.hp = 0; u.alive = false; u.downed = true; u.fell = i ? 2 : 1; }); b.callAt = 0; c.syncViews(); });
+await wait(700); await shot('marks'); ok(await ev(() => window.__capsule.fallenMarks()) === 4, 'four marks where they fell');
+await ev(() => { const q = window.__capsule.aura(); window.__aura = []; if (q) for (const k of ['charge', 'release']) { const f = q[k]; q[k] = function (...a) { window.__aura.push(k); return f.apply(this, a); }; } window.__capsule.endTurn(); }); ok(await until(() => window.__capsule.logRows().some((r) => JSON.stringify(r).includes('calls the fallen back')), null, 30000), 'he calls them back'); ok(!!process.env.ART || (await ev(() => window.__aura.join())).startsWith('charge,release'), 'with the full aura'); await wait(250); await shot('ult-rise');
+ok(await ev(() => { const s = window.__capsule.state; return s.units.filter((u) => u.team === 'enemy' && u.alive).length === 5; }), 'all four stand again'); ok(await mine(), 'and my turn comes'); ok(await ev(() => window.__capsule.fallenMarks()) === 0, 'no marks left'); await wait(500); await shot('army');
+await strong(); await ev(() => { const s = window.__capsule.state; s.units = s.units.filter((u) => u.type !== 'boneSoldier' || !u.alive); const b = s.units.find((u) => u.type === 'valenBoss'); delete b.bonesAt; window.__capsule.syncViews(); window.__capsule.endTurn(); });
+ok(await until(() => window.__capsule.logRows().slice(-12).some((r) => JSON.stringify(r).includes('raises a')), null, 30000), 'he raises a skeleton'); await wait(150); await shot('bones'); ok(await mine(), 'my turn'); await strong(); const was = await ev(() => { const s = window.__capsule.state, k = s.units.find((u) => u.type === 'boneSoldier' && u.alive); window.__capsule.endTurn(); return [k.id, k.x, k.z]; });
+ok(await mine(), 'my turn again'); ok(await ev(([id, x, z]) => { const k = window.__capsule.state.units.find((u) => u.id === id); return k.x !== x || k.z !== z || !k.alive; }, was), 'it goes by itself'); await wait(400); await shot('bones-walk');
+await ev(() => { window.__capsule.state.goal.phases[2].below = window.__held; });
+const bad0 = logs.filter((l) => !/^\[warning\]/.test(l)); ok(!bad0.length && !missing.size, 'no errors ' + bad0.slice(0, 5).join(' | ') + [...missing].join()); await browser.close(); process.exit();
+}
 ok(await reach(1), 'phase 2 begins'); let i = await info(); ok(i.phase === 1 && i.her === 'thermaIce', 'she is ice: ' + JSON.stringify(i));
 ok(await line('Swords'), 'first line'); await wait(300); await shot('c1-a'); const film = await until(() => { const v = document.querySelector('video'); return v && v.currentTime > 1; }, null, 20000); console.log(film ? 'the movie runs' : 'NOTE the still picture'); await shot('c1-film');
 ok(await line('GET OUT', 30000), 'the shockwave'); await shot('c1-blast'); ok(await line('Therma, are you okay?'), 'Justin\'s first line'); await wait(250); await shot('c1-okay');

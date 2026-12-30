@@ -1,9 +1,12 @@
 // v2.208 Therma vs. Valen: three phases that no amount of damage can skip, forms the story locks, the two who re-rise, the words.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds } from '../src/rules.js';
+import { createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds, performRecall, performBones, bonesBlocked, fallenOf, callable, isBones, stunned, movableTiles, monstersLeft, previewDamage } from '../src/rules.js';
 import { storyBattle } from '../src/storyBattles.js';
 import { VALEN_BATTLE, VALEN_SCENES, VALEN_SPEAKERS, VALEN_ZONE, VALEN_MISSION } from '../src/valenFight.js';
 import { grownFor } from '../src/storyPassive.js';
+import { RECALL, BONES, worthCalling } from '../src/deadCall.js';
+import { boneStep } from '../src/ai.js';
+import { assertInvariants, applyAction } from './helpers.mjs';
 import { LOCKED } from '../src/thermaMoods.js';
 import { buildGrid, floodFrom } from '../src/hubZones.js';
 import { CHAPTERS } from '../src/campaign.js';
@@ -39,11 +42,36 @@ test('phase 2: ice for good, her meter and dome are off, Glasses Off is gone; ph
   if (f) { assert.equal(f.hits.length, 2, 'two teammates'); for (const q of f.hits) { const u = s.units.find((o) => o.id === q.unitId); assert.ok(u.alive && u.hp >= 1); assert.notEqual(u, h); } }
 });
 
-test('the two undead stand up with phase 2, and again after they fell', () => {
-  const s = start(); assert.equal(s.units.filter((u) => u.type.startsWith('undead')).length, 0); smash(s); if (!phaseShift(s)) next(s);
-  const dead = () => s.units.filter((u) => u.type.startsWith('undead') && u.alive); assert.equal(dead().length, 2);
-  for (const u of dead()) { u.hp = 0; u.alive = false; } for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp = 9999;
-  for (let i = 0; i < G.phases[1].adds.every + 1 && !dead().length; i++) next(s); assert.equal(dead().length, 2, 'he calls them back');
+// the fight at the start of phase 2, on Valen's turn, your people out of the way
+function dark(more) {
+  const s = start(more); smash(s); if (!phaseShift(s)) next(s); assert.equal(s.goal.phase, 1); for (const [i, u] of s.units.filter((q) => q.team === 'player').entries()) { u.x = i; u.z = 9; u.hp = u.maxHp = 9999; }
+  const b = boss(s); b.x = 4; b.z = 3; s.turn = 'enemy'; s.ap = 9; return { s, b };
+}
+
+test('the two undead stand up with phase 2; his ULT brings back whoever fell within two turns, next to him, at half health', () => {
+  const { s, b } = dark(), dead = s.units.filter((u) => u.type.startsWith('undead')); assert.equal(dead.length, 2); assert.ok(dead.every((u) => u.alive)); assert.ok(b.callAt > s.turnNumber, 'their rising was his ULT');
+  const bones = performBones(s, b); assert.ok(bones); const sk = s.units.find((u) => u.id === bones.ids[0]);
+  for (const u of [...dead, sk]) { u.x = 9; u.z = [0, 1, 2][[...dead, sk].indexOf(u)]; } const n = s.units.find((q) => q.type === 'warNadia'); s.turn = 'player'; CONFIG.monsters.warNadia.atk = 999; for (const u of [...dead, sk]) { n.x = 8; n.z = u.z; n.acted = null; n.attackedAt = null; s.ap = 9; s.board[u.z][8] = 'Plains'; assert.ok(performAttack(s, n, u, () => 0.99)); assert.ok(!u.alive); } CONFIG.monsters.warNadia.atk = 29; n.x = 9; n.z = 9; endTurn(s);   // they fell in your turn
+  assert.ok([...dead, sk].every((u) => u.fell === RECALL.turns)); assert.equal(performRecall(s, b), null, 'his ULT still rests'); b.callAt = 0;
+  assert.deepEqual(fallenOf(s, 'enemy').map(isBones), [false, false, true], 'people first'); const e = performRecall(s, b); assert.equal(e.ids.length, 3, 'skeletons too');
+  for (const u of dead) { assert.equal(u.hp, Math.ceil(u.maxHp * RECALL.health)); assert.ok(Math.max(Math.abs(u.x - b.x), Math.abs(u.z - b.z)) <= RECALL.reach); assert.ok(stunned(s, u), 'acts from the next turn on'); } assert.equal(sk.hp, sk.maxHp); assertInvariants(s);
+  dead[0].hp = 0; dead[0].alive = false; dead[0].downed = true; dead[0].fell = RECALL.turns; b.callAt = 0; assert.ok(callable(s, dead[0])); endTurn(s); endTurn(s); assert.equal(dead[0].fell, 1, 'the last chance'); assert.ok(callable(s, dead[0]));
+  endTurn(s); assert.ok(!dead[0].fell && !callable(s, dead[0]), 'gone for good'); s.turn = 'enemy'; assert.equal(performRecall(s, b), null); assert.ok(worthCalling([{ type: 'undeadMaiden', fell: 1 }], isBones) && !worthCalling([{ type: 'undeadMaiden', fell: 2 }], isBones));
+});
+
+test('it works for either side: a whole team that fell stands up again next to him', () => {
+  const s = createState({ seed: 1, map: 'classic', teams: { player: ['ironKnight', 'flameDragon', 'forestGolem', 'seaSerpent', 'shadowFiend'] } }), v = s.units.find((u) => u.team === 'player' && u.type === 'ironKnight');
+  v.type = 'valenBoss'; v.x = 3; v.z = 4; s.turn = 'enemy'; const team = s.units.filter((u) => u.team === 'player' && u !== v && !u.isSymbol && u.type !== 'symbol'); assert.equal(team.length, 4);
+  for (const u of team) { u.hp = 0; u.alive = false; u.burn = { turns: 2, dmg: 5 }; } endTurn(s); assert.equal(s.turn, 'player'); const e = performRecall(s, v); assert.ok(e); assert.equal(e.ids.length, 4); assert.ok(team.every((u) => u.alive && !u.burn && !u.fell)); assertInvariants(s);
+  const enemy = s.units.find((u) => u.team === 'enemy' && u.type !== 'symbol'); enemy.hp = 0; enemy.alive = false; endTurn(s); assert.equal(enemy.fell, undefined, 'the other side has nobody who calls');
+});
+
+test('skeletons: two at most, move and hit by themselves for no AP, break in one hit, and are nobody left standing', () => {
+  const { s, b } = dark(); assert.ok(performBones(s, b)); assert.equal(s.ap, 9 - BONES.cost); assert.equal(bonesBlocked(s, b), 'rest'); s.turnNumber += BONES.every; assert.ok(performBones(s, b)); s.turnNumber += BONES.every; assert.equal(bonesBlocked(s, b), 'max');
+  const sk = s.units.filter(isBones), k = sk[0]; assert.equal(movableTiles(s, k).length, 0, 'nobody steers them'); const foe = s.units.find((u) => u.type === 'warNadia'); s.turn = 'player'; endTurn(s); assert.ok(k.free);
+  foe.x = k.x; foe.z = k.z + 3; for (const u of s.units) if (u !== foe && u.x === foe.x && u.z === foe.z) { u.x = 9; u.z = 5; } for (let z = k.z; z <= foe.z; z++) s.board[z][k.x] = 'Plains'; s.ap = 0; const hp = s.units.filter((u) => u.team === 'player').reduce((n, u) => n + u.hp, 0);
+  let a, n = 0; while ((a = boneStep(s, 'enemy')) && n++ < 12) applyAction(s, a, () => 0.99); assert.ok(n > 1 && n < 9, n + ' steps'); assert.equal(s.ap, 0); assert.ok(s.units.filter((u) => u.team === 'player').reduce((m, u) => m + u.hp, 0) < hp, 'somebody got hit');
+  assert.equal(monstersLeft(s, 'enemy'), 3, 'Valen and the two royals'); const weak = Math.min(...['warSora', 'warKwame', 'warNadia', 'thermaIce'].map((t) => previewDamage(s, s.units.find((u) => u.type === t) || foe, k).normal)); assert.ok(weak >= k.maxHp, 'one hit: ' + weak);
 });
 
 test('First Maiden gives her king what he needs, never the same shield or heal twice in a row, and never holds up a phase', () => {

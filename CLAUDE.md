@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.216.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.217.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -535,6 +535,11 @@ Current version: **2.216.0** (marker: `<meta name="game-version">`, "VERSION x.y
     - Valen's ULT sheet (12 drawings) = loop `ult`, played by `callTheDead` (phasePlay.js) in both scenes and whenever he calls them back later (battle field `caller`). The dead stand up when the blade points forward. The cut-off blast and cape edges of drawings 8 to 11 are repaired in tools/cut-valen.py (`ult()`).
     - First Maiden = "a buff character for Valen supporting whatever her king needs" (Justin). Ability id `attend` (free, once a turn, only her king = unit field `serves`): `kingNeeds` in rules.js picks free > shield (two or more next to him) > heal > strength, never the same shield or heal twice in a row, no heal while he waits for his next phase. How it works + numbers are Claude's picks. Cassius is still a plain fighter; neither speaks.
     - Sims with her: about 28% as before (Valen 305 health, was 310). `MAIDEN='{"heal":20}' node tools/valen-sim.mjs 150`.
+  - v2.217 Valen's ULT + skeletons (Justin 2026-12-30: "when they die you have a turn or two to res them back to you", skeletons "should be resable to", his ULT drawings for both, "insane aura around it" for the ULT). `src/deadCall.js` = ALL numbers (Claude's picks), rules = "the dead" in rules.js, plan = `deadStep` / `boneStep` in ai.js, screen = `playDead` / `syncFallen` in main.js. Replaces every older note about `adds.every`.
+    - ULT (cfg `recall: true`, action `recall`): everybody of his side with `u.fell` > 0 (2 of their own turns after they fell; the mark on the tile shows how many are left) stands up next to him at half health, skeletons too, beyond the limit of two, people first. Rests 4 rounds. Works for either side (tested), but there is no button for a player yet. Whoever stands up acts from the next turn on. Too late = gone for good, the royals too.
+    - Ability (cfg `bones`, action `bones`): 1 AP, a skeleton every second round, two at most. `boneSoldier` (cfg `auto`): walks and hits by itself for no AP, one hit breaks it, never counts as somebody left standing. A phase with `dead: true` lets him do both.
+    - Art `boneSoldier` is cut out of the ULT sheet: `python3 -I tools/cut-bones.py /mnt/project-files/commanders/valen/sheets/ult.jpg [preview.png]`. Aura = `POWER.valenBoss` in aura.js (a hair under Kael's, whose is the strongest on purpose).
+    - Sims with it: about 29% at level 1 (295 health, was 305), 10 rounds instead of 9.7. `BONES='{"max":0}' CALL='{"turns":1}' node tools/valen-sim.mjs 150`. Test: `DEAD=1 SOLO=1 node tools/e2e-valen.mjs W H tag`.
   - Look `src/warLook.js`: 1500 swords + 700 arrows instanced. Art: `python3 -I tools/cut-valen.py /mnt/project-files/commanders/valen/sheets [preview.jpg]`, sprite id `valen` (lazy). The ladder's Valen Skyreign keeps his pixel art.
   - Sims `node tools/valen-sim.mjs 100` (LV=12, HP=, DEAD=..): 28% at level 1 and at 12, level 30 always wins but still plays all three phases (about 6 rounds). Tests `tests/valenFight.test.mjs`, `tools/e2e-valen.mjs W H tag` (SOLO=1, ART=classic, URL env without a query for live).
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):

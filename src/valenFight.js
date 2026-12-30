@@ -16,6 +16,7 @@
 //
 // How the phases work = goal.phases in rules.js (his health stops at `below` until the phase is over, so no burst can skip one).
 // How the scenes in between are played = phasePlay.js, its header lists what a scene can do.
+import { BONES } from './deadCall.js';
 import { RED_ARC } from './rage.js';
 
 const FACE = 'assets/sprites/', WON = 'won:valen';
@@ -23,9 +24,9 @@ const FACE = 'assets/sprites/', WON = 'won:valen';
 /* ------------------------------ how hard it is ------------------------------ */
 // Easier: lower `hp` first, then `ap`, then the `dmg` of the big attacks. Check with: node tools/valen-sim.mjs 80 (HP=, ATK=.. try other numbers)
 export const VALEN = {
-  hp: 305, atk: 29, def: 20, playerAp: 8, ap: 5,
-  ice: { below: 0.72, turn: 3, ap: 5, dead: 5 },        // phase 2 at 72% health, or in round 3; `dead` = he calls the dead back every so many rounds
-  fire: { below: 0.55, ap: 7, dead: 5, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
+  hp: 295, atk: 29, def: 20, playerAp: 8, ap: 5,
+  ice: { below: 0.72, turn: 3, ap: 5 },        // phase 2 at 72% health, or in round 3. How he calls the dead: deadCall.js
+  fire: { below: 0.55, ap: 7, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
 };
 const HINT = 'Get off the purple';
 const FIELD_TELL = { first: 2, every: 2, attacks: [
@@ -96,7 +97,7 @@ export const VALEN_SCENES = {
 };
 export const VALEN_MISSION = {
   id: 'valenWar', zone: 'warfield', name: 'Crimsonburg', base: 'therma', party: [], chapter: true,
-  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcKwame', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'cassius', 'firstMaiden'],
+  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcKwame', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
   coda: 'Prototype: how this ends isn’t written yet.',
   steps: [
     { k: 'scene', id: 'vl-gate' },
@@ -151,8 +152,8 @@ export const VALEN_BATTLE = {
     kind: 'beat', who: 'valenBoss', keep: 'thermaMoods', key: false, tell: FIELD_TELL,
     phases: [
       { music: 'warField' },
-      { ...VALEN.ice, form: 'cold', music: 'warIce', tell: ICE_TELL, adds: { types: ['undeadCassius', 'undeadMaiden'], every: VALEN.ice.dead, at: [[2, 2], [7, 2]] } },
-      { ...VALEN.fire, form: 'hot', music: 'warFlame', tell: FIRE_TELL, fresh: true, ult: true, adds: { types: ['undeadCassius', 'undeadMaiden'], every: VALEN.fire.dead, at: [[2, 2], [7, 2]] } }
+      { ...VALEN.ice, form: 'cold', music: 'warIce', tell: ICE_TELL, dead: true, adds: { types: ['undeadCassius', 'undeadMaiden'], at: [[2, 2], [7, 2]] } },
+      { ...VALEN.fire, form: 'hot', music: 'warFlame', tell: FIRE_TELL, fresh: true, ult: true, dead: true }
     ]
   },
   rows: [
@@ -174,18 +175,18 @@ export const VALEN_BATTLE = {
 export const VALEN_UNITS = {
   // Not the ladder's champion: this is the story's Valen. Art: Justin's seven sheets (tools/cut-valen.py), manifest id `valen`.
   valenBoss: {
-    name: 'Valen', element: 'Neutral', human: true, hp: VALEN.hp, atk: VALEN.atk, def: VALEN.def, move: 3, range: 1, crit: 0.05, model: 'valenBoss', coat: 0x7a1420, hat: 0x3a3c44, unitClass: 'melee', actions: Infinity, caught: true,
-    role: 'The Crimson King', trait: 'Human (Neutral). Five hundred years of war, never beaten. He re-summons the dead: Former King Cassius and First Maiden. Every second round he shows a big attack in purple, and it lands as you end your turn. He fights alone, so only his AP limits how often he strikes. The fight has three phases: his health can’t fall past the end of one before it is over.',
+    name: 'Valen', element: 'Neutral', human: true, hp: VALEN.hp, atk: VALEN.atk, def: VALEN.def, move: 3, range: 1, crit: 0.05, model: 'valenBoss', coat: 0x7a1420, hat: 0x3a3c44, unitClass: 'melee', actions: Infinity, caught: true, recall: true, bones: BONES,
+    role: 'The Crimson King', trait: 'Human (Neutral). Five hundred years of war, never beaten. He re-summons the dead: whoever fell on his side within the last two turns stands up next to him again. Look for the mark where they fell. He also raises skeletons that move and attack on their own, two at a time. Every second round he shows a big attack in purple, and it lands as you end your turn. He fights alone, so only his AP limits how often he strikes. The fight has three phases: his health can’t fall past the end of one before it is over.',
     ability: { ...RED_ARC, name: 'Wide Swing' }
   },
   // Cassius is still a PLACEHOLDER fighter: Justin decides his kit. Neither of them has words yet.
   undeadCassius: {
     name: 'Former King Cassius', element: 'Neutral', human: true, hp: 58, atk: 17, def: 13, move: 2, range: 1, crit: 0, model: 'undeadCassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
-    role: 'Undead Royal Ally', trait: 'Undead. Valen calls him back when he falls. (Placeholder fighter: his real skills are still open.)'
+    role: 'Undead Royal Ally', trait: 'Undead. Valen can call him back for two turns after he falls. (Placeholder fighter: his real skills are still open.)'
   },
   undeadMaiden: {
     name: 'First Maiden', element: 'Neutral', human: true, hp: 42, atk: 15, def: 8, move: 3, range: 1, crit: 0, movement: 'stride', model: 'undeadMaiden', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
-    role: 'Undead Royal · Support', trait: 'Undead. Valen calls her back when she falls. She gives her king whatever he needs most: frees him, shields him from a crowd, heals him or makes him stronger.',
+    role: 'Undead Royal · Support', trait: 'Undead. Valen can call her back for two turns after she falls. She gives her king whatever he needs most: frees him, shields him from a crowd, heals him or makes him stronger.',
     support: true, serves: 'valenBoss',
     ability: { id: 'attend', name: 'For My King', kind: 'ally', cost: 0, range: 5, once: true, heal: 14, ward: 20, desc: 'Lifts her lantern for her king within 5 tiles and gives him what he needs most: takes off whatever holds him, else a shield (20 damage) if two or more stand next to him, else 14 health if he is hurt, else +25% damage and +1 move this turn. Never the same shield or heal twice in a row. Free, once per turn.' }
   },

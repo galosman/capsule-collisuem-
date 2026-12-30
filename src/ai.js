@@ -6,6 +6,7 @@
 
 import { follows } from './bossTells.js';
 import { SOOTHE } from './rafiRoad.js';
+import { worthCalling } from './deadCall.js';
 import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { critKill } from './multiHit.js';
@@ -16,7 +17,7 @@ import {
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
+  callerOf, fallenOf, isBones, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -876,10 +877,36 @@ function lastOption(state, team) {
 // level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
 // This KO would end the fight: their last fighter, or the last one a KO mode asks for.
 const lastOne = (s, t) => (s.goal && s.goal.prey && t.type === s.goal.keep) || (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
+// v2.217 Valen and his dead (deadCall.js): the ULT when it is worth it, a skeleton, then the skeletons' own free walks and hits.
+function deadStep(state, team) {
+  const c = callerOf(state, team);
+  if (c && recallReady(state, c) && worthCalling(fallenOf(state, team), isBones)) return { type: 'recall', unitId: c.id };
+  if (c && !bonesBlocked(state, c)) return { type: 'bones', unitId: c.id };
+  return boneStep(state, team);
+}
+// The next thing one of the skeletons does by itself, or null: hit the weakest in reach, else walk toward the nearest foe.
+export function boneStep(state, team) {
+  useBoard(state);
+  for (const u of livingUnits(state, team)) {
+    if (!isBones(u) || !u.free) continue;
+    const foes = attackTargets(state, u).filter((f) => !isProp(f));
+    if (u.free.attack && foes.length) return { type: 'attack', attackerId: u.id, defenderId: foes.sort((a, b) => a.hp - b.hp)[0].id };
+    if (!u.free.move) continue;
+    const all = livingUnits(state, opposing(team)).filter((f) => !isProp(f) && !fogged(state, f) && !beyond(u, f)); if (!all.length) continue;
+    let best = null, bd = Infinity;
+    for (const f of all) {
+      const field = distanceField(state, u.type, f), d = (x, z) => { const v = field.get(key(x, z)); return (v === undefined ? 99 : v) + (cfgOf(f).isSymbol ? 0.5 : 0) + f.hp / 1000; };
+      const here = d(u.x, u.z); for (const t of movableTiles(state, u)) if (!t.slide && d(t.x, t.z) < Math.min(bd, here)) { bd = d(t.x, t.z); best = t; } if (here < bd) { bd = here; best = null; }
+    }
+    if (best) return { type: 'move', unitId: u.id, x: best.x, z: best.z };
+  }
+  return null;
+}
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
   if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (lastOption(state, team) || { type: 'end' });
+  const dead = deadStep(state, team); if (dead) return dead;
   const prof = { ...(typeof level === 'object' ? level : DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }

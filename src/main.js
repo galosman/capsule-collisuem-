@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, callable, callerOf, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
@@ -44,7 +44,7 @@ import { inkTilesReady } from './inkTiles.js';
 import { arenaLife } from './inkLife.js';
 import { initInkHud } from './inkHud.js';
 import { initCommanderUI } from './commanderUI.js';
-import { planAction } from './ai.js';
+import { planAction, boneStep } from './ai.js';
 import { autoAction, tilesFor } from './autoPlay.js';
 import { createForesight, thinksAhead } from './foresight.js';
 import { Fx, tween, sleep, ease } from './fx.js';
@@ -146,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.216.0';
+const VERSION = '2.217.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2365,6 +2365,7 @@ async function deathAnim(v, color) {
   { const T = fallen && fallOf(); if (T && T.hero === fallen.type) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(400); return; } }   // she doesn't fade away: fallPlay.js goes on from here
   if (v) await maybeFinish(v);
   sayDeath(v, by);
+  if (fallen && callable(state, fallen) && !isBones(fallen)) logLine('<b>' + nm(callerOf(state, fallen.team)) + '</b> can still call <b>' + nm(fallen) + '</b> back: watch the number where they fell.', sideOf(fallen));
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
   if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
@@ -3070,13 +3071,52 @@ async function playSpread(ev) {
   logLine(((STORY_BATTLES[match.fight] || {}).spread || 'The crimson spreads') + ': ' + ev.tiles.length + ' more tiles burn.', 'e');
   await sleep(420);
 }
+// v2.217 Valen's ULT (Justin: "we just put insane aura around it") and his skeletons (the same drawings, short and plain). Rules: deadCall.js
+const deadPlay = { fx, sfx, juice: () => settings.juice !== false, power: (v) => powerUp(v, { monster: true }), release: (v) => powerRelease(v) };
+async function playDead(ev, tk) {
+  const c = U(ev.unitId), v = views.get(c.id), ok = () => tk === runToken, who = '<b>' + nm(c) + '</b>'; if (!v) return;
+  for (const id of ev.ids) { const o = views.get(id); if (o) o.root.visible = false; }   // not there yet: they stand up when he points
+  await camWait([c], 80); if (!ok()) return;
+  if (ev.type === 'recall') {
+    v.castUntil = gameNow() + 2300; fx.text('RISE!', up(v.root.position, 2.6), { color: '#8ff5ea', size: 0.8, life: 1.8 });
+    await callTheDead(deadPlay, v, sleep, ok); if (!ok()) return;
+  } else {
+    let ms = 0; if (v.ink && v.ink.seq && v.ink.seq('call')) { ms = v.ink.play('call'); v.castUntil = gameNow() + ms; }
+    sfx.windup(); await sleep(ms ? ms * 0.38 : 260); if (!ok()) return; fx.ring(v.root.position, 0x66f0e6, { max: 1.8, life: 0.6 });
+  }
+  await playWave({ ids: ev.ids, called: true, log: who + (ev.type === 'recall' ? ' calls the fallen back: ' + ev.ids.map((id) => '<b>' + nm(U(id)) + '</b>').join(', ') + '.' : ' raises a <b>Skeleton</b>.'), team: ev.team });
+}
+// Where somebody fell who can still be called back: a skull in cold fire and the number of turns that are left.
+const fallenGroup = new THREE.Group(), fallenTex = new Map(); scene.add(fallenGroup);
+function fallenTexture(n) {
+  if (fallenTex.has(n)) return fallenTex.get(n);
+  const c = document.createElement('canvas'); c.width = 160; c.height = 96; const g = c.getContext('2d'); g.lineJoin = 'round';
+  g.fillStyle = '#04201eee'; g.strokeStyle = '#66f0e6'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 144, 80, 26) : g.rect(8, 8, 144, 80); g.fill(); g.stroke();
+  g.fillStyle = '#c8fff8'; g.beginPath(); g.arc(50, 42, 22, 0, 7); g.fill(); g.fillRect(38, 54, 24, 20); g.fillStyle = '#04201e'; g.beginPath(); g.arc(42, 43, 6, 0, 7); g.arc(58, 43, 6, 0, 7); g.fill(); g.fillRect(44, 64, 3, 10); g.fillRect(53, 64, 3, 10);
+  g.fillStyle = '#fff'; g.font = '900 54px system-ui,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 112, 51);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; fallenTex.set(n, t); return t;
+}
+function syncFallen(T) {
+  const at = new Map(); if (started && !titleLive) for (const u of state.units) if (u.fell && callable(state, u)) { const k = key(u.x, u.z), o = at.get(k); if (!o || o.fell < u.fell) at.set(k, u); }
+  let i = 0; for (const u of at.values()) {
+    let s = fallenGroup.children[i]; if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })); s.renderOrder = 10; fallenGroup.add(s); }
+    i++; const m = fallenTexture(u.fell > 2 ? 2 : u.fell); if (s.material.map !== m) { s.material.map = m; s.material.needsUpdate = true; }
+    const p = uPos(u), k = u.fell <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + 0.42 + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
+  }
+  for (; i < fallenGroup.children.length; i++) fallenGroup.children[i].visible = false;
+}
+// Your own skeletons (Practice for now) act by themselves as you end your turn.
+async function bonesTurn(tk) {
+  if (!wakeBones(state, 'player')) return; let a;
+  for (let n = 0; n < 24 && !state.winner && (a = boneStep(state, 'player')); n++) { if (!await playAiAction(a, 'player', tk)) return; await sleep(160); if (tk !== runToken) return; }
+}
 async function playWave(ev) {
   const us = ev.ids.map(U).filter(Boolean); if (!us.length) return;
   const king = ev.called ? null : state.units.find((u) => u.alive && u.type === (STORY_BATTLES[match.fight] || {}).caller), kv = king && views.get(king.id);
-  if (kv) { const tk = runToken; await camWait([king], 80); kv.castUntil = gameNow() + 2300; await callTheDead({ fx, sfx, juice: () => settings.juice !== false }, kv, sleep, () => tk === runToken); if (tk !== runToken) return; }
+  if (kv) { const tk = runToken; await camWait([king], 80); kv.castUntil = gameNow() + 2300; await callTheDead(deadPlay, kv, sleep, () => tk === runToken); if (tk !== runToken) return; }
   await camWait(us, 150); syncViews();
-  for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } sfx.windup(); fx.flash(up(p, 0.8), 0xff3a4a, { size: 2.4 }); fx.burst(up(p, 0.4), 0xff3a4a, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
-  logLine(((STORY_BATTLES[match.fight] || {}).arrive || 'Reinforcements') + ': ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
+  for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } const cold = !!(STORY_BATTLES[match.fight] || {}).caller || ev.called, col = cold ? 0x66f0e6 : 0xff3a4a; if (v && v.ink && v.ink.has('rise')) { v.ink.setFrame('rise'); v.castUntil = gameNow() + 620; after(620, () => { if (U(u.id) && U(u.id).alive) v.ink.setFrame(restFrame(v)); }); } sfx.windup(); fx.flash(up(p, 0.8), col, { size: 2.4 }); fx.burst(up(p, 0.4), col, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
+  if (ev.log) logLine(ev.log, ev.team === 'player' ? 'p' : 'e'); else logLine(((STORY_BATTLES[match.fight] || {}).arrive || 'Reinforcements') + ': ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
   await sleep(300);
 }
 // Gold tiles to reach + the objective chip under the turn counter (story fights only).
@@ -3165,7 +3205,7 @@ function caughtEnding(tk) {
 }
 // v2.208 a boss fight in phases: the scenes in between, and how it ends (phasePlay.js; the words are the battle's `scenes` and `last`).
 const phasePlay = createPhasePlay({
-  ...storyPlay, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); },
+  ...storyPlay, power: deadPlay.power, release: deadPlay.release, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); },
   quiet: (on) => { quietNow = on; updateMusic(); }, rest: (v) => { if (v.ink) v.ink.setFrame(restFrame(v)); }
 });
 const phaseScene = steady((steps, ev, tk) => phasePlay.play(steps, ev, tk));
@@ -3415,6 +3455,7 @@ async function endPlayerTurn() {
   const tk = runToken;
   refreshUI();
   coach.note('end');
+  await bonesTurn(tk); if (tk !== runToken) return; if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
 }
 
@@ -3464,6 +3505,9 @@ async function playAiAction(a, team, tk) {
   } else if (a.type === 'shield') {
     const ev = performShield(state, U(a.unitId), a.size, a.x, a.z, dice()); if (!ev) return false;
     refreshUI(); await playShield(ev, tk); if (tk !== runToken) return false;
+  } else if (a.type === 'recall' || a.type === 'bones') {
+    const ev = (a.type === 'recall' ? performRecall : performBones)(state, U(a.unitId)); if (!ev) return false;
+    ringId = null; refreshUI(); await playDead(ev, tk); if (tk !== runToken) return false;
   } else if (a.type === 'snap') {
     const ev = performSnap(state, U(a.unitId)); if (!ev) return false;
     await playSnap(ev, tk); if (tk !== runToken) return false;
@@ -3546,6 +3590,7 @@ async function runAuto() {
   ringId = null; autoRun = -1; focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   if (!autoOn) { busy = false; refreshUI(); checkAutoEnd(); return; }
+  await bonesTurn(tk); if (tk !== runToken) return; if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
 }
 function stepAuto() { if (autoOn && autoRun !== runToken && autoOk() && playerCanAct()) runAuto(); }
@@ -5724,6 +5769,7 @@ const auraSeen = (u) => u.alive && (u.team === 'player' || (!unseen(u) && !teamF
 function auraRest(u) {
   if (!started || !auraSeen(u) || isProp(u)) return 0;
   if (u.type === 'kaelArbiter') return isHold(state) ? Math.min(1, 0.25 + 0.2 * state.turnNumber) : 0.6;
+  if (u.type === 'valenBoss') return state.units.some((q) => q.fell && q.team === u.team && callable(state, q)) ? 0.7 : 0;   // somebody is down and he can call them back
   if (u.type === 'thermaFire') return hasSpriteArt('thermaFire') ? 0.35 : 0.85;   // the fire never goes out; her drawings have flames of their own
   if (u.zerk) return views.get(u.id).ink && views.get(u.id).ink.form !== 'zerk' ? 0 : 0.9;
   if (u.status && AURA_ULTS.some((k) => u.status[k])) return 0.8;
@@ -5889,7 +5935,7 @@ function frame() {
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
   for (const f of arena.anim) f(T);
-  syncRings(T, dt); syncShields(T, dt);
+  syncRings(T, dt); syncShields(T, dt); syncFallen(T);
   for (const o of arena.group.children) if (o.userData.farSide) { const [fx, fz] = o.userData.farSide; o.visible = fx * camera.position.x + fz * camera.position.z < 0; }   // signs that would only show their backs
   for (const v of views.values()) {
     if (!v.root.visible) continue;
@@ -6158,7 +6204,7 @@ window.__capsuleReady = true;
 window.__capsule = {
   gallery: galleryState, ultRule: ULT_RULE,
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
-  rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
+  fallenMarks: () => fallenGroup.children.filter((s) => s.visible).length, rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
   boardInk: () => { const r = { blocked: state.board.flat().filter((t) => t === 'Pillar' || t === 'Crate').length, woods: state.board.flat().filter((t) => t === 'Forest').length, lines: 0, feet: 0, trees: 0, shown: false }; board.group.traverse((o) => { if (o.userData.brushLine) r.lines++; r.feet += o.userData.feet || 0; if (o.userData.trees) { r.trees += o.userData.trees; r.shown = o.visible; } }); return r; },

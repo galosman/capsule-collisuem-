@@ -19,11 +19,12 @@ const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8',
 // Resolves just after he points: that is when the dead stand up; the drawings run on by themselves. Also used when he calls them back later (playWave).
 const COLD = 0x66f0e6, CALL = 1000 / 6;   // one drawing (fps 6 in the manifest)
 export async function callTheDead(d, v, beat, ok = () => true) {
-  const p = v.root.position; if (v.ink && v.ink.seq && v.ink.seq('ult')) v.ink.play('ult');
+  const p = v.root.position; if (d.power) d.power(v);   // the aura builds while he drives the sword down, and bursts as he points
+  if (v.ink && v.ink.seq && v.ink.seq('ult')) v.ink.play('ult');
   d.sfx.windup(); await beat(CALL * 2); if (!ok()) return;
   d.sfx.ultDrop(); if (d.juice()) d.fx.kick(0.35); d.fx.ring(p, COLD, { max: 2.2, life: 0.7 }); await beat(CALL); if (!ok()) return;
   for (let i = 0; i < 3; i++) { d.fx.ring(p, COLD, { max: 2 + i, life: 0.7 }); await beat(CALL); if (!ok()) return; }
-  await beat(CALL); if (!ok()) return; d.sfx.swoosh(); await beat(CALL * 2.5);   // long enough to see the skeletons climb out
+  await beat(CALL); if (!ok()) return; if (d.release) d.release(v); d.sfx.swoosh(); await beat(CALL * 2.5);   // long enough to see the skeletons climb out
 }
 
 export function createPhasePlay(d) {

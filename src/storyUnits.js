@@ -12,6 +12,7 @@ import { COLD_UNITS } from './coldStory.js';
 import { HUNT_UNITS } from './beakHunt.js';
 import { ROAD_UNITS } from './seraRoad.js';
 import { RESCUE_UNITS } from './thermaRescue.js';
+import { BONE_UNITS } from './deadCall.js';
 import { VALEN_UNITS } from './valenFight.js';
 import { RAFI_UNITS } from './rafiRoad.js';
 import { THERMA_FIRE } from './fireTherma.js';
@@ -23,7 +24,7 @@ import { SERPENT, ARCHERS } from './serpentTuning.js';
 const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, atk, def };
 
 export const STORY_UNITS = {
-  ...VALEN_UNITS,   // v2.208 Therma vs. Valen (valenFight.js)
+  ...VALEN_UNITS, ...BONE_UNITS,   // v2.208 Therma vs. Valen (valenFight.js)
   ...RESCUE_UNITS,   // v2.192 Therma's first rescue (thermaRescue.js)
   ...RAFI_UNITS,   // v2.183 Rafi and the bandits (rafiRoad.js)
   ...ROAD_UNITS,   // v2.177 the toll bridge (seraRoad.js)
