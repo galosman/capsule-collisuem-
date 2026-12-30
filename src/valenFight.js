@@ -198,7 +198,7 @@ export const VALEN_UNITS = {
   warSora: {
     name: 'Sora', element: 'Neutral', human: true, hp: 104, atk: 21, def: 15, move: 4, range: 1, crit: 0.05, model: 'warSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
     role: 'Medic', trait: 'Human (Neutral). Everything in her bag that needed a battery is dead. The bandages aren\'t.',
-    ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, desc: 'Heals an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
+    ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, self: true, desc: 'Heals herself or an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
   warNadia: {
     name: 'Nadia', element: 'Neutral', human: true, hp: 122, atk: 29, def: 17, move: 3, range: 1, crit: 0.1, model: 'warNadia', coat: 0x34302c, hat: 0x1e1814, unitClass: 'melee',

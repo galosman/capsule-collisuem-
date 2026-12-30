@@ -2378,7 +2378,7 @@ export function abilityTargets(state, u) {
   } else if (ab.id === 'waypoint') {
     for (const a of allies) if (canSwap(state, u, a, ab.range)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'offering') {
-    for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
+    for (const a of allies) if ((a !== u || ab.self) && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'mend') {   // v2.204 Lucien: every tile whose 3x3 holds somebody hurt (`area`; a tap on another tile moves the drawing)
     for (const t of mendArea(u.x, u.z, SIZE, ab.range)) if (!sealed(state, u, t) && mendees(state, u, t.x, t.z).length) out.push({ x: t.x, z: t.z, area: mendArea(t.x, t.z, SIZE, ab.radius) });
   } else if (ab.id === 'spot') {

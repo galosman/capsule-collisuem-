@@ -144,7 +144,7 @@ export const RESCUE_UNITS = {
   rescueSora: {
     name: 'Sora', element: 'Neutral', human: true, hp: 96, atk: 18, def: 13, move: 4, range: 1, crit: 0.05, model: 'rescueSora', coat: 0xd86a2a, hat: 0x15161c, unitClass: 'melee',
     role: 'Medic', trait: 'Human (Neutral). First day on the job. Fast, brave, and already bandaged.',
-    ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, desc: 'Heals an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
+    ability: { id: 'offering', name: 'Hold Still', kind: 'ally', cost: 1, range: 1, heal: 20, self: true, desc: 'Heals herself or an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
   panicMechanic: {
     name: 'Scared Mechanic', element: 'Neutral', human: true, hp: 92, atk: 25, def: 13, move: 2, range: 1, crit: 0.05, model: 'panicMechanic', coat: 0xc8662a, hat: 0x3a2a20, unitClass: 'melee',

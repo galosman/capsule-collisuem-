@@ -1,6 +1,6 @@
 // v2.208 Therma vs. Valen: three phases that no amount of damage can skip, forms the story locks, the two who re-rise, the words.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { hardBoss, medicSeen, wakeBones, createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds, performRecall, performBones, bonesBlocked, fallenOf, callable, isBones, stunned, movableTiles, monstersLeft, previewDamage } from '../src/rules.js';
+import { abilityTargets, hardBoss, medicSeen, wakeBones, createState, endTurn, performAttack, performAbility, phaseShift, phaseNow, phaseWaits, moodHeld, shieldBlocked, abilityBlocked, mulberry32, CONFIG, kingOf, kingNeeds, performRecall, performBones, bonesBlocked, fallenOf, callable, isBones, stunned, movableTiles, monstersLeft, previewDamage } from '../src/rules.js';
 import { storyBattle, STORY_BATTLES } from '../src/storyBattles.js';
 import { VALEN_BATTLE, VALEN_SCENES, VALEN_SPEAKERS, VALEN_ZONE, VALEN_MISSION } from '../src/valenFight.js';
 import { grownFor } from '../src/storyPassive.js';
@@ -143,4 +143,10 @@ test('two blows that together win the fight are never split: Therma or the comma
     assert.equal(s.winner, 'enemy', who);
     t.alive = true; s.winner = null; t.hp = t.maxHp; b.acted = b.attackedAt = null; s.ap = 6; assert.equal(winningBlow(s, 'enemy'), null, 'no win in it, no chasing');
   }
+});
+
+test('Sora can heal herself, here and in Therma\'s prologue; the other healers with that skill can\'t (v2.221)', () => {
+  const s = createState({ seed: 3, ...storyBattle('valen') }), a = s.units.find((u) => u.type === 'warSora'); s.ap = 8; a.hp = 50;
+  assert.ok(abilityTargets(s, a).some((t) => t.unitId === a.id)); assert.ok(performAbility(s, a, a.x, a.z)); assert.equal(a.hp, 70); assert.equal(s.ap, 7); assert.ok(!a.mended, 'healing herself is not what the boss hunts');
+  assert.ok(CONFIG.monsters.rescueSora.ability.self); assert.ok(!CONFIG.monsters.trayServant.ability.self);
 });

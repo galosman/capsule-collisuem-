@@ -146,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.220.0';
+const VERSION = '2.221.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1478,7 +1478,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
-  if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>Offering</b> to ' + nm(t) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
+  if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> on ' + (t === s ? 'herself' : nm(t)) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
   if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
   if (pick.how) {   // v2.205 nobody left to talk to: herself
     const calm = pick.how === 'calm', list = calm ? GLASSES.still : GLASSES.fire, n = Math.round(100 * list[ab.again ? list.length - 1 : (calm ? stillOf(s) : fireOf(s)) + 1]);
@@ -2747,7 +2747,7 @@ async function showAbility(ev, fx, sfx) {
     for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
     syncStatus(); await sleep(260);
-    logLine('<b>' + nm(u) + '</b> serves an Offering to ' + nm(U(ev.targetId)) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side); if (ev.targetId !== u.id) sayFor('help', u.id, ev.targetId);
+    logLine('<b>' + nm(u) + '</b> ' + (ev.targetId === u.id ? 'patches herself up' : u.type === 'trayServant' ? 'serves an Offering to ' + nm(U(ev.targetId)) : 'uses ' + abilityOf(u).name + ' on ' + nm(U(ev.targetId))) + ': +' + ev.heals[0].heal + ' HP' + (ev.cleansed ? ', cleansed' : '') + '.', side); if (ev.targetId !== u.id) sayFor('help', u.id, ev.targetId);
   } else if (ev.id === 'lastCall') {   // v2.71 London Beak, hat on: one clean thrust
     const t = U(ev.targetId), q = uPos(t), red = 0xff2a34;
     if (!(v.ink && v.ink.seq && v.ink.seq('skill'))) { await faceTo(v, p, q, 120); sfx.windup(); await sleep(140); }

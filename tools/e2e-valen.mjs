@@ -39,6 +39,13 @@ ok(await until(() => window.__capsule.spriteLoadsLeft() === 0, null, 60000), 'th
 
 ok(await song('blackened-pier'), 'part 1 plays Vigil');
 
+// SORA=1 = only this part: Sora patches herself up with a real tap (v2.221)
+if (process.env.SORA) {
+  await ev(() => { const c = window.__capsule, s = c.state, u = s.units.find((q) => q.type === 'warSora'); for (const q of s.units) if (q !== u && q.team === 'player') q.hp = q.maxHp; u.hp = 50; s.ap = 8; c.syncViews(); c.select(u.id); }); await wait(900);
+  await click('#btnAbility'); await wait(1300); const p = await ev(() => { const u = window.__capsule.state.units.find((q) => q.type === 'warSora'); return window.__capsule.screenOf(u.x, u.z); }); await (w < 1000 ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y)); await wait(600); await shot('sora'); console.log(await page.textContent('#preview'), '|', await page.textContent('#btnAbility'));
+  await click('#btnAbility'); await wait(1500); ok(await ev(() => { const s = window.__capsule.state; return s.units.find((q) => q.type === 'warSora').hp === 70 && s.ap === 7; }), 'Sora heals herself for 1 AP'); ok(await ev(() => JSON.stringify(window.__capsule.logRows().slice(-3)).includes('patches herself up')), 'and the log says so');
+  ok(!logs.filter((l) => !/^\[warning\]/.test(l)).length, 'no errors'); await browser.close(); process.exit();
+}
 // DEAD=1 = only this part: his ULT and the skeletons. Run it next to the full test.
 if (process.env.DEAD) {
 ok(await reach(1), 'phase 2'); await wait(300); await click('#ppSkip'); ok(await mine(), 'skipped'); ok(await song('blackened-pier'), 'the ice too, from where it was: ' + await ev(() => window.__capsule.musicTrack().at.toFixed(1)) + ' s'); await wait(400);
