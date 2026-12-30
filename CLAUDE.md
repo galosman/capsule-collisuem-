@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.223.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.224.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -565,6 +565,7 @@ Current version: **2.223.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Rules in rules.js: `state.strings` (gone when unused), `redirect` = the string around the commander `hooks` (event field `ties`), `syncStrings` after every action + move, `leashes` in reachable. abilityTargets has one entry per pair: `how` = the other end ('u:<id>' or 't:x,z'), `to` = where it is. AI `stringChoice`.
   - Taps: first person = tied to him, next tap moves the other end, the same end again or CONFIRM = go.
   - Sims, stand-in before / after: Valen 24 / 26%, rescue 100 / 98%, London Beak 8, 9, 11 / 9, 8, 10%. At 2 AP it was 16% against Valen. Tests `tests/stringLoop.test.mjs`, `tools/e2e-string.mjs W H tag` (ART=classic, URL env without a query for live).
+  - v2.224 Kwame's fighting art (Justin's six sheets, originals /mnt/project-files/kwame/sheets/): sprite id `kwame` (leather jacket, rope dart) for warKwame, rescueKwame, huntGuard (`as`), cut by `python3 -I tools/cut-kwame.py SHEETS_DIR [preview.jpg]` (needs scipy; a redrawn sheet = same file name, run it again). `throw` = the wind-up + throw sheets in one loop, `attack` and `skill` reuse it. Idle, hit and walk are mirrored (he faces left on those sheets), so the rope changes hands as he winds up. Walk plays 1, 3, 2, 4. The old `tcKwame` (olive jacket, clipboard) stays for the war room, the press conference and Rafi's meeting (Claude's pick). Test `tools/e2e-kwameart.mjs W H tag`.
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):
   - Result sheet: `#resultBody` scrolls, `#resultBtns` is always on screen. Taps are ignored for `RESULT_HOLD` 500 ms (`holdResult` in main.js), so a last tap of the fight can't start the next one. Unlocks are lines in `#resultRun` (`col.line`), no toast; `#btnFlex.dot` = something new in CUSTOMIZE (`settings.flexNew`). New things a win can bring = a line there, never a popup.
   - Skill texts: `src/skillText.js` `SHORT` = one plain sentence per ability / dash id (`MAX` 86 characters), the full rules stay in the data and show behind MORE (cards, Edit Team). A NEW SKILL needs a SHORT line (tested, numbers in it have to match).

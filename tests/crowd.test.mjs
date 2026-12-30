@@ -31,7 +31,7 @@ test('they step aside for you, and some go home at night', () => {
 test('all 20 of Justin\'s people are there: 16 in the city, the four assistants in the war room, Kwame in The Night Walk', () => {
   const city = ZONES.therma.npcs.map((n) => n.art), team = TEAM.map((n) => n.art); assert.equal(new Set([...city, ...team]).size, 20); assert.deepEqual(team, ['tcKwame', 'tcSora', 'tcRafi', 'tcNadia']);
   for (const id of [...city, ...team]) { assert.ok(man[id] && man[id].lazy, id); assert.ok(fs.existsSync(new URL(`../assets/sprites/${id}.png`, import.meta.url))); }
-  assert.equal(man.huntGuard.as, 'tcKwame'); assert.equal(HUNT_SPEAKERS.huntGuard.name, 'Kwame'); assert.ok(HUNT_ZONE.npcs.some((n) => n.art === 'huntGuard'));
+  assert.equal(man.huntGuard.as, 'kwame'); assert.equal(HUNT_SPEAKERS.huntGuard.name, 'Kwame'); assert.ok(HUNT_ZONE.npcs.some((n) => n.art === 'huntGuard'));
 });
 test('the banter: only the four, short enough for a phone, everybody gets a turn', () => {
   const ids = TEAM.map((n) => n.id), said = new Set();

@@ -63,7 +63,7 @@ export const VALEN_ZONE = {
 /* ------------------------------ the words ------------------------------ */
 export const VALEN_SPEAKERS = {
   warTherma: { name: 'Therma', color: '#6ec8ff', img: 'assets/avatars/therma.webp' },
-  warKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'tcKwame.png' },
+  warKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
   warSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
   warNadia: { name: 'Nadia', color: '#b8a8ff', img: FACE + 'tcNadia.png' },
   warValen: { name: 'Valen', color: '#ff7a7a', img: FACE + 'valen.png' }
@@ -98,7 +98,7 @@ export const VALEN_SCENES = {
 };
 export const VALEN_MISSION = {
   id: 'valenWar', zone: 'warfield', name: 'Crimsonburg', base: 'therma', party: [], chapter: true,
-  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcKwame', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
+  art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'tcSora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
   coda: 'Prototype: how this ends isn’t written yet.',
   steps: [
     { k: 'scene', id: 'vl-gate' },
@@ -192,7 +192,7 @@ export const VALEN_UNITS = {
     ability: { id: 'attend', name: 'For My King', kind: 'ally', cost: 0, range: 5, once: true, heal: 14, ward: 20, desc: 'Lifts her lantern for her king within 5 tiles and gives him what he needs most: takes off whatever holds him, else a shield (20 damage) if two or more stand next to him, else 14 health if he is hurt, else +25% damage and +1 move this turn. Never the same shield or heal twice in a row. Free, once per turn.' }
   },
   warKwame: {
-    name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 24, def: 22, move: 3, range: 1, crit: 0.05, model: 'warKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
+    name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 24, def: 22, move: 3, range: 1, crit: 0.05, model: 'warKwame', coat: 0x2e2c2a, hat: 0x1e1814, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). Eight years with Therma. His radio is quiet for the first time.',
     ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },

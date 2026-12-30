@@ -37,9 +37,9 @@ export const BLAST_STREET = {
 
 /* ------------------------------ the words ------------------------------ */
 export const RESCUE_SPEAKERS = {
-  rescueKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'tcKwame.png' },
+  rescueKwame: { name: 'Kwame', color: '#ffc46a', img: FACE + 'kwame/face.png' },
   rescueSora: { name: 'Sora', color: '#9fe8d8', img: FACE + 'tcSora.png' },
-  rescueMan: { name: 'The man with the radio', color: '#ffc46a', img: FACE + 'tcKwame.png' },
+  rescueMan: { name: 'The man with the radio', color: '#ffc46a', img: FACE + 'kwame/face.png' },
   rescueMedic: { name: 'The medic', color: '#9fe8d8', img: FACE + 'tcSora.png' }
 };
 const line = (who) => (text, more) => ({ who, text, ...more });
@@ -88,7 +88,7 @@ export const RESCUE_SCENES = {
     T('…Eleventh floor. Nine o’clock. Next patient isn’t until ten.')
   ]
 };
-export const RESCUE_ART = ['rescueTherma', 'rescueKwame', 'rescueSora', 'panicMechanic', 'panicCourier', 'panicClerk', 'tcKwame', 'tcSora', 'tcCarlos', 'tcLuca', 'tcIsaiah', 'tcPriya', 'tcEli', 'tcElena', 'tcLin'];
+export const RESCUE_ART = ['rescueTherma', 'rescueKwame', 'rescueSora', 'panicMechanic', 'panicCourier', 'panicClerk', 'tcSora', 'tcCarlos', 'tcLuca', 'tcIsaiah', 'tcPriya', 'tcEli', 'tcElena', 'tcLin'];
 export const RESCUE_STEPS = [
   { k: 'scene', id: 'th-run', zone: 'blastStreet', stand: [3.5, 7.5, Math.PI / 2] },
   { k: 'walk', id: 'th-street', to: [14.5, 8], r: 1.9, goal: 'Get to the people fighting' },
@@ -138,7 +138,7 @@ export const RESCUE_UNITS = {
     ability: GLASSES_ABILITY
   },
   rescueKwame: {
-    name: 'Kwame', element: 'Neutral', human: true, hp: 138, atk: 23, def: 19, move: 3, range: 1, crit: 0.05, model: 'rescueKwame', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
+    name: 'Kwame', element: 'Neutral', human: true, hp: 138, atk: 23, def: 19, move: 3, range: 1, crit: 0.05, model: 'rescueKwame', coat: 0x2e2c2a, hat: 0x1e1814, unitClass: 'defender',
     role: 'Garage Guard', trait: 'Human (Neutral). Came with a flashlight and a radio that won\'t turn off.',
     ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },

@@ -82,7 +82,7 @@ export const HUNT_SPEAKERS = {
   huntCoalman: { name: 'Coalman', color: '#d8b890', img: FACE + 'ldnCoalman.png' },
   huntConstable: { name: 'Constable', color: '#a8c0e8', img: FACE + 'ldnConstable.png' },
   huntBrother: { name: 'The Brother', color: '#ffd890', img: FACE + 'slumLamplighter.png' },
-  huntGuard: { name: 'Kwame', color: '#b8c890', img: FACE + 'tcKwame.png' },
+  huntGuard: { name: 'Kwame', color: '#b8c890', img: FACE + 'kwame/face.png' },
   huntBeak: { name: 'London Beak', color: '#ff6a5a', img: FACE + 'londonBeak.png' }
 };
 
@@ -252,7 +252,7 @@ export const HUNT_UNITS = {
   },
   // Kwame is Justin's drawing; the brother still has stand-in art (Ashford's lamplighter).
   huntGuard: {
-    name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'huntGuard', coat: 0x5a5a34, hat: 0x1e1814, unitClass: 'defender',
+    name: 'Kwame', element: 'Neutral', human: true, hp: 148, atk: 22, def: 22, move: 2, range: 1, crit: 0.05, model: 'huntGuard', coat: 0x2e2c2a, hat: 0x1e1814, unitClass: 'defender',
     role: 'Tank', trait: 'Human (Neutral). One of Therma\'s people, sent to bring everybody home. Slow.',
     ability: STRING_ABILITY   // String Loop (stringLoop.js), the same for every Kwame
   },

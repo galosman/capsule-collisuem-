@@ -149,7 +149,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.223.0';
+const VERSION = '2.224.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2635,9 +2635,11 @@ async function showAbility(ev, fx, sfx) {
   const color = elemColor(u.type), p = uPos(u), side = u.team === 'player' ? 'p' : 'e';
   ringId = u.id; ringColor = 0xffc23a;
   fx.text(ev.id === 'nova' && ev.phase === 'fire' ? 'NOVA CANNON!' : (ev.name || 'Nova Cannon').toUpperCase(), up(p, 0.45), { color: '#ffd36b', size: 0.72, life: 1.1 });
+  if (ev.id === 'stringLoop') throwing = { by: u.id, until: gameNow() + 2500 };   // v2.224 the rope shows once it has left his hand
   if (v.ink && v.ink.seq && v.ink.seq('skill')) {   // v2.55 drawn ability gesture (Orphan Man's Shield Projection), then the effect
     const hitAt = ev.id === 'lastCall' ? 0.74 : ev.id === 'eruption' ? 0.3 : 0.55;   // the thrust is late in his swing; the burst still winds up below
     if (ev.id === 'eruption') await faceTo(v, p, world(ev.at.x, ev.at.z), 140);
+    if (ev.targetId && ev.id === 'stringLoop') { const a = U(ev.targetId), b = ev.to.unitId ? U(ev.to.unitId) : null; await faceTo(v, p, uPos([a, b].find((o) => o && o !== u) || a), 120); }
     if (ev.targetId && ev.id === 'lastCall') await faceTo(v, p, uPos(U(ev.targetId)), 120);
     const ms = v.ink.play('skill'); await sleep(ms * hitAt);
     after(ms * (1 - hitAt) + 200, () => { if (v.ink.state === 'skill') v.ink.setFrame(restFrame(v)); });
@@ -2830,6 +2832,7 @@ async function showAbility(ev, fx, sfx) {
     await finishHits(ev.hits, 0x3fe08a);
     logLine('<b>' + nm(u) + '</b> lands a Horus Strike on ' + nm(t) + ' (ignores half DEF): ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.', side);
   } else if (ev.id === 'stringLoop') {   // v2.223 Kwame throws a loop (the rope itself: syncStrings)
+    throwing = null;
     const a = U(ev.targetId), b = ev.to.unitId ? U(ev.to.unitId) : null, far = [a, b].find((o) => o && o !== u) || a, q = uPos(far), end = b ? uPos(b) : world(ev.to.x, ev.to.z);
     await faceTo(v, p, q, 140); sfx.swoosh(); await tween(260, (k) => { if (v.ink) v.ink.lean = -0.16 * Math.sin(k * Math.PI) * screenSide(q.clone().sub(p).setY(0), 1); });
     if (v.ink) v.ink.lean = 0; sfx.block(); for (const at of [uPos(a), end]) fx.ring(at, 0xffd98a, { max: 1.3, life: 0.45 });
@@ -3155,14 +3158,14 @@ function syncFallen(T) {
   for (; i < fallenGroup.children.length; i++) fallenGroup.children[i].visible = false;
 }
 // Kwame's strings, and the one you are about to throw. A string that goes before its time says so.
-const stringViews = new Map(), ropeName = (t) => { const w = seenAt(t.x, t.z); return w ? nm(w).toLowerCase() : terrainAt(state, t.x, t.z) === 'Crate' ? 'crate' : 'pillar'; };
+let throwing = null; const stringViews = new Map(), ropeName = (t) => { const w = seenAt(t.x, t.z); return w ? nm(w).toLowerCase() : terrainAt(state, t.x, t.z) === 'Crate' ? 'crate' : 'pillar'; };
 function ropeEnd(id, at) {
   if (!id) return { p: up(world(at.x, at.z), 0.42), r: 0.6 };
   const u = U(id), v = views.get(id); return u && v && u.alive && !unseen(u) ? { p: up(v.root.position, 0.42), r: v.giant ? 1 : 0.4 } : null;
 }
 function syncStrings(T, dt) {
   const want = new Map(); if (started && !titleLive) {
-    for (const t of stringsOf(state)) want.set([t.by, t.a, t.b, t.at && t.at.x, t.at && t.at.z].join(), { a: t.a, b: t.b, at: t.at, foe: t.team === 'enemy' });
+    for (const t of stringsOf(state)) if (!(throwing && throwing.by === t.by && gameNow() < throwing.until)) want.set([t.by, t.a, t.b, t.at && t.at.x, t.at && t.at.z].join(), { a: t.a, b: t.b, at: t.at, foe: t.team === 'enemy' });
     const s = aim && aimPick && U(aim); if (s && !busy && abilityOf(s) && abilityOf(s).id === 'stringLoop') { const a = seenAt(aimPick.x, aimPick.z), at = spotOf(aimPick.how); if (a) want.set('aim' + a.id + aimPick.how, { a: a.id, b: at ? null : aimPick.how.slice(2), at, ghost: true }); }
   }
   for (const [k, o] of want) if (!stringViews.has(k)) { const g = buildString(o.foe, o.ghost); scene.add(g); stringViews.set(k, { g, grow: 0, ...o }); }
