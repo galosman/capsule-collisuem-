@@ -153,7 +153,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.238.0';
+const VERSION = '2.239.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -167,7 +167,7 @@ const { tester: DEV_TOOLS, dev: DEV, demo: DEMO_ON } = readDevMode(location.sear
 const TESTER = DEV_TOOLS && !DEMO_ON;
 if (TESTER) openTesterUnits();   // before the profile is read, or it would drop them from a saved team
 let ex = null; // exploration hub (explore.js), set up after the renderer exists
-const HUB_THEME = { warfield: 'exploreCrimson', blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', southJob: 'exploreSouth', jobwar: 'exploreTherma', facYard: 'exploreSouth', facDock: 'exploreCrimson', facRoofs: 'exploreSouth', facHall: 'exploreCrimson', facFoundry: 'exploreCrimson', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
+const HUB_THEME = { warfield: 'exploreCrimson', blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', southJob: 'exploreSouth', jobwar: 'exploreTherma', facYard: 'exploreSouth', facDawn: 'exploreParty', southCheer: 'exploreParty', facDock: 'exploreCrimson', facRoofs: 'exploreSouth', facHall: 'exploreCrimson', facFoundry: 'exploreCrimson', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
 const BONE_SOUND = 'assets/audio/skeleton.mp3';

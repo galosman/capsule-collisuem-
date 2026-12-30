@@ -233,7 +233,7 @@ function steam(D, kit, group, size) {
 export function factoryLooks(kit) {
   KIT = kit; const { Merge, finishCity, cellAt, softTexture } = kit;
   function build(zone, grid) {
-    const id = zone.theme, D = pen(kit), W = zone.w, H = zone.h, group = new THREE.Group(), X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z);
+    const id = zone.theme === 'facDawn' ? 'facYard' : zone.theme, D = pen(kit), W = zone.w, H = zone.h, group = new THREE.Group(), X = (x) => x - W / 2, Z = (z) => z - H / 2, at = (x, z) => cellAt(grid, x, z);
     ground(D, id, X, Z, at, W, H);
     const [zn, xw] = zone.walls || [2, 1];   // rows / columns of '#' the north and the west wall stand on
     WALLS[id](D.at(0, Z(zn)), W + 1, 'n'); WALLS[id](D.at(X(xw), Z(H / 2 + zn / 2), HALF), H - zn, 'w'); D.at();
@@ -250,6 +250,7 @@ export function factoryLooks(kit) {
   const night = { clear: 0x10131a, fog: 0x171a22, isoFog: [54, 92], hemi: [0x9cabc8, 0x40301f, 1.5], amb: [0x565564, 0.8], sun: [0xc4d0ea, 1.4], sunPos: [-6, 14, 9] }, inside = { clear: 0x0c0a09, fog: 0x120f0d, isoFog: [54, 90], hemi: [0xc0a890, 0x2c1a10, 1.2], amb: [0x5c4a3c, 0.75], sun: [0xffdcb0, 1.1], sunPos: [-4, 14, 10] };
   const radar = { '#': '#5a3428', W: '#4a3228', '~': '#24454a', '=': '#b0885a', '.': '#4c4844', r: '#6a655e', P: '#726a60', S: '#7a5a40', x: '#7c5d3e', b: '#8a4c2e', w: '#a0562f', o: '#7c5d3e', h: '#d8702a', k: '#6a727a', g: '#a8743a', s: '#ffb45a', t: '#7a6a50', c: '#8a5040', v: '#6a727a', p: '#844b3a', L: '#ffb35a', q: '#0e0f11', a: '#ff8a30', T: '#d0a040', D: '#22252a' };
   return {
+    facDawn: { build, clear: 0x4a4650, fog: 0x5a5458, isoFog: [50, 88], hemi: [0xe0d0c8, 0x5a4434, 1.75], amb: [0x7a6c68, 0.85], sun: [0xffd0a0, 2.1], sunPos: [-10, 11, 9], particles: { color: 0xc8c0b8, fall: 0.4, opacity: 0.25, size: 0.05 }, radar },
     facYard: { build, ...night, particles: { color: 0xa8b0b8, fall: 0.5, opacity: 0.28, size: 0.05 }, radar }, facRoofs: { build, ...night, clear: 0x141823, fog: 0x1c2230, particles: { color: 0xffa860, fall: -0.4, opacity: 0.4, size: 0.04 }, radar: { ...radar, '~': '#0c0f16' } },
     facDock: { build, ...inside, hemi: [0x9aa8a8, 0x2a1e16, 1.15], particles: { color: 0x9ab0b0, fall: 0.25, opacity: 0.22, size: 0.05 }, radar }, facHall: { build, ...inside, particles: { color: 0xffb060, fall: -0.45, opacity: 0.5, size: 0.04 }, radar },
     facFoundry: { build, ...inside, hemi: [0xc89878, 0x4a1c0c, 1.2], amb: [0x6a3a28, 0.8], particles: { color: 0xff9040, fall: -0.9, opacity: 0.75, size: 0.05 }, radar: { ...radar, '~': '#ff7a1e' } }

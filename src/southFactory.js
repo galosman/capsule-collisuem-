@@ -7,8 +7,8 @@
 // "I'd go myself if I wasn't sooo mayor.", Sora "She's a busy gal."), Kwame leading the way, a pretty hard boss BEFORE the search
 // for London Beak, then London Beak, then the ceremony. THE SMUGGLER HIMSELF IS JUSTIN'S, he is still working on him: in here
 // nobody knows his name, his face or what he can do (tested), and the chapter stops at the vault door. When he exists: his fight goes
-// into the foundry (map ARENAS.facFoundry in arenas.js, look `facFoundry`) as the last step, `part` in the mission goes away, and the mother
-// with her child (motherScene.js, MOTHER_STEP) moves from beakHunt.js to right behind it.
+// into the foundry (map ARENAS.facFoundry in arenas.js, look `facFoundry`) as the last step, `part` in the mission goes away, and
+// ...CHEER_STEPS (southCheer.js: the town celebrates outside, then the mother with her child) go right behind it.
 // Claude's picks, not confirmed: every other line, what he smuggles, the way through the factory, all three fights.
 import { SOUTH } from './southZone.js';
 import { ROAD_WARROOM } from './rafiRoad.js';

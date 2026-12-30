@@ -17,6 +17,7 @@ import { VALEN_SCENES, VALEN_SPEAKERS } from './valenFight.js';
 import { BEAST_SCENES } from './quotaBeast.js';
 import { RAFI_SCENES, RAFI_SPEAKERS } from './rafiRoad.js';
 import { JOB_SCENES, JOB_SPEAKERS } from './southFactory.js';
+import { CHEER_SCENES, CHEER_SPEAKERS } from './southCheer.js';
 
 export const CAMPAIGN_SPEAKERS = {
   hero: { name: '{name}', color: '#9fd8ff', img: 'assets/sprites/hero.png' },
@@ -38,7 +39,7 @@ export const CAMPAIGN_SPEAKERS = {
 };
 
 // Return to Aethel speaks through roles, so the search party can be swapped in one place (searchParty.js).
-Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RESCUE_SPEAKERS, VALEN_SPEAKERS, RAFI_SPEAKERS, JOB_SPEAKERS, BAR_SPEAKERS, THERMA_SPEAKERS);
+Object.assign(CAMPAIGN_SPEAKERS, LEVEL5_SPEAKERS, SQUARE_SPEAKERS, WAGON_SPEAKERS, COLD_SPEAKERS, HUNT_SPEAKERS, PRESS_SPEAKERS, ROAD_SPEAKERS, RESCUE_SPEAKERS, VALEN_SPEAKERS, RAFI_SPEAKERS, JOB_SPEAKERS, CHEER_SPEAKERS, BAR_SPEAKERS, THERMA_SPEAKERS);
 for (const [role, id] of Object.entries(SEARCH_PARTY.voices)) CAMPAIGN_SPEAKERS[role] = CAMPAIGN_SPEAKERS[id];
 
 export const CAMPAIGN_SCENES = {
@@ -239,6 +240,7 @@ export const CAMPAIGN_SCENES = {
   ...RESCUE_SCENES,   // v2.192
   ...VALEN_SCENES,   // v2.208 Therma vs. Valen (valenFight.js)
   ...BEAST_SCENES,   // v2.232 the Quota beast (quotaBeast.js)
+  ...CHEER_SCENES,   // v2.239 the town celebrates (southCheer.js)
   ...JOB_SCENES,   // v2.238 Therma's S class mission, the ironworks in the South (southFactory.js)
   ...RAFI_SCENES,   // v2.183 Rafi on the road, meeting Therma (rafiRoad.js)
   ...ROAD_SCENES,   // v2.177 the road northeast (seraRoad.js)

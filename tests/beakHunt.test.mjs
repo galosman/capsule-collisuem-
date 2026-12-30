@@ -88,9 +88,8 @@ test('the drawings he and the others wear exist', async () => {
   const fs = await import('node:fs'), man = JSON.parse(fs.readFileSync(new URL('../assets/sprites/manifest.json', import.meta.url)));
   for (const id of HUNT_MISSION.art) assert.ok(man[id], id); assert.ok(CAMPAIGN_ZONES.southHunt); assert.ok(MISSIONS.beakHunt); assert.ok(CAMPAIGN_SCENES['bh-dawn']);
 });
-test('the mother and child open the chapter once', async () => {
-  const fs = await import('node:fs'), [a, b] = HUNT_MISSION.steps; assert.equal(a.id, 'south-mother'); assert.equal(a.k, 'video'); assert.equal(b.id, 'bh-arrive'); assert.ok(!a.past);
-  for (const f of [a.src, a.poster]) assert.ok(fs.statSync(new URL('../' + f, import.meta.url)).size < 3e6, f);
+test('the mother and child moved to the party before this chapter', () => {
+  assert.equal(HUNT_MISSION.steps[0].id, 'bh-arrive'); assert.ok(!HUNT_MISSION.steps.some((q) => q.id === 'south-mother'));
 });
 test('he is caught, not killed: her art ends it, then the place for the movie of his past', () => {
   const b = STORY_BATTLES.beak, step = HUNT_MISSION.steps.find((q) => q.id === 'beak-past'), i = HUNT_MISSION.steps.indexOf(step);

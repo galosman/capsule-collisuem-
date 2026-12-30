@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.238.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.239.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -655,10 +655,11 @@ Current version: **2.238.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Tests `tests/sphinxBull.test.mjs`, `tools/e2e-sphinxbull.mjs W H tag` (ART=classic, URL env without a query for live). `tools/e2e29.mjs` has been out of date since long before this.
 - S Class, the old ironworks in the South (v2.238, Justin 2026-12-30: the S class talk, Kwame leading, an industrial factory, five layout pictures in /mnt/project-files/south-factory/refs/): story chapter `southJob` between `rafiRoad` and `beakHunt`, TESTERS ONLY (`preview: true` in CHAPTERS), `#btnChapter-southJob`.
   - `src/southFactory.js` = ALL words, the five places (yard, dock, roofs, machine hall, foundry), people, three fights, numbers. `src/factoryLook.js` = the drawing: `WALLS[id]` + `PROP[glyph]` are written once and used for the walkable place AND the battlefield around the board (themes facYard, facDock, facRoofs, facHall, facFoundry).
-  - THE SMUGGLER IS JUSTIN'S (still working on him): no name, face or powers in here (tested), the chapter stops at the vault door (`part` = TO BE CONTINUED). When he exists: his fight = last step in `facfoundry` on the map ARENAS.facFoundry, delete `part`, then move `MOTHER_STEP` from beakHunt.js right behind it.
+  - THE SMUGGLER IS JUSTIN'S (still working on him): no name, face or powers in here (tested), the chapter stops at the vault door (`part` = TO BE CONTINUED). When he exists: his fight = last step in `facfoundry` on the map ARENAS.facFoundry, delete `part`, then `...CHEER_STEPS` (southCheer.js) right behind it.
   - Justin's lines: "better supporting cast for Kwame than you and Lucy", "Me?", "sooo mayor", "She's a busy gal." Everything else spoken, the Quota watches he smuggles, the route and the fights are Claude's picks. No fight on the way through the city and none in the dock (Justin: no filler fights).
   - Fights, each with its own rule: yard = beat the foreman, his whistle calls men in rounds 3 + 5; roofs = get Kwame (`huntGuard`) to the hatch, men keep coming up behind; hall = beat the operator, hammers and steam shown a turn ahead. Sims `node tools/story-sim.mjs 120 facyard | facroofs | fachall`: 85 / 69 / 80%.
   - Dock + foundry have battle maps without a fight (Practice, testers). Tests `tests/southFactory.test.mjs`, `tools/e2e-ironworks.mjs W H tag` (ART=classic, URL env without a query for live).
+- The Whole Town Is Out (v2.239, Justin 2026-12-30: after the smuggler back outside, the town heard about the raid and celebrates, thinking the problem is gone, THEN the mother clip): story chapter `southCheer` between `southJob` and `beakHunt`, TESTERS ONLY. `src/southCheer.js` = ALL words + the place (the ironworks yard at first light, theme `facDawn`, crowd sheet `crowd-south.webp` = `python3 -I tools/therma-people/crowd.py --south`). `MOTHER_STEP` left The Night Walk and ends this chapter; replaces every older note about where it plays. Lines are Claude's placeholders. Test `tools/e2e-cheer.mjs W H tag` (WATCH=1, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -15,7 +15,6 @@
 // board; one laid anywhere else catches nothing. Traps can be moved until he is beaten.
 import { STRING_ABILITY } from './stringLoop.js';
 import { SOUTH } from './southZone.js';
-import { MOTHER_STEP } from './motherScene.js';
 import { PRESS_STEPS, PRESS_ART, PRESS_CODA } from './pressStory.js';
 import { LAST_CALL, RED_ARC, RAGE } from './rage.js';
 
@@ -178,7 +177,6 @@ export const HUNT_MISSION = {
   art: ['londonBeak', 'beakBoss', 'huntSeraphina', 'huntLucien', 'huntGuard', 'huntBrother', 'slumLamplighter', 'vegSeller', 'ldnCoalman', 'ldnConstable', 'ldnWasher', 'ldnBoss', 'ldnMatchgirl', 'southCart', 'southHat', ...PRESS_ART],
   coda: PRESS_CODA,
   steps: [
-    MOTHER_STEP,   // a save that was already under way before v2.170 gets it once, on coming back
     { k: 'scene', id: 'bh-arrive' },
     { k: 'gather', npcs: { 's-washer': 'bh-washer', 's-coalman': 'bh-coalman', 's-seller': 'bh-seller', 's-brother': 'bh-brother' }, goal: 'Ask who has seen him' },
     { k: 'search', spots: { 'clue-lamp': 'bh-lamp', 'clue-prints': 'bh-prints', 'clue-coal': 'bh-coal' }, goal: 'Find out where he walks' },

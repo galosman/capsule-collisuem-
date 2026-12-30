@@ -29,6 +29,7 @@ import { PRESS_MISSION } from './pressStory.js';
 import { ROAD_MISSION } from './seraRoad.js';
 import { RAFI_MISSION } from './rafiRoad.js';
 import { JOB_MISSION } from './southFactory.js';
+import { CHEER_MISSION } from './southCheer.js';
 import { HIGH_SCORE_MISSION } from './offHours.js';
 import { THERMA_MISSION } from './thermaStory.js';
 
@@ -53,6 +54,7 @@ export const CHAPTERS = {
   seraRoad: { id: 'seraRoad', name: 'The Road Northeast', place: 'The toll bridge, then the woods', img: 'assets/avatars/seraphina.webp', line: 'Seraphina and Lucien leave Ashford. Somebody put a gate on the bridge.', ready: true, preview: true, chapter: true },   // v2.177 (seraRoad.js)
   rafiRoad: { id: 'rafiRoad', name: 'A Calm Voice', place: 'The forest road, near Therma City', img: 'assets/avatars/seraphina.webp', line: 'Somebody up the road is telling four bandits to breathe. It is not going well.', ready: true, preview: true, chapter: true },   // v2.183 (rafiRoad.js)
   southJob: { id: 'southJob', name: 'S Class', place: 'The old ironworks, the South', img: 'assets/avatars/seraphina.webp', line: 'Therma can’t think of a better supporting cast for Kwame than Sera and Lucy. Lucy: “Me?”', ready: true, preview: true, chapter: true },   // v2.238 (southFactory.js)
+  southCheer: { id: 'southCheer', name: 'The Whole Town Is Out', place: 'Outside the ironworks, the South', img: 'assets/avatars/seraphina.webp', line: 'Right after S Class: the town has heard, and it is waiting at the door to celebrate.', ready: true, preview: true, chapter: true },   // v2.239 (southCheer.js)
   beakHunt: { id: 'beakHunt', name: 'The Night Walk', place: 'The South, after dark', img: 'assets/avatars/seraphina.webp', line: 'Seraphina hunts London Beak. By day nobody knows where he goes.', ready: true, preview: true, chapter: true },   // v2.147 (beakHunt.js)
   pressDay: { id: 'pressDay', name: 'Seraphina the Great', place: 'Civic Hall, Therma City', img: 'assets/avatars/seraphina.webp', line: 'Only the ending of The Night Walk: Therma holds a press conference, and Lucien takes the mic.', ready: true, preview: true, chapter: true },   // v2.183 the same scenes as the end of beakHunt (pressStory.js)
   valenWar: { id: 'valenWar', name: 'Therma vs. Valen', place: 'Crimsonburg', img: 'assets/avatars/therma.webp', line: 'A city where no tech works, and a king who has been fighting for five hundred years and never lost.', ready: true, preview: true, chapter: true },   // v2.208 prototype (valenFight.js)
@@ -138,6 +140,7 @@ export const MISSIONS = {
   seraRoad: ROAD_MISSION,
   rafiRoad: RAFI_MISSION,
   southJob: JOB_MISSION,
+  southCheer: CHEER_MISSION,
   highScore: HIGH_SCORE_MISSION
 };
 const laid = (s, has) => s.spots.filter((t) => has('trap:' + t));
