@@ -30,10 +30,10 @@ test('Raise the Dead: a tile next to him, two at most, once a turn, they go by t
   const s = start(), v = P(s, 'valen'); Object.assign(v, { x: 3, z: 4 });
   const spots = abilityTargets(s, v); assert.ok(spots.length && spots.every((t) => Math.max(Math.abs(t.x - 3), Math.abs(t.z - 4)) === 1));
   const at = spots[0], [ev] = performAbility(s, v, at.x, at.z), b = unitById(s, ev.ids[0]);
-  assert.ok(isBones(b) && b.x === at.x && b.z === at.z); assert.equal(s.ap, 9, 'free'); assert.equal(v.acted, undefined, 'no action either'); assert.equal(abilityBlocked(s, v), 'rest'); assert.equal(raiseRest(s, v), 2);
+  assert.ok(isBones(b) && b.x === at.x && b.z === at.z); assert.equal(s.ap, 8, 'summoning is 1 AP'); assert.equal(v.acted, undefined, 'no action either'); assert.equal(abilityBlocked(s, v), 'rest'); assert.equal(raiseRest(s, v), 2);
   assert.ok(!canHold(s, b), 'holds no circle'); assert.equal(monstersLeft(s, 'player'), 4); s.subs = { cost: 1, at: {} }; assert.equal(subBlocked(s, b), 'off'); delete s.subs;
   wakeBones(s, 'player'); assert.ok(boneStep(s, 'player'), 'on the very turn it rose'); for (const u of s.units) delete u.free;
-  next(s); assert.equal(abilityBlocked(s, v), 'rest', 'every second turn'); next(s); s.ap = 0; assert.equal(abilityBlocked(s, v), null, 'also without AP'); s.ap = 9; const t2 = abilityTargets(s, v)[0]; performAbility(s, v, t2.x, t2.z); const z = b.z, ap = s.ap;
+  next(s); assert.equal(abilityBlocked(s, v), 'rest', 'every second turn'); next(s); s.ap = 0; assert.equal(abilityBlocked(s, v), 'ap'); s.ap = 9; assert.equal(abilityBlocked(s, v), null); const t2 = abilityTargets(s, v)[0]; performAbility(s, v, t2.x, t2.z); const z = b.z, ap = s.ap;
   bonesGo(s, () => 0.5); assert.ok(b.z !== z || b.x !== at.x, 'it walks'); assert.equal(s.ap, ap, 'for free');
   next(s); next(s); assert.equal(abilityBlocked(s, v), 'max');
 });

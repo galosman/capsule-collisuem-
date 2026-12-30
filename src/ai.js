@@ -13,7 +13,7 @@ import { critKill } from './multiHit.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
-  CONFIG, SIZE, useBoard, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
+  CONFIG, SIZE, useBoard, cloneState, performMove, performAttack, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
@@ -891,9 +891,57 @@ function lastOption(state, team) {
   return null;
 }
 
+// v2.220 (Justin 2026-12-30: "Valen could have definitely killed my boss but didn't"): before anything else, can this team win the fight right
+// now? Whose fall ends it = the other commander, or the one a story fight says has to stay standing (goal.keep), if
+// that fight has `fatal: true` (Therma against Valen; London Beak doesn't: Justin calls that fight perfect as it is).
+// The step-by-step planner above only sees one blow at a time, so it used to spread two blows that together would have been the win.
+// Everybody who can get there swings at that one person; the plan is played on a copy first (no crits), and only a sure win is started.
+export const KILLER = { on: true };
+const noLuck = () => 0.5;
+const fallWins = (s, team) => livingUnits(s, opposing(team)).filter((u) => cfgOf(u).isSymbol || (s.goal && s.goal.fatal && u.type === s.goal.keep));
+// The cheapest way for u to hit t: from where it stands, or after one walk. {x, z, walk (AP), dmg} or null.
+function wayToHit(s, u, t) {
+  const aim = (x, z) => attackTargets(s, u, { x, z }).includes(t);
+  const at = (x, z, walk) => ({ x, z, walk, dmg: previewDamage(s, u, t, { attackerAt: { type: u.type, x, z } }).normal });
+  if (aim(u.x, u.z)) return at(u.x, u.z, 0);
+  let best = null;
+  for (const m of movableTiles(s, u)) { const c = u.free && u.free.move ? 0 : m.cost; if (!m.slide && (!best || c < best.c) && aim(m.x, m.z)) best = { x: m.x, z: m.z, c }; }
+  return best && at(best.x, best.z, best.c);
+}
+const freeHit = (u) => !!(u.free && u.free.attack);
+const blows = (s, u, ap) => Math.min(swingsLeft(s, u), Math.floor(ap / CONFIG.attackCost) + (freeHit(u) ? 1 : 0));
+const orders = (l) => (l.length < 2 ? [l] : l.flatMap((a, i) => orders(l.filter((_, k) => k !== i)).map((r) => [a, ...r])));
+export function winningBlow(state, team) {
+  for (const t of fallWins(state, team)) {
+    const c0 = (u) => cfgOf(u), near = livingUnits(state, team).filter((u) => !isProp(u) && c0(u).atk > 0 && (!c0(u).isSymbol || u.solo) && chebyshev(u, t) <= c0(u).move * 2 + c0(u).range);
+    if (!near.length) continue;
+    const list = near.map((u) => ({ u, w: wayToHit(state, u, t) })).filter((o) => o.w && o.w.dmg > 0);
+    const most = list.reduce((n, o) => n + o.w.dmg * Math.max(0, blows(state, o.u, state.ap - o.w.walk)), 0);
+    if (most < lifeLeft(null, t)) continue;
+    // the ones who hit hardest for their AP, up to four, in every order
+    const top = list.sort((a, b) => (freeHit(b.u) - freeHit(a.u)) || b.w.dmg / (CONFIG.attackCost + b.w.walk / 2) - a.w.dmg / (CONFIG.attackCost + a.w.walk / 2)).slice(0, 4).map((o) => o.u.id);
+    for (const order of orders(top)) {
+      const s = cloneState(state); let first = null;
+      for (const id of order) {
+        for (let n = 0; n < 4 && !s.winner; n++) {
+          const u = unitById(s, id), v = unitById(s, t.id), w = u.alive && v.alive && wayToHit(s, u, v);
+          if (!w || !(blows(s, u, s.ap - w.walk) > 0)) break;
+          const a = w.x === u.x && w.z === u.z ? { type: 'attack', attackerId: id, defenderId: t.id } : { type: 'move', unitId: id, x: w.x, z: w.z };
+          if (!(a.type === 'move' ? performMove(s, u, w.x, w.z) : performAttack(s, u, v, noLuck))) break;
+          first = first || a;
+        }
+        if (s.winner) break;
+      }
+      useBoard(state);
+      if (s.winner === team) return first;
+    }
+  }
+  return null;
+}
+
 // level = 'easy' | 'normal' | 'hard', or numbers of your own like the ones in DIFFICULTY (foresight.js tries several)
 // This KO would end the fight: their last fighter, or the last one a KO mode asks for.
-const lastOne = (s, t) => (s.goal && s.goal.prey && t.type === s.goal.keep) || (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
+const lastOne = (s, t) => (s.goal && (s.goal.prey || (s.goal.fatal && KILLER.on)) && t.type === s.goal.keep) || (s.goal && s.goal.kind === 'beat' && t.type === s.goal.who) || monstersLeft(s, t.team) === 1 || !!(s.win && winModeOf(s).deaths && !isProp(t) && s.win.score[opposing(t.team)] >= s.win.need - 1);
 // v2.217 Valen and his dead (deadCall.js): the ULT when it is worth it, a skeleton, then the skeletons' own free walks and hits.
 function deadStep(state, team) {
   const c = callerOf(state, team);
@@ -932,7 +980,8 @@ function freeSkill(state, team) {
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   if (state.winner || state.turn !== team) return { type: 'end' };
-  const dead = deadStep(state, team); if (dead) return dead;   // free, so also with no AP left
+  if (KILLER.on && level !== 'easy') { const win = winningBlow(state, team); if (win) return win; }
+  const dead = deadStep(state, team); if (dead) return dead;   // skeletons walk and hit for free, so also with no AP left
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
   if (state.ap <= 0 && !freeLeft) return freeSkill(state, team) || lastOption(state, team) || { type: 'end' };
   const prof = { ...(typeof level === 'object' ? level : DIFFICULTY[level] || DIFFICULTY.normal), style };

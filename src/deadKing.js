@@ -6,7 +6,7 @@
 //    picks who she helps, each turn anew (Claude's pick).
 //  - Cassius: HIS SPECIAL MOVE IS JUSTIN'S ("he's a former king so I'll give him something cool"). Don't invent one: put it into `ability` below,
 //    then a line in skillText.js, the rules and ai.js. Until then he only attacks.
-export const RAISE = { cost: 0, max: 2, every: 2 };   // free since v2.219 (Justin: "they are free creatures who control themselves"); every = one skeleton every so many turns
+export const RAISE = { cost: 1, max: 2, every: 2 };   // v2.220 Justin: a skeleton walks and hits for free, summoning it is 1 AP; every = one skeleton every so many turns
 export const DEAD_KING_ULT = {
   id: 'reSummon', play: 'dead', name: 'Re-Summon the Dead', kind: 'self', slots: 2, charge: 85, uses: 1, color: 0x3fe8dc,
   short: 'Your fallen stand up again',
@@ -18,7 +18,7 @@ export const DEAD_KINGS = {
     role: 'The Crimson King', trait: 'Human (Neutral). Never beaten in five hundred years of war. Takes 2 squad slots. He fights with a greatsword and raises skeletons that walk and hit on their own, and his ULT brings back people who just fell.',
     ability: {
       id: 'raise', name: 'Raise the Dead', kind: 'raise', once: true, quick: true, ...RAISE,
-      desc: 'Raises a skeleton on a free tile next to him. It walks and hits by itself, for no AP, every time you end your turn, this one included. One hit breaks it. Two at a time, one every second turn. Raising one is free: no AP, and it doesn\'t use up one of his two actions.'
+      desc: 'Raises a skeleton on a free tile next to him. It walks and hits by itself, for no AP, every time you end your turn, this one included. One hit breaks it. Two at a time, one every second turn. Raising one doesn\'t use up one of his two actions.'
     }
   },
   firstMaiden: {

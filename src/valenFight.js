@@ -24,7 +24,7 @@ const FACE = 'assets/sprites/', WON = 'won:valen';
 /* ------------------------------ how hard it is ------------------------------ */
 // Easier: lower `hp` first, then `ap`, then the `dmg` of the big attacks. Check with: node tools/valen-sim.mjs 80 (HP=, ATK=.. try other numbers)
 export const VALEN = {
-  hp: 295, atk: 29, def: 20, playerAp: 8, ap: 5,
+  hp: 310, atk: 29, def: 20, playerAp: 8, ap: 5,
   ice: { below: 0.72, turn: 3, ap: 5 },        // phase 2 at 72% health, or in round 3. How he calls the dead: deadCall.js
   fire: { below: 0.55, ap: 7, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
 };
@@ -149,7 +149,7 @@ export const VALEN_BATTLE = {
   scenes: [null, INTO_ICE, INTO_FIRE],
   last: { kind: 'phases', steps: ENDING, log: 'Valen is on his knees. For the first time in five hundred years.' },
   goal: {
-    kind: 'beat', who: 'valenBoss', keep: 'thermaMoods', key: false, tell: FIELD_TELL,
+    kind: 'beat', who: 'valenBoss', keep: 'thermaMoods', fatal: true, key: false, tell: FIELD_TELL,
     phases: [
       { music: 'warField' },
       { ...VALEN.ice, form: 'cold', music: 'warField', tell: ICE_TELL, dead: true, adds: { types: ['undeadCassius', 'undeadMaiden'], at: [[2, 2], [7, 2]] } },

@@ -22,10 +22,10 @@ await click('#btnStart'); await until(() => window.__capsule.started); await wai
 await ev(() => { const c = window.__capsule, s = c.state, by = (t) => s.units.find((u) => u.team === 'player' && u.type === t); s.board = s.board.map((r) => r.map(() => 'Plains'));
   const at = { valen: [3, 5], firstMaiden: [2, 6], cassius: [5, 5], ironKnight: [5, 4] }; for (const [t, [x, z]] of Object.entries(at)) Object.assign(by(t), { x, z }); s.ap = 9; c.syncViews(); window.__by = by; window.__v = c.views.get(by('valen').id); c.select(by('valen').id); });
 if (!classic) ok(await until(() => window.__v.ink && ['walk', 'attack', 'hit', 'ko', 'ult', 'call'].every((k) => window.__v.ink.has(k)), null, 60000), 'all his drawings are there'); await wait(1200); await shot('stand');
-ok(/FREE/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the button says FREE');
+ok(/1 AP/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the button says 1 AP');
 await click('#btnAbility'); await wait(1300); await shot('aim'); await tap(3, 4); ok(/skeleton/.test(await ev(() => document.querySelector('#preview').textContent)), 'preview says what stands up');
 await click('#btnAbility'); await wait(300); await free(); const bone = await ev(() => { const b = window.__capsule.state.units.find((u) => u.type === 'boneSoldier'); return b && { id: b.id, x: b.x, z: b.z, seen: !!window.__capsule.views.get(b.id) }; });
-ok(bone && bone.seen && bone.x === 3 && bone.z === 4, 'a skeleton stands where I tapped'); ok(await ev(() => window.__capsule.state.ap) === 9, 'and it cost no AP'); ok(/IN 2 TURNS/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the next one in 2 turns'); await wait(500); await shot('bone');
+ok(bone && bone.seen && bone.x === 3 && bone.z === 4, 'a skeleton stands where I tapped'); ok(await ev(() => window.__capsule.state.ap) === 8, 'and it cost 1 AP'); ok(/IN 2 TURNS/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the next one in 2 turns'); await wait(500); await shot('bone');
 await ev(() => window.__capsule.select(window.__by('firstMaiden').id)); await wait(400); await click('#btnAbility'); await wait(1000); await tap(3, 5); await click('#btnAbility'); await wait(300); await free();
 ok(await ev(() => !!(window.__by('valen').hype || window.__by('valen').ward || (window.__by('valen').status || {}).ward)), 'the Maiden helps Valen');
 // two fall, then the ULT from its own button

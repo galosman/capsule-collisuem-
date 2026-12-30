@@ -5,7 +5,7 @@ import { storyBattle, STORY_BATTLES } from '../src/storyBattles.js';
 import { VALEN_BATTLE, VALEN_SCENES, VALEN_SPEAKERS, VALEN_ZONE, VALEN_MISSION } from '../src/valenFight.js';
 import { grownFor } from '../src/storyPassive.js';
 import { RECALL, BONES, worthCalling } from '../src/deadCall.js';
-import { boneStep, planAction } from '../src/ai.js';
+import { boneStep, planAction, winningBlow } from '../src/ai.js';
 import { assertInvariants, applyAction } from './helpers.mjs';
 import { LOCKED } from '../src/thermaMoods.js';
 import { buildGrid, floodFrom } from '../src/hubZones.js';
@@ -105,7 +105,7 @@ test('played by the computer it ends one way or the other, always through all ph
   for (let i = 0; i < 6; i++) { const rng = mulberry32(i), s = start({ seed: i }); for (let n = 0; !s.winner && n < 80; n++) { const t = s.turn; stepOut(s); heroUlt(s); playAiTurn(s, t, 'normal', rng); if (!s.winner) endTurn(s); } assert.ok(s.winner); if (s.winner === 'player') assert.equal(s.goal.phase, 2); }
 });
 
-test('skeletons never cost AP, in the boss fight and with the playable Valen: whole fights, every step checked', () => {
+test('skeletons walk and hit for no AP, summoning one is 1 AP, in the boss fight and with the playable Valen: whole fights, every step checked', () => {
   let steps = 0;
   for (let i = 0; i < 24; i++) {
     const rng = mulberry32(300 + i), s = i % 2 ? createState({ seed: i, ...storyBattle('valen') }) : createState({ seed: i, squad: 5, teams: { player: ['valen', 'firstMaiden', 'cassius', 'ironKnight'], enemy: ['valen', 'flameDragon', 'ironKnight', 'forestGolem'] }, commanders: { player: 'kael', enemy: 'cleo' }, map: ['classic', 'khemet', 'ashford', 'azurea'][(i / 2) % 4] });
@@ -115,7 +115,7 @@ test('skeletons never cost AP, in the boss fight and with the playable Valen: wh
       const go = (a) => {
         const id = a.attackerId || a.unitId, ap = s.ap, raise = a.type === 'bones' || (a.type === 'ability' && s.units.find((q) => q.id === id).type === 'valen');
         if (isB(id)) { did[id + a.type] = (did[id + a.type] || 0) + 1; assert.ok(did[id + a.type] === 1, 'one walk and one hit a turn'); steps++; }
-        const done = applyAction(s, a, rng); if ((isB(id) || raise) && !s.winner) assert.equal(s.ap, ap, a.type); return done;
+        const done = applyAction(s, a, rng); if ((isB(id) || raise) && !s.winner) assert.equal(s.ap, ap - (raise ? 1 : 0), a.type); return done;
       };
       for (let g = 0; g < 70 && !s.winner && s.turn === who; g++) if (!go(planAction(s, who, 'normal', rng))) break;
       if (!s.winner && who === 'player' && wakeBones(s, 'player')) for (let a, n = 0; !s.winner && n++ < 24 && (a = boneStep(s, 'player'));) go(a);
@@ -131,4 +131,16 @@ test('a hard boss notices who heals; other fights never do', () => {
   sora.alive = false; assert.equal(medicSeen(s), null);
   const o = createState({ seed: 1, teams: { player: ['trayServant', 'ironKnight', 'flameDragon', 'seaSerpent', 'shadowFiend'] } }); o.units.find((u) => u.type === 'trayServant').mended = 200; assert.ok(!hardBoss(o)); assert.equal(medicSeen(o), null);
   assert.deepEqual(Object.keys(STORY_BATTLES).filter((id) => hardBoss(createState({ seed: 1, ...storyBattle(id) }))).sort(), ['beak', 'serpent', 'valen']);
+});
+
+test('two blows that together win the fight are never split: Therma or the commander, whoever can fall this turn (v2.220)', () => {
+  for (const who of ['therma', 'symbol']) {
+    const s = createState({ seed: 3, ...storyBattle('valen') }), b = boss(s), t = who === 'therma' ? her(s) : s.units.find((u) => u.team === 'player' && u.type === 'symbol'), sora = s.units.find((u) => u.type === 'warSora');
+    s.board = s.board.map((r) => r.map(() => 'Plains')); let i = 0; for (const u of s.units) { u.x = i++ % 10; u.z = 9; }
+    Object.assign(b, { x: 4, z: 3 }); Object.assign(t, { x: 5, z: 6 }); Object.assign(sora, { x: 3, z: 3, hp: 1, mended: 99 });   // the hurt healer right next to him is the bait
+    s.turn = 'enemy'; s.ap = 6; const hit = previewDamage(s, b, t).normal; t.hp = Math.ceil(hit * 1.5);
+    for (let n = 0; n < 8 && !s.winner; n++) if (!applyAction(s, planAction(s, 'enemy', 'normal', () => 0.5), () => 0.5)) break;
+    assert.equal(s.winner, 'enemy', who);
+    t.alive = true; s.winner = null; t.hp = t.maxHp; b.acted = b.attackedAt = null; s.ap = 6; assert.equal(winningBlow(s, 'enemy'), null, 'no win in it, no chasing');
+  }
 });
