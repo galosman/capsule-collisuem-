@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.218.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.219.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -550,6 +550,12 @@ Current version: **2.218.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - A sim that plays the player's side has to call `bonesGo` (tests/helpers.mjs) before endTurn, or Valen's skeletons stand still.
   - Sims: `tools/newcomer-sim.mjs` (new ULT='{"charge":90}') Valen about 53% in 3v3, 5v5 and Quick Quota, 60 in the circle; Maiden 47 to 59, Cassius 43 to 60. `tools/squad-duel.mjs valen,firstMaiden,cassius` (a fixed core against random squads): Quick Quota 40, 3v3 57, 5v5 61, circle 58%. At 2 AP per skeleton Valen won 69 to 74% of the duels.
   - Tests `tests/deadKing.test.mjs`, `tools/e2e-deadking.mjs W H tag` (ART=classic, URL env without a query for live).
+- v2.219 (Justin 2026-12-30), replaces older notes about the price of skeletons and the music of the Valen fight:
+  - Music: "Vigil at the Blackened Pier" in parts 1 and 2 (theme `warField`, goes on through the ice), "The Iron Piston's Waltz" in fire mode (`warFlame`). Originals in /mnt/project-files/music/.
+  - Raising a skeleton is free for the boss and the playable Valen ("they are free creatures who control themselves"): no AP, no action, one every second turn, two at most (`BONES`, `RAISE`). Free skeletons are like 4 extra AP a turn, so the playable Valen went to 100 / 22 / 15 HP / ATK / DEF (was 126 / 27 / 18): 3v3 69, 5v5 61, Quick Quota 47, circle about 60%. Once a turn instead of every second one he won up to 87%.
+  - A raised skeleton goes on the very turn it rises (the player's as the turn ends). Before, it waited a turn and 376 of 416 were smashed before they ever moved. Whoever the ULT brings back still waits.
+  - Healer focus in hard fights only (`hardBoss` in rules.js: Ankhara, the Mayor, the Auctioneer, serpent, London Beak, Valen): whoever gave others 35 health (`u.mended`, `MEDIC_FROM`) is hunted by everybody on the boss's side, skeletons too (`MEDIC` in ai.js). Not a healer with 20 DEF or more (Forest Golem): chasing him made the bosses easier. The log says so once ("They noticed"). A new hard boss that shows big attacks gets it by itself.
+  - Valen keeps 295 health: the stand-in wins about 25%. `MEDIC=0 node tools/valen-sim.mjs 200`.
 - Smoother result screen + short skill texts (v2.196, Justin 2026-12-27: "Ok you can implement what you recommend", after a review of 5 ideas; Wait button and Echo Squads were left out on purpose, a per-character record page with pins waits until after the demo):
   - Result sheet: `#resultBody` scrolls, `#resultBtns` is always on screen. Taps are ignored for `RESULT_HOLD` 500 ms (`holdResult` in main.js), so a last tap of the fight can't start the next one. Unlocks are lines in `#resultRun` (`col.line`), no toast; `#btnFlex.dot` = something new in CUSTOMIZE (`settings.flexNew`). New things a win can bring = a line there, never a popup.
   - Skill texts: `src/skillText.js` `SHORT` = one plain sentence per ability / dash id (`MAX` 86 characters), the full rules stay in the data and show behind MORE (cards, Edit Team). A NEW SKILL needs a SHORT line (tested, numbers in it have to match).

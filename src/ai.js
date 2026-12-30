@@ -17,7 +17,7 @@ import {
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
   kingOf, abilityOf, attackedOut, doneFor, swingsLeft, abilityTargets, abilityDamage, novaDamage, unitAt, unitById,
   ultReady, ultDef, fieldLeader, swapped, doomedBy, medicPiece, medicOf, ultDodged, ultTargets, sandsVictims, apMaxOf, commanderOfTeam, isProp, canSee, stimCost,
-  callerOf, fallenOf, isBones, kingNeeds, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
+  abilityBlocked, callerOf, fallenOf, medicSeen, isBones, kingNeeds, recallReady, bonesBlocked, mUltReady, elementalMultiplier, stunned, stunnedLately, holdList,
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
@@ -180,6 +180,11 @@ function domeBreak(state, attacker, dome, dmg) {
   return v * lasts * (now ? 1 : 0.45) / Math.sqrt(left);
 }
 
+// v2.219 (Justin 2026-12-30: "the cpu should catch on if the healer is literally keeping the team up, take her out fast for the more difficult
+// fights"): in a hard boss fight everybody on the boss's side goes for whoever has healed the others enough (`medicSeen` in rules.js).
+export const MEDIC = { on: true, hit: 20, pull: 4 };   // hit = how much more a blow on them is worth, pull = per tile closer to them
+const medicWorth = (state, target) => { const m = MEDIC.on && medicSeen(state); return m && m === target ? MEDIC.hit : 0; };
+const BONE_KO = 4;
 function attackScore(state, ctx, prof, attacker, at, target) {
   const p = previewDamage(state, attacker, target, { attackerAt: at });
   const exp = p.normal * (1 + p.critChance * (CONFIG.critMultiplier - 1));
@@ -190,8 +195,8 @@ function attackScore(state, ctx, prof, attacker, at, target) {
   const certainKill = p.normal >= life;
   const luck = certainKill ? 0 : critKill(p, life).chance;   // enough crits to finish it
   let s = exp * 0.3 + drinks(attacker, Math.min(exp, target.hp)) * 0.25;
-  if (certainKill) s += 10 + tc.hp / 25;
-  else s += (10 + tc.hp / 25) * luck;
+  const worth = isBones(target) ? BONE_KO : 10 + tc.hp / 25;   // everybody used to drop everything to swat a skeleton, and he raises a new one for free
+  s += certainKill ? worth : worth * luck;
   if (tc.isSymbol) s += (Math.min(exp, target.hp) / target.maxHp) * 40 + (certainKill ? 500 : 0);
   if (!tc.isSymbol && lastOne(state, target)) s += certainKill ? 500 : 500 * luck; // last monster = win
   s += (p.mult - 1) * 6;                                   // elemental advantage
@@ -210,6 +215,7 @@ function attackScore(state, ctx, prof, attacker, at, target) {
     s -= pd * 0.3 * prof.counterCare;
     if (pd >= attacker.hp) s -= 15 * prof.counterCare;
   }
+  if (attacker.team === 'enemy') s += medicWorth(state, target);
   if (ctx.goals) s += goalHit(state, ctx.goals, target);   // drive them off the objective
   const st = styleOf(prof, attacker);
   if (st.atk && s > 0) s *= st.atk;           // themed opponents favour certain units' attacks
@@ -264,6 +270,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
     for (const target of attackTargets(state, unit, { x, z })) best = Math.max(best, attackScore(state, ctx, prof, unit, { x, z }, target));
     v += best * (wantsBlood(ctx.ults, unit) ? 1.3 : 0.9);
   }
+  const medic = MEDIC.on && unit.team === 'enemy' && medicSeen(state); if (medic) v -= Math.max(0, chebyshev(medic, { type: unit.type, x, z }) - c.range) * MEDIC.pull;
   // intercept anything closing in on our Symbol
   if (ctx.guardThreats.length) {
     let nearest = 99;
@@ -280,7 +287,7 @@ function hitValue(state, target, dmg, by = null, ab = null) {
   const tc = cfgOf(target), life = by ? lifeLeft(by, target, ab.id) : lifeLeft(null, target), kill = dmg >= life;
   let s = Math.min(dmg, target.hp) * 0.3;
   if (!kill && !target.cut && life < target.hp && state.ap - ab.cost >= CONFIG.attackCost) s += (target.hp - life) * 0.12;
-  if (kill) s += isBones(target) ? 4 : 10 + tc.hp / 25;   // a skeleton isn't worth dropping everything for
+  if (kill) s += isBones(target) ? BONE_KO : 10 + tc.hp / 25;   // a skeleton isn't worth dropping everything for
   if (tc.isSymbol) s += (Math.min(dmg, target.hp) / target.maxHp) * 40 + (kill ? 500 : 0);
   if (!tc.isSymbol && kill && lastOne(state, target)) s += 500;
   return s;
@@ -896,27 +903,38 @@ function deadStep(state, team) {
 }
 // The next thing one of the skeletons does by itself, or null: hit the weakest in reach, else walk toward the nearest foe.
 export function boneStep(state, team) {
-  useBoard(state);
+  useBoard(state); const medic = team === 'enemy' && MEDIC.on && medicSeen(state), first = (f) => (f === medic ? -500 : f.hp);
   for (const u of livingUnits(state, team)) {
     if (!isBones(u) || !u.free) continue;
     const foes = attackTargets(state, u).filter((f) => !isProp(f));
-    if (u.free.attack && foes.length) return { type: 'attack', attackerId: u.id, defenderId: foes.sort((a, b) => a.hp - b.hp)[0].id };
+    if (u.free.attack && foes.length) return { type: 'attack', attackerId: u.id, defenderId: foes.sort((a, b) => first(a) - first(b))[0].id };
     if (!u.free.move) continue;
     const all = livingUnits(state, opposing(team)).filter((f) => !isProp(f) && !fogged(state, f) && !beyond(u, f)); if (!all.length) continue;
     let best = null, bd = Infinity;
     for (const f of all) {
-      const field = distanceField(state, u.type, f), d = (x, z) => { const v = field.get(key(x, z)); return (v === undefined ? 99 : v) + (cfgOf(f).isSymbol ? 0.5 : 0) + f.hp / 1000; };
+      const field = distanceField(state, u.type, f), d = (x, z) => { const v = field.get(key(x, z)); return (v === undefined ? 99 : v) + (cfgOf(f).isSymbol ? 0.5 : 0) + f.hp / 1000 - (f === medic ? 2 : 0); };
       const here = d(u.x, u.z); for (const t of movableTiles(state, u)) if (!t.slide && d(t.x, t.z) < Math.min(bd, here)) { bd = d(t.x, t.z); best = t; } if (here < bd) { bd = here; best = null; }
     }
     if (best) return { type: 'move', unitId: u.id, x: best.x, z: best.z };
   }
   return null;
 }
+// Out of AP: a skill that costs nothing still goes (Raise the Dead, First Maiden's lantern).
+function freeSkill(state, team) {
+  let ctx = null, best = null;
+  for (const u of livingUnits(state, team)) {
+    const ab = abilityOf(u); if (!ab || ab.cost > 0 || abilityBlocked(state, u)) continue;
+    ctx = ctx || buildContext(state, team, DIFFICULTY.normal);
+    for (const o of abilityOptions(state, ctx, DIFFICULTY.normal, u)) if (o.score > 0 && (!best || o.score > best.score)) best = o;
+  }
+  return best && best.action;
+}
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
+  if (state.winner || state.turn !== team) return { type: 'end' };
+  const dead = deadStep(state, team); if (dead) return dead;   // free, so also with no AP left
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
-  if (state.winner || state.turn !== team || (state.ap <= 0 && !freeLeft)) return state.winner || state.turn !== team ? { type: 'end' } : (lastOption(state, team) || { type: 'end' });
-  const dead = deadStep(state, team); if (dead) return dead;
+  if (state.ap <= 0 && !freeLeft) return freeSkill(state, team) || lastOption(state, team) || { type: 'end' };
   const prof = { ...(typeof level === 'object' ? level : DIFFICULTY[level] || DIFFICULTY.normal), style };
   return greedyAction(state, team, prof, rng);
 }

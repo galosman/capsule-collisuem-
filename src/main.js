@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  performRecall, performBones, callable, callerOf, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, raiseRest, callable, callerOf, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
@@ -146,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.218.0';
+const VERSION = '2.219.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1298,7 +1298,7 @@ function refreshUI() {
   if (ab) {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ' · ' + ab.cost + ' AP') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1458,7 +1458,7 @@ function abilityPreview(s, fore = null) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z && (!t.how || t.how === aimPick.how));
   if (!pick && ab.cage) return '<b>' + ab.name + '</b> · ' + ab.cost + ' AP — empty tile = wall · person = lock them in ice';
-  if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
+  if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again || !ab.cost ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
@@ -1466,7 +1466,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'attend') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> for ' + nm(t) + ': ' + { free: 'frees them from whatever holds them', shield: 'a shield that takes ' + ab.ward + ' damage', heal: '+' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP', power: '+' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn' }[kingNeeds(state, s, t)] + ' · once per turn'; }
   if (ab.id === 'aegis') return '<b>Aegis</b> on ' + nm(U(pick.unitId)) + ': next hit does half damage';
-  if (ab.id === 'raise') return '<b>' + ab.name + '</b> here: a skeleton that walks and hits by itself as you end your turn, from your next turn on';
+  if (ab.id === 'raise') return '<b>' + ab.name + '</b> here: a skeleton that walks and hits by itself every time you end your turn, this one included';
   if (ab.id === 'barricade') return '<b>Scrap Barricade</b> here: blocks movement and ranged shots · ' + CONFIG.monsters.barricade.hp + ' HP' + (state.units.some((w) => w.alive && w.owner === s.id) ? ' · your old one crumbles' : '');
   if (pick.cage) {
     const v = U(pick.cage), mine = v.team === s.team, company = livingUnits(state).filter((o) => o !== v && !isProp(o) && !unseen(o) && chebyshev(o, v) === 1);
@@ -2597,7 +2597,10 @@ function beam(from, to, color, width = 0.32) {
   const core = new THREE.Mesh(m.geometry, glowMat(0xffffff, 0.9)); core.scale.set(0.4, 1, 0.4); m.add(core);
   return tween(650, (k) => { const w = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; m.scale.set(Math.max(0.01, w), 1, Math.max(0.01, w)); }).then(() => { scene.remove(m); m.geometry.dispose(); });
 }
-const playAbility = (ev) => { const us = [U(ev.unitId), U(ev.targetId)].filter(Boolean); return showAbility(ev, onlySeen(fx, ...us), onlySeen(sfx, ...us)); };
+const playAbility = async (ev) => {
+  const us = [U(ev.unitId), U(ev.targetId)].filter(Boolean); await showAbility(ev, onlySeen(fx, ...us), onlySeen(sfx, ...us));
+  const m = ev.noticed && U(ev.noticed); if (m) { fx.text('THEY NOTICED', up(uPos(m), 1.5), { color: '#ff6b81', size: 0.6, life: 1.6 }); logLine('They noticed who keeps you standing: they are coming for <b>' + nm(m) + '</b>.', 'e'); }   // v2.219
+};
 async function showAbility(ev, fx, sfx) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
   const color = elemColor(u.type), p = uPos(u), side = u.team === 'player' ? 'p' : 'e';

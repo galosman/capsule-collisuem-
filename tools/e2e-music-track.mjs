@@ -69,7 +69,7 @@ async function open(broken, where = 'square') {
     const bad = []; for (let k = 0; k < len; k++) { let m = 0; for (let i = Math.max(sr / 10, k * sr); i < Math.min(a.length - off, (k + 1) * sr); i++) m = Math.max(m, Math.abs(a[i + off] - ((b[i] || 0) + (i >= L ? b[i - L] : 0)))); if (m > 0.01) bad.push([k, +m.toFixed(3)]); }
     return { failed, bad, worst: +worst.toFixed(5), at };
   }, [id, len]);
-  for (const [id, len] of [['exploreSquare', 192], ['darkTalk', 72]]) { const r = await round(id, len); ok(!r.failed && r.worst < 0.01, id + ': no gap or jump over a whole round and the start of the next ' + JSON.stringify(r)); }
+  for (const [id, len] of [['exploreSquare', 192], ['darkTalk', 72], ['warField', 184], ['warFlame', 168]]) { const r = await round(id, len); ok(!r.failed && r.worst < 0.01, id + ': no gap or jump over a whole round and the start of the next ' + JSON.stringify(r)); }
   const errs = logs.filter((l) => /pageerror|\[error\]/.test(l)); ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

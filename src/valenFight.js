@@ -152,7 +152,7 @@ export const VALEN_BATTLE = {
     kind: 'beat', who: 'valenBoss', keep: 'thermaMoods', key: false, tell: FIELD_TELL,
     phases: [
       { music: 'warField' },
-      { ...VALEN.ice, form: 'cold', music: 'warIce', tell: ICE_TELL, dead: true, adds: { types: ['undeadCassius', 'undeadMaiden'], at: [[2, 2], [7, 2]] } },
+      { ...VALEN.ice, form: 'cold', music: 'warField', tell: ICE_TELL, dead: true, adds: { types: ['undeadCassius', 'undeadMaiden'], at: [[2, 2], [7, 2]] } },
       { ...VALEN.fire, form: 'hot', music: 'warFlame', tell: FIRE_TELL, fresh: true, ult: true, dead: true }
     ]
   },
@@ -176,7 +176,7 @@ export const VALEN_UNITS = {
   // Not the ladder's champion: this is the story's Valen. Art: Justin's seven sheets (tools/cut-valen.py), manifest id `valen`.
   valenBoss: {
     name: 'Valen', element: 'Neutral', human: true, hp: VALEN.hp, atk: VALEN.atk, def: VALEN.def, move: 3, range: 1, crit: 0.05, model: 'valenBoss', coat: 0x7a1420, hat: 0x3a3c44, unitClass: 'melee', actions: Infinity, caught: true, recall: true, bones: BONES,
-    role: 'The Crimson King', trait: 'Human (Neutral). Five hundred years of war, never beaten. He re-summons the dead: whoever fell on his side within the last two turns stands up next to him again. Look for the mark where they fell. He also raises skeletons that move and attack on their own, two at a time. Every second round he shows a big attack in purple, and it lands as you end your turn. He fights alone, so only his AP limits how often he strikes. The fight has three phases: his health can’t fall past the end of one before it is over.',
+    role: 'The Crimson King', trait: 'Human (Neutral). Five hundred years of war, never beaten. He re-summons the dead: whoever fell on his side within the last two turns stands up next to him again. Look for the mark where they fell. He also raises skeletons that move and attack on their own, two at a time. And he notices who keeps healing the others. Every second round he shows a big attack in purple, and it lands as you end your turn. He fights alone, so only his AP limits how often he strikes. The fight has three phases: his health can’t fall past the end of one before it is over.',
     ability: { ...RED_ARC, name: 'Wide Swing' }
   },
   // Cassius is still a PLACEHOLDER fighter: Justin decides his kit. Neither of them has words yet.

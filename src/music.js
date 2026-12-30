@@ -175,8 +175,9 @@ export const THEMES = {
     drums: { k: 'x.......x.x.....', h: '..h...h...h...hh', vol: 0.45 },
     lead: { vol: 0.03, type: 'sine', density: 0.3, oct: 2 }
   },
-  // v2.208 Therma vs. Valen (valenFight.js): one song in three states, the same key (E). The field, the ice, the fire.
+  // Therma vs. Valen (valenFight.js), v2.219 Justin's two songs: Vigil for the field and the ice (it goes on where it was), Iron Piston for fire mode.
   warField: { // slow war drums, a horn far away
+    track: { src: 'assets/music/blackened-pier.mp3', loop: 168.8, gain: 0.42 },   // "Vigil at the Blackened Pier"
     name: 'Crimsonburg', bpm: 96, root: 40, mode: 'harmonic', prog: [0, 5, 3, 4],
     pad: { type: 'sawtooth', vol: 0.03, cutoff: 600 },
     bass: { p: '0.....0.0...2...', vol: 0.12, type: 'triangle' },
@@ -184,15 +185,8 @@ export const THEMES = {
     drums: { k: 'x.....x.x.......', t: '..........t...tt', s: '........x.......', vol: 0.8 },
     lead: { vol: 0.035, type: 'sawtooth', density: 0.25, oct: 2, cutoff: 1400 }
   },
-  warIce: { // the drums are gone: glass, a heartbeat that is too fast, nothing to hold on to
-    name: 'Ice Cold', bpm: 72, root: 52, mode: 'phrygian', prog: [0, 1, 0, 6],
-    pad: { type: 'sine', vol: 0.06, cutoff: 1500 },
-    bass: { p: '00......00......', vol: 0.12, type: 'sine' },
-    arp: { p: '0+..3.2+..1.3...', vol: 0.034, type: 'triangle', oct: 2, echo: true },
-    drums: { k: 'xx......xx......', n: 'n...............', vol: 0.45 },
-    lead: { vol: 0.024, type: 'sine', density: 0.22, oct: 3 }
-  },
   warFlame: { // everything at once
+    track: { src: 'assets/music/iron-piston.mp3', loop: 152.84, gain: 0.42, restart: true },   // "The Iron Piston's Waltz", starts over before its slow ending
     name: 'Crash Out', bpm: 152, root: 40, mode: 'phrygian', prog: [0, 1, 0, 6],
     pad: { type: 'sawtooth', vol: 0.034, cutoff: 1100 },
     bass: { p: '0000003000000203', vol: 0.12, type: 'sawtooth', cutoff: 700 },

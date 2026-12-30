@@ -563,9 +563,12 @@ export function performBones(s, u) {
   if (bonesBlocked(s, u)) return null; useBoard(s); const b = CONFIG.monsters[u.type].bones, at = besideHim(s, { type: b.type }, u, b.reach); if (!at) return null;
   const n = newBones(s, u, at); s.ap -= b.cost; u.bonesAt = s.turnNumber; countAction(s, u); return { type: 'bones', unitId: u.id, team: u.team, ids: [n.id] };
 }
+// Turns until the playable Valen can raise the next one (0 = now).
+export const raiseRest = (s, u) => (u.bonesAt === undefined ? 0 : Math.max(0, u.bonesAt + ((cfgOf(u).ability || {}).every || 1) - s.turnNumber));
 function newBones(s, u, at) {
   const type = BONES.type, c = CONFIG.monsters[type];
-  const n = { id: u.team + '-b' + s.units.length, type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true, cameIn: turnStamp(s) };
+  const n = { id: u.team + '-b' + s.units.length, type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true };
+  if (u.team === 'enemy') n.free = { move: true, attack: true };   // v2.219 it goes right away (yours as you end this turn): waiting a turn, 9 of 10 were smashed before they ever moved
   if (s.cmd && s.cmd[u.team]) n.lead = s.cmd[u.team];
   s.units.push(n); return n;
 }
@@ -2306,6 +2309,7 @@ export function abilityBlocked(state, u) {
   if (isDodge(state) && u.team === 'player' && !dodgeReady(state)) return 'notyet';
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'raise' && bonesUp(state, u.team) >= ab.max) return 'max';
+  if (ab.id === 'raise' && raiseRest(state, u) > 0) return 'rest';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';
   if (doneFor(state, u) && !ab.again) return 'done';
@@ -2498,7 +2502,21 @@ function fireNova(state, u) {
 }
 
 // Uses the unit's ability on tile (x, z). Returns [event] or null if illegal.
+// Who keeps the player's team standing? Only asked in the hard boss fights (a boss that shows its big attacks): health given to others is
+// counted in `u.mended`, and from MEDIC_FROM points on the boss's side knows. The one who healed most, still standing and in sight.
+export const MEDIC_FROM = 35, MEDIC_DEF = 20;   // a healer in heavy armor (the Forest Golem) is left alone: hunting him made Ankhara easier (stand-in 39 -> 48%)
+export const hardBoss = (s) => !!((s.boss && s.boss.tell) || (s.goal && s.goal.kind === 'beat' && s.goal.tell));
+export function medicSeen(s) {
+  if (!hardBoss(s)) return null;
+  let best = null; for (const u of livingUnits(s, 'player')) if ((u.mended || 0) >= MEDIC_FROM && !cfgOf(u).isSymbol && cfgOf(u).def < MEDIC_DEF && !fogged(s, u) && (!best || u.mended > best.mended)) best = u;
+  return best;
+}
 export function performAbility(state, u, x, z, how = null) {
+  const evs = abilityGoes(state, u, x, z, how), given = evs && evs[0] ? (evs[0].heals || []).reduce((n, h) => n + (h.unitId === u.id ? 0 : h.heal), 0) : 0;
+  if (given && u.team === 'player' && hardBoss(state)) { const m = medicSeen(state); u.mended = (u.mended || 0) + given; if (medicSeen(state) !== m) evs[0].noticed = u.id; }
+  return evs;
+}
+function abilityGoes(state, u, x, z, how) {
   useBoard(state);
   const t = abilityTargets(state, u).find((p) => p.x === x && p.z === z && (!how || p.how === how));
   if (!t) return null;
@@ -2559,7 +2577,7 @@ export function performAbility(state, u, x, z, how = null) {
       if (state.winner) break;
     }
     for (const d of foesOn(state, u, t.lane).filter(isDome)) if (!state.winner) ev.hits.push(hit(state, u, d, abilityDamage(state, u, d, ab.power)));
-  } else if (ab.id === 'raise') ev.ids = [newBones(state, u, { x, z }).id];
+  } else if (ab.id === 'raise') { ev.ids = [newBones(state, u, { x, z }).id]; u.bonesAt = state.turnNumber; }
   else if (ab.id === 'barricade') {
     // Max 1 per Scrapper: an older barricade of his crumbles when he builds a new one.
     const old = state.units.find((w) => w.alive && isProp(w) && w.owner === u.id);
