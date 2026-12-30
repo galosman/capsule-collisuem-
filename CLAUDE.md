@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.229.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.230.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -628,6 +628,10 @@ Current version: **2.229.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The computer's String Loop: tying two enemies had never worked (`v = net` sat inside a comment in `stringChoice`). It does now, it doesn't tie the same two again, and a throw counts as one of his two blows. Valen, the rescue and London Beak as hard as before.
   - Sims, final numbers with the v2.228 roster (`tools/newcomer-sim.mjs kwame 240`), Quick Quota / 3v3 / 5v5: Kwame 49 / 45 / 52%, Sora 51 / 50 / 53%; circle mode (earlier, few fights) about 47 / 57. Both together (squad-duel) Quick Quota 44, 3v3 56%. `support: true` made Sora too shy (38% with double AP), so she doesn't have it.
   - Tests `tests/cityTeam.test.mjs`, `tools/e2e-cityteam.mjs W H tag` (ART=classic, URL env without a query for live).
+- v2.230 Valen's ULT really brings teammates back (Justin 2026-12-30: "the res only brought back skeltons couldn't get my teammates back"; the skeletons themselves are fine, don't change them). Playable Valen only, the boss keeps his clock. Before, the two turns ran while his ULT was still filling (about turn 6 to 10), so early losses were gone and a skeleton alone made it light up and used it up.
+  - A teammate now waits as long as Valen stands and his ULT isn't full (`fallenWait` in rules.js, mark "…"), then two turns as before. Skeletons alone never make it ready ('nobody down'), they only come along, after the teammates (Claude's picks). `risingNow` = who would stand up right now and where.
+  - Words on screen = `deadLine` (ULT list), `deadText` (his panel, faces of everybody who returns, gold landing tiles), `deadReady` (hint line) in main.js.
+  - Sims unchanged: Quick Quota 44, 3v3 54, 5v5 55, circle 46% before and after. Test `tools/e2e-deadking.mjs` (now with real knock-outs).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

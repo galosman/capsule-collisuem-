@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/quotaMode.js';
-import { CONFIG, ROSTER, createState, endTurn, unitById, livingUnits, raiseRest, performAttack, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, mUltBlocked, mUltReady, mUltCharged, monsterUltOf, callable, fallenOf, isBones, monstersLeft, wakeBones, squadCost, isValidTeam, randomTeam, mulberry32 } from '../src/rules.js';
+import { CONFIG, ROSTER, createState, endTurn, unitById, livingUnits, raiseRest, performAttack, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, mUltBlocked, mUltReady, mUltCharged, monsterUltOf, callable, fallenWait, risingNow, fallenOf, isBones, monstersLeft, wakeBones, squadCost, isValidTeam, randomTeam, mulberry32 } from '../src/rules.js';
 import { planAction, boneStep } from '../src/ai.js';
 import { canHold } from '../src/objectives.js';
 import { subBlocked } from '../src/safeZone.js';
@@ -38,14 +38,20 @@ test('Raise the Dead: a tile next to him, two at most, once a turn, they go by t
   next(s); next(s); assert.equal(abilityBlocked(s, v), 'max');
 });
 
-test('his ULT brings back whoever fell in the last two turns, and nobody later', () => {
+test('his ULT brings fallen teammates back: they wait until it is full, then two turns; skeletons alone never use it up', () => {
   const s = start(), v = P(s, 'valen'), k = P(s, 'ironKnight'), c = P(s, 'cassius'); Object.assign(v, { x: 3, z: 4 }); Object.assign(k, { x: 0, z: 5 }); Object.assign(c, { x: 7, z: 5 });
   s.ult.player.meter += 200; assert.ok(mUltCharged(s, v)); assert.equal(mUltBlocked(s, v), 'nobody down');
   kill(s, k); assert.ok(callable(s, k)); assert.ok(fallenOf(s, 'player').includes(k)); assert.equal(mUltBlocked(s, v), null); assert.ok(mUltReady(s, 'player'));
   const ev = performMonsterUlt(s, v, v.x, v.z); assert.deepEqual(ev.ids, [k.id]); assert.ok(k.alive && k.hp === Math.ceil(k.maxHp / 2)); assert.ok(Math.max(Math.abs(k.x - 3), Math.abs(k.z - 4)) <= 3); assertInvariants(s);
   s.ult.player.meter += 500; kill(s, c); assert.ok(!callable(s, c), 'once per fight');
   const s2 = start(), k2 = P(s2, 'ironKnight'); s2.ult.player.meter += 500; kill(s2, k2); next(s2); next(s2); next(s2); assert.ok(!callable(s2, k2), 'too late');
-  const s3 = start(); s3.ult.player.meter = 0; kill(s3, P(s3, 'ironKnight')); assert.ok(!callable(s3, P(s3, 'ironKnight')), 'no promise while his ULT is far away');
+  // v2.230: fell long before the ULT was full
+  const s3 = start(), v3 = P(s3, 'valen'), k3 = P(s3, 'ironKnight'), c3 = P(s3, 'cassius'); s3.ult.player.meter = 0; kill(s3, k3); assert.ok(callable(s3, k3) && fallenWait(s3, k3)); for (let i = 0; i < 5; i++) next(s3); assert.ok(callable(s3, k3), 'still waiting');
+s3.ap = 9; const t = abilityTargets(s3, v3)[0], b = unitById(s3, performAbility(s3, v3, t.x, t.z)[0].ids[0]); kill(s3, b); s3.ult.player.meter += 300; assert.ok(!fallenWait(s3, k3) && mUltBlocked(s3, v3) === null);
+  assert.deepEqual(risingNow(s3, v3).map((r) => r.id), [k3.id, b.id], 'teammates first, the skeleton comes along'); assert.ok(!k3.alive, 'only looked');
+  next(s3); assert.ok(callable(s3, k3), 'second turn'); next(s3); assert.ok(!callable(s3, k3), 'then it is too late');
+b.fell = 2; assert.equal(mUltBlocked(s3, v3), 'nobody down', 'not for skeletons alone'); kill(s3, c3); assert.equal(mUltBlocked(s3, v3), null);
+  const s4 = start(), k4 = P(s4, 'ironKnight'); s4.ult.player.meter = 0; kill(s4, k4); kill(s4, P(s4, 'valen')); assert.ok(!callable(s4, k4), 'nobody left to call'); next(s4); next(s4); next(s4); assert.ok(!k4.fell);
 });
 
 test('First Maiden serves Valen; without him you choose', () => {

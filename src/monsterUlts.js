@@ -49,7 +49,7 @@ export const MONSTER_ULTS = {
   },
   thermaMoods: MOODS_ULT,   // steady: six free Glasses Off
   thermaFire: MELTDOWN,   // a stream in one of four directions (jetTiles in rules.js), the tiles go on burning
-  valen: DEAD_KING_ULT,   // over at once: brings back whoever fell in the last two turns
+  valen: DEAD_KING_ULT,   // over at once: brings fallen teammates back
   thermaIce: PANIC,   // over at once: it has no `turns`, whoever is close misses a turn
   ...HERO_ULTS2   // v2.228 Kael, Seraphina, Orphan Man, Cleo on the squad, all four over at once
 };

@@ -530,9 +530,14 @@ export const fallenOf = (s, team) => s.units.filter((u) => !u.alive && u.team ==
 // Can this one still come back? Not if his ULT rests longer than it has left.
 export function callable(s, u) {
   const c = !u.alive && u.fell > 0 && callerOf(s, u.team); if (!c) return false;
-  if (byUlt(c)) return !!monsterUltOf(c.type) && !!commanderOfTeam(s, c.team) && !mUltSpent(s, c) && mUltPct(s, c) >= 60;   // his ULT is there, or could be in time
+  if (byUlt(c)) return !!monsterUltOf(c.type) && !!commanderOfTeam(s, c.team) && !mUltSpent(s, c) && (!isBones(u) || mUltPct(s, c) >= 60);   // v2.230 teammates wait for his ULT (fallenWait)
   return deadPhase(s) && (c.callAt || 0) <= s.turnNumber + u.fell - (s.turn === 'enemy' && u.team === 'player' ? 0 : 1);
 }
+// v2.230 (Justin: "the res only brought back skeletons, couldn't get my teammates back"): his ULT needs most of a fight to fill, so whoever fell early was
+// always too late. Now the two turns of a TEAMMATE only start to run once his ULT is full. Skeletons keep their two turns and never cost him the ULT alone.
+export const fallenWait = (s, u) => { const c = !u.alive && u.fell > 0 && !isBones(u) && callerOf(s, u.team); return !!c && byUlt(c) && callable(s, u) && !mUltCharged(s, c); };
+// Who stands up if he calls now, teammates first ({id, x, z}; the rest finds no free tile near him).
+export const risingNow = (s, c) => { const t = cloneState(s), r = recall(t, unitById(t, c.id)); useBoard(s); return r ? r.ids.map((id) => { const u = unitById(t, id); return { id, x: u.x, z: u.z }; }) : []; };
 const canCall = (s, u) => !!u && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u) && deadPhase(s);
 export const recallReady = (s, u) => canCall(s, u) && CONFIG.monsters[u.type].recall === true && s.turnNumber >= (u.callAt || 0) && fallenOf(s, u.team).length > 0;
 function besideHim(s, u, c, reach) {
@@ -1493,7 +1498,7 @@ export function mUltBlocked(s, u) {
   if (u.frozen) return 'frozen';
   if (stunned(s, u)) return 'stunned';
   if (mUltRunning(s, u)) return 'active';
-  if (monsterUltOf(u.type).id === 'reSummon' && !fallenOf(s, u.team).length) return 'nobody down';
+  if (monsterUltOf(u.type).id === 'reSummon' && !fallenOf(s, u.team).some((f) => !isBones(f))) return 'nobody down';   // skeletons alone never use it up
   return null;
 }
 export const inZone = (zn, u) => tilesOf(u).some((t) => zn.tiles ? zn.tiles.some((q) => q.x === t.x && q.z === t.z) : Math.abs(t.x - zn.x) <= zn.r && Math.abs(t.z - zn.z) <= zn.r);
@@ -2251,7 +2256,7 @@ export function endTurn(state) {
   for (const u of state.units) if (u.solo && u.alive && u.team === state.turn && --u.solo.turns <= 0) { endSolo(state, u); calmed0.push({ type: 'mtick', id: 'fireAura', team: u.team, unitId: u.id, ended: true, hits: [], heals: [] }); }
   for (const u of state.units) if (u.alive && u.formLeft && u.formLeft < LOCKED && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
   calmed0.push(...hoverTurn(state, lostWings));
-  for (const u of state.units) if (!u.alive && u.fell && u.team === state.turn && --u.fell <= 0) delete u.fell;   // too late to call them back
+  for (const u of state.units) if (!u.alive && u.fell && u.team === state.turn && !fallenWait(state, u) && --u.fell <= 0) delete u.fell;   // too late to call them back
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;

@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  performRecall, performBones, raiseRest, callable, callerOf, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
@@ -150,7 +150,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.229.0';
+const VERSION = '2.230.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1173,6 +1173,7 @@ function refreshUI() {
     if (pu && isHero(pu.type)) {   // everybody it reaches: enemies red, yours gold
       const c = heroCaught(state, pu); if (m.radius) for (const t of c.tiles) map.set(key(t.x, t.z), 'ability');
       for (const o of [...c.own, ...c.foes]) if (!unseen(o)) for (const q of tilesOf(o)) map.set(key(q.x, q.z), o.team === 'enemy' ? 'attack' : 'abilityPick');
+    } else if (deadUlt()) { for (const r of risingNow(state, pu)) for (const q of tilesOf(U(r.id), r.x, r.z)) map.set(key(q.x, q.z), 'abilityPick');   // where they will stand
     } else if (pu && m) { const r = m.radius || 1; for (let z = pu.z - r; z <= pu.z + r; z++) for (let x = pu.x - r; x <= pu.x + r; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) map.set(key(x, z), x === pu.x && z === pu.z ? 'abilityPick' : 'ability'); }
   } else if (act && ultMode === 'row') {
     // Sands of the Dead: the picked row glows; enemies caught in it are marked red.
@@ -1372,6 +1373,7 @@ function refreshUI() {
   else if (s && s.alive) h = state.ap < CONFIG.attackCost ? 'Only ' + state.ap + ' AP left — attacks cost 2' : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && isDome(U(insp))) h = domeHint(U(insp));
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
+  else if (act && deadReady()) h = deadReady() + ' · tap ULT';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip(), nx = act && !stuck && !tip ? nextReady(s) : null;
   $('hint').classList.toggle('next', !!nx);
@@ -2431,7 +2433,7 @@ async function deathAnim(v, color) {
   { const T = fallen && fallOf(); if (T && T.hero === fallen.type) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(400); return; } }   // she doesn't fade away: fallPlay.js goes on from here
   if (v) await maybeFinish(v);
   sayDeath(v, by);
-  if (fallen && callable(state, fallen) && !isBones(fallen)) logLine('<b>' + nm(callerOf(state, fallen.team)) + '</b> can still call <b>' + nm(fallen) + '</b> back: watch the number where they fell.', sideOf(fallen));
+  if (fallen && callable(state, fallen) && !isBones(fallen)) { const c = callerOf(state, fallen.team); logLine('<b>' + nm(c) + '</b> can bring <b>' + nm(fallen) + '</b> back ' + (fallenWait(state, fallen) ? 'once his ULT is full (' + mUltPct(state, c) + '%).' : c.team === 'player' ? 'with his ULT: the number where they fell shows the turns left.' : 'soon: watch the number where they fell.'), sideOf(fallen)); }
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
   if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
@@ -3178,7 +3180,12 @@ async function playDead(ev, tk) {
   }
   await playWave({ ids: ev.ids, called: true, log: who + (ev.type === 'recall' ? ' calls the fallen back: ' + ev.ids.map((id) => '<b>' + nm(U(id)) + '</b>').join(', ') + '.' : ' raises a <b>Skeleton</b>.'), team: ev.team });
 }
-// Where somebody fell who can still be called back: a skull in cold fire and the number of turns that are left.
+// His ULT is full and a teammate is down: one line in the hint.
+function deadReady() {
+  const v = state.units.find((u) => u.alive && u.team === 'player' && (monsterUltOf(u.type) || {}).play === 'dead'); if (!v || !state.cmd || !state.cmd.player || ultThisTurn(state, 'player') || mUltSpent(state, v) || !mUltCharged(state, v) || mUltBlocked(state, v)) return '';
+  const l = fallenOf(state, 'player').filter((f) => !isBones(f)); return nm(v) + ' can bring back ' + (l.length > 1 ? l.length + ' teammates' : nm(l[0])) + (l.some((f) => f.fell <= 1) ? ' · LAST TURN' : '');
+}
+// Where somebody fell who can still be called back: a skull in cold fire and the number of turns that are left ('…' = waits until his ULT is full).
 const fallenGroup = new THREE.Group(), fallenTex = new Map(); scene.add(fallenGroup);
 function fallenTexture(n) {
   if (fallenTex.has(n)) return fallenTex.get(n);
@@ -3189,11 +3196,11 @@ function fallenTexture(n) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; fallenTex.set(n, t); return t;
 }
 function syncFallen(T) {
-  const at = new Map(); if (started && !titleLive) for (const u of state.units) if (u.fell && callable(state, u)) { const k = key(u.x, u.z), o = at.get(k); if (!o || o.fell < u.fell) at.set(k, u); }
+  const at = new Map(); if (started && !titleLive) for (const u of state.units) if (u.fell && callable(state, u) && !(isBones(u) && monsterUltOf(callerOf(state, u.team).type))) { const k = key(u.x, u.z), o = at.get(k); if (!o || o.fell < u.fell) at.set(k, u); }
   let i = 0; for (const u of at.values()) {
     let s = fallenGroup.children[i]; if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })); s.renderOrder = 10; fallenGroup.add(s); }
-    i++; const m = fallenTexture(u.fell > 2 ? 2 : u.fell); if (s.material.map !== m) { s.material.map = m; s.material.needsUpdate = true; }
-    const p = uPos(u), k = u.fell <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + 0.42 + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
+    i++; const w = fallenWait(state, u), m = fallenTexture(w ? '…' : u.fell > 2 ? 2 : u.fell); if (s.material.map !== m) { s.material.map = m; s.material.needsUpdate = true; }
+    const p = uPos(u), k = !w && u.fell <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + 0.42 + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
   }
   for (; i < fallenGroup.children.length; i++) fallenGroup.children[i].visible = false;
 }
@@ -4114,6 +4121,7 @@ function aimPlan() {
 }
 function aimTargets() {
   if (!ultMode || !cu) return [];
+  if (deadUlt()) return risingNow(state, deadUlt()).map((r) => U(r.id)).map((f) => ({ id: f.id, name: nm(f), team: 'player', img: unitThumb(f, 96), hp: isBones(f) ? 100 : 50, n: 1, on: true }));   // whoever comes back
   const a = cu.area(), t = cu.tile(), now = ultMode === 'unit' ? cu.unit() : null, spot = ultMode === 'row' ? cu.row() : ultMode === 'mtile' ? t && key(t.x, t.z) : a && a.x != null ? key(a.x, a.z) : null;
   const list = aimPlan(), cur = list.find((p) => p.u.id === aimedAt && (ultMode === 'row' ? p.at.z : key(p.at.x, p.at.z)) === spot);
   return list.map((p) => ({ id: p.u.id, name: nm(p.u), team: p.u.team, img: unitThumb(p.u, 96), hp: Math.max(4, Math.round(100 * p.u.hp / p.u.maxHp)), n: p.got.length, on: ultMode === 'unit' ? p.u.id === now : cur === p }));
@@ -4994,6 +5002,18 @@ function heroText(u, at = u) {
   if (m.play === 'ward') return 'A shield for the next ' + m.ward + ' damage: <b>' + own + '</b>.';
   return (own ? 'Stronger: <b>' + own + '</b>. ' : '') + (foes ? 'No skills: <b>' + foes + '</b>.' : '') || 'Nobody stands there.';
 }
+// v2.230 Valen's ULT in words (Justin: "not explained well"): who comes back, how long there is, and why not.
+const turnsLeft = (n) => (n <= 1 ? 'last turn' : '2 turns left'), fallenMates = () => fallenOf(state, 'player').filter((f) => !isBones(f));
+function deadLine(v) {   // one line in the ULT list
+  const l = fallenMates(), names = l.map(nm).join(', ');
+  if (!l.length) return state.units.some((f) => !f.alive && f.team === 'player' && isBones(f) && f.fell) ? 'Only skeletons fell: it waits for a teammate' : 'No teammate has fallen yet';
+  return mUltCharged(state, v) ? 'Brings back ' + names + ' · ' + turnsLeft(Math.min(...l.map((f) => f.fell))) : names + (l.length > 1 ? ' wait' : ' waits') + ' until this is full';
+}
+function deadText(v) {   // his own panel
+  const up = risingNow(state, v).map((r) => U(r.id)), who = up.filter((f) => !isBones(f)), n = up.length - who.length, out = fallenMates().filter((f) => !up.includes(f));
+  return 'Back next to him: <b>' + who.map((f) => nm(f) + '</b> (' + turnsLeft(f.fell)).join('), <b>') + ')' + (n ? ' and ' + n + ' skeleton' + (n > 1 ? 's' : '') : '') + '. Teammates at half health. They act from your next turn on.' + (out.length ? ' No free tile near him for ' + out.map(nm).join(', ') + '.' : '');
+}
+const deadUlt = () => { const v = ultMode === 'mself' && cu && U(cu.unit()), m = v && monsterUltOf(v.type); return m && m.play === 'dead' ? v : null; };
 cu = initCommanderUI({
   has: (t) => ROSTER.some((r) => r === t || Object.values(CONFIG.monsters[r].forms || {}).includes(t)),   // in the game for this player, forms too
   profile, sfx, thumb: monsterThumb,
@@ -5006,14 +5026,14 @@ cu = initCommanderUI({
     const options = [{ key: 'cmd', cmd: id, ult: def, name: def.name, who: c.name, short: def.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : def.uses || 1, left: ultLeft(state, 'player') }];
     for (const u of state.units) {
       const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
-      const spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
-      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
+      const dead = m.play === 'dead', spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
+      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: dead && !gone ? deadLine(u) : m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : dead && no === 'nobody down' ? (mUltCharged(state, u) ? 'FULL' : mUltPct(state, u) + '%') : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
     }
     const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
     return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, domes: domesNow(), maxSize: ultMaxSize(state, 'player'), pen: def.id === 'crimsonWave' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
   },
   targets: aimTargets, aimAt: (k, id) => aimAt(id),
-  heroSelf: (id) => { const u = U(id); return isHero(u.type) ? heroText(u) : ''; },
+  heroSelf: (id) => { const u = U(id); return isHero(u.type) ? heroText(u) : monsterUltOf(u.type).play === 'dead' ? deadText(u) : ''; },
   poolCaught: (id, t) => { if (isHero(U(id).type)) return heroText(U(id), t); const r = monsterUltOf(U(id).type).radius, who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => Math.max(Math.abs(q.x - t.x), Math.abs(q.z - t.z)) <= r)); return who.length ? 'Catches <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
   onMode: (m) => { ultMode = m; skyFocus = aimedAt = null; if (m) { sel = insp = target = null; aim = aimPick = null; ringId = null; } refreshUI(); },
   rowVictims: (z) => sandsVictims(state, 'player', z).length,

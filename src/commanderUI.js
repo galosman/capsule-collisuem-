@@ -54,7 +54,7 @@ body.looking :is(#hud,#ultBtn,#jumpBtn,#btnAuto,#btnDanger,#rivalChip,#say,#circ
 .cmTxt .lock{display:block;margin-top:6px;font-weight:900;color:#f4c66a}
 .cmSrc{margin-top:10px;padding:10px;border-radius:14px;background:#0c1a2e;border:1.5px solid #ffffff1c;text-align:left;font-size:11.5px;line-height:1.4;color:#c6d5e9}
 #ultPanel .ultList{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:46vh;overflow-y:auto}
-#ultPanel .ultRow{flex:none;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:2px 10px 2px 4px;text-align:left}#ultPanel .ultRow[disabled]{opacity:.5}
+#ultPanel .ultRow{flex:none;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:2px 10px 2px 4px;text-align:left}#ultPanel .ultRow[disabled]{opacity:.72}
 #ultPanel .ultRow img{width:36px;height:36px;flex:none;border-radius:8px;object-fit:cover}#ultPanel .ultTop{display:flex;align-items:center;justify-content:space-between}#ultPanel .ultTop button{width:44px;min-height:40px;padding:0}#ultPanel .ultRow i{font-style:normal;font-weight:700;font-size:10px;letter-spacing:0;opacity:.75;margin-left:6px;white-space:nowrap}#ultPanel .ultRow span{flex:1;min-width:0}#ultPanel .ultRow b{display:block;font-size:12.5px;letter-spacing:.05em}
 #ultBtn small{letter-spacing:-.02em}#ultPanel .ultRow.on{background:linear-gradient(#5a4310,#3a2a08);box-shadow:0 0 0 2px #ffc23a,0 0 14px #ffc23a88}#ultPanel .ultRow u{display:block;height:5px;margin-top:3px;border-radius:5px;background:#8884;overflow:hidden;text-decoration:none}#ultPanel .ultRow u s{display:block;height:100%;border-radius:5px;background:#e0a21a}
 #ultPanel .ultRow small{display:block;font-size:10.5px;line-height:1.25;font-weight:600;letter-spacing:0;opacity:.85}#ultPanel .ultRow em{flex:none;font-style:normal;font-weight:900;font-size:10.5px}
@@ -138,7 +138,7 @@ export function initCommanderUI(ctx) {
     else if (!['element', 'wings'].includes(pickArea.effect)) { pickArea.effect = 'element'; pickArea.size = 3; }
     ctx.onMode(kind === 'row' ? 'row' : kind === 'enemy' || kind === 'ally' ? 'unit' : kind === 'area' ? 'area' : U0.aura ? 'aura' : null); paint();
   }
-  const look = (s) => JSON.stringify([s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left]), s.domes]);
+  const look = (s) => JSON.stringify([s.options.map((o) => [o.key, o.ready, o.why, o.pct, o.left, o.short]), s.domes]);
   // The commander's domes (domes.js): one row in the list, then pick a dome, tap the board, put it up.
   const DOME_PIC = '<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 29a14 16 0 0 1 28 0z" fill="#7cc8ff88" stroke="#1b1814" stroke-width="2.6"/><path d="M18 13v16M10 16.5c2 3 3 8 3 12.5M26 16.5c-2 3-3 8-3 12.5" stroke="#1b1814" stroke-width="1.8" fill="none"/></svg>';
   const domeRow = (d) => '<button id="domeOpen" class="ultRow' + (d.ready ? ' on' : '') + '"' + (d.ready ? '' : ' disabled') + '>' + DOME_PIC + '<span><b>DOMES</b><small>Lock somebody in or keep them safe</small></span><em>' + (d.why || '1 TO 3 AP') + '</em></button>';
