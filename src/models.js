@@ -5,6 +5,7 @@ import { buildDome } from './domeLook.js';
 import { CONFIG, SIZE } from './rules.js';
 import { NEW_MONSTERS, buildNewMonsterMesh } from './newMonstersData.js';
 import { buildEnforcerMesh } from './giantMonstersData.js';
+import { PET_BODY, buildPetMesh } from './quotaBeastMesh.js';
 import { buildSerpentMesh } from './serpentModel.js';
 import { lookOf, buildObstacle } from './arenaLook.js';
 import { tileTexture, lavaEmissiveTexture } from './arenaTex.js';
@@ -170,6 +171,8 @@ export function createModel3D(type, team, cmd = null, rival = null) {
     const built = buildWallMesh(THREE, type, team);
     for (const o of [...built.body.children]) body.add(o);
     for (const a of built.anim) spin.push({ o: a.o, kind: a.kind });
+  } else if (PET_BODY[type]) {   // v2.232 the Quota beast until its art is in
+    const pet = buildPetMesh(THREE, type); body.add(pet); spin.push({ o: pet, kind: 'sway' });
   } else if (NEW_MONSTERS[type]) {
     // Newer capsules: shared low-poly parts from newMonstersData.js (it brings its own base sphere).
     const built = buildNewMonsterMesh(THREE, type, team), inner = built.children[0];

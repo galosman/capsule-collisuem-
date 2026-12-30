@@ -11,6 +11,7 @@
 // The joke is also the rule: whoever Rafi talks to really calms down, everybody who has to listen gets angrier (SOOTHE).
 import { ROOMS } from './storyRooms.js';
 import { CLEANSE } from './seraRoad.js';
+import { BEAST_STEPS } from './quotaBeast.js';
 
 // cost / range of his talk, anger = extra damage per talk for every other enemy, cap = how often that adds up.
 export const SOOTHE = { cost: 2, range: 3, anger: 0.1, cap: 4 };
@@ -82,9 +83,9 @@ const S = line('roadSera'), L = line('roadLucien'), N = line('narrator'), R = li
 const RING = { x: 19, z: 8 }, TABLE = { x: 11, z: 8 }, DOOR = { x: 10.5, z: 2.5 };
 export const RAFI_SCENES = {
   'pr-arrive': [
-    N('Morning. The road leaves the deep woods and starts to climb.', { focus: { x: 6, z: 9 } }),
-    L('I slept on a root. I think I’m part of it now.'),
-    S('You snored through a thunderstorm.'),
+    N('The road leaves the deep woods and starts to climb.', { focus: { x: 6, z: 9 } }),
+    L('That notice said “stay calm”. I’d like to talk to whoever wrote that notice.'),
+    S('It said they sent a specialist. Rafi. Maybe we’ll run into him.'),
     { who: 'roadVoice', text: 'I hear that you’re angry. And I want you to know that your anger is welcome here.' },
     C('STOP SAYING THAT!'),
     L('…That came from up the road, didn’t it.')
@@ -95,6 +96,8 @@ export const RAFI_SCENES = {
     C('Take the cart. Take the bag. And somebody take that thing out of his hand!'),
     D('He’s been doing this for an hour, boss. An HOUR.'),
     R('An hour of real progress. I’m so proud of this group.'),
+    R('And while we’re all sharing: I’m really out here for a Quota beast. Therma said low level. Has anyone seen it?'),
+    L('…Define low level.', { focus: null }),
     L('Sera. Is he… winning?', { focus: null }),
     S('He’s about to get hit with a rock.', {
       choice: [
@@ -193,8 +196,16 @@ export const RAFI_SCENES = {
     T('You did not. And you did not.'),
     S('Good things, I hope.'),
     T('That you can take a Quota off a person. I calm people down for a living. The next morning the watch is still on their wrist.'),
-    S('Only the small ones. The strong ones hold on.'),
-    T('Then we’re each missing the half the other one has. Stay for a while. Both of you.'),
+    S('Only the small ones. The strong ones hold on. Like the one on that beast in your woods.'),
+    N('Sera puts the collar on the table. The whole northeast flickers.', { show: 'collar' }),
+    NA('That can’t be right. It says B class.', { show: 'collar' }),
+    T('B class? I sent Rafi out there for a low level. That was really a B class Quota beast.', { focus: { x: 10, z: 10 }, zoom: 1.25 }),   // Justin's beat (2026-12-30)
+    L('It’s a house pet. Somebody put their Quota on their PET.'),
+    N('For once, nobody in the room drops anything.'),
+    T('I should’ve sent Rafi with a team.'),
+    R('I was robbed on the way there. So in a way, I was lucky.'),
+    T('Nadia. Find out who that collar belongs to.'),
+    T('As for the two of us: we’re each missing the half the other one has. Stay for a while. Both of you.'),
     L('Both of us. She said both.', { focus: null }),
     K('Welcome to the team. Don’t touch the shelf.'),
     N('Behind him, very slowly, the shelf falls over.'),
@@ -203,11 +214,12 @@ export const RAFI_SCENES = {
 };
 
 export const RAFI_MISSION = {
-  id: 'rafiRoad', zone: 'pineroad', name: 'A Calm Voice', base: 'seraphina', party: ['roadLucien'], chapter: true,
+  id: 'rafiRoad', zone: 'pinewood', name: 'A Calm Voice', base: 'seraphina', party: ['roadLucien'], chapter: true,
   art: ['roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'sora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
-    { k: 'scene', id: 'pr-arrive' },
+    ...BEAST_STEPS,   // v2.232 the Quota beast first (quotaBeast.js)
+    { k: 'scene', id: 'pr-arrive', zone: 'pineroad', stand: [3.5, 9.5, Math.PI / 2] },
     { k: 'walk', id: 'pr-walk', to: [14, 8.5], r: 1.8, goal: 'See who is talking up the road' },
     { k: 'scene', id: 'pr-ring' },
     { k: 'battle', fight: 'rafi', auto: true, goal: 'Get Rafi out of there' },

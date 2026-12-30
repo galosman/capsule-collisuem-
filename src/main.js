@@ -1791,6 +1791,13 @@ async function playMood(u, from, to) {
   fx.text(form === 'fire' ? 'ON FIRE' : form === 'ice' ? 'ICE COLD' : 'STEADY AGAIN', up(p, 1.3), { color: css, size: 1, life: 1.6 });
   await sleep(form ? 620 : 300);
 }
+// v2.232 a boss turns into something bigger between two phases (goal.phases `become`)
+async function playGrow(u) {
+  const tk = runToken, p = uPos(u), v0 = views.get(u.id); if (!v0) return; await powerUp(v0, { monster: true }); if (tk !== runToken) return;
+  sfx.ultDrop(); sfx.rumble(); fx.kick(0.5); fx.flash(up(p, 0.9), 0xd8b0ff, { size: 5 }); const v = swapView(u); syncStatus(); powerRelease(v);
+  fx.burst(up(p, 0.9), 0x5a2a90, { count: 60, speed: 3.4, size: 0.34 }); for (let i = 0; i < 3; i++) { fx.ring(p, 0x8a4ad8, { max: 2 + i, life: 0.8 }); await sleep(130); }
+  logLine('It gets up again. It is <b>much</b> bigger: <b>' + nm(u) + '</b>.', 'e'); await sleep(420);
+}
 // Therma's dome: pick a size, tap the map. The coin only falls once it is up, so this can't be undone.
 function openShield() {
   if (ultMode === 'shield') { $('ultCancel').click(); return; }
@@ -2429,7 +2436,7 @@ async function deathAnim(v, color) {
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
   if (fallen && CONFIG.monsters[fallen.type].caught) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(500); return; }   // v2.149 beaten, not dead: caughtPlay.js goes on from here
-  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
+  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].shrinks ? 'shrinks back down.' : CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
   if (fallen && started) noteKo(match.tale || (match.tale = []), state, fallen.id, by, koHow);
   { const T = fallen && fallOf(); if (T && T.hero === fallen.type) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(400); return; } }   // she doesn't fade away: fallPlay.js goes on from here
   if (v) await maybeFinish(v);
@@ -2437,6 +2444,12 @@ async function deathAnim(v, color) {
   if (fallen && callable(state, fallen) && !isBones(fallen)) { const c = callerOf(state, fallen.team); logLine('<b>' + nm(c) + '</b> can bring <b>' + nm(fallen) + '</b> back ' + (fallenWait(state, fallen) ? 'once his ULT is full (' + mUltPct(state, c) + '%).' : c.team === 'player' ? 'with his ULT: the number where they fell shows the turns left.' : 'soon: watch the number where they fell.'), sideOf(fallen)); }
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
+  if (fallen && CONFIG.monsters[fallen.type].shrinks) {   // v2.232 beaten, not dead: the ink runs off and the little one sits there
+    if (v.ink && v.ink.seq && v.ink.seq('ko')) await sleep(v.ink.play('ko') + 250);
+    fx.kick(0.3); fx.burst(up(p, 0.8), 0x4a2478, { count: 60, speed: 3, size: 0.32, life: 1 }); fx.ring(p, 0x8a4ad8, { max: 3, life: 0.9 });
+    await tween(700, (k) => v.body.scale.setScalar(1 - 0.55 * ease.out(k))); v.body.visible = false; const o = createModel(CONFIG.monsters[fallen.type].shrinks, 'enemy'); if (o.userData.base) o.userData.base.visible = false; o.userData.hit && (o.userData.hit.visible = false); v.root.add(o); fx.burst(up(p, 0.4), 0xd8c0ff, { count: 18, speed: 1.4 });
+    await sleep(1100); return;
+  }
   if (fallen && CONFIG.monsters[fallen.type].escapes) {   // beaten, not dead: it goes back under (v2.90.1 the harbor serpent)
     fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 40, speed: 3, size: 0.24, life: 1 }); fx.kick(0.3); sfx.rumble();
     if (v.ink && v.ink.seq && v.ink.seq('ko')) { clearTimeout(v.flashTimer); v.flashing = null; v.ink.mat.userData.flash.value = 0; v.ink.lean = 0; await sleep(v.ink.play('ko') + 450); fx.ring(p, 0x8fd8e8, { max: 3.6, life: 0.9 }); }   // v2.174 she sinks down onto her own coils first
@@ -3324,7 +3337,7 @@ function caughtEnding(tk) {
 }
 // v2.208 a boss fight in phases: the scenes in between, and how it ends (phasePlay.js; the words are the battle's `scenes` and `last`).
 const phasePlay = createPhasePlay({
-  ...storyPlay, power: deadPlay.power, release: deadPlay.release, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); },
+  ...storyPlay, power: deadPlay.power, release: deadPlay.release, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); }, grow: (u) => playGrow(u),
   quiet: (on) => { quietNow = on; updateMusic(); }, rest: (v) => { if (v.ink) v.ink.setFrame(restFrame(v)); }
 });
 const phaseScene = steady((steps, ev, tk) => phasePlay.play(steps, ev, tk));

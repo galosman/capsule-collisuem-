@@ -4,7 +4,7 @@
 //   { say: [name, text] }  { wait: ms }  { focus: 'her' | 'boss' | 'both' | 'all' }  { turn: ['her', 'boss'] }  { pose: ['boss', 'ko'] }
 //   { ring: [who, color, size] }  { blast: [who, color] } = a shock wave, everybody leans away  { fade: 'white' | 'black' | 'clear' }
 //   { movie: { src, poster, band } }  { music: null | 'phase' } = silence / the music of the phase that begins
-//   { form: true } = Therma changes  { strike: true } = the boss cuts down the people in ev.hits  { raise: true } = the dead stand up (his ULT)
+//   { become: true } = the boss turns into what the phase says (ev.became)  { form: true } = Therma changes  { strike: true } = the boss cuts down the people in ev.hits  { raise: true } = the dead stand up (his ULT)
 //   { gone: true } = they are gone again  { card: [title, line, color] }
 // The rules have already changed when a scene starts: it only shows it. A tap hurries the next line, SKIP goes straight to how it ends
 // (form, strike, raise and music still happen, just quickly), because people lose this fight and see the scenes again.
@@ -13,7 +13,7 @@ import { gameNow } from './pace.js';
 import { stageEl } from './holdPlay.js';
 import { NAME_COL } from './escapePlay.js';
 
-const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a' };
+const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a', Seraphina: '#8fd8ff', Lucien: '#ffd0e0' };
 
 // Valen's ULT (Justin's 12 drawings, loop `ult`): sword up, into the ground, the cold fire, the screams, then the blade points forward.
 // Resolves just after he points: that is when the dead stand up; the drawings run on by themselves. Also used when he calls them back later (playWave).
@@ -33,7 +33,7 @@ export function createPhasePlay(d) {
   const tap = () => { if (hurry) hurry(); }, skip = () => { fast = true; tap(); };
 
   async function play(steps, ev, tk) {
-    const s = d.state(), ok = () => d.alive(tk), g = s.goal, boss = s.units.find((u) => u.type === g.who && u.team === 'enemy'), her = s.units.find((u) => (u.base || u.type) === g.keep && u.team === 'player');
+    const s = d.state(), ok = () => d.alive(tk), g = s.goal, boss = s.units.find((u) => u.type === g.who && u.team === 'enemy'), her = s.units.find((u) => (u.base || u.type) === (g.keep || g.hero) && u.team === 'player');
     const who = (k) => (k === 'boss' ? boss : her), V = (k) => d.view(who(k).id), held = new Set();
     fast = false; on = true;
     const ov = stageEl('hpOv'), box = stageEl('hpSay'), btn = document.createElement('button'); btn.id = 'ppSkip'; btn.textContent = 'SKIP ▸▸';
@@ -84,6 +84,7 @@ export function createPhasePlay(d) {
       else if (q.movie && !fast) await d.movie(q.movie);
       else if ('music' in q) d.quiet(q.music === null);
       else if (q.form && ev.to) { if (fast) d.swap(her); else await d.mood(her, ev.from, ev.to); if (ev.hpAfter) { const v = d.view(her.id); if (v) d.setFrac(v, ev.hpAfter / her.maxHp); } }
+      else if (q.become && ev.became) { if (fast) d.swap(boss); else await d.grow(boss); }
       else if (q.strike) await strike();
       else if (q.raise) await raise();
       else if (q.gone) for (const u of s.units) { const v = d.view(u.id); if (u.team === 'enemy' && u !== boss && u.alive && v) { d.fx.burst(d.up(v.root.position, 0.6), 0x3a1030, { count: 26, speed: 1.8, size: 0.3 }); v.root.visible = false; } }

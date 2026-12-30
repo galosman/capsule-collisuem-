@@ -17,6 +17,7 @@ import { VALEN_UNITS } from './valenFight.js';
 import { DEAD_KINGS } from './deadKing.js';
 import { HEROES } from './heroes.js';
 import { CITY_TEAM } from './cityTeam.js';
+import { PET_UNITS } from './quotaBeast.js';
 import { RAFI_UNITS } from './rafiRoad.js';
 import { THERMA_FIRE } from './fireTherma.js';
 import { THERMA_MOODS } from './thermaMoods.js';
@@ -29,6 +30,7 @@ const { hp, atk, def } = ARCHERS[SERPENT.archers.version], archerStats = { hp, a
 export const STORY_UNITS = {
   ...VALEN_UNITS, ...BONE_UNITS,   // v2.208 Therma vs. Valen (valenFight.js)
   ...RESCUE_UNITS,   // v2.192 Therma's first rescue (thermaRescue.js)
+  ...PET_UNITS,   // v2.232 the Quota beast (quotaBeast.js)
   ...RAFI_UNITS,   // v2.183 Rafi and the bandits (rafiRoad.js)
   ...ROAD_UNITS,   // v2.177 the toll bridge (seraRoad.js)
   ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)

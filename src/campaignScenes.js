@@ -14,6 +14,7 @@ import { ROAD_SCENES, ROAD_SPEAKERS } from './seraRoad.js';
 import { THERMA_SPEAKERS } from './thermaStory.js';
 import { RESCUE_SCENES, RESCUE_SPEAKERS } from './thermaRescue.js';
 import { VALEN_SCENES, VALEN_SPEAKERS } from './valenFight.js';
+import { BEAST_SCENES } from './quotaBeast.js';
 import { RAFI_SCENES, RAFI_SPEAKERS } from './rafiRoad.js';
 
 export const CAMPAIGN_SPEAKERS = {
@@ -236,6 +237,7 @@ export const CAMPAIGN_SCENES = {
   ],
   ...RESCUE_SCENES,   // v2.192
   ...VALEN_SCENES,   // v2.208 Therma vs. Valen (valenFight.js)
+  ...BEAST_SCENES,   // v2.232 the Quota beast (quotaBeast.js)
   ...RAFI_SCENES,   // v2.183 Rafi on the road, meeting Therma (rafiRoad.js)
   ...ROAD_SCENES,   // v2.177 the road northeast (seraRoad.js)
   ...BAR_SCENES,   // v2.179 Off Hours

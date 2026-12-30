@@ -487,7 +487,8 @@ function volley(s) {
 // locked in that form, `strike` { n, part } = the boss cuts down n teammates to what is left (never the last point), `heal` = she has at
 // least this share of her health, `fresh` = full AP and her actions back, `ult` = her form's ULT is ready, `ap` = the boss's AP,
 // `tell` = his new big attacks (the first one in the next round), `adds` { types, at } = who stands up as it begins, `dead` = from here on he calls the fallen back and raises skeletons (a phase with
-// `dead` and no `adds` begins with his ULT), `clear` = all others go.
+// `dead` and no `adds` begins with his ULT), `clear` = all others go, `become` = the boss turns into this unit type, with all of its own health (goal.who follows).
+// goal.hero = who the scenes mean by 'her' when nobody has to be kept standing.
 const gateOf = (s) => (s.goal && s.goal.phases && s.goal.phases[(s.goal.phase || 0) + 1]) || null;
 export const phaseNow = (s) => (s && s.goal && s.goal.phases ? s.goal.phases[s.goal.phase || 0] : null);
 export function phaseFloor(s, d) {
@@ -503,6 +504,7 @@ export function phaseShift(s) {
   useBoard(s); const g = s.goal, ev = { type: 'phase', boss: b.id, hits: [], cleared: [] };
   g.phase = ev.phase = (g.phase || 0) + 1; g.since = s.turnNumber; delete s.tell;
   if (n.tell) g.tell = { ...n.tell, first: s.turnNumber + 1 }; if (n.ap) s.apBy.enemy = n.ap;
+  if (n.become) { ev.became = { from: b.type, to: n.become }; b.type = g.who = n.become; b.hp = b.maxHp = CONFIG.monsters[n.become].hp; for (const k of ['status', 'burn', 'frozen', 'cut']) delete b[k]; }   // v2.232 the Quota beast
   if (n.clear) for (const u of livingUnits(s, 'enemy')) if (u !== b) { u.hp = 0; u.alive = false; u.downed = true; ev.cleared.push(u.id); }
   const her = livingUnits(s, 'player').find((u) => (u.base || u.type) === g.keep);
   if (n.strike) for (const u of livingUnits(s, 'player').filter((q) => q !== her && !isProp(q) && !q.cmd && !cfgOf(q).isSymbol).sort((p, q) => q.hp - p.hp).slice(0, n.strike.n)) {
