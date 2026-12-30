@@ -40,7 +40,7 @@ export const PRESETS = {
   },
   healers: {
     name: 'Never Down', cmd: 'therma', word: 'Take a hit, step back, heal up.',
-    squad: ['lucienHealer', 'thug', 'horusBlade', 'tidewarden', 'forestGolem', 'pyroclast', 'trayServant', 'bram'],
+    squad: ['lucienHealer', 'thug', 'horusBlade', 'sora', 'kwame', 'pyroclast', 'tidewarden', 'forestGolem'],
     tips: [
       'Lucien heals everybody in a 3×3 spot at once, so keep your people close together.',
       'She is fragile. She can heal a spot 3 tiles away, so let the others stand in front of her.',

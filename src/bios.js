@@ -41,6 +41,8 @@ export const BIOS = {
   valen: 'A king in a crown of black iron. The war he fights ended five hundred years ago, and nobody has ever managed to tell him.',
   firstMaiden: 'She stood beside the throne in life, and she still does. Her lantern is always lit for her king.',
   cassius: 'He wore a crown once. The armor stayed on, and so did the axe.',
+  kwame: 'The Mayor sends him to talk to people first. He never raises his voice, he always has a rope, and his radio is on whenever he says something he shouldn\'t.',
+  sora: 'Therma City\'s favorite medic. She has bandaged half the city, and herself more often than that.',
   symbol: 'The heart of your side. It cannot fight, but if it falls, so does your team.'
 };
 export const bioOf = (type) => BIOS[type] || '';

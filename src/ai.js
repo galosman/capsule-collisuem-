@@ -352,20 +352,23 @@ function shieldChoice(state, ctx, prof, u) {
 // then hit). A foe and somebody of ours who is about to be hit: what comes back. A foe at a wall: a turn it can't come closer.
 function stringChoice(state, ctx, prof, u, targets) {
   const old = stringBy(state, u), care = 0.5 + prof.danger, team = livingUnits(state, u.team).filter((a) => !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0);
-  const swings = (f, ap) => team.flatMap((a) => {
-    const c = cfgOf(a), n = a === u ? swingsLeft(state, a) - 1 : swingsLeft(state, a), d = chebyshev(a, f), far = d > c.range;
+  const swings = (f, ap, all) => team.flatMap((a) => {   // all = he hasn't thrown yet, so his own two blows are still there
+    const c = cfgOf(a), n = a === u && !all ? swingsLeft(state, a) - 1 : swingsLeft(state, a), d = chebyshev(a, f), far = d > c.range;
     return n > 0 && d <= c.range + (movableTiles(state, a).length ? c.move : 0) ? Array(n).fill({ dmg: previewDamage(state, a, f).normal * (far ? 0.6 : 1), cost: CONFIG.attackCost + (far ? 1 / n : 0) }) : [];
   }).sort((p, q) => q.dmg / q.cost - p.dmg / p.cost).reduce((o, w) => (o.ap >= w.cost ? { ap: o.ap - w.cost, sum: o.sum + w.dmg } : o), { ap, sum: 0 }).sum;
-  const memo = new Map(), sum = (f, ap) => { const k = f.id + ap; if (!memo.has(k)) memo.set(k, swings(f, ap)); return memo.get(k); };
+  const memo = new Map(), sum = (f, ap, all = false) => { const k = f.id + ap + all; if (!memo.has(k)) memo.set(k, swings(f, ap, all)); return memo.get(k); };
+  const own = swingsLeft(state, u) > 0 && state.ap >= CONFIG.attackCost && attackTargets(state, u).length ? 2.5 : 0;   // v2.229 the throw is one of his two actions: it costs him a blow he could land
   const danger = (a) => { const k = 'd' + a.id; if (!memo.has(k)) memo.set(k, dangerAt(state, ctx, a, a.x, a.z)); return memo.get(k); };
   let best = null;
   for (const t of targets) {
     const a = unitById(state, t.unitId), b = t.to.unitId && unitById(state, t.to.unitId); let v, now = 0;
+    if (old && b && [old.a, old.b].includes(a.id) && [old.a, old.b].includes(b.id)) continue;   // v2.229 these two are tied already
     if (b && a.team !== u.team && b.team !== u.team) {
       if (a.id > b.id) continue;
-      const before = Math.max(sum(a, state.ap), sum(b, state.ap)), f = sum(a, state.ap - STRING.cost) >= sum(b, state.ap - STRING.cost) ? a : b, m = f === a ? b : a, after = sum(f, state.ap - STRING.cost), extra = Math.min(m.hp, after * STRING.carry);
+      const before = Math.max(sum(a, state.ap, true), sum(b, state.ap, true)), f = sum(a, state.ap - STRING.cost) >= sum(b, state.ap - STRING.cost) ? a : b, m = f === a ? b : a, after = sum(f, state.ap - STRING.cost), extra = Math.min(m.hp, after * STRING.carry);
       const net = (extra + Math.min(f.hp, after) - Math.min(f.hp, before)) * 0.3 + (extra >= m.hp ? 8 : 0);
-      if (after <= 0 || net < 1.5 || !team.some((o) => swingsLeft(state, o) > (o === u ? 1 : 0) && attackTargets(state, o).some((w) => (w === a || w === b) && attackScore(state, ctx, prof, o, o, w) > 3))) continue;   // somebody has to be ready to swing right now v = net; now = 1;
+      if (after <= 0 || net < 1.5 || !team.some((o) => swingsLeft(state, o) > (o === u ? 1 : 0) && attackTargets(state, o).some((w) => (w === a || w === b) && attackScore(state, ctx, prof, o, o, w) > 3))) continue;   // somebody has to be ready to swing right now
+      v = net; now = 1;
     } else if (b && a.team !== b.team) {
       if (a.team === u.team) continue;
       v = Math.min(a.hp, Math.min(b.hp, danger(b)) * STRING.carry) * 0.3 * care - 1.2;
@@ -378,6 +381,7 @@ function stringChoice(state, ctx, prof, u, targets) {
       if (!reach.length || team.some((o) => chebyshev(o, a) <= fc.range)) continue;
       v = Math.max(...reach.map((o) => previewDamage(state, a, o).normal)) * 0.25 * care - 1;
     }
+    if (!now) v -= own;
     if (old && !now) v -= 2;   // the string that is up would fall
     if (!best || v + now * 20 > best.score + best.now * 20) best = { score: v, now, t };
   }

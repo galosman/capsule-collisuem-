@@ -175,7 +175,7 @@ export function openTesterUnits() { for (const t of Object.keys(STORY_UNITS)) if
 export function fieldTeam(cmd, types, adv = null, size = TEAM_SIZE) {
   const f = FIELD[cmd]; if (!f) return null;
   const out = []; let n = squadCost(f.type);
-  for (const t of (isValidTeam(types, size) ? types : defaultTeam(size))) if (t !== adv && n + squadCost(t) <= size) { out.push(t); n += squadCost(t); }
+  for (const t of (isValidTeam(types, size) ? types : defaultTeam(size))) if (t !== adv && !(ADVISORS[adv] && ADVISORS[adv].unit === t) && n + squadCost(t) <= size) { out.push(t); n += squadCost(t); }
   if (!out.length) return null;   // a field commander needs at least one other piece (2v2 and smaller keep them home)
   out.push(f.type);   // he spawns last, a row up, with room to move
   return n === size ? out : null;
@@ -1238,7 +1238,7 @@ export const stringFelt = (s, d, dmg) => stringsOf(s).map((t) => { const m = mat
 const leashes = (s, u) => (isBoss(s, u) ? [] : stringsOf(s).filter((t) => t.leash).map((t) => ({ m: mateOf(s, t, u), len: t.leash })).filter((o) => o.m));
 export const onLeash = (s, u) => leashes(s, u).length > 0;
 // Strings that no longer hold: an end or the one who holds it is gone, the object broke, or the two are too far apart.
-function syncStrings(s) {
+export function syncStrings(s) {
   if (!s.strings) return;
   s.strings = s.strings.filter((t) => {
     const by = unitById(s, t.by), a = unitById(s, t.a), b = t.b && unitById(s, t.b);

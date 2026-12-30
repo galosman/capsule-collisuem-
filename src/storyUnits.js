@@ -16,6 +16,7 @@ import { BONE_UNITS } from './deadCall.js';
 import { VALEN_UNITS } from './valenFight.js';
 import { DEAD_KINGS } from './deadKing.js';
 import { HEROES } from './heroes.js';
+import { CITY_TEAM } from './cityTeam.js';
 import { RAFI_UNITS } from './rafiRoad.js';
 import { THERMA_FIRE } from './fireTherma.js';
 import { THERMA_MOODS } from './thermaMoods.js';
@@ -48,6 +49,7 @@ export const STORY_UNITS = {
   },
   ...DEAD_KINGS,   // v2.218 Valen, First Maiden, Cassius for everybody (deadKing.js)
   ...HEROES,   // v2.228 Kael, Seraphina, Orphan Man, Cleo as two-slot characters (heroes.js)
+  ...CITY_TEAM,   // v2.229 Kwame and Sora for everybody (cityTeam.js)
   lucienHealer: ART_NURSE,   // v2.204 Lucien the art nurse (artNurse.js), a normal capsule for everybody
   thermaMoods: THERMA_MOODS, thermaFire: THERMA_FIRE, thermaIce: THERMA_ICE,   // v2.199 one Therma and her two forms (thermaMoods.js), testers only
   dockworker: {

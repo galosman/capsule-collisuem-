@@ -128,13 +128,13 @@ export const ADVISORS = {
   },
   // v2.194 Therma's advisors: two of her four assistants (Justin's), with their pieces from her first rescue.
   rescueKwame: {
-    id: 'rescueKwame', cmd: 'therma', name: 'Kwame', title: 'Therma\'s Assistant', img: 'assets/portraits/kwame.jpg', hpMult: 0.9,
+    id: 'rescueKwame', unit: 'kwame', cmd: 'therma', name: 'Kwame', title: 'Therma\'s Assistant', img: 'assets/portraits/kwame.jpg', hpMult: 0.9,
     boost: { kind: 'guard', pct: 0.12, reach: 2, name: 'Stay Behind Me' },
     desc: 'Stay Behind Me: your people within 2 tiles of Therma take 12% less damage.',
     bio: 'He was there the night the tower came down and never went back to the garage. His radio is always on.'
   },
   rescueSora: {
-    id: 'rescueSora', cmd: 'therma', name: 'Sora', title: 'Therma\'s Assistant', img: 'assets/portraits/sora.jpg', hpMult: 0.9,
+    id: 'rescueSora', unit: 'sora', cmd: 'therma', name: 'Sora', title: 'Therma\'s Assistant', img: 'assets/portraits/sora.jpg', hpMult: 0.9,
     boost: { kind: 'heal', pct: 8, reach: 2, name: 'House Call' },
     desc: 'House Call: at the start of your turn, your people within 2 tiles of Therma heal 8 HP.',
     bio: 'The medic who asked if Therma was hiring. She patches up everybody except herself.'

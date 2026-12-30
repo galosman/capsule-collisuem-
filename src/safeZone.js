@@ -7,7 +7,7 @@
 // state.subs = {cost, walk, at: {team: turn stamp of the last sub}}, state.bench = {team: [units waiting]}, u.cameIn = turn stamp.
 // ALL the numbers are in SAFE.
 import {
-  CONFIG, ROSTER, RARE, cfgOf, standsOn, fieldLeader, inBounds, isGiantType, isProp, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
+  CONFIG, ROSTER, RARE, cfgOf, standsOn, fieldLeader, inBounds, isGiantType, isProp, syncStrings, livingUnits, squadCost, stunned, terrainAt, tilesOf, turnStamp, unitAt, useBoard, opposing, symbolOf
 } from './rules.js';
 import { distanceField } from './ai.js';
 
@@ -116,6 +116,7 @@ export function performSub(s, u, inId) {
   const inn = { ...b, x: u.x, z: u.z, hp, alive: true, cameIn: turnStamp(s) };
   s.units[s.units.indexOf(u)] = inn;
   list[list.indexOf(b)] = out;
+  syncStrings(s);   // a string that held whoever left falls
   if (s.zones) s.zones = s.zones.filter((zn) => zn.by !== u.id);   // a grove or whirlpool ends with whoever made it
   return { type: 'sub', team: u.team, outId: u.id, outType: u.type, unitId: inn.id, x: inn.x, z: inn.z, hp, cost: s.subs.cost };
 }

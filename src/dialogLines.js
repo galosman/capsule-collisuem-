@@ -140,6 +140,21 @@ export const PAIRS = {
     fall: [['kael: Another one I could not reach.']],
     ult: [['enforcerRecruit: The academy never taught us THAT.']]
   },
+  // Therma's assistants (v2.229, placeholders like everything in here; the running jokes are the ones from thermaTeam.js)
+  'therma+kwame': {
+    start: [['therma: Kwame. Is your radio off?', 'kwame: Yes. ...Now it is.'], ['kwame: I can go and talk to them first, Mayor.', 'therma: Take the rope.']],
+    ko: [['therma: That was your talking voice?', 'kwame: My inside voice.']],
+    hurt: [['therma: Kwame, breathe. Step back.', 'kwame: I am breathing. Loudly.']],
+    fall: [['therma: Kwame? Answer your radio. Please.'], ['kwame: Mayor? Mayor, talk to me!']],
+    help: [['therma: I owe you one.', 'kwame: Four. I count.']]
+  },
+  'therma+sora': {
+    start: [['sora: Everybody drink some water!', 'therma: You heard the medic.'], ['therma: Sora, what happened to your hand?', 'sora: Paper cut. Four of them.']],
+    ko: [['sora: Is he okay? I mean, good!', 'therma: Good.']],
+    hurt: [['therma: Sora, you first. Then the others.', 'sora: That is not how it works!']],
+    fall: [['therma: Medic! ...Oh, no. Sora.'], ['sora: Mayor! Hold still, I am coming!']],
+    help: [['sora: Doctor\'s orders: stop getting hit.', 'therma: I will bring it up with them.']]
+  },
   'seraphina+lucienHealer': {   // best friends since art school (Justin's canon); "Lucy" is her nickname
     start: [['seraphina: Got your book, Lucy?', 'lucienHealer: Always. Got mine, got yours.'], ['lucienHealer: Together?', 'seraphina: Together.']],
     ko: [['lucienHealer: Show-off.', 'seraphina: You were watching, though.'], ['seraphina: Lucy! With the book?!', 'lucienHealer: It is a heavy book.']],
@@ -209,6 +224,8 @@ export const VOICES = {
   valen: { start: ['...'], ko: ['...I don\'t lose.'] },   // words of all three: Justin's, these are placeholders. The two royals don't speak.
   firstMaiden: { start: ['* lifts her lantern'], ko: ['* bows her head'] },
   cassius: { start: ['* armor creaks'], ko: ['* rests the axe on his shoulder'] },
+  kwame: { start: ['I tried talking to them. Rope it is.'], ko: ['Stay down. I\'ll untie you later.'] },
+  sora: { start: ['Bandages, check. Tape, check. Ow. Check.'], ko: ['Does anybody need a medic? Not you.'] },
   lucienHealer: { start: ['There is room on this page for everybody.'], ko: ['Sorry! Sorry. Are you all right?'] },
   londonBeak: { start: ['No rush. I can wait.'], ko: ['There. That is better.'] },
   kaelYoung: { start: ['Point me at them.'], ko: ['Stay down. Please.'] },

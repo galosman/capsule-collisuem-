@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.228.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.229.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -624,6 +624,10 @@ Current version: **2.228.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The "FIGHTS FROM: THE FIELD" switch with advisors is gone from Choose Commander (replaces every older note about it; field Therma + Phattra can't be picked any more). The rules of fieldCommanders.js stay for the story; browser tests put such a piece on the board with `window.__e2eField = '<advisorId>'`.
   - Sims (`tools/newcomer-sim.mjs kael 600`, Kael / Sera / Orphan / Cleo): Quick Quota 54 / 57 / 46 / 52%, 5v5 49 / 42 / 48 / 45, circle about 62 / 59 / 58 / 60, 3v3 duel 60 / 61 / 56 / 57.
   - Kael has only one drawing as a fighter so far, no attack / walk sheet. Tests `tests/heroes.test.mjs`, `tools/e2e-heroes.mjs W H tag` (ONLY=kael,cleo, ART=classic, URL env without a query for live).
+- Kwame and Sora for everybody (v2.229, Justin 2026-12-30: "Add kwame and sora to main game"): free modes, Ranked, Practice; not in Story mode, "In the full game" in the demo. `src/cityTeam.js` = ALL their numbers and words (Claude's picks), ids `kwame` + `sora`, one slot each, no ULT. The story versions keep their own numbers. The String Loop is shared (stringLoop.js). The preset Never Down has both from 5v5 on.
+  - The computer's String Loop: tying two enemies had never worked (`v = net` sat inside a comment in `stringChoice`). It does now, it doesn't tie the same two again, and a throw counts as one of his two blows. Valen, the rescue and London Beak as hard as before.
+  - Sims, final numbers with the v2.228 roster (`tools/newcomer-sim.mjs kwame 240`), Quick Quota / 3v3 / 5v5: Kwame 49 / 45 / 52%, Sora 51 / 50 / 53%; circle mode (earlier, few fights) about 47 / 57. Both together (squad-duel) Quick Quota 44, 3v3 56%. `support: true` made Sora too shy (38% with double AP), so she doesn't have it.
+  - Tests `tests/cityTeam.test.mjs`, `tools/e2e-cityteam.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
