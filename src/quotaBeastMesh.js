@@ -1,8 +1,8 @@
-// The stand-in for the Quota beast (quotaBeast.js) until Justin's drawings are in: a small four-legged house pet with a collar and
-// dark ink on its back, asleep, awake, or grown huge. Facing +Z, feet on 0. userData.sway(t) breathes and moves the tail.
-export const PET_BODY = { petNap: 'nap', petBeast: 'small', petBeastBig: 'big' };
+// The stand-in for the Quota beast (quotaBeast.js) in Classic 3D: the dog with the cat on its back, as house pets
+// or cursed and huge. Facing +Z, feet on 0. userData.sway(t) breathes and moves the tail.
+export const PET_BODY = { petBeast: 'small', petBeastBig: 'big' };
 export function buildPetMesh(THREE, type) {
-  const kind = PET_BODY[type], big = kind === 'big', nap = kind === 'nap';
+  const kind = PET_BODY[type], big = kind === 'big', nap = false;
   const M = (color, em = 0x000000, ei = 0.5, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, emissive: em, emissiveIntensity: ei, flatShading: true });
   const fur = M(big ? 0x4a3a58 : 0xc99a68), pale = M(big ? 0x6a5878 : 0xf0dcb8), ink = M(0x241634, 0x3a1466, 0.6, 0.35), glow = M(0xb070ff, 0x9a4aff, 1.8), nose = M(0x1a1416), eye = big ? M(0xe8c8ff, 0xc080ff, 2.2) : M(0x1a1416), red = M(0xc83a34), gold = M(0xf0c04a, 0x6a4a08, 0.6, 0.3), fang = M(0xf4ead2);
   const root = new THREE.Group(), all = new THREE.Group(); root.add(all); all.scale.setScalar(big ? 1.75 : 1);
@@ -26,6 +26,9 @@ export function buildPetMesh(THREE, type) {
   }
   const col = add(new THREE.TorusGeometry(0.13, 0.026, 6, 14), red, 0, (nap ? 0.22 : 0.47), 0.2); col.rotation.x = 1.0; const tag = add(new THREE.CylinderGeometry(0.045, 0.045, 0.014, 10), gold, 0, nap ? 0.1 : 0.35, 0.3); tag.rotation.x = Math.PI / 2 - 0.2;   // the collar: the same one on all three
   const tail = new THREE.Group(); tail.position.set(0, 0.4 + low, -0.36); all.add(tail); ball(0.05, fur, 0, 0.05, -0.05, 1, 1.4, 1, tail); ball(0.045, big ? ink : fur, 0, 0.14, -0.1, 1, 1.5, 1, tail); ball(0.04, big ? glow : pale, 0, 0.23, -0.11, 1, 1.4, 1, tail);
+  // the cat on the dog's back
+  const cat = M(big ? 0x2e2c34 : 0xe0b8b0), coat = big ? M(0x8a2028) : cat;
+  ball(0.1, coat, 0, 0.66, -0.12, 0.9, 1.3, 0.9); ball(0.085, cat, 0, 0.86, -0.06); for (const s of [-1, 1]) { cone(0.045, 0.14, cat, s * 0.05, 0.98, -0.07); ball(0.016, M(0xf0c040, 0xf0a020, 1.4), s * 0.032, 0.875, 0.015); }
   const y = [chest.scale.y, rump.scale.y];
   root.userData.sway = (t) => { const b = Math.sin(t * (nap ? 1.6 : big ? 2.6 : 3)); chest.scale.y = y[0] * (1 + 0.05 * b); rump.scale.y = y[1] * (1 + 0.05 * b); if (!nap) { tail.rotation.z = (big ? 0.35 : 0.6) * Math.sin(t * (big ? 3 : 9)); head.rotation.z = 0.08 * Math.sin(t * 1.3); } };
   root.userData.sway(0);

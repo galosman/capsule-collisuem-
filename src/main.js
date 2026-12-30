@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
@@ -150,7 +150,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.231.0';
+const VERSION = '2.232.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1796,7 +1796,7 @@ async function playGrow(u) {
   const tk = runToken, p = uPos(u), v0 = views.get(u.id); if (!v0) return; await powerUp(v0, { monster: true }); if (tk !== runToken) return;
   sfx.ultDrop(); sfx.rumble(); fx.kick(0.5); fx.flash(up(p, 0.9), 0xd8b0ff, { size: 5 }); const v = swapView(u); syncStatus(); powerRelease(v);
   fx.burst(up(p, 0.9), 0x5a2a90, { count: 60, speed: 3.4, size: 0.34 }); for (let i = 0; i < 3; i++) { fx.ring(p, 0x8a4ad8, { max: 2 + i, life: 0.8 }); await sleep(130); }
-  logLine('It gets up again. It is <b>much</b> bigger: <b>' + nm(u) + '</b>.', 'e'); await sleep(420);
+  logLine('The watches snap. That is not a small beast any more: <b>' + nm(u) + '</b>.', 'e'); await sleep(420);
 }
 // Therma's dome: pick a size, tap the map. The coin only falls once it is up, so this can't be undone.
 function openShield() {
@@ -2806,6 +2806,7 @@ async function showAbility(ev, fx, sfx) {
     await sleep(220); sfx.heal(); if (w) w.hp.sprite.visible = false;
     paints.forEach((c, i) => { fx.ring(q, c, { max: 1.2 + i * 0.35, life: 0.6 + i * 0.08 }); fx.burst(up(q, 0.7), c, { count: 12, speed: 2.2, size: 0.2, life: 0.9 }); });
     await sleep(260); sfx.bright(); fx.flash(up(q, 1.1), 0xffffff, { size: 2.6 }); fx.text('CLEANSED', up(q, 0.9), { color: '#8df0a7', size: 0.8, life: 1.5 });
+    if (ev.held) { if (w && w.ink) await tween(420, (k) => { w.ink.lean = 1.3 * ease.out(k); }); logLine('<b>' + nm(u) + '</b> washes the Quota off ' + nm(t) + '. They fall over and lie still.', side); await sleep(300); return; }   // v2.232 what happens now is the next phase's scene
     if (w) await setFree(w, q);
     logLine('<b>' + nm(u) + '</b> washes the Quota off ' + nm(t) + '. Free, and out of the fight.', side);
   } else if (ev.id === 'waypoint') {  // Compass Scout: both pieces blink to each other's tile
@@ -3050,7 +3051,10 @@ async function playTell(ev) {
   if (ownBlow(v, ev) && ev.kind !== 'coil') await faceTo(v, uPos(u), midOf(ev.tiles), 160);
   if (v.ink && v.ink.has('flare')) v.ink.setFrame(tellPose(ev)); sfx.windup(); fx.flash(up(uPos(u), 2), 0xd04cff, { size: 3 }); syncGoal(); paintGoalChip();
   fx.text(tellName(ev).toUpperCase(), up(uPos(u), 2.6), { color: '#ecb0ff', size: 1.1, life: 1.8 });
-  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>. ' + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e'); await sleep(800);
+  logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>' + (/!$/.test(tellName(ev)) ? ' ' : '. ') + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e');
+  const R = match.mode === 'mission' && (STORY_BATTLES[match.fight] || {}).rants, say = R && R[ev.name];   // v2.232 the battle's `rants`: what the boss shouts as it shows this attack
+  if (say) { const g = state.goal, n = g.ranted = g.ranted || {}, i = n[ev.name] = (n[ev.name] || 0) + 1, q = say[(i - 1) % say.length]; chat.stop(); chat.tell(q.map((text) => ({ id: u.id, text }))); logNote('<b>' + nm(u) + '</b>: “' + q.join(' ') + '”', 'e', 'say'); }
+  await sleep(800);
 }
 // v2.169 somebody only just got off the purple: he turns, and it moves onto them. Still your turn, so they can go on.
 async function playFollow(ev) {
@@ -3469,6 +3473,7 @@ function paintGoalText() {
     el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN';
     if (state.goal.save && b.last && b.last.notice) { const q = document.createElement('div'), v = holdSignal(state); q.className = 'sig'; q.textContent = 'JUDE\'S SIGNAL ' + v + '%'; q.style.setProperty('--v', v + '%'); el.appendChild(q); } return;
   }
+  if (g && g.phases && b.washChip && wantsCleanse(state)) { el.textContent = b.washChip; return; }
   if (g && g.phases && b.phaseChips && (phaseWaits(state) || !state.tell)) { el.textContent = phaseWaits(state) ? b.phaseWait : b.phaseChips[g.phase || 0]; return; }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
   el.textContent = g && g.kind === 'survive' ? 'HOLD OUT · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns : g && g.kind === 'reach' ? 'GET ' + CONFIG.monsters[g.who].name.toUpperCase() + ' TO THE EXIT' : state.tell ? state.tell.chip || (state.tell.kind === 'coil' ? 'COIL WHIP · STEP BACK' : 'WAVE · TAKE COVER') : state.doomed && state.doomed.length ? 'GET OFF THE CRACKS' : (b.chip || 'WIN THE FIGHT') + (g && g.snares && g.snares.length ? ' · ' + g.snares.length + ' TRAP' + (g.snares.length > 1 ? 'S' : '') : '');

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.231.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.232.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -637,6 +637,10 @@ Current version: **2.231.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `personOf(type)` in heroes.js = which commander a squad character really is (thermaMoods = therma). Always ask it, never compare ids, for "who leads can't be on the squad".
   - Sims (newcomer-sim, Quick Quota / 3v3 duel / 5v5 / circle): Phattra 44 / 55 / 50 / 58%, On Edge 66 / 46 / 42 / about 35%. On Edge was left as is: like Kira 64 and the Enforcer 63 she is strong only in 3v3 quick fights, and every cut to her numbers that helped there cost her 3 to 5 points in 5v5 (health 120 alone: 63 / 42, but the Valen fight needs her 140).
   - Tests `tests/heroes.test.mjs`, `tools/e2e-heroes.mjs`, `tools/e2e-thermamoods.mjs`.
+- Puffy & Roofy, the Quota beast (v2.232, Justin's story + art 2026-12-30): the first half of story chapter `rafiRoad` "A Calm Voice", before the bandits, TESTERS ONLY like the chapter. `src/quotaBeast.js` = ALL words, the woods, the fight, the numbers (`PET`), with Justin's facts in the header. Puffy = the cat (talks once cursed), Roofy = the dog (only "Roof roof!"). Their owner missed her Quota to take better care of them, and they killed her; said only in the war room (tested). The playable Sphinx & Bull is a separate unit with its own numbers.
+  - The fight `petbeast`: wear the two pets down to a quarter, only Sera's Art Cleanse ends part one, then they get up as `petBeastBig`. New for any boss: phase fields `become` (turns into another unit type, full health) and `by: 'cleanse'` (`wantsCleanse`, battle field `washChip`), battle field `rants` {attack name: [[line, line], ...]} = what it shouts as an attack shows, cfg `shrinks` = beaten, it turns back into that type.
+  - Art: `python3 -I tools/cut-petbeast.py /mnt/project-files/quota-beast [preview.jpg]` (needs scipy), sprites petBeast + petBeastBig (lazy); Classic 3D = quotaBeastMesh.js. The watches page = `assets/cutscenes/pet_watches.webp`.
+  - Sims `node tools/story-sim.mjs 80 petbeast`: 69%, 7 rounds. Tests `tests/quotaBeast.test.mjs`, `tools/e2e-beast.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

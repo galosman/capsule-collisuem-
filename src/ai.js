@@ -11,7 +11,7 @@ import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { critKill } from './multiHit.js';
 import { STRING, stringBy } from './stringLoop.js';
-import { stringFelt } from './rules.js';
+import { stringFelt, wantsCleanse } from './rules.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
@@ -1033,10 +1033,18 @@ function freeSkill(state, team) {
   }
   return best && best.action;
 }
+// v2.232 the boss is worn down and only goal.hero's Art Cleanse goes on from here: use it, or walk to where she can.
+function washStep(s) {
+  const h = livingUnits(s, 'player').find((u) => u.type === s.goal.hero), b = h && s.units.find((u) => u.alive && u.type === s.goal.who); if (!b) return null;
+  if (!abilityBlocked(s, h) && abilityTargets(s, h).some((t) => t.unitId === b.id)) return { type: 'ability', unitId: h.id, x: b.x, z: b.z };
+  const d = chebyshev(h, b), m = movableTiles(s, h).filter((t) => chebyshev(t, b) < d).sort((p, q) => chebyshev(p, b) - chebyshev(q, b) || p.cost - q.cost)[0];
+  return m ? { type: 'move', unitId: h.id, x: m.x, z: m.z } : null;
+}
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   if (state.winner || state.turn !== team) return { type: 'end' };
   if (KILLER.on && level !== 'easy') { const win = winningBlow(state, team); if (win) return win; }
+  if (team === 'player' && wantsCleanse(state)) { const c = washStep(state); if (c) return c; }
   const dead = deadStep(state, team); if (dead) return dead;   // skeletons walk and hit for free, so also with no AP left
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
   if (state.ap <= 0 && !freeLeft) return freeSkill(state, team) || lastOption(state, team) || { type: 'end' };

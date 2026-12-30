@@ -197,14 +197,19 @@ export const RAFI_SCENES = {
     S('Good things, I hope.'),
     T('That you can take a Quota off a person. I calm people down for a living. The next morning the watch is still on their wrist.'),
     S('Only the small ones. The strong ones hold on. Like the one on that beast in your woods.'),
-    N('Sera puts the collar on the table. The whole northeast flickers.', { show: 'collar' }),
-    NA('That can’t be right. It says B class.', { show: 'collar' }),
-    T('B class? I sent Rafi out there for a low level. That was really a B class Quota beast.', { focus: { x: 10, z: 10 }, zoom: 1.25 }),   // Justin's beat (2026-12-30)
-    L('It’s a house pet. Somebody put their Quota on their PET.'),
+    N('Sera opens her book on the table. Two watches, both at minus one minute fourteen.', { show: 'petWatches' }),
+    NA('The cat’s watch: low level. The dog’s watch: low level. That’s what we measured.', { show: 'petWatches' }),
+    S('They were never apart. The cat stands ON the dog.'),
+    NA('Then you’d have to add them up. That makes… oh. That’s a B class.', { focus: { x: 10, z: 10 }, zoom: 1.25 }),
+    T('I sent Rafi out there for a low level. That was really a B class Quota beast.'),   // Justin's beat (2026-12-30)
+    NA('There’s a file. Their owner had a Quota: take better care of her animals. One day she missed it.'),   // Justin's backstory
+    L('And what happened to her?', { focus: null }),
+    NA('…They did.'),
     N('For once, nobody in the room drops anything.'),
+    S('And then they turned back into a cat and a dog, and sat down in the woods.'),
     T('I should’ve sent Rafi with a team.'),
     R('I was robbed on the way there. So in a way, I was lucky.'),
-    T('Nadia. Find out who that collar belongs to.'),
+    T('Nadia. Send a team out there. With two water bowls.'),
     T('As for the two of us: we’re each missing the half the other one has. Stay for a while. Both of you.'),
     L('Both of us. She said both.', { focus: null }),
     K('Welcome to the team. Don’t touch the shelf.'),
@@ -215,7 +220,7 @@ export const RAFI_SCENES = {
 
 export const RAFI_MISSION = {
   id: 'rafiRoad', zone: 'pinewood', name: 'A Calm Voice', base: 'seraphina', party: ['roadLucien'], chapter: true,
-  art: ['roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'sora', 'tcNadia'],
+  art: ['petBeast', 'petBeastBig', 'roadSera', 'roadLucien', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'roadCook', 'roadGuest', 'baker', 'orangeSeller', 'pineChief', 'pineBrute', 'pineSlinger', 'pineRunner', 'mkRedCloak', 'mkLookout', 'tcRafi', 'tcKwame', 'sora', 'tcNadia'],
   coda: 'Therma has four assistants. All four are very good at their job. None of them can carry a lamp.',
   steps: [
     ...BEAST_STEPS,   // v2.232 the Quota beast first (quotaBeast.js)

@@ -1,14 +1,17 @@
 // The Quota beast on the road northeast (v2.232): the morning part of "A Calm Voice" (rafiRoad.js), right before the bandits.
 // Data only: every word, the place and the fight are in this file. The drawing without art is quotaBeastMesh.js.
 //
-// Justin's facts (2026-12-30): Rafi was sent to calm a Quota beast, meant to be low level, nothing one of Therma's assistants couldn't
-// handle. It is not a simple beast, and Sera and Lucien run into it first; that is how Rafi ends up with the bandits. Really it is a
-// HOUSE PET whose owner transferred a deadly Quota onto it. Therma finds out it was a B class: "should've sent Rafi with a team".
-// Open, never answer it here: who the owner is, whose Quota it was, what kind of pet (the drawings will show it), where it runs to.
-// Claude's picks: the tracks, the fight, its attacks, that it lives and runs off without its collar, every other line.
+// Justin's story (2026-12-30): Rafi was sent to calm a Quota beast, meant to be low level, nothing one of Therma's assistants couldn't
+// handle. Sera and Lucien run into it first; that is how Rafi ends up with the bandits. A basic cat and a dog just sit there in the forest,
+// Lucy runs up to them, Sera notices the Quota watches, the cat swings at Lucy. A short fight that ends with Sera's CLEANSE. "Are they dead?"
+// Then they transform and the cat talks: nobody ever cared for them. PUFFY = the cat, ROOFY = the dog, who only says "Roof roof!".
+// Their owner had a Quota to take better care of her animals. She missed it one day, and the animals killed her, and went back to normal.
+// In their demon form they are not the same animals. Afterwards Therma finds out it was a B class: "should've sent Rafi with a team".
+// This is the STORY BOSS with its own numbers; the playable Sphinx & Bull is somewhere else on purpose. The attack names are Justin's too.
+// Claude's picks: the tracks, the numbers, the water bowls and that they run off, that each watch alone reads low level and only both
+// together make a B class, that Nadia finds the owner's file, and the lines that aren't in Justin's text.
 //
-// ART: Justin draws it. Sprite ids `petBeast` (small), `petBeastBig` (B class), `petNap` (asleep): in the manifest they replace the
-// stand-in by themselves. Loops that are used if they exist: idle, walk, attack, hit, ko, and per big attack prey, ring, band.
+// ART (Justin's): tools/cut-petbeast.py -> sprites petBeast (the pets) and petBeastBig (cursed). quotaBeastMesh.js = Classic 3D.
 const WON = 'won:petbeast', FOUND = ['seen:bs-claws', 'seen:bs-cart', 'seen:bs-tracks'];
 
 /* ------------------------------ the woods in the morning ------------------------------ */
@@ -22,7 +25,7 @@ export const PINE_WOOD = {
     [5, 13, 7, 13, 'l'], [13, 11, 14, 11, 'q']
   ],
   cells: [[0, 8, 'W'], [0, 9, 'W'], [0, 10, 'W'], [26, 7, 'W'], [26, 8, 'W'], [26, 9, 'W'], [9, 6, 'Y'], [10, 13, 'Y'], [3, 12, 'Y'], [17, 13, 'Y'], [24, 13, 'Y'], [12, 4, 'Y'], [19, 5, 'o'], [24, 6, 'o'], [15, 5, 'o'], [20, 12, 'o'], [5, 6, 's']],
-  encounters: [{ id: 'petbeast', type: 'petNap', x: 21.5, z: 5, name: 'A small Quota beast', team: [], gold: 0, blurb: 'It is asleep. It is snoring.', until: WON }],
+  encounters: [{ id: 'petbeast', type: 'petBeast', x: 21.5, z: 5, name: 'A cat and a dog', team: [], gold: 0, blurb: 'A cat, sitting on a dog.', until: WON }],
   caches: [], trader: null, exits: [], signs: [], labels: [], doors: [],
   spots: [
     { id: 'claws', x: 9.5, z: 7.6, r: 1.6, act: 'LOOK', sub: 'CLAW MARKS', glint: true, until: FOUND[0] },
@@ -56,41 +59,45 @@ export const BEAST_SCENES = {
   'bs-cart': [
     N('A trader’s cart, bitten in half. The food is all gone. The gold is still here.'),
     S('It wasn’t robbing anybody. It was hungry.'),
-    L('It ate the turnips. NOBODY eats the turnips.')
+    L('It left the water, too. Look. One bowl, kicked over.')
   ],
   'bs-tracks': [
-    N('Paw prints as wide as a dinner table. Then, three steps later, tiny ones.'),
-    L('So there’s two of them. A mother and a baby.'),
-    S('Same foot, Lucy. Look. It’s missing the same claw.'),
-    L('I liked it better when it was two.')
+    N('Paw prints as wide as a dinner table. A few steps later they just stop. All that goes on from here is a cat’s, and a dog’s.'),
+    L('Oh no. It’s CHASING them! The poor things!'),
+    S('…Is it?')
   ],
   'bs-found': [
-    N('Behind the rocks, on a bed of pine needles, lies the Quota beast. It is about as big as a pillow. It’s snoring.', { focus: BED, zoom: 1.35 }),
-    L('Oh no. It’s CUTE.'),
-    S('Look at its back. That’s a Quota, and it’s leaking.', { focus: BED }),
-    L('Who gives a Quota to something that small?', { focus: null }),
-    S('Let’s ask later. I tire it out, I wash it off, and it goes home.'),
-    N('One eye opens.', { focus: BED, zoom: 1.35 })
+    N('A cat. It just sits there, in the middle of the forest, on top of a bulldog. Lucien is already running.', { focus: BED, zoom: 1.35 }),
+    L('Oh my God, look, Sera! A cat! A cute little kitten! And a dog!', { at: [20, 6, Math.PI / 2], focus: BED, zoom: 1.35 }),
+    L('Where are your parents? Where are they? Where ARE they?', { focus: BED, zoom: 1.35 }),
+    S('(Huh? Is that a Quota watch? …Is that a Quota COLLAR?)', { focus: BED, zoom: 1.6 }),
+    N('The cat takes a swing at Lucien.', { focus: BED, zoom: 1.6 }),
+    L('AAAAAH!', { shout: true, focus: BED, zoom: 1.35 }),
+    S('Back away!', { focus: null }),
+    S('I’ve got to cleanse this thing. Stay clear, Lucy!')
   ],
   'bs-after': [
-    N('All that dark ink runs off into the ground. What’s left is very small, very tired, and looks at Sera.', { focus: { x: 21.5, z: 6.5 }, zoom: 1.35 }),
-    L('Sera. That’s somebody’s pet.', { focus: null }),
-    S('The Quota is still in there. I only knocked it out. It’s far too strong for me.'),
-    L('How does a pet even GET a Quota?'),
-    S('It doesn’t. Somebody had one they couldn’t pay. And they put it on the one thing that wouldn’t say no.'),
-    N('A branch snaps. It’s up, and gone between the pines before anybody can reach it.', { run: ['b-pet', 25.5, 8], focus: { x: 23, z: 7 } }),
-    L('Wait! Come back! We have… we don’t have any food.', { focus: null }),
-    N('Its collar is still lying in the pine needles. The name on the tag has been scratched out.', { show: 'collar' }),
-    S('Take it with us. Somebody is going to explain this to me.', { show: 'collar' })
+    N('The dark fire goes out. What’s left is a cat, a dog, and a lot of heavy breathing.', { focus: { x: 21.5, z: 6.5 }, zoom: 1.35 }),
+    L('They’re breathing! Sera, they’re BREATHING!', { focus: null }),
+    S('The Quotas are still in there. I only put them to sleep. They’re far too strong for me.'),
+    L('How does a cat even GET a Quota?'),
+    S('It doesn’t. Somebody missed one. And these two are what came of it.'),
+    N('Lucien fills her paint cup with water, and then the lid. One for the cat. One for the dog.', { focus: { x: 21.5, z: 6.5 }, zoom: 1.35 }),
+    L('There. Your OWN water bowl, Puffy. And yours, Roofy.'),
+    N('For a moment the cat almost looks grateful. The dog says “Roof.”'),
+    N('Sera draws both watches in her book, down to the last number.', { show: 'petWatches' }),
+    N('A branch snaps. The cat hops on, and they’re gone between the pines before anybody can reach them.', { run: ['b-pet', 25.5, 8], focus: { x: 23, z: 7 } }),
+    L('They took my cup.', { focus: null }),
+    S('Come on. Somebody up north has to know what those watches mean.')
   ]
 };
 
 export const BEAST_STEPS = [
   { k: 'scene', id: 'bs-morning' },
   { k: 'search', spots: { claws: 'bs-claws', cart: 'bs-cart', tracks: 'bs-tracks' }, goal: 'Find out where the beast went' },
-  { k: 'walk', id: 'bs-near', to: [20.5, 7.5], r: 1.8, goal: 'Follow the tracks behind the rocks' },
+  { k: 'walk', id: 'bs-near', to: [20.5, 7.5], r: 1.8, goal: 'Follow the paw prints behind the rocks' },
   { k: 'scene', id: 'bs-found' },
-  { k: 'battle', fight: 'petbeast', auto: true, goal: 'Wear the little beast down' },
+  { k: 'battle', fight: 'petbeast', auto: true, goal: 'Wear them down, then use Art Cleanse' },
   { k: 'scene', id: 'bs-after' },
   { k: 'walk', id: 'bs-on', to: [24.5, 8.5], r: 1.8, goal: 'Keep going north' }
 ].map((s) => ({ ...s, zone: 'pinewood', past: 'seen:pr-arrive' }));   // a save that was already with the bandits doesn't go back
@@ -99,32 +106,39 @@ export const BEAST_STEPS = [
 // Tough, but below the real bosses. Knobs: PET.big (hp first), then its AP. Check with: node tools/story-sim.mjs 300 petbeast
 export const PET = {
   small: { hp: 90, atk: 15, def: 8, ap: 4 },
-  big: { hp: 280, atk: 32, def: 14, ap: 7 },   // about 60% for the computer; 260 / 30 / 6 = 77%, 320 / 32 / 6 = 37%
-  gate: 0.25,   // the little one can't go under this share of its health: that is where Sera tries to wash it
-  pounce: 24, shake: 22, zoomies: 26
+  big: { hp: 280, atk: 32, def: 14, ap: 7 },
+  gate: 0.25,   // the two can't go under this share of their health: that is where Sera has to cleanse them
+  fetch: 24, bowl: 24, leash: 22
 };
 export const PET_BATTLE = {
   id: 'petbeast', name: 'Low Level', theme: 'pineroad', arenaName: 'The Deep Woods', cmd: 'hero', slots: 3, ap: { player: 7, enemy: PET.small.ap }, lead: 'roadSera',
   lend: ['roadLucien'], fit: [], pick: ['roadLucien'], music: 'stage4', enemy: ['petBeast'], noSymbol: ['enemy'],
-  goalText: 'Wear the little beast down, then Sera washes its Quota off.', chip: 'WEAR IT DOWN', phaseChips: ['WEAR IT DOWN', 'B CLASS? · BRING IT DOWN'], phaseWait: 'IT’S SHAKING IT OFF · NEXT ROUND',
-  winTitle: 'IT’S SMALL AGAIN', win: 'Under all that Quota there was only a house pet.', lose: 'That was not low level. Try again.',
+  goalText: 'Wear the two of them down, then finish it with Seraphina’s Art Cleanse.', chip: 'WEAR THEM DOWN', washChip: 'NOW · SERAPHINA’S ART CLEANSE', phaseChips: ['WEAR THEM DOWN', 'PUFFY & ROOFY · CALM THEM DOWN'], phaseWait: 'WAIT FOR IT · NEXT ROUND',
+  winTitle: 'GOOD KITTY. GOOD BOY.', win: 'Under all that Quota there were just a cat and a dog.', lose: 'That was not low level. Try again.',
   goal: {
     kind: 'beat', who: 'petBeast', hero: 'roadSera', key: false,
     phases: [{}, {
-      below: PET.gate, become: 'petBeastBig', ap: PET.big.ap,
+      below: PET.gate, by: 'cleanse', become: 'petBeastBig', ap: PET.big.ap,
       tell: { every: 2, attacks: [
-        { kind: 'prey', name: 'Pounce', dmg: PET.pounce, hint: 'It jumps on whoever stands most alone. Get off the purple.', chip: 'POUNCE · GET OFF THE PURPLE' },
-        { kind: 'ring', reach: 2, name: 'Shake It Off', dmg: PET.shake, hint: 'It shakes the ink out of its coat. Step back.', chip: 'SHAKE IT OFF · STEP BACK' },
-        { kind: 'band', width: 2, name: 'Zoomies', dmg: PET.zoomies, hint: 'It runs from one end to the other, two tiles wide.', chip: 'ZOOMIES · CLEAR THE LANE' }
+        { kind: 'prey', name: 'Fetch This!', dmg: PET.fetch, hint: 'Roofy goes after whoever stands most alone. Get off the purple', chip: 'FETCH THIS! · GET OFF THE PURPLE' },
+        { kind: 'ring', reach: 2, name: 'Our Own Water Bowl!', dmg: PET.bowl, hint: 'Fire all around them, two tiles wide. Step back', chip: 'WATER BOWL! · STEP BACK' },
+        { kind: 'marks', n: 2, name: 'Two-Legs’ Leash', dmg: PET.leash, hint: 'Puffy aims at two spots at once. Spread out and leave the purple', chip: 'LEASH · LEAVE BOTH SPOTS' }
       ] }
     }]
   },
+  // what Puffy shouts when an attack shows, one line after the other; Roofy adds his part
+  rants: {
+    'Fetch This!': [['You PRETEND to throw the ball. We remember!', 'Roof!'], ['No more pretending! FETCH THIS!', 'Roof roof!']],
+    'Our Own Water Bowl!': [['ONE water bowl! For BOTH of us! He DROOLS in it!', 'Roof.'], ['Our! Own! Water! BOWL!', 'ROOF!']],
+    'Two-Legs’ Leash': [['Now YOU wear the leash, two-legs!', 'Roof!'], ['Walkies! How do YOU like it?!', 'Roof roof!']]
+  },
   scenes: [null, [
-    { focus: 'both' }, { turn: ['her', 'boss'] }, { say: ['Seraphina', 'Shh. Hold still. This won’t hurt.'] }, { pose: ['her', 'skill'] }, { ring: ['boss', 0x7fdcff, 1.8] }, { wait: 500 },
-    { say: ['Lucien', 'Aww. It likes you.'] }, { music: null }, { wait: 600 },
-    { say: ['Seraphina', '…It’s not coming off.'] }, { say: ['Lucien', 'What do you mean it’s not coming off?'] },
-    { focus: 'boss' }, { become: true }, { blast: ['boss', 0x8a4ad8] }, { music: 'phase' },
-    { say: ['Lucien', 'Sera. SERA. That is NOT low level!'] }, { focus: 'both' }, { say: ['Seraphina', 'It leans in before it jumps. Watch the ground!'] }
+    { music: null }, { focus: 'boss' }, { wait: 900 }, { say: ['Lucien', 'Is it dead?'] }, { say: ['Lucien', '…Are they dead? Sera? Did you KILL these animals?'] },
+    { focus: 'both' }, { say: ['Seraphina', '…'] }, { wait: 500 }, { focus: 'boss' },
+    { become: true }, { blast: ['boss', 0x8a4ad8] }, { music: 'phase' },
+    { say: ['Puffy', 'Look at us. LOOK at us! No one has ever cared for us!'] }, { say: ['Puffy', 'When we want a walk, we want a WALK! When we want food, we want FOOD!'] },
+    { say: ['Puffy', 'And I want my KITTY STUFF! Isn’t that right, Roofy?'] }, { say: ['Roofy', 'Roof! Roof!'] },
+    { focus: 'both' }, { say: ['Lucien', 'WHAT?'] }, { say: ['Seraphina', 'What the hell is this?'] }
   ]],
   rows: [
     'P...F...P',
@@ -141,13 +155,12 @@ export const PET_BATTLE = {
 };
 const { small, big } = PET;
 export const PET_UNITS = {
-  petNap: { name: 'Small Quota Beast', element: 'Neutral', hp: 1, atk: 0, def: 0, move: 1, range: 1, crit: 0, unitClass: 'melee', role: 'Asleep', trait: 'Snoring.' },
   petBeast: {
-    name: 'Small Quota Beast', element: 'Neutral', hp: small.hp, atk: small.atk, def: small.def, move: 4, range: 1, crit: 0, unitClass: 'melee',
-    role: 'Low level', trait: 'About as big as a pillow, with a Quota leaking down its back. Wear it down and Sera washes it off. It is wearing a collar.'
+    name: 'Cat and Dog', element: 'Neutral', hp: small.hp, atk: small.atk, def: small.def, move: 4, range: 1, crit: 0, unitClass: 'melee', weakQuota: PET.gate + 0.01,
+    role: 'Low level', trait: 'A cat sitting on a dog, each with a broken Quota watch. Wear them down, then Seraphina’s Art Cleanse washes it off.'
   },
   petBeastBig: {
-    name: 'The Quota Beast', element: 'Neutral', hp: big.hp, atk: big.atk, def: big.def, move: 4, range: 1, crit: 0.05, tall: 2, unitClass: 'melee', shrinks: 'petBeast',
-    role: 'Not low level', trait: 'The Quota it carries is far too strong to be washed off. Its big attacks show in purple a turn ahead: Pounce, Shake It Off, Zoomies. The collar still fits, barely.'
+    name: 'Puffy & Roofy', element: 'Neutral', hp: big.hp, atk: big.atk, def: big.def, move: 4, range: 1, crit: 0.05, tall: 2, unitClass: 'melee', shrinks: 'petBeast',
+    role: 'Not low level', trait: 'The Quota they carry is far too strong to be washed off. Their big attacks show in purple a turn ahead: Fetch This!, Our Own Water Bowl!, Two-Legs’ Leash.'
   }
 };

@@ -13,7 +13,7 @@ import { gameNow } from './pace.js';
 import { stageEl } from './holdPlay.js';
 import { NAME_COL } from './escapePlay.js';
 
-const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a', Seraphina: '#8fd8ff', Lucien: '#ffd0e0' };
+const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a', Seraphina: '#8fd8ff', Lucien: '#ffd0e0', Puffy: '#c890ff', Roofy: '#ffb070' };
 
 // Valen's ULT (Justin's 12 drawings, loop `ult`): sword up, into the ground, the cold fire, the screams, then the blade points forward.
 // Resolves just after he points: that is when the dead stand up; the drawings run on by themselves. Also used when he calls them back later (playWave).
@@ -33,7 +33,7 @@ export function createPhasePlay(d) {
   const tap = () => { if (hurry) hurry(); }, skip = () => { fast = true; tap(); };
 
   async function play(steps, ev, tk) {
-    const s = d.state(), ok = () => d.alive(tk), g = s.goal, boss = s.units.find((u) => u.type === g.who && u.team === 'enemy'), her = s.units.find((u) => (u.base || u.type) === (g.keep || g.hero) && u.team === 'player');
+    const s = d.state(), ok = () => d.alive(tk), g = s.goal, boss = s.units.find((u) => u.type === g.who && u.team === 'enemy'), her = s.units.find((u) => (u.base || u.type) === (g.keep || g.hero) && u.alive && u.team === 'player') || boss;
     const who = (k) => (k === 'boss' ? boss : her), V = (k) => d.view(who(k).id), held = new Set();
     fast = false; on = true;
     const ov = stageEl('hpOv'), box = stageEl('hpSay'), btn = document.createElement('button'); btn.id = 'ppSkip'; btn.textContent = 'SKIP ▸▸';

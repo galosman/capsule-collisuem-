@@ -487,7 +487,8 @@ function volley(s) {
 // locked in that form, `strike` { n, part } = the boss cuts down n teammates to what is left (never the last point), `heal` = she has at
 // least this share of her health, `fresh` = full AP and her actions back, `ult` = her form's ULT is ready, `ap` = the boss's AP,
 // `tell` = his new big attacks (the first one in the next round), `adds` { types, at } = who stands up as it begins, `dead` = from here on he calls the fallen back and raises skeletons (a phase with
-// `dead` and no `adds` begins with his ULT), `clear` = all others go, `become` = the boss turns into this unit type, with all of its own health (goal.who follows).
+// `dead` and no `adds` begins with his ULT), `clear` = all others go, `become` = the boss turns into this unit type, with all of its own health (goal.who follows), `by: 'cleanse'` = it only begins once
+// goal.hero has used Art Cleanse on the worn down boss (or she has fallen), then at once.
 // goal.hero = who the scenes mean by 'her' when nobody has to be kept standing.
 const gateOf = (s) => (s.goal && s.goal.phases && s.goal.phases[(s.goal.phase || 0) + 1]) || null;
 export const phaseNow = (s) => (s && s.goal && s.goal.phases ? s.goal.phases[s.goal.phase || 0] : null);
@@ -497,10 +498,13 @@ export function phaseFloor(s, d) {
 }
 export const moodHeld = (s) => !!(s.goal && s.goal.phases);
 // He is at the line, but this phase has only just begun: nothing hurts him until the next round.
-export const phaseWaits = (s) => { const b = moodHeld(s) && theBoss(s); return !!(b && b.hp <= phaseFloor(s, b) && s.turnNumber <= (s.goal.since || 1)); };
+const byHand = (s, n) => n.by === 'cleanse' && livingUnits(s, 'player').some((u) => u.type === s.goal.hero);
+export const wantsCleanse = (s) => { const n = s && s.goal && gateOf(s), b = n && byHand(s, n) && !s.goal.washed && theBoss(s); return !!(b && b.hp <= phaseFloor(s, b)); };   // now it is her turn
+export const phaseWaits = (s) => { if ((gateOf(s) || {}).by) return false; const b = moodHeld(s) && theBoss(s); return !!(b && b.hp <= phaseFloor(s, b) && s.turnNumber <= (s.goal.since || 1)); };
 export function phaseShift(s) {
   const n = gateOf(s), b = n && !s.winner && s.turn === 'player' && theBoss(s); if (!b) return null;
-  if (s.turnNumber <= (s.goal.since || 1) || !(b.hp <= phaseFloor(s, b) || (n.turn && s.turnNumber >= n.turn))) return null;
+  if (byHand(s, n)) { if (!s.goal.washed) return null; }
+  else if (s.turnNumber <= (s.goal.since || 1) || !(b.hp <= phaseFloor(s, b) || (n.turn && s.turnNumber >= n.turn))) return null;
   useBoard(s); const g = s.goal, ev = { type: 'phase', boss: b.id, hits: [], cleared: [] };
   g.phase = ev.phase = (g.phase || 0) + 1; g.since = s.turnNumber; delete s.tell;
   if (n.tell) g.tell = { ...n.tell, first: s.turnNumber + 1 }; if (n.ap) s.apBy.enemy = n.ap;
@@ -2775,7 +2779,9 @@ function abilityGoes(state, u, x, z, how) {
     }
     if (!ab.again && CONFIG.monsters[u.type].forms) ev.mood = shiftMood(state, u, ev.calm ? -1 : 1);
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
-    const f = unitById(state, t.unitId); f.hp = 0; f.alive = false; f.freed = true; ev.targetId = f.id; checkWipeout(state);
+    const f = unitById(state, t.unitId); ev.targetId = f.id;
+    if (state.goal && f.type === state.goal.who && (gateOf(state) || {}).by === 'cleanse') { state.goal.washed = true; ev.held = true; }   // v2.232 it holds on: phaseShift goes on from here
+    else { f.hp = 0; f.alive = false; f.freed = true; checkWipeout(state); }
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
   else if (ab.id === 'formation') {
     ev.refreshed = formationAllies(state, u).map((a) => { a.abilityUsed = null; if (!abilityOf(a).quick) giveBack(state, a); return a.id; });
