@@ -30,9 +30,19 @@ ok(await waitFor(() => ev(() => !window.__capsule.galBusy() && !document.getElem
 await page.tap('#ufGal button[data-id=flameDragon][data-t=light]');
 ok(await waitFor(async () => (await info()).active && (await info()).last.tier === 'light' && (await info()).last.id === 'flameDragon', 5000), 'Flame Dragon LIGHT plays');
 await waitFor(() => ev(() => !window.__capsule.galBusy()), 8000);
+// v2.226: Therma's two forms have their own finish pictures, a tall one on an upright screen
+for (const id of ['thermaFire', 'thermaIce']) {
+  await page.locator(`#ufGal button[data-id=${id}][data-t=full]`).scrollIntoViewIfNeeded(); await page.tap(`#ufGal button[data-id=${id}][data-t=full]`);
+  ok(await waitFor(async () => (await info()).phase === 'splash', 9000), id + ' FULL reaches her picture');
+  ok((await info()).last.art && (await info()).last.id === id, id + ' art is used');
+  const src = await ev(() => document.querySelector('#ufOv .half.a .frame img').getAttribute('src'));
+  ok(src.endsWith(id + (h > w ? '_finish_tall.jpg' : '_finish.jpg')), 'the right shape: ' + src);
+  await page.waitForTimeout(1300); await page.screenshot({ path: `${SCRATCH}/vgal-${tag}-${id}.png` });
+  await waitFor(() => ev(() => !window.__capsule.galBusy()), 10000);
+}
 const p0 = (await info()).played;
 await page.tap('#galAll');
-for (let i = 0; i < 12; i++) { if (!(await waitFor(async () => (await info()).active, 5000))) break; await page.waitForTimeout(250); await page.touchscreen.tap(w / 2, h / 2); await waitFor(async () => !(await info()).active, 2000); }
+for (let i = 0; i < rows; i++) { if (!(await waitFor(async () => (await info()).active, 5000))) break; await page.waitForTimeout(250); await page.touchscreen.tap(w / 2, h / 2); await waitFor(async () => !(await info()).active, 2000); }
 ok(await waitFor(() => ev(() => !window.__capsule.galBusy()), 10000), 'PLAY ALL finishes (skipping each)');
 const n = (await info()).played - p0;
 ok(n === rows, 'PLAY ALL played all ' + n + '/' + rows);

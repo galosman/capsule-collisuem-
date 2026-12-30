@@ -1572,7 +1572,10 @@ export function performMonsterUlt(s, u, x = u.x, z = u.z) {
   const ev = { type: 'mult', id: m.id, name: m.name, unitId: u.id, team: u.team, at, turns: m.turns, hits: [], heals: [] };
   if (m.id === 'reSummon') { const r = recall(s, u); ev.ids = r ? r.ids : []; }
   else if (m.id === 'humanDrug') { u.drug = GLASSES.ult.times; ev.times = u.drug; }
-  else if (m.id === 'panic') { ev.iced = panicList(s, u).map((o) => { const at = nextStamp(s, o.team); setStatus(o, 'stun', at); setStatus(o, 'iced', at); o.stunTurn = s.turnNumber; return o.id; }); }
+  else if (m.id === 'panic') {
+    for (const f of panicFoes(s, u)) { if (s.winner) break; ev.hits.push(hit(s, { team: u.team }, f, grow(s, u.team, f, Math.max(1, Math.round(m.dmg * elementalMultiplier('thermaIce', f.type)))))); }
+    ev.iced = panicList(s, u).map((o) => { const at = nextStamp(s, o.team); setStatus(o, 'stun', at); setStatus(o, 'iced', at); o.stunTurn = s.turnNumber; return o.id; });
+  }
   else if (m.id === 'infernoAura' || m.id === 'bloodFrenzy') { setStatus(u, m.id, { turns: m.turns }); if (m.id === 'infernoAura') mUltPulse(s, m.id, u.team, u, ev); }
   else { const zn = m.reach ? { id: m.id, team: u.team, by: u.id, x: u.x, z: u.z, r: m.reach, turns: m.turns, tiles: jetAt(s, u, m.reach, x, z) } : { id: m.id, team: u.team, by: u.id, x: at.x, z: at.z, r: m.radius, turns: m.turns }; s.zones = zonesOf(s).concat([zn]); mUltPulse(s, m.id, u.team, zn, ev); ev.zone = zn; }
   syncDeaths(s);
@@ -1848,6 +1851,8 @@ export const canHold = (s, f) => !isProp(f) && !f.cmd && !cfgOf(f).isSymbol && !
 // Who Stay Back holds: the target and the enemies right next to them
 export const holdList = (s, u, f) => livingUnits(s, f.team).filter((o) => chebyshev(o, f) <= ICE.spread && canHold(s, o) && !beyond(u, o) && !shut(s, u, o));
 export const panicList = (s, u) => livingUnits(s).filter((o) => o !== u && !isProp(o) && !o.cmd && !cfgOf(o).isSymbol && !thawed(s, o) && !isBoss(s, o) && chebyshev(o, u) <= monsterUltOf(u.type).radius && !shut(s, u, o) && (o.team === u.team || (!fogged(s, o) && !beyond(null, o))));
+// Every enemy the cold of Panic reaches: also commanders, strong bosses and whoever can't be frozen again yet.
+export const panicFoes = (s, u) => livingUnits(s, opposing(u.team)).filter((o) => !isProp(o) && chebyshev(o, u) <= monsterUltOf(u.type).radius && !shut(s, u, o) && !fogged(s, o) && !beyond(null, o));
 const nextStamp = (s, team) => (s.turnNumber + (team === s.turn || team === 'player' ? 1 : 0)) + ':' + team;   // that team's next turn
 export const stunnedLately = (s, u) => u.stunTurn !== undefined && s.turnNumber - u.stunTurn <= 1;
 export function movableTiles(state, unit) {

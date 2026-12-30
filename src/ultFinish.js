@@ -22,14 +22,16 @@ export const FINISH_QUOTES = {
   kael: 'For Aethel. For Orin.',                // v2.39: Crimson Wave, the brother he couldn't save
   orphan: 'This is bigger than me now!',   // v2.53.2: lettered on Justin's splash art (was 'Every number adds up. You\'re covered.' from his v2.39 notes)
   thermaMoods: 'Breathe. It\'s over now.',
-  thermaIce: 'I told you to stay back.',
-  thermaFire: 'You wanted me to feel something?',
+  thermaIce: 'Why is it so cold in here?',     // v2.227 lettered on Justin's art
+  thermaFire: 'Session closed!',                // v2.227 lettered on Justin's art
   valen: 'I don\'t lose.',   // placeholder, Justin writes his words
   londonBeak: 'You, you are perfect!!!',        // v2.71 Justin's caption on his splash art
   seraphina: 'Every stroke was meant.'          // v2.39: artist-turned-Enforcer (placeholder line)
 };
 // Splash art that already has the quote lettered into it: the card doesn't print it twice.
-export const ART_HAS_CAPTION = new Set(['cleo', 'orphan']);
+export const ART_HAS_CAPTION = new Set(['cleo', 'orphan', 'thermaFire', 'thermaIce']);
+// v2.227: art whose words reach the edges. It is never cropped, and {id}_finish_tall.jpg is the picture for an upright screen.
+export const TALL_ART = new Set(['thermaFire', 'thermaIce']);
 export const DEFAULT_QUOTE = 'The coliseum has spoken.';
 
 const CSS = `
@@ -106,6 +108,16 @@ body.ufOn #hud,body.ufOn #ultBtn,body.ufOn #ultPanel,body.ufOn #jumpBtn,body.ufO
 @keyframes ufSlam{0%{transform:skewX(-10deg) scale(2.6);opacity:0}100%{transform:skewX(-10deg) scale(1);opacity:1}}
 @keyframes ufFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes ufFlash{0%{opacity:.95}100%{opacity:0}}
+#ufOv .frame.art.whole img{object-fit:contain;filter:contrast(1.06) saturate(1.08);animation:ufPunchW .3s cubic-bezier(.2,1.4,.4,1) both,ufDriftW 2.6s cubic-bezier(.25,.1,.3,1) .5s forwards}
+#ufOv .frame.art.whole::after{display:none}
+@keyframes ufPunchW{from{transform:scale(1.06)}to{transform:scale(1)}}
+@keyframes ufDriftW{from{transform:scale(1)}to{transform:scale(1.025)}}
+@media (orientation:portrait){
+  #ufOv .frame.art.whole{width:100vw;height:72vh;top:0;transform:translateX(-50%);-webkit-mask:none;mask:none}
+  #ufOv .frame.art.whole img{object-position:50% 60%}
+  #ufOv .half .ban.whole{top:82%}
+  #ufOv .half .ban.hi.whole .noq{display:none}}
+@media (orientation:landscape){#ufOv.wholeArt .skip{bottom:auto;top:max(8px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){#ufOv .frame img,#ufOv .ban b,#ufOv .edge,#ufOv .edge::before,#ufOv .edge::after{animation:none}}
 `;
 
@@ -147,7 +159,8 @@ export function initUltFinish({ sfx, cineSfx, playClip, videoSound, base = 'asse
     return imgs.get(url);
   }
   // Warm the cache at fight start so the finish starts instantly.
-  function prefetch(ids) { for (const id of ids) { if (!id) continue; exists(base + 'cutscenes/' + id + '_ult_ko.mp4'); loadImg(base + 'cutscenes/' + id + '_finish.jpg'); } }
+  const artFile = (id) => base + 'cutscenes/' + id + (TALL_ART.has(id) && window.matchMedia('(orientation: portrait)').matches ? '_finish_tall.jpg' : '_finish.jpg');
+  function prefetch(ids) { for (const id of ids) { if (!id) continue; exists(base + 'cutscenes/' + id + '_ult_ko.mp4'); loadImg(artFile(id)); } }
 
   // --- skip: tap, gamepad A, Enter / Space / Esc ---
   ov.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (skipNow) skipNow(); });
@@ -195,10 +208,12 @@ export function initUltFinish({ sfx, cineSfx, playClip, videoSound, base = 'asse
   function paintCard({ art, portrait, pixel, quote, name, kind, id }) {
     const lettered = art && ART_HAS_CAPTION.has(id);   // the art carries the line; portrait crops it, so print it there
     const pic = art || portrait;
+    const whole = art && TALL_ART.has(id) ? ' whole' : '';
     const img = pic ? '<img class="' + (art ? '' : 'fit') + (pixel && !art ? ' px' : '') + '" alt="" src="' + esc(pic) + '">' : '';
-    const half = (k) => '<div class="half ' + k + '">' + (pic ? '<img class="blur" alt="" src="' + esc(pic) + '">' : '') + '<div class="frame' + (art ? ' art' : ' sq') + '">' + img + '</div>' +
-      '<div class="ban' + (art ? ' hi' : '') + '"><div class="stripe"></div><b>ULTIMATE FINISH</b>' + (quote ? '<q' + (lettered ? ' class="noq"' : '') + '>' + esc(quote) + '</q>' : '') + '<small>' + esc(name.toUpperCase()) + (kind ? ' · ' + esc(kind) : '') + '</small></div></div>';
+    const half = (k) => '<div class="half ' + k + '">' + (pic ? '<img class="blur" alt="" src="' + esc(pic) + '">' : '') + '<div class="frame' + (art ? ' art' + whole : ' sq') + '">' + img + '</div>' +
+      '<div class="ban' + (art ? ' hi' + whole : '') + '"><div class="stripe"></div><b>ULTIMATE FINISH</b>' + (quote ? '<q' + (lettered ? ' class="noq"' : '') + '>' + esc(quote) + '</q>' : '') + '<small>' + esc(name.toUpperCase()) + (kind ? ' · ' + esc(kind) : '') + '</small></div></div>';
     card.innerHTML = half('a') + half('b') + '<div class="edge"></div>';
+    ov.classList.toggle('wholeArt', !!whole);   // the skip pill moves up, so it never sits on the lettering
   }
 
   // opts: { id, name, color, quote, portrait: {src, pixel}, kind, cinematic: async () => {}, stopCinematic: () => {} }
@@ -211,7 +226,7 @@ export function initUltFinish({ sfx, cineSfx, playClip, videoSound, base = 'asse
     ov.style.setProperty('--uc', opts.color || '#ffb020');
     ov.className = 'show'; document.body.classList.add('ufOn');
     padPrev = null; requestAnimationFrame(padLoop);
-    const vidUrl = base + 'cutscenes/' + opts.id + '_ult_ko.mp4', artUrl = base + 'cutscenes/' + opts.id + '_finish.jpg';
+    const vidUrl = base + 'cutscenes/' + opts.id + '_ult_ko.mp4', artUrl = artFile(opts.id);
     const artP = opts.tier === 'light' ? Promise.resolve(null) : loadImg(artUrl);
     const stopVoice = opts.tier === 'light' ? () => {} : playClip(base + 'audio/' + opts.id + '_ult_ko.mp3');
     let stopCine = null;

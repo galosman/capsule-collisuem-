@@ -16,7 +16,7 @@
 import {
   fallenOf, isBones,
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
-  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, barKey
+  mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, panicFoes, barKey
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { worthCalling } from './deadCall.js';
@@ -130,6 +130,7 @@ export function setUp(s, R, patient = true) {
       const home = R.danger(u, u.x, u.z), meets = (a, side) => side.some((b) => chebyshev(a, b) <= cfgOf(a).move + cfgOf(a).range), turn = (a) => cfgOf(a).atk + (cfgOf(a).ability ? 8 : 4); let top = null;
       for (const p of spots) {
         let gain = 0; for (const o of panicList(s, { ...u, x: p.x, z: p.z })) if (o.id !== u.id) gain += (o.team === u.team ? -turn(o) : stunned(s, o) ? 0 : turn(o)) * (meets(o, o.team === u.team ? R.foes : R.mine) ? 1 : 0.35);
+        for (const f of panicFoes(s, { ...u, x: p.x, z: p.z })) { const d = power(m, u.type, f); gain += Math.min(f.hp, d) + (f.hp <= d ? SENSE.kill : 0) + (cfgOf(f).isSymbol ? SENSE.commander : 0); }   // v2.227 the cold bites
         if (gain < bar(s, u)) continue;
         const v = gain - SENSE.walk * p.cost - (p.cost ? SENSE.risk * 0.3 * (R.danger(u, p.x, p.z) - home) : 0);
         if (v > 0 && (!top || v > top.v)) top = { v, p };

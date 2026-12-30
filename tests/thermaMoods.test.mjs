@@ -68,9 +68,14 @@ test('Stay Back: a light hit, they and their neighbours cannot walk next turn bu
 test('Panic: everybody close freezes for a turn, her own people too, commanders do not', () => {
   const { s, t, foes, mates } = cold(); s.ult.player.meter = 200; const far = s.units.find((u) => u.team === 'enemy' && !foes.includes(u) && !cfgOf(u).isSymbol); assert.equal(panicList(s, t).length, 4);
   const ev = performMonsterUlt(s, t); assert.deepEqual(ev.iced.sort(), [...foes, ...mates].map((u) => u.id).sort()); assert.ok(!ev.iced.includes(far.id));
+  assert.deepEqual(ev.hits.map((h) => h.unitId).sort(), foes.map((u) => u.id).sort(), 'the cold bites enemies only'); assert.ok(ev.hits.every((h) => h.damage >= 9 && h.damage <= 12)); assert.ok([...mates, far].every((u) => u.hp === u.maxHp));
   endTurn(s); assert.ok(stunned(s, foes[0])); endTurn(s); assert.ok(!foes[0].status.iced); assert.ok(stunned(s, mates[0]) && mates[0].status.iced); endTurn(s); assert.ok(!mates[0].status.iced && !stunned(s, t));
 });
 test('whole fights between computers with her on both sides end', () => {
   for (let k = 0; k < 6; k++) { const rng = mulberry32(k), s = createState({ seed: k, commanders: { player: 'cleo', enemy: 'kael' }, teams: { player: TEAM, enemy: TEAM } }); let n = 0;
     while (!s.winner && n++ < 160) { const who = s.turn; let g = 0; while (!s.winner && s.turn === who && g++ < 60) if (!applyAction(s, planAction(s, who, 'normal', rng), rng)) break; if (!s.winner) endTurn(s); } assert.ok(s.winner, 'fight ' + k); }
+});
+test('Panic bites a commander who cannot be frozen, and can knock somebody out', () => {
+  const { s, t, foes } = cold(); s.ult.player.meter = 200; const boss = s.units.find((u) => u.team === 'enemy' && cfgOf(u).isSymbol); Object.assign(boss, { x: t.x, z: t.z - 2 }); foes[0].hp = 3;
+  const ev = performMonsterUlt(s, t); assert.ok(!foes[0].alive && !ev.iced.includes(foes[0].id)); assert.ok(boss.hp < boss.maxHp && !ev.iced.includes(boss.id));
 });

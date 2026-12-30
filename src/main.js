@@ -14,7 +14,7 @@ import {
   performRecall, performBones, raiseRest, callable, callerOf, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, lifeLeft, caughtAlone, arcOptions,
+  MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn, overWater, mustLand, tired, hoversAt,
 } from './rules.js';
@@ -149,7 +149,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.226.0';
+const VERSION = '2.227.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4972,7 +4972,7 @@ cu = initCommanderUI({
   ultWarn: (t) => (ultDodged(state, 'player', t) ? ' <b style="color:#ff9a8a">She will dive away from it. Hurt her first (' + state.goal.dive.hurt + ' HP in one turn), then she can\'t.</b>' : ''),
   use: (target) => playerUlt(target),
   useMonster: (id, t) => playerMUlt(id, t),
-  panicCaught: (id) => { const u = U(id), l = panicList(state, u).filter((o) => !unseen(o)), who = (t) => l.filter((o) => (o.team === 'player') === t).map(nm).join(', '); return (who(false) ? 'Freezes: <b>' + who(false) + '</b>.' : 'No enemy is close enough.') + (who(true) ? ' <b style="color:#ff9a8a">Yours too: ' + who(true) + '.</b>' : ''); },
+  panicCaught: (id) => { const u = U(id), l = panicList(state, u).filter((o) => !unseen(o)), who = (t) => l.filter((o) => (o.team === 'player') === t).map(nm).join(', '); const bit = panicFoes(state, u).filter((o) => !unseen(o)).map(nm).join(', '); return (who(false) ? 'Freezes: <b>' + who(false) + '</b>.' : 'No enemy to freeze.') + (bit ? ' ' + monsterUltOf(u.type).dmg + ' damage: <b>' + bit + '</b>.' : '') + (who(true) ? ' <b style="color:#ff9a8a">Yours too: ' + who(true) + '.</b>' : ''); },
   jetCaught: (id, t) => { const u = U(id), l = jetAt(state, u, monsterUltOf(u.type).reach, t.x, t.z) || [], who = livingUnits(state, 'enemy').filter((f) => !unseen(f) && tilesOf(f).some((q) => l.some((a) => a.x === q.x && a.z === q.z))); return who.length ? 'In the fire: <b>' + who.map(nm).join(', ') + '</b>.' : 'Nobody stands there.'; },
   pick: (id) => select(id), shieldSizes, shieldInfo, useShield: (u, size, x, z) => playerShield(u, size, x, z),
   domeInfo, useDome: (kind, x, z) => playerDome(kind, x, z),
@@ -6440,6 +6440,7 @@ async function galPlay(list, tier) {
     for (const [kind, id] of list) {
       const team = ORIGINAL_TEAM.slice();
       state = createState({ map: settings.map, seed: (Math.random() * 1e9) | 0, teams: { player: team }, commanders: { player: kind === 'cmd' ? id : profile.commander, enemy: COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)] } });
+      if (kind === 'mult' && !state.units.some((u) => u.team === 'player' && u.type === id)) { const s = state.units.find((u) => u.team === 'player' && !cfgOf(u).isSymbol); if (s) s.type = id; if (art.ink) await loadLazyArt([id]); }
       buildWorld(); fitCamera(false); refreshUI();
       await sleep(450);
       const caster = kind === 'mult' ? state.units.find((u) => u.team === 'player' && u.type === id) : symbolOf(state, 'player');
