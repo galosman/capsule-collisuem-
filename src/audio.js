@@ -144,9 +144,9 @@ export const voiceSample = () => { for (const [f, d] of [[233, 0], [196, 0.16]])
 // a missing or broken file just stays silent.
 const clipCache = new Map();
 // Have a clip ready before it is needed.
-export const loadClip = (url) => playClip(url, 0);
+export const loadClip = (url, to) => playClip(url, 0, { to });
 // loop = [from, to] in seconds: goes round and round between the two until it is stopped. stop(s) fades out over s seconds.
-export function playClip(url, vol = 1, { loop = null, keep = true, to = 'voice' } = {}) {   // to = 'rain': a recording that belongs to the rain slider
+export function playClip(url, vol = 1, { loop = null, keep = true, to = 'voice', rate = 1 } = {}) {   // to = 'fx': an effect, 'rain': a recording that belongs to the rain slider
   let src = null, g = null, stopped = false;
   const off = () => !(lv.all && lv[to]);
   if (!ctx || off()) return () => {};
@@ -163,7 +163,7 @@ export function playClip(url, vol = 1, { loop = null, keep = true, to = 'voice' 
       }
       if (stopped || off()) return;
       g = ctx.createGain(); g.gain.value = vol;
-      src = ctx.createBufferSource(); src.buffer = buf; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(out[to]); src.start();
+      src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate; if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; } src.connect(g).connect(out[to]); src.start();
     } catch (e) { clipCache.set(url, null); }
   })();
   return (fade = 0) => { stopped = true; try { if (src && fade) { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade); } else if (src) src.stop(); } catch (e) { /* already stopped */ } };

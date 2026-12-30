@@ -3,7 +3,7 @@
 // What a step can be:
 //   { say: [name, text] }  { wait: ms }  { focus: 'her' | 'boss' | 'both' | 'all' }  { turn: ['her', 'boss'] }  { pose: ['boss', 'ko'] }
 //   { ring: [who, color, size] }  { blast: [who, color] } = a shock wave, everybody leans away  { fade: 'white' | 'black' | 'clear' }
-//   { movie: { src, poster, band } }  { music: null | 'phase' } = silence / the music of the phase that begins
+//   { movie: { src, poster, band } }  { music: null | 'phase' } = silence / the music of the phase that begins (until then the old one plays on)
 //   { become: true } = the boss turns into what the phase says (ev.became)  { form: true } = Therma changes  { strike: true } = the boss cuts down the people in ev.hits  { raise: true } = the dead stand up (his ULT)
 //   { gone: true } = they are gone again  { card: [title, line, color] }
 // The rules have already changed when a scene starts: it only shows it. A tap hurries the next line, SKIP goes straight to how it ends

@@ -101,10 +101,10 @@ export const VALEN_MISSION = {
   art: ['valen', 'valenBoss', 'warKwame', 'warSora', 'warNadia', 'sora', 'tcNadia', 'thermaMoods', 'thermaIce', 'thermaFire', 'undeadCassius', 'undeadMaiden', 'boneSoldier', 'cassius', 'firstMaiden'],
   coda: 'Prototype: how this ends isn’t written yet.',
   steps: [
-    { k: 'scene', id: 'vl-gate' },
-    { k: 'walk', id: 'vl-field', to: [17, 7], r: 1.8, goal: 'Walk toward the castle' },
-    { k: 'scene', id: 'vl-meet' },
-    { k: 'battle', fight: 'valen', auto: true, goal: 'Get through to Valen' },
+    { k: 'scene', id: 'vl-gate', music: 'coldTalk' },
+    { k: 'walk', id: 'vl-field', music: 'coldTalk', to: [17, 7], r: 1.8, goal: 'Walk toward the castle' },
+    { k: 'scene', id: 'vl-meet', music: 'coldTalk' },
+    { k: 'battle', fight: 'valen', auto: true, music: 'coldTalk', goal: 'Get through to Valen' },
     { k: 'scene', id: 'vl-after' }
   ]
 };

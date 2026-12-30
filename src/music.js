@@ -2,7 +2,7 @@
 // (musicTrack.js); its generated notes are the stand-in when the file can't be loaded.
 // "Mix by stage": every arena has its own theme. A small step sequencer schedules notes a little ahead of time.
 
-import { startTrack } from './musicTrack.js';
+import { startTrack, load } from './musicTrack.js';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const MODES = {
@@ -194,6 +194,22 @@ export const THEMES = {
     drums: { k: 'x.x.x...x.x.x...', s: '....x.......x.xx', h: 'xxxxxxxxxxxxxxxx', t: '..............tt', vol: 0.9 },
     lead: { vol: 0.048, type: 'sawtooth', density: 0.6, oct: 2, cutoff: 2800 }
   },
+  // Justin's two songs of 2026-12-30. coldTalk: serious, dark talk and the colder missions (sceneMusic.js + `music` on a mission's steps); it goes on
+  // where it was, so a scene, the fight after it and the talk in the middle are one piece. beastFight: Puffy and Roofy transform.
+  coldTalk: {
+    track: { src: 'assets/music/cat-dog-talk.mp3', loop: 28.8, gain: 0.7 },   // 16 bars; recorded much quieter than the other songs, hence the gain
+    name: 'Cat Dog Talk', bpm: 100, root: 45, mode: 'harmonic', prog: [0, 0, 5, 4],
+    pad: { type: 'triangle', vol: 0.045, cutoff: 700 },
+    bass: { p: '0.......0.......', vol: 0.1, type: 'sine' },
+    arp: { p: '0...2...3...2...', vol: 0.02, type: 'triangle', oct: 1, echo: true }
+  },
+  beastFight: {
+    track: { src: 'assets/music/boss-1.mp3', loop: 166.4, gain: 0.42, restart: true },   // "Boss 1", 104 bars; its last blow lands on the first bar of the next round
+    name: 'Boss 1', bpm: 150, root: 40, mode: 'phrygian', prog: [0, 5, 1, 0],
+    pad: { type: 'sawtooth', vol: 0.032, cutoff: 900 },
+    bass: { p: '0.0.0.3.0.0.2.0.', vol: 0.12, type: 'sawtooth', cutoff: 600 },
+    drums: { k: 'x...x...x...x...', s: '....x.......x...', h: '..h...h...h...h.', vol: 0.85 }
+  },
   stage5: { // Coliseum Champion — dark boss
     name: 'Champion', bpm: 128, root: 47, mode: 'harmonic', prog: [0, 5, 6, 4],
     pad: { type: 'sawtooth', vol: 0.035, cutoff: 700 },
@@ -247,6 +263,8 @@ function apply() {
 }
 
 // Switch to a theme (crossfade). delay = seconds of silence before it starts.
+// A song that comes in the middle of a fight: have its file ready, so there is no hole while it loads. Not if nobody hears it.
+export function readyTheme(id) { const tr = THEMES[id] && THEMES[id].track; if (tr && enabled) load(tr.src).catch(() => {}); }
 export function playTheme(id, delay = 0) {
   if (!THEMES[id]) id = null;
   if ((cur && cur.id === id && !pendingTimer) || (pendingId === id && (pendingTimer || !ctx))) return;

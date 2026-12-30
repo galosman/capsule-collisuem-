@@ -25,7 +25,7 @@ export const pieceOf = (sec, loop) => Math.min(lastPiece(loop), Math.floor(sec /
 
 const files = new Map();   // src -> Promise<ArrayBuffer>
 const places = new Map();  // src -> second it was left at, so a fight doesn't send you back to the first bar
-const load = (src) => {
+export const load = (src) => {
   if (!files.has(src)) files.set(src, fetch(src).then((r) => { if (!r.ok) throw new Error('music ' + r.status); return r.arrayBuffer(); }).catch((e) => { files.delete(src); throw e; }));
   return files.get(src);
 };

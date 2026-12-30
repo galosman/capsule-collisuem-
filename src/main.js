@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseNow, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
@@ -69,7 +69,7 @@ import { createGamepad, pickDir, DIRV } from './gamepad.js';
 import { initWideLayout, isWide, safePx, WIDE_MQ } from './wideLayout.js';
 import { portraitEntry, COMMANDER_PORTRAITS } from './commanderPortraits.js';
 import { createRain } from './rain.js';
-import { playTheme, setMusicNear, musicNear, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
+import { playTheme, readyTheme, setMusicNear, musicNear, setMusicEnabled, setMusicVolume, musicEnabled, currentTheme, trackInfo } from './music.js';
 import { CARDS_ON, CARDS, RARITY, rewardChoices, randomDeck, grantLevels } from './cards.js';
 import { DEMO, DEMO_LOCK, demoOrder } from './demo.js';
 import { STAGES, apFor, symbolHpMult, isUnlocked, nextStage } from './ladder.js';
@@ -153,7 +153,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.233.0';
+const VERSION = '2.234.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -170,6 +170,8 @@ let ex = null; // exploration hub (explore.js), set up after the renderer exists
 const HUB_THEME = { warfield: 'exploreCrimson', blast: 'exploreCrimson', square: 'exploreSquare', khemet: 'exploreKhemet', therma: 'exploreTherma', aethel: 'exploreAethel', cellar: 'exploreCrimson', aethelRuins: 'exploreCrimson', tollbridge: 'exploreRoad', tollStory: 'exploreRoad', pineroad: 'exploreRoad', nightcamp: 'exploreCamp', tramyard: 'exploreParty', tramlane: 'exploreParty', seraHome: 'exploreCrimson', market: 'exploreMarket', marketWagon: 'exploreMarket', marketCold: 'exploreMarket', south: 'exploreSouth', techroom: 'exploreTherma', hideout: 'exploreCrimson', palace: 'exploreKhemet', warroom: 'exploreTherma', roadwar: 'exploreTherma', southHunt: 'exploreSouth', pressDay: 'exploreTherma', outskirts: 'exploreOutskirts', bar: 'exploreBar', sushibar: 'exploreBar', sushi: 'exploreBar', barNight: 'exploreBar' };
 let callNow = false;   // v2.91 the phone call before Level 5: the low theme instead of the city's music
 let stillsTheme;   // v2.139 the music a still picture asks for (null = silence)
+const BONE_SOUND = 'assets/audio/skeleton.mp3';
+let songPhase = 0;       // the phase of a boss fight whose music is on: the rules are already one further while the scene in between plays
 let quietNow = false;   // v2.88 no music at all (Kael's footsteps, the last blow)
 const hubTheme = () => (ex.zone.hushed ? null : ex.zone.crimson || ex.zone.dark ? 'exploreCrimson' : HUB_THEME[ex.zone.id] || 'explore');   // hub music per zone (Ashford = 'explore')
 let mission = null, missionSquad = null, cg = null;   // v2.64 the story mission being played (campaign.js), its picked squad, its screens
@@ -205,9 +207,9 @@ function pickMusic() {
   if (stillsTheme !== undefined) { playTheme(stillsTheme); return; }
   if (quietNow) { playTheme(null); return; }
   if (callNow) { playTheme('darkTalk'); return; }
-  if (ex && ex.active) { playTheme(SCENE_MUSIC[ex.scene] || hubTheme()); return; }
+  if (ex && ex.active) { const st = mission && mission.step(); playTheme(SCENE_MUSIC[ex.scene] || (st && st.music) || hubTheme()); return; }
   if (!started) { playTheme('menu'); return; }
-  const story = match && match.mode === 'mission' && STORY_BATTLES[match.fight], phase = phaseNow(state);   // v2.208 every phase of a boss fight has its own music
+  const story = match && match.mode === 'mission' && STORY_BATTLES[match.fight], phase = state && state.goal && state.goal.phases && state.goal.phases[Math.min(songPhase, state.goal.phase || 0)];   // v2.208 every phase of a boss fight has its own music
   if (state && state.winner && !(story && story.music && story.goal && story.goal.kind === 'escape')) { playTheme('menu', 3.5); return; }   // a fight you run from keeps its song until you are away
   playTheme(match && match.mode === 'ranked' ? (match.foe.rival >= 0 ? 'stage' + (match.foe.rival + 1) : 'arena') : match && match.mode === 'ladder' ? 'stage' + (match.stage + 1) : match && match.mode === 'wild' ? (wildEnc && wildEnc.boss ? 'stage5' : 'stage3') : match && match.mode === 'mission' ? ((phase && phase.music) || (story && story.music) || 'stage3') : 'arena');
 }
@@ -690,6 +692,7 @@ function buildWorld() {
   if (started && settings.juice && state.cmd) for (const t of ['player', 'enemy']) if (state.cmd[t] === 'therma') { const w = wornSkin(leaderOf(t).rival ? leaderOf(t).rival.id : 'therma', t); setTimeout(() => glassesShot.prefetch(w), 2500); }
   // ^ v2.100 Therma's close-up, ready before the first ULT
   if (fx.brush) fx.brush.clear(); if (aura) aura.clear();
+  if (state.units.some((u) => isBones(u) || CONFIG.monsters[u.type].recall)) loadClip(BONE_SOUND, 'fx');
   seeThru.clear(boardHolder); if (chat) chat.reset(); pair.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
@@ -2299,6 +2302,7 @@ const up = (v, y) => { const c = v.clone(); c.y += y; return c; };
 async function animateMove(ev) {
   const v = views.get(ev.unitId); if (!v) return;
   if (ev.snap) { const u = U(ev.unitId); if (!unseen(u)) fx.text('STRING SNAPS', up(v.root.position, 0.2), { color: '#ffd98a', size: 0.7, life: 1.1 }); logNote('Kwame\'s string snaps.', sideOf(u), 'minor'); }
+  if (isBones(U(ev.unitId)) && !unseen(U(ev.unitId))) rattle(0.16);
   v.walk = true; await walkPath(ev, v, onlySeen(fx, U(ev.unitId)), onlySeen(sfx, U(ev.unitId))); v.walk = false;
   if (ev.follow) await playFollow(ev);
 }
@@ -3253,12 +3257,14 @@ async function bonesTurn(tk) {
   if (!wakeBones(state, 'player')) return; let a;
   for (let n = 0; n < 24 && !state.winner && (a = boneStep(state, 'player')); n++) { if (!await playAiAction(a, 'player', tk)) return; await sleep(160); if (tk !== runToken) return; }
 }
+// Justin's skeleton sound: loud as one climbs out of the ground, quiet when it walks. A little higher or lower each time, so a row of them isn't one noise.
+const rattle = (vol) => playClip(BONE_SOUND, vol, { to: 'fx', rate: 0.9 + Math.random() * 0.25 });
 async function playWave(ev) {
   const us = ev.ids.map(U).filter(Boolean); if (!us.length) return;
   const king = ev.called ? null : state.units.find((u) => u.alive && u.type === (STORY_BATTLES[match.fight] || {}).caller), kv = king && views.get(king.id);
   if (kv) { const tk = runToken; await camWait([king], 80); kv.castUntil = gameNow() + 2300; await callTheDead(deadPlay, kv, sleep, () => tk === runToken); if (tk !== runToken) return; }
   await camWait(us, 150); syncViews();
-  for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } const cold = !!(STORY_BATTLES[match.fight] || {}).caller || ev.called, col = cold ? 0x66f0e6 : 0xff3a4a; if (v && v.ink && v.ink.has('rise')) { v.ink.setFrame('rise'); v.castUntil = gameNow() + 620; after(620, () => { if (U(u.id) && U(u.id).alive) v.ink.setFrame(restFrame(v)); }); } sfx.windup(); fx.flash(up(p, 0.8), col, { size: 2.4 }); fx.burst(up(p, 0.4), col, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
+  for (const u of us) { const v = views.get(u.id), p = uPos(u); if (v) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } const cold = !!(STORY_BATTLES[match.fight] || {}).caller || ev.called, col = cold ? 0x66f0e6 : 0xff3a4a; if (v && v.ink && v.ink.has('rise')) { v.ink.setFrame('rise'); v.castUntil = gameNow() + 620; after(620, () => { if (U(u.id) && U(u.id).alive) v.ink.setFrame(restFrame(v)); }); } if (isBones(u)) rattle(0.4); else sfx.windup(); fx.flash(up(p, 0.8), col, { size: 2.4 }); fx.burst(up(p, 0.4), col, { count: 22, speed: 2.2, size: 0.24 }); await sleep(120); }
   if (ev.log) logLine(ev.log, ev.team === 'player' ? 'p' : 'e'); else logLine(((STORY_BATTLES[match.fight] || {}).arrive || 'Reinforcements') + ': ' + us.map((u) => '<b>' + nm(u) + '</b>').join(', ') + '.', 'e');
   await sleep(300);
 }
@@ -3349,7 +3355,7 @@ function caughtEnding(tk) {
 // v2.208 a boss fight in phases: the scenes in between, and how it ends (phasePlay.js; the words are the battle's `scenes` and `last`).
 const phasePlay = createPhasePlay({
   ...storyPlay, power: deadPlay.power, release: deadPlay.release, setFrac, name: (u) => nm(u), after, wave: (ev) => playWave(ev), movie: (m) => storyMovie(m), mood: (u, a, b) => playMood(u, a, b), swap: (u) => { swapView(u); syncStatus(); }, grow: (u) => playGrow(u),
-  quiet: (on) => { quietNow = on; updateMusic(); }, rest: (v) => { if (v.ink) v.ink.setFrame(restFrame(v)); }
+  quiet: (on) => { quietNow = on; if (!on) songPhase = state.goal.phase || 0; updateMusic(); }, rest: (v) => { if (v.ink) v.ink.setFrame(restFrame(v)); }
 });
 const phaseScene = steady((steps, ev, tk) => phasePlay.play(steps, ev, tk));
 // After every action of yours and at the start of your turn. True = go on.
@@ -3358,7 +3364,7 @@ async function playPhase(ev) {
   const steps = ((STORY_BATTLES[match.fight] || {}).scenes || [])[ev.phase] || [], was = busy;
   busy = true; sel = insp = target = ringId = null; aim = aimPick = null; ultMode = null; undoStack = []; if (cu) cu.close(); syncGoal(); paintGoalChip(); blog.flush();
   await phaseScene(steps, ev, tk); if (tk !== runToken) return false;
-  busy = was; syncViews(); syncStatus(); syncGoal(); paintGoalChip(); keepFight(); updateMusic(); return true;
+  songPhase = ev.phase; busy = was; syncViews(); syncStatus(); syncGoal(); paintGoalChip(); keepFight(); updateMusic(); return true;
 }
 function phaseEnding(tk) {
   const b = match.mode === 'mission' && mission && STORY_BATTLES[match.fight]; if (!b || !b.last || b.last.kind !== 'phases' || state.winner !== 'player' || state.caught) return false;
@@ -5555,7 +5561,7 @@ async function resumeFight() {
   ultMode = null; ultAnnounced = { player: true, enemy: true }; if (cu) cu.close();
   rewardGiven = false; xpGiven = !!f.xpGiven; runPaid = !!f.runPaid; inkGot = f.inkGot || [];
   started = true; busy = state.turn !== 'player' || !!state.winner; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
-  buildWorld(); if (f.mission && STORY_BATTLES[match.fight].night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.restore(f.log); blog.close();
+  songPhase = (state.goal && state.goal.phase) || 0; buildWorld(); if (f.mission && STORY_BATTLES[match.fight].night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.restore(f.log); blog.close();
   menuOpen = false; $('menu').classList.add('hidden'); userMoved = false; syncTitle(); fitCamera(true);
   logLine('The fight goes on where you left it.', 'p'); camSquad(); refreshUI(); updateMusic();
   if (state.winner) { finishGame(); return; }
@@ -5715,6 +5721,7 @@ function missionFight(id, squad, solo = false) {
   ultMode = null; ultAnnounced = {}; if (cu) cu.close();
   rewardGiven = false; xpGiven = false;
   started = true; busy = false; undoStack = []; sel = insp = target = ringId = null; camPts = camGo = null; camZoom = 0; camTheta = null; camKey = '';
+  songPhase = 0; for (const p of (state.goal && state.goal.phases) || []) if (p.music && p.music !== b.music) setTimeout(() => readyTheme(p.music), 6000);
   buildWorld(); if (b.night) nightfall(); syncGoal(); $('result').classList.add('hidden'); $('ticker').innerHTML = ''; blog.clear(); blog.close();
   menuOpen = false; $('menu').classList.add('hidden');
   userMoved = false; syncTitle(); fitCamera(true);

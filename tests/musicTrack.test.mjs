@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import { THEMES } from '../src/music.js';
 import { SCENE_MUSIC } from '../src/sceneMusic.js';
 import { COLD_SCENES } from '../src/coldStory.js';
+import { HUNT_SCENES } from '../src/beakHunt.js';
+import { MISSIONS } from '../src/campaign.js';
+import { PET_BATTLE } from '../src/quotaBeast.js';
 import { FRAME, PIECE, pieceAt, lastPiece, pieceOf } from '../src/musicTrack.js';
 
 const songs = Object.entries(THEMES).filter(([, t]) => t.track);
@@ -23,7 +26,15 @@ for (const [id, t] of songs) test(`${id}: the file can be cut at any frame and l
 test('Midnight Quota is the dark talking music, quieter than the walking song', () => {
   assert.equal(THEMES.darkTalk.track.src, 'assets/music/midnight-quota.mp3');
   assert.ok(THEMES.darkTalk.track.gain < THEMES.exploreSquare.track.gain);
-  for (const [id, theme] of Object.entries(SCENE_MUSIC)) { assert.ok(THEMES[theme], theme); assert.ok(COLD_SCENES[id], id); }
+  for (const [id, theme] of Object.entries(SCENE_MUSIC)) { assert.ok(THEMES[theme], theme); assert.ok(COLD_SCENES[id] || HUNT_SCENES[id], id); }
+});
+
+test('the cat and dog track plays from the first sight of the two until they transform, then Boss 1', () => {
+  const steps = MISSIONS.rafiRoad.steps, i = steps.findIndex((s) => s.id === 'bs-found');
+  assert.deepEqual([steps[i - 1].music, steps[i].music, steps[i + 1].music, PET_BATTLE.music, PET_BATTLE.goal.phases[1].music], [undefined, 'coldTalk', 'coldTalk', 'coldTalk', 'beastFight']);
+  const scene = PET_BATTLE.scenes[1], at = scene.findIndex((q) => 'music' in q);   // no silence before it
+  assert.equal(scene[at].music, 'phase'); assert.ok(scene[at + 1].become);
+  for (const m of Object.values(MISSIONS)) for (const s of m.steps) if (s.music) assert.ok(THEMES[s.music], s.music);
 });
 
 for (const [name, t] of songs) test(name + ': the pieces cover the whole song and overlap', () => {

@@ -10,6 +10,7 @@ const ev = (f, a) => page.evaluate(f, a), wait = (n) => page.waitForTimeout(n), 
 const click = (s) => ev((q) => document.querySelector(q).click(), s), shot = (n) => page.screenshot({ path: `${SCRATCH}/deadking-${tag}-${n}.png` });
 const until = async (f, a, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, a)) return true; await wait(50); } return false; };
 const free = () => until(() => !window.__capsule.busy, null, 40000), tap = async (x, z) => { const p = await ev(([a, b]) => window.__capsule.screenOf(a, b), [x, z]); await (w < 1000 ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y)); await wait(700); };
+await page.addInitScript(() => { window.__rattles = []; const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...q) { if (this.buffer && Math.abs(this.buffer.duration - 0.93) < 0.06) window.__rattles.push(this.playbackRate.value); return st.apply(this, q); }; });
 await page.goto(BASE + (classic ? '?art=classic' : ''), { waitUntil: 'load' }); await until(() => !!window.__capsule); await wait(600);   // a regular player, no ?dev
 console.log('version', await ev(() => window.__capsule.version));
 ok(await ev(() => ['valen', 'firstMaiden', 'cassius'].every((t) => window.__capsule.profile.isUnlocked(t))), 'open to a regular player');
@@ -25,6 +26,7 @@ if (!classic) ok(await until(() => window.__v.ink && ['walk', 'attack', 'hit', '
 ok(/1 AP/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the button says 1 AP');
 await click('#btnAbility'); await wait(1300); await shot('aim'); await tap(3, 4); ok(/skeleton/.test(await ev(() => document.querySelector('#preview').textContent)), 'preview says what stands up');
 await click('#btnAbility'); await wait(300); await free(); const bone = await ev(() => { const b = window.__capsule.state.units.find((u) => u.type === 'boneSoldier'); return b && { id: b.id, x: b.x, z: b.z, seen: !!window.__capsule.views.get(b.id) }; });
+ok(await ev(() => window.__rattles.length) === 2, 'the skeleton sound as it rises (the first one is the silent loading) ' + await ev(() => window.__rattles.join()));
 ok(bone && bone.seen && bone.x === 3 && bone.z === 4, 'a skeleton stands where I tapped'); ok(await ev(() => window.__capsule.state.ap) === 8, 'and it cost 1 AP'); ok(/IN 2 TURNS/.test(await ev(() => document.querySelector('#btnAbility').textContent)), 'the next one in 2 turns'); await wait(500); await shot('bone');
 await ev(() => window.__capsule.select(window.__by('firstMaiden').id)); await wait(400); await click('#btnAbility'); await wait(1000); await tap(3, 5); await click('#btnAbility'); await wait(300); await free();
 ok(await ev(() => !!(window.__by('valen').hype || window.__by('valen').ward || (window.__by('valen').status || {}).ward)), 'the Maiden helps Valen');

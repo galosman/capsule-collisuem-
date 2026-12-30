@@ -96,8 +96,8 @@ export const BEAST_STEPS = [
   { k: 'scene', id: 'bs-morning' },
   { k: 'search', spots: { claws: 'bs-claws', cart: 'bs-cart', tracks: 'bs-tracks' }, goal: 'Find out where the beast went' },
   { k: 'walk', id: 'bs-near', to: [20.5, 7.5], r: 1.8, goal: 'Follow the paw prints behind the rocks' },
-  { k: 'scene', id: 'bs-found' },
-  { k: 'battle', fight: 'petbeast', auto: true, goal: 'Wear them down, then use Art Cleanse' },
+  { k: 'scene', id: 'bs-found', music: 'coldTalk' },
+  { k: 'battle', fight: 'petbeast', auto: true, music: 'coldTalk', goal: 'Wear them down, then use Art Cleanse' },
   { k: 'scene', id: 'bs-after' },
   { k: 'walk', id: 'bs-on', to: [24.5, 8.5], r: 1.8, goal: 'Keep going north' }
 ].map((s) => ({ ...s, zone: 'pinewood', past: 'seen:pr-arrive' }));   // a save that was already with the bandits doesn't go back
@@ -112,12 +112,13 @@ export const PET = {
 };
 export const PET_BATTLE = {
   id: 'petbeast', name: 'Low Level', theme: 'pineroad', arenaName: 'The Deep Woods', cmd: 'hero', slots: 3, ap: { player: 7, enemy: PET.small.ap }, lead: 'roadSera',
-  lend: ['roadLucien'], fit: [], pick: ['roadLucien'], music: 'stage4', enemy: ['petBeast'], noSymbol: ['enemy'],
+  lend: ['roadLucien'], fit: [], pick: ['roadLucien'], music: 'coldTalk', enemy: ['petBeast'], noSymbol: ['enemy'],
   goalText: 'Wear the two of them down, then finish it with Seraphina’s Art Cleanse.', chip: 'WEAR THEM DOWN', washChip: 'NOW · SERAPHINA’S ART CLEANSE', phaseChips: ['WEAR THEM DOWN', 'PUFFY & ROOFY · CALM THEM DOWN'], phaseWait: 'WAIT FOR IT · NEXT ROUND',
   winTitle: 'GOOD KITTY. GOOD BOY.', win: 'Under all that Quota there were just a cat and a dog.', lose: 'That was not low level. Try again.',
   goal: {
     kind: 'beat', who: 'petBeast', hero: 'roadSera', key: false,
     phases: [{}, {
+      music: 'beastFight',   // Justin: the cat and dog track plays until they transform
       below: PET.gate, by: 'cleanse', become: 'petBeastBig', ap: PET.big.ap,
       tell: { every: 2, attacks: [
         { kind: 'prey', name: 'Fetch This!', dmg: PET.fetch, hint: 'Roofy goes after whoever stands most alone. Get off the purple', chip: 'FETCH THIS! · GET OFF THE PURPLE' },
@@ -133,9 +134,9 @@ export const PET_BATTLE = {
     'Two-Legs’ Leash': [['Now YOU wear the leash, two-legs!', 'Roof!'], ['Walkies! How do YOU like it?!', 'Roof roof!']]
   },
   scenes: [null, [
-    { music: null }, { focus: 'boss' }, { wait: 900 }, { say: ['Lucien', 'Is it dead?'] }, { say: ['Lucien', '…Are they dead? Sera? Did you KILL these animals?'] },
+    { focus: 'boss' }, { wait: 900 }, { say: ['Lucien', 'Is it dead?'] }, { say: ['Lucien', '…Are they dead? Sera? Did you KILL these animals?'] },
     { focus: 'both' }, { say: ['Seraphina', '…'] }, { wait: 500 }, { focus: 'boss' },
-    { become: true }, { blast: ['boss', 0x8a4ad8] }, { music: 'phase' },
+    { music: 'phase' }, { become: true }, { blast: ['boss', 0x8a4ad8] },
     { say: ['Puffy', 'Look at us. LOOK at us! No one has ever cared for us!'] }, { say: ['Puffy', 'When we want a walk, we want a WALK! When we want food, we want FOOD!'] },
     { say: ['Puffy', 'And I want my KITTY STUFF! Isn’t that right, Roofy?'] }, { say: ['Roofy', 'Roof! Roof!'] },
     { focus: 'both' }, { say: ['Lucien', 'WHAT?'] }, { say: ['Seraphina', 'What the hell is this?'] }
