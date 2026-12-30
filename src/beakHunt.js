@@ -245,7 +245,7 @@ export const HUNT_UNITS = {
     ability: { id: 'hitRun', name: 'One Clean Stroke', kind: 'enemy', cost: 3, range: 1, mult: 1.15, desc: 'Cuts an adjacent enemy for 1.15× damage (no counter, no Pile-On), then her next move this turn is free.' }
   },
   huntLucien: {
-    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 18, def: 14, move: 3, range: 1, crit: 0.05, model: 'huntLucien', coat: 0x3a4260, hat: 0x17171c, unitClass: 'melee',
+    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 18, def: 14, move: 3, range: 1, crit: 0.05, model: 'huntLucien', coat: 0x6a625c, hat: 0x17171c, unitClass: 'melee',
     role: 'Healer', trait: 'Human (Neutral). Half painter, half nurse. Still scared, still here.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 22, desc: 'Heals an adjacent ally 22 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },

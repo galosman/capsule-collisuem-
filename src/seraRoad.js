@@ -129,7 +129,7 @@ export const CAMP_ZONE = {
 
 export const ROAD_SPEAKERS = {
   roadSera: { name: 'Seraphina', color: '#ffb0a0', img: 'assets/avatars/seraphina.webp' },
-  roadLucien: { name: 'Lucien', color: '#cfe0ff', img: 'assets/portraits/lucienGrown.jpg' },   // grown Lucien; the prologue's `lucien` keeps the white tee
+  roadLucien: { name: 'Lucien', color: '#cfe0ff', img: 'assets/portraits/lucienHealer.jpg' },   // grown Lucien; the prologue's `lucien` keeps the white tee
   roadGran: { name: 'Old Woman', color: '#e8d0b0', img: FACE + 'grandmother.png' },
   roadCarter: { name: 'Coal Carter', color: '#d8b890', img: FACE + 'slumCoalman.png' },
   roadLute: { name: 'Lute Player', color: '#b8d890', img: FACE + 'lutePlayer.png' },
@@ -286,7 +286,7 @@ export const ROAD_UNITS = {
     ability: { id: 'cleanse', name: 'Art Cleanse', kind: 'enemy', cost: CLEANSE.cost, range: CLEANSE.range, desc: 'Washes the Quota off a worn down enemy within ' + CLEANSE.range + ' tiles: they are free and leave the fight unhurt. Works on weak Quotas only (goons at half health or less, their captain at a quarter). Never on strong ones.' }
   },
   roadLucien: {
-    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 23, def: 14, move: 3, range: 1, crit: 0.05, model: 'roadLucien', coat: 0x3a4260, hat: 0x17171c, unitClass: 'melee',
+    name: 'Lucien', element: 'Neutral', human: true, hp: 94, atk: 23, def: 14, move: 3, range: 1, crit: 0.05, model: 'roadLucien', coat: 0x6a625c, hat: 0x17171c, unitClass: 'melee',
     role: 'Healer', trait: 'Human (Neutral). Paints better than she fights. Comes along anyway.',
     ability: { id: 'offering', name: 'Steady Hands', kind: 'ally', cost: 1, range: 1, heal: 20, desc: 'Heals an adjacent ally 20 HP and clears stun, freeze, burn, Mark and Spotted.' }
   },
