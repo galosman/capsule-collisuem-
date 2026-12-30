@@ -600,17 +600,20 @@ function matchup(state, ctx, u) {
   }
   return { give, take: Math.min(1.3, take / u.hp), busy: give > 0 || take > 0 };
 }
-const SUB = { give: 14, take: 16, cost: 1.6 };   // worth of a counter swap; cost = per AP
-function subChoices(state, ctx, prof) {
+// Worth of a counter swap; cost = per AP. At the end of a turn the AP left over buys nothing else (`spare`): then only the
+// better match-up counts, and it has to be better by at least that much.
+export const SUB = { give: 14, take: 16, cost: 1.6, spare: 1.2 };
+function subChoices(state, ctx, prof, spare = false) {
   const out = [];
   if (!state.subs) return out;
   for (const u of livingUnits(state, ctx.team)) {
     const list = subOptions(state, u); if (!list.length) continue;
     const now = matchup(state, ctx, u); if (!now.busy) continue;   // nobody near: nothing to counter
-    const acts = swingsLeft(state, u) > 0 && attackTargets(state, u).length ? 5 : 0;   // whoever comes in can't act this turn
+    if (spare && u.status && (u.status.fortify || u.status.line || u.status.aegis)) continue;   // it has just braced itself
+    const acts = !spare && swingsLeft(state, u) > 0 && attackTargets(state, u).length ? 5 : 0;   // whoever comes in can't act this turn
     for (const b of list) {
       const then = matchup(state, ctx, { ...b, x: u.x, z: u.z, hp: subHp(u, b) });
-      out.push({ score: (then.give - now.give) * SUB.give + (now.take - then.take) * SUB.take * (0.4 + prof.danger) - state.subs.cost * SUB.cost - acts, action: { type: 'sub', unitId: u.id, inId: b.id } });
+      out.push({ score: (then.give - now.give) * SUB.give + (now.take - then.take) * SUB.take * (0.4 + prof.danger) - (spare ? 0 : state.subs.cost * SUB.cost) - acts, action: { type: 'sub', unitId: u.id, inId: b.id } });
     }
   }
   return out;
@@ -662,7 +665,13 @@ function candidates(state, team, prof, rng) {
 function greedyAction(state, team, prof, rng) {
   let best = null;
   for (const c of candidates(state, team, prof, rng)) { best = c; break; }
-  return best || lastOption(state, team) || { type: 'end' };
+  return best || lastOption(state, team) || spareSub(state, team, prof) || { type: 'end' };
+}
+// Nothing else to do: a quick sub with the AP that would go to waste.
+function spareSub(state, team, prof) {
+  if (!state.subs || state.ap < state.subs.cost) return null;
+  const best = subChoices(state, buildContext(state, team, prof), prof, true).sort((a, b) => b.score - a.score)[0];
+  return best && best.score >= SUB.spare ? best.action : null;
 }
 
 /* ---------------- commander ULTs (v2.12) ---------------- */

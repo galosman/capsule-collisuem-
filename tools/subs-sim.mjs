@@ -1,15 +1,15 @@
 // Safe zones (safeZone.js), computer against computer: what the computer's own line-up and its subs are worth.
 // node tools/subs-sim.mjs [pairs=60]   every pair = the same squads and benches twice, changing sides
 // FIELD=orphan:kira = both sides have that commander on the field with that advisor
-// env: TRY=subs (one side may sub, the other can't) | place (one side lines up by itself, the other takes the usual spots) | cost (subs for COST against 2 AP) | walk (both subs, one side's zone follows its commander)
-//      MAP=court14 WIN=quota SQUAD=6 BIG=1 (double AP) THINK=1 (both think a turn ahead, slow) COST=2 SEED=0
+// env: TRY=subs (one side may sub, the other can't) | place (one side lines up by itself, the other takes the usual spots) | cost (subs for COST against today's price) | walk (both subs, one side's zone follows its commander)
+//      MAP=court14 WIN=quota SQUAD=6 BIG=1 (double AP) THINK=1 (both think a turn ahead, slow) COST=1 SEED=0
 import { createState, endTurn, mulberry32, randomTeam, bigTurnsFor, unitById, cfgOf } from '../src/rules.js';
-import { autoPlace, randomBench, benchSize } from '../src/safeZone.js';
+import { SAFE, autoPlace, randomBench, benchSize } from '../src/safeZone.js';
 import '../src/quotaMode.js';
 import { planAction } from '../src/ai.js';
 import { createForesight } from '../src/foresight.js';
 import { applyAction } from '../tests/helpers.mjs';
-const E = process.env, N = +(process.argv[2] || 60), TRY = E.TRY || 'subs', map = E.MAP || 'classic', n = +(E.SQUAD || (E.WIN ? 6 : 5)), cost = +(E.COST || 2);
+const E = process.env, N = +(process.argv[2] || 60), TRY = E.TRY || 'subs', map = E.MAP || 'classic', n = +(E.SQUAD || (E.WIN ? 6 : 5)), cost = +(E.COST || SAFE.cost);
 const CMDS = ['cleo', 'therma', 'kael', 'seraphina', 'orphan', 'phattra'];
 let won = 0, first = 0, draws = 0, subs = 0, mineSubs = 0, rounds = 0, saved = 0; const why = {}, ins = {};
 for (let i = 0; i < N * 2; i++) {
@@ -21,7 +21,7 @@ for (let i = 0; i < N * 2; i++) {
   if (TRY !== 'place') autoPlace(s, it, rng); autoPlace(s, me, rng);
   const minds = { player: createForesight(), enemy: createForesight() }; let k = 0;
   while (!s.winner && k++ < 160) {
-    const t = s.turn; if (TRY === 'cost') s.subs.cost = t === me ? cost : 2; let c = 0;
+    const t = s.turn; if (TRY === 'cost') s.subs.cost = t === me ? cost : SAFE.cost; let c = 0;
     while (!s.winner && s.turn === t && c++ < 80) {
       const act = E.THINK ? minds[t].next(s, t, 'normal', rng) : planAction(s, t, 'normal', rng);
       if (act.type === 'sub') { subs++; if (t === me) mineSubs++; const q = s.bench[t].find((x) => x.id === act.inId).type; ins[q] = (ins[q] || 0) + 1; }

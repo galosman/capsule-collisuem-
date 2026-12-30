@@ -146,7 +146,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.215.0';
+const VERSION = '2.216.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3799,7 +3799,7 @@ function undo() {
 // Justin 2026-12-25: choose where your capsules start inside your commander's safe zone, and swap people from the bench there
 // during the fight. Rules and numbers: safeZone.js, screens: subsUI.js. On trial: Skirmish, testers only, switches in the menu.
 const homesOk = () => TESTER && settings.mode === 'skirmish' && settings.win !== 'quick' && !window.__e2eNoSubs;
-const subCost = () => (homesOk() ? ([0, 1, 2].includes(settings.subs) ? settings.subs : SAFE.cost) : 0);   // 0 = no subs
+const subCost = () => (homesOk() ? (settings.subs === 0 ? 0 : SAFE.cost) : 0);   // 0 = no subs
 const placeOn = () => homesOk() && settings.place !== false;
 const zoneWalks = () => settings.homeWalk !== false;   // the zone follows the commander, or stays where the base started
 const homeGroup = new THREE.Group(); scene.add(homeGroup);
@@ -5044,7 +5044,7 @@ function pickMap() { const m = winMaps(); if (m && WIN_MODES[winPick()].shuffle)
 $('segBig').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.quotaMap = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segClock').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.overtime = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segTurns').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.bigTurns = v.dataset.v !== 'normal' && v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
-$('segSubs').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.subs = +v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
+$('segSubs').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.subs = v.dataset.v === 'on' ? SAFE.cost : 0; saveSettings(); sfx.select(); paintMenu(); });
 $('segZone').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.homeWalk = v.dataset.v === 'walk'; saveSettings(); sfx.select(); paintMenu(); });
 $('segPlace').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.place = v.dataset.v === 'on'; saveSettings(); sfx.select(); paintMenu(); });
 $('segCircle').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.circleStays = v.dataset.v === 'stay'; saveSettings(); sfx.select(); paintMenu(); });   // testers compare both
@@ -5080,8 +5080,8 @@ function paintMenu() {
   for (const b of $('segTurns').children) b.classList.toggle('on', b.dataset.v === turnPick());
   $('turnNote').textContent = apNow(squadN()) + ' AP a turn' + (bigTurns() && bigTurns().calm ? ' (' + SQUAD_AP[squadN()] + ' in round 1)' : '') + '.';
   $('homeGroup').classList.toggle('hidden', !TESTER || quickPick());
-  for (const b of $('segSubs').children) b.classList.toggle('on', +b.dataset.v === subCost()); for (const b of $('segZone').children) b.classList.toggle('on', (b.dataset.v === 'walk') === zoneWalks()); $('segZone').classList.toggle('hidden', !subCost()); for (const b of $('segPlace').children) b.classList.toggle('on', (b.dataset.v === 'on') === placeOn());
-  { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn, only inside your safe zone' + (zoneWalks() ? ', which moves along with your commander.' : ', the corner where you start.') : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
+  for (const b of $('segSubs').children) b.classList.toggle('on', (b.dataset.v === 'on') === subCost() > 0); for (const b of $('segZone').children) b.classList.toggle('on', (b.dataset.v === 'walk') === zoneWalks()); $('segZone').classList.toggle('hidden', !subCost()); for (const b of $('segPlace').children) b.classList.toggle('on', (b.dataset.v === 'on') === placeOn());
+  { const n = benchSize(squadN()); $('homeNote').textContent = (placeOn() ? 'You choose where your capsules start. ' : '') + (subCost() ? n + ' on the bench at ' + squadN() + 'v' + squadN() + '. One sub a turn for ' + subCost() + ' AP, only inside your safe zone' + (zoneWalks() ? ', which moves along with your commander.' : ', the corner where you start.') : 'No bench, no subs.') + (started && !state.winner ? ' (applies on restart)' : ''); }
   $('segClock').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segClock').children) b.classList.toggle('on', (b.dataset.v === 'on') === overtime());
   $('segCircle').classList.toggle('hidden', !(TESTER && winPick() === 'quota')); for (const b of $('segCircle').children) b.classList.toggle('on', (b.dataset.v === 'stay') === !!settings.circleStays);
   $('mapNote').textContent = (winMaps() ? (overtime() ? 'Overtime from turn ' + QUOTA.overtime.from + ': every ' + QUOTA.overtime.every + ' turns everybody outside the circle, except commanders, loses ' + Math.round(QUOTA.overtime.hurt * 100) + '% health. ' : '') + (quickPick() ? 'Another little board and another ⭐ bonus goal every fight.' : ARENAS[pickMap()].note) : NOTES[settings.map]) + (started && !state.winner ? ' (applies on restart)' : '');

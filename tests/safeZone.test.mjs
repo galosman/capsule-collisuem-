@@ -64,7 +64,7 @@ test('who can\'t: commanders, two-slot people, outside the zone, no AP, twice a 
   assert.equal(subBlocked(s, symbolOf(s, 'player')), 'leader'); assert.equal(subBlocked(s, one(s, 'kira')), 'big'); assert.equal(subBlocked(s, one(s, 'flameDragon', 'enemy')), 'turn');
   const at = [k.x, k.z]; k.x = 4; k.z = 3; assert.ok(!atHome(s, k)); assert.equal(subBlocked(s, k), 'zone'); [k.x, k.z] = at;
   k.frozen = { by: 'enemy' }; assert.equal(subBlocked(s, k), 'held'); delete k.frozen;
-  s.ap = 1; assert.equal(subBlocked(s, k), 'ap'); s.ap = 6; assert.ok(performSub(s, k, 'wraith')); assert.equal(subBlocked(s, one(s, 'flameDragon')), 'used'); assert.equal(performSub(s, one(s, 'flameDragon'), 'valkyrie'), null);
+  s.ap = 0; assert.equal(subBlocked(s, k), 'ap'); s.ap = 6; assert.ok(performSub(s, k, 'wraith')); assert.equal(subBlocked(s, one(s, 'flameDragon')), 'used'); assert.equal(performSub(s, one(s, 'flameDragon'), 'valkyrie'), null);
 });
 test('field commanders stay in, and a sub alone is still something to do', () => {
   const s = make({ commanders: { player: 'orphan', enemy: 'therma' }, field: { player: { advisor: 'bram' } } }), f = s.units.find((u) => u.team === 'player' && u.cmd && !cfgOf(u).isSymbol);
@@ -75,6 +75,19 @@ test('benches: only free one-slot people, a copy of the state works the same', (
   const b = randomBench(['ironKnight', 'flameDragon'], 3, seeded(9)); assert.equal(new Set(b).size, 3); assert.ok(b.every((t) => ROSTER.includes(t) && squadCost(t) === 1 && benchable(t, ['ironKnight', 'flameDragon'])));
   assert.equal(benchOf(make({}, { player: ['ironKnight', 'enforcer', 'wraith'], enemy: [] }), 'player').map((u) => u.type).join(), 'wraith');
   const s = cloneState(make()); assert.ok(performSub(s, one(s, 'ironKnight'), subOptions(s, one(s, 'ironKnight'))[0].id));
+});
+test('the last AP is enough: a sub costs 1, also for somebody who has used both actions', () => {
+  assert.equal(SAFE.cost, 1);
+  const s = make(), k = one(s, 'ironKnight'); s.ap = 1; k.acted = { at: '1:player', n: 2 };
+  assert.ok(hasUsefulAction(s)); assert.ok(performSub(s, k, 'wraith')); assert.equal(s.ap, 0);
+});
+test('the computer spends a leftover AP on a better match-up, and keeps whoever is better already', () => {
+  const play = (bench, type) => {
+    const s = make({ teams: { player: [type, 'golem', 'seaSerpent', 'ironKnight', 'shadowFiend'].map((t) => (t === 'golem' ? 'forestGolem' : t)), enemy: null }, subs: { cost: 1, bench: { player: bench, enemy: [] } } }), k = one(s, type), e = one(s, 'flameDragon', 'enemy');
+    for (const u of [...s.units]) if (u !== k && u !== e && !cfgOf(u).isSymbol) s.units.splice(s.units.indexOf(u), 1);
+    k.x = 2; k.z = 6; e.x = 2; e.z = 5; k.acted = { at: s.turnNumber + ':player', n: 2 }; s.ap = 1; return planAction(s, 'player', 'normal', () => 0.5);
+  };
+  const a = play(['tidewarden'], 'briarbow'); assert.equal(a.type, 'sub', JSON.stringify(a)); assert.equal(play(['briarbow'], 'tidewarden').type, 'end');
 });
 test('the computer\'s subs are always legal, over whole fights', () => {
   let subs = 0;

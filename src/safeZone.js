@@ -14,7 +14,7 @@ import { distanceField } from './ai.js';
 export const SAFE = {
   reach: 4,      // steps from the base's start tile (no diagonals): nobody starts closer to the enemy than the old front row did
   field: 3,      // the same around a commander who fights on the field: they walk far, so theirs is smaller
-  cost: 2,       // AP for a sub
+  cost: 1,       // AP for a sub (Justin 2026-12-29: the last AP of a turn is still good for a quick sub)
   bench: [1, 1, 1, 2, 2, 2, 3, 3]   // seats on the bench by squad size, 1v1 to 8v8. Both sides see each other's bench.
 };
 export const benchSize = (squad) => SAFE.bench[Math.min(squad, SAFE.bench.length) - 1];
