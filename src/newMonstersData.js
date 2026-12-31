@@ -28,7 +28,7 @@ const occupant = (units, x, z, self) =>
 
 // Can a monster with this config stand on that terrain?
 export function canEnterTerrain(cfg, terrain) {
-  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void') return false;   // v2.11 obstacles and gaps
+  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void' || terrain === 'Steam') return false;   // v2.11 obstacles and gaps
   if (terrain === 'Water') return !!cfg.waterWalk || !WATER_BLOCKS.includes(cfg.element);
   return true;
 }

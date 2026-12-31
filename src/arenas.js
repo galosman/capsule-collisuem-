@@ -4,7 +4,7 @@
 //             I ice (a unit that stops on it slides 1 more tile)
 // Every map is 180-degree symmetric. Spawns: player bottom-left corner, enemy top-right (see spawnTable in rules.js).
 
-export const ARENA_ORDER = ['classic', 'random', 'khemet', 'ashford', 'azurea'];
+export const ARENA_ORDER = ['classic', 'random', 'khemet', 'ashford', 'azurea', 'steamHall'];
 
 import { ROOM_ARENAS } from './storyRooms.js';
 
@@ -65,6 +65,17 @@ export const ARENAS = {
       '....P..C....',
       '...........C',
       '..._...._...'
+    ]
+  },
+  // The map that shifts (vents.js): the machine hall of the old ironworks, for everybody. First the middle blows, then both ways round it.
+  steamHall: {
+    name: 'The Steam Hall', short: 'STEAM HALL', size: 10, theme: 'facHall',
+    note: 'A machine hall, 10×10. The map shifts: glowing vents turn into a wall of steam for a round.',
+    twist: 'Vents glow for a whole round, then steam blocks walking and shots there for a round. Whoever still stands on one is pushed off and burnt for 10.',
+    rows: ['...P..P...', '..........', 'P..C..C..P', '....PP....', '.C.......C', 'C.......C.', '....PP....', 'P..C..C..P', '..........', '...P..P...'],
+    vents: [
+      [[3, 4], [4, 4], [5, 4], [6, 4], [3, 5], [4, 5], [5, 5], [6, 5]],
+      [[4, 0], [4, 1], [4, 2], [5, 9], [5, 8], [5, 7], [2, 7], [7, 2]]
     ]
   },
   // v2.238 two places in the old ironworks nobody fights in yet (southFactory.js). The foundry waits for Justin's villain.
@@ -140,5 +151,11 @@ const quick = (theme, name, rows, more = {}) => ({ name, short: name.toUpperCase
 ARENAS.quickKhemet = quick('khemet', 'Khemet Pit', ['......', '.L....', '..C..F', 'F..C..', '....L.', '......']);
 ARENAS.quickAshford = quick('ashford', 'Slum Yard', ['C.....', '..I...', '.F..P.', '.P..F.', '...I..', '.....C']);
 ARENAS.quickAzurea = quick('azurea', 'Rooftop', ['_.....', '......', 'F.C...', '...C.F', '......', '....._'], { fall: true });
+
+// The one that shifts (vents.js): first the middle blows, then both ways round it.
+ARENAS.quickSteam = quick('facHall', 'Boiler Room', ['......', 'C.....', '...P..', '..P...', '.....C', '......'], {
+  note: 'A 6×6 board that shifts: glowing vents turn into a wall of steam for a round.',
+  vents: [[[2, 2], [3, 3], [1, 3], [4, 2]], [[0, 2], [0, 3], [5, 2], [5, 3]]]
+});
 
 export const arenaOf = (id) => ARENAS[id] || ARENAS.classic;

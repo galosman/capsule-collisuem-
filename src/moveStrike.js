@@ -4,7 +4,7 @@
 import { cloneState, unitById, performMove, canAttack, movableTiles, tilesOf, chebyshev, cfgOf, livingUnits, isProp, terrainAt, hoversAt, fogged } from './rules.js';
 import { forecastAttack } from './forecast.js';
 
-export const SPOT = { ko: 1000, ap: 3, crowd: 2, far: 1.5, lava: 25, water: 12, purple: 40, post: 30, circle: 5, tries: 14 };
+export const SPOT = { ko: 1000, ap: 3, crowd: 2, far: 1.5, lava: 25, water: 12, purple: 40, vent: 12, post: 30, circle: 5, tries: 14 };
 
 // Map enemy id -> [{x, z, cost}]. Hidden enemies are never in it: a walk that would reveal somebody must not give them away.
 export function strikeReach(state, s) {
@@ -29,7 +29,7 @@ export function bestSpot(state, s, foeId, spots) {
   const place = (m) => {
     const at = { type: s.type, x: m.x, z: m.z }, ground = terrainAt(state, m.x, m.z);
     return -SPOT.ap * m.cost - SPOT.crowd * others.filter((f) => chebyshev(f, at) <= 1).length + (ranged ? SPOT.far * chebyshev(foe, at) : 0)
-      - (ground === 'Lava' && !cfgOf(s).lavaImmune ? SPOT.lava : 0) - (hoversAt(s, ground) ? SPOT.water : 0) - (on(purple, m) ? SPOT.purple : 0) - (s.home && s.x === s.home.x && s.z === s.home.z ? SPOT.post : 0) + (ring.length && on(ring, m) ? SPOT.circle : 0);
+      - (ground === 'Lava' && !cfgOf(s).lavaImmune ? SPOT.lava : 0) - (hoversAt(s, ground) ? SPOT.water : 0) - (on(purple, m) ? SPOT.purple : 0) - (state.vents && state.vents.next && on(state.vents.next, m) ? SPOT.vent : 0) - (s.home && s.x === s.home.x && s.z === s.home.z ? SPOT.post : 0) + (ring.length && on(ring, m) ? SPOT.circle : 0);
   };
   let best = null, plan = null;
   for (const [m, base] of spots.map((q) => [q, place(q)]).sort((a, b) => b[1] - a[1]).slice(0, SPOT.tries)) {

@@ -11,6 +11,7 @@ import { WALL_CONFIG, wallLine, cageRing } from './wallMonsterData.js';
 import { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById } from './monsterUlts.js';
 import { FIELD, FIELD_UNITS, ADVISORS, fieldUlt } from './fieldCommanders.js';
 import { pickCracks, landFrom } from './crumble.js';
+import { VENTS, ventState } from './vents.js';
 import { diveIn, diveSpot, archerSpot, pickArcherSpot } from './serpentTricks.js';
 import { SERPENT, ARCHERS } from './serpentTuning.js';
 import { nextTell, follows, followTell } from './bossTells.js';
@@ -57,7 +58,8 @@ export const CONFIG = {
     Pillar: { move: Infinity, color: 0x5a4a3a, obstacle: true, tall: true },
     Crate: { move: Infinity, color: 0x6f936e, obstacle: true, short: true },
     Void: { move: Infinity, color: 0x000000, gap: true },
-    Ice: { move: 1, color: 0x9cc8e6, ice: true }
+    Ice: { move: 1, color: 0x9cc8e6, ice: true },
+    Steam: { move: Infinity, color: 0x6f936e, obstacle: true, tall: true }   // a vent that is blowing (vents.js): Plains again a round later
   },
   elements: {
     Fire: { strong: ['Wood'], weak: ['Water'], color: 0xff633d },
@@ -363,6 +365,38 @@ function crumbleTurn(s, rule) {
     if (s.doomed.length) out.push({ type: 'cracks', tiles: s.doomed.slice() });
   }
   return out;
+}
+// Steam vents, once a round (vents.js). The old wall clears, what glowed blows, the next group starts to glow.
+function ventTurn(s) {
+  const v = s.vents, ev = { type: 'vents', down: v.up || [], up: [], warn: [], moved: [], broken: [] };
+  for (const t of ev.down) s.board[t.z][t.x] = 'Plains';
+  v.up = null;
+  if (v.next) {
+    ev.up = v.next.filter((t) => s.board[t.z][t.x] === 'Plains' && !domeAt(s, t.x, t.z)); v.next = null;
+    for (const t of ev.up) s.board[t.z][t.x] = 'Steam';
+    for (const u of s.units.filter((q) => q.alive && !isDome(q) && tilesOf(q).some((p) => terrainAt(s, p.x, p.z) === 'Steam'))) {
+      if (isProp(u)) { u.hp = 0; u.alive = false; ev.broken.push(u.id); continue; }
+      const from = { x: u.x, z: u.z }, to = blownTo(s, u);
+      if (!to) { for (const p of tilesOf(u)) if (terrainAt(s, p.x, p.z) === 'Steam') { s.board[p.z][p.x] = 'Plains'; ev.up = ev.up.filter((t) => t.x !== p.x || t.z !== p.z); } continue; }   // walled in: no steam under them
+      const mz = medicOf(s, u); u.x = to.x; u.z = to.z; if (mz) { mz.x = to.x; mz.z = to.z; }
+      const damage = cfgOf(u).isSymbol ? 0 : Math.max(0, Math.min(VENTS.dmg, u.hp - 1)); u.hp -= damage;
+      if (cfgOf(u).isSymbol) syncPost(s, u);
+      ev.moved.push({ unitId: u.id, from, to, damage, hpAfter: u.hp });
+    }
+    v.up = ev.up; syncStrings(s);
+  } else if (s.turnNumber < VENTS.first) return null;
+  if (!ev.up.length) ev.warn = (v.next = v.sets[v.n++ % v.sets.length]).slice();
+  return ev;
+}
+// The nearest tile where all of somebody fits; of several the one closest to their own base, so neither side gains ground.
+function blownTo(s, u) {
+  const home = u.team === 'player' ? { x: 0, z: SIZE - 1 } : { x: SIZE - 1, z: 0 }; let best = null, bd = Infinity;
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    if (!tilesOf(u, x, z).every((p) => inBounds(p.x, p.z) && SPAWN_OK.has(terrainAt(s, p.x, p.z)) && !unitAt(s, p.x, p.z, u) && !domeAt(s, p.x, p.z))) continue;
+    const d = Math.max(Math.abs(x - u.x), Math.abs(z - u.z)) * 1000 + Math.hypot(x - u.x, z - u.z) * 10 + Math.hypot(x - home.x, z - home.z) * 0.1;
+    if (d < bd) { bd = d; best = { x, z }; }
+  }
+  return best;
 }
 // v2.89 the attack a boss showed at the start of your turn (bossTells.js) lands as you end it.
 // Story mode's leveled passive (storyPassive.js): your side deals and takes this much more or less.
@@ -772,6 +806,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
     for (const t of ['player', 'enemy']) if (cm[t] && ultDef(st, t).cooldown) st.ult[t].cd = 0;
   }
   if (size !== TEAM_SIZE) st.squad = size;
+  if (ar && ar.vents && !mapRows && !story) st.vents = ventState(ar.vents);   // a map that shifts (vents.js)
   if (actions) st.actions = actions;
   if (big) { st.big = true; if (big.calm) { st.calm = { player: ap.player - normalAp.player, enemy: ap.enemy - normalAp.enemy }; st.ap = apMaxOf(st, 'player'); } }
   // The side that walks up first gets hit first: `first` = {hp, turns}, a shield (like Orphan Man's ward) on its fighters (ranked 3v3).
@@ -2515,6 +2550,7 @@ export function endTurn(state) {
   }
   if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > ((winModeOf(state) || {}).rounds || CONFIG.turnLimit)) decideByHealth(state);
+  if (next === 'player' && state.vents && !state.winner) { const ev = ventTurn(state); if (ev) events.push(ev); }
   if (next === 'enemy' && state.goal && state.goal.wrap && state.goal.bound === 0 && theBoss(state)) events.push(breakLoose(state));
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'enemy' && state.goal && state.goal.archers && !state.winner) events.push(...volley(state));

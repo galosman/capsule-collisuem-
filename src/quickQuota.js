@@ -21,7 +21,7 @@ export const quickRule = (where) => ({ ap: QUICK.ap, calm: false, ...(QUICK.shie
 
 WIN_MODES.quick = {
   name: 'Quick Quota', short: 'QUICK QUOTA', ready: true, squad: QUICK.squad, shuffle: true, quick: true,
-  maps: ['quickKhemet', 'quickAshford', 'quickAzurea'],
+  maps: ['quickKhemet', 'quickAshford', 'quickAzurea', 'quickSteam'],
   get turnRule() { return quickRule('skirmish'); },
   note: 'About two minutes. 3v3 on a tiny board, the first team with 2 KOs wins on the spot. ★ The best place to hunt Ink-Touched capsules.',
   banner: 'FIRST TO ' + QUICK.kos + ' KOS',

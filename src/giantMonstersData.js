@@ -82,7 +82,7 @@ const elementOf = (u) => (u && (u.element || (GIANT_MONSTERS[u.type] || {}).elem
 
 // Can this element stand on that terrain? (Water blocks Fire/Light/Dark/Wood, like rules.js.)
 export function canStandOn(element, terrain, opts = {}) {
-  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void') return false;   // v2.11 obstacles and gaps
+  if (terrain === 'Pillar' || terrain === 'Crate' || terrain === 'Void' || terrain === 'Steam') return false;   // v2.11 obstacles and gaps
   if (terrain === 'Water') return !!opts.waterWalk || !WATER_BLOCKS.includes(element);
   return true;
 }

@@ -26,6 +26,7 @@ import { COMMANDERS, CMD } from './commanders.js';
 import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood, stopWorth } from './ultSense.js';
 import { subOptions, subHp } from './safeZone.js';
 import { domesOf, domeAt, isDome, sealed, underDome } from './domes.js';
+import { ventAt } from './vents.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
@@ -37,9 +38,11 @@ export const DIFFICULTY = {
 // Hop units only ever jump 2 tiles, so they reach a quarter of the board. Their guide (v2.11) is a hop-graph
 // distance to the nearest tile they could attack the target from (within range), so they never chase a tile
 // they cannot land on. Returned distances are already "to an attack position".
+// Steam is gone a round later (vents.js), so the way through a vent still counts, it only takes a little longer.
+const groundAt = (s, x, z) => { const t = terrainAt(s, x, z); return t === 'Steam' ? 'Plains' : t; };
 function hopField(state, type, target, tiles = null) {
   const c = CONFIG.monsters[type], probe = { type }, dist = new Map(), open = [];
-  const ok = (x, z) => inBounds(x, z) && Number.isFinite(enterCost(probe, terrainAt(state, x, z)));
+  const ok = (x, z) => inBounds(x, z) && Number.isFinite(enterCost(probe, groundAt(state, x, z)));
   if (tiles) { for (const t of tiles) if (ok(t.x, t.z)) { dist.set(key(t.x, t.z), 0); open.push({ x: t.x, z: t.z, c: 0 }); } }   // an objective: stand ON it
   else for (let x = target.x - c.range; x <= target.x + c.range; x++) for (let z = target.z - c.range; z <= target.z + c.range; z++) {
     if (ok(x, z) && !(x === target.x && z === target.z)) { dist.set(key(x, z), 0); open.push({ x, z, c: 0 }); }
@@ -50,7 +53,7 @@ function hopField(state, type, target, tiles = null) {
     if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
     for (const [dx, dz] of DIRS) {
       const x = cur.x + 2 * dx, z = cur.z + 2 * dz, mx = cur.x + dx, mz = cur.z + dz;
-      if (!ok(x, z) || CONFIG.terrain[terrainAt(state, mx, mz)].tall) continue;
+      if (!ok(x, z) || CONFIG.terrain[groundAt(state, mx, mz)].tall) continue;
       const nc = cur.c + 2, k = key(x, z);
       if (!dist.has(k) || nc < dist.get(k)) { dist.set(k, nc); open.push({ x, z, c: nc }); }
     }
@@ -70,15 +73,15 @@ export function distanceField(state, type, target, tiles = null) {
     open.sort((a, b) => a.c - b.c);
     const cur = open.shift();
     if (cur.c !== dist.get(key(cur.x, cur.z))) continue;
-    const t = terrainAt(state, cur.x, cur.z);
-    let stepCost = enterCost(probe, t);
+    const t = groundAt(state, cur.x, cur.z);
+    let stepCost = enterCost(probe, t); if (t !== terrainAt(state, cur.x, cur.z)) stepCost += 2;
     if (fly && !CONFIG.terrain[t].tall) stepCost = Math.min(stepCost, t === 'Forest' ? 1 : CONFIG.flyOverCost);   // flyers pass over water/trees/crates/gaps
     if (!Number.isFinite(stepCost)) continue;
     for (const [dx, dz] of (march ? DIRS.concat(DIAGS) : DIRS)) {
       const x = cur.x + dx, z = cur.z + dz;
       if (!inBounds(x, z)) continue;
       // A marching Knight can't squeeze diagonally between two blocked tiles (rules.js), so the way around counts.
-      if (dx && dz && ![[cur.x + dx, cur.z], [cur.x, cur.z + dz]].some(([a, b]) => Number.isFinite(enterCost(probe, terrainAt(state, a, b))))) continue;
+      if (dx && dz && ![[cur.x + dx, cur.z], [cur.x, cur.z + dz]].some(([a, b]) => Number.isFinite(enterCost(probe, groundAt(state, a, b))))) continue;
       const c = cur.c + stepCost, k = key(x, z);
       if (!dist.has(k) || c < dist.get(k)) { dist.set(k, c); open.push({ x, z, c }); }
     }
@@ -243,6 +246,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (state.tell && unit.team === 'player' && state.tell.tiles.some((q) => q.x === x && q.z === z)) v -= state.tell.dmg / 4;   // a shown boss attack lands here
   if (state.tell && unit.team === 'player' && follows(state.tell, unit, x, z)) v -= state.tell.dmg / 6;   // stopping right beside the purple: he turns after them
   if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
+  if (state.vents && tilesOf(unit, x, z).some((p) => ventAt(state, p.x, p.z))) v -= c.isSymbol ? 1 : 3.5;   // steam comes up here next round
   if (t === 'Water' && hoversAt(unit, t)) v -= unit.hover ? HOVER.last : HOVER.first;   // over water: next turn it has to come back, or it drops and can't walk
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;

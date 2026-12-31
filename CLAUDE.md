@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.255.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.256.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -733,6 +733,13 @@ Current version: **2.255.0** (marker: `<meta name="game-version">`, "VERSION x.y
 
 - Root Breaker (v2.12.1, Justin asked for a Water counter): Wood attacks (basic + abilities) ignore half a Water target's DEF (`CONFIG.elements.Wood.pierce`, `ELEMENT_PIERCE` 0.5 in previewDamage; preview shows ROOT BREAKER ½ DEF). Before it Wood>Water hits averaged 15 (less than Fire's resisted 18); now 20. Power ranking `node tools/monster-sim.mjs 1500` (random teams, all arenas): Dragon 55%, Pyroclast 54%, rest 48-50%, Fiend 48%. Dragon is top but not broken; if Dragon gets flying (water/trees) it likely needs a trim. Ladder within noise (47/48/40/67/47%).
 
+- Maps that shift: steam vents (v2.256, Justin 2026-12-31: "the map itself shifts ... shatters defensive bunkers", then "If steam is small add it", for Ranked; RISING WATER IS NOT APPROVED). Rhythm, boards and numbers = Claude's picks.
+  - `src/vents.js` = the rules in words + numbers (`VENTS`), `ventTurn` in rules.js. An arena with `vents: [group, group]` (arenas.js) shifts by itself in every mode: from round 2 a group glows for a round, then it is terrain `Steam` for a round (no walking, no shooting through), then the other group glows. Whoever still stands there is pushed to the nearest free tile and loses 10 (never the last point, commanders only get pushed), built walls break. Story fights with their own `mapRows` never shift.
+  - Boards: `steamHall` (10x10, Skirmish button, Practice, 2 of the 8 boards of ranked 5v5) and `quickSteam` (6x6, 1 of the 4 Quick Quota boards, ranked 3v3 too). Not in the circle mode, rank-up fights, Daily Fight or city packs. Another one: vents on Plains, mirrored, off the start tiles (tested); `STEAM=0 | 1 node tools/arena-check.mjs <id>` = who gets across while a group blows.
+  - The computer: glowing tiles cost it in `positionValue`, steam counts as a way that takes a little longer (`groundAt` in ai.js), foresight sees it coming by itself. A new rule about where somebody can be PUT has to refuse `Steam`.
+  - Looks `src/ventLook.js` (3 draw calls), `playVents` in main.js, chip line in `paintGoalText`.
+  - Sims, whoever goes first wins with / without steam: 3v3 48 / 51% (800 fights each), 5v5 49 / 51% (200 each), same length. `MAP=quickSteam VENTS=0 node tools/quick-sim.mjs 400`, `MAP=steamHall KIND=duel node tools/rank-sim.mjs 60 0`.
+  - Tests `tests/vents.test.mjs`, `tools/e2e-vents.mjs W H tag` (MAP=quickSteam, CLOSE=1, ART=classic, URL env without a query for live).
 ## Pending
 - Commander photos (v2.12.2): `src/commanderPortraits.js` maps cleo/therma/kael/seraphina to their `assets/avatars/*.webp` photos (string = photo, `{src, pixel:true}` = pixel art); used on the Choose Commander cards, the menu line and the in-fight commander card (profiles.js openCommander). Orphan Man has no photo yet (3D snapshot). e2e32 checks them (33 checks).
 - AI follow-up: `attackScore` in ai.js still subtracts a counterattack penalty for every melee target, but since v2.10 only the Iron Knight counters. Fixing it (`tc.counter &&`) makes the AI much more aggressive and shifts balance (sims: S2 79%, newer 5 vs originals 80%), so it needs a full retune; left as is for now.

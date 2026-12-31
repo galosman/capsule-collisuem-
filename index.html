@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.255.0">
+<meta name="game-version" content="2.256.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <meta name="description" content="Short tactical fights in your browser. A new Daily Fight every day, the same for everybody. No download.">
 <meta property="og:type" content="website">
@@ -69,7 +69,7 @@ button.glow{animation:glow 1.1s ease-in-out infinite}
 @keyframes tickIn{from{opacity:0;transform:translateX(-10px)}}
 
 #goalChip{position:absolute;left:50%;transform:translateX(-50%);top:calc(58px + var(--sat));padding:4px 12px;border-radius:10px;background:#1a0c10e6;border:1px solid #ffc860;color:#ffe2a0;font-size:11px;font-weight:900;letter-spacing:.06em;white-space:nowrap;pointer-events:none}body:has(#goalChip:not(.hidden) .sig) #ticker{margin-top:48px!important}#goalChip .sig{margin:3px -4px 0;padding:1px 6px;border-radius:5px;text-align:center;color:#c9ffd9;font-size:10px;background:linear-gradient(90deg,#1f8f4c var(--v),#0f2a1a var(--v))}#goalChip.hidden,body.titleOn #goalChip,body.exploring #goalChip,body.tmOn #goalChip{display:none}
-#goalChip .sync{margin-left:7px;padding:1px 6px;border-radius:7px;background:#5fb0ff26;color:#a9d4ff;font-size:10px;white-space:nowrap}#goalChip:not(.hidden)~#ticker,body.goalOn #ticker{margin-top:28px}@media (max-width:899px) and (orientation:portrait){#hint.coach{bottom:calc(var(--dockH,72px) + var(--cardH,0px) + 92px + var(--sab))!important}}
+body.goalOn.ventOn #ticker{margin-top:44px!important}#goalChip:has(.vent){text-align:center}#goalChip .vent{margin-top:2px;font-size:10px;color:#ffe2a0}#goalChip.hot,#goalChip.hot .vent{color:#ffb04a;border-color:#ff9a3a}#goalChip .sync{margin-left:7px;padding:1px 6px;border-radius:7px;background:#5fb0ff26;color:#a9d4ff;font-size:10px;white-space:nowrap}#goalChip:not(.hidden)~#ticker,body.goalOn #ticker{margin-top:28px}@media (max-width:899px) and (orientation:portrait){#hint.coach{bottom:calc(var(--dockH,72px) + var(--cardH,0px) + 92px + var(--sab))!important}}
 #hint.coach{font-size:13px!important;line-height:1.3;white-space:normal!important;width:max-content;max-width:min(88vw,420px)!important;border-color:#ffc23a!important;box-shadow:0 0 0 2px #ffc23a66!important;text-align:center}#hint.coach i{font-style:normal;font-weight:900;font-size:10px;letter-spacing:.1em;background:#c98a10;color:#fff;border-radius:5px;padding:1px 5px;margin-right:3px}
 .coachGlow{animation:coachP 1.1s ease-in-out infinite}@keyframes coachP{50%{box-shadow:0 0 0 4px #ffc23acc,0 0 18px 6px #ffc23a88}}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--dockH,72px) + var(--cardH,0px) + 16px + var(--sab));max-width:92vw;font-size:12px;font-weight:700;color:#d7e6fa;background:#08111dd9;border:1px solid #ffffff1c;padding:7px 13px;border-radius:20px;text-align:center;pointer-events:none;transition:bottom .2s}
@@ -180,7 +180,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 .seg button{flex:1;min-height:44px;font-size:12px;background:#0d1b30;border-color:#2a4a6d;box-shadow:none}
 .seg.wrap{flex-wrap:wrap}.seg.wrap button{flex:1 1 28%;min-height:44px;font-size:11px;letter-spacing:.04em}
 .seg.sq button{flex:1 1 20%}
-.seg button.ar.kh{border-color:#9a4a2a}.seg button.ar.as{border-color:#5a7a9a}.seg button.ar.az{border-color:#6a5aaa}
+.seg button.ar.kh{border-color:#9a4a2a}.seg button.ar.as{border-color:#5a7a9a}.seg button.ar.az{border-color:#6a5aaa}.seg button.ar.st{border-color:#9a6a3a}
 #topbar #btnSpeed{font-size:14px;font-weight:900;position:relative}#btnSpeed.on{color:#ffd75a;border-color:#ffd75a}
 @media (max-width:460px){#btnMusic{display:none}}/* phones: music on / off sits behind the gear, the speed takes its place */
 #btnMusic.off{opacity:.45;filter:grayscale(1)}
@@ -439,7 +439,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.255.0</div>
+    <div id="ver">VERSION 2.256.0</div>
     </div>
 
     <div class="mpg hidden" data-page="setup">
@@ -450,7 +450,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
       <div class="seg wrap" id="segWin"></div>
       <p id="winNote"></p></div>
     <div class="group"><label>BATTLEFIELD</label>
-      <div class="seg wrap" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button><button data-v="khemet" class="ar kh">KHEMET</button><button data-v="ashford" class="ar as">ASHFORD</button><button data-v="azurea" class="ar az">AZUREA</button></div>
+      <div class="seg wrap" id="segMap"><button data-v="classic">CLASSIC</button><button data-v="random">RANDOM</button><button data-v="khemet" class="ar kh">KHEMET</button><button data-v="ashford" class="ar as">ASHFORD</button><button data-v="azurea" class="ar az">AZUREA</button><button data-v="steamHall" class="ar st">STEAM HALL</button></div>
       <div class="seg wrap hidden" id="segBig"></div>
       <p id="mapNote"></p></div>
     <div class="group" id="squadGroup"><label>SQUAD SIZE</label>

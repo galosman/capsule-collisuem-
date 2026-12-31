@@ -96,6 +96,7 @@ export const sfx = {
   stomp: (v = 1) => { tone(46, 0.5, { vol: 0.5 * v, slide: -16 }); tone(92, 0.16, { type: 'triangle', vol: 0.34 * v, slide: -46 }); noise(0.16, { vol: 0.34 * v, freq: 380 }); noise(0.45, { vol: 0.06 * v, freq: 2400, delay: 0.04 }); },   // Kael's walk: heavier than boot
   squeak: (v = 1) => { tone(1150 + Math.random() * 160, 0.09, { type: 'triangle', vol: 0.03 * v, slide: 260 }); tone(1420, 0.12, { type: 'triangle', vol: 0.022 * v, slide: -330, delay: 0.1 }); },   // v2.146 the wagon wheel
   thud: () => { tone(120, 0.16, { type: 'triangle', vol: 0.26, slide: -60 }); noise(0.1, { vol: 0.16, freq: 700 }); },
+  hiss: () => { noise(1.1, { vol: 0.26, freq: 6200 }); noise(0.5, { vol: 0.2, freq: 1400 }); tone(70, 0.5, { type: 'triangle', vol: 0.16, slide: -25 }); },   // v2.256 steam vents blow
   rumble: () => { noise(0.9, { vol: 0.3, freq: 160 }); tone(58, 0.9, { type: 'triangle', vol: 0.22, slide: -22 }); noise(0.25, { vol: 0.1, freq: 900 }); },   // v2.85 the ground gives way
   // v2.184 the press conference: cameras, a microphone that whistles, somebody shouting into it, and a square full of people chanting
   // SE-RA-THE-GREAT in stamps and claps (l = how many joined in, 0-1). Real recordings can replace them later; no AI voices.

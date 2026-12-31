@@ -1,4 +1,4 @@
-// v2.11: lists every (arena, team, monster, slot) that cannot reach the enemy Symbol. node tools/arena-check.mjs [arena]
+// v2.11: lists every (arena, team, monster, slot) that cannot reach the enemy Symbol. node tools/arena-check.mjs [arena]   STEAM=0 | 1 = while that group of vents is blowing (vents.js)
 import { CONFIG, ROSTER, createState, unitById, reachable, attackTargets, isGiantType } from '../src/rules.js';
 import { ARENAS } from '../src/arenas.js';
 import '../src/daily.js';
@@ -10,6 +10,7 @@ for (const id of ids) {
     for (let slot = 0; slot < (isGiantType(type) ? 1 : 5); slot++) {
       const order = others.slice(); order.splice(slot, 0, type);
       const s = createState({ map: id, teams: { [team]: order } });
+      if (process.env.STEAM) for (const t of s.vents.sets[+process.env.STEAM]) s.board[t.z][t.x] = 'Steam';
       const me = unitById(s, team + '-' + type) || s.units.find((u) => u.team === team && u.type === type), foeSym = unitById(s, (team === 'player' ? 'enemy' : 'player') + '-symbol');
       if (!me) continue;   // this team is over the slot limit (another two-slot piece): nothing to place
       for (const u of s.units) if (u !== me && u !== foeSym && !CONFIG.monsters[u.type].isSymbol) u.alive = false;

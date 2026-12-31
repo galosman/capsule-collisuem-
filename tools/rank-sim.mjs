@@ -4,6 +4,7 @@
 // ME=3 = the stand-in thinks like the opponents of rank 3 and drafts as well as they do. SEED=first fight
 // DEMO=1 = your side only has the demo's characters and commanders (demo.js), DEMO=both = the opponents too, DEMO=start = the squad a new demo player starts with
 // SUBS=0 = nobody has a bench (before v2.250), SUBS=me | foe = only one side
+// MAP=steamHall = always on that board, VENTS=0 = its steam vents stay shut (vents.js)
 // TRY='{"plans":4,"look":2}' or 'null' = other thinking, DRAFT=3 = another draft, for tuning KIND_PLAY
 import { createState, endTurn, mulberry32, randomTeam } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
@@ -24,10 +25,12 @@ for (let k = 0; k < RANKS.length; k++) for (const kind of gate ? ['duel'] : E.KI
     while (kindFor(rec) !== kind || (!gate && foeFor(rec).rival >= 0)) rec.n++;
     const f = foeFor(rec), rs = f.rival >= 0 ? rivalSetup(f.rival) : null;
     if (M === 'both' && f.team) { f.team = randomTeam(size, rng, DEMO.units); f.cmd = DEMO.commanders[i % DEMO.commanders.length]; }
+    if (E.MAP) f.map = E.MAP;
     if (E.TRY) f.think = E.TRY === 'null' ? null : { ...(f.think || {}), ...JSON.parse(E.TRY) }; if (E.DRAFT) f.team = draft(+E.DRAFT, rng, kind);
     const pt = ME ? draft(ME.draft, rng, kind) : M === 'start' ? fresh.teamFor(size) : randomTeam(size, rng, M ? DEMO.units : undefined), B = E.SUBS || '1';
     const subs = B === '0' ? null : subsOf(B === 'me' ? { bench: [] } : f, B === 'foe' ? [] : draftBench(pt, ME ? ME.draft : 1, rng, kind));
     const s = createState({ ...fieldOf(f), subs, seed: f.seed, cpu: { enemy: f.ai }, teams: { player: pt, enemy: f.team }, commanders: { player: mine[(i + Math.floor(i / 6)) % mine.length], enemy: rs ? rs.kit : f.cmd }, rival: rs ? rs.rival : null });
+    if (E.VENTS === '0') s.vents = null;
     minds.player.forget(); minds.enemy.forget(); let n = 0;
     while (!s.winner && n++ < 160) {
       const t = s.turn, me = t === 'player' ? ME : f, t0 = performance.now(); let g = 0;

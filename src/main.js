@@ -32,6 +32,8 @@ import { WIN_MODES, readyModes, winModeOf, heldBy } from './objectives.js';
 import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
 import { QUOTA } from './quotaMode.js';
+import { createVentLook } from './ventLook.js';
+import { VENTS, ventChip, ventAt } from './vents.js';
 import { DROPS, DROP_IDS, cityOfFight, cityDrop, owedDrops, rollDrops } from './ultDrops.js';
 import { createAuraRing } from './auraRing.js';
 import { COMMANDERS, COMMANDER_IDS, ultCooldown, ultUses, CMD, setHeroUlt, setHeroName } from './commanders.js';
@@ -163,7 +165,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.255.0';
+const VERSION = '2.256.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1384,12 +1386,13 @@ function refreshUI() {
   else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
   else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy') h = 'Enemy turn…'; else if (busy) h = 'Tap who goes next';
   else if (stuck) h = 'No actions left — end your turn';
-  else if (sim) h = (tooClose(s, pendMove) ? 'Too close: he turns after you · ' : inLine(s, pendMove) ? inLine(s, pendMove) + ' · ' : overStop(s, pendMove) ? overStop(s, pendMove) + ' · ' : '') + 'Tap the enemy again to walk up and hit';
+  else if (sim) h = (steamAt(s, pendMove) ? 'Steam comes up there next round · ' : tooClose(s, pendMove) ? 'Too close: he turns after you · ' : inLine(s, pendMove) ? inLine(s, pendMove) + ' · ' : overStop(s, pendMove) ? overStop(s, pendMove) + ' · ' : '') + 'Tap the enemy again to walk up and hit';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') { const um = monsterUltOf((U(cu && cu.unit()) || {}).type) || {}, set = cu && cu.tile(); h = set ? 'Press USE for ' + um.name + ', or tap ' + (um.reach ? 'another side' : 'another gold tile') : um.reach ? 'Tap the side she should set on fire' : um.play === 'slam' ? 'Tap a gold tile: she jumps there' : 'Tap a gold tile: ' + um.name + ' goes there'; }
   else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
+  else if (steamAt(s, pendMove)) h = 'Steam comes up there next round · tap again to move · ' + pendMove.cost + ' AP';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
   else if (inLine(s, pendMove)) h = inLine(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
   else if (s && overStop(s, pendMove)) h = overStop(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
@@ -3312,6 +3315,27 @@ async function playCrumble(ev) {
   }));
   await sleep(300);
 }
+// v2.256 maps that shift (vents.js): the old steam clears, the glowing vents blow, the next ones start to glow.
+const ventLook = createVentLook(scene), steamAt = (u, p) => !!(u && p && state.vents && tilesOf(u, p.x, p.z).some((t) => ventAt(state, t.x, t.z)));
+async function playVents(ev) {
+  if (ev.up.length) {
+    await camWait(ev.up, 150); ventLook.sync(state); paintGoalChip(); sfx.hiss(); fx.kick(0.3);
+    for (const t of ev.up) fx.burst(up(world(t.x, t.z), 0.2), 0xf4efe6, { count: 5, speed: 2, size: 0.3 });
+    logLine('The vents blow: <b>nobody walks or shoots through the steam</b> until the start of your next turn.', 'e');
+    for (const id of ev.broken) { const v = views.get(id); if (v) await deathAnim(v); }
+    await Promise.all(ev.moved.map((w) => {
+      const v = views.get(w.unitId), u = U(w.unitId); if (!v || !u) return null;
+      const a = v.root.position.clone(), b = uPos(u), see = !unseen(u); logNote('The steam throws <b>' + (see ? nm(u) : 'somebody') + '</b> off the vent' + (w.damage && see ? ' for ' + w.damage : '') + '.', sideOf(u));
+      if (w.damage) { if (see) fx.text('-' + w.damage, up(a, 0.6), { color: '#ffb48a' }); setFrac(v, w.hpAfter / u.maxHp); }
+      return tween(420, (k) => { v.root.position.lerpVectors(a, b, ease.out(k)); v.root.position.y = b.y + Math.sin(k * Math.PI) * 0.7; }).then(() => { v.root.position.copy(b); });
+    }));
+    syncViews(); await sleep(300);
+  } else {
+    ventLook.sync(state); paintGoalChip(); sfx.windup();
+    if (ev.warn.length) logLine((ev.down.length ? 'The steam clears. ' : '') + 'Vents glow: <b>steam comes up there at the start of your next turn</b>.', 'e');
+    if (state.turnNumber <= VENTS.first) { await camWait(ev.warn, 150); fx.text('STEAM NEXT TURN', up(midOf(ev.warn), 0.9), { color: '#ffb04a', size: 0.9, life: 1.5 }); await sleep(620); }
+  }
+}
 // v2.89 a boss shows its next big attack, then it lands as you end your turn (bossTells.js).
 // v2.174 a big attack with drawings of its own: a play-once sequence named after its kind (Seaperiar's 'wave' and 'coil').
 const ownBlow = (v, ev) => (ev.tiles && ev.tiles.length && v.ink && v.ink.seq ? v.ink.seq(ev.kind) : null);
@@ -3746,10 +3770,13 @@ function paintGoalText() {
   const wm = started && !state.winner ? winModeOf(state) : null;
   const boss = started && !state.winner && match.mode === 'wild' && wildEnc && state.boss ? wildEnc : null;   // v2.112 what the boss is winding up
   const b = wm || boss || (started && state.story && !state.winner && match.mode === 'mission' ? STORY_BATTLES[match.fight] : null);
-  if (!el) { if (!b) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
-  el.classList.toggle('hidden', !b); document.body.classList.toggle('goalOn', !!b); if (!b) return;
+  const vent = started && !state.winner && state.vents ? ventChip(state) : '';   // v2.256
+  if (!el) { if (!b && !vent) return; el = document.createElement('div'); el.id = 'goalChip'; $('hud').appendChild(el); }
+  el.classList.toggle('hidden', !b && !vent); document.body.classList.toggle('goalOn', !!b || !!vent); el.classList.toggle('hot', !!vent && !!state.vents.next);
+  document.body.classList.toggle('ventOn', !!vent && !!b);
+  if (!b) { el.classList.remove('quota'); if (vent) el.textContent = vent; return; }
   const quota = !!wm && state.win.mode === 'quota'; el.classList.toggle('quota', quota);
-  if (wm) { if (quota) quotaUI.paint(el); else el.textContent = wm.chip(state); return; }
+  if (wm) { if (quota) quotaUI.paint(el); else { el.textContent = wm.chip(state); if (vent) { const q = document.createElement('div'); q.className = 'vent'; q.textContent = vent; el.appendChild(q); } } return; }
   if (boss) { el.textContent = state.tell ? state.tell.chip : 'BEAT ' + boss.name.split(',')[0].toUpperCase(); return; }
   const g = state.goal;
   if (g && g.kind === 'rescue') { if (goalGroup.userData.stuck !== stuckKey()) syncGoal(); el.textContent = 'GET THEM OUT ' + (g.saved || []).length + ' / ' + g.trapped.length + ' · ROUND ' + Math.min(state.turnNumber, g.turns) + ' / ' + g.turns; return; }
@@ -3855,6 +3882,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'clock') { paintGoalChip(); await quotaUI.playClock(ev); }
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
+    else if (ev.type === 'vents') await playVents(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
     else if (ev.type === 'tell') await playTell(ev);
     else if (ev.type === 'archers') await playArchers(ev, tk);
@@ -4906,6 +4934,7 @@ function gpHint(h) {
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (pendMove && pendMove.hit) return 'Ⓐ again to walk up and hit · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
+  if (steamAt(U(sel), pendMove)) return 'Steam comes up there next round · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (inLine(U(sel), pendMove)) return inLine(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (overStop(U(sel), pendMove)) return overStop(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
@@ -5086,7 +5115,7 @@ const NOTES = {
   hard: CARDS_ON ? 'Precise and threat-aware, and brings as many random cards as you equip.' : 'Precise and threat-aware. It punishes every mistake.',
   classic: 'The handcrafted symmetric arena.',
   random: 'A fresh, fair (mirrored) battlefield every match.',
-  khemet: ARENAS.khemet.note, ashford: ARENAS.ashford.note, azurea: ARENAS.azurea.note
+  khemet: ARENAS.khemet.note, ashford: ARENAS.ashford.note, azurea: ARENAS.azurea.note, steamHall: ARENAS.steamHall.note
 };
 function paintDeckSummary() {
   $('deckGroup').classList.toggle('hidden', !CARDS_ON);
@@ -6520,7 +6549,7 @@ function frame() {
     if (v.status.stun) { v.status.stun.material.rotation -= dt * 4; v.status.stun.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(T * 11)); }
     if (v.status.stim) v.status.stim.scale.setScalar(1 + 0.06 * Math.sin(T * 9));
   }
-  quotaUI.frame(T, dt);
+  quotaUI.frame(T, dt); if (!busy || !started) ventLook.sync(state); ventLook.frame(T, dt);
   for (const q of zoneGroup.children) { q.material.opacity = 0.5 + 0.18 * Math.sin(T * (q.userData.zone === 'maelstrom' ? 5 : 2.2)); }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
@@ -6801,6 +6830,7 @@ window.__capsule = {
   fallenMarks: () => fallenGroup.children.filter((s) => s.visible).length, rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
+  vents: () => ({ ...ventLook.info(), chip: ventChip(state), next: state.vents.next, up: state.vents.up }),
   boardInk: () => { const r = { blocked: state.board.flat().filter((t) => t === 'Pillar' || t === 'Crate').length, woods: state.board.flat().filter((t) => t === 'Forest').length, lines: 0, feet: 0, trees: 0, shown: false }; board.group.traverse((o) => { if (o.userData.brushLine) r.lines++; r.feet += o.userData.feet || 0; if (o.userData.trees) { r.trees += o.userData.trees; r.shown = o.visible; } }); return r; },
   seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, moveTiles: () => [...overlays.values()].filter((m) => m.visible && m.userData.mode === 'move').length, tileInk: () => { let turned = 0; scene.traverse((o) => { if (o.userData.type && o.userData.x !== undefined && o.rotation.y) turned++; }); return { ready: inkTilesReady(), turned }; }, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 
   get state() { return state; }, get busy() { return busy; }, get started() { return started; }, get views() { return views; },

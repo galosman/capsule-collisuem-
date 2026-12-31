@@ -35,7 +35,7 @@ export function zoneAt(s, team) {
 export const inZoneTile = (s, team, x, z) => { const c = zoneAt(s, team); return !!c && within(c, c.reach, x, z); };
 export function zoneTiles(s, team, inside = inZoneTile) {
   const out = [], n = s.board.length;
-  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (inside(s, team, x, z) && !['Void', 'Pillar', 'Crate'].includes(terrainAt(s, x, z))) out.push({ x, z });
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (inside(s, team, x, z) && !['Void', 'Pillar', 'Crate', 'Steam'].includes(terrainAt(s, x, z))) out.push({ x, z });
   return out;
 }
 export const atHome = (s, u) => tilesOf(u).every((t) => inZoneTile(s, u.team, t.x, t.z));

@@ -332,7 +332,7 @@ export function buildBoard(board, theme = 'coliseum') {
     for (let x = 0; x < n; x++) {
       const type = board[z][x], h = terrainHeight(x, z);
       if (type === 'Void') continue;            // a gap: no tile at all (Azurea shows the clouds below)
-      const groundType = type === 'Pillar' || type === 'Crate' ? 'Plains' : type;
+      const groundType = type === 'Pillar' || type === 'Crate' || type === 'Steam' ? 'Plains' : type;   // steam is drawn on top (ventLook.js)
       const animated = groundType === 'Lava' || groundType === 'Water';
       let m;
       if (animated) {   // own material (pulses), shared textures
