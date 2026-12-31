@@ -24,7 +24,7 @@ test('all three are open to everybody, Valen takes two slots, only he has an ULT
   let story = false; const p = createProfile(store, { story: () => story }); for (const t of KINGS) assert.ok(p.isUnlocked(t)); story = true; for (const t of KINGS) assert.ok(!p.isUnlocked(t), 'not in Story mode');
   const d = createProfile(store, { demo: DEMO }); for (const t of KINGS) assert.ok(d.demoLocked(t), 'in the full game');
 });
-test('Cassius waits for his special move, and says so', () => { assert.equal(DEAD_KINGS.cassius.ability, null); assert.match(DEAD_KINGS.cassius.trait, /still to come/); });
+test('Cassius: Arrow Reign is his move, and his plain numbers are lower than they were (118 / 27 / 20)', () => { const c = DEAD_KINGS.cassius; assert.equal(c.ability.id, 'arrowReign'); assert.equal(c.ability.cost, 3); assert.ok(c.hp < 118 && c.atk < 27 && c.def < 20); assert.doesNotMatch(c.trait, /still to come/); });
 
 test('Raise the Dead: a tile next to him, two at most, once a turn, they go by themselves', () => {
   const s = start(), v = P(s, 'valen'); Object.assign(v, { x: 3, z: 4 });

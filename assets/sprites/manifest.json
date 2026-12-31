@@ -324,7 +324,7 @@
   "as": "shadowFiend"
  },
   "undeadCassius": {"as": "cassius"}, "undeadMaiden": {"as": "firstMaiden"},
-  "cassius": {"h": 2.861, "y0": -0.1855, "smooth": true, "lazy": true, "loops": {"idle": {"n": 6, "fps": 5}, "walk": {"n": 6, "fps": 8}, "raise": {"n": 6, "fps": 8, "once": true}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 2}, "hit": {"n": 6, "fps": 10, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}}, "reuse": {"windup": {"from": "raise", "i": [0, 1, 2, 3], "fps": 9, "once": true}, "skill": {"from": "raise", "i": [0, 1, 2, 3, 4, 2, 3, 4, 5], "fps": 8, "once": true}}},
+  "cassius": {"h": 2.861, "y0": -0.1855, "smooth": true, "lazy": true, "loops": {"idle": {"n": 6, "fps": 5}, "walk": {"n": 6, "fps": 8}, "raise": {"n": 6, "fps": 8, "once": true}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 2}, "hit": {"n": 6, "fps": 10, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}, "aim": {"n": 6, "fps": 10, "once": true}, "fire": {"n": 6, "fps": 11, "once": true}}, "reuse": {"windup": {"from": "raise", "i": [0, 1, 2, 3], "fps": 9, "once": true}, "skill": {"from": "aim", "i": [0, 1, 2, 3, 4, 5], "fps": 10, "once": true}, "hold": {"from": "aim", "i": [4, 5], "fps": 2}}},
   "firstMaiden": {"h": 2.692, "y0": -0.1369, "smooth": true, "lazy": true, "loops": {"idle": {"n": 6, "fps": 5}, "walk": {"n": 6, "fps": 8}, "raise": {"n": 6, "fps": 8, "once": true}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 2}, "hit": {"n": 6, "fps": 10, "once": true}, "ko": {"n": 6, "fps": 7, "once": true}}, "reuse": {"windup": {"from": "raise", "i": [0, 1, 2, 3], "fps": 9, "once": true}, "skill": {"from": "raise", "i": [0, 1, 2, 3, 4, 2, 3, 4, 5], "fps": 8, "once": true}}},
  "kidPip": {
   "as": "errandBoy"

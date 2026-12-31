@@ -11,7 +11,7 @@ import { chooseTap, landing } from './tapPick.js';
 import { useBoard, canStillAct, stuckLeft, heard } from './rules.js';
 import {
   CONFIG, SIZE, apMaxOf, key, createState, cloneState, unitById, cfgOf, terrainAt, chebyshev, livingUnits,
-  performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
+  performRecall, performBones, raiseRest, reignRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
   wrapOf, knots, bound, downedOf, MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
@@ -33,6 +33,8 @@ import './quotaMode.js';
 import { createQuotaUI } from './quotaUI.js';
 import { QUOTA } from './quotaMode.js';
 import { createVentLook } from './ventLook.js';
+import { createReignLook } from './reignLook.js';
+import { rains, rainOn } from './arrowReign.js';
 import { VENTS, ventChip, ventAt } from './vents.js';
 import { DROPS, DROP_IDS, cityOfFight, cityDrop, owedDrops, rollDrops } from './ultDrops.js';
 import { createAuraRing } from './auraRing.js';
@@ -166,7 +168,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.258.0';
+const VERSION = '2.259.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1353,7 +1355,7 @@ function refreshUI() {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
     btnX.style.fontSize = /\w{10,}/.test(aimName(s)) && innerWidth < 900 ? '10px' : '';   // a long word has to fit in one line
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'PICK A TARGET') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'PICK A TARGET') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + restOf(s) + (restOf(s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1387,12 +1389,13 @@ function refreshUI() {
   else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
   else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy') h = 'Enemy turn…'; else if (busy) h = 'Tap who goes next';
   else if (stuck) h = 'No actions left — end your turn';
-  else if (sim) h = (steamAt(s, pendMove) ? 'Steam comes up there next round · ' : tooClose(s, pendMove) ? 'Too close: he turns after you · ' : inLine(s, pendMove) ? inLine(s, pendMove) + ' · ' : overStop(s, pendMove) ? overStop(s, pendMove) + ' · ' : '') + 'Tap the enemy again to walk up and hit';
+  else if (sim) h = (rainAt(s, pendMove) ? 'Arrows land there (' + rainAt(s, pendMove) + ' damage) · ' : steamAt(s, pendMove) ? 'Steam comes up there next round · ' : tooClose(s, pendMove) ? 'Too close: he turns after you · ' : inLine(s, pendMove) ? inLine(s, pendMove) + ' · ' : overStop(s, pendMove) ? overStop(s, pendMove) + ' · ' : '') + 'Tap the enemy again to walk up and hit';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') { const um = monsterUltOf((U(cu && cu.unit()) || {}).type) || {}, set = cu && cu.tile(); h = set ? 'Press USE for ' + um.name + ', or tap ' + (um.reach ? 'another side' : 'another gold tile') : um.reach ? 'Tap the side she should set on fire' : um.play === 'slam' ? 'Tap a gold tile: she jumps there' : 'Tap a gold tile: ' + um.name + ' goes there'; }
   else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
+  else if (rainAt(s, pendMove)) h = 'Arrows land there (' + rainAt(s, pendMove) + ' damage) · tap again to move · ' + pendMove.cost + ' AP';
   else if (steamAt(s, pendMove)) h = 'Steam comes up there next round · tap again to move · ' + pendMove.cost + ' AP';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
   else if (inLine(s, pendMove)) h = inLine(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
@@ -1407,7 +1410,7 @@ function refreshUI() {
   else if (aim && s && aimPick && aimPick.how) h = 'Pick fire up or calm down, then Confirm' + (s.drug ? ' · ' + s.drug + ' free' : '');
   else if (aim && s && s.drug) h = (aimPick ? 'Tap again or press Confirm' : 'Enemies calm down, yours fire up') + ' · ' + s.drug + ' free';
   else if (aim && s && aimPick && covers(s, aimPick.x, aimPick.z)) h = gp.on ? 'Press Confirm to use ' + aimName(s) : 'Confirm, or tap ' + nm(s) + ' to go back';
-  else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
+  else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : abilityOf(s).kind === 'rain' ? 'Tap where the arrows should land next turn' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + (s.status && s.status.iced ? ' is frozen solid and misses this turn' : ' is stunned — it skips this turn');
   else if (s && s.alive && isProp(s)) h = s.life ? 'Your ice blocks movement and ranged shots · melts ' + (s.life > 1 ? 'after the next 2 enemy turns' : 'at the start of your next turn') : 'Your barricade blocks movement and ranged shots until it is destroyed';
@@ -1415,6 +1418,7 @@ function refreshUI() {
   else if (act && confirmEnd && dropping()) h = nm(dropping()) + ' is still over water: it will drop and be Tired';
   else if (s && s.alive && mustLand(state, s)) h = movableTiles(state, s).length ? 'Fly back to land this turn, or it drops and is Tired' : 'It drops onto the nearest land when you end your turn, then it is Tired';
   else if (s && s.alive && tired(s)) h = cfgOf(s).name + ' is Tired: it can\'t move this turn, but it can still fight';
+  else if (s && s.alive && s.team === 'player' && rainAt(s, s) && movableTiles(state, s).length) h = 'Arrows land on ' + nm(s) + ' when you end your turn · walk off the red tiles';
   else if (s && s.alive && doneFor(state, s) && !s.encore && !s.drug && movedOut(state, s)) h = cfgOf(s).name + ' has used both actions and is stuck here until next turn';
   else if (s && s.alive && (movedOut(state, s) || attackedOut(state, s))) h = cfgOf(s).name + ' already ' + (movedOut(state, s) && attackedOut(state, s) ? 'moved and attacked' : movedOut(state, s) ? 'moved — it can still attack' : 'attacked — it can still move') + ' this turn';
   else if (s && s.alive && s.encore && !abilityBlocked(state, s) && abilityTargets(state, s).length) h = 'KO! Last Call is ready again, FREE this turn';
@@ -1422,6 +1426,7 @@ function refreshUI() {
   else if (s && s.alive) h = canTurn(state, s) ? 'Tap TRANSFORM to become the beast for the rest of the fight, it\'s free' : state.ap < hitCost(s) ? 'Only ' + state.ap + ' AP left — attacks cost ' + hitCost(s) : 'Blue walk · Red attack' + (cfgOf(s).special ? ' · Purple dash' : '') + (cfgOf(s).ability2 ? ' · Two skills' : abilityOf(s) ? ' · Gold button: ' + abilityOf(s).name + abilityIdle(s) : '') + actionsHint(s) + rageHint(s);
   else if (insp && isDome(U(insp))) h = domeHint(U(insp));
   else if (insp && U(insp) && U(insp).team === 'enemy') h = 'Orange tiles show where this enemy can reach and hit';
+  else if (act && state.rain && livingUnits(state, 'player').some((u) => !isProp(u) && rainAt(u, u))) h = 'Arrows land on the red tiles when you end your turn';
   else if (act && deadReady()) h = deadReady() + ' · tap ULT';
   else h = 'Tap a blue capsule to select · hold any piece for full info';
   const tip = coachTip(), nx = act && !stuck && !tip ? nextReady(s) : null;
@@ -1540,6 +1545,8 @@ function stringPreview(s, ab, pick) {
   if (!foe(a) && !foe(b)) return both + 'they <b style="color:#1f9a86">split every hit</b>';
   const [f, o] = foe(a) ? [a, b] : [b, a]; return both + nm(f) + ' feels ' + R + pc + '</b> of every hit on ' + nm(o) + (isBoss(state, f) ? ' · walks free if it leaves' : '');
 }
+const restOf = (s) => (abilityOf(s).kind === 'rain' ? reignRest : raiseRest)(state, s);
+const inArea = (s, area) => livingUnits(state, s.team === 'player' ? 'enemy' : 'player').filter((f) => !isDome(f) && !unseen(f) && tilesOf(f).some((p) => area.some((t) => t.x === p.x && t.z === p.z)));
 function abilityPreview(s, fore = null) {
   const ab = abilityOf(s), tg = abilityTargets(state, s);
   const pick = aimPick && tg.find((t) => t.x === aimPick.x && t.z === aimPick.z && (!t.how || t.how === aimPick.how));
@@ -1549,6 +1556,7 @@ function abilityPreview(s, fore = null) {
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
   if (ab.id === 'regrowth') { const n = [...livingUnits(state, s.team), ...downedOf(state, s.team)].filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
+  if (ab.kind === 'rain') { const l = inArea(s, pick.area); return '<b>' + ab.name + '</b>: <b>' + ab.dmg + '</b> damage at the start of your next turn to every enemy still there' + (l.length ? ' · now in it: ' + l.map(nm).join(', ') : ''); }
   if (ab.id === 'mend') return '<b>' + ab.name + '</b>: everybody of yours in the marked 3x3 · once per turn';
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'attend') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> for ' + nm(t) + ': ' + { free: 'frees them from whatever holds them', shield: 'a shield that takes ' + ab.ward + ' damage', heal: '+' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP', power: '+' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn' }[kingNeeds(state, s, t)] + ' · once per turn'; }
@@ -1629,12 +1637,12 @@ function quickPlan() {
   const s = aim && playerCanAct() && U(aim); if (!s || s.id !== sel || !abilityOf(s)) return [];
   const ab = abilityOf(s), tg = abilityTargets(state, s); if (ab.kind === 'self' || tg.every((t) => t.how && !t.to)) return [];
   const same = (t) => aimPick && t.x === aimPick.x && t.z === aimPick.z && (!t.to || t.how === aimPick.how), now = tg.find(same), show = (l) => [...new Set(l)].filter((u) => u && !unseen(u));
-  const got = (t) => show(t.to ? [t.unitId, t.to.unitId].map(U) : t.cage ? [U(t.cage)] : t.area ? mendees(state, s, t.x, t.z) : t.pair ? t.pair.map(U) : t.unitId ? [U(t.unitId)] : ab.kind === 'wall' || !t.lane ? [] : t.lane.map((p) => seenAt(p.x, p.z)).filter((u) => u && u !== s && !isProp(u) && (ab.id === 'nova' || u.team !== s.team)));
+  const got = (t) => show(t.to ? [t.unitId, t.to.unitId].map(U) : t.cage ? [U(t.cage)] : t.area ? ab.kind === 'rain' ? inArea(s, t.area) : mendees(state, s, t.x, t.z) : t.pair ? t.pair.map(U) : t.unitId ? [U(t.unitId)] : ab.kind === 'wall' || !t.lane ? [] : t.lane.map((p) => seenAt(p.x, p.z)).filter((u) => u && u !== s && !isProp(u) && (ab.id === 'nova' || u.team !== s.team)));
   const lit = now ? got(now) : [], by = new Map(), arrows = new Map(), far = (t, u) => Math.hypot(t.x - u.x, t.z - u.z);
   for (const t of tg) {
     const c = got(t);
     for (const u of c) { const b = by.get(u.id), first = !t.pair || t.unitId === u.id; if (first && (!b || (t.area && (c.length > b.n || (c.length === b.n && far(t, u) < far(b.at, u)))))) by.set(u.id, { id: u.id, u, at: t, n: t.area || t.lane && !t.cage ? c.length : 1, on: lit.includes(u) }); }
-    if (!c.length || ab.id === 'quickDraw') {   // no face to show: which way
+    if (!t.idle && !c.length || ab.id === 'quickDraw') {   // no face to show: which way
       const d = t.dir || [Math.sign(t.x - s.x), Math.sign(t.z - s.z)], id = t.dir ? 'd' + t.dir : 'c' + t.x + ',' + t.z;
       if (!arrows.has(id)) arrows.set(id, { id, d, at: t, len: t.lane ? t.lane.length : 1, on: !!now && (t.dir ? String(now.dir) === String(t.dir) : same(t)) });
     }
@@ -3005,6 +3013,11 @@ async function showAbility(ev, fx, sfx) {
     sfx.shoot(); await fx.projectile(up(p, 0.9), up(q, 0.8), 0xffd36b, 300);
     sfx.heal(); fx.ring(q, 0xffd36b, { max: 2, life: 0.6 }); syncStatus(); await sleep(250);
     logLine('<b>' + nm(u) + '</b> shields ' + nm(t) + ' with ' + (ev.name || 'Aegis') + '.', side); sayFor('help', u.id, t.id);
+  } else if (ev.id === 'arrowReign') {   // v2.259 Cassius' arm is up: the ground is marked, both sides see it
+    await camWait([u, ev.at], 150); reignLook.sync(rains(state)); sfx.windup();
+    for (const t of ev.area) fx.ring(world(t.x, t.z), side === 'p' ? 0x6fb4ff : 0xff4a5a, { max: 0.7, life: 0.45 });
+    fx.text('ARROWS NEXT TURN', up(world(ev.at.x, ev.at.z), 0.9), { color: side === 'p' ? '#a8d4ff' : '#ff9a9a', size: 0.85, life: 1.6 });
+    logLine('<b>' + nm(u) + '</b> calls the arrows: ' + (side === 'p' ? 'they come down on the blue tiles <b>at the start of your next turn</b>.' : 'they come down on the red tiles <b>as you end your turn</b>. Walk out, or knock ' + nm(u) + ' out first.'), side); await sleep(520);
   } else if (ev.id === 'raise') await playDead({ type: 'bones', unitId: u.id, team: u.team, ids: ev.ids }, runToken);
   else if (ev.id === 'barricade') {
     if (ev.removed) { const w = views.get(ev.removed); if (w) deathAnim(w, 0x8a6a4a); }
@@ -3338,6 +3351,20 @@ async function playVents(ev) {
     if (ev.warn.length) logLine((ev.down.length ? 'The steam clears. ' : '') + 'Vents glow: <b>steam comes up there at the start of your next turn</b>.', 'e');
     if (state.turnNumber <= VENTS.first) { await camWait(ev.warn, 150); fx.text('STEAM NEXT TURN', up(midOf(ev.warn), 0.9), { color: '#ffb04a', size: 0.9, life: 1.5 }); await sleep(620); }
   }
+}
+// v2.259 Arrow Reign (arrowReign.js): his arm comes down and the volley with it.
+const reignLook = createReignLook(scene), rainAt = (u, p) => (u && p && state.rain ? rainOn(state, u.team, tilesOf(u, p.x, p.z)) : 0);
+async function playRain(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId), tk = runToken; if (!u || !v) return;
+  await camWait([u, ev.at], 150); if (tk !== runToken) return;
+  await faceTo(v, uPos(u), world(ev.at.x, ev.at.z), 120); if (tk !== runToken) return;
+  if (v.ink && v.ink.seq && v.ink.seq('fire')) { const ms = v.ink.play('fire'); after(ms + 350, () => { if (tk === runToken && views.get(v.id) === v && v.ink.state === 'fire') v.ink.setFrame(restFrame(v)); }); await sleep(ms * 0.3); }
+  else await tween(200, (k) => v.body.scale.set(1 + 0.08 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1));
+  if (tk !== runToken) return; sfx.arrows(); fx.add(reignLook.volley(ev.tiles)); await sleep(430); if (tk !== runToken) return;
+  reignLook.sync(rains(state)); fx.kick(0.35); for (const t of ev.tiles) fx.burst(up(world(t.x, t.z), 0.12), 0xc8b8a0, { count: 4, speed: 1.5, size: 0.2 });
+  if (!ev.hits.length) { logLine('<b>Arrow Reign</b> hits nobody.', ev.team === 'player' ? 'p' : 'e'); fx.text(ev.team === 'player' ? 'MISSED' : 'DODGED', up(world(ev.at.x, ev.at.z), 0.9), { color: ev.team === 'player' ? '#d8d8d8' : '#9dffb0', size: 0.9, life: 1.3 }); await sleep(420); return; }
+  sfx.crit(); logLine('<b>Arrow Reign</b>: ' + ev.hits.map((h) => nm(U(h.unitId)) + ' ' + h.damage).join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
+  await Promise.all(ev.hits.map(async (h) => { const q = views.get(h.unitId), w = U(h.unitId); if (!q || !w) return; redirectFx(h, uPos(w)); fx.text('-' + h.damage, up(uPos(w), 0.8), { color: '#ffc0a8', size: 1 }); flashUnit(q); setFrac(q, h.hpAfter / w.maxHp); await sleep(320); if (h.killed) await deathAnim(q); }));
 }
 // v2.89 a boss shows its next big attack, then it lands as you end your turn (bossTells.js).
 // v2.174 a big attack with drawings of its own: a play-once sequence named after its kind (Seaperiar's 'wave' and 'coil').
@@ -3888,6 +3915,7 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'cracks') await playCracks(ev);
     else if (ev.type === 'crumble') await playCrumble(ev);
     else if (ev.type === 'vents') await playVents(ev);
+    else if (ev.type === 'rain') await playRain(ev);
     else if (ev.type === 'enrage') await playEnrage(ev);
     else if (ev.type === 'tell') await playTell(ev);
     else if (ev.type === 'archers') await playArchers(ev, tk);
@@ -4947,6 +4975,7 @@ function gpHint(h) {
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
   if (pendMove && pendMove.hit) return 'Ⓐ again to walk up and hit · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
+  if (rainAt(U(sel), pendMove)) return 'Arrows land there (' + rainAt(U(sel), pendMove) + ' damage) · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (steamAt(U(sel), pendMove)) return 'Steam comes up there next round · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (inLine(U(sel), pendMove)) return inLine(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
@@ -6564,7 +6593,7 @@ function frame() {
     if (v.status.stun) { v.status.stun.material.rotation -= dt * 4; v.status.stun.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(T * 11)); }
     if (v.status.stim) v.status.stim.scale.setScalar(1 + 0.06 * Math.sin(T * 9));
   }
-  quotaUI.frame(T, dt); if (!busy || !started) ventLook.sync(state); ventLook.frame(T, dt);
+  quotaUI.frame(T, dt); if (!busy || !started) { ventLook.sync(state); reignLook.sync(rains(state)); } else reignLook.keep((id) => (U(id) || {}).alive); ventLook.frame(T, dt); reignLook.frame(T);
   for (const q of zoneGroup.children) { q.material.opacity = 0.5 + 0.18 * Math.sin(T * (q.userData.zone === 'maelstrom' ? 5 : 2.2)); }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);
@@ -6751,6 +6780,7 @@ function restFrame(v) {
     if (on) return 'ult';
   }
   if (state.tell && state.tell.by === u.id && v.ink.has('flare')) return tellPose(state.tell);   // v2.141 Dad stays wound up until the swing lands
+  if (v.ink.has('hold') && reignLook.aims(u.id)) return 'hold';   // v2.259 Cassius keeps his arm up until the arrows land
   if (rageFull(u) && v.ink.has('warn')) return 'warn';   // v2.71 London Beak, about to snap
   // v2.51: art with a fighting stance ('ready') takes it while you have the piece selected
   if (v.id === sel && !busy && v.ink.has('ready')) return 'ready';
@@ -6845,6 +6875,7 @@ window.__capsule = {
   fallenMarks: () => fallenGroup.children.filter((s) => s.visible).length, rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },
   timing: forcedTiming, timingClock, logText: () => logHist.join(' | '), battleLog: blog, ink: { get got() { return inkGot; }, catchInk, revealInk }, coliseum: col, logRows: (f) => blog.visible(f).map((r) => ({ kind: r.kind, side: r.side, text: r.html.replace(/<[^>]+>/g, '') })),
   get arenaKey() { return arenaKey; }, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }),
+  reign: () => ({ ...reignLook.info(), rain: state.rain || [] }),
   vents: () => ({ ...ventLook.info(), chip: ventChip(state), next: state.vents.next, up: state.vents.up }),
   boardInk: () => { const r = { blocked: state.board.flat().filter((t) => t === 'Pillar' || t === 'Crate').length, woods: state.board.flat().filter((t) => t === 'Forest').length, lines: 0, feet: 0, trees: 0, shown: false }; board.group.traverse((o) => { if (o.userData.brushLine) r.lines++; r.feet += o.userData.feet || 0; if (o.userData.trees) { r.trees += o.userData.trees; r.shown = o.visible; } }); return r; },
   seeThru: () => seeThru.stats(), life: () => { const l = arena.group.getObjectByName('inkLife'); return l ? l.userData.life : []; }, scareCrows, moveTiles: () => [...overlays.values()].filter((m) => m.visible && m.userData.mode === 'move').length, tileInk: () => { let turned = 0; scene.traverse((o) => { if (o.userData.type && o.userData.x !== undefined && o.rotation.y) turned++; }); return { ready: inkTilesReady(), turned }; }, scenery: () => { const g = arena.group.getObjectByName('inkScenery'), l = g ? g.children : []; return { on: l.length, back: l.filter((o) => o.userData.backdrop).length }; }, version: VERSION, dev: DEV, finish: () => uf.info, finishSkip: () => uf.skip(), cine: () => !!cine, armFinish: (t) => armFinish(t || 'player', { kind: 'cmd' }), lastFinish: () => lastFinish, galBusy: () => galBusy, rebaseTurn: () => { turnBase = null; noteTurn(); }, explore: () => ex, pf: () => pf, cu: () => cu, ult: (t) => playerUlt(t || {}), 

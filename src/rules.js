@@ -20,6 +20,7 @@ import { STORY_UNITS } from './storyUnits.js';
 import { SOOTHE } from './rafiRoad.js';
 import { FIRE } from './fireTherma.js';
 import { mendArea } from './artNurse.js';
+import { rains, rainArea } from './arrowReign.js';
 import { ICE } from './iceTherma.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js';
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
@@ -426,6 +427,18 @@ function springSnare(s, u, tiles) {
   if (u.alive) { setStatus(u, 'stun', turnStamp(s)); u.stunTurn = s.turnNumber; } else syncDeaths(s);
   return { ...h, tile: { x: at[0], z: at[1] } };
 }
+// v2.259 Arrow Reign (arrowReign.js): what `team` marked last turn comes down. Flat damage: nothing makes it stronger, a dome over somebody stops it.
+function rainFalls(s, team) {
+  const out = [], due = rains(s).filter((r) => r.team === team); s.rain = s.rain.filter((r) => r.team !== team); if (!s.rain.length) delete s.rain;
+  for (const r of due) {
+    const by = s.units.find((u) => u.id === r.by), hits = [];
+    for (const f of livingUnits(s, opposing(team)).filter((q) => !isDome(q) && !(q.down > 0) && !fogged(s, q) && !beyond(by, q) && !roofed(s, q) && tilesOf(q).some((p) => r.tiles.some((t) => t.x === p.x && t.z === p.z)))) {
+      if (s.winner) break; hits.push(hit(s, by, f, f.status && f.status.aegis ? Math.round(r.dmg / 2) : r.dmg));
+    }
+    out.push({ type: 'rain', unitId: r.by, team, tiles: r.tiles, at: { x: r.x, z: r.z }, hits });
+  }
+  return out;
+}
 // A boss winds up at the start of your turn: s.tell = what lands when you end it.
 function tellTurn(s, rule, teller) {
   if (!teller || s.winner) return [];
@@ -615,6 +628,8 @@ export function performBones(s, u) {
 }
 // Turns until the playable Valen can raise the next one (0 = now).
 export const raiseRest = (s, u) => (u.bonesAt === undefined ? 0 : Math.max(0, u.bonesAt + ((cfgOf(u).ability || {}).every || 1) - s.turnNumber));
+// Turns until he can call the arrows again (0 = now).
+export const reignRest = (s, u) => (u.reignAt === undefined ? 0 : Math.max(0, u.reignAt + ((cfgOf(u).ability || {}).every || 1) - s.turnNumber));
 function newBones(s, u, at) {
   const type = BONES.type, c = CONFIG.monsters[type];
   const n = { id: u.team + '-b' + s.units.length, type, team: u.team, x: at.x, z: at.z, hp: c.hp, maxHp: c.hp, alive: true };
@@ -2564,6 +2579,7 @@ export function endTurn(state) {
       if (state.winner) break;
     }
   }
+  if (state.rain && !state.winner) events.push(...rainFalls(state, next));
   if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > ((winModeOf(state) || {}).rounds || CONFIG.turnLimit)) decideByHealth(state);
   if (next === 'player' && state.vents && !state.winner) { const ev = ventTurn(state); if (ev) events.push(ev); }
@@ -2608,7 +2624,7 @@ export function hasUsefulAction(state, team = state.turn) {
 }
 // Anything left for this one piece: a hit, a step, a skill, a swap (v2.158: NEXT skips everybody else)
 export const canStillAct = (state, u) => ((state.ap >= hitCost(u) || !!(u.free && u.free.attack)) && attackTargets(state, u).length > 0) ||
-  movableTiles(state, u).length > 0 || abilityTargets(state, u).length > 0 || (!!CONFIG.monsters[u.type].ability2 && second(u, () => abilityTargets(state, u).length > 0)) || !shieldBlocked(state, u) || !!(state.subs && !subBlocked(state, u));
+  movableTiles(state, u).length > 0 || abilityTargets(state, u).some((t) => !t.idle) || (!!CONFIG.monsters[u.type].ability2 && second(u, () => abilityTargets(state, u).length > 0)) || !shieldBlocked(state, u) || !!(state.subs && !subBlocked(state, u));
 
 /* ------------------------------ abilities ------------------------------ */
 // ability.kind: 'self' (tap the unit), 'ally' (tap an ally), 'enemy' (tap an enemy), 'line' (tap any tile of a lane).
@@ -2654,6 +2670,7 @@ export function abilityBlocked(state, u) {
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'raise' && bonesUp(state, u.team) >= ab.max) return 'max';
   if (ab.id === 'raise' && raiseRest(state, u) > 0) return 'rest';
+  if (ab.kind === 'rain' && reignRest(state, u) > 0) return 'rest';
   if (ab.id === 'stim' && u.hp <= stimCost(u)) return 'hp';
   if (u.status && ((ab.id === 'stim' && u.status.stim) || (ab.id === 'holdLine' && u.status.line) || (ab.id === 'fortify' && u.status.fortify))) return 'on';
   if (doneFor(state, u) && !ab.again) return 'done';
@@ -2709,6 +2726,11 @@ export function abilityTargets(state, u) {
       if (v === u || isProp(v) || (v.team !== u.team && cfgOf(v).isSymbol) || chebyshev(v, u) > ab.cage) continue;
       const lane = cageTiles(state, u, v);
       if (lane.length >= (ab.minTiles || 1)) for (const t of tilesOf(v)) out.push({ x: t.x, z: t.z, unitId: v.id, cage: v.id, lane });
+    }
+  } else if (ab.kind === 'rain') {   // v2.259 Arrow Reign: any 3x3 in reach, over walls. idle = nobody stands there right now
+    for (const t of rainArea(u.x, u.z, SIZE, ab.range)) if (!sealed(state, u, t)) {
+      const area = rainArea(t.x, t.z, SIZE, ab.radius), on = foes.some((f) => !isProp(f) && tilesOf(f).some((p) => area.some((q) => q.x === p.x && q.z === p.z)));
+      out.push({ x: t.x, z: t.z, area, ...(on ? {} : { idle: true }) });
     }
   } else if (ab.id === 'stringLoop') out.push(...stringTargets(state, u, ab));
   else if (ab.id === 'stim' || ab.id === 'holdLine') out.push({ x: u.x, z: u.z, unitId: u.id });
@@ -2878,6 +2900,7 @@ function abilityGoes(state, u, x, z, how) {
   if (u.sk2) u.abilityUsed2 = turnStamp(state); else u.abilityUsed = turnStamp(state);
   const ev = { type: 'ability', id: ab.id, name: ab.name, unitId: u.id, cost: ab.cost, at: { x, z }, hits: [], heals: [] };
   if (ab.id === 'stringLoop') { ev.tie = tieString(state, u, t); ev.to = t.to; ev.targetId = t.unitId; }
+  else if (ab.kind === 'rain') { ev.area = t.area; u.reignAt = state.turnNumber; (state.rain = state.rain || []).push({ by: u.id, team: u.team, x, z, tiles: t.area, dmg: ab.dmg }); breakStealth(u); }
   else if (ab.id === 'fortify') setStatus(u, 'fortify', true);
   else if (ab.id === 'regrowth') {
     for (const a of [...livingUnits(state, u.team), ...downedOf(state, u.team)]) if (a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp) healUp(state, ev, a, ab.heal);

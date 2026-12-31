@@ -34,6 +34,7 @@ export const SHORT = {
   quickDraw: (a) => `Watch a line ${a.length} tiles long. The first enemy who walks onto it gets shot.`,
   fetch: () => 'Charge into the 3 tiles in front and throw everybody there back 1 tile.',
   leash: (a) => `Hit an enemy up to ${a.range} tiles away: 1 less move on their next turn.`,
+  arrowReign: (a) => `Mark a 3x3. Next turn arrows hit every enemy still in it for ${a.dmg}.`,
   raise: () => 'Raise a skeleton next to him that walks and hits on its own.',
   attend: (a) => `Give the king what he needs: free, shield, heal or strengthen him. Free, once a turn.`,
   decree: (a) => `Power up a friend within ${a.range} tiles: +25% damage and +1 move this turn.`,

@@ -13,7 +13,7 @@ import { critKill } from './multiHit.js';
 import { STRING } from './stringLoop.js';
 import { stringFelt, wantsCleanse, wrapOf, washable, downedOf } from './rules.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
-import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
+import { shieldBlocked, shieldOf, underMoodDome, tilesOf, isRooted } from './rules.js';
 import {
   CONFIG, SIZE, useBoard, cloneState, performMove, performAttack, key, cfgOf, chebyshev, opposing, livingUnits, symbolOf, terrainAt,
   enterCost, hoversAt, beyond, reachable, monstersLeft, movableTiles, attackTargets, previewDamage, DIRS, DIAGS, inBounds,
@@ -27,6 +27,7 @@ import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood, st
 import { subOptions, subHp } from './safeZone.js';
 import { domesOf, domeAt, isDome, sealed, underDome } from './domes.js';
 import { ventAt } from './vents.js';
+import { rainOn } from './arrowReign.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
 
 export const DIFFICULTY = {
@@ -232,6 +233,9 @@ function attackScore(state, ctx, prof, attacker, at, target) {
 }
 
 // v2.203 what stopping over water costs a flyer: a little on the first turn, a lot when it would be forced down.
+// v2.259 Arrow Reign (arrowReign.js). out / king = what a point of coming arrow damage is worth to somebody who could walk off, to a commander; stay = how
+// likely somebody still stands there when they land: held in place, a commander, in a place they fight for, anybody else; cost = what 3 AP should bring anyway.
+export const REIGN = { out: 0.28, king: 0.3, held: 0.95, base: 0.45, spot: 0.55, stay: 0.35, cost: 3 };
 const HOVER = { first: 0.4, last: 4 };
 function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   const c = cfgOf(unit);
@@ -247,6 +251,7 @@ function positionValue(state, ctx, prof, unit, x, z, apAfter) {
   if (state.tell && unit.team === 'player' && follows(state.tell, unit, x, z)) v -= state.tell.dmg / 6;   // stopping right beside the purple: he turns after them
   if (state.doomed && !c.waterWalk && state.doomed.some((q) => q.x === x && q.z === z)) v -= 5;   // cracked ground falls next round
   if (state.vents && tilesOf(unit, x, z).some((p) => ventAt(state, p.x, p.z))) v -= c.isSymbol ? 1 : 3.5;   // steam comes up here next round
+  if (state.rain) v -= rainOn(state, unit.team, tilesOf(unit, x, z)) * (c.isSymbol ? REIGN.king : REIGN.out);   // arrows come down here before its next turn
   if (t === 'Water' && hoversAt(unit, t)) v -= unit.hover ? HOVER.last : HOVER.first;   // over water: next turn it has to come back, or it drops and can't walk
   if (t === 'Water' && c.element === 'Water') v += 1.2 + (st.water || 0);
   v -= dangerAt(state, ctx, unit, x, z) * prof.danger * (st.danger === undefined ? 1 : st.danger) * 0.1;
@@ -410,6 +415,16 @@ function abilityOptions(state, ctx, prof, u) {
     for (const t of targets) {
       let v = -1.2;
       for (const a of mendees(state, u, t.x, t.z)) v += Math.min(ab.heal, a.maxHp - a.hp) * (cfgOf(a).isSymbol ? 0.4 : 0.32) * (a.hp < a.maxHp * 0.4 ? 1.25 : 1);
+      if (!best || v > best.score) best = { score: v, action: act(t) };
+    }
+    if (best) out.push(best);
+  } else if (ab.kind === 'rain') {   // Arrow Reign: best where they can't leave, or won't want to
+    let best = null;
+    const ring = ((state.win && state.win.spots) || []).flatMap((p) => p.tiles || []), stuckHere = (f) => !!(f.status && f.status.stun) || !!f.frozen || isRooted(f);
+    const likely = (f, area) => (stuckHere(f) ? REIGN.held : cfgOf(f).isSymbol ? REIGN.base : tilesOf(f).some((p) => ring.some((q) => q.x === p.x && q.z === p.z)) ? REIGN.spot : REIGN.stay) * (tilesOf(f).some((p) => area.some((q) => q.x === p.x && q.z === p.z)) ? 1 : 0);
+    for (const t of targets) {
+      if (t.idle) continue; let v = -REIGN.cost;
+      for (const f of ctx.foes) if (!isDome(f)) { const p = likely(f, t.area); if (p) v += hitValue(state, f, ab.dmg) * (isProp(f) ? 0.3 : p) * (rainOn(state, f.team, tilesOf(f)) ? 0.3 : 1); }
       if (!best || v > best.score) best = { score: v, action: act(t) };
     }
     if (best) out.push(best);
@@ -746,7 +761,7 @@ function candidates(state, team, prof, rng) {
     for (const o of abilityOptions(state, ctx, prof, u)) consider(o.score + (o.action.how === 'fire' && o.score >= 0.4 && spare(abilityOf(u).cost) ? hit : 0) + (ab && ab.quick && o.score >= 0.4 && state.ap >= ab.cost + CONFIG.attackCost ? hit : 0), o.action);
     if (c.ability2) for (const o of second(u, () => abilityOptions(state, ctx, prof, u))) consider(o.score, { ...o.action, how: 's2' });
     if (c.shield) { const o = shieldChoice(state, ctx, prof, u); if (o) consider(o.score, o.action); }
-    if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava') continue;   // the king only moves to escape lava
+    if (c.isSymbol && terrainAt(state, u.x, u.z) !== 'Lava' && !rainOn(state, team, tilesOf(u))) continue;   // the king only moves to escape lava or arrows
     const here = positionValue(state, ctx, prof, u, u.x, u.z, state.ap);
     const freeMove = !!(u.free && u.free.move);   // Last March: the move costs nothing
     const aimed = !!laneShot(state, u, ctx.allTiles || (ctx.allTiles = Array.from({ length: SIZE * SIZE }, (_, i) => ({ x: i % SIZE, z: Math.floor(i / SIZE) })))), paths = aimed ? reachable(state, u) : null;   // v2.240 Quick-Draw: what a walk through his line costs

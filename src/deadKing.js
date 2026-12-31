@@ -4,8 +4,8 @@
 //  - Valen takes 2 squad slots (Justin). Ability = a skeleton on a tile next to him, ULT = fallen teammates stand up again: they wait until it is full, then two turns (v2.230, fallenWait in rules.js).
 //  - First Maiden = "a buff character for valen supporting whatever her king needs" (Justin). While Valen stands, he is her king. Without him the player
 //    picks who she helps, each turn anew (Claude's pick).
-//  - Cassius: HIS SPECIAL MOVE IS JUSTIN'S ("he's a former king so I'll give him something cool"). Don't invent one: put it into `ability` below,
-//    then a line in skillText.js, the rules and ai.js. Until then he only attacks.
+//  - Cassius: Arrow Reign (v2.259, Justin's idea and name), all of it in arrowReign.js. His own numbers came down for it (Justin: "maybe lower his base stats now").
+import { ARROW_REIGN } from './arrowReign.js';
 export const RAISE = { cost: 1, max: 2, every: 2 };   // v2.220 Justin: a skeleton walks and hits for free, summoning it is 1 AP; every = one skeleton every so many turns
 export const DEAD_KING_ULT = {
   id: 'reSummon', play: 'dead', name: 'Re-Summon the Dead', kind: 'self', slots: 2, charge: 85, uses: 1, color: 0x3fe8dc,
@@ -30,8 +30,8 @@ export const DEAD_KINGS = {
     }
   },
   cassius: {
-    name: 'Former King Cassius', element: 'Neutral', human: true, roster: true, foe: true, hp: 118, atk: 27, def: 20, move: 2, range: 1, crit: 0.05, model: 'cassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
-    ability: null,   // JUSTIN'S: his special move goes here
-    role: 'Former King', trait: 'Undead (Neutral). Slow, heavy armor, a big axe. His special move is still to come.'
+    name: 'Former King Cassius', element: 'Neutral', human: true, roster: true, foe: true, hp: 106, atk: 22, def: 17, move: 2, range: 1, crit: 0.05, model: 'cassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
+    ability: ARROW_REIGN,
+    role: 'Former King', trait: 'Undead (Neutral). Slow, heavy armor, a big axe. He raises his arm, and Arrow Reign comes down there a turn later.'
   }
 };

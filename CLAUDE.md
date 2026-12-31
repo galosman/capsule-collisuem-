@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.258.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.259.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -558,7 +558,7 @@ Current version: **2.258.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Look `src/warLook.js`: 1500 swords + 700 arrows instanced. Art: `python3 -I tools/cut-valen.py /mnt/project-files/commanders/valen/sheets [preview.jpg]`, sprite id `valen` (lazy). The ladder's Valen Skyreign keeps his pixel art.
   - Sims `node tools/valen-sim.mjs 100` (LV=12, HP=, DEAD=..): 28% at level 1 and at 12, level 30 always wins but still plays all three phases (about 6 rounds). Tests `tests/valenFight.test.mjs`, `tools/e2e-valen.mjs W H tag` (SOLO=1, ART=classic, URL env without a query for live).
 - Valen, First Maiden and Former King Cassius for everybody (v2.218, Justin 2026-12-30: "add valen and his allies to the game"): free modes, Ranked, Practice; not in Story mode, "In the full game" in the demo. `src/deadKing.js` = ALL their numbers and words. The boss fight keeps its own versions in valenFight.js. All numbers are Claude's picks.
-  - CASSIUS' SPECIAL MOVE IS JUSTIN'S ("I'll give him something cool"): the empty `ability` slot in deadKing.js, don't invent one. Until then he only attacks and his card says so.
+  - Cassius' special move = Arrow Reign since v2.259 (own entry below), his numbers are lower since then.
   - Valen, 2 slots: ability Raise the Dead (id `raise`, 3 AP, once a turn, two skeletons at most, you pick the tile), ULT Re-Summon the Dead (`play: 'dead'`, charge 85, once): whoever fell in the last two turns stands up at half health. cfg `recall: 'ult'` = a charged ULT, `recall: true` = the boss's clock. Skeletons act as you end your turn, hold no circle, can't be subbed, don't count as a KO.
   - First Maiden: with Valen on the team her king is always him; without him (or once he fell) the player picks any friend within 4 (`anyKing`). Free, once a turn.
   - Random squads (circle mode, quick fights, Ranked) may hold them: cfg `foe: true`. `brings` = drawings that load along. `foeArt` in main.js swaps the stand-in piece once a foe's lazy drawings are there.
@@ -728,6 +728,12 @@ Current version: **2.258.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - createState `breakCamps: {tries, ready}`. Off everywhere else. Daily: hand-picked fights. Circle mode: a camp loses there by itself (0 of 40). Duels: tried many ways in 3v3 and 5v5, it only made both sides sit and wait (66% draws); a 5v5 duel camp wins about 63% against the normal computer.
   - Sims `node tools/camp-sim.mjs rio,flameDragon 200 orphan` (ADAPT=0 = before, KNOWN=1, DEEP=.. = thinking of a rank): 88 to 60%; against Silver / Legend thinking 86 / 80 to 63%; Ezra + Lucien 56 to 46%. Squads that don't camp: ranked as hard as before (rank-sim, CAMPS=0 to compare).
   - Tests `tests/campBreaker.test.mjs`, `tools/e2e-camp.mjs W H tag` (ART=classic, URL env without a query for live).
+- Arrow Reign, Former King Cassius' move (v2.259, Justin 2026-12-31: "a 1 turn warning aoe move with 2-3 turn cooldown called arrow reign!", about 3 AP "because of stun abilities", his arm goes up to aim, then "fire arm down"; the spelling is Justin's). `src/arrowReign.js` = ALL numbers + words. 3x3, range 3, 24 damage, ready again 3 turns later = Claude's picks.
+  - `state.rain` = marked spots; they land as the shooter's side starts its next turn (`rainFalls` in rules.js, event `rain`), only on enemies, never if he fell first. The damage is FLAT (no DEF, no element, no boost), so nobody can pump it up: that is the answer to stuns + attack boosts, keep it for any other warned bomb. Any character gets it with `ability: {...ARROW_REIGN, dmg: ..}`: rules, computer and screen follow. The undead Cassius in the Valen fight (valenFight.js) doesn't have it yet.
+  - The computer walks out of the marks (commander too) and aims at crowds, slow, held or circle-sitting people: `REIGN` in ai.js. Looks `src/reignLook.js` (blue = yours, red = theirs), `playRain` in main.js; path preview, hints and gamepad hint warn on red tiles.
+  - Art: `python3 -I tools/cassius-aim.py` (needs scipy) turns the free arm of Justin's own drawing into loops `aim` + `fire`; `hold` = the arm stays up until they land. A real sheet = replace those loops.
+  - Playable Cassius 106 / 22 / 17 HP / ATK / DEF (was 118 / 27 / 20). Sims (`tools/newcomer-sim.mjs cassius`), before / now: Quick Quota 68 / 61%, 3v3 57 / 46, 5v5 double AP 51 / 45, circle now about 37 (only 54 fights). 3v3 Quick Quota with a stunner (Enforcer Recruit) 48%, with Therma, On Edge 82 / 76% (she wins 60% with the Knight too).
+  - Tests `tests/arrowReign.test.mjs`, `tools/e2e-arrows.mjs W H tag` (FILM=1, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 
