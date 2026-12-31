@@ -99,6 +99,7 @@ import { STRING, spotOf, stringsOf, endOf } from './stringLoop.js';
 import { stringFelt, isBoss, onLeash } from './rules.js';
 import { buildString } from './stringLook.js';
 import { buildMoodDome, moodTexture, iceOn, iceSpike } from './moodLook.js';
+import { createStoryRun } from './storyRun.js';
 import { SEA_INTRO, createMission, MISSIONS, ORIGINS, CHAPTERS, originOpen, storyCard } from './campaign.js';
 import { initCampaignUI } from './campaignUI.js';
 import { PLACE_NAMES } from './placeNames.js';
@@ -156,7 +157,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.241.0';
+const VERSION = '2.242.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -231,6 +232,7 @@ const profile = createProfile(store, { unlockAll: DEV, demo: DEMO_ON ? DEMO : nu
 const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen when they can join your Story team
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
 for (const m of Object.values(MISSIONS)) if (m.recruit && campaign.done(m.id)) profile.recruit(m.recruit);   // finished before the capsule existed
+const storyRun = createStoryRun(campaign, (id) => !!MISSIONS[id] && originOpen(id, TESTER));
 const coach = createCoach({ on: () => campaign.hintsOn, done: (id) => campaign.hintDone(id), finish: (id) => campaign.finishHint(id) });
 // What your units wear: their recolour or outfit from the profile. In a story mission the outfits follow the story instead
 // (young Kael's clothes are torn from the wheel fight on).
@@ -5246,7 +5248,7 @@ function paintStory() {
   if (!storyReached(ex.save.where)) ex.save.setWhere('square');
   travel.preview($('storyBar')); grantOwed();
   $('storyCount').textContent = STORY_ZONES.filter((id) => placeLook(id) === 'cleared').length + '/' + STORY_ZONES.length + ' CLEARED' + (DEV ? ' · DEV: ALL OPEN' : '');
-  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<button id="btnStoryLv" style="width:100%;margin-top:10px">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button>' + (ULT_DROPS ? '<button id="btnStoryUlt" style="width:100%;margin-top:8px">YOUR ULT · ' + (ex.save.ult ? DROPS[ex.save.ult].ult.name.toUpperCase() : 'YOUR OWN') + (ex.save.newUlts.length ? ' · ' + ex.save.newUlts.length + ' NEW' : '') + '</button>' : '') + '<div class="meta xtra"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
+  $('storyInfo').innerHTML = zoneHTML(ex.save.where) + '<div class="twoUp"><button id="btnStoryLv">YOUR PASSIVE · LV ' + ex.save.level + (ex.save.freePoints ? ' · ' + ex.save.freePoints + ' TO SPEND' : '') + '</button>' + (ULT_DROPS ? '<button id="btnStoryUlt">YOUR ULT · ' + (ex.save.ult ? DROPS[ex.save.ult].ult.name.toUpperCase() : 'YOUR OWN') + (ex.save.newUlts.length ? ' · ' + ex.save.newUlts.length + ' NEW' : '') + '</button>' : '') + '</div><div class="meta xtra"><b>Your story team:</b> 5 slots, filled with people who have joined you. Change it with EDIT TEAM, or in the city tap your squad portraits (✎ TEAM). Everyone else is open in Skirmish, Ladder and Practice.</div>';
   $('btnStoryLv').addEventListener('click', () => { unlock(); passiveUI.open(); }); if (ULT_DROPS) $('btnStoryUlt').addEventListener('click', () => { unlock(); passiveUI.open('ult'); }); pages.fold($('storyInfo'), 'story');
 }
 // v2.72 (Justin: "add the prologue to the regular version"): the prologue button sits at the top of the menu in every mode
@@ -5261,7 +5263,7 @@ function paintOrigins(inGame, story) {
 // v2.85 later chapters: one button each in Story mode, for whoever may play them (testers for now). `#btnChapter` = the first.
 const chapterBtns = Object.keys(CHAPTERS).map((id, i) => {
   const b = document.createElement('button'); b.id = i ? 'btnChapter-' + id : 'btnChapter'; b.className = 'hidden'; $('chapterList').appendChild(b);
-  b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission(id, campaign.done(id)); }); return [id, b];
+  b.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startMission(id, campaign.done(id) && storyRun.at() !== id); }); return [id, b];
 });
 // v2.169 (Justin) straight to the London Beak fight, no clue hunt, all three traps laid where they belong.
 const beakBtn = document.createElement('button'); beakBtn.id = 'btnBeakFight'; beakBtn.className = 'hidden'; beakBtn.innerHTML = 'JUST THE FIGHT: LONDON BEAK<small>SKIPS THE HUNT · ALL 3 TRAPS LAID · DOESN\'T CHANGE THE CHAPTER</small>';
@@ -5275,15 +5277,19 @@ const seaBtn = document.createElement('button'); seaBtn.id = 'btnSeaFight'; seaB
 chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn);
 seaBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('aethelReturn', 'serpent'); });
 // All of them on one page of the menu; the front only shows how many there are.
+// v2.242 (Justin) Sera's story from start to finish: its own row above them, for whoever may play every part of it.
+const runBtn = document.createElement('button'); runBtn.className = 'mRow hidden'; runBtn.id = 'btnStoryRun'; $('storyOpts').appendChild(runBtn);
+runBtn.addEventListener('click', openStoryRun);
 const chaptersBtn = document.createElement('button'); chaptersBtn.className = 'mRow hidden'; chaptersBtn.id = 'btnChapters'; chaptersBtn.dataset.open = 'chapters'; $('storyOpts').appendChild(chaptersBtn);
 function paintChapter(inGame, story) {
   { const open = chapterBtns.filter(([id]) => originOpen(id, TESTER)).length; chaptersBtn.classList.toggle('hidden', inGame || !story || !open); chaptersBtn.innerHTML = '<span><b>TEST CHAPTERS · ' + open + '</b><small>ONLY YOU CAN SEE THESE</small></span><i>›</i>'; }
+  { const at = storyRun.at(); runBtn.classList.toggle('hidden', inGame || !story || !storyRun.ready); runBtn.innerHTML = '<span><b>' + storyRun.def.short + (at ? ' · PART ' + storyRun.number(at) + ' OF ' + storyRun.parts.length : ' · START TO FINISH') + '</b><small>' + (at ? 'CONTINUE: ' + storyCard(at).name.toUpperCase() : storyRun.over ? 'FINISHED · PLAY IT AGAIN' : 'THE WHOLE STORY IN ' + storyRun.parts.length + ' PARTS') + '</small></span><i>›</i>'; }
   valenBtn.classList.toggle('hidden', inGame || !story || !originOpen('valenWar', TESTER));
   seaBtn.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
   beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
-    b.innerHTML = (campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small>TEST VERSION · ONLY YOU CAN SEE THIS</small>';
+    b.innerHTML = (storyRun.at() === id ? 'CONTINUE' : campaign.done(id) ? 'PLAY AGAIN' : campaign.started(id) ? 'CONTINUE' : 'NEW CHAPTER') + ': ' + storyCard(id).name.toUpperCase() + '<small>TEST VERSION · ONLY YOU CAN SEE THIS</small>';
   }
 }
 // Other ways to win (objectives.js), Skirmish only. The picker stays away while the classic duel is the only one.
@@ -5680,6 +5686,19 @@ async function openOrigins() {
   sfx.select(); const go = await cg.origins(); if (!go) { paintMenu(); return; }
   startMission(go.origin, go.restart);
 }
+// v2.242 Sera's whole story in one run (storyRun.js): the list of its parts, and what happens between two of them.
+async function openStoryRun() {
+  unlock(); if (started && !state.winner) return;
+  sfx.select(); const go = await cg.storyRun(storyRun); if (!go) { paintMenu(); return; }
+  if (go.part === PROLOGUE && campaign.played === null && !(await cg.origins(PROLOGUE))) { paintMenu(); return; }   // name, ULT and "have you played before?" once
+  storyRun.pick(go.part, go.fresh); startMission(go.part);
+}
+async function runDone(m, r, first) {
+  sfx.win(); if (r.next) loadLazyArt(MISSIONS[r.next].art || []);
+  const goOn = await cg.runPart(m.id, r, storyRun, first && ORIGINS[m.id] ? '<b>' + COMMANDERS[m.base].name + '</b> can now lead you in Story mode.' : '');
+  closeMission(); if (m.id === PROLOGUE) ex.save.openSlums();
+  if (goOn) { filmScreen(true); startMission(r.next); } else { openMenu(); updateMusic(); }   // black until the next place stands
+}
 async function startMission(id, restart) {
   if (restart) campaign.replay(id);
   if (ORIGINS[id]) campaign.setCurrent(id);
@@ -5715,10 +5734,12 @@ function filmScreen(on) {
 function closeMission() { filmScreen(false); mission = null; ex.endMission(); }
 async function missionDone(m) {
   const first = campaign.finish(m.id, !m.def.part), origin = campaign.originId === m.id && first;
+  const run = storyRun.finished(m.id);
+  if (m.def.chapter && run) { await runDone(m, run); return; }
   if (m.def.chapter) { const held = Math.max(0, ...[1, 2, 3, 4, 5, 6].filter((n) => m.has('held:' + n))); if (!held && !m.def.quiet) sfx.win(); await cg.complete(m.id, { first, held }); closeMission(); openMenu(); updateMusic(); return; }   // a later chapter opens nobody and needs no "you are here"
   if (!m.def.part) profile.unlockCommander(m.base); if (MISSIONS[m.id].recruit) profile.recruit(MISSIONS[m.id].recruit);
   if (m.def.after) await ex.arrival.picture(m.def.after.src, m.def.after.text);   // v2.93 the harbor burning, after the video
-  await showYouAreHere(m.id, { sfx }); sfx.win();   // v2.79 (Justin): the world map says where this story happened
+  await showYouAreHere(m.id, { sfx }); if (run) { await runDone(m, run, first); return; } sfx.win();   // v2.79 (Justin): the world map says where this story happened
   await cg.complete(m.id, { first, origin });
   if (m.def.then) { walkOn(m.def.then, m.def); return; }
   closeMission(); openMenu(); updateMusic();

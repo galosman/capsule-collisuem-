@@ -12,7 +12,7 @@ const SAVED = [...ORIGIN_IDS, ...CHAPTER_IDS];
 export const cleanHeroName = (n) => String(n == null ? '' : n).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 export function createCampaignSave(storage) {
-  const fresh = () => ({ v: 1, originId: null, era: 'prologue', hero: { id: 'hero', name: '', ult: 'maelstrom', ults: Object.keys(HERO_ULTS) }, played: null, hints: [], current: null, prologues: {}, episodes: {}, rapport: {}, full: [] });
+  const fresh = () => ({ v: 1, originId: null, era: 'prologue', hero: { id: 'hero', name: '', ult: 'maelstrom', ults: Object.keys(HERO_ULTS) }, played: null, hints: [], current: null, prologues: {}, episodes: {}, rapport: {}, full: [], run: { at: null, over: false } });
   const strs = (a) => (Array.isArray(a) ? [...new Set(a.filter((s) => typeof s === 'string'))].slice(0, 300) : []);
   const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
   const read = () => { try { return storage ? JSON.parse(storage.getItem(CAMPAIGN_KEY)) : null; } catch { return null; } };
@@ -25,7 +25,7 @@ export function createCampaignSave(storage) {
       v: 1, originId: ORIGIN_IDS.includes(d.originId) ? d.originId : null, era: d.era === 'episode_replay' ? 'episode_replay' : 'prologue',
       hero: { id: 'hero', name: cleanHeroName(h.name), ult: HERO_ULTS[h.ult] ? h.ult : b.hero.ult, ults: Object.keys(HERO_ULTS) },
       played: typeof d.played === 'boolean' ? d.played : null, hints: strs(d.hints), current: SAVED.includes(d.current) ? d.current : null,
-      prologues, episodes: obj(d.episodes), rapport, full: strs(d.full).filter((id) => ORIGIN_IDS.includes(id))
+      prologues, episodes: obj(d.episodes), rapport, full: strs(d.full).filter((id) => ORIGIN_IDS.includes(id)), run: { at: typeof obj(d.run).at === 'string' ? d.run.at : null, over: obj(d.run).over === true }
     };
   };
   let data = sanitize(read());
@@ -48,6 +48,8 @@ export function createCampaignSave(storage) {
     // USE FULL LEVEL (levelSync.js), one switch per prologue: turning it on in one never touches another.
     fullLevel: (id) => data.full.includes(id),
     setFullLevel(id, on) { if (!ORIGIN_IDS.includes(id)) return; data.full = data.full.filter((q) => q !== id); if (on) data.full.push(id); write(); },
+    get run() { return data.run; },   // the whole story in one go (storyRun.js)
+    setRun(r) { data.run = { at: r.at || null, over: !!r.over }; write(); },
     setCurrent(id) { data.current = id; write(); },
     has: (id, flag) => !!(data.prologues[id] && data.prologues[id].flags.includes(flag)),
     set(id, flag) { const p = pro(id); if (p.flags.includes(flag)) return false; p.flags.push(flag); write(); return true; },

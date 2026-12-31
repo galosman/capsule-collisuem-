@@ -33,6 +33,8 @@ const CSS = `
 .cgS b{display:block;font-size:13px;line-height:1.15}.cgS small{display:block;font-size:10.5px;line-height:1.25;opacity:.85;font-weight:600}
 .cgL{display:flex;justify-content:center;gap:12px;margin:14px 0}.cgL div{display:flex;flex-direction:column;align-items:center;gap:6px}.cgL button{width:64px;min-height:48px;font-size:18px;padding:0}.cgL b{width:64px;height:70px;border-radius:10px;border:2px solid #c9a96a;background:#0a0d14;display:grid;place-items:center;font-size:36px;color:#ffd27a}
 .cgL.bad{animation:cgShake .35s}@keyframes cgShake{25%{transform:translateX(-7px)}60%{transform:translateX(7px)}}
+#cgOv .cgR{display:grid;gap:7px}#cgOv .cgR button{display:flex;gap:10px;align-items:center;text-align:left;min-height:56px;padding:6px 10px 6px 7px;border-radius:12px;white-space:normal;text-transform:none;letter-spacing:0}#cgOv .cgR button.on{outline:2.5px solid #ffc860;outline-offset:-1px}
+.cgR em{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:900 15px/1 system-ui,sans-serif;background:#0a0d14;color:#ffd27a;border:1.5px solid #c9a96a}.cgR .past em{background:#b98217;color:#fff}.cgR span{flex:1;min-width:0}.cgR b{display:block;font-size:15px;line-height:1.15}.cgR small{display:block;font-size:11px;font-weight:700;opacity:.85;margin-top:2px}.cgR .tag{flex:none;font-size:9px;font-weight:900;letter-spacing:.06em;padding:3px 7px;border-radius:8px;background:#0a0d14;color:#ffd27a}
 #cgDone{text-align:center}#cgDone img{width:120px;height:150px;object-fit:cover;object-position:50% 0;border-radius:12px;border:2px solid #ffc860;background:#1c222e}
 @media (max-height:540px){#cgDone img{width:64px;height:76px}}
 @media (orientation:landscape) and (max-height:540px){.cgO{grid-template-columns:repeat(3,1fr)}.cgS{grid-template-columns:repeat(3,1fr)}}
@@ -124,6 +126,29 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, leve
     paint(); return p;
   }
 
+  // The whole story in one go (storyRun.js): its parts in order. Resolves with { part, fresh } or null.
+  function storyRun(run) {
+    const at = run.at(), firstPart = run.parts[0]; let pick = at || firstPart;
+    const p = open(X + '<div class="logo-kicker">START TO FINISH</div><div class="logo">' + esc(run.def.name.toUpperCase()) + '</div><p class="nt">One part leads into the next. Leave whenever you like, you go on where you stopped. Tap a part to start from there.</p><div class="cgR">' +
+      run.parts.map((id, i) => { const c = storyCard(id), past = run.passed(id); return '<button data-r="' + id + '" class="' + (past ? 'past' : '') + '"><em>' + (past ? '✓' : i + 1) + '</em><span><b>' + esc(i ? c.name : 'Prologue: ' + MISSIONS[id].name) + '</b><small>' + esc(c.place) + '</small></span>' + (id === at ? '<i class="tag">YOU ARE HERE</i>' : '') + '</button>'; }).join('') +
+      '</div><button class="primary go" id="cgGo"></button><button class="go' + (at ? '' : ' hidden') + '" id="cgRe" style="margin-top:8px">START OVER FROM PART 1</button>');
+    const paint = () => { all('.cgR button').forEach((b) => b.classList.toggle('on', b.dataset.r === pick)); $('#cgGo').textContent = pick === at ? 'CONTINUE PART ' + run.number(pick) : pick === firstPart ? 'START FROM THE BEGINNING' : 'START FROM PART ' + run.number(pick); };
+    all('.cgR button').forEach((b) => b.addEventListener('click', () => { sfx.select(); pick = b.dataset.r; paint(); }));
+    let sure = false;
+    $('#cgGo').addEventListener('click', () => { sfx.turn(); close({ part: pick, fresh: false }); });
+    $('#cgRe').addEventListener('click', () => { if (!sure) { sure = true; sfx.select(); $('#cgRe').textContent = 'TAP AGAIN TO START OVER'; return; } sfx.turn(); close({ part: firstPart, fresh: true }); });
+    paint(); return p;
+  }
+  // Between two parts. Resolves true = go on, false = stop here for now.
+  function runPart(id, { n, of, next }, run, unlocked = '') {
+    const o = storyCard(id), d = MISSIONS[id], c = next && storyCard(next);
+    const p = open('<div id="cgDone"><div class="logo-kicker">' + (next ? 'PART ' + n + ' OF ' + of + ' DONE' : 'THE END') + '</div><div class="logo">' + esc((next ? (n === 1 ? d.name : o.name) : run.def.name).toUpperCase()) + '</div><img alt="" src="' + o.img + '">' + (next ? '' : '<p class="nt"><b>' + esc(run.def.end) + '</b></p>') + (unlocked ? '<p class="nt">' + unlocked + '</p>' : '') +
+      (d.part ? '<p class="nt">' + esc(d.part) + ' For now the story goes on right after that fight.</p>' : '') + (d.coda ? '<p class="nt"><i>' + esc(d.coda) + '</i></p>' : '') + '</div><button class="primary go" id="cgGo">' + (next ? 'NEXT: ' + esc(c.name.toUpperCase()) : 'BACK TO THE MENU') + '</button>' + (next ? '<button class="go" id="cgRe" style="margin-top:8px">STOP HERE FOR NOW</button>' : ''));
+    $('#cgGo').addEventListener('click', () => { sfx.select(); close(!!next); });
+    if (next) $('#cgRe').addEventListener('click', () => { sfx.deselect(); close(false); });
+    return p;
+  }
+
   function complete(id, { first, origin, held }) {
     const o = storyCard(id);
     if (o.chapter && STORY_BATTLES[id] && STORY_BATTLES[id].end) {   // v2.88 a mission you finish by losing: say plainly that it counts
@@ -139,5 +164,5 @@ export function initCampaignUI({ save, sfx, thumb, portrait, owns, cmdName, leve
     $('#cgGo').addEventListener('click', () => { sfx.select(); close(true); });
     return p;
   }
-  return { origins, squad, lock, complete, get open() { return !ov.classList.contains('hidden'); }, el: ov };
+  return { origins, squad, lock, complete, storyRun, runPart, get open() { return !ov.classList.contains('hidden'); }, el: ov };
 }

@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.241.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.242.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -667,6 +667,10 @@ Current version: **2.241.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Kept for later: random effects from the bounties he caught, ULT charge instead of the free walk.
   - Art: only Justin's standing sheet exists (`python3 -I tools/cut-rio.py /mnt/project-files/rio/sheets [preview.jpg]`, needs scipy); `attack` and `ult` borrow its drawings (manifest `reuse`). Prompts for the missing sheets: /mnt/project-files/rio/prompts/.
   - Sims (`tools/newcomer-sim.mjs rio 200`), Quick Quota / 3v3 / 5v5 / circle: 53 / 61 / 56 / 51%. Tests `tests/rio.test.mjs`, `tools/e2e-rio.mjs W H tag` (ART=classic, URL env without a query for live).
+- Sera's story from start to finish (v2.242, Justin 2026-12-30: "make it I can play sera's story from start to finish"): row SERA'S STORY in the Story menu, TESTERS ONLY as long as its chapters are `preview` (it shows up by itself for everybody once two of its parts are open).
+  - `src/storyRun.js` (pure) = `RUN.parts`: seraphina, seraRoad, rafiRoad, southJob, southCheer, beakHunt (which ends with the press conference). When the part you are at ends, however you got into it, a card leads to the next one or back to the menu; the place is saved (`run` in campaignSave.js). A part that is still `part` (S Class without its boss) doesn't stop the run. A part whose mission is gone is skipped, so chapters can be merged.
+  - Another whole story = the same with another list (today there is one RUN, `storyRun` in main.js). A part begun by a run has the flag `run`: scene lines with `when: 'run'` / `until: 'run'` fit it to what came before (bh-arrive: they are in the South already; Claude's lines).
+  - Tests `tests/storyRun.test.mjs`, `tools/e2e-storyrun.mjs W H tag` plays all of it with skips and the dev WIN button in about 4 minutes (FROM=3 TO=4 = only those, run them side by side; ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

@@ -90,7 +90,10 @@ const S = (text, more) => ({ who: 'huntSera', text, ...more }), L = (text, more)
 const snap = (id, name, focus) => [N('CLICK. ' + name + '.', { focus, when: 'trap:' + id }), N(name + ': only his footsteps. No trap there.', { focus, until: 'trap:' + id })];
 export const HUNT_SCENES = {
   'bh-arrive': [
-    N('The South. Seraphina steps off the morning train with a sword, a case full of Therma’s gadgets, Kwame from Therma’s office, and one nervous nurse.', { focus: null }),
+    // Right after the party outside the ironworks (storyRun.js) they are here already. Claude's placeholder lines.
+    N('The next morning. The party is over. A case full of Therma’s gadgets came down on the early train, and nobody in the South is dancing any more.', { when: 'run', focus: null }),
+    L('That woman with the little one wasn’t running from the ironworks, Sera.', { when: 'run' }),
+    N('The South. Seraphina steps off the morning train with a sword, a case full of Therma’s gadgets, Kwame from Therma’s office, and one nervous nurse.', { until: 'run', focus: null }),
     L('Four people this month. All of them on their way home, alone. Nobody even wrote it down.'),
     { who: 'huntConstable', text: 'No bodies, no case, miss. We’re very busy.', focus: { x: 26, z: 21 } },
     { who: 'huntGuard', text: 'Busy. He’s eating a pie.' },
