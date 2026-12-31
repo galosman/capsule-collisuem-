@@ -27,7 +27,9 @@ const nowLine = (rec, stop) => (atStop(rec, stop) ? '<b class="hot">You made it 
 
 // The three kinds of fight, the one that is up next lit. Not buttons: the game picks.
 export const kindRow = (kind) => '<div class="rkKinds">' + KIND_IDS.map((id) => '<span' + (id === kind ? ' class="on"' : '') + '><b>' + KINDS[id].size + 'v' + KINDS[id].size + '</b> ' + KINDS[id].name + '</span>').join('') + '</div><p class="rkHow">' + KINDS[kind].how + '</p>';
-// foe: { name, sub, img, px, quote, map, team: [{name, img}], play }
+// The opponent's playstyle (playstyle.js): all you get to know about their squad from Silver up.
+export const styleBox = (s) => '<div class="rkStyle"><small>PLAYSTYLE</small><b>' + s.name + '</b><span>' + esc(s.tip) + '</span></div>';
+// foe: { name, sub, img, px, quote, map, style: {name, tip}, team: [{name, img}] or null = hidden, play }
 export function rankCardHTML(rec, foe, note = '', stop = null) {
   const st = stakes(rec), n = rankIndex(rec.div), done = atStop(rec, stop), last = stop == null ? RANKS.length - 1 : rankIndex(stop);
   return '<div class="rkRow">' + badge(rec.div, 78) + '<div class="rkTx"><h3 style="color:' + rankOf(rec).color + '">' + rankName(rec.div).toUpperCase() + '</h3><div class="rkPts">' + points(rec, stop) + (rec.streak >= 2 && !done ? ' · 🔥 ' + rec.streak + ' wins in a row' : '') + '</div>' + bar(rec, stop) + '<p>' + nowLine(rec, stop) + '</p></div></div>' +
@@ -36,7 +38,7 @@ export function rankCardHTML(rec, foe, note = '', stop = null) {
     (note ? '<p class="rkNote">' + note + '</p>' : '') +
     '<div class="rkFoe' + (atGate(rec) ? ' door' : '') + '"><div class="rkKick">' + (atGate(rec) ? 'RANK-UP FIGHT' : done ? 'JUST FOR FUN' : 'NEXT FIGHT') + '</div>' + kindRow(foe.kind) + '<div class="rkRow"><img class="rkFace" alt="" src="' + esc(foe.img) + '"' + (foe.px ? ' style="image-rendering:pixelated"' : '') + '><div class="rkTx"><b>' + esc(foe.name.toUpperCase()) + '</b><span>' + esc(foe.sub) + '</span></div>' +
     (done ? '' : '<div class="rkStake"><b class="up">+' + st.win + '</b><b class="dn">−' + (rec.div || rec.pts ? Math.min(st.loss, rec.div ? 99 : rec.pts) : 0) + '</b></div>') + '</div>' +
-    '<div class="rkTeam">' + foe.team.map((t) => '<span><img alt="" src="' + esc(t.img) + '">' + esc(t.name) + '</span>').join('') + '</div><div class="meta">' + esc(foe.map) + ' · ' + esc(foe.play) + '</div></div><div class="meta xtra rkMix">One rank for all three kinds of fight. The game picks, you bring a squad for each size.' + (rec.div === LEGEND || stop != null ? '' : ' Rank-up fights are always 5v5.') + '</div>' +
+    styleBox(foe.style) + (foe.team ? '<div class="rkTeam">' + foe.team.map((t) => '<span><img alt="" src="' + esc(t.img) + '">' + esc(t.name) + '</span>').join('') + '</div>' : '') + '<div class="meta">' + esc(foe.map) + ' · ' + esc(foe.play) + '</div></div><div class="meta xtra rkMix">One rank for all three kinds of fight. The game picks, you bring a squad for each size.' + (rec.div === LEGEND || stop != null ? '' : ' Rank-up fights are always 5v5.') + '</div>' +
     '<div class="meta rkFoot">' + rec.wins + ' won · ' + rec.losses + ' lost · best: ' + rankName(rec.best) + (rec.best === LEGEND ? ' ' + rec.bestPts : '') +
     (rec.div < SHIELD_UNTIL && !done ? '<br>Shield <span class="rkSh">' + '●'.repeat(rec.shield) + '○'.repeat(SHIELD - rec.shield) + '</span> ' + (rec.shield >= SHIELD ? 'ready: it saves you from one drop.' : 'charges with every loss, then saves you from one drop.') : '') + '</div>';
 }
@@ -61,6 +63,7 @@ const css = `
 .rkKinds{display:flex;gap:5px;margin-bottom:5px}.rkKinds span{flex:1;min-width:0;padding:5px 2px;border-radius:8px;border:1px solid #24405f;text-align:center;font-size:9.5px;line-height:1.2;color:#8ea3c0;opacity:.55}.rkKinds b{display:block;font-size:14px}.rkKinds .on{opacity:1;color:#fff;border-color:#5fb0ff;background:#16345a}.door .rkKinds .on{border-color:#ffc23a;background:#4a3710}#rankCard .rkHow{margin:0 0 9px;color:#d8e4f6}.rkMix{margin-top:8px}.rkNext{margin:9px 0 0;padding-top:8px;border-top:1px solid #1e3452;font-size:12px;color:#b9c8dd}.rkNext b{color:#8dbfff}
 .rkFace{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #45678f;background:#0b1527}.rkFoe .rkTx b{display:block;font-size:14px}.rkFoe .rkTx span{font-size:11.5px;color:#a9c4e6}
 .rkStake{flex:none;text-align:right;font-size:16px;line-height:1.25}.rkStake b{display:block}.up{color:#6fe39a}.dn,.bad{color:#ff7f90}.hot{color:#ffc23a}
+.rkStyle{margin:9px 0 6px;padding:8px 10px;border-radius:10px;background:#ffffff0d;border-left:3px solid #ffc23a;font-size:12px;line-height:1.35;color:#d8e4f6}.rkStyle small{display:block;font-size:9px;letter-spacing:.14em;font-weight:900;color:#a9bdd8;margin:0}.rkStyle b{display:block;font-size:15px;letter-spacing:.04em;color:#ffe2a0}
 .rkTeam{display:flex;gap:4px;margin:9px 0 6px}.rkTeam span{flex:1;min-width:0;font-size:9px;line-height:1.15;text-align:center;color:#a9bdd8}.rkTeam img{display:block;width:100%;max-width:52px;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:9px;margin:0 auto 3px;background:#12233c}
 #rankCard .meta{font-size:11px;color:#8ea3c0;line-height:1.5}.rkFoot{margin-top:9px}.rkSh{color:#74b8ff;letter-spacing:2px}#rankCard .rkNote{color:#ff9aa8;margin:0 0 9px}
 .rkMove{font-size:12px;letter-spacing:.16em}`;

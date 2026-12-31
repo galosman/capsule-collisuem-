@@ -173,6 +173,9 @@ export function foeFor(rec) {
   if (door || visit) { const r = door ? gateRival(i) : Math.floor(rng() * RIVALS.length); return { ...base, rival: r, name: RIVALS[r].name, stage: r, team: null, style: STAGES[r].style }; }   // rivals keep their own squad for now
   return { ...base, cmd, ...field, team: withoutLeader(draft(play.draft, rng, kind), cmd), style: null };
 }
+// v2.249 (Justin): once you are out of Bronze you see who waits and their playstyle (playstyle.js) before the fight, not their squad.
+export const HIDE_FROM = 1;   // index in RANKS: 1 = Silver
+export const hidesSquad = (rec) => rankIndex(rec.div) >= HIDE_FROM;
 // What createState needs for this fight's board and rules (game, title board and sims all use it).
 export function fieldOf(f) {
   const K = KINDS[f.kind], place = f.stage >= 0 ? { mapRows: STAGES[f.stage].map, arena: STAGES[f.stage].arena || null } : { map: f.map };

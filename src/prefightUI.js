@@ -1,7 +1,7 @@
 // The pre-game page of Ranked (v2.245, Justin: "an edit team option or a little pre game menu ... something quick so we can keep going").
 // `#prefight` sits over the menu: who waits, what kind of fight, your squad (one tap to change it), the re-roll, and FIGHT always at the
 // bottom without scrolling. Rules and prices: ranked.js (REROLL).
-import { kindRow, badge } from './rankedUI.js';
+import { kindRow, badge, styleBox } from './rankedUI.js';
 import { atGate, atStop, stakes, rankName, KINDS, kindFor } from './ranked.js';
 
 const css = `
@@ -34,7 +34,7 @@ export function initPrefight(ctx) {
     $('pgBody').innerHTML = '<div class="pgTop">' + badge(d.rec.div, 46) + '<div><h2>' + (door ? 'RANK-UP FIGHT' : 'NEXT FIGHT') + '</h2><small>' + rankName(d.rec.div) + '</small></div>' +
       (done ? '' : '<div class="rkStake"><b class="up">+' + s.win + '</b><b class="dn">−' + (d.rec.div ? s.loss : Math.min(s.loss, d.rec.pts)) + '</b></div>') + '</div>' + (d.note ? '<p class="pgNote">' + d.note + '</p>' : '') +
       '<div class="pgKind' + (door ? ' door' : '') + '">' + kindRow(d.foe.kind) + (d.left ? '<p>Your last fight isn\'t finished. Go BACK to resume it, or drop it here: that counts as a loss.</p>' : d.can ? '<button id="pgRoll"' + (short > 0 ? ' disabled' : '') + '>🎲 ' + (short > 0 ? 'RE-ROLL COSTS ◆ ' + d.cost + ' · YOU HAVE ' + d.gold : 'RE-ROLL ◆ ' + d.cost + ' · YOU HAVE ' + d.gold) + '</button>' + (short > 0 ? '<p style="margin-top:6px">Ranked wins and Story mode pay gold.</p>' : '') : '<p>Rank-up fights are always 5v5.</p>') + '</div>' +
-      '<div class="pgVs"><div class="pgSide e">' + head(d.foe.img, d.foe.px, d.foe.name, d.foe.map + ' · ' + d.foe.play) + squad(d.foe.team) + '</div>' +
+      '<div class="pgVs"><div class="pgSide e">' + head(d.foe.img, d.foe.px, d.foe.name, d.foe.map + ' · ' + d.foe.play) + styleBox(d.foe.style) + (d.foe.team ? squad(d.foe.team) : '') + '</div>' +
       '<div class="pgSide">' + head(d.me.img, false, d.me.name, 'Your squad for ' + K.size + 'v' + K.size) + squad(d.team) + '</div></div>';
     $('pgGo').textContent = d.left ? 'DROP OLD FIGHT' : 'FIGHT ' + K.size + 'v' + K.size;
   }

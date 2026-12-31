@@ -154,12 +154,13 @@ import { FIELD_UNITS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
-import { foeFor, fieldOf, KINDS, kindFor, REROLL, canReroll, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
+import { foeFor, fieldOf, KINDS, kindFor, REROLL, canReroll, atGate, rankName, hidesSquad, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
 import { initPrefight } from './prefightUI.js';
+import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.248.0';
+const VERSION = '2.249.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -5297,10 +5298,10 @@ cu = initCommanderUI({
 // v2.129 the ranked climb (ranked.js) is the ladder's first tab; the five rivals keep theirs.
 function onRanked() { return settings.mode === 'ladder' && (settings.climb || (window.__e2eStages ? 'stages' : 'ranked')) === 'ranked'; }
 const fieldName = (f) => (f.stage >= 0 ? (STAGES[f.stage].arena ? ARENAS[STAGES[f.stage].arena].name : STAGES[f.stage].theme) : ARENAS[f.map].name);
-function foeCard(f) {
+function foeCard(f, hide = hidesSquad(profile.rank)) {
   const r = f.rival >= 0 ? rivalOf(f.rival) : null, pic = (t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t, 'enemy') });
   const p = r ? null : portraitEntry(f.cmd);
-  return { name: r ? r.name : COMMANDERS[f.cmd].name, sub: r ? r.title : COMMANDERS[f.cmd].title || 'Challenger', img: r ? r.img : p ? p.src : monsterThumb('symbol', 'enemy', 128, f.cmd), px: !!r, map: fieldName(f), kind: f.kind, team: (f.team || ORIGINAL_TEAM).map(pic), play: f.word };
+  return { name: r ? r.name : COMMANDERS[f.cmd].name, sub: r ? r.title : COMMANDERS[f.cmd].title || 'Challenger', img: r ? r.img : p ? p.src : monsterThumb('symbol', 'enemy', 128, f.cmd), px: !!r, map: fieldName(f), kind: f.kind, style: STYLES[playstyle(f.team || ORIGINAL_TEAM)], team: hide ? null : (f.team || ORIGINAL_TEAM).map(pic), play: f.word };
 }
 let rankNote = '';   // why points went missing outside of a fight's end
 function paintRanked() {
@@ -5837,7 +5838,9 @@ function idleState() {
   const st = lad ? STAGES[si] : null, rs = lad ? rivalSetup(si) : foe && foe.rival >= 0 ? rivalSetup(foe.rival) : null;
   const opts = foe ? fieldOf(foe) : lad ? { mapRows: st.map, arena: st.arena || null } : { map: idleMap(), squad: squadN(), win: winPick(), winOpts: winOpts() };
   const enemy = rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
-  try { return createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: foe ? foe.team : lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() }); }
+  // From Silver up the squad is a secret (hidesSquad): only the commander stands on the board behind the menu.
+  const veil = (s) => { if (foe && hidesSquad(profile.rank)) s.units = s.units.filter((u) => u.team === 'player' || cfgOf(u).isSymbol); return s; };
+  try { return veil(createState({ ...opts, seed: (Math.random() * 1e9) | 0, teams: { player: myTeam(), enemy: foe ? foe.team : lad || squadN() === TEAM_SIZE ? null : randomTeam(squadN()) }, commanders: { player: profile.commander, enemy }, rival: rs ? rs.rival : null, field: fieldOpt() })); }
   catch (e) { console.warn('idle board', e); return createState({ map: 'classic', seed: 1 }); }
 }
 function refreshIdle() {
