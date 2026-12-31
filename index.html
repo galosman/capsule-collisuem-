@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Capsule Coliseum">
-<meta name="game-version" content="2.246.0">
+<meta name="game-version" content="2.247.0">
 <title>Capsule Coliseum — Tactical RPG</title>
 <meta name="description" content="Short tactical fights in your browser. A new Daily Fight every day, the same for everybody. No download.">
 <meta property="og:type" content="website">
@@ -262,22 +262,35 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 .tslot{aspect-ratio:1;border-radius:12px;border:1.5px dashed #2a4a6d;background:#07101e;display:grid;place-items:center;color:#58708f;font-size:10px;padding:0;overflow:hidden}
 .tslot.full{border-style:solid;border-color:var(--rc)}
 .tslot img{width:100%;height:100%;object-fit:cover}
-.tslot.wide{grid-column:span 2;aspect-ratio:auto}
-.tslots.n6,.tslots.n7,.tslots.n8{grid-template-columns:repeat(4,1fr)}
-#team .sheet{padding:0 18px 18px}
-#team .thead{position:sticky;top:0;z-index:2;margin:0 -18px;padding:10px 18px 8px;background:#0b1628;border-bottom:1px solid #1d3352;box-shadow:0 8px 14px #04070d99}
+.tslot{position:relative;min-width:0;min-height:0}.tslot img{position:absolute;inset:0}   /* the picture must never decide how tall a box is (a 2-slot one grew to 2 rows on iPhones) */
+.tslot.wide{grid-column:span 2;aspect-ratio:2.1}.tslot.wide img{object-position:50% 22%}
+.tslots.n6{grid-template-columns:repeat(6,1fr);gap:5px}.tslots.n7,.tslots.n8{grid-template-columns:repeat(4,1fr);grid-auto-flow:dense}
+#team .sheet{padding:0 18px}
+/* v2.247 the title, your squad and the presets scroll away with the list; only search + filters (.tpin) stay at the top and .tfoot (your squad small, DONE) at the bottom */
+#team .thead{padding:12px 0 0}
+#team .tpin{position:sticky;top:0;z-index:2;margin:10px -18px 0;padding:8px 18px 6px;background:#0b1628;border-bottom:1px solid #1d3352}#team .stuck .tpin{box-shadow:0 8px 14px #04070d99}
+#team .tback2{display:none;flex:none;width:44px;height:44px;font-size:28px;line-height:1;padding:0 0 4px}#team .stuck .tback2{display:block}
+#team .tfilt{display:flex;align-items:center;gap:8px;min-width:0}#team .tchips{flex:1;min-width:0}
+#btnReady2{display:none;flex:none;min-height:44px;margin-top:5px;padding:0 11px;font-size:11px;letter-spacing:.05em;border-color:#e5b85b;color:#ffd98a}#team .stuck #btnReady2:not(.off){display:block}
+#team [data-type],#ready [data-type]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#team [data-type] img,#ready [data-type] img{pointer-events:none}
+#team .tfoot{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:10px;margin:12px -18px 0;padding:8px 18px;background:#0b1628;border-top:1px solid #1d3352;box-shadow:0 -8px 14px #04070d99}
+#team .tfoot .primary{flex:none;min-width:112px;min-height:48px}
+#team #teamMini{display:none;flex:1;min-width:0;min-height:48px;gap:4px;align-items:center;padding:0;background:none!important;border:0!important;box-shadow:none!important}
+#teamMini span{flex:0 1 40px;min-width:0;aspect-ratio:1;border-radius:9px;overflow:hidden;box-sizing:border-box;border:1.5px solid var(--rc,#2a4a6d);background:#12233c}#teamMini span.no{border-style:dashed;background:none}
+#teamMini img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 15%}
+#team .stuck:not(.say) #teamMini{display:flex}#team .stuck:not(.say) #teamInfo{display:none}
 #team .tbar{display:flex;align-items:center;gap:10px}
 #team .tback{flex:none;width:44px;height:44px;border-radius:12px;font-size:30px;line-height:1;padding:0 0 4px;font-weight:900}
 #team .ttl{flex:1;text-align:left}#team .ttl .logo{font-size:24px;line-height:1.05}#team .ttl .logo-kicker{font-size:9px}
 #team .tdbl{flex:none;font-size:9px;letter-spacing:.08em;color:#58708f;text-align:right;line-height:1.3;text-transform:uppercase}
-#team #teamInfo{text-align:center;margin:4px 0 6px;min-height:1.2em}
+#team #teamInfo{flex:1;min-width:0;text-align:left;margin:0;font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #team .tfind{display:flex;gap:6px}
 #teamSearch{flex:1;min-width:0;font-size:16px;padding:8px 12px;border-radius:12px;border:1px solid #2a4a6d;background:#07101e;color:#e8f1ff;outline:none;-webkit-appearance:none;appearance:none}
 #teamSearch:focus{border-color:#5aa9ff}
 #team .tview{flex:none;font-size:11px;font-weight:900;letter-spacing:.08em;padding:0 12px;border-radius:12px}
-#team .tchips{display:flex;gap:6px;overflow-x:auto;padding:7px 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#team .tchips{display:flex;gap:6px;overflow-x:auto;padding:7px 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 #team .tchips::-webkit-scrollbar{display:none}
-#team .tchip{flex:none;font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:6px 10px;border-radius:999px;border:1px solid var(--cc,#2a4a6d);background:#07101e;color:var(--cc,#c6d5e9);white-space:nowrap}
+#team .tchip{flex:none;min-height:44px;font-size:10.5px;font-weight:900;letter-spacing:.06em;padding:6px 10px;border-radius:999px;border:1px solid var(--cc,#2a4a6d);background:#07101e;color:var(--cc,#c6d5e9);white-space:nowrap}
 #team .tchip.on{background:var(--cc,#5aa9ff);color:#07101e}
 #team .tnone{color:#8fa7c5;font-size:13px;padding:18px 0}
 #teamRoster.compact .mtile .ds,#teamRoster.compact .mtile .mv,#teamRoster.compact .mtile .stats,#teamRoster.compact .mtile .ab,#teamRoster.compact .mtile .sp,#teamRoster.compact .mtile .na{display:none}
@@ -285,18 +298,20 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
 #teamRoster.compact .mtile .pic{width:46px;height:46px}
 #teamRoster.compact .mtile .cl{display:block}
 .mtile .cl{display:none;font-size:11px;color:#9fb4cf;margin-top:2px}
+#team .sheet,#ready .sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (max-width:700px) and (min-height:521px){   /* upright phone: the whole screen */
+  #team.overlay,#ready.overlay{padding:0;overflow:hidden;background:#0b1628}
+  html #team .sheet,html #ready .sheet{width:100%;height:100%;max-height:none;box-sizing:border-box;border:0!important;border-image:none!important;outline:0;border-radius:0;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+  #team .sheet{display:flex;flex-direction:column}#team .sheet>*{flex:none}#team .tfoot{margin-top:auto}
+  #team .thead{padding-top:calc(12px + var(--sat))}#team .stuck .tpin,#ready .rdTop{padding-top:calc(8px + var(--sat))}#team .tfoot{padding-bottom:calc(8px + var(--sab))}
+}
 @media (max-height:520px) and (orientation:landscape){
-  #team .sheet{width:min(680px,100%)}
-  #team .thead{display:grid;grid-template-columns:40px auto 1fr auto;grid-template-areas:"back ttl info slots" "find find view chips";gap:6px 10px;align-items:center;padding:6px 18px 6px}
-  #team .tbar,#team .tfind{display:contents}
-  #team .tback{grid-area:back;width:40px;height:40px;font-size:26px}
-  #team .ttl{grid-area:ttl}#team .ttl .logo-kicker{display:none}#team .ttl .logo{font-size:18px}
-  #team .tdbl{display:none}
-  #team #teamInfo{grid-area:info;margin:0;font-size:11px;text-align:left;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  #team #teamSlots{grid-area:slots;grid-template-columns:repeat(5,40px);margin:0}
-  #teamSearch{grid-area:find;padding:6px 10px}
-  #team .tview{grid-area:view;height:34px}
-  #team .tchips{grid-area:chips;padding:0;min-width:0}
+  #team.overlay{padding-top:0;padding-bottom:0}
+  html #team .sheet{width:min(760px,100%);height:100%;box-sizing:border-box;border-radius:0}
+  #team .thead{display:flex;align-items:center;gap:14px;padding-top:8px}#team .ttl .logo-kicker,#team .tdbl{display:none}#team .ttl .logo{font-size:18px;white-space:nowrap}
+  #team #teamSlots{display:flex;gap:5px;margin:0 0 0 auto}#team .tslot{width:46px;height:46px;min-height:0}#team .tslot.wide{width:97px}
+  #team .tpin{display:flex;gap:8px;padding:5px 18px}#team .tfind{flex:0 0 300px}#team .tfilt{flex:1}#team .tchips{padding:0}#btnReady2{margin:0}
+  #team .tfoot{padding:4px 18px}#team .tfoot .primary,#team #teamMini{min-height:44px}
 }
 #teamSum{font-size:12px;color:#c6d5e9;margin:0 2px 8px;text-align:left;line-height:1.5}
 .sub{font-size:10px;letter-spacing:.16em;font-weight:900;color:#8fa7c5;text-align:left;margin:14px 2px 0}
@@ -423,7 +438,7 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="group hidden" id="deckGroup"><label>YOUR DECK</label>
       <p id="deckSum"></p>
       <button id="btnDeck" style="width:100%">EDIT DECK</button></div>
-    <div id="ver">VERSION 2.246.0</div>
+    <div id="ver">VERSION 2.247.0</div>
     </div>
 
     <div class="mpg hidden" data-page="setup">
@@ -549,14 +564,15 @@ body.titleOn #hud,body.titleOn #ultBtn,body.titleOn #ultPanel,body.titleOn #jump
     <div class="thead">
       <div class="tbar"><button id="btnTeamBack" class="tback" aria-label="Back to menu">‹</button><div class="ttl"><div class="logo-kicker" id="teamKicker">CHOOSE 5 FIGHTERS</div><div class="logo">YOUR TEAM</div></div><span class="tdbl">double tap<br>to exit</span></div>
       <div id="teamSlots" class="tslots"></div>
-      <p class="note2" id="teamInfo"></p>
-      <div class="tfind"><input id="teamSearch" type="search" placeholder="Search monsters, abilities…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnTeamView" class="tview">DETAILS</button></div>
-      <div id="teamChips" class="tchips"></div>
     </div>
-    <div class="sub">ALL MONSTERS — TAP TO ADD OR REMOVE</div>
+    <div class="tpin">
+      <div class="tfind"><button id="btnTeamBack2" class="tback2" aria-label="Back to menu">‹</button><input id="teamSearch" type="search" placeholder="Search monsters, abilities…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="btnTeamView" class="tview">DETAILS</button></div>
+      <div class="tfilt"><button id="btnReady2">PRESETS ›</button><div id="teamChips" class="tchips"></div></div>
+    </div>
+    <div class="sub">TAP TO ADD OR REMOVE · HOLD FOR THE FULL CARD</div>
     <div id="teamRoster" class="clist"></div>
     <div id="teamNone" class="tnone hidden">No monsters match.</div>
-    <div class="stack"><button id="btnTeamDone" class="primary">DONE</button></div>
+    <div class="tfoot"><button id="teamMini" aria-label="Your squad, back to the top"></button><p class="note2" id="teamInfo" aria-live="polite"></p><button id="btnTeamDone" class="primary">DONE</button></div>
   </div>
 </div>
 

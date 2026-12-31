@@ -21,7 +21,7 @@ ok(tileH < 80, 'compact tile is short (' + Math.round(tileH) + 'px)');
 await page.screenshot({ path: `${SCRATCH}/v28-${tag}-compact.png` });
 // sticky header: scroll to the bottom, the back arrow and slots stay on screen
 await ev(() => { const s = document.querySelector('#team .sheet'); s.scrollTop = s.scrollHeight; }); await page.waitForTimeout(200);
-const back = await ev(() => { const r = document.getElementById('btnTeamBack').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+const back = await ev(() => { const r = document.getElementById('btnTeamBack2').getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; });
 ok(back, 'back arrow stays on screen after scrolling');
 await page.screenshot({ path: `${SCRATCH}/v28-${tag}-scrolled.png` });
 // search

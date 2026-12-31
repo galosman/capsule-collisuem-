@@ -159,7 +159,7 @@ import { initPrefight } from './prefightUI.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.246.0';
+const VERSION = '2.247.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -4983,7 +4983,7 @@ const inkPic = (type, v) => monsterThumb(type, 'player', 128, null, wornSkin(typ
 const leads = (type) => !!personOf(type) && profile.commander === personOf(type);
 function monsterTile(type, on) {
   const c = CONFIG.monsters[type], big = c.turnsInto && CONFIG.monsters[c.turnsInto], col = hexOf(CONFIG.elements[c.element].color), locked = !profile.isUnlocked(type), later = profile.demoLocked(type);
-  const t = document.createElement('button'); t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : '') + (leads(type) ? ' leads' : ''); t.style.setProperty('--rc', col);
+  const t = document.createElement('button'); t.dataset.type = type; t.className = 'ctile mtile pick' + (on ? ' on' : '') + (locked ? ' locked' : '') + (later ? ' later' : '') + (c.rare ? ' rare' : '') + (leads(type) ? ' leads' : ''); t.style.setProperty('--rc', col);
   const bar = (lab, k) => '<span>' + lab + '</span><span class="bar"><b style="width:' + Math.min(100, Math.round(100 * c[k] / STAT_MAX[k])) + '%"></b></span><span>' + c[k] + '</span>';
   const perks = [c.human && 'human · no element', HITS[type] && HIT_WORD[HITS[type]].toLowerCase(), c.footprint ? '2 tiles · 2 team slots' : c.squadCost > 1 && c.squadCost + ' team slots', c.waterWalk && 'crosses water', c.lavaImmune && 'lava-proof', c.forestHeal && 'forest heal ' + c.forestHeal, c.crit >= 0.15 && Math.round(c.crit * 100) + '% crit', c.counter && 'counters ' + Math.round(c.counter * 100) + '%', c.aim && 'ACC ' + Math.round(c.aim.acc * 100) + (c.aim.miss < 1 ? ' · miss −' + Math.round((1 - c.aim.miss) * 100) + '%' : ''), c.parries && c.parries + (c.parries > 1 ? ' parries' : ' parry') + '/turn'].filter(Boolean);
   const worn = later ? '' : profile.variantOf(type), pic = later ? monsterThumb(type) : worn ? inkPic(type, worn) : tilePic(type);   // a silhouette needs the cut-out figure, not the framed portrait
@@ -5003,12 +5003,18 @@ function monsterTile(type, on) {
     '<span class="badge">' + (locked ? '🔒' : leads(type) ? 'LEADS' : on ? 'IN' : 'ADD') + '</span>';
   return t;
 }
+// v2.247 once your squad has scrolled off the top: a back arrow next to the search and the squad small next to DONE (`.stuck`)
+const teamSheet = document.querySelector('#team .sheet');
+function teamScrolled() { teamSheet.classList.toggle('stuck', teamSheet.scrollTop > $('teamSlots').offsetTop + $('teamSlots').offsetHeight / 2); }
+teamSheet.addEventListener('scroll', teamScrolled, { passive: true });
+let sayT = 0;   // why a tap did nothing, for a moment instead of the small squad
+function teamSay(text) { $('teamInfo').textContent = text; teamSheet.classList.add('say'); clearTimeout(sayT); sayT = setTimeout(() => teamSheet.classList.remove('say'), 4000); }
 function paintTeam() {
   const slots = $('teamSlots'), list = $('teamRoster'); slots.innerHTML = ''; list.innerHTML = '';
   // A Colossus fills 2 slot boxes.
   teamDraft.forEach((type, i) => {
     const b = document.createElement('button'); b.className = 'tslot full' + (squadCost(type) > 1 ? ' wide' : '');
-    b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
+    b.dataset.type = type; b.style.setProperty('--rc', hexOf(CONFIG.elements[CONFIG.monsters[type].element].color));
     const worn = profile.variantOf(type), pic = worn ? inkPic(type, worn) : tilePic(type);
     b.innerHTML = '<img' + (pic && !worn ? ' class="art"' : '') + ' alt="' + CONFIG.monsters[type].name + '" src="' + (pic || monsterThumb(type)) + '">';
     b.addEventListener('click', () => { teamDraft.splice(i, 1); sfx.deselect(); paintTeam(); });
@@ -5028,17 +5034,19 @@ function paintTeam() {
     if (!hit) t.classList.add('hidden'); else shown++;
     t.addEventListener('click', (e) => {
       if (e.target.closest('.vchip')) { const all = ['', ...inkLooks(type)]; profile.setVariant(type, all[(all.indexOf(profile.variantOf(type)) + 1) % all.length]); sfx.select(); paintTeam(); return; }
-      if (!profile.isUnlocked(type)) { sfx.error(); $('teamInfo').textContent = CONFIG.monsters[type].name + (profile.demoLocked(type) ? ': ' : inStory() ? ' hasn\'t joined your story yet. ' : ' is locked. ') + profile.unlockHint(type); return; }
-      if (leads(type)) { sfx.error(); $('teamInfo').textContent = COMMANDERS[personOf(type)].name + ' already leads your team. Pick another commander first, then ' + CONFIG.monsters[type].name + ' can join the squad.'; return; }
+      if (!profile.isUnlocked(type)) { sfx.error(); teamSay(CONFIG.monsters[type].name + (profile.demoLocked(type) ? ': ' : inStory() ? ' hasn\'t joined your story yet. ' : ' is locked. ') + profile.unlockHint(type)); return; }
+      if (leads(type)) { sfx.error(); teamSay(COMMANDERS[personOf(type)].name + ' already leads your team. Pick another commander first, then ' + CONFIG.monsters[type].name + ' can join the squad.'); return; }
       if (on) { teamDraft.splice(teamDraft.indexOf(type), 1); sfx.deselect(); }
       else if (teamSlots(teamDraft) + squadCost(type) <= teamSize) { teamDraft.push(type); sfx.select(); if (CONFIG.monsters[type].roster) myLazyArt([type]).then(() => { idleKey = null; if ($('team').classList.contains('hidden')) { if (menuOpen) refreshIdle(); } else paintTeam(); }); }
-      else { sfx.error(); $('teamInfo').textContent = squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots — bench a fighter above first.' : 'Team is full — tap a fighter above to bench it first.'; return; }
+      else { sfx.error(); teamSay(squadCost(type) > 1 ? CONFIG.monsters[type].name + ' needs 2 free slots. Tap a fighter of yours to bench them first.' : 'Team is full. Tap a fighter of yours to bench them first.'); return; }
       paintTeam();
     });
     list.appendChild(t);
   }
   $('teamNone').classList.toggle('hidden', shown > 0);
   const n = teamSlots(teamDraft);
+  $('teamMini').innerHTML = [...slots.children].map((b) => (b.firstElementChild ? '<span data-type="' + b.dataset.type + '" style="--rc:' + b.style.getPropertyValue('--rc') + '"><img alt="' + b.firstElementChild.alt + '" src="' + b.firstElementChild.src + '"></span>' : '<span class="no"></span>')).join('');
+  teamSheet.classList.remove('say'); teamScrolled();
   $('teamInfo').textContent = n === teamSize ? 'Ready: ' + teamSummaryText(teamDraft) : 'Fill ' + (teamSize - n) + ' more slot' + (teamSize - n > 1 ? 's' : '') + ' (' + n + '/' + teamSize + ')';
   $('btnTeamDone').textContent = n === teamSize ? 'DONE' : 'FILL ' + (teamSize - n) + ' MORE';
 }
@@ -5067,11 +5075,11 @@ function presetBack() {
   saveSettings(); presetDone('Your old team is back.');
 }
 function presetDone(text) {
-  teamDraft = profile.teamFor(teamSize); idleKey = null; paintTeam(); $('teamInfo').textContent = text; document.querySelector('#team .sheet').scrollTop = 0;
+  teamDraft = profile.teamFor(teamSize); idleKey = null; paintTeam(); $('teamInfo').textContent = text; teamSheet.scrollTop = 0;
   myLazyArt().then(() => { idleKey = null; if (menuOpen) refreshIdle(); });
 }
 const presetsUI = initPresetsUI({
-  sfx, size: () => teamSize, on: presetNow, open: (id) => !DEMO_ON || !PRESETS[id] || !!PRESETS[id].demo, get: presetGet, squad: presetSquad, use: usePreset, canGoBack: () => !!settings.oldTeam, goBack: presetBack,
+  sfx, covered: () => pf.isOpen(), size: () => teamSize, on: presetNow, open: (id) => !DEMO_ON || !PRESETS[id] || !!PRESETS[id].demo, get: presetGet, squad: presetSquad, use: usePreset, canGoBack: () => !!settings.oldTeam, goBack: presetBack,
   mine: () => profile.myTeams, full: () => teamSlots(teamDraft) === teamSize, changed: () => paintTeam(),
   save: (name, id) => profile.saveMine(id ? { name } : { name, cmd: profile.commander, squad: teamDraft }, id), drop: (id) => profile.dropMine(id),
   pic: (t, locked) => (locked ? monsterThumb(t) : tilePic(t) || monsterThumb(t)), nameOf: (t) => CONFIG.monsters[t].name, cmdName: (id) => COMMANDERS[id].name,
@@ -5103,7 +5111,7 @@ function paintTeamChips() {
 function openTeam(size) {
   teamSize = size || squadN(); teamDraft = profile.teamFor(teamSize); teamChip = 'all'; $('teamSearch').value = '';
   $('team').classList.remove('hidden'); paintTeam(); $('teamChips').scrollLeft = 0;
-  document.querySelector('#team .sheet').scrollTop = 0;
+  teamSheet.scrollTop = 0; teamScrolled();
 }
 // Back arrow / double tap / Esc: keeps the team if it is a full 5, otherwise leaves the saved team as it was.
 function exitTeam() {
@@ -5116,6 +5124,8 @@ function exitTeam() {
 }
 $('btnTeam').addEventListener('click', () => { unlock(); sfx.select(); openTeam(); });
 $('btnTeamBack').addEventListener('click', exitTeam);
+$('btnTeamBack2').addEventListener('click', exitTeam);
+$('teamMini').addEventListener('click', () => { sfx.select(); teamSheet.scrollTo({ top: 0, behavior: 'smooth' }); });
 $('btnTeamView').addEventListener('click', () => { settings.teamView = settings.teamView === 'details' ? 'compact' : 'details'; saveSettings(); sfx.select(); paintTeam(); });
 $('teamSearch').addEventListener('input', () => paintTeam());
 $('teamSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
@@ -5128,6 +5138,19 @@ $('teamSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.ta
     lastUp = { t: now, x: e.clientX, y: e.clientY };
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('team').classList.contains('hidden') && document.activeElement !== $('teamSearch')) { e.preventDefault(); exitTeam(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && pf.isOpen() && !($('team').classList.contains('hidden') && $('ready').classList.contains('hidden'))) { e.preventDefault(); e.stopImmediatePropagation(); pf.close(); } }, true);
+  // v2.247 (Justin) hold somebody's picture here or on the presets page: their full card, like holding a piece in a fight
+  let hold = null; const drop = () => { if (hold) clearTimeout(hold.t); hold = null; };
+  for (const box of [$('team'), $('ready')]) {
+    box.addEventListener('pointerdown', (e) => {
+      drop(); const el = e.target.closest('[data-type]'), type = el && el.dataset.type; if (!type || e.button || e.target.closest('.vchip') || profile.demoLocked(type)) return;
+      hold = { x: e.clientX, y: e.clientY, id: e.pointerId, t: setTimeout(() => { hold.up = true; const hp = CONFIG.monsters[type].hp; sfx.select(); pf.openMonster({ type, team: 'player', hp, maxHp: hp, alive: true }); }, HOLD_MS) };
+    });
+    box.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-type]')) e.preventDefault(); });
+  }
+  addEventListener('pointermove', (e) => { if (hold && !hold.up && e.pointerId === hold.id && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > slop(e)) drop(); }, true);
+  addEventListener('pointerup', () => { if (hold && hold.up) swallowClick = performance.now() + 500; drop(); }, true);
+  addEventListener('pointercancel', drop, true);
 }
 $('btnTeamDone').addEventListener('click', () => {
   if (!profile.setTeamFor(teamSize, teamDraft)) { sfx.error(); return; }

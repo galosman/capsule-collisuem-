@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.246.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.247.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -622,6 +622,9 @@ Current version: **2.246.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `node tools/ult-stack-sim.mjs stack | bars` (MODE=duel | quick | circle | big). The same squad with its ULTs against itself without them, 4 ULTs (3 in a 3v3): duel 62%, Quick Quota 68%, circle 83%. With one ULT 54 / 59 / 71%. Those squads against squads that never had any, without and with the rule: 78 / 68, 68 / 48, 90 / 59%.
   - Kept as hard as before (the stand-in squad has these four): city packs `QUICK.pack` 0.63, Ankhara 0.63, ladder S2 0.72, ranked ratings. 19 Daily Fights had become one-sided and were replaced, none before day 8 (`FIX=8 node tools/daily-make.mjs 96 24`).
   - Tests that check how the one-slot ULTs work set `ULT_RULE.slots = 1` first (browser: `__capsule.ultRule.slots = 1`). Tests `tests/ultRule.test.mjs`, `tools/e2e-mult.mjs`.
+- Edit Team redone (v2.247, Justin 2026-12-30: "I scroll down and it doesn't move with the scroll"; replaces older notes about its sticky header): title, squad and TEAM PRESETS scroll away with the list, the whole screen on an upright phone. Pinned = `.tpin` (search, filters; once the squad is gone `.stuck` adds a back arrow + PRESETS) and `.tfoot` (DONE + the squad small, a tap goes back to the top). Short messages go through `teamSay()`. `.tslot img` is absolute on purpose: on iPhones a 2-slot picture had blown its box up to two rows.
+  - Holding a picture (anything with `data-type` in `#team` / `#ready`) opens the full card, `pf.openMonster` with a made-up unit; demo-locked people don't.
+  - Test `tools/e2e-teamscreen.mjs W H tag` (SIZE=1..8, URL env without a query for live).
 - Team presets (v2.215, Justin 2026-12-30: "5 should do", beginner friendly, a 3 tip guide each, "make sure 2 beginner teams are available for the demo", then "add the preset system and general"): the TEAM PRESETS button in Edit Team, free modes only (hidden in Story mode). Names, squads and tips are Claude's picks.
   - `src/presets.js` = the five ready-made ones as data (header says how to change one): Fast Hands (Kael) + Stand Together (Orphan Man) are the demo's two, Sharpshooters (Seraphina), Never Down (Therma), One Big Hit (Cleo). One list per team, most important first, covers 1v1 to 8v8; whoever a tip names has to be in it at 3v3, 5v5 and 6v6 (tested). USE sets the leader too, and the squads for this size + 3v3 / 5v5 / 6v6, except sizes where the player built their own (`profile.ownTeam`). PUT MY OLD TEAM BACK = `settings.oldTeam`.
   - The player's own: `profile.myTeams` (12 at most, name + leader + advisor + squad), `fitTeam` makes one fit another size, loading it sets only the size you are in. "In general" = the coordinator's reading.

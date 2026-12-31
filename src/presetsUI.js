@@ -22,7 +22,7 @@ html .rdC button.rdH{display:block;width:100%;padding:10px 12px;text-align:left;
 @media (min-width:720px){#ready .sheet{width:min(780px,100%)}#rdList,#rdMine{grid-template-columns:1fr 1fr}}`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ctx: { sfx, size(), on(): id in use | null, open(id): not locked, pic(type, locked), face(cmd, locked), nameOf(type), cmdName(id), use(id), canGoBack(), goBack(),
+// ctx: { sfx, covered(): somebody's full card lies on top, size(), on(): id in use | null, open(id): not locked, pic(type, locked), face(cmd, locked), nameOf(type), cmdName(id), use(id), canGoBack(), goBack(),
 //        get(id): the team, squad(id, size), mine(): the player's own, full(): the squad in Edit Team is complete, save(name, id?) -> id | null, drop(id), changed() }
 export function initPresetsUI(ctx) {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -33,7 +33,7 @@ export function initPresetsUI(ctx) {
   let unfolded = null, naming = null, sure = null;   // naming: 'new' or the id being renamed, sure: DELETE was tapped once
 
   function paintButton(show, on) {
-    btn.classList.toggle('hidden', !show); if (!show) return;
+    btn.classList.toggle('hidden', !show); $('btnReady2').classList.toggle('off', !show); if (!show) return;
     const n = PRESET_IDS.filter(ctx.open).length;
     btn.innerHTML = '<span><b>' + (on ? esc(ctx.get(on).name.toUpperCase()) : 'TEAM PRESETS') + '</b><small>' + (on ? 'You\'re using this team.' + (PRESETS[on] ? ' Tap for its 3 tips.' : '') : n + ' teams to try with tips, or save your own.') + '</small></span><i>›</i>';
   }
@@ -46,7 +46,7 @@ export function initPresetsUI(ctx) {
   function card(id) {
     const p = ctx.get(id), free = ctx.open(id), on = ctx.on() === id, open = free && unfolded === id, team = ctx.squad(id, ctx.size());
     return '<div class="rdC' + (open ? ' open' : '') + (free ? '' : ' lock') + '" data-id="' + id + '"><button class="rdH" aria-expanded="' + open + '"><span class="rdN">' + esc(p.name) + (on ? '<em>IN USE</em>' : free ? '' : '<em class="lk">' + DEMO_LOCK.toUpperCase() + '</em>') + '</span>' + (p.word ? '<span class="rdW">' + esc(p.word) + '</span>' : '<span class="rdW"></span>') +
-      '<span class="rdF"><span class="c"><img alt="' + esc(ctx.cmdName(p.cmd)) + '" src="' + esc(ctx.face(p.cmd, !free)) + '"></span>' + team.map((t) => '<span><img alt="' + esc(free ? ctx.nameOf(t) : 'Locked') + '" src="' + esc(ctx.pic(t, !free)) + '"></span>').join('') + '</span></button>' +
+      '<span class="rdF"><span class="c"><img alt="' + esc(ctx.cmdName(p.cmd)) + '" src="' + esc(ctx.face(p.cmd, !free)) + '"></span>' + team.map((t) => '<span' + (free ? ' data-type="' + t + '"' : '') + '><img alt="' + esc(free ? ctx.nameOf(t) : 'Locked') + '" src="' + esc(ctx.pic(t, !free)) + '"></span>').join('') + '</span></button>' +
       (open ? '<div class="rdB"><p><b>' + esc(ctx.cmdName(p.cmd)) + '</b> leads ' + esc(team.map(ctx.nameOf).join(', ').replace(/, ([^,]*)$/, ' and $1')) + '.</p>' + (p.tips ? '<ol>' + p.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (on ? '' : '<button class="primary rdUse">USE THIS TEAM</button>') + (p.tips ? '' : naming === id ? form(p.name) : '<div class="rdR"><button class="rdRen">RENAME</button><button class="rdDel' + (sure === id ? ' sure">SURE? DELETE' : '">DELETE') + '</button></div>') + '</div>' : '') + '</div>';
   }
   function paint() {
@@ -55,7 +55,7 @@ export function initPresetsUI(ctx) {
   }
   function open() { naming = sure = null; unfolded = ctx.on() || PRESET_IDS.find(ctx.open); paint(); box.classList.remove('hidden'); box.querySelector('.sheet').scrollTop = 0; }
   function close() { box.classList.add('hidden'); }
-  btn.addEventListener('click', () => { sfx.select(); open(); });
+  for (const b of [btn, $('btnReady2')]) b.addEventListener('click', () => { sfx.select(); open(); });
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'rdClose') { sfx.deselect(); close(); return; }
@@ -75,6 +75,6 @@ export function initPresetsUI(ctx) {
     e.preventDefault(); const id = ctx.save($('rdName').value, naming === 'new' ? null : naming); if (!id) { sfx.error(); return; }
     $('rdName').blur(); sfx.select(); naming = null; unfolded = id; ctx.changed(); paint();
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); sfx.deselect(); close(); } }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ctx.covered() && !box.classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); sfx.deselect(); close(); } }, true);
   return { paintButton, open, close };
 }
