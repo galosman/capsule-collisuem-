@@ -32,4 +32,34 @@ for (const [type, range] of [['ironKnight', 1], ['briarbow', 3]]) {
   const ms = await busyFor((q) => window.__capsule.attack(q.a, q.d), q); console.log(type, 'attack: controls locked for', ms, 'ms');
   ok(await ev(() => window.__capsule.polish().freezeUntil > 0), 'the hit froze the picture');
 }
+// v2.255: the controls are back the moment the blow lands, taps meanwhile are kept, tails don't push anybody off their tile.
+{
+  const q = await set('ironKnight', m - 1, m, [m, m]); await wait(500);
+  const r = await ev(async ({ a, d, others }) => { const c = window.__capsule, s = c.state, foe = s.units.find((u) => u.id === d), hp = foe.hp; const p = c.attack(a, d); await new Promise((r) => setTimeout(r, 60)); const locked = c.busy; const o = s.units.find((u) => u.id === others[0]), at = c.screenOf(o.x, o.z); c.holdTap(others[0]);
+    while (c.busy) await new Promise(requestAnimationFrame); const early = c.tails(), hit = foe.hp < hp; await p; await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); return { locked, early, hit, sel: c.selected, want: others[0] }; }, q);
+  ok(r.locked && r.hit && r.early > 0, 'controls are back while the recoil still plays (' + r.early + ' tails)'); ok(r.sel === r.want, 'the unit tapped during the swing is picked'); await shot('1-picked');
+  ok(await until(() => window.__capsule.tails() === 0), 'the tails end'); const off = await ev(({ a, d }) => { const c = window.__capsule; return [a, d].map((id) => { const u = c.state.units.find((q) => q.id === id), p = c.views.get(id).root.position, g = c.world(u.x, u.z); return Math.hypot(p.x - g.x, p.z - g.z); }); }, q); ok(off.every((n) => n < 0.02), 'both stand on their tiles');
+}
+{ // hit twice as fast as the game allows, then walk away in the middle of the recoil; undo in the middle of a fall
+  const q = await set('shadowFiend', m - 1, m, [m, m]); await wait(400);
+  await ev(async ({ a, d }) => { const c = window.__capsule; await c.attack(a, d); await c.attack(a, d); }, q);
+  const q2 = await set('flameDragon', m - 1, m, [m, m, 1]); await wait(400);
+  const r = await ev(async ({ a, d }) => { const c = window.__capsule; await c.attack(a, d); const falling = c.tails() > 0 && c.views.get(d).root.visible; c.tapTile(c.state.units.find((u) => u.id === a).x - 1, c.state.units.find((u) => u.id === a).z); c.tapTile(c.state.units.find((u) => u.id === a).x - 1, c.state.units.find((u) => u.id === a).z); while (c.busy) await new Promise(requestAnimationFrame); document.querySelector('#btnUndo').click(); return { falling, alive: c.state.units.find((u) => u.id === d).alive }; }, q2);
+  ok(r.falling && !r.alive, 'a knocked out enemy falls while you go on'); await shot('2-falling'); ok(await until(() => window.__capsule.tails() === 0), 'the fall ends'); await wait(200);
+  ok(await ev(({ a, d }) => { const c = window.__capsule, u = c.state.units.find((q) => q.id === a), p = c.views.get(a).root.position, g = c.world(u.x, u.z); return !c.views.get(d).root.visible && Math.hypot(p.x - g.x, p.z - g.z) < 0.02; }, q2), 'gone afterwards, and the undone step is really undone');
+}
+{ // Move & Strike: an enemy out of reach is red, one tap shows the walk and the blow, the second does both.
+  const q = await set('ironKnight', m - 2, m, [m, m - 1]); await wait(500); const px = (id) => ev((i) => { const u = window.__capsule.state.units.find((q) => q.id === i); return window.__capsule.screenOf(u.x, u.z); }, id);
+  await ev((a) => window.__capsule.select(a), q.a); await wait(900);
+  ok(await ev((d) => window.__capsule.strikes().includes(d), q.d), 'an enemy two steps off is marked'); await shot('3-marked');
+  const tap = async () => { const p = await px(q.d); await page.mouse.click(p.x, p.y); await wait(250); };
+  await tap(); const one = await ev((d) => { const c = window.__capsule, u = c.state.units.find((q) => q.id === d); return { pend: c.pend(), dots: c.polish().dots, btn: document.querySelector('#btnAttack').textContent, pv: document.querySelector('#preview').textContent, hint: document.querySelector('#hint').textContent, hp: u.hp, ap: c.state.ap }; }, q.d);
+  console.log(JSON.stringify(one)); ok(one.pend && one.pend.hit === q.d && one.dots > 0 && /MOVE \+ ATTACK/.test(one.btn) && /damage/.test(one.pv), 'first tap: route, damage and the button in one step'); await wait(500); await shot('4-strike');
+  await tap(); ok(await until((a) => { const c = window.__capsule; return !c.busy && c.state.ap === a - 3; }, one.ap), 'second tap: walks up and hits');
+  const w = await ev((a) => { const u = window.__capsule.state.units.find((q) => q.id === a); return [u.x, u.z]; }, q.a); ok(w[0] === one.pend.x && w[1] === one.pend.z, 'stands on the shown tile');
+}
+{ // your own tile counts, and tapping the tile again only walks
+  const q = await set('briarbow', m - 2, m - 1, [m, m - 1]); await wait(400);
+  const r = await ev(({ a, d }) => { const c = window.__capsule, u = c.state.units.find((q) => q.id === a); c.select(a); const all = document.querySelector('#btnAttack'); let t = null; for (const [x, z] of [[-2, 0], [0, -2], [0, 2], [2, 0], [-2, 2]]) { c.tapTile(u.x + x, u.z + z); if (c.pend()) { t = { x: c.pend().x, z: c.pend().z }; c.hit(d); if (c.pend() && c.pend().hit) break; } } const p = c.pend(); return { t, p, btn: all.textContent }; }, q); ok(r.p && r.p.hit === q.d && r.p.x === r.t.x && r.p.z === r.t.z, 'the tile picked first is kept: ' + r.btn);
+}
 const bad = logs.filter((l) => /error/i.test(String(l)) && !/404/.test(l)); ok(!bad.length, 'no errors ' + bad.slice(0, 4).join(' | ')); await browser.close();

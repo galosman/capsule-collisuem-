@@ -127,6 +127,7 @@ import { bossOptions } from './bossTuning.js';
 import { FIGHTS, fightLevel } from './storyPassive.js';
 import { PROLOGUE_XP, fightSync } from './levelSync.js';
 import { forecastAttack, forecastAbility } from './forecast.js';
+import { strikeReach, afterWalk, bestSpot } from './moveStrike.js';
 import { createBattleSave, dropCost } from './battleSave.js';
 import { dayNumber, dailyFight, dailySetup, dailyDice, dailyResult, createDailySave, BOARDS, GAVE_UP } from './daily.js';
 import { initDailyUI } from './dailyUI.js';
@@ -162,7 +163,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.254.1';
+const VERSION = '2.255.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -478,8 +479,8 @@ function inkTileTexture(c) {
   for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(8 + rnd() * 112, rnd() < 0.5 ? 7 + rnd() * 6 : 115 + rnd() * 6, 1 + rnd() * 2, 0, 7); g.fill(); }
   return new THREE.CanvasTexture(c);
 }
-const OV_INK = { danger: 0xff3a1c, movePick: 0x9fb4ff, move: 0x4a68ff, attack: 0xff4a1e, threat: 0xff8a2a, threatMove: 0xe8661a, special: 0xb45cff, ability: 0xffc23a, abilityPick: 0xfff0b0, charge: 0xff2a10, watch: 0xffa01e };
-const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a, watch: 0xffb03a };
+const OV_INK = { danger: 0xff3a1c, movePick: 0x9fb4ff, move: 0x4a68ff, attack: 0xff4a1e, strike: 0xff4a1e, threat: 0xff8a2a, threatMove: 0xe8661a, special: 0xb45cff, ability: 0xffc23a, abilityPick: 0xfff0b0, charge: 0xff2a10, watch: 0xffa01e };
+const OV_COLOR = { danger: 0xff2a3a, movePick: 0x8ff4ff, move: 0x2d9bff, attack: 0xff3355, strike: 0xff3355, threat: 0xffa21f, threatMove: 0xff7a1a, special: 0xe33dff, ability: 0xffc23a, abilityPick: 0xfff3b0, charge: 0xff2a1a, watch: 0xffb03a };
 let tileTex = null;
 function buildOverlays() {
   overlayGroup.clear(); overlays = new Map();
@@ -495,7 +496,7 @@ function setOverlays(map) {
     const mode = map.get(k);
     m.visible = !!mode; m.userData.mode = mode || null;
     if (mode) { m.material.color.setHex(art.ink && mode === 'move' && arenaKey.startsWith('azurea') ? 0x9fe8ff : (art.ink ? OV_INK : OV_COLOR)[mode]);   // blue on blue roofs doesn't read, so pale there
-    m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : 0.6; }
+    m.material.opacity = mode === 'special' || mode === 'abilityPick' ? 0.95 : mode === 'strike' ? 0.34 : 0.6; }
   }
   if (art.ink) inkArrows(map);
 }
@@ -691,7 +692,8 @@ function syncViews() {
   if (state.bench || state.domes) for (const id of [...views.keys()]) if (!U(id)) dropView(id);   // gone to the bench, or a dome that was undone
   for (const u of state.units) {
     let v = views.get(u.id); if (!v && u.alive) { v = createView(u); if (state.bench && u.face == null && !isDome(u)) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } } if (!v) continue;
-    const p = uPos(u);
+    if (v.dying && !u.alive && !u.down) continue;   // still falling (a tail): leave them to it
+    hush(v); const p = uPos(u);
     v.walk = false; v.root.position.copy(p); v.root.visible = u.alive || u.down > 0; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
     v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = !(isDome(u) && DOMES_CONFIG[u.type].solid); v.dirty = true; if (u.down > 0) lieDown(v); else if (v.lying) getUp(v);
   }
@@ -1172,12 +1174,59 @@ function updateCard() {
 let placing = null;   // before the fight: { move, pick: unit id | null, from: {id: {x, z}}, note, go() } (see "placement + subs")
 function playerCanAct() { return started && !menuOpen && !busy && !placing && !state.winner && state.turn === 'player'; }
 
+// What this blow will do, as numbers and tags. `state` can be the board after a walk (Move & Strike).
+function strikePreview(state, s, t) {
+  const p = previewDamage(state, s, t), tc = cfgOf(t);
+  const steadyAim = cfgOf(s).aim && settings.timing === 'auto';
+  const fore = forecastAttack(state, s, t, steadyAim ? 'green' : null);
+  const life = lifeLeft(s, t), hit = fore && fore.list.find((c) => c.id === t.id), ko = !!(hit && hit.ko);
+  const share = hit && !ko ? (hit.from - hit.to) / Math.max(1, p.normal) : 1, real = (n) => Math.round(n * share);   // shields and passives of the other side are in it
+  const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">' + (p.hits > 1 && critKill(p, life).crits > 1 ? 'KO ON ' + critKill(p, life).crits + ' CRITS' : 'KO ON CRIT') + '</span> ' : '') +
+    '<b>' + real(p.normal) + '–' + real(p.crit) + '</b> damage' + (ko ? '' : ' · ' + t.hp + ' → <b>' + (hit ? hit.to : t.hp) + '</b> HP') + apLeft(fore);
+  let txt = '';
+  koTarget = ko && hit.sure ? t.id : null;
+  if (p.hits > 1) txt += ' · <span class="adv">' + HIT_WORD[p.hits] + ' ' + Array.from({ length: p.hits }, (_, i) => shareOf(real(p.normal), p.hits, i)).join(' + ') + '</span>';
+  if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
+  if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
+  if (p.tree) txt += ' · <span class="dis">TREE AURA −' + Math.round(100 * (1 - treeCut(state, t))) + '%</span>';
+  if (p.weak) txt += ' · <span class="dis">FIRE AURA: SQUAD WEAKER</span>';
+  if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
+  if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
+  if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
+  if (halted(t)) txt += ' · <span class="adv">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% DEF</span>';
+  if (halted(s)) txt += ' · <span class="res">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% ATK</span>';
+  if (t.status && t.status.mark) txt += ' · <span class="adv">MARKED +25%</span>';
+  if (p.spot) txt += ' · <span class="adv">SPOTTED ×2</span>';
+  if (p.dagger) txt += ' · <span class="adv">HIDDEN DAGGER ×2</span>';
+  if (rewritten(s)) txt += ' · <span class="adv">REWRITTEN +' + Math.round(CMD.rewriteAtk * 100) + '%</span>';
+  if (p.masterstroke) txt += ' · <span class="adv">MASTERSTROKE: IGNORES DEF</span>';
+  if (p.first) txt += ' · <span class="adv">QUOTA ENERGY +' + Math.round(CMD.seraFirst * 100) + '%, NO GUARD</span>';
+  if (p.led) txt += ' · <span class="adv">KIRA +10%</span>';
+  if (p.close) txt += ' · <span class="res">POINT-BLANK −40%</span>';
+  for (const o of stringFelt(state, t, p.normal)) if (!unseen(o.unit)) txt += ' · <span class="' + (o.unit.team === 'enemy' ? 'adv' : 'res') + '">STRING ' + nm(o.unit) + ' −' + o.damage + '</span>';
+  if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
+  if (wrapOf(state, t) && !bound(state, t)) txt += ' · <span class="res">NOT TIED UP −' + Math.round(100 - 100 * state.goal.wrap.shell) + '%</span>';
+  if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
+  if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
+  if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * SHIELD.cut) + '%</span>';
+  if (hushOf(s)) txt += ' · <span class="res">CALMED −' + Math.round(100 * GLASSES.calm[hushOf(s)]) + '%</span>';
+  if (fireOf(s)) txt += ' · <span class="adv">FIRED UP +' + Math.round(100 * GLASSES.fire[fireOf(s)]) + '%</span>';
+  if (stillOf(t)) txt += ' · <span class="res">STEADY −' + Math.round(100 * GLASSES.still[stillOf(t)]) + '%</span>';
+  if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
+  { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
+  if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
+  const am = cfgOf(s).aim; if (am) txt += steadyAim ? ' · <span class="adv">auto aim +' + am.green + '</span>' : ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
+  if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
+  { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + (p.hits > 1 ? 'THE FIRST HIT ' : '') + Math.round(c * 100) + '%</span>'; }
+  if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
+  return { fore, hits: p.hits, html: '<div class="pvK">' + head + '</div>' + (txt ? '<div class="pvT">' + txt.replace(/^ · /, '') + '</div>' : '') };
+}
 function refreshUI() {
   devUltFill(); pracFill(); keepSoon();
   if (!aim) aimTwo = false; for (const u of state.units) if (u.sk2 && !(aimTwo && aim === u.id)) delete u.sk2;   // v2.233 which of two skills is being aimed
   syncDpad();
   const act = playerCanAct(), s = U(sel);
-  const map = new Map(); moveMap = new Map();
+  const map = new Map(); moveMap = new Map(); strikes = new Map();
   for (const u of state.units) if (!unseen(u)) for (const t of watchLane(state, u)) map.set(key(t.x, t.z), 'watch');   // v2.240 Rio's line, for both sides
   for (const ch of chargeLanes()) for (const t of ch.lane) map.set(key(t.x, t.z), 'charge');
   if (aim && (!act || !s || s.id !== aim || abilityBlocked(state, s))) { aim = aimPick = null; if (s) delete s.sk2; }
@@ -1238,6 +1287,7 @@ function refreshUI() {
       moveMap.set(key(m.x, m.z), m);
     }
     if (state.ap >= hitCost(s) || (s.free && s.free.attack)) for (const t of attackTargets(state, s)) for (const q of tilesOf(t)) map.set(key(q.x, q.z), 'attack');
+    if (moveStrike()) { strikes = strikeReach(state, s); for (const id of strikes.keys()) for (const q of tilesOf(U(id))) if (map.get(key(q.x, q.z)) !== 'attack') map.set(key(q.x, q.z), 'strike'); }   // v2.255 walk up and hit
   } else if (act && U(insp) && U(insp).team === 'enemy' && U(insp).alive) {
     const e = U(insp), c = cfgOf(e);
     const r = reachable(state, e);
@@ -1252,6 +1302,9 @@ function refreshUI() {
   // v2.33 move path preview: the picked tile glows and a dotted route is drawn; tap it again to go.
   if (pendMove && !(act && s && s.alive && s.id === pendMove.id && moveMap.has(key(pendMove.x, pendMove.z)) && !aim && !ultMode)) pendMove = null;
   if (pendMove) for (const t of tilesOf(s, pendMove.x, pendMove.z)) map.set(key(t.x, t.z), 'movePick');
+  // v2.255 Move & Strike: the board as it will be after the walk, for the preview. A plan that no longer works is dropped.
+  const sim = pendMove && pendMove.hit ? (target === pendMove.hit && afterWalk(state, s, pendMove.hit, pendMove.x, pendMove.z)) : null;
+  if (pendMove && pendMove.hit && !sim) { for (const t of tilesOf(s, pendMove.x, pendMove.z)) map.set(key(t.x, t.z), 'move'); if (target === pendMove.hit) target = null; pendMove = null; }
   drawPath(pendMove && s);
   // v2.33 danger zone (settings): every tile an enemy can hit next turn, faint red under everything else.
   if (placing) placeOverlays(map);
@@ -1282,52 +1335,10 @@ function refreshUI() {
   // action bar
   const t = U(target); let fore = null;
   const btnA = $('btnAttack'), prev = $('preview');
-  if (act && s && t && t.alive && canAttack(state, s, t)) {
-    const p = previewDamage(state, s, t), tc = cfgOf(t);
-    const steadyAim = cfgOf(s).aim && settings.timing === 'auto';
-    fore = forecastAttack(state, s, t, steadyAim ? 'green' : null);
-    const life = lifeLeft(s, t), hit = fore && fore.list.find((c) => c.id === t.id), ko = !!(hit && hit.ko);
-    const share = hit && !ko ? (hit.from - hit.to) / Math.max(1, p.normal) : 1, real = (n) => Math.round(n * share);   // shields and passives of the other side are in it
-    const head = (ko ? '<span class="kob' + (hit.sure ? '' : ' maybe') + '">KO</span> ' + (hit.sure ? '' : 'IF IT LANDS · ') : p.crit >= life ? '<span class="kob maybe">' + (p.hits > 1 && critKill(p, life).crits > 1 ? 'KO ON ' + critKill(p, life).crits + ' CRITS' : 'KO ON CRIT') + '</span> ' : '') +
-      '<b>' + real(p.normal) + '–' + real(p.crit) + '</b> damage' + (ko ? '' : ' · ' + t.hp + ' → <b>' + (hit ? hit.to : t.hp) + '</b> HP') + apLeft(fore);
-    let txt = '';
-    koTarget = ko && hit.sure ? t.id : null;
-    if (p.hits > 1) txt += ' · <span class="adv">' + HIT_WORD[p.hits] + ' ' + Array.from({ length: p.hits }, (_, i) => shareOf(real(p.normal), p.hits, i)).join(' + ') + '</span>';
-    if (life < t.hp) txt += ' · <span class="adv">HEALTH CUT: dies at ' + (t.hp - life) + ' HP</span>';
-    if (p.mult > 1) txt += ' · <span class="adv">▲ SUPER EFFECTIVE ×' + p.mult + '</span>'; else if (p.mult < 1) txt += ' · <span class="res">▼ RESISTED ×' + p.mult + '</span>';
-    if (p.tree) txt += ' · <span class="dis">TREE AURA −' + Math.round(100 * (1 - treeCut(state, t))) + '%</span>';
-    if (p.weak) txt += ' · <span class="dis">FIRE AURA: SQUAD WEAKER</span>';
-    if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
-    if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
-    if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
-    if (halted(t)) txt += ' · <span class="adv">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% DEF</span>';
-    if (halted(s)) txt += ' · <span class="res">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% ATK</span>';
-    if (t.status && t.status.mark) txt += ' · <span class="adv">MARKED +25%</span>';
-    if (p.spot) txt += ' · <span class="adv">SPOTTED ×2</span>';
-    if (p.dagger) txt += ' · <span class="adv">HIDDEN DAGGER ×2</span>';
-    if (rewritten(s)) txt += ' · <span class="adv">REWRITTEN +' + Math.round(CMD.rewriteAtk * 100) + '%</span>';
-    if (p.masterstroke) txt += ' · <span class="adv">MASTERSTROKE: IGNORES DEF</span>';
-    if (p.first) txt += ' · <span class="adv">QUOTA ENERGY +' + Math.round(CMD.seraFirst * 100) + '%, NO GUARD</span>';
-    if (p.led) txt += ' · <span class="adv">KIRA +10%</span>';
-    if (p.close) txt += ' · <span class="res">POINT-BLANK −40%</span>';
-    for (const o of stringFelt(state, t, p.normal)) if (!unseen(o.unit)) txt += ' · <span class="' + (o.unit.team === 'enemy' ? 'adv' : 'res') + '">STRING ' + nm(o.unit) + ' −' + o.damage + '</span>';
-    if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
-    if (wrapOf(state, t) && !bound(state, t)) txt += ' · <span class="res">NOT TIED UP −' + Math.round(100 - 100 * state.goal.wrap.shell) + '%</span>';
-    if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
-    if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
-    if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * SHIELD.cut) + '%</span>';
-    if (hushOf(s)) txt += ' · <span class="res">CALMED −' + Math.round(100 * GLASSES.calm[hushOf(s)]) + '%</span>';
-    if (fireOf(s)) txt += ' · <span class="adv">FIRED UP +' + Math.round(100 * GLASSES.fire[fireOf(s)]) + '%</span>';
-    if (stillOf(t)) txt += ' · <span class="res">STEADY −' + Math.round(100 * GLASSES.still[stillOf(t)]) + '%</span>';
-    if (t.status && t.status.ward) txt += ' · <span class="res">WARD ' + t.status.ward.hp + '</span>';
-    { const pile = pileOnFoes(state, s, t); if (pile.length) txt += ' · <span class="res">PILE-ON ≈' + pile.reduce((n, f) => n + pileDamage(state, f, s), 0) + ' from ' + pile.length + '</span>'; }
-    if (s.status && s.status.stim) txt += ' · <span class="adv">STIM +40% ATK</span>';
-    const am = cfgOf(s).aim; if (am) txt += steadyAim ? ' · <span class="adv">auto aim +' + am.green + '</span>' : ' · <span class="adv">timed shot +' + am.green + '/+' + am.gold + '</span>' + (am.miss < 1 ? ' · miss −' + Math.round((1 - am.miss) * 100) + '%' : '');
-    if (tc.parryType === 'auto' && !isFrozen(t)) txt += ' · guard −20%';
-    { const c = parryChance(state, s, t); if (c > 0) txt += ' · <span class="res">MAY PARRY ' + (p.hits > 1 ? 'THE FIRST HIT ' : '') + Math.round(c * 100) + '%</span>'; }
-    if (p.normal < life && tc.counter && !tc.isSymbol && tc.atk > 0 && !isFrozen(t) && chebyshev(t, s) <= tc.range) txt += ' · counter ≈' + previewDamage(state, t, s, { counter: true }).normal;
-    prev.innerHTML = '<div class="pvK">' + head + '</div>' + (txt ? '<div class="pvT">' + txt.replace(/^ · /, '') + '</div>' : ''); prev.classList.remove('hidden');
-    btnA.textContent = 'ATTACK' + (p.hits > 1 ? ' ×' + p.hits : '') + ' · ' + hitCost(s) + ' AP'; btnA.classList.remove('hidden');
+  if (act && s && t && t.alive && (sim || canAttack(state, s, t))) {
+    const w = sim ? strikePreview(sim.state, sim.s, sim.t) : strikePreview(state, s, t); fore = w.fore;
+    prev.innerHTML = w.html; prev.classList.remove('hidden');
+    btnA.textContent = (sim ? 'MOVE + ' : '') + 'ATTACK' + (w.hits > 1 ? ' ×' + w.hits : '') + ' · ' + (sim && fore ? state.ap - fore.ap : hitCost(s)) + ' AP'; btnA.classList.remove('hidden');
   } else if (act && aim && s) {
     fore = aimPick ? forecastAbility(state, s, aimPick.x, aimPick.z, aimPick.how) : null;
     prev.innerHTML = foreLine(fore) + (fore ? '<div class="pvT">' + abilityPreview(s, fore) + '</div>' : abilityPreview(s)); prev.classList.toggle('hidden', isDodge(state) && !aimPick); btnA.classList.add('hidden'); target = null;
@@ -1371,8 +1382,9 @@ function refreshUI() {
   if (!started) h = 'Choose a difficulty and start the duel';
   else if (state.winner) h = 'Match over';
   else if (pracTool) h = pracTool.id ? 'Tap a gold tile to put ' + nm(U(pracTool.id)) + ' there, or tap another piece' : 'Tap a gold tile to add ' + CONFIG.monsters[pracTool.type].name + ' · DONE when finished';
-  else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
+  else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy') h = 'Enemy turn…'; else if (busy) h = 'Tap who goes next';
   else if (stuck) h = 'No actions left — end your turn';
+  else if (sim) h = (tooClose(s, pendMove) ? 'Too close: he turns after you · ' : inLine(s, pendMove) ? inLine(s, pendMove) + ' · ' : overStop(s, pendMove) ? overStop(s, pendMove) + ' · ' : '') + 'Tap the enemy again to walk up and hit';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
   else if (ultMode === 'mtile') { const um = monsterUltOf((U(cu && cu.unit()) || {}).type) || {}, set = cu && cu.tile(); h = set ? 'Press USE for ' + um.name + ', or tap ' + (um.reach ? 'another side' : 'another gold tile') : um.reach ? 'Tap the side she should set on fire' : um.play === 'slam' ? 'Tap a gold tile: she jumps there' : 'Tap a gold tile: ' + um.name + ' goes there'; }
   else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
@@ -1419,6 +1431,18 @@ function refreshUI() {
 }
 
 /* ------------------------------ v2.33 danger zone + move path ------------------------------ */
+// v2.255 pendMove.hit = the enemy to strike after the walk (Move & Strike); `strikes` = who can be reached that way, from which tiles.
+let strikes = new Map(); const moveStrike = () => !oneTapMove;
+function planStrike(s, u) {
+  const list = strikes.get(u.id); if (!list) return false;
+  const mine = pendMove && pendMove.id === s.id && !pendMove.hit && list.find((m) => m.x === pendMove.x && m.z === pendMove.z), m = mine || (canAttack(state, s, u) ? null : bestSpot(state, s, u.id, list)); if (!m) return false;   // the tile you picked first counts
+  pendMove = { id: s.id, x: m.x, z: m.z, cost: s.free && s.free.move ? 0 : m.cost, hit: u.id }; target = insp = u.id; return true;
+}
+async function doStrike() {
+  const p = pendMove, s = U(sel), tk = runToken; pendMove = target = null; await playerMove(s, p.x, p.z);
+  const t = U(p.hit); if (tk !== runToken || state.winner || !playerCanAct() || !s.alive || !t || !canAttack(state, s, t)) return;
+  cancelAuto(); target = p.hit; await playerAttack(s.id, p.hit);
+}
 let pendMove = null, apSeen = { t: -1, turn: '', n: 0 }, dangerCache = { sig: '', set: new Set() };
 function dangerTiles() {
   const sig = state.turnNumber + '|' + SIZE + '|' + state.units.map((u) => (u.alive ? u.id + ':' + u.x + ',' + u.z + (u.status && u.status.stun ? 's' : '') + (u.frozen ? 'f' : '') + (u.stealth ? 'h' : '') : '')).join(';');
@@ -1711,6 +1735,7 @@ async function playerUlt(target) {
   const ev = performUlt(state, 'player', target); coach.note('ult');
   if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await playUlt(ev);
   if (tk !== runToken) return;
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
@@ -1745,6 +1770,7 @@ async function playerDome(kind, x, z) {
   if (!playerCanAct()) return;
   const snap = cloneState(state), tk = runToken, ev = performDome(state, 'player', kind, x, z); if (!ev) { sfx.error(); return; }
   undoStack.push(snap); undoMarks.set(snap, blog.mark()); aim = aimPick = null; ultMode = null; sel = insp = target = ringId = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await domeFx.play(ev); if (tk !== runToken) return;
   busy = false; refreshUI(); checkAutoEnd();
 }
@@ -1756,6 +1782,7 @@ async function playerMUlt(unitId, t) {
   const ev = performMonsterUlt(state, u, t ? t.x : u.x, t ? t.z : u.z);
   if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await playMonsterUlt(ev);
   if (tk !== runToken) return;
   if (!await playPhase(phaseShift(state))) return;
@@ -1940,6 +1967,7 @@ async function playerShield(id, size, x, z) {
   if (!playerCanAct()) return;
   const tk = runToken, ev = performShield(state, U(id), size, x, z, dice()); if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; ultMode = null; target = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await playShield(ev, tk); if (tk !== runToken) return;
   focusGoal.set(0, 0, 0); busy = false; sel = insp = ringId = id; refreshUI(); checkAutoEnd();
 }
@@ -2468,7 +2496,7 @@ async function dash(v, from, run, color, fx, sfx) {
   fx.burst(up(end, 0.08), kinds[last] === 'walk' ? 0xcfe3ff : color, { count: 7, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.5 });
 }
 async function walkPath(ev, v, fx, sfx) {
-  const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
+  hush(v); const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
   const dest = world(ev.to.x, ev.to.z);
   let prev = world(ev.from.x, ev.from.z);
   const color = elemColor(U(ev.unitId).type);
@@ -2530,6 +2558,25 @@ async function walkPath(ev, v, fx, sfx) {
     fx.text(back ? 'INTERCEPTION ON' : 'INTERCEPTION OFF', up(prev, 0.4), { color: back ? '#9fd8ff' : '#ff9a7a', size: 0.6, life: 1.3 });
     logLine('<b>' + nm(U(ev.unitId)) + '</b> ' + (back ? 'is back at his post: Remote Interception and +1 DEF are on again.' : 'leaves his post: Remote Interception and +1 DEF are off until he returns.'), side);
   }
+}
+
+// v2.255 (Justin: "let players select their next unit the split-second an attack connects"): everything AFTER the blow has landed is a
+// tail. The recoil, the spring home, a drawn swing that finishes, the fall of whoever is out: they run on by themselves, nobody waits
+// for them. A piece has one tail at a time; whoever moves it next calls hush(), which puts it exactly where it belongs and stops it.
+// Things that need a quiet board (ULTs, the end of a turn, a boss's next phase) wait with settle().
+const tails = new Set();
+function addTail(p) { tails.add(p); const off = () => tails.delete(p); p.then(off, off); return p; }
+async function settle() { while (tails.size) await Promise.allSettled([...tails]); }
+function tail(v, ms, home, fn) {
+  const me = {}; hush(v); v.tail = me; v.home = home.clone();
+  return addTail(tween(ms, (k) => { if (v.tail === me) fn(k); }).then(() => { if (v.tail === me) hush(v); }));
+}
+function hush(v) { if (!v || !v.tail) return; v.tail = null; v.root.position.copy(v.home); v.body.scale.set(1, 1, 1); if (v.ink) v.ink.lean = 0; }
+const hushAll = () => { for (const v of views.values()) hush(v); };
+// Somebody falls and nothing else hangs on it: no last KO, no finish, no story figure who only sinks or shrinks. Those are waited for.
+function plainFall(v) {
+  const u = v && U(v.id), c = u && CONFIG.monsters[u.type]; if (!u || state.winner || isDome(u) || u.down > 0 || c.caught || c.shrinks || c.escapes || cfgOf(u).isSymbol) return false;
+  const T = fallOf(), a = finishArm[u.team === 'player' ? 'enemy' : 'player']; return !(T && T.hero === u.type) && !(a && a.st === state && a.key === turnKey());
 }
 
 // v2.33 hit feel: the struck piece flashes pure white for a few frames (its meshes swap to one shared
@@ -2634,7 +2681,8 @@ async function playRopes(ev) {
   if (loose) { for (const h of ev.hits) await abilityHitFx(h, 0xff8a5a); await finishHits(ev.hits, 0xff8a5a); }
   logLine('<b>' + nm(u) + '</b> ' + (loose ? 'breaks out of every string.' + (ev.hits.length ? ' ' + ev.hits.map((h) => nm(U(h.unitId)) + ' −' + h.damage).join(', ') + '.' : '') : 'tears a string off. ' + ev.left + ' left.'), 'e'); await sleep(280);
 }
-async function deathAnim(v, color) {
+async function deathAnim(v, color) { if (v) { hush(v); v.dying = true; } try { await fallAnim(v, color); } finally { if (v) v.dying = false; } }
+async function fallAnim(v, color) {
   if (v && isDome(U(v.id))) { await domeFx.shatter(v); return; }
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
@@ -2726,8 +2774,10 @@ async function shoved(D, ev, at, lean = 0) {
   if (D.ink) tween(420, (k) => { D.ink.lean = lean * 0.5 * (1 - k) * Math.cos(k * 9); }).then(() => { D.ink.lean = 0; });
   await pair.pushed([ev.push], fx); D.body.scale.set(1, 1, 1); fx.kick(0.18); syncStatus();
 }
+// Resolves the moment the last blow has landed (and the picture has frozen for it); what comes after is a tail.
 async function playAttack(ev) {
   const A = views.get(ev.attackerId), D = views.get(ev.defenderId); if (!A || !D) return;
+  hush(A); hush(D);
   const a = U(ev.attackerId), color = elemColor(a.type);
   const pa = posAt(a.type, ev.from.x, ev.from.z), pd = posAt(U(ev.defenderId).type, ev.to.x, ev.to.z), roof = isDome(U(ev.defenderId));
   if (roof) { const c = pd.clone(), d = pa.clone().sub(c).setY(0); if (d.lengthSq() < 0.01) d.set(0, 0, 1); const m = Math.max(Math.abs(d.x), Math.abs(d.z)); pd.copy(c).addScaledVector(d, TS * 1.4 / m); }   // the blow lands on the shell, from inside or outside
@@ -2789,7 +2839,7 @@ async function playAttack(ev) {
       A.body.scale.set(1.1 - 0.1 * k, 0.85 + 0.15 * k, 1.1 - 0.1 * k);
       if (A.ink) { A.root.position.lerpVectors(pa, kick, Math.sin(k * Math.PI)); A.ink.lean = sx * 0.2 * (1 - k) - sx * 0.12 * Math.sin(k * Math.PI); }
     });
-    if (A.ink) leanTo(A, 0, 220);
+    if (A.ink) { const l = A.ink.lean || 0; tail(A, 220, pa, (k) => { A.ink.lean = l * (1 - ease.out(k)); }); }
     await fx.projectile(up(pa, 0.9), up(pd, 0.85), fx.inked ? inkFor(a) : color, next ? 220 : 330);
     impact();
     await hitStop(stopFor(ev));
@@ -2807,20 +2857,24 @@ async function playAttack(ev) {
     impact();
     await hitStop(stopFor(ev));
     // follow-through: hold the pose for a beat, then spring home with a small overshoot
-    if (!more) tween(A.ink ? 280 : 170, (k) => {
+    if (!more) tail(A, A.ink ? 280 : 170, pa, (k) => {
       if (!A.ink) { A.root.position.lerpVectors(end, pa, ease.out(k)); return; }
       const h = Math.max(0, (k - 0.18) / 0.82), e = ease.back(h);
       A.root.position.lerpVectors(end, pa, e); A.ink.lean = -sx * 0.32 * (1 - ease.out(h));
-    }).then(() => { if (A.ink) A.ink.lean = 0; });
+    });
   }
   A.body.scale.set(1, 1, 1);
-  if (!more && A.ink && A.ink.has('follow')) { A.ink.setFrame('follow'); await sleep(170); }   // v2.51 follow-through frame
-  if (atkEnd > gameNow()) await sleep(Math.min(200, atkEnd - gameNow()));   // let a drawn swing finish
-  if (A.ink && !more) A.ink.setFrame(restFrame(A));
-  // reaction
-  const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
-  if (ev.push) await shoved(D, ev, pd, -sx);
-  else if (roof) await sleep(200); else await tween(more ? 110 : D.ink ? 380 : 260, (k) => {
+  if (A.ink && !more) {   // the drawn swing finishes behind the scenes: follow-through frame, or the rest of the sequence, then back to rest
+    const swing = A.swing = {}; let ms = atkEnd > gameNow() ? Math.min(200, atkEnd - gameNow()) : 0; if (A.ink.has('follow')) { A.ink.setFrame('follow'); ms = Math.max(ms, 170); }
+    const was = A.ink.state; addTail(sleep(ms).then(() => { if (A.swing === swing && A.ink.state === was) A.ink.setFrame(restFrame(A)); }));
+  }
+  const done = recoil(D, ev, { pd, sx, lungeDir, more, roof, color });
+  if (done) await done;
+}
+// The struck piece jolts back and settles, or goes down. Returns a promise only when the fight has to wait for it.
+function recoil(D, ev, { pd, sx, lungeDir, more, roof, color }) {
+  const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24), quiet = !ev.killed || plainFall(D);
+  const jolt = (k) => {
     const sq = Math.sin(k * Math.PI);
     if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, a rocking tilt, then a damped settle
       const j = k < 0.16 ? ease.out(k / 0.16) : 1 - ease.inOut((k - 0.16) / 0.84);
@@ -2828,12 +2882,15 @@ async function playAttack(ev) {
       D.ink.lean = -sx * (ev.crit || ev.killed ? 0.42 : 0.3) * Math.exp(-k * 5) * Math.cos(k * 13);
     } else { const s = Math.sin(k * 30) * 0.07 * (1 - k); D.root.position.set(base.x + s, base.y, base.z + s * 0.6); }
     D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
-  });
-  if (!roof && !ev.push) { D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0; }
-  koHow = ev.strike ? 'strike' : ''; if (ev.killed) await deathAnim(D, color); koHow = '';
-  if (more) return;
-  A.root.position.copy(pa);
-  await sleep(120);
+  };
+  const fall = () => { koHow = ev.strike ? 'strike' : ''; const p = deathAnim(D, color); koHow = ''; return p; };
+  if (ev.push) return shoved(D, ev, pd, -sx).then(() => (ev.killed ? fall() : null));   // two crits: they fly back instead, and land on the state's tile
+  const shake = roof ? sleep(200) : tail(D, more ? 110 : ev.killed ? 200 : D.ink ? 380 : 260, base, jolt);
+  if (more) return shake;
+  if (!ev.killed) return null;
+  if (!quiet) return shake.then(fall);
+  // Out, and nothing hangs on it: log and score at once, they are knocked back and go down while the next one is picked.
+  const p = fall(); if (!roof && D.ink) { D.dying = true; tween(220, (k) => { const j = Math.sin(k * Math.PI) * 0.8; D.root.position.x = base.x + kb.x * j; D.root.position.z = base.z + kb.z * j; }); } addTail(p); return null;
 }
 
 // v2.39 commander damage hooks on a hit: Ward soaked, Orphan Man intercepted, Cleo's contract, Kael/Therma cuts.
@@ -2881,8 +2938,8 @@ async function abilityHitFx(h, color, big = false) {
   if (h.killed || performance.now() > freezeUntil + 160) await hitStop(stopFor(h));   // a skill that catches five people freezes once, not five times
 }
 async function finishHits(hits, color) {
-  await sleep(260);
-  for (const h of hits) if (h.killed) await deathAnim(views.get(h.unitId), color);
+  await sleep(hits.some((h) => h.killed && !plainFall(views.get(h.unitId))) ? 260 : 120);
+  for (const h of hits) if (h.killed) { const v = views.get(h.unitId); if (plainFall(v)) { addTail(deathAnim(v, color)); await sleep(80); } else await deathAnim(v, color); }   // several at once fall together, nobody waits
 }
 function beam(from, to, color, width = 0.32) {
   const len = from.distanceTo(to), m = new THREE.Mesh(new THREE.CylinderGeometry(width, width, len, 10, 1, true), glowMat(color, 0.9));
@@ -2891,7 +2948,7 @@ function beam(from, to, color, width = 0.32) {
   return tween(650, (k) => { const w = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; m.scale.set(Math.max(0.01, w), 1, Math.max(0.01, w)); }).then(() => { scene.remove(m); m.geometry.dispose(); });
 }
 const playAbility = async (ev) => {
-  const us = [U(ev.unitId), U(ev.targetId)].filter(Boolean); await showAbility(ev, onlySeen(fx, ...us), onlySeen(sfx, ...us));
+  hushAll(); const us = [U(ev.unitId), U(ev.targetId)].filter(Boolean); await showAbility(ev, onlySeen(fx, ...us), onlySeen(sfx, ...us));
   const m = ev.noticed && U(ev.noticed); if (m) { fx.text('THEY NOTICED', up(uPos(m), 1.5), { color: '#ff6b81', size: 0.6, life: 1.6 }); logLine('They noticed who keeps you standing: they are coming for <b>' + nm(m) + '</b>.', 'e'); }   // v2.219
 };
 async function showAbility(ev, fx, sfx) {
@@ -3342,7 +3399,7 @@ async function playSnare(ev) {
 async function playDive(ev) {
   const u = ev && U(ev.unitId), v = u && views.get(ev.unitId); if (!v) return;
   const tk = runToken, a = posAt(u.type, ev.from.x, ev.from.z), b = uPos(u), sink = 4.2, splash = (p) => { fx.ring(p, 0x8fd8e8, { max: 3.4, life: 0.8 }); fx.burst(up(p, 0.3), 0xbfeaf4, { count: 34, speed: 3, size: 0.24, life: 0.9 }); };
-  busy = true; v.root.position.copy(a); await camWait([ev.from], 120); if (tk !== runToken) return;
+  busy = true; hush(v); v.root.position.copy(a); await camWait([ev.from], 120); if (tk !== runToken) return;
   fx.text(ev.why === 'ult' ? 'SHE SENSES IT' : 'SHE DIVES', up(a, 2.6), { color: '#8fe8ff', size: 1.1, life: 1.6 }); v.hp.sprite.visible = false;
   if (v.ink && v.ink.seq && v.ink.seq('dive')) {   // v2.174 drawn: she looks up, coils, leaps, and only her tail is left
     const ms = v.ink.seq('dive').fps; clearTimeout(v.flashTimer); v.flashing = null; v.ink.mat.userData.flash.value = 0; v.ink.lean = 0;
@@ -3577,7 +3634,7 @@ const phaseScene = steady((steps, ev, tk) => phasePlay.play(steps, ev, tk));
 // After every action of yours and at the start of your turn. True = go on.
 async function playPhase(ev) {
   const tk = runToken; if (!ev) return true;
-  const steps = ((STORY_BATTLES[match.fight] || {}).scenes || [])[ev.phase] || [], was = busy;
+  const was = busy; busy = true; await settle(); if (tk !== runToken) return false; const steps = ((STORY_BATTLES[match.fight] || {}).scenes || [])[ev.phase] || [];
   busy = true; sel = insp = target = ringId = null; aim = aimPick = null; ultMode = null; undoStack = []; if (cu) cu.close(); syncGoal(); paintGoalChip(); blog.flush();
   await phaseScene(steps, ev, tk); if (tk !== runToken) return false;
   songPhase = ev.phase; busy = was; syncViews(); syncStatus(); syncGoal(); paintGoalChip(); keepFight(); updateMusic(); return true;
@@ -3825,6 +3882,7 @@ async function endPlayerTurn() {
   const tk = runToken;
   refreshUI();
   coach.note('end');
+  await settle(); if (tk !== runToken) return;
   await bonesTurn(tk); if (tk !== runToken) return; if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
 }
@@ -3964,6 +4022,7 @@ async function runAuto() {
   ringId = null; autoRun = -1; focusGoal.set(0, 0, 0);
   if (state.winner) { finishGame(); return; }
   if (!autoOn) { busy = false; refreshUI(); checkAutoEnd(); return; }
+  await settle(); if (tk !== runToken) return;
   await bonesTurn(tk); if (tk !== runToken) return; if (state.winner) { finishGame(); return; }
   await beginTurn(endTurn(state), tk);
 }
@@ -4412,7 +4471,7 @@ function stepTarget(step) { const l = aimPlan(), i = l.findIndex((p) => p.u.id =
 function jumpList(team) { return state.units.filter((u) => u.alive && u.team === team && views.has(u.id) && !isProp(u) && !(team === 'player' && cfgOf(u).isSymbol)); }
 function jumpTo(u) {
   if (!u || !u.alive || !started || menuOpen || state.winner) return;
-  if (u.team === 'player' && playerCanAct()) select(u.id);
+  if (u.team === 'player' && playerCanAct()) select(u.id); else if (u.team === 'player' && busy && state.turn === 'player') { holdTap({ unitId: u.id }); return; }
   else { if (aim) aim = aimPick = null; sel = null; target = null; insp = u.id; ringId = null; sfx.select(); refreshUI(); lockId = u.id; }
   const p = views.get(u.id).root.position; focusGoal.set(p.x * 0.65, 0, p.z * 0.65); if (u.id !== sel) camLook([u]);
 }
@@ -4494,7 +4553,7 @@ function pick(cx, cy, raw = false) {
   raycaster.setFromCamera(ndc, camera);
   const seen = [...new Set(raycaster.intersectObjects(hitboxes, false).map((h) => h.object.userData.unitId))].map(U).filter((u) => u && u.alive && !unseen(u));
   const g = groundAt(), modes = litNow(), all = anyTileMode(), s = U(sel);
-  const want = (u) => (all ? true : modes === TAP_GOLD ? tilesOf(u).some((t) => litTile(t.x, t.z, TAP_GOLD)) : !!(s && s.team === 'player' && u.team !== 'player' && tilesOf(u).some((t) => litTile(t.x, t.z, ['attack']))));
+  const want = (u) => (all ? true : modes === TAP_GOLD ? tilesOf(u).some((t) => litTile(t.x, t.z, TAP_GOLD)) : !!(s && s.team === 'player' && u.team !== 'player' && tilesOf(u).some((t) => litTile(t.x, t.z, ['attack', 'strike']))));
   const units = seen.map((u) => ({ id: u.id, d: isDome(u) ? 1e4 : offUnit(u, cx, cy), want: want(u), self: u.id === sel && !all && !(aim && aimPick) }));   // a dome only when nobody inside it was meant
   // a 2-slot character's far half has no body part to hit: its tiles count as itself
   const on = g && seenAt(g.x, g.z); if (on && views.has(on.id) && !units.some((q) => q.id === on.id)) units.push({ id: on.id, d: offUnit(on, cx, cy), want: want(on), self: on.id === sel && !all && !(aim && aimPick) });
@@ -4514,8 +4573,20 @@ function onTap(cx, cy) {
   if (gaze) { endLook(); return; }
   if (jumpOpen) { setJump(false); return; }   // a tap on the board just closes the TEAM strip
   if (placing && !menuOpen) { placeTap(pick(cx, cy)); return; }
-  if (!playerCanAct()) return;
+  if (!playerCanAct()) { holdTap(pick(cx, cy)); return; }
   handleHit(pick(cx, cy));
+}
+// v2.255 a tap on somebody while your own action is still on screen isn't lost: it plays the moment the controls are back (frame()).
+// Only picks, never an attack or a step: those always take a tap of their own.
+let nextTap = null;
+function holdTap(hit) {
+  const u = hit && hit.unitId && U(hit.unitId); if (!u || !u.alive || !busy || !started || menuOpen || state.winner || state.turn !== 'player' || autoOn || ultMode || document.body.classList.contains('tmOn')) return;
+  nextTap = { id: u.id, st: state, turn: state.turnNumber, t: performance.now() }; sfx.tick(); fx.ring(uPos(u), u.team === 'player' ? 0xffe08a : 0xff8a7a, { max: 1.2, life: 0.35 });
+}
+function playHeldTap() {
+  if (!nextTap) return; const n = nextTap, u = U(n.id); if (n.st !== state || n.turn !== state.turnNumber || !u || !u.alive || performance.now() - n.t > 3000) { nextTap = null; return; }
+  if (!playerCanAct()) return; nextTap = null; if (aim) return;
+  if (u.team !== 'player') handleHit({ unitId: u.id }); else if (sel !== u.id) select(u.id);
 }
 // What a tap (or the gamepad cursor's A press) on `hit` = {unitId} | {x, z} | null does in a fight.
 function handleHit(hit) {
@@ -4548,10 +4619,13 @@ function handleHit(hit) {
   const s = U(sel);
   if (hit.unitId) {
     const u = U(hit.unitId);
-    if (s && u.team !== s.team && sealedOff(s, u)) logLine('A dome stands between them: nothing gets in or out.', 'p');
+    if (s && u.team !== s.team && !strikes.has(u.id) && sealedOff(s, u)) logLine('A dome stands between them: nothing gets in or out.', 'p');
     if (gp.on && u.id === sel && subsUI.canSub()) { toggleSub(); return; }   // pad: A on the picked piece opens its sub list
     if (u.team === 'player') { if (sel === u.id) deselect(); else select(u.id); return; }
+    if (s && pendMove && pendMove.hit === u.id && target === u.id) { doStrike(); return; }
+    if (s && s.team === 'player' && planStrike(s, u)) { sfx.select(); refreshUI(); return; }
     if (s && canAttack(state, s, u)) {
+      pendMove = null;
       if (target === u.id) { playerAttack(s.id, u.id); return; }
       target = u.id; insp = u.id; sfx.select(); refreshUI(); return;
     }
@@ -4563,8 +4637,8 @@ function handleHit(hit) {
     // A two-tile piece lands so that it covers the tapped tile; tapping either tile of the picked place confirms it.
     const to = landing(tilesOf(s, 0, 0), hit.x, hit.z, (x, z) => moveMap.has(key(x, z)), pendMove && pendMove.id === s.id ? pendMove : null), m = to && moveMap.get(key(to.x, to.z));
     if (m) {
-      if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: s.free && s.free.move ? 0 : m.cost }; sfx.tick(); refreshUI(); return; }
-      pendMove = null; playerMove(s, m.x, m.z); return;
+      if (settings.pathPreview && !oneTapMove && !(pendMove && pendMove.id === s.id && pendMove.x === m.x && pendMove.z === m.z)) { pendMove = { id: s.id, x: m.x, z: m.z, cost: s.free && s.free.move ? 0 : m.cost }; target = null; insp = s.id; sfx.tick(); refreshUI(); return; }
+      pendMove = target = null; insp = s.id; playerMove(s, m.x, m.z); return;
     }
   }
   const roof = state.domes && domeAt(state, hit.x, hit.z); if (roof && insp !== roof.id) { inspectEnemy(roof.id); return; }   // what is this dome?
@@ -4690,7 +4764,7 @@ function gpBack() {
   if (pracTool) { pracTool = null; sfx.deselect(); refreshUI(); return; }
   if (cu && cu.isOpen()) { const b = $('ultBack') || $('ultCancel'); if (b) b.click(); else cu.close(); refreshUI(); return; }
   if (aim) { cancelAim(); return; }
-  if (pendMove) { pendMove = null; sfx.deselect(); refreshUI(); return; }
+  if (pendMove) { if (pendMove.hit) { target = null; insp = sel; } pendMove = null; sfx.deselect(); refreshUI(); return; }
   if (target) { target = null; sfx.deselect(); refreshUI(); return; }
   if (sel || insp) { deselect(); return; }
   if (undoStack.length && playerCanAct()) undo();
@@ -4830,6 +4904,7 @@ function gpHint(h) {
   if (!started || state.winner || state.turn !== 'player' || busy) return h;
   if (ultMode) return 'Ⓐ pick · Ⓐ again or Ⓨ to use · right stick zoom · Ⓑ cancel';
   if (aim) return 'Gold tiles: Ⓐ pick · Ⓐ again to use · Ⓑ cancel';
+  if (pendMove && pendMove.hit) return 'Ⓐ again to walk up and hit · Ⓑ cancel';
   if (target) return 'Ⓐ again to attack · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (inLine(U(sel), pendMove)) return inLine(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
@@ -4859,6 +4934,7 @@ function pcConfirm() {
     if (!aimPick) { const tg = abilityTargets(state, U(aim)); if (tg.length === 1 || tg.every((t) => t.how && !t.to)) { aimPick = { x: tg[0].x, z: tg[0].z, how: tg[0].how }; sfx.select(); refreshUI(); } else sfx.error(); return; }
     startAim(); return;
   }
+  if (pendMove && pendMove.hit) { doStrike(); return; }
   if (sel && target) { playerAttack(sel, target); return; }
   if (pendMove) { const p = pendMove, s = U(sel); pendMove = null; playerMove(s, p.x, p.z); }
 }
@@ -4972,7 +5048,7 @@ $('btnEnd').addEventListener('click', () => {
   if (confirmEnd) { clearTimeout(confirmEnd); confirmEnd = null; }
   endPlayerTurn();
 });
-$('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
+$('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && pendMove && pendMove.hit) doStrike(); else if (playerCanAct() && sel && target) playerAttack(sel, target); });
 $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
 $('btnUndo').addEventListener('click', () => { unlock(); if (aim && playerCanAct()) cancelAim(); else undo(); });
 {   // tap = close / whole map, hold = a quarter turn (and on, every 0.7 s)
@@ -6054,7 +6130,7 @@ function coachTip() {
   const b = STORY_BATTLES[match.fight], s = sel && U(sel), ab = s && !$('btnAbility').classList.contains('hidden') && !$('btnAbility').disabled ? abilityOf(s) : null;
   const h = coach.current({
     lead: CONFIG.monsters[b.lead].name, goal: b.goalText, protect: heroName(), safe: !!(state.goal && state.goal.noKo), round: state.turnNumber, ap: state.ap, stuck: !hasUsefulAction(state),
-    sel: !!s, left: s ? actionsLeft(state, s) : 0, who: s ? cfgOf(s).name : '', canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
+    sel: !!s, left: s ? actionsLeft(state, s) : 0, who: s ? cfgOf(s).name : '', canHit: !!s && attackTargets(state, s).some((q) => canAttack(state, s, q.unit || q)) || (!!s && strikes.size > 0), picked: !!target, path: !!pendMove, ability: ab ? ab.name : null, ult: ultReady(state, 'player')
   });
   if (h && h.glow && $(h.glow)) $(h.glow).classList.add('coachGlow');
   return h && h.text;
@@ -6396,6 +6472,7 @@ async function twoNow() {
   if (!canTurn(state, u)) { startAim(true); return; }
   const ev = performTurn(state, u); if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; target = null; pendMove = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await playTurn(ev); if (tk !== runToken) return;
   busy = false; refreshUI(); checkAutoEnd();
 }
@@ -6403,6 +6480,7 @@ async function snapNow() {
   const u = sel && U(sel), tk = runToken; if (!playerCanAct() || !u) return;
   const ev = performSnap(state, u); if (!ev) { sfx.error(); return; }
   undoStack = []; aim = aimPick = null; target = null; pendMove = null; busy = true; refreshUI();
+  await settle(); if (tk !== runToken) return;
   await playSnap(ev, tk); if (tk !== runToken) return;
   ringId = null; busy = false; refreshUI(); checkAutoEnd();
 }
@@ -6432,7 +6510,7 @@ function frame() {
   const frozen = performance.now() < freezeUntil, dt = frozen ? 0 : Math.min(0.05, raw) * (cine ? cine.scale : 1); T += dt;
   if (ex && ex.active) { ex.frame(Math.min(0.1, raw)); return; }
   if (glLost) return; lateArt();
-  noteTurn(); stepAuto(); const dq = dt * pace();   // dq = the fight's own time (2x), dt = everything that just lives (idle, weather)
+  playHeldTap(); noteTurn(); stepAuto(); const dq = dt * pace();   // dq = the fight's own time (2x), dt = everything that just lives (idle, weather)
   const tl = syncTitle();
   menuLive.update(dt, tl);
   for (const v of views.values()) if (v.status) {
@@ -6554,7 +6632,7 @@ function focusFade(dt) {
     const keep = !focus || isDodge(state) || v.id === focus || v.id === target || v.id === ringId || v.id === lockId || (!settings.fadeFoes && (U(v.id) || {}).team !== 'player');
     const cover = front && front.has(v.id), want = !keep ? Math.min(1 - 0.75 * f, cover ? 0.3 : 1) : 1;
     const fd = v.fade || (v.fade = { o: v.root, a: 1, mats: null });
-    if (v.flashing || Math.abs(fd.a - want) < 0.001) continue;
+    if (v.flashing || v.dying || Math.abs(fd.a - want) < 0.001) continue;
     fd.a = !on ? want : fd.a + Math.sign(want - fd.a) * Math.min(Math.abs(want - fd.a), dt * 4);
     if (fd.a < 0.999 && !fd.mats) matsOn(fd);
     if (fd.mats) { if (fd.a >= 0.999) { fd.a = 1; matsOff(fd); } else setAlpha(fd, fd.a); }
@@ -6738,7 +6816,7 @@ window.__capsule = {
     const r = renderer.domElement.getBoundingClientRect();
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
-  select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
+  select: (id) => select(id), attack: (a, d) => playerAttack(a, d), tails: () => tails.size, strikes: () => [...strikes.keys()], pend: () => pendMove, hit: (id) => handleHit({ unitId: id }), holdTap: (id) => holdTap({ unitId: id }),
   chat: () => chat, say: (k, id, f) => sayFor(k, id, f), voices, bark: (id, l, n) => bark(id, l, n),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
