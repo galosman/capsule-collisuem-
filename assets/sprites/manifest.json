@@ -21,15 +21,15 @@
   ]
  },
  "seraphina": {
-  "h": 2.52, "y0": -0.047, "smooth": true,
+  "h": 2.57, "y0": -0.047, "smooth": true,
   "loops": {
    "idle": {"n": 6, "fps": 5}, "walk": {"n": 4, "fps": 6}, "attack": {"n": 6, "fps": 10, "once": true, "hit": 2},
-   "hit": {"n": 6, "fps": 12, "once": true}, "ko": {"n": 6, "fps": 8, "once": true}
+   "hit": {"n": 6, "fps": 12, "once": true}, "ko": {"n": 6, "fps": 8, "once": true}, "slam": {"n": 6, "fps": 8, "once": true}
   },
   "reuse": {
    "ult": {"from": "idle", "i": [0, 1, 2, 3, 2, 3, 2, 3], "fps": 8, "once": true}, "release": {"from": "attack", "i": [2, 2, 3, 4, 5], "fps": 8, "once": true},
    "skill": {"from": "attack", "i": [0, 0, 1, 2, 2, 3, 4], "fps": 10, "once": true},
-   "bend": {"from": "ko", "i": [1]}, "kneel": {"from": "ko", "i": [2]}, "land": {"from": "ko", "i": [2]}, "leap": {"from": "walk", "i": [0]}, "fist": {"from": "attack", "i": [0]}, "sit": {"from": "ko", "i": [3]}, "lean": {"from": "ko", "i": [4]}, "lie": {"from": "ko", "i": [5]}
+   "bend": {"from": "ko", "i": [1]}, "kneel": {"from": "ko", "i": [2]}, "coil": {"from": "slam", "i": [0]}, "leap": {"from": "slam", "i": [1]}, "fist": {"from": "slam", "i": [2]}, "strike": {"from": "slam", "i": [3]}, "land": {"from": "slam", "i": [4]}, "rise": {"from": "slam", "i": [5]}, "sit": {"from": "ko", "i": [3]}, "lean": {"from": "ko", "i": [4]}, "lie": {"from": "ko", "i": [5]}
   }
  },
  "phattra": {

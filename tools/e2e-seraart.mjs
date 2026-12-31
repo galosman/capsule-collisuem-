@@ -19,8 +19,8 @@ if (!classic) {
   ok(await until(() => ['walk', 'attack', 'hit', 'ko', 'ult', 'skill', 'bend', 'kneel', 'sit', 'lean', 'lie'].every((k) => window.__v.ink.has(k)), null, 40000), 'all her drawings are loaded');
   await wait(1500); ok(await saw('idle') >= 3, 'her fire burns while she stands: ' + await saw('idle')); await shot('commander');
 }
-await ev(() => { const c = window.__capsule, u = c.state.units.find((q) => q.team === 'player' && q.type !== 'symbol'); c.state.ult.player.meter = 999; void c.useUlt({ unitId: u.id }); });
-if (!classic) ok(await until(() => window.__v.ink.state === 'ult' && window.__v.ink.li >= 3, null, 20000), 'her ULT powers the fire up'); await shot('ult'); if (!classic) { ok(await until(() => window.__v.ink.state === 'release', null, 20000), 'and lets it go'); await shot('release'); } await wait(3000); await mine();
+await ev(() => { const c = window.__capsule, u = c.state.units.find((q) => q.team === 'enemy' && q.type !== 'symbol'); c.state.ult.player.meter = 999; void c.useUlt({ x: u.x, z: u.z }); });
+if (!classic) ok(await until(() => ['coil', 'leap'].includes(window.__v.ink.state), null, 20000), 'her ULT: she jumps'); await shot('ult'); if (!classic) { ok(await until(() => ['strike', 'land'].includes(window.__v.ink.state), null, 20000), 'and comes down'); await shot('release'); } await wait(3000); await mine();
 // 2. a piece on the board (The Night Walk, only the fight)
 await ev(() => window.__capsule.quit()); await wait(800); await click('#segMode button[data-v=story]'); await click('#btnChapters'); await wait(300); await click('#btnBeakFight'); await until(() => window.__capsule.started && window.__capsule.match.fight === 'beak'); await wait(3000); await mine(); await spy('huntSeraphina');
 const near = () => ev(() => { const c = window.__capsule, s = c.state, b = s.units.find((u) => u.type === 'beakBoss'), k = window.__u; k.acted = null; k.attackedAt = null; k.actsAt = null; k.abilityUsed = null; s.ap = 9; b.hp = b.maxHp; b.x = k.x; b.z = k.z - 1; for (const u of s.units) if (u !== b && u !== k && u.alive && u.x === b.x && u.z === b.z) { u.x = 0; u.z = 0; } c.syncViews(); return b.id; });

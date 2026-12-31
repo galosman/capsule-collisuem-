@@ -158,7 +158,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.244.1';
+const VERSION = '2.244.2';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1760,28 +1760,28 @@ async function playHeroUlt(ev, u, m, fx) {
   syncStatus(); await sleep(160);
 }
 // v2.243 Seraphina jumps, comes down with her fist of fire, and every Quota around her stops. `back` = the commander, who returns to the base.
-// Drawings: leap, fist and land (manifest, borrowed from her walk, attack and knock-out until there is a sheet of the jump itself).
+// Drawings = Justin's jump slam sheet (v2.244.2): coil, leap, fist (up in the air), strike (coming down), land, rise.
 const p0 = (t) => world(t.x, t.z);
 async function playSlam(v, from, to, ev, col, fx, back = false) {
   const I = v && v.ink, pose = (k) => { if (I && I.has(k)) { v.castUntil = gameNow() + 9000; I.setFrame(k); } }, tk = runToken;
   const jump = async (a, b, high, fight) => {
     if (!v) return; const far = a.distanceTo(b); if (far > 0.05) await faceTo(v, a, b, 90);
-    pose('land'); sfx.windup(); await tween(fight ? 170 : 90, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.2 * k, 1 + 0.12 * k));
+    pose('coil'); sfx.windup(); await tween(fight ? 260 : 120, (k) => v.body.scale.set(1 + 0.05 * k, 1 - 0.08 * k, 1 + 0.05 * k));
     sfx.swoosh(); fx.ring(a, col, { max: 1.5, life: 0.4 }); fx.burst(up(a, 0.1), col, { count: 16, speed: 1.8, size: 0.2, life: 0.5 }); pose('leap');
-    await tween((fight ? 330 : 240) + far * 35, (k) => { const e = ease.out(k); v.root.position.lerpVectors(a, b, e * 0.72); v.root.position.y = a.y + e * high; v.body.scale.set(1 - 0.08 * e, 1 + 0.12 * e, 1 - 0.08 * e); });
-    const top = v.root.position.clone(); if (fight) { pose('fist'); await tween(130, (k) => { v.root.position.y = top.y + Math.sin(k * Math.PI) * 0.12; }); }
-    await tween(fight ? 130 : 180, (k) => v.root.position.lerpVectors(top, b, k * k)); v.root.position.copy(b); v.body.scale.set(1, 1, 1);
+    await tween((fight ? 330 : 240) + far * 35, (k) => { const e = ease.out(k); v.root.position.lerpVectors(a, b, e * 0.72); v.root.position.y = a.y + e * high; v.body.scale.set(1 - 0.03 * e, 1 + 0.05 * e, 1 - 0.03 * e); });
+    const top = v.root.position.clone(); if (fight) { pose('fist'); await tween(230, (k) => { v.root.position.y = top.y + Math.sin(k * Math.PI) * 0.12; }); pose('strike'); }
+    await tween(fight ? 190 : 180, (k) => v.root.position.lerpVectors(top, b, k * k)); v.root.position.copy(b); v.body.scale.set(1, 1, 1);
   };
   await jump(from, to, 2.6, true); if (tk !== runToken) return;
   pose('land'); sfx.stomp(1.2); sfx.crit(); fx.kick(0.6); fx.flash(up(to, 0.5), 0xe4f6ff, { size: 4.4 }); fx.crack(to, col, { size: 5, hold: 2.2 });
   for (const t of ev.area) { const w = world(t.x, t.z), d = w.clone().sub(to).setY(0); fx.burst(up(w, 0.2), col, { count: 14, speed: 2.8, size: 0.28, life: 0.7 }); if (d.lengthSq() > 0.01) fx.burst(up(w, 0.1), 0xff4a5a, { count: 5, speed: 2, size: 0.18, life: 0.6 }); }
   for (let i = 0; i < 2; i++) { fx.ring(to, i ? 0xffffff : col, { max: 2.4 + i, life: 0.65 }); }
-  if (v) await tween(170, (k) => v.body.scale.set(1 + 0.14 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.14 * (1 - k)));
+  if (v) await tween(170, (k) => v.body.scale.set(1 + 0.08 * (1 - k), 1 - 0.12 * (1 - k), 1 + 0.08 * (1 - k)));
   const hits = (ev.hits || []).filter((h) => !h.fogged); await Promise.all(hits.map(async (h, i) => { await sleep(i * 55); await abilityHitFx(h, col, true); }));
   syncStatus();
   for (const id of ev.halted || ev.units || []) { const o = U(id), w = views.get(id); if (!o || !o.alive || unseen(o)) continue; const q = uPos(o); fx.ring(q, 0x8fd4ff, { max: 1.3, life: 0.6 }); if (w) w.dirty = true; fx.text('STOPPED', up(q, 1.25), { color: '#bfe6ff', size: 0.72, life: 1.5 }); await sleep(70); }
-  await finishHits(hits, col); if (tk !== runToken) return; await sleep(260);
-  if (back) { await jump(to, from, 1.8, false); if (tk !== runToken) return; if (v && v.facing !== undefined) { v.facing = initialFacing(U(v.id)); v.root.rotation.y = v.facing; } }
+  await finishHits(hits, col); if (tk !== runToken) return; if (!back) pose('rise'); await sleep(260);
+  if (back) { await jump(to, from, 1.8, false); if (tk !== runToken) return; pose('rise'); await sleep(160); if (v && v.facing !== undefined) { v.facing = initialFacing(U(v.id)); v.root.rotation.y = v.facing; } }
   if (v) { v.castUntil = 0; if (I) I.setFrame(restFrame(v)); }
 }
 const stopText = (hits, on, mine) => { const n = on.length; return (hits.length ? hits.filter((h) => !h.fogged).map((h) => nm(U(h.unitId)) + ' −' + h.damage).join(', ') : 'nobody was there') + (n ? '. ' + n + (n === 1 ? ' Quota' : ' Quotas') + ' stopped until ' + (mine ? 'their' : 'your') + ' next turn is over: no skills, no ULTs, ' + Math.round(100 * HALT.cut) + '% weaker.' : '.'); };

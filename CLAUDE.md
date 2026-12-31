@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.244.1** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.244.2** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -675,7 +675,7 @@ Current version: **2.244.1** (marker: `<meta name="game-version">`, "VERSION x.y
   - On the field (`play: 'slam'`, squad character + `roadSera` in her story fights): leaps to a free tile within 3 and stays there, 20 damage to every enemy in the 3x3. `huntSeraphina` (London Beak) has none on purpose, that fight is unchanged. Clean Slate + Art Cleanse stay.
   - As the commander (`performUlt` id 'slam', 'area'): out of the base into any 3x3 and back, 18 damage, twice per fight, never the enemy commander. At 14 damage she won only 45% of duels.
   - Quota stopped = `status.halt` (`halted(u)`, `cmdHalted`): no skills, no transform, no ULT (a commander caught by the squad character: their ULT waits too), -20% ATK and DEF, until their next turn is over; they still walk and hit. Clean Slate, Offering and commander Therma's Clear Head take it off. A new way to use a Quota has to ask `halted`.
-  - Jump drawings are borrowed (manifest `reuse` leap / fist / land). When Justin's sheet comes (prompt: /mnt/project-files/commanders/seraphina-grown/jump-slam-prompt.md), cut real ones under those names and drop the lines.
+  - v2.244.2 Justin's jump slam sheet is in (`slam.jpeg` next to her other originals, cut by tools/cut-grown-sera.py): one loop `slam`, manifest `reuse` names its six drawings coil / leap / fist / strike / land / rise for `playSlam`.
   - Sims: squad character 5v5 54 to 56%, Quick Quota 56 to 59%; commander in duels 66 to 47% (others 46 to 53), circle about 52%. Rafi's bandits a bit stronger to keep that fight as hard (71%, was 67).
   - Tests `tests/heroes.test.mjs`, `tools/e2e-slam.mjs W H tag` (ART=classic, URL env without a query for live). e2e32 "empty meter: the list" failed before this too.
 - The smuggler, ROUGH VERSION (v2.244, Justin 2026-12-30): last fight of the chapter `southJob`, in the foundry, TESTERS ONLY. `#btnSmugFight` = JUST THE FIGHT. Replaces the older notes that the chapter stops at the vault door and that Kwame has one string at a time.
