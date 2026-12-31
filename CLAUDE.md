@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.247.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.248.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -691,6 +691,9 @@ Current version: **2.247.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Kwame, everywhere: up to 3 strings at once (`STRING.max`), the oldest goes. Free modes as before (47 to 53% of 400 fights each), other story fights too.
   - Sims `node tools/smuggler-sim.mjs 200` (CASES='[{"need":2},{"need":3}]', HP=, LV=): stand-in wins 38% with 3 strings (52% before he went from 380 / 33 to 400 / 36 HP / ATK for her jump slam; his health hardly matters, ATK does), 98% with 2 (he is tied up the first turn and hardly ever plays).
   - Tests `tests/smuggler.test.mjs`, `tools/e2e-smuggler.mjs W H tag` (ART=classic, URL env without a query for live).
+- Cancelling a skill (v2.248, Justin 2026-12-30: "Lucien's ability or rio should be easier to cancel"; how = Claude's picks): while a skill is being aimed the UNDO button is a wide ✕ CANCEL in the place of UNDO + CAM (`#dock.aiming`, `cancelAim()`), so there is always a way out, also with a spot picked. After it was used, UNDO takes back any skill that hurt nobody and put nothing on the board (`canTakeBack`: heals, marks, Rio's Bounty Mark + Quick-Draw), in order with the moves. ULTs keep their own ✕.
+  - Quick-tap box (Justin: "Lucien doesn't have the quick tap box for her abilities ... idk who else"; read as the faces of the ULT bar): `#quickBox` in the info card's place while any skill is aimed, a face per person it can go on (×n = how many it catches), arrows for directions and free tiles; tap = aim, same one again = go; LB / RB, arrows, Tab, number keys walk it. `quickPlan()` in main.js builds it from `abilityTargets`, so a new skill has it by itself. Skills on oneself have none.
+  - Test `tools/e2e-cancel.mjs W H tag` (PART=all = every character's box, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

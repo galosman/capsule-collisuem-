@@ -23,7 +23,7 @@ import { isHero, personOf, crossDamage } from './heroes.js';
 import { createPairPlay } from './pairPlay.js';
 import { createRioPlay, paintPoster } from './rioPlay.js';
 import { RIO } from './rio.js';
-import { hunterOf, watchLane, laneShot, watchDamage, deadEyeDmg } from './rules.js';
+import { mendees, hunterOf, watchLane, laneShot, watchDamage, deadEyeDmg } from './rules.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
 import { createDomePlay, domeHint, stackText } from './domePlay.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
@@ -159,7 +159,7 @@ import { initPrefight } from './prefightUI.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.247.0';
+const VERSION = '2.248.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1163,7 +1163,7 @@ function updateCard() {
   if (!c.special && !c.ability && !c.turnsInto && !c.isSymbol && !c.isProp) lines.push('No ability — relies on raw stats.');
   const sk = $('cSkill'); sk.textContent = lines.join('\n'); sk.style.display = lines.length ? '' : 'none'; sk.style.whiteSpace = 'pre-line';
   if (pf) pf.syncCardPic(u);
-  card.classList.remove('hidden');
+  card.classList.remove('hidden'); paintQuick(card);
   document.documentElement.style.setProperty('--cardH', (card.offsetHeight + 10) + 'px');
 }
 let placing = null;   // before the fight: { move, pick: unit id | null, from: {id: {x, z}}, note, go() } (see "placement + subs")
@@ -1336,7 +1336,7 @@ function refreshUI() {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
     btnX.style.fontSize = /\w{10,}/.test(aimName(s)) && innerWidth < 900 ? '10px' : '';   // a long word has to fit in one line
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'PICK A TARGET') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1358,7 +1358,8 @@ function refreshUI() {
   $('btnEnd').disabled = !act; $('btnEnd').classList.toggle('glow', act && (stuck || state.ap === 0));
   if (!confirmEnd) $('btnEnd').textContent = prac() && !pracOpts().foe ? 'SKIP TURN' : 'END TURN';
   if (prac() && mine && pracOpts().free) { $('turnBadge').textContent = 'FREE ROAM'; $('apNum').textContent = '∞ AP'; dots.innerHTML = ''; }
-  $('btnUndo').disabled = !act || !undoStack.length;
+  { const b = $('btnUndo'), c = !!(act && aim); $('dock').classList.toggle('aiming', c); b.disabled = !c && (!act || !undoStack.length);   // while aiming a skill UNDO is CANCEL
+    if (b.dataset.cancel !== String(c)) { b.dataset.cancel = c; b.innerHTML = c ? '✕ CANCEL' : '↶<small>UNDO</small>'; b.setAttribute('aria-label', c ? 'Cancel the skill' : 'Undo'); } }
   $('btnMusic').classList.toggle('off', !musicEnabled()); $('btnMusic').setAttribute('aria-pressed', String(musicEnabled()));
   updateMusic();
 
@@ -1584,11 +1585,53 @@ function abilityPreview(s, fore = null) {
 const opposing = (t) => (t === 'player' ? 'enemy' : 'player');
 // Rimeback's skill is two things in one: what the picked tile would make of it.
 function aimName(s) { const ab = abilityOf(s); if (ab.id === 'stringLoop') return ab.name; if (aimPick && aimPick.how) return aimPick.how === 'fire' ? 'Fire up' : 'Calm down'; return ab.cage && aimPick && abilityTargets(state, s).some((t) => t.cage && t.x === aimPick.x && t.z === aimPick.z) ? 'Ice Cage' : ab.name; }
+// v2.248 Out of an ability before it is used, whatever is picked. The character stays selected. CANCEL (the UNDO button while aiming),
+// a tap that can't be a target, B, Esc and right click all end up here.
+function cancelAim() { aim = aimPick = null; sfx.deselect(); refreshUI(); }
+// v2.248 The quick-tap box: while a skill is aimed, the info card's place shows everybody it can go on as a face (tap = aim there,
+// the same face again = go). Skills that need a direction or a free tile get an arrow instead. Built from abilityTargets, so a new
+// skill has it by itself. -> [{id, u?, at: {x, z, how?}, n, on}]
+let quickAt = null;   // the box that was tapped last
+function quickPlan() {
+  const s = aim && playerCanAct() && U(aim); if (!s || s.id !== sel || !abilityOf(s)) return [];
+  const ab = abilityOf(s), tg = abilityTargets(state, s); if (ab.kind === 'self' || tg.every((t) => t.how && !t.to)) return [];
+  const same = (t) => aimPick && t.x === aimPick.x && t.z === aimPick.z && (!t.to || t.how === aimPick.how), now = tg.find(same), show = (l) => [...new Set(l)].filter((u) => u && !unseen(u));
+  const got = (t) => show(t.to ? [t.unitId, t.to.unitId].map(U) : t.cage ? [U(t.cage)] : t.area ? mendees(state, s, t.x, t.z) : t.pair ? t.pair.map(U) : t.unitId ? [U(t.unitId)] : ab.kind === 'wall' || !t.lane ? [] : t.lane.map((p) => seenAt(p.x, p.z)).filter((u) => u && u !== s && !isProp(u) && (ab.id === 'nova' || u.team !== s.team)));
+  const lit = now ? got(now) : [], by = new Map(), arrows = new Map(), far = (t, u) => Math.hypot(t.x - u.x, t.z - u.z);
+  for (const t of tg) {
+    const c = got(t);
+    for (const u of c) { const b = by.get(u.id), first = !t.pair || t.unitId === u.id; if (first && (!b || (t.area && (c.length > b.n || (c.length === b.n && far(t, u) < far(b.at, u)))))) by.set(u.id, { id: u.id, u, at: t, n: t.area || t.lane && !t.cage ? c.length : 1, on: lit.includes(u) }); }
+    if (!c.length || ab.id === 'quickDraw') {   // no face to show: which way
+      const d = t.dir || [Math.sign(t.x - s.x), Math.sign(t.z - s.z)], id = t.dir ? 'd' + t.dir : 'c' + t.x + ',' + t.z;
+      if (!arrows.has(id)) arrows.set(id, { id, d, at: t, len: t.lane ? t.lane.length : 1, on: !!now && (t.dir ? String(now.dir) === String(t.dir) : same(t)) });
+    }
+  }
+  if (ab.id === 'quickDraw') return [...arrows.values()];
+  return [...by.values()].sort((a, b) => b.n - a.n || (a.u.team === 'player') - (b.u.team === 'player') || a.u.hp / a.u.maxHp - b.u.hp / b.u.maxHp).concat([...arrows.values()]);
+}
+function quickTap(id) {
+  const p = quickPlan().find((q) => q.id === id), s = U(aim); if (!p) return false;
+  const again = quickAt === id && aimPick && aimPick.x === p.at.x && aimPick.z === p.at.z; quickAt = id; gpCur.x = p.at.x; gpCur.z = p.at.z;
+  if (p.at.to) return stringTap(s, abilityTargets(state, s), p.u, p.u.x, p.u.z);
+  if (again) playerAbility(s.id, p.at.x, p.at.z); else { aimPick = { x: p.at.x, z: p.at.z }; sfx.select(); refreshUI(); }
+  return true;
+}
+function quickStep(step) { const l = quickPlan(); if (!l.length || l[0].at.to) return false; const i = l.findIndex((p) => p.id === quickAt); quickTap(l[i < 0 ? (step > 0 ? 0 : l.length - 1) : (i + step + l.length) % l.length].id); return true; }
+function paintQuick(card) {
+  let box = $('quickBox'); if (!aim) quickAt = null; const list = quickPlan();
+  if (!box) { box = document.createElement('div'); box.id = 'quickBox'; card.appendChild(box); box.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-q]'); if (b) quickTap(b.dataset.q); }); }
+  card.classList.toggle('quick', !!list.length); if (!list.length) { box.innerHTML = ''; return; }
+  const row = box.firstChild, x = row ? row.scrollLeft : 0, me = U(aim), a = scrOf(world(me.x, me.z));
+  const turn = (d) => { const b = scrOf(world(me.x + d[0], me.z + d[1])); return Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI); };
+  box.innerHTML = '<div class="aimPics">' + list.map((p) => p.u ? '<button data-q="' + p.id + '" class="' + (p.u.team === 'enemy' ? 'e' : 'm') + (p.on ? ' on' : '') + '" aria-label="' + nm(p.u) + '"><img alt="" src="' + unitThumb(p.u, 96) + '"><b>' + nm(p.u) + '</b><s><i style="width:' + Math.max(4, Math.round(100 * p.u.hp / p.u.maxHp)) + '%"></i></s>' + (p.n > 1 ? '<em>×' + p.n + '</em>' : '') + '</button>'
+    : '<button data-q="' + p.id + '" class="way' + (p.on ? ' on' : '') + '" aria-label="Direction"><span style="transform:rotate(' + turn(p.d) + 'deg)">➜</span><b>' + p.len + ' tile' + (p.len > 1 ? 's' : '') + '</b></button>').join('') + '</div>';
+  box.firstChild.scrollLeft = x;
+}
 function startAim(two = false) {
   const s = U(sel); if (!playerCanAct() || !s) return;
   if (!aim && two === true && cfgOf(s).ability2) { aimTwo = true; s.sk2 = 1; } else if (!aim) aimTwo = false;
   if (!abilityOf(s) && s.id === (domer() || {}).id) { if (!cu.openDomes()) sfx.error(); return; }
-  if (aim) { if (aimPick) { playerAbility(s.id, aimPick.x, aimPick.z, aimPick.how); return; } aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
+  if (aim) { if (aimPick) playerAbility(s.id, aimPick.x, aimPick.z, aimPick.how); else cancelAim(); return; }
   const why = abilityBlocked(state, s), tg = abilityTargets(state, s);
   if (why || !tg.length) { delete s.sk2; sfx.error(); return; }
   aim = s.id; target = null;
@@ -1619,12 +1662,18 @@ function aimTap(hit) {
   if (aimPick && (aimPick.x === x && aimPick.z === z || (t.lane && !t.cage && t.lane.some((p) => p.x === aimPick.x && p.z === aimPick.z)))) { playerAbility(s.id, aimPick.x, aimPick.z); return true; }
   aimPick = { x, z }; sfx.select(); refreshUI(); return true;
 }
+// v2.248 UNDO also takes back a skill, as long as it hurt nobody and put nothing on the board or took it off (a heal, a mark, a watched line).
+function canTakeBack(snap, evs) {
+  return evs.every((e) => !(e.hits || []).length) && snap.units.length === state.units.length && !state.winner &&
+    snap.units.every((b) => { const a = U(b.id); return a && a.alive === b.alive && a.down === b.down && a.hp >= b.hp; });
+}
 async function playerAbility(unitId, x, z, how) {
-  const u = U(unitId), tk = runToken;
+  const u = U(unitId), tk = runToken, snap = cloneState(state);
   const evs = performAbility(state, u, x, z, how); coach.note('ability');
   if (!evs) { sfx.error(); return; }
   if (isDodge(state)) { const d = dodgeFoe(state); if (d.status) delete d.status.mark; if (storyEnding(tk)) return; }   // v2.139 the one move that ends it
-  undoStack = []; aim = aimPick = null; target = null; busy = true; refreshUI();
+  if (canTakeBack(snap, evs)) { undoStack.push(snap); undoMarks.set(snap, blog.mark()); } else undoStack = [];
+  aim = aimPick = null; target = null; busy = true; refreshUI();
   for (const ev of evs) { await playAbility(ev); if (tk !== runToken) return; }
   await playDive(diveIfHurt(state)); if (tk !== runToken) return;
   if (!await playPhase(phaseShift(state))) return;
@@ -4304,6 +4353,7 @@ function jumpTo(u) {
 function jump(team, step) {
   if (!started || menuOpen || state.winner || (ex && ex.active)) return;
   if (ultMode) { stepTarget(step); return; }
+  if (aim && quickStep(step)) return;
   let list = jumpList(team); if (!list.length) return;
   if (team === 'player' && playerCanAct()) { const ready = list.filter((u) => u.id === sel || canStillAct(state, u)); if (ready.some((u) => u.id !== sel)) list = ready; }   // v2.158 pieces that are finished are skipped
   const cur = team === 'player' ? (sel || lockId) : (lockId || insp);
@@ -4426,7 +4476,7 @@ function handleHit(hit) {
   }
   if (aim) {
     if (hit && aimTap(hit)) return;
-    aim = aimPick = null; sfx.deselect(); refreshUI(); return;   // tapping elsewhere cancels the ability
+    cancelAim(); return;   // tapping elsewhere cancels the ability
   }
   if (!hit) { deselect(); return; }
   const s = U(sel);
@@ -4573,7 +4623,7 @@ function gpHit() { const o = seenAt(gpCur.x, gpCur.z); return o ? { unitId: o.id
 function gpBack() {
   if (pracTool) { pracTool = null; sfx.deselect(); refreshUI(); return; }
   if (cu && cu.isOpen()) { const b = $('ultBack') || $('ultCancel'); if (b) b.click(); else cu.close(); refreshUI(); return; }
-  if (aim) { aim = aimPick = null; sfx.deselect(); refreshUI(); return; }
+  if (aim) { cancelAim(); return; }
   if (pendMove) { pendMove = null; sfx.deselect(); refreshUI(); return; }
   if (target) { target = null; sfx.deselect(); refreshUI(); return; }
   if (sel || insp) { deselect(); return; }
@@ -4790,6 +4840,7 @@ function pcDigit(n) {
   if (!started || state.winner || menuOpen || (ex && ex.active) || pcCovered() || document.body.classList.contains('tmOn')) return false;
   const { root, loose } = pcModal(); if (root && !loose) return false;
   if (ultMode) { const p = aimPlan()[n - 1]; if (p) aimAt(p.u.id); return true; }
+  if (aim) { const p = quickPlan()[n - 1]; if (p) { quickTap(p.id); return true; } }
   const u = jumpList('player')[n - 1]; if (u) jumpTo(u); return true;
 }
 // nothing of a fight is on: keys show no badges and the camera keys do nothing
@@ -4857,7 +4908,7 @@ $('btnEnd').addEventListener('click', () => {
 });
 $('btnAttack').addEventListener('click', () => { unlock(); if (playerCanAct() && sel && target) playerAttack(sel, target); });
 $('btnAbility').addEventListener('click', () => { unlock(); startAim(); });
-$('btnUndo').addEventListener('click', () => { unlock(); undo(); });
+$('btnUndo').addEventListener('click', () => { unlock(); if (aim && playerCanAct()) cancelAim(); else undo(); });
 {   // tap = close / whole map, hold = a quarter turn (and on, every 0.7 s)
   const b = $('btnView'); let t = null, held = false;
   const stop = () => { clearInterval(t); t = null; };
@@ -6604,7 +6655,7 @@ window.__capsule = {
   knock,
   get cam() { return { sky: sky.on ? { zoom: sky.zoom, settled: sky.settled, ...sky.pose } : null, zoom: camZoom, go: !!camGo, target: controls.target.toArray(), dist: camera.position.distanceTo(controls.target), fit: fitDist, bird: birdEye, ring: ringId, mode: camMode, eff: camLast, pov: povId, fov: camera.fov, pos: camera.position.toArray(), dir: camDir.toArray() }; }, cycleCam: () => cycleCam(),
   get rush() { return rush && pace(); }, get gaze() { return gaze; }, look: (id) => startLook(U(id)), endLook, turnCam,
-  get aiming() { return aim; }, placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
+  get aiming() { return aim; }, quick: () => quickPlan().map((p) => ({ id: p.id, n: p.n || 0, on: p.on })), placing: () => placing && { move: placing.move, pick: placing.pick, tap: (x, z) => { const o = unitAt(state, x, z); placeTap(o ? { unitId: o.id } : { x, z }); }, start: placeStart }, homeLines: () => homeGroup.children.length, zonesDrawn: () => homeKey, aimTap: (x, z) => aimTap({ x, z }), endTurn: () => endPlayerTurn(),
   get musicTheme() { return currentTheme(); }, musicTrack: () => trackInfo(), rain: () => rain.state(),
   screenOf(x, z, yOff = 0.3) {
     const p = world(x, z); p.y += yOff; p.project(camera);

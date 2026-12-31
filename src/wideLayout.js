@@ -35,7 +35,7 @@ const CSS = `
   /* action cluster bottom-right */
   #dock{left:auto;right:var(--sR);bottom:var(--sB);width:var(--clW);display:flex;gap:8px}
   #dock button{min-height:58px}
-  #btnUndo,#btnView{width:66px;flex:none}
+  #btnUndo,#btnView{width:66px;flex:none}#dock.aiming #btnUndo{width:140px}
   #btnAbility,#btnAttack{flex:1.2}#btnEnd{flex:1.5}
   #ultBtn{left:auto!important;right:calc(var(--sR) + 132px)!important;bottom:var(--rowB)!important}
   #btnDanger{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;right:calc(var(--sR) + 66px);bottom:calc(var(--rowB) + 4px);z-index:7;width:56px;height:56px;min-height:0;padding:0;border-radius:50%;border:1.5px solid #ff7f93;background:#1a0d14e6;color:#ffc2cb;font:900 9.5px system-ui,-apple-system,sans-serif;letter-spacing:.06em;line-height:1.1;pointer-events:auto}
