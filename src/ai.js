@@ -10,8 +10,8 @@ import { worthCalling } from './deadCall.js';
 import { FIRE } from './fireTherma.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { critKill } from './multiHit.js';
-import { STRING, stringBy } from './stringLoop.js';
-import { stringFelt, wantsCleanse } from './rules.js';
+import { STRING } from './stringLoop.js';
+import { stringFelt, wantsCleanse, wrapOf, washable, downedOf } from './rules.js';
 import { SHIELD, shieldTiles } from './thermaMoods.js';
 import { shieldBlocked, shieldOf, underMoodDome, tilesOf } from './rules.js';
 import {
@@ -351,7 +351,7 @@ function shieldChoice(state, ctx, prof, u) {
 // String Loop: the best pair he can tie right now, {score, t} or null. Two foes: what this turn's swings would do twice over (tied first,
 // then hit). A foe and somebody of ours who is about to be hit: what comes back. A foe at a wall: a turn it can't come closer.
 function stringChoice(state, ctx, prof, u, targets) {
-  const old = stringBy(state, u), care = 0.5 + prof.danger, team = livingUnits(state, u.team).filter((a) => !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0);
+  const care = 0.5 + prof.danger, team = livingUnits(state, u.team).filter((a) => !isProp(a) && !cfgOf(a).isSymbol && cfgOf(a).atk > 0);
   const swings = (f, ap, all) => team.flatMap((a) => {   // all = he hasn't thrown yet, so his own two blows are still there
     const c = cfgOf(a), n = a === u && !all ? swingsLeft(state, a) - 1 : swingsLeft(state, a), d = chebyshev(a, f), far = d > c.range;
     return n > 0 && d <= c.range + (movableTiles(state, a).length ? c.move : 0) ? Array(n).fill({ dmg: previewDamage(state, a, f).normal * (far ? 0.6 : 1), cost: CONFIG.attackCost + (far ? 1 / n : 0) }) : [];
@@ -362,7 +362,6 @@ function stringChoice(state, ctx, prof, u, targets) {
   let best = null;
   for (const t of targets) {
     const a = unitById(state, t.unitId), b = t.to.unitId && unitById(state, t.to.unitId); let v, now = 0;
-    if (old && b && [old.a, old.b].includes(a.id) && [old.a, old.b].includes(b.id)) continue;   // v2.229 these two are tied already
     if (b && a.team !== u.team && b.team !== u.team) {
       if (a.id > b.id) continue;
       const before = Math.max(sum(a, state.ap, true), sum(b, state.ap, true)), f = sum(a, state.ap - STRING.cost) >= sum(b, state.ap - STRING.cost) ? a : b, m = f === a ? b : a, after = sum(f, state.ap - STRING.cost), extra = Math.min(m.hp, after * STRING.carry);
@@ -382,7 +381,6 @@ function stringChoice(state, ctx, prof, u, targets) {
       v = Math.max(...reach.map((o) => previewDamage(state, a, o).normal)) * 0.25 * care - 1;
     }
     if (!now) v -= own;
-    if (old && !now) v -= 2;   // the string that is up would fall
     if (!best || v + now * 20 > best.score + best.now * 20) best = { score: v, now, t };
   }
   return best;
@@ -1063,11 +1061,40 @@ function washStep(s) {
   const d = chebyshev(h, b), m = movableTiles(s, h).filter((t) => chebyshev(t, b) < d).sort((p, q) => chebyshev(p, b) - chebyshev(q, b) || p.cost - q.cost)[0];
   return m ? { type: 'move', unitId: h.id, x: m.x, z: m.z } : null;
 }
+// a boss you have to tie up (wrapBoss.js), for auto play and the sims: get the downed ones back up, Kwame ties, Seraphina cleanses in the window.
+const nearer = (s, u, to, fit = () => true) => {
+  const d = chebyshev(u, to), cost = (t) => (s.tell && s.tell.tiles.some((q) => q.x === t.x && q.z === t.z) ? 4 : 0) + chebyshev(t, to) * 2 + t.cost * 0.5;
+  const m = movableTiles(s, u).filter((t) => !t.slide && (chebyshev(t, to) < d || fit(t))).sort((p, q) => (fit(q) - fit(p)) || cost(p) - cost(q))[0]; return m ? { type: 'move', unitId: u.id, x: m.x, z: m.z } : null;
+};
+function wrapStep(s) {
+  const mine = livingUnits(s, 'player'), b = s.units.find((u) => u.alive && wrapOf(s, u)); if (!b) return null;
+  const lie = downedOf(s, 'player').sort((p, q) => (s.goal.needs || []).includes(q.type) - (s.goal.needs || []).includes(p.type));
+  for (const h of lie.length ? mine : []) {
+    const ab = abilityOf(h); if (!ab || !ab.heal || h.abilityUsed === s.turnNumber + ':player' && ab.once) continue;
+    for (const o of lie) {
+      const t = abilityTargets(s, h).find((q) => q.unitId === o.id || (q.area && q.area.some((k) => k.x === o.x && k.z === o.z))); if (t) return { type: 'ability', unitId: h.id, x: t.x, z: t.z };
+      if (!abilityBlocked(s, h) && s.ap > ab.cost) { const far = ab.range + (ab.radius || 0), m = chebyshev(h, o) > far && nearer(s, h, o, (q) => chebyshev(q, o) === far); if (m) return m; }
+    }
+  }
+  const sera = mine.find((u) => (abilityOf(u) || {}).id === 'cleanse');
+  if (sera && washable(s, b) && !abilityBlocked(s, sera)) {
+    if (abilityTargets(s, sera).some((t) => t.unitId === b.id)) return { type: 'ability', unitId: sera.id, x: b.x, z: b.z };
+    if (s.ap > abilityOf(sera).cost) { const m = nearer(s, sera, b); if (m) return m; }
+  }
+  const k = !(s.goal.bound > 0) && mine.find((u) => (abilityOf(u) || {}).id === 'stringLoop');
+  if (k && !abilityBlocked(s, k)) {
+    const w = abilityTargets(s, k).filter((t) => t.unitId === b.id), worth = (t) => (t.how[0] === 't' ? 3 : (unitById(s, t.to.unitId) || {}).team === 'enemy' ? 1 : t.to.unitId === k.id ? 2 : 0);
+    if (w.length) { const t = w.sort((p, q) => worth(q) - worth(p))[0]; return { type: 'ability', unitId: k.id, x: t.x, z: t.z, how: t.how }; }
+    const m = chebyshev(k, b) > abilityOf(k).range && nearer(s, k, b, (q) => chebyshev(q, b) === abilityOf(k).range); if (m) return m;
+  }
+  return null;
+}
 export function planAction(state, team, level = 'normal', rng = Math.random, style = null) {
   useBoard(state);
   if (state.winner || state.turn !== team) return { type: 'end' };
   if (KILLER.on && level !== 'easy') { const win = winningBlow(state, team); if (win) return win; }
   if (team === 'player' && wantsCleanse(state)) { const c = washStep(state); if (c) return c; }
+  if (team === 'player' && state.goal && state.goal.wrap && state.ap > 0) { const c = wrapStep(state); if (c) return c; }
   const dead = deadStep(state, team); if (dead) return dead;   // skeletons walk and hit for free, so also with no AP left
   const freeLeft = livingUnits(state, team).some((u) => u.free && (u.free.move || (u.free.attack && attackTargets(state, u).length)));
   if (state.ap <= 0 && !freeLeft) return freeSkill(state, team) || lastOption(state, team) || { type: 'end' };

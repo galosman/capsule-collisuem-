@@ -20,6 +20,7 @@ import { CITY_TEAM } from './cityTeam.js';
 import { PET_UNITS } from './quotaBeast.js';
 import { RAFI_UNITS } from './rafiRoad.js';
 import { JOB_UNITS } from './southFactory.js';
+import { SMUGGLER_UNITS } from './smugglerBoss.js';
 import { THERMA_FIRE } from './fireTherma.js';
 import { THERMA_MOODS } from './thermaMoods.js';
 import { THERMA_ICE } from './iceTherma.js';
@@ -35,6 +36,7 @@ export const STORY_UNITS = {
   ...RESCUE_UNITS,   // v2.192 Therma's first rescue (thermaRescue.js)
   ...PET_UNITS,   // v2.232 the Quota beast (quotaBeast.js)
   ...JOB_UNITS,   // v2.238 the smuggler's people (southFactory.js)
+  ...SMUGGLER_UNITS,   // v2.240 the smuggler himself, rough version (smugglerBoss.js)
   ...RAFI_UNITS,   // v2.183 Rafi and the bandits (rafiRoad.js)
   ...ROAD_UNITS,   // v2.177 the toll bridge (seraRoad.js)
   ...HUNT_UNITS,   // v2.147 Seraphina hunts London Beak (beakHunt.js)

@@ -6,9 +6,9 @@
 // Justin's: the S class talk (Therma "I can't think of a better supporting cast for Kwame than you and Lucy", Lucy "Me?", Therma
 // "I'd go myself if I wasn't sooo mayor.", Sora "She's a busy gal."), Kwame leading the way, a pretty hard boss BEFORE the search
 // for London Beak, then London Beak, then the ceremony. THE SMUGGLER HIMSELF IS JUSTIN'S, he is still working on him: in here
-// nobody knows his name, his face or what he can do (tested), and the chapter stops at the vault door. When he exists: his fight goes
-// into the foundry (map ARENAS.facFoundry in arenas.js, look `facFoundry`) as the last step, `part` in the mission goes away, and
-// ...CHEER_STEPS (southCheer.js: the town celebrates outside, then the mother with her child) go right behind it.
+// nobody knows his name, his face or what he can do (tested). His fight in the foundry is a ROUGH VERSION: smugglerBoss.js has his
+// numbers and says what is Justin's; he is a black shape without a name and doesn't say a word. After it comes the chapter southCheer
+// (the town celebrates outside, then the mother with her child).
 // Claude's picks, not confirmed: every other line, what he smuggles, the way through the factory, all three fights.
 import { SOUTH } from './southZone.js';
 import { ROAD_WARROOM } from './rafiRoad.js';
@@ -97,7 +97,8 @@ export const FOUNDRY_ZONE = {
   ...bare, id: 'facfoundry', name: 'The Foundry', short: 'THE FOUNDRY', theme: 'facFoundry', w: 17, h: 15, walls: [2, 1], spawn: { x: 8.5, z: 13.4, face: PI },
   rects: [[0, 0, 16, 1, '#'], [0, 0, 0, 14, '#'], [0, 14, 16, 14, 'W'], [16, 2, 16, 14, 'W'], [3, 4, 13, 12, '~'], [6, 6, 10, 10, '.'], [8, 4, 8, 5, '='], [8, 11, 8, 12, '='], [3, 8, 5, 8, '='], [11, 8, 13, 8, '=']],
   cells: [[8, 8, 'D'], [1, 2, 'q'], [2, 2, 'q'], [15, 2, 'x'], [14, 2, 'x'], [15, 3, 'b'], [6, 6, 'a'], [10, 10, 'a'], [1, 13, 'x'], [15, 13, 'x']],
-  spots: [{ id: 'f-vault', x: 8.5, z: 3, r: 1.7, act: 'GO CLOSER', sub: 'THE VAULT DOOR', glint: true, until: 'seen:sj-vault' }]
+  spots: [{ id: 'f-vault', x: 8.5, z: 3, r: 1.7, act: 'GO CLOSER', sub: 'THE VAULT DOOR', glint: true, until: 'seen:sj-vault' }],
+  encounters: [{ id: 'facboss', type: 'smBoss', x: 8.5, z: 2.6, name: 'Behind the Door', human: true, team: [], gold: 0, blurb: 'The door is open.', when: 'seen:sj-vault', until: 'won:facboss' }]
 };
 export const JOB_ZONES = { jobwar: JOB_WARROOM, southJob: JOB_SOUTH, facyard: YARD_ZONE, facdock: DOCK_ZONE, facroofs: ROOFS_ZONE, fachall: HALL_ZONE, facfoundry: FOUNDRY_ZONE };
 
@@ -256,12 +257,20 @@ export const JOB_SCENES = {
     S('Lucy. Stay behind us.'),
     L('I was already behind you. I’m behind you right now.'),
     N('On the other side, somebody pulls the first bolt.')
+  ],
+  // After his fight. Plain on purpose: he and what becomes of him are Justin's.
+  'sj-after': [
+    N('Quiet. Only the iron is still running.', { focus: { x: 8.5, z: 6 } }),
+    K('Those knots hold.', { focus: null }),
+    S('Lucy?'),
+    L('Everybody’s standing. Don’t ask me how.'),
+    K('Then let’s go outside.')
   ]
 };
 
 export const JOB_MISSION = {
-  id: 'southJob', zone: 'jobwar', name: 'S Class', base: 'seraphina', party: ['huntGuard', 'roadLucien'], chapter: true, part: 'The man behind that door is still being made.',
-  art: ['roadSera', 'roadLucien', 'huntGuard', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'smGuard', 'smRunner', 'smLookout', 'smForeman', 'smOperator', 'mkBrute', 'mkLookout', 'ldnThief', 'ldnDocker', 'ldnCoalman', 'ldnWasher', 'ldnConstable', 'ldnBoss', 'ldnSweep', 'southCart', 'stoker', 'kwame', 'sora', 'tcRafi', 'tcNadia'],
+  id: 'southJob', zone: 'jobwar', name: 'S Class', base: 'seraphina', party: ['huntGuard', 'roadLucien'], chapter: true,
+  art: ['roadSera', 'roadLucien', 'huntGuard', 'roadRafi', 'roadKwame', 'roadSora', 'roadNadia', 'smGuard', 'smRunner', 'smLookout', 'smForeman', 'smOperator', 'smBoss', 'mkBrute', 'mkLookout', 'ldnThief', 'ldnDocker', 'ldnCoalman', 'ldnWasher', 'ldnConstable', 'ldnBoss', 'ldnSweep', 'southCart', 'stoker', 'kwame', 'sora', 'tcRafi', 'tcNadia'],
   coda: 'Nobody writes the boss’s name. They just leave a blank line.',
   steps: [
     { k: 'scene', id: 'sj-brief', zone: 'jobwar', stand: [12.5, 10.9, -PI / 2] },
@@ -285,7 +294,9 @@ export const JOB_MISSION = {
     { k: 'scene', id: 'sj-quiet', zone: 'fachall' },
     { k: 'walk', zone: 'fachall', id: 'sj-heat', to: [17.5, 2.8], r: 1.5, goal: 'Go where it’s hot' },
     { k: 'scene', id: 'sj-foundry', zone: 'facfoundry', stand: [8.5, 13.4, PI] },
-    { k: 'spot', zone: 'facfoundry', spot: 'f-vault', scene: 'sj-vault', goal: 'Cross the iron to the vault door' }
+    { k: 'spot', zone: 'facfoundry', spot: 'f-vault', scene: 'sj-vault', goal: 'Cross the iron to the vault door' },
+    { k: 'battle', zone: 'facfoundry', fight: 'facboss', auto: true, goal: 'Stop the man behind the door' },
+    { k: 'scene', id: 'sj-after', zone: 'facfoundry' }
   ]
 };
 

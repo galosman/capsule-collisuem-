@@ -16,6 +16,7 @@ import { TOLL_BATTLE } from './seraRoad.js';
 import { PET_BATTLE } from './quotaBeast.js';
 import { RAFI_BATTLE } from './rafiRoad.js';
 import { JOB_BATTLES } from './southFactory.js';
+import { SMUGGLER_BATTLE } from './smugglerBoss.js';
 import { RESCUE_BATTLE } from './thermaRescue.js';
 import { VALEN_BATTLE } from './valenFight.js';
 import { SERPENT } from './serpentTuning.js';
@@ -121,6 +122,7 @@ export const STORY_BATTLES = {
   valen: VALEN_BATTLE,   // v2.208 three phases (valenFight.js)
   petbeast: PET_BATTLE,   // v2.232 the Quota beast that was meant to be low level (quotaBeast.js)
   ...JOB_BATTLES,   // v2.238 the ironworks: yard, roofs, machine hall (southFactory.js)
+  facboss: SMUGGLER_BATTLE,   // v2.240 the smuggler, tied up first (smugglerBoss.js)
   rafi: RAFI_BATTLE,   // v2.183 keep Rafi standing (rafiRoad.js)
   toll: TOLL_BATTLE,   // v2.177 the toll bridge (seraRoad.js)
   beak: HUNT_BATTLE,   // v2.147 Seraphina and London Beak (beakHunt.js)

@@ -17,6 +17,7 @@ for (const id of ids) {
   for (let i = 0; i < N; i++) {
     const b = STORY_BATTLES[id], rng = mulberry32(5000 + i), pool = b.lend.slice().sort(() => rng() - 0.5);
     const so = storyBattle(id, pool); if (so.story.goal && so.story.goal.snares) so.story.goal = { ...so.story.goal, snares: so.story.goal.snares.slice(0, process.env.TRAPS === undefined ? 3 : +process.env.TRAPS) };
+    if (so.story.goal && so.story.goal.wrap) so.story.goal = { ...so.story.goal, wrap: { ...so.story.goal.wrap, ...(process.env.NEED ? { need: +process.env.NEED } : {}), ...JSON.parse(process.env.WRAP || '{}') } };   // v2.240 the smuggler: NEED=2, WRAP='{"tear":0}'
     const pts = +(process.env.LV || 0), s = createState({ seed: i, ...so, grown: pts ? grownFor({ protector: Math.ceil(pts / 3), striker: Math.ceil((pts - 1) / 3), tactician: Math.floor(pts / 3) }, id) : null });
     let n = 0;
     while (!s.winner && n++ < 200) {

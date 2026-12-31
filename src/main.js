@@ -14,7 +14,7 @@ import {
   performRecall, performBones, raiseRest, callable, callerOf, fallenOf, fallenWait, risingNow, wakeBones, isBones, CLASS_INFO, shotStyle, shotPlan, SHOT_STYLES, parriesLeft, parryChance, movedOut, attackedOut, doneFor, actionsLeft, BIG_TURNS, bigTurnsFor, movableTiles, attackTargets, reachable, previewDamage, performMove, performAttack, diveIfHurt, phaseShift, phaseWaits, wantsCleanse, moodHeld, canDive, ultDodged, endTurn, hasUsefulAction, canAttack,
   ROSTER, openTesterUnits, ORIGINAL_TEAM, TEAM_SIZE, abilityOf, abilityTargets, kingNeeds, abilityBlocked, performAbility, abilityDamage, novaDamage, laneTiles, unitAt, tilesOf, covers, isGiant, footprintOf, teamSlots, squadCost, isValidTeam, randomTeam, squadOk, SQUAD_AP,
   ultDef, swapped, rowsOf, doomedBy, inRing, medicPiece, medicOf, treeCut, symbolOf, ultReady, ultUsed, ultTargets, performUlt, sandsVictims, fogged, teamFogged, hiddenNow, inStealth, STEALTH, commanderOfTeam, isFrozen, ultCd, stunned, isProp, stimCost, MARK_MULT, formationAllies,
-  MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
+  wrapOf, knots, bound, downedOf, MONSTER_ULTS, ULT_RULE, mUltArea, heroCaught, hasBoost, monsterUltOf, ultById, mUltReady, mUltUnits, ultPct, mUltPct, mUltLeft, mUltCharged, ultLeft, ultThisTurn, mUltSpent, mUltBlocked, mUltTargets, jetAt, performMonsterUlt, zonesOf, performSnap, fillRage, canSnap, rageFull, furyOf, hasRage, lastCallKills, holdList, panicList, panicFoes, lifeLeft, caughtAlone, arcOptions,
   rewritten, pileOnFoes, pileDamage, matchEl, rewriteArea, rewriteVictims, spotted, ultAreaTiles, ultAreaVictims, waveDamage, penalty, ultMaxSize,
   fieldLeader, inBounds, justIn, overWater, mustLand, tired, hoversAt,
 } from './rules.js';
@@ -158,7 +158,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.243.0';
+const VERSION = '2.244.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -688,8 +688,8 @@ function syncViews() {
   for (const u of state.units) {
     let v = views.get(u.id); if (!v && u.alive) { v = createView(u); if (state.bench && u.face == null && !isDome(u)) { v.facing = initialFacing(u); v.root.rotation.y = v.facing; } } if (!v) continue;
     const p = uPos(u);
-    v.walk = false; v.root.position.copy(p); v.root.visible = u.alive; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
-    v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = !(isDome(u) && DOMES_CONFIG[u.type].solid); v.dirty = true;
+    v.walk = false; v.root.position.copy(p); v.root.visible = u.alive || u.down > 0; v.root.scale.setScalar(1); v.body.scale.set(1, 1, 1); v.body.position.set(0, 0, 0);
+    v.frac = v.shown = v.ghost = u.hp / u.maxHp; v.hp.sprite.visible = !(isDome(u) && DOMES_CONFIG[u.type].solid); v.dirty = true; if (u.down > 0) lieDown(v); else if (v.lying) getUp(v);
   }
 }
 // Frees the old board's GPU buffers on rebuild (cached obstacle parts are marked shared and kept).
@@ -1308,6 +1308,7 @@ function refreshUI() {
     if (p.close) txt += ' · <span class="res">POINT-BLANK −40%</span>';
     for (const o of stringFelt(state, t, p.normal)) if (!unseen(o.unit)) txt += ' · <span class="' + (o.unit.team === 'enemy' ? 'adv' : 'res') + '">STRING ' + nm(o.unit) + ' −' + o.damage + '</span>';
     if (p.squad) txt += ' · <span class="res">SQUAD +2 DEF</span>';
+    if (wrapOf(state, t) && !bound(state, t)) txt += ' · <span class="res">NOT TIED UP −' + Math.round(100 - 100 * state.goal.wrap.shell) + '%</span>';
     if (p.line) txt += ' · <span class="res">HOLD THE LINE −30%</span>';
     if (s.hype) txt += ' · <span class="adv">HYPED +' + Math.round(CMD.hypeDmg * 100) + '%</span>';
     if (p.moodDome) txt += ' · <span class="res">THERMA\'S DOME −' + Math.round(100 * SHIELD.cut) + '%</span>';
@@ -1498,8 +1499,9 @@ function showFore(f) {
 function stringPreview(s, ab, pick) {
   const head = '<b>' + ab.name + '</b> · ' + ab.cost + ' AP'; if (!pick) return head + ' — tap who to tie';
   const a = U(pick.unitId), b = pick.to.unitId ? U(pick.to.unitId) : null, foe = (o) => o.team !== s.team, n = (o) => '<b>' + nm(o) + '</b>', pc = Math.round(100 * STRING.carry) + '%', R = '<b style="color:#d8452e">';
-  if (!b) return n(a) + ' ⟷ ' + ropeName(pick.to) + ': ' + R + 'can\'t walk</b> next turn';
-  const both = n(a) + ' ⟷ ' + n(b) + ': '; if (foe(a) && foe(b)) return both + R + pc + '</b> of each hit spreads';
+  const boss = [a, b].find((o) => o && wrapOf(state, o)), left = boss ? state.goal.wrap.need - knots(state) - 1 : 0, knot = boss && n(boss) + ' ⟷ ' + (b ? n(boss === a ? b : a) : ropeName(pick.to)) + ': ' + (left > 0 ? 'string ' + (knots(state) + 1) + ' of ' + state.goal.wrap.need : R + 'TIED UP</b> for ' + state.goal.wrap.turns + ' turns');
+  if (!b) return boss ? knot : n(a) + ' ⟷ ' + ropeName(pick.to) + ': ' + R + 'can\'t walk</b> next turn';
+  if (boss) return knot; const both = n(a) + ' ⟷ ' + n(b) + ': '; if (foe(a) && foe(b)) return both + R + pc + '</b> of each hit spreads';
   if (!foe(a) && !foe(b)) return both + 'they <b style="color:#1f9a86">split every hit</b>';
   const [f, o] = foe(a) ? [a, b] : [b, a]; return both + nm(f) + ' feels ' + R + pc + '</b> of every hit on ' + nm(o) + (isBoss(state, f) ? ' · walks free if it leaves' : '');
 }
@@ -1511,7 +1513,7 @@ function abilityPreview(s, fore = null) {
   if (!pick) return '<b>' + ab.name + '</b> · ' + (ab.again || !ab.cost ? 'FREE' : ab.cost + ' AP') + ' — pick a gold tile';
   const dmgList = (list) => list.map((w) => nm(w) + ' <b>' + w.d + '</b>' + (w.d >= lifeLeft(s, w, ab.id) ? ' <span style="color:#ff6b81">KO</span>' : '')).join(' · ');
   if (ab.id === 'fortify') return '<b>Fortify</b>: +60% DEF until your next turn · cannot move';
-  if (ab.id === 'regrowth') { const n = livingUnits(state, s.team).filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
+  if (ab.id === 'regrowth') { const n = [...livingUnits(state, s.team), ...downedOf(state, s.team)].filter((a) => a !== s && chebyshev(a, s) === 1 && a.hp < a.maxHp).length; return '<b>Regrowth</b>: heals ' + n + ' adjacent all' + (n === 1 ? 'y' : 'ies') + ' +' + ab.heal; }
   if (ab.id === 'mend') return '<b>' + ab.name + '</b>: everybody of yours in the marked 3x3 · once per turn';
   if (ab.id === 'decree') return '<b>' + ab.name + '</b> on ' + nm(U(pick.unitId)) + ': +' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn';
   if (ab.id === 'attend') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> for ' + nm(t) + ': ' + { free: 'frees them from whatever holds them', shield: 'a shield that takes ' + ab.ward + ' damage', heal: '+' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP', power: '+' + Math.round(CMD.hypeDmg * 100) + '% damage and +1 move this turn' }[kingNeeds(state, s, t)] + ' · once per turn'; }
@@ -1533,7 +1535,7 @@ function abilityPreview(s, fore = null) {
   if (ab.id === 'mark') return '<b>Mark Target</b> on ' + nm(U(pick.unitId)) + ': takes +25% damage from everything for 2 turns';
   if (ab.id === 'spot') return '<b>Spotted</b> on ' + nm(U(pick.unitId)) + ': your next hit on it deals <b>DOUBLE</b> · fades after your next turn';
   if (ab.id === 'waypoint') return '<b>Waypoint</b>: swap places with ' + nm(U(pick.unitId));
-  if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> on ' + (t === s ? 'herself' : nm(t)) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP · clears stun, freeze, burn, Mark, Spotted'; }
+  if (ab.id === 'offering') { const t = U(pick.unitId); return '<b>' + ab.name + '</b> on ' + (t === s ? 'herself' : nm(t)) + ': +' + Math.min(ab.heal, t.maxHp - t.hp) + ' HP' + (t.down ? ' · <b style="color:#1f9a86">back on their feet</b>' : ' · clears stun, freeze, burn, Mark, Spotted'); }
   if (ab.id === 'soothe') { const f = U(pick.unitId), n = livingUnits(state, f.team).filter((o) => o !== f && !isProp(o) && !cfgOf(o).isSymbol && (o.fume || 0) < SOOTHE.cap).length; return '<b>' + ab.name + '</b>: ' + nm(f) + ' <span style="color:#7a5fe0">CALMED</span>, no attack next turn' + (n ? ' · <span style="color:#d8452e">' + n + ' other' + (n > 1 ? 's' : '') + ' +' + Math.round(100 * SOOTHE.anger) + '% damage</span>' : ''); }
   if (pick.how) {   // v2.205 nobody left to talk to: herself
     const calm = pick.how === 'calm', list = calm ? GLASSES.still : GLASSES.fire, n = Math.round(100 * list[ab.again ? list.length - 1 : (calm ? stillOf(s) : fireOf(s)) + 1]);
@@ -1544,6 +1546,7 @@ function abilityPreview(s, fore = null) {
     return '<b>' + ab.name + '</b>: ' + who.map((o) => nm(o) + ' <b style="color:' + (calm ? '#7a5fe0' : '#d8458a') + '">' + (calm ? '−' : '+') + to(o) + '%</b>').join(' · ') + (calm ? ' damage through their next turn' : ' damage this turn') + moodPreview(s, ab, calm);
   }
   if (ab.id === 'stayBack') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult), who = holdList(state, s, t); return '<b>' + ab.name + '</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + (who.length ? ' · can\'t walk next turn: <b style="color:#2f86cc">' + who.map(nm).join(', ') + '</b>' : ' · can\'t be held right now') + ' · no counter'; }
+  if (ab.id === 'cleanse' && wrapOf(state, U(pick.unitId))) return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <b>−' + Math.round(U(pick.unitId).maxHp * state.goal.wrap.wash) + '</b> · whatever armor he has · once while he is tied up';
   if (ab.id === 'cleanse') return '<b>' + ab.name + '</b>: ' + nm(U(pick.unitId)) + ' <span style="color:#8df0a7">SET FREE</span> · the Quota comes off, out of the fight unhurt';
   if (ab.id === 'horusStrike') { const t = U(pick.unitId), d = abilityDamage(state, s, t, ab.mult); return '<b>Horus Strike</b>: ' + nm(t) + ' <b>' + d + '</b>' + (d >= lifeLeft(s, t) ? ' <span style="color:#ff6b81">KO</span>' : '') + ' · ignores half DEF · no counter, no Pile-On'; }
   if (ab.id === 'holdLine') return '<b>Hold the Line</b>: allies next to ' + nm(s) + ' take 30% less until your next turn · he can\'t move';
@@ -1926,7 +1929,7 @@ async function playMultHits(ev, col) {
     const bits = [...part(ev.hits, (h) => nm(U(h.unitId)) + ' −' + h.damage), ...part(ev.drains, (d) => nm(U(d.unitId)) + ' −' + d.damage), ...part(ev.heals, (h) => nm(U(h.unitId)) + ' +' + h.heal)];
     if (m && bits.length) logNote(m.name + ': ' + bits.join(', ') + '.', ev.team === 'player' ? 'p' : 'e');
   }
-  for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av || unseen(a)) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
+  (ev.heals || []).forEach(helpedUp); for (const h of ev.heals || []) { const a = U(h.unitId), av = views.get(h.unitId); if (!a || !av || unseen(a)) continue; const q = uPos(a); fx.text('+' + h.heal, q, { color: '#7fe0a2' }); fx.ring(q, 0x7fe0a2, { max: 1.1, life: 0.5 }); setFrac(av, h.hpAfter / a.maxHp); av.dirty = true; }
   if ((ev.heals || []).length) sfx.select();
   for (const d of ev.drains || []) { const a = U(d.unitId), av = views.get(d.unitId); if (!a || !av) continue; fx.text('-' + d.damage + ' FRENZY', uPos(a), { color: '#ff6a80', size: 0.8 }); setFrac(av, d.hpAfter / a.maxHp); av.dirty = true; }
   const hits = (ev.hits || []).filter((h) => !h.fogged);
@@ -2508,12 +2511,42 @@ async function setFree(v, q) {
   await tween(620, (k) => { if (m) m.opacity = 1 - k * k; else v.body.scale.setScalar(1 - k); v.root.position.y = y + 0.35 * k; });
   v.root.visible = false; v.root.position.y = y; if (m) { m.opacity = 1; m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; m.needsUpdate = true; } else v.body.scale.setScalar(1);
 }
+// Down, not out (wrapBoss.js): they stay on the ground where they fell, and stand up again when somebody heals them.
+function lieDown(v, play = false) {
+  v.lying = true; v.hp.sprite.visible = false; clearTimeout(v.flashTimer); v.flashing = null;
+  if (!v.ink) { v.body.rotation.x = -1.35; return 0; }
+  v.ink.mat.userData.flash.value = 0; v.ink.lean = 0; const q = v.ink.seq && v.ink.seq('ko');
+  if (q) return v.ink.play('ko', play ? 0 : q.tex.length - 1); if (v.ink.has('ko')) v.ink.setFrame('ko'); else v.ink.lean = 1.35; return 0;
+}
+function getUp(v) { v.lying = false; if (v.ink) { v.ink.lean = 0; v.ink.setFrame('idle'); } else v.body.rotation.x = 0; }
+function helpedUp(h) {
+  const u = U(h.unitId), v = views.get(h.unitId); if (!h.up || !u || !v) return;
+  const p = uPos(u); v.root.position.copy(p); v.root.visible = true; getUp(v); v.frac = v.shown = v.ghost = 0; setFrac(v, h.hpAfter / u.maxHp); v.hp.sprite.visible = true; v.dirty = true;
+  fx.text('BACK UP', up(p, 1), { color: '#8df0a7', size: 0.9, life: 1.5 }); fx.ring(p, 0x8df0a7, { max: 1.8, life: 0.6 }); logLine('<b>' + nm(u) + '</b> is back on their feet.', sideOf(u));
+}
+async function playGone(ev) {
+  for (const id of ev.ids) {
+    const u = U(id), v = views.get(id); if (!u || !v) continue; await camWait([u], 120); const p = uPos(u);
+    sfx.death(); fx.text('OUT', up(p, 0.5), { color: '#ff8a7a', size: 0.9, life: 1.4 }); fx.burst(up(p, 0.3), 0x9a8f86, { count: 24, speed: 1.6 }); logLine('Nobody got to <b>' + nm(u) + '</b> in time.', sideOf(u), 'ko');
+    await sleep(500); v.root.visible = false; getUp(v);
+  }
+}
+// The boss tears a rope off, or the window is over and he breaks out of all of them.
+async function playRopes(ev) {
+  const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return; await camWait([u], 150); const p = uPos(u), loose = ev.type === 'loose';
+  if (loose) sfx.windup(); await tween(loose ? 420 : 240, (k) => { if (v.ink) v.ink.lean = 0.12 * Math.sin(k * 22) * (1 - k * 0.4); }); if (v.ink) v.ink.lean = 0;
+  sfx.block(); fx.kick(loose ? 0.5 : 0.2); fx.burst(up(p, 0.9), 0xffd98a, { count: loose ? 46 : 18, speed: loose ? 4 : 2.4, size: 0.2 });
+  if (loose) { sfx.rumble(); fx.ring(p, 0xff8a5a, { max: 3.2, life: 0.7 }); }
+  fx.text(loose ? 'BREAKS LOOSE' : 'TEARS ONE OFF', up(p, 1.2), { color: '#ff9a7a', size: loose ? 1.1 : 0.8, life: 1.5 }); paintGoalChip();
+  if (loose) { for (const h of ev.hits) await abilityHitFx(h, 0xff8a5a); await finishHits(ev.hits, 0xff8a5a); }
+  logLine('<b>' + nm(u) + '</b> ' + (loose ? 'breaks out of every string.' + (ev.hits.length ? ' ' + ev.hits.map((h) => nm(U(h.unitId)) + ' −' + h.damage).join(', ') + '.' : '') : 'tears a string off. ' + ev.left + ' left.'), 'e'); await sleep(280);
+}
 async function deathAnim(v, color) {
   if (v && isDome(U(v.id))) { await domeFx.shatter(v); return; }
   const by = ringId;
   const fallen = v && views.get(v.id) === v && U(v.id);
   if (fallen && CONFIG.monsters[fallen.type].caught) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(500); return; }   // v2.149 beaten, not dead: caughtPlay.js goes on from here
-  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].shrinks ? 'shrinks back down.' : CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : 'is knocked out.'), sideOf(fallen), 'ko');
+  if (fallen && !isProp(fallen)) blog.defer('✖ ' + (fallen.team === 'player' ? 'Your ' : 'Enemy ') + '<b>' + nm(fallen) + '</b> ' + (CONFIG.monsters[fallen.type].shrinks ? 'shrinks back down.' : CONFIG.monsters[fallen.type].escapes ? 'sinks out of sight.' : fallen.down > 0 ? 'goes down.' : 'is knocked out.'), sideOf(fallen), 'ko');
   if (fallen && started) noteKo(match.tale || (match.tale = []), state, fallen.id, by, koHow);
   { const T = fallen && fallOf(); if (T && T.hero === fallen.type) { v.hp.sprite.visible = false; if (v.ink && v.ink.has('hit')) v.ink.setFrame('hit'); fx.kick(0.3); sfx.crit(); await sleep(400); return; } }   // she doesn't fade away: fallPlay.js goes on from here
   if (v) await maybeFinish(v);
@@ -2521,6 +2554,7 @@ async function deathAnim(v, color) {
   if (fallen && callable(state, fallen) && !isBones(fallen)) { const c = callerOf(state, fallen.team); logLine('<b>' + nm(c) + '</b> can bring <b>' + nm(fallen) + '</b> back ' + (fallenWait(state, fallen) ? 'once his ULT is full (' + mUltPct(state, c) + '%).' : c.team === 'player' ? 'with his ULT: the number where they fell shows the turns left.' : 'soon: watch the number where they fell.'), sideOf(fallen)); }
   v.hp.sprite.visible = false; sfx.death();
   const p = v.root.position.clone();
+  if (fallen && fallen.down > 0) { fx.kick(0.3); await sleep(lieDown(v, true) + 200); fx.text('DOWN', up(p, 0.5), { color: '#ffb0a0', size: 1, life: 1.6 }); logLine('<b>' + nm(fallen) + '</b> is down. Any heal gets them back up, until the end of your next turn.', 'p'); await sleep(260); return; }
   if (fallen && CONFIG.monsters[fallen.type].shrinks) {   // v2.232 beaten, not dead: the ink runs off and the little one sits there
     if (v.ink && v.ink.seq && v.ink.seq('ko')) await sleep(v.ink.play('ko') + 250);
     fx.kick(0.3); fx.burst(up(p, 0.8), 0x4a2478, { count: 60, speed: 3, size: 0.32, life: 1 }); fx.ring(p, 0x8a4ad8, { max: 3, life: 0.9 });
@@ -2772,7 +2806,7 @@ async function showAbility(ev, fx, sfx) {
     syncStatus(); await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));
     logLine('<b>' + nm(u) + '</b> fortifies (+60% DEF).', side);
   } else if (ev.id === 'regrowth') {
-    sfx.heal(); fx.ring(p, 0x8df0a7, { max: 3.0, life: 0.8 });
+    sfx.heal(); ev.heals.forEach(helpedUp); fx.ring(p, 0x8df0a7, { max: 3.0, life: 0.8 });
     for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     await sleep(450);
     logLine('<b>' + nm(u) + '</b> casts Regrowth: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
@@ -2780,7 +2814,7 @@ async function showAbility(ev, fx, sfx) {
     const at = world(ev.at.x, ev.at.z), R = MEND.radius + 0.5, blue = 0x5cc8f0, green = 0x8df0a7;
     if (ev.at.x !== u.x || ev.at.z !== u.z) { sfx.shoot(); await fx.projectile(up(p, 1.0), up(at, 0.4), blue, 240); }
     sfx.heal(); fx.ring(at, blue, { max: R * 1.5, life: 0.8 }); after(130, () => fx.ring(at, green, { max: R * 1.15, life: 0.7 })); fx.burst(up(at, 0.4), blue, { count: 26, speed: 2.4, size: 0.2 });
-    for (const h of ev.heals) { const o = U(h.unitId), w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / o.maxHp); w.dirty = true; } if (unseen(o)) continue; const q = uPos(o); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), green, { count: 14, speed: 1.4 }); await sleep(70); }
+    ev.heals.forEach(helpedUp); for (const h of ev.heals) { const o = U(h.unitId), w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / o.maxHp); w.dirty = true; } if (unseen(o)) continue; const q = uPos(o); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), green, { count: 14, speed: 1.4 }); await sleep(70); }
     await sleep(380);
     logLine('<b>' + nm(u) + '</b> shares a drawing: ' + ev.heals.map((h) => nm(U(h.unitId)) + ' +' + h.heal).join(', ') + '.', side);
     const f = ev.heals.map((h) => U(h.unitId)).find((o) => o !== u); if (f) sayFor('help', u.id, f.id);
@@ -2882,8 +2916,9 @@ async function showAbility(ev, fx, sfx) {
     const t = U(ev.targetId), w = views.get(t.id), q = uPos(t), paints = [0xff8a6a, 0xffd24a, 0x5fd0c8, 0x8fa8ff, 0xf6a8d0];
     await faceTo(v, p, q, 140); sfx.windup(); if (v.ink && v.ink.seq && v.ink.seq('attack')) v.ink.play('attack');
     for (const c of paints) { fx.projectile(up(p, 1.0), up(q, 0.5 + Math.random() * 0.8), c, 260); await sleep(55); }
-    await sleep(220); sfx.heal(); if (w) w.hp.sprite.visible = false;
+    await sleep(220); sfx.heal(); const big = ev.hits && ev.hits.length; if (w && !big) w.hp.sprite.visible = false;
     paints.forEach((c, i) => { fx.ring(q, c, { max: 1.2 + i * 0.35, life: 0.6 + i * 0.08 }); fx.burst(up(q, 0.7), c, { count: 12, speed: 2.2, size: 0.2, life: 0.9 }); });
+    if (big) { await sleep(200); for (const h of ev.hits) await abilityHitFx(h, 0x8df0a7, true); await finishHits(ev.hits, 0x8df0a7); logLine('<b>' + nm(u) + '</b> washes part of the Quota off ' + nm(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + '.', side); paintGoalChip(); return; }
     await sleep(260); sfx.bright(); fx.flash(up(q, 1.1), 0xffffff, { size: 2.6 }); fx.text('CLEANSED', up(q, 0.9), { color: '#8df0a7', size: 0.8, life: 1.5 });
     if (ev.held) { if (w && w.ink) await tween(420, (k) => { w.ink.lean = 1.3 * ease.out(k); }); logLine('<b>' + nm(u) + '</b> washes the Quota off ' + nm(t) + '. They fall over and lie still.', side); await sleep(300); return; }   // v2.232 what happens now is the next phase's scene
     if (w) await setFree(w, q);
@@ -2898,7 +2933,7 @@ async function showAbility(ev, fx, sfx) {
     sfx.select(); if (w) w.dirty = true; v.dirty = true;
     logLine('<b>' + nm(u) + '</b> follows the compass and swaps places with ' + nm(t) + '.', side);
   } else if (ev.id === 'offering') {  // Tray Servant: heal + cleanse
-    sfx.heal(); fx.ring(p, 0xf4e2a8, { max: 1.6, life: 0.5 });
+    sfx.heal(); ev.heals.forEach(helpedUp); fx.ring(p, 0xf4e2a8, { max: 1.6, life: 0.5 });
     for (const h of ev.heals) { if (unseen(U(h.unitId))) continue; const q = world(h.at.x, h.at.z); fx.text('+' + h.heal, q, { color: '#8df0a7' }); fx.burst(up(q, 0.6), 0xf4e2a8, { count: 18, speed: 1.4 }); const w = views.get(h.unitId); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
     if (ev.cleansed) fx.text('CLEANSED', up(uPos(U(ev.targetId)), -0.5), { color: '#f4e2a8', size: 0.7, life: 1.1 });
     syncStatus(); await sleep(260);
@@ -2963,8 +2998,10 @@ async function showAbility(ev, fx, sfx) {
     const a = U(ev.targetId), b = ev.to.unitId ? U(ev.to.unitId) : null, far = [a, b].find((o) => o && o !== u) || a, q = uPos(far), end = b ? uPos(b) : world(ev.to.x, ev.to.z);
     await faceTo(v, p, q, 140); sfx.swoosh(); await tween(260, (k) => { if (v.ink) v.ink.lean = -0.16 * Math.sin(k * Math.PI) * screenSide(q.clone().sub(p).setY(0), 1); });
     if (v.ink) v.ink.lean = 0; sfx.block(); for (const at of [uPos(a), end]) fx.ring(at, 0xffd98a, { max: 1.3, life: 0.45 });
-    fx.text(b ? 'TIED' : 'HELD', up(uPos(a), -0.4), { color: '#ffd98a', size: 0.75, life: 1.1 }); await sleep(260);
-    logLine('<b>' + nm(u) + '</b> ties ' + nm(a) + ' to ' + (b === u ? 'himself' : b ? nm(b) : 'the ' + ropeName(ev.to)) + '.', side);
+    const boss = ev.tie && ev.tie.knot && [a, b].find((o) => o && wrapOf(state, o)), full = ev.tie && ev.tie.bound;
+    fx.text(boss ? (full ? 'TIED UP!' : knots(state) + ' / ' + state.goal.wrap.need) : b ? 'TIED' : 'HELD', up(uPos(boss || a), boss ? 1.1 : -0.4), { color: '#ffd98a', size: full ? 1.3 : boss ? 1 : 0.75, life: full ? 1.9 : 1.1 });
+    if (full) { fx.kick(0.4); sfx.crit(); fx.ring(uPos(boss), 0xffd98a, { max: 3, life: 0.8 }); syncGoal(); paintGoalChip(); await sleep(400); } await sleep(260);
+    logLine('<b>' + nm(u) + '</b> ties ' + nm(a) + ' to ' + (b === u ? 'himself' : b ? nm(b) : 'the ' + ropeName(ev.to)) + '.', side); if (full) logLine('<b>' + nm(boss) + '</b> can\'t move for ' + state.goal.bound + ' turns. Now hit him with everything, Art Cleanse first.', side);
   } else if (ev.id === 'holdLine') {   // v2.41 Bram plants his feet
     sfx.block(); fx.kick(0.12); fx.ring(p, 0xc8a06a, { max: 2.6, life: 0.6 }); fx.burst(up(p, 0.2), 0xb89a7a, { count: 26, speed: 2.2 });
     await tween(220, (k) => v.body.scale.set(1 + 0.12 * Math.sin(k * Math.PI), 1 - 0.1 * Math.sin(k * Math.PI), 1 + 0.12 * Math.sin(k * Math.PI)));
@@ -3004,7 +3041,7 @@ async function showAbility(ev, fx, sfx) {
       sfx.crit(); fx.slash(up(q, 0.8), blue, { size: 2 }); if (ev.wiped) fx.text('WIPED CLEAN', up(q, 1.25), { color: '#bfe8ff', size: 0.75, life: 1.3 }); syncStatus();
       for (const h of ev.hits) await abilityHitFx(h, blue, true); await finishHits(ev.hits, blue);
     } else {
-      sfx.heal(); fx.ring(q, blue, { max: 1.8, life: 0.6 }); fx.burst(up(q, 0.6), 0xbfe8ff, { count: 20, speed: 1.5 });
+      sfx.heal(); ev.heals.forEach(helpedUp); fx.ring(q, blue, { max: 1.8, life: 0.6 }); fx.burst(up(q, 0.6), 0xbfe8ff, { count: 20, speed: 1.5 });
       for (const h of ev.heals) { const w = views.get(h.unitId); if (h.heal) fx.text('+' + h.heal, q, { color: '#8df0a7' }); if (w) { setFrac(w, h.hpAfter / U(h.unitId).maxHp); w.dirty = true; } }
       if (ev.cleansed) fx.text('FREED', up(q, 1.2), { color: '#dff4ff', size: 0.7, life: 1.2 }); syncStatus(); await sleep(300);
     }
@@ -3286,17 +3323,22 @@ const fallenGroup = new THREE.Group(), fallenTex = new Map(); scene.add(fallenGr
 function fallenTexture(n) {
   if (fallenTex.has(n)) return fallenTex.get(n);
   const c = document.createElement('canvas'); c.width = 160; c.height = 96; const g = c.getContext('2d'); g.lineJoin = 'round';
+  if (n === '♥') {   // down, not out: heal them this turn
+    g.fillStyle = '#0c2414ee'; g.strokeStyle = '#8df0a7'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 144, 80, 26) : g.rect(8, 8, 144, 80); g.fill(); g.stroke();
+    g.fillStyle = '#ff8a7a'; g.beginPath(); g.moveTo(50, 72); g.bezierCurveTo(10, 44, 26, 18, 50, 34); g.bezierCurveTo(74, 18, 90, 44, 50, 72); g.fill(); g.fillStyle = '#fff'; g.fillRect(96, 42, 36, 12); g.fillRect(108, 30, 12, 36);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; fallenTex.set(n, t); return t;
+  }
   g.fillStyle = '#04201eee'; g.strokeStyle = '#66f0e6'; g.lineWidth = 6; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 144, 80, 26) : g.rect(8, 8, 144, 80); g.fill(); g.stroke();
   g.fillStyle = '#c8fff8'; g.beginPath(); g.arc(50, 42, 22, 0, 7); g.fill(); g.fillRect(38, 54, 24, 20); g.fillStyle = '#04201e'; g.beginPath(); g.arc(42, 43, 6, 0, 7); g.arc(58, 43, 6, 0, 7); g.fill(); g.fillRect(44, 64, 3, 10); g.fillRect(53, 64, 3, 10);
   g.fillStyle = '#fff'; g.font = '900 54px system-ui,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 112, 51);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; fallenTex.set(n, t); return t;
 }
 function syncFallen(T) {
-  const at = new Map(); if (started && !titleLive) for (const u of state.units) if (u.fell && callable(state, u) && !(isBones(u) && monsterUltOf(callerOf(state, u.team).type))) { const k = key(u.x, u.z), o = at.get(k); if (!o || o.fell < u.fell) at.set(k, u); }
+  const at = new Map(); if (started && !titleLive) for (const u of downedOf(state, 'player')) at.set('down' + u.id, u); if (started && !titleLive) for (const u of state.units) if (u.fell && callable(state, u) && !(isBones(u) && monsterUltOf(callerOf(state, u.team).type))) { const k = key(u.x, u.z), o = at.get(k); if (!o || o.fell < u.fell) at.set(k, u); }
   let i = 0; for (const u of at.values()) {
     let s = fallenGroup.children[i]; if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })); s.renderOrder = 10; fallenGroup.add(s); }
-    i++; const w = fallenWait(state, u), m = fallenTexture(w ? '…' : u.fell > 2 ? 2 : u.fell); if (s.material.map !== m) { s.material.map = m; s.material.needsUpdate = true; }
-    const p = uPos(u), k = !w && u.fell <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + 0.42 + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
+    i++; const w = !u.down && fallenWait(state, u), m = u.down ? fallenTexture('♥') : fallenTexture(w ? '…' : u.fell > 2 ? 2 : u.fell); if (s.material.map !== m) { s.material.map = m; s.material.needsUpdate = true; }
+    const p = uPos(u), k = !w && (u.down || u.fell) <= 1 ? 1 + 0.08 * Math.abs(Math.sin(T * 5)) : 1; s.position.set(p.x, p.y + (u.down ? 1.25 : 0.42) + Math.sin(T * 2 + i) * 0.04, p.z); s.scale.set(1.05 * k, 0.63 * k, 1); s.visible = true;
   }
   for (; i < fallenGroup.children.length; i++) fallenGroup.children[i].visible = false;
 }
@@ -3308,7 +3350,7 @@ function ropeEnd(id, at) {
 }
 function syncStrings(T, dt) {
   const want = new Map(); if (started && !titleLive) {
-    for (const t of stringsOf(state)) if (!(throwing && throwing.by === t.by && gameNow() < throwing.until)) want.set([t.by, t.a, t.b, t.at && t.at.x, t.at && t.at.z].join(), { a: t.a, b: t.b, at: t.at, foe: t.team === 'enemy' });
+    for (const t of stringsOf(state)) if (!(throwing && throwing.by === t.by && gameNow() < throwing.until && t === stringsOf(state).filter((q) => q.by === t.by).pop())) want.set([t.by, t.a, t.b, t.at && t.at.x, t.at && t.at.z].join(), { a: t.a, b: t.b, at: t.at, foe: t.team === 'enemy' });
     const s = aim && aimPick && U(aim); if (s && !busy && abilityOf(s) && abilityOf(s).id === 'stringLoop') { const a = seenAt(aimPick.x, aimPick.z), at = spotOf(aimPick.how); if (a) want.set('aim' + a.id + aimPick.how, { a: a.id, b: at ? null : aimPick.how.slice(2), at, ghost: true }); }
   }
   for (const [k, o] of want) if (!stringViews.has(k)) { const g = buildString(o.foe, o.ghost); scene.add(g); stringViews.set(k, { g, grow: 0, ...o }); }
@@ -3552,6 +3594,7 @@ function paintGoalText() {
     el.textContent = state.turnNumber === 1 && n < kids.length ? 'GET BEHIND ORPHAN MAN · ' + n + ' / ' + kids.length : 'SHIELD ' + holdShield(state) + '% · NEXT −' + blowCost(state).cost + ' · ' + n + '/' + kids.length + ' IN';
     if (state.goal.save && b.last && b.last.notice) { const q = document.createElement('div'), v = holdSignal(state); q.className = 'sig'; q.textContent = 'JUDE\'S SIGNAL ' + v + '%'; q.style.setProperty('--v', v + '%'); el.appendChild(q); } return;
   }
+  if (g && g.wrap) { const n = g.bound; el.textContent = n > 0 ? 'TIED UP · ' + n + ' TURN' + (n > 1 ? 'S' : '') + ' · ' + (g.washed ? 'HIT HIM' : 'ART CLEANSE NOW') : (state.tell ? state.tell.chip + ' · ' : 'TIE HIM UP · ') + knots(state) + ' / ' + g.wrap.need; return; }
   if (g && g.phases && b.washChip && wantsCleanse(state)) { el.textContent = b.washChip; return; }
   if (g && g.phases && b.phaseChips && (phaseWaits(state) || !state.tell)) { el.textContent = phaseWaits(state) ? b.phaseWait : b.phaseChips[g.phase || 0]; return; }
   if (isDodge(state)) { el.textContent = state.tell ? state.tell.chip : dodgeReady(state) ? b.readyChip.replace('{ability}', cfgOf(state.units[0]).ability.name.toUpperCase()) : b.chip; return; }
@@ -3630,6 +3673,8 @@ async function beginTurn(events, tk) {
     else if (ev.type === 'burn' || ev.type === 'passive') await playCmdEvent(ev);
     else if (ev.type === 'melt') await playMelt(ev);
     else if (ev.type === 'land') await playLand(ev);
+    else if (ev.type === 'loose' || ev.type === 'tear') await playRopes(ev);
+    else if (ev.type === 'gone') await playGone(ev);
     else if (ev.type === 'mtick') await playMTick(ev);
     else if (ev.type === 'mood') await playMood(U(ev.unitId), ev.from, ev.to);
     else if (ev.type === 'stealth') await playStealth(ev);
@@ -5312,6 +5357,9 @@ beakBtn.addEventListener('click', () => { if (started && !state.winner) return; 
 const valenBtn = document.createElement('button'); valenBtn.id = 'btnValenFight'; valenBtn.className = 'hidden'; valenBtn.innerHTML = 'JUST THE FIGHT: VALEN<small>PROTOTYPE · SKIPS THE WALK · DOESN\'T CHANGE THE CHAPTER</small>';
 chapterBtns.find(([id]) => id === 'valenWar')[1].after(valenBtn);
 valenBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('valenWar', 'valen'); });
+const smugBtn = document.createElement('button'); smugBtn.id = 'btnSmugFight'; smugBtn.className = 'hidden'; smugBtn.innerHTML = 'JUST THE FIGHT: THE SMUGGLER<small>ROUGH VERSION · SKIPS THE IRONWORKS · DOESN\'T CHANGE THE CHAPTER</small>';
+chapterBtns.find(([id]) => id === 'southJob')[1].after(smugBtn);
+smugBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('southJob', 'facboss'); });
 const seaBtn = document.createElement('button'); seaBtn.id = 'btnSeaFight'; seaBtn.className = 'hidden'; seaBtn.innerHTML = 'JUST THE FIGHT: SEAPERIAR<small>SKIPS THE RUINS · DOESN\'T CHANGE THE CHAPTER</small>';
 chapterBtns.find(([id]) => id === 'aethelReturn')[1].after(seaBtn);
 seaBtn.addEventListener('click', () => { if (started && !state.winner) return; unlock(); sfx.select(); startSolo('aethelReturn', 'serpent'); });
@@ -5325,6 +5373,7 @@ function paintChapter(inGame, story) {
   { const at = storyRun.at(); runBtn.classList.toggle('hidden', inGame || !story || !storyRun.ready); runBtn.innerHTML = '<span><b>' + storyRun.def.short + (at ? ' · PART ' + storyRun.number(at) + ' OF ' + storyRun.parts.length : ' · START TO FINISH') + '</b><small>' + (at ? 'CONTINUE: ' + storyCard(at).name.toUpperCase() : storyRun.over ? 'FINISHED · PLAY IT AGAIN' : 'THE WHOLE STORY IN ' + storyRun.parts.length + ' PARTS') + '</small></span><i>›</i>'; }
   valenBtn.classList.toggle('hidden', inGame || !story || !originOpen('valenWar', TESTER));
   seaBtn.classList.toggle('hidden', inGame || !story || !originOpen('aethelReturn', TESTER));
+  smugBtn.classList.toggle('hidden', inGame || !story || !originOpen('southJob', TESTER));
   beakBtn.classList.toggle('hidden', inGame || !story || !originOpen('beakHunt', TESTER));
   for (const [id, b] of chapterBtns) {
     b.classList.toggle('hidden', inGame || !story || !originOpen(id, TESTER));
@@ -6407,7 +6456,7 @@ function coolDown(v) { const ms = v.ink.play('cool'); after(ms + 250, () => { if
 function restFrame(v) {
   if (!v.ink) return 'idle';
   const u = state && U(v.id);
-  if (!u || !u.alive) return 'idle';
+  if (!u || !u.alive) return u && u.down > 0 && v.ink.has('ko') ? 'ko' : 'idle';
   if (v.ink.has('ult')) {
     if (v.castUntil && gameNow() < v.castUntil) return v.ink.state;   // commander ULT cast pose
     const on = (u.status && AURA_ULTS.some((k) => u.status[k])) || (state.zones || []).some((z) => z.by === u.id && z.id === 'sanctuary');

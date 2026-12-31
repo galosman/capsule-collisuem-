@@ -1,4 +1,4 @@
-// v2.238 "S Class": the briefing, the South with Kwame, the five places of the old ironworks, three fights, the vault door.
+// v2.238 "S Class": the briefing, the South with Kwame, the five places of the old ironworks, three fights, the vault door and the rough boss.
 // Usage: node tools/e2e-ironworks.mjs 390 844 portrait   (URL env var for the live site without a query, ART=classic, DSF=2)
 import path from 'path'; const ROOT = path.resolve(import.meta.dirname, '..');
 import fs from 'fs';
@@ -33,6 +33,7 @@ await scene('sj-dock', 'dock'); for (const [x, z, id] of [[4, 4.6, 'sj-bench'], 
 await scene('sj-up'); await go(19.5, 3); await scene('sj-roofs', 'roofs'); await battle('facroofs'); await scene('sj-down'); await go(21.5, 5);
 await scene('sj-hall', 'hall'); await battle('fachall'); await scene('sj-quiet'); await go(17.5, 3); await scene('sj-foundry', 'foundry'); await go(8.5, 3.6); await act();
 ok(await until(() => window.__capsule.explore().scene === 'sj-vault'), 'the vault door'); await wait(2200); await shot('vault'); await ev(() => window.__capsule.explore().skipScene());
-ok(await until(() => /TO BE CONTINUED/.test((document.getElementById('cgDone') || {}).textContent || ''), null, 12000), 'to be continued'); await wait(900); await shot('end');
+await battle('facboss'); await scene('sj-after');
+ok(await until(() => /CHAPTER COMPLETE/.test((document.getElementById('cgDone') || {}).textContent || ''), null, 12000), 'chapter complete'); await wait(900); await shot('end');
 ok(!missing.size, 'no missing files ' + [...missing].join()); ok(!logs.filter((l) => /error/i.test(l)).length, 'no errors ' + logs.filter((l) => /error/i.test(l)).slice(0, 4).join(' | '));
 await browser.close();

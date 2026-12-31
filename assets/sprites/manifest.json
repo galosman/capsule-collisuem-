@@ -468,6 +468,11 @@
   "smooth": true,
   "lazy": true
  },
+ "smBoss": {
+  "h": 3.0,
+  "smooth": true,
+  "lazy": true
+ },
  "mkBrute": {
   "h": 2.35,
   "smooth": true,

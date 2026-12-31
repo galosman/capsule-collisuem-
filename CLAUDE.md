@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.243.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.244.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -656,7 +656,7 @@ Current version: **2.243.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Tests `tests/sphinxBull.test.mjs`, `tools/e2e-sphinxbull.mjs W H tag` (ART=classic, URL env without a query for live). `tools/e2e29.mjs` has been out of date since long before this.
 - S Class, the old ironworks in the South (v2.238, Justin 2026-12-30: the S class talk, Kwame leading, an industrial factory, five layout pictures in /mnt/project-files/south-factory/refs/): story chapter `southJob` between `rafiRoad` and `beakHunt`, TESTERS ONLY (`preview: true` in CHAPTERS), `#btnChapter-southJob`.
   - `src/southFactory.js` = ALL words, the five places (yard, dock, roofs, machine hall, foundry), people, three fights, numbers. `src/factoryLook.js` = the drawing: `WALLS[id]` + `PROP[glyph]` are written once and used for the walkable place AND the battlefield around the board (themes facYard, facDock, facRoofs, facHall, facFoundry).
-  - THE SMUGGLER IS JUSTIN'S (still working on him): no name, face or powers in here (tested), the chapter stops at the vault door (`part` = TO BE CONTINUED). When he exists: his fight = last step in `facfoundry` on the map ARENAS.facFoundry, delete `part`, then `...CHEER_STEPS` (southCheer.js) right behind it.
+  - THE SMUGGLER IS JUSTIN'S (still working on him): no name, face or powers in here (tested). His rough fight: see the smuggler below.
   - Justin's lines: "better supporting cast for Kwame than you and Lucy", "Me?", "sooo mayor", "She's a busy gal." Everything else spoken, the Quota watches he smuggles, the route and the fights are Claude's picks. No fight on the way through the city and none in the dock (Justin: no filler fights).
   - Fights, each with its own rule: yard = beat the foreman, his whistle calls men in rounds 3 + 5; roofs = get Kwame (`huntGuard`) to the hatch, men keep coming up behind; hall = beat the operator, hammers and steam shown a turn ahead. Sims `node tools/story-sim.mjs 120 facyard | facroofs | fachall`: 85 / 69 / 80%.
   - Dock + foundry have battle maps without a fight (Practice, testers). Tests `tests/southFactory.test.mjs`, `tools/e2e-ironworks.mjs W H tag` (ART=classic, URL env without a query for live).
@@ -678,6 +678,12 @@ Current version: **2.243.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Jump drawings are borrowed (manifest `reuse` leap / fist / land). When Justin's sheet comes (prompt: /mnt/project-files/commanders/seraphina-grown/jump-slam-prompt.md), cut real ones under those names and drop the lines.
   - Sims: squad character 5v5 54 to 56%, Quick Quota 56 to 59%; commander in duels 66 to 47% (others 46 to 53), circle about 52%. Rafi's bandits a bit stronger to keep that fight as hard (71%, was 67).
   - Tests `tests/heroes.test.mjs`, `tools/e2e-slam.mjs W H tag` (ART=classic, URL env without a query for live). e2e32 "empty meter: the list" failed before this too.
+- The smuggler, ROUGH VERSION (v2.244, Justin 2026-12-30): last fight of the chapter `southJob`, in the foundry, TESTERS ONLY. `#btnSmugFight` = JUST THE FIGHT. Replaces the older notes that the chapter stops at the vault door and that Kwame has one string at a time.
+  - JUSTIN'S, don't fill in (tested): his name, look, attack names, every line. "probably" a deformed mob boss mixed with a clown whose Quota is messed up from dealing with the market. For now `src/smugglerBoss.js` = numbers + a black silhouette (`smBoss.png`, new art under the same id shows up by itself), he doesn't speak.
+  - `src/wrapBoss.js` = the rules any fight can switch on. `goal.wrap`: loose, only 25% of a hit gets through and he tears one string off a turn; 3 strings at once = tied up for 2 of your turns, full damage, Art Cleanse takes 30% of his health once per window, then he breaks loose. `goal.downs`: whoever of yours falls lies there (`u.down`) through your next turn, ANY heal (`healUp` in rules.js, use it for new heals) gets them up; `goal.needs` = who can't be lost for good. Only this fight has either; ask Justin before switching `downs` on elsewhere, the other bosses are tuned without it.
+  - Kwame, everywhere: up to 3 strings at once (`STRING.max`), the oldest goes. Free modes as before (47 to 53% of 400 fights each), other story fights too.
+  - Sims `node tools/smuggler-sim.mjs 200` (CASES='[{"need":2},{"need":3}]', HP=, LV=): stand-in wins 38% with 3 strings (52% before he went from 380 / 33 to 400 / 36 HP / ATK for her jump slam; his health hardly matters, ATK does), 98% with 2 (he is tied up the first turn and hardly ever plays).
+  - Tests `tests/smuggler.test.mjs`, `tools/e2e-smuggler.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

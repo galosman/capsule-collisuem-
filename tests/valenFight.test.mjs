@@ -130,7 +130,7 @@ test('a hard boss notices who heals; other fights never do', () => {
   kwame.hp -= 60; const [a] = performAbility(s, sora, 5, 7); assert.equal(a.noticed, undefined, 'once is not enough'); const [b] = performAbility(s, sora, 5, 7); assert.equal(b.noticed, sora.id); assert.equal(medicSeen(s), sora);
   sora.alive = false; assert.equal(medicSeen(s), null);
   const o = createState({ seed: 1, teams: { player: ['trayServant', 'ironKnight', 'flameDragon', 'seaSerpent', 'shadowFiend'] } }); o.units.find((u) => u.type === 'trayServant').mended = 200; assert.ok(!hardBoss(o)); assert.equal(medicSeen(o), null);
-  assert.deepEqual(Object.keys(STORY_BATTLES).filter((id) => hardBoss(createState({ seed: 1, ...storyBattle(id) }))).sort(), ['beak', 'serpent', 'valen']);
+  assert.deepEqual(Object.keys(STORY_BATTLES).filter((id) => hardBoss(createState({ seed: 1, ...storyBattle(id) }))).sort(), ['beak', 'facboss', 'serpent', 'valen']);
 });
 
 test('two blows that together win the fight are never split: Therma or the commander, whoever can fall this turn (v2.220)', () => {

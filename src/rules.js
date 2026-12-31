@@ -30,7 +30,7 @@ import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { RECALL, BONES } from './deadCall.js';
 import { HERO_ULTS2, HALT, crossDamage, personOf } from './heroes.js';
-import { STRING, stringsOf, endOf, spotOf } from './stringLoop.js';
+import { STRING, stringsOf, stringsBy, tiedPair, endOf, spotOf } from './stringLoop.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -367,7 +367,7 @@ function crumbleTurn(s, rule) {
 // v2.89 the attack a boss showed at the start of your turn (bossTells.js) lands as you end it.
 // Story mode's leveled passive (storyPassive.js): your side deals and takes this much more or less.
 const grownMult = (s, by, d) => (!s.grown || by === d.team ? 1 : by === 'player' ? s.grown.deal : s.grown.take);
-const grow = (s, by, d, dmg) => (s.grown || (s.zones && s.zones.length) ? Math.max(1, Math.round(dmg * grownMult(s, by, d) * (by === d.team ? 1 : treeCut(s, d)))) : dmg);   // flat hits: ULTs, Nova, a boss's big attacks
+const grow = (s, by, d, dmg) => (s.grown || (s.zones && s.zones.length) || wrapOf(s, d) ? Math.max(1, Math.round(dmg * grownMult(s, by, d) * shell(s, d) * (by === d.team ? 1 : treeCut(s, d)))) : dmg);   // flat hits: ULTs, Nova, a boss's big attacks
 function strikeTell(s) {
   const t = s.tell; delete s.tell; const by = t && s.units.find((u) => u.id === t.by && u.alive); if (!by) return [];
   const on = (u) => tilesOf(u).some((q) => { const [x, z] = q.join ? q : [q.x, q.z]; return t.tiles.some((k) => k.x === x && k.z === z); }), hits = [];
@@ -610,7 +610,7 @@ function goalTurn(s) {
   if (g.kind === 'rescue' && s.turnNumber > g.turns) { s.winner = 'enemy'; s.winReason = 'escort'; return out; }
   if (g.phases) { const ev = phaseShift(s); if (ev) out.push(ev); }
   if (g.crumble) out.push(...crumbleTurn(s, g.crumble));
-  if (g.tell && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
+  if (g.tell && !(g.bound > 0) && !(isDodge(s) && dodgeReady(s))) out.push(...tellTurn(s, g.tell, s.units.find((u) => u.type === g.who && u.team === 'enemy' && u.alive)));
   const b = g.rage && !g.raged && theBoss(s);
   if (b && b.hp < b.maxHp * g.rage.below) { g.raged = true; s.apBy.enemy += g.rage.ap; out.push({ type: 'enrage', unitId: b.id, ap: g.rage.ap }); if (g.rage.zerk && hasRage(b)) out.push({ ...snap(s, b), turns: b.zerk = FOR_GOOD }); }
   if (g.archers) out.push(...archerTurn(s, g.archers));
@@ -1104,7 +1104,7 @@ function syncDeaths(s) {
   for (const u of s.units) {
     if (u.alive) { if (u.downed) delete u.downed; continue; }
     if (u.downed || u.hp > 0) continue;   // only real KOs (HP hit 0), not units removed by setup
-    u.downed = true; if (callerOf(s, u.team) && !cfgOf(u).isSymbol && !isProp(u) && !u.freed) u.fell = RECALL.turns + (s.turn === u.team ? 1 : 0); if (hasRage(u)) { delete u.zerk; delete u.fury; }
+    u.downed = true; if (downs(s, u)) u.down = s.turn === 'player' ? 2 : 1; if (callerOf(s, u.team) && !cfgOf(u).isSymbol && !isProp(u) && !u.freed) u.fell = RECALL.turns + (s.turn === u.team ? 1 : 0); if (hasRage(u)) { delete u.zerk; delete u.fury; }
     if (s.goal && s.goal.kind === 'reach' && u.type === s.goal.who && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }
     if (s.goal && s.goal.keep === (u.base || u.type) && u.team === 'player' && !s.winner) { s.winner = 'enemy'; s.winReason = 'escort'; }   // v2.169 this one has to stay standing
     if (s.goal && s.goal.kind === 'beat' && u.type === s.goal.who && u.team === 'enemy' && !s.winner) goalWon(s);
@@ -1217,7 +1217,7 @@ function redirect(s, d, damage, byTeam, ev) {
   for (const t of stringsOf(s)) { const m = mateOf(s, t, d); if (m && m.team === d.team && t.team === d.team && damage > 1) damage -= feel(m, Math.min(m.hp - 1, Math.floor(damage * STRING.split)), 'share'); }
   damage = hooks(s, d, damage, byTeam, ev);
   const felt = Math.min(d.hp, damage);
-  if (felt > 0) for (const t of stringsOf(s)) { const m = mateOf(s, t, d); if (m && m.team !== t.team) feel(m, Math.max(1, Math.round(felt * STRING.carry)), 'carry'); }
+  if (felt > 0) for (const t of stringsOf(s)) { const m = mateOf(s, t, d); if (m && m.team !== t.team) feel(m, Math.max(1, Math.round(felt * STRING.carry * shell(s, m))), 'carry'); }
   if (ties.length) ev.ties = ties;
   return damage;
 }
@@ -1272,7 +1272,7 @@ function hooks(s, d, damage, byTeam, ev) {
 // The other end of a string, if `u` is one of its ends and the other one is a living person.
 export const mateOf = (s, t, u) => { if (!t.b || (t.a !== u.id && t.b !== u.id)) return null; const m = unitById(s, t.a === u.id ? t.b : t.a); return m && m.alive ? m : null; };
 // What a blow of `dmg` on `d` would do to the other end (the AI and the preview ask): [{unit, damage, kind}]
-export const stringFelt = (s, d, dmg) => stringsOf(s).map((t) => { const m = mateOf(s, t, d); if (!m) return null; return m.team !== t.team ? { unit: m, damage: Math.min(m.hp - lowest(s, m), Math.max(1, Math.round(Math.min(d.hp, dmg) * STRING.carry))), kind: 'carry' } : { unit: m, damage: Math.min(m.hp - 1, Math.floor(dmg * STRING.split)), kind: 'share' }; }).filter((o) => o && o.damage > 0);
+export const stringFelt = (s, d, dmg) => stringsOf(s).map((t) => { const m = mateOf(s, t, d); if (!m) return null; return m.team !== t.team ? { unit: m, damage: Math.min(m.hp - lowest(s, m), Math.max(1, Math.round(Math.min(d.hp, dmg) * STRING.carry * shell(s, m)))), kind: 'carry' } : { unit: m, damage: Math.min(m.hp - 1, Math.floor(dmg * STRING.split)), kind: 'share' }; }).filter((o) => o && o.damage > 0);
 // How far this piece may be from the other end: [{unit, len}]. A boss pulls free instead, and two friends aren't on a leash.
 const leashes = (s, u) => (isBoss(s, u) ? [] : stringsOf(s).filter((t) => t.leash).map((t) => ({ m: mateOf(s, t, u), len: t.leash })).filter((o) => o.m));
 export const onLeash = (s, u) => leashes(s, u).length > 0;
@@ -1280,6 +1280,7 @@ export const onLeash = (s, u) => leashes(s, u).length > 0;
 export function syncStrings(s) {
   if (!s.strings) return;
   s.strings = s.strings.filter((t) => {
+    if (t.knot) { const up = (id) => { const u = unitById(s, id); return !!u && u.alive; }; return (s.goal && s.goal.bound > 0) || (up(t.by) && up(t.a) && (t.b ? up(t.b) : ropeSpot(s, t.at.x, t.at.z))); }   // around the boss (wrapBoss.js)
     const by = unitById(s, t.by), a = unitById(s, t.a), b = t.b && unitById(s, t.b);
     const ok = by && by.alive && a && a.alive && (t.b ? b && b.alive && !sealed(s, a, b) && (!t.leash || chebyshev(a, b) <= t.leash) : roped(a) && ropeSpot(s, t.at.x, t.at.z));
     if (!ok && !t.b && a && a.status) delete a.status.roped;
@@ -1290,28 +1291,60 @@ export function syncStrings(s) {
 // Something a string can be tied to: a tall or low obstacle, or a wall somebody built. Not the rubble somebody lies under.
 export const ropeSpot = (s, x, z) => { const v = unitAt(s, x, z); return v ? isProp(v) && !isDome(v) : ['Pillar', 'Crate'].includes(terrainAt(s, x, z)) && !stuckLeft(s).some((t) => t.x === x && t.z === z); };
 // Who can be an end: anybody of his side but the commander at the back; of the others nobody who is out of his reach.
-const canTie = (s, u, o, ab) => o.alive && !isProp(o) && !cfgOf(o).isSymbol && !cfgOf(o).solid && !shut(s, u, o) && chebyshev(o, u) <= ab.range && (o.team === u.team || (!o.cmd && !fogged(s, o) && !beyond(u, o)));
+const canTie = (s, u, o, ab) => o.alive && !bound(s, o) && !isProp(o) && !cfgOf(o).isSymbol && !cfgOf(o).solid && !shut(s, u, o) && chebyshev(o, u) <= ab.range && (o.team === u.team || (!o.cmd && !fogged(s, o) && !beyond(u, o)));
 // Every pair he can tie, both ways round, his own hand first: {x, z, unitId, how, to}
 function stringTargets(s, u, ab) {
   const ends = [u, ...livingUnits(s).filter((o) => o !== u && canTie(s, u, o, ab))], out = [];
   for (const a of ends) {
     const list = ends.filter((b) => b !== a && chebyshev(a, b) <= STRING.len && !sealed(s, a, b));
     if (a === u) list.sort((p, q) => (p.team === u.team) - (q.team === u.team) || chebyshev(p, u) - chebyshev(q, u));
-    for (const b of list) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(b), to: { x: b.x, z: b.z, unitId: b.id } });
-    if (a.team !== u.team && canHold(s, a)) {
-      const near = new Map(); for (const t of tilesOf(a)) for (let z = t.z - 1; z <= t.z + 1; z++) for (let x = t.x - 1; x <= t.x + 1; x++) if (inBounds(x, z) && ropeSpot(s, x, z) && Math.max(Math.abs(x - u.x), Math.abs(z - u.z)) <= ab.range) near.set(key(x, z), { x, z });
-      for (const t of near.values()) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(t), to: t });
+    for (const b of list) if (!tiedPair(s, a, endOf(b))) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(b), to: { x: b.x, z: b.z, unitId: b.id } });
+    const far = wrapOf(s, a) ? STRING.len : 1;   // the boss you have to tie up: any object the string reaches
+    if (a.team !== u.team && (canHold(s, a) || wrapOf(s, a))) {
+      const near = new Map(); for (const t of tilesOf(a)) for (let z = t.z - far; z <= t.z + far; z++) for (let x = t.x - far; x <= t.x + far; x++) if (inBounds(x, z) && ropeSpot(s, x, z) && Math.max(Math.abs(x - u.x), Math.abs(z - u.z)) <= ab.range) near.set(key(x, z), { x, z });
+      for (const t of near.values()) if (!tiedPair(s, a, endOf(t))) out.push({ x: a.x, z: a.z, unitId: a.id, how: endOf(t), to: t });
     }
   }
   return out;
 }
 export function tieString(s, u, t) {
   const spot = spotOf(t.how), a = unitById(s, t.unitId), b = spot ? null : unitById(s, t.to.unitId);
-  untie(s, (q) => q.by === u.id);
-  if (spot) setStatus(a, 'roped', nextStamp(s, a.team));
+  const boss = [a, b].find((o) => o && wrapOf(s, o)), mine = stringsBy(s, u); if (!boss && mine.length >= STRING.max) untie(s, (q) => q === mine[0]);
+  if (spot && !boss) setStatus(a, 'roped', nextStamp(s, a.team));
   const tie = { by: u.id, team: u.team, a: a.id, b: b ? b.id : null };
-  if (spot) tie.at = spot; else if (a.team !== u.team || b.team !== u.team) tie.leash = Math.max(1, chebyshev(a, b));
-  s.strings = [...stringsOf(s), tie]; return tie;
+  if (boss) tie.knot = true;
+  if (spot) tie.at = spot; else if (boss) { /* no leash: he drags them along */ } else if (a.team !== u.team || b.team !== u.team) tie.leash = Math.max(1, chebyshev(a, b));
+  s.strings = [...stringsOf(s), tie]; if (boss && knots(s) >= s.goal.wrap.need) { s.goal.bound = s.goal.wrap.turns; delete s.goal.washed; delete s.tell; tie.bound = true; } return tie;
+}
+/* ------------------------------ tie him up; down, not out (wrapBoss.js) ------------------------------ */
+export const wrapOf = (s, u) => (s.goal && s.goal.wrap && u.team === 'enemy' && u.type === s.goal.who ? s.goal.wrap : null);
+export const knots = (s) => stringsOf(s).filter((t) => t.knot).length;
+export const bound = (s, u) => !!wrapOf(s, u) && s.goal.bound > 0;
+const shell = (s, u) => { const w = wrapOf(s, u); return w && !(s.goal.bound > 0) ? w.shell : 1; };
+export const washable = (s, f) => bound(s, f) && !s.goal.washed;   // Art Cleanse, once per window
+// His turn begins: the window is over (he breaks out), or he is only partly tied up (nothing yet, he tears at them as his turn ends).
+function breakLoose(s) {
+  const b = theBoss(s), w = s.goal.wrap; delete s.goal.bound; delete s.goal.washed; untie(s, (q) => q.knot);
+  const ev = { type: 'loose', unitId: b.id, hits: [] };
+  for (const u of livingUnits(s, 'player')) if (!isProp(u) && !cfgOf(u).isSymbol && chebyshev(u, b) <= 1 && !s.winner) ev.hits.push(hit(s, b, u, grow(s, 'enemy', u, w.loose)));
+  return ev;
+}
+function tearOff(s) {
+  const list = stringsOf(s).filter((t) => t.knot).slice(0, s.goal.wrap.tear); if (!list.length) return null;
+  untie(s, (q) => list.includes(q)); return { type: 'tear', unitId: theBoss(s).id, n: list.length, left: knots(s) };
+}
+// `u.down` = how many more ends of your own turn somebody lies there and can still be healed back up.
+const downs = (s, u) => !!(s.goal && s.goal.downs) && u.team === 'player' && !cfgOf(u).isSymbol && !isProp(u) && !isBones(u) && !u.freed;
+export const downedOf = (s, team) => (s.goal && s.goal.downs ? s.units.filter((u) => !u.alive && u.team === team && u.down > 0) : []);
+const downSpot = (s, u) => besideHim(s, u, u, 2);   // their own tile, or the nearest free one
+function gone(s) {   // your turn is over: whoever still lies there is out for good
+  const ids = []; for (const u of downedOf(s, 'player')) if (--u.down <= 0) { delete u.down; ids.push(u.id); if ((s.goal.needs || []).includes(u.type)) { s.winner = 'enemy'; s.winReason = 'escort'; } }
+  return ids.length ? { type: 'gone', ids } : null;
+}
+// Every healing skill goes through here: health for the living, back on their feet for the downed.
+function healUp(s, ev, a, amount) {
+  let up; if (!a.alive) { const at = downSpot(s, a); if (!at) return 0; for (const k of [...RISEN_CLEAR, 'down']) delete a[k]; a.alive = true; a.hp = 0; a.x = at.x; a.z = at.z; up = true; }
+  const heal = Math.min(amount, a.maxHp - a.hp); a.hp += heal; ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z }, up }); return heal;
 }
 function untie(s, which) { if (!s.strings) return; for (const q of s.strings) if (which(q) && !q.b) { const a = unitById(s, q.a); if (a && a.status) delete a.status.roped; } s.strings = s.strings.filter((q) => !which(q)); if (!s.strings.length) delete s.strings; }
 
@@ -1627,10 +1660,7 @@ function mUltPulse(s, id, team, src, ev) {
       const h = Math.min(m.heal, a.maxHp - a.hp); a.hp += h; ev.heals.push({ unitId: a.id, heal: h, hpAfter: a.hp, at: { x: a.x, z: a.z } });
     }
   } else if (id === 'whiteAura') {
-    for (const a of livingUnits(s, team)) {
-      if (isProp(a) || !inAura(src, a) || a.hp >= a.maxHp) continue;
-      const h = Math.min(src.heal, a.maxHp - a.hp); a.hp += h; ev.heals.push({ unitId: a.id, heal: h, hpAfter: a.hp, at: { x: a.x, z: a.z } });
-    }
+    for (const a of [...livingUnits(s, team), ...downedOf(s, team)]) if (!isProp(a) && inAura(src, a) && a.hp < a.maxHp) healUp(s, ev, a, src.heal);
   } else if (id === 'bloodFrenzy') {
     const d = Math.min(m.drain, src.hp - 1);
     if (d > 0) { src.hp -= d; ev.drains = (ev.drains || []).concat([{ unitId: src.id, damage: d, hpAfter: src.hp }]); }
@@ -1990,7 +2020,7 @@ export const isStrike = (ab) => !!ab && (ab.mult > 0 || ab.power > 0);
 // v2.19 Shock Baton: a stunned unit skips its team's next turn (status.stun = that turn's stamp).
 // Somebody who has just come in from the bench (safeZone.js) can't act this turn either.
 export const justIn = (s, u) => !!u.cameIn && u.cameIn === turnStamp(s);
-export const stunned = (s, u) => (!!(u.status && u.status.stun) && u.status.stun === turnStamp(s)) || justIn(s, u);
+export const stunned = (s, u) => bound(s, u) || (!!(u.status && u.status.stun) && u.status.stun === turnStamp(s)) || justIn(s, u);
 // Hit by the baton this round or the last one (the AI then looks for another target or another plan).
 // v2.199 ice Therma. `rime` = feet frozen: no walking on that turn, everything else works. `iced` = frozen solid (a stun with its own look).
 export const roped = (u) => !!(u.status && u.status.roped);   // tied to an object: the same as frozen feet, another look
@@ -2142,7 +2172,7 @@ export function previewDamage(state, attacker, defender, o = {}) {
   raw *= line;                                                                               // Hold the Line
   if (state.field) { raw *= (1 + (o.counter ? 0 : teamUp(state, attacker, 'dmg', aPos))) * (1 - teamUp(state, defender, 'guard', dPos)); }   // v2.41 advisor team-up
   if (state.domes) raw *= (1 + (o.counter ? 0 : stackBonus(attacker).atk)) * (1 - stackBonus(defender).def);   // stacks from a dome
-  raw *= grownMult(state, attacker.team, defender);
+  raw *= grownMult(state, attacker.team, defender) * shell(state, defender);
   if (defender.status && defender.status.still) raw *= 1 - GLASSES.still[stillOf(defender)];   // v2.205 Therma calmed herself
   if (domed(state, o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender)) raw *= 1 - SHIELD.cut;
   if (state.zones) { const at = o.defenderAt ? { ...defender, x: dPos.x, z: dPos.z } : defender; raw *= sanctuaryCut(state, at) * treeCut(state, at); }   // Sanctuary Grove
@@ -2376,6 +2406,8 @@ export function endTurn(state) {
   for (const u of state.units) if (u.alive && u.formLeft && u.formLeft < LOCKED && u.team === state.turn && --u.formLeft <= 0) calmed0.push(calmBack(u));   // v2.199 Therma is steady again
   calmed0.push(...hoverTurn(state, lostWings));
   for (const u of state.units) if (!u.alive && u.fell && u.team === state.turn && !fallenWait(state, u) && --u.fell <= 0) delete u.fell;   // too late to call them back
+  const out = state.turn === 'player' && state.goal && state.goal.downs ? gone(state) : null; if (out) calmed0.push(out); if (state.winner) return calmed0;
+  if (state.goal && state.goal.wrap && theBoss(state)) { if (state.turn === 'enemy' && !state.goal.bound) { const ev = tearOff(state); if (ev) calmed0.push(ev); } else if (state.turn === 'player' && state.goal.bound) state.goal.bound--; }
   const next = opposing(state.turn);
   state.turn = next;
   if (next === 'player') state.turnNumber++;
@@ -2447,7 +2479,7 @@ export function endTurn(state) {
   }
   // Buffs last "until your next turn"; a charging Nova Cannon counts down and fires.
   // Parries refill when the defender's foe starts a turn (one or two parries per enemy turn).
-  untie(state, (q) => q.team === next);
+  untie(state, (q) => q.team === next && !q.knot);
   for (const u of livingUnits(state, opposing(next))) u.parryUsed = 0;
   for (const u of livingUnits(state, next)) {
     if (!u.status) continue;
@@ -2471,6 +2503,7 @@ export function endTurn(state) {
   }
   if (state.win && !state.winner) events.push(...objectiveTurn(state, opposing(next)));
   if (!state.winner && next === 'player' && !state.practice && state.turnNumber > ((winModeOf(state) || {}).rounds || CONFIG.turnLimit)) decideByHealth(state);
+  if (next === 'enemy' && state.goal && state.goal.wrap && state.goal.bound === 0 && theBoss(state)) events.push(breakLoose(state));
   if (next === 'enemy' && state.tell && !state.winner) events.push(...strikeTell(state));
   if (next === 'enemy' && state.goal && state.goal.archers && !state.winner) events.push(...volley(state));
   if (next === 'player' && state.goal) events.push(...goalTurn(state));
@@ -2585,6 +2618,7 @@ export function abilityTargets(state, u) {
   if (abilityBlocked(state, u)) return [];
   const ab = abilityOf(u), out = [];
   const allies = livingUnits(state, u.team).filter((a) => !shut(state, u, a)), foes = livingUnits(state, opposing(u.team)).filter((f) => !fogged(state, f) && !beyond(u, f) && !shut(state, u, f));
+  const lying = downedOf(state, u.team).filter((a) => !shut(state, u, a));   // they come first: somebody may be standing on them
   if (ab.id === 'fortify') out.push({ x: u.x, z: u.z, unitId: u.id });
   else if (ab.id === 'regrowth') {
     if (allies.some((a) => a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp)) out.push({ x: u.x, z: u.z, unitId: u.id });
@@ -2626,10 +2660,10 @@ export function abilityTargets(state, u) {
   } else if (ab.id === 'waypoint') {
     for (const a of allies) if (canSwap(state, u, a, ab.range)) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'offering') {
-    for (const a of allies) if ((a !== u || ab.self) && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
+    for (const a of [...lying, ...allies]) if ((a !== u || ab.self) && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'cleanSlate') {   // v2.228 Seraphina: an enemy to wipe and hit, or a friend to free
     for (const f of foes) if (chebyshev(f, u) <= ab.range && !isDome(f) && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
-    for (const a of allies) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
+    for (const a of [...lying, ...allies]) if (a !== u && !isProp(a) && chebyshev(a, u) <= ab.range && (a.hp < a.maxHp || hasAilment(a))) out.push({ x: a.x, z: a.z, unitId: a.id });
   } else if (ab.id === 'mend') {   // v2.204 Lucien: every tile whose 3x3 holds somebody hurt (`area`; a tap on another tile moves the drawing)
     for (const t of mendArea(u.x, u.z, SIZE, ab.range)) if (!sealed(state, u, t) && mendees(state, u, t.x, t.z).length) out.push({ x: t.x, z: t.z, area: mendArea(t.x, t.z, SIZE, ab.radius) });
   } else if (ab.id === 'spot') {
@@ -2648,7 +2682,7 @@ export function abilityTargets(state, u) {
     }
     if (onHerOwn(state, u)) for (const [how, n] of [['fire', fireOf], ['calm', stillOf]]) if (n(u) < GLASSES.calm.length - 1) out.push({ x: u.x, z: u.z, unitId: u.id, pair: [u.id], how });
   } else if (ab.id === 'cleanse') {
-    for (const f of foes) if (canCleanse(f) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
+    for (const f of foes) if ((canCleanse(f) || washable(state, f)) && chebyshev(f, u) <= ab.range && canSee(state, u, f, ab.range)) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.id === 'bounty') {   // v2.240 a poster, not a shot: no line of sight needed
     for (const f of foes) if (!isProp(f) && f.id !== u.contract && chebyshev(f, u) <= ab.range) out.push({ x: f.x, z: f.z, unitId: f.id });
   } else if (ab.kind === 'enemy') {
@@ -2674,7 +2708,7 @@ export function abilityTargets(state, u) {
 }
 
 // Who a Shared Canvas on (x, z) would heal: the hurt ones of her side, everybody once, the Commander and herself too.
-export const mendees = (state, u, x, z) => livingUnits(state, u.team).filter((a) => !isProp(a) && a.hp < a.maxHp && !shut(state, u, a) && tilesOf(a).some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) <= abilityOf(u).radius));
+export const mendees = (state, u, x, z) => [...livingUnits(state, u.team), ...downedOf(state, u.team)].filter((a) => !isProp(a) && a.hp < a.maxHp && !shut(state, u, a) && tilesOf(a).some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) <= abilityOf(u).radius));
 
 // Damage an ability hit would do (no crit, no counter). Exported for the forecast and the AI.
 export function abilityDamage(state, attacker, defender, scale = 1) {
@@ -2782,14 +2816,10 @@ function abilityGoes(state, u, x, z, how) {
   if (ab.id === 'stringLoop') { ev.tie = tieString(state, u, t); ev.to = t.to; ev.targetId = t.unitId; }
   else if (ab.id === 'fortify') setStatus(u, 'fortify', true);
   else if (ab.id === 'regrowth') {
-    for (const a of livingUnits(state, u.team)) {
-      if (a === u || isProp(a) || chebyshev(a, u) !== 1 || a.hp >= a.maxHp) continue;
-      const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal;
-      ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
-    }
+    for (const a of [...livingUnits(state, u.team), ...downedOf(state, u.team)]) if (a !== u && !isProp(a) && chebyshev(a, u) === 1 && a.hp < a.maxHp) healUp(state, ev, a, ab.heal);
   } else if (ab.id === 'mend') {
     ev.area = t.area;
-    for (const a of mendees(state, u, x, z)) { const heal = Math.min(ab.heal, a.maxHp - a.hp); a.hp += heal; ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } }); }
+    for (const a of mendees(state, u, x, z)) healUp(state, ev, a, ab.heal);
   } else if (ab.id === 'aegis') {
     const a = unitById(state, t.unitId); setStatus(a, 'aegis', true); ev.targetId = a.id;
   } else if (ab.id === 'eruption') {
@@ -2868,17 +2898,15 @@ function abilityGoes(state, u, x, z, how) {
     u.x = to.x; u.z = to.z; a.x = from.x; a.z = from.z;
     ev.targetId = a.id; ev.swap = [{ unitId: u.id, from, to }, { unitId: a.id, from: to, to: from }];
   } else if (ab.id === 'offering') {
-    const a = unitById(state, t.unitId), heal = Math.min(ab.heal, a.maxHp - a.hp);
-    a.hp += heal;
+    const a = unitById(state, t.unitId); healUp(state, ev, a, ab.heal);
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
     if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; delete a.status.leash; delete a.status.halt; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
-    ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });
   } else if (ab.id === 'cleanSlate') {
     const o = unitById(state, t.unitId); ev.targetId = o.id;
-    if (o.team === u.team) { const heal = Math.min(ab.heal, o.maxHp - o.hp); o.hp += heal; ev.cleansed = cleanse(o); ev.heals.push({ unitId: o.id, heal, hpAfter: o.hp, at: { x: o.x, z: o.z } }); }
+    if (o.team === u.team) { healUp(state, ev, o, ab.heal); ev.cleansed = cleanse(o); }
     else { ev.wiped = wipeBoosts(o); ev.hits.push(hit(state, u, o, abilityDamage(state, u, o, ab.mult))); }
   } else if (ab.id === 'soothe') {   // one of them calms down, all the others get angrier (`fume`)
     const f = unitById(state, t.unitId); setStatus(f, 'calm', (state.turnNumber + (f.team === 'player' ? 1 : 0)) + ':' + f.team); delete f.fume; ev.targetId = f.id; ev.angry = [];
@@ -2895,6 +2923,7 @@ function abilityGoes(state, u, x, z, how) {
   } else if (ab.id === 'cleanse') {   // the Quota comes off: out of the fight, unhurt (`freed`)
     const f = unitById(state, t.unitId); ev.targetId = f.id;
     if (state.goal && f.type === state.goal.who && (gateOf(state) || {}).by === 'cleanse') { state.goal.washed = true; ev.held = true; }   // v2.232 it holds on: phaseShift goes on from here
+    else if (wrapOf(state, f)) { state.goal.washed = true; ev.hits.push(hit(state, u, f, Math.round(f.maxHp * wrapOf(state, f).wash))); }
     else { f.hp = 0; f.alive = false; f.freed = true; checkWipeout(state); }
   } else if (ab.id === 'holdLine') setStatus(u, 'line', true);
   else if (ab.id === 'formation') {

@@ -69,11 +69,14 @@ test('tied to an object: no walking for one turn, fighting is fine, not twice in
   endTurn(s); endTurn(s); s.ap = 20; assert.ok(abilityTargets(s, U(s, 'p0')).some((t) => t.unitId === 'e1' && t.how[0] === 't'));
 });
 
-test('one string at a time, it falls with him, and a new one frees whoever was tied to an object', () => {
+test('several strings at once, never the same one twice; the oldest goes when there are too many, and all of them fall with him', () => {
   const s = field([['player', 'warKwame', 3, 3], ['enemy', 'thug', 3, 4], ['enemy', 'scrapper', 5, 3]], [[4, 5, 'Pillar']]);
   tie(s, 'e1', { x: 4, z: 5 }); assert.ok(roped(U(s, 'e1'))); tie(s, 'e1', 'e2');
-  assert.equal(stringsOf(s).length, 1); assert.ok(!roped(U(s, 'e1')));
+  assert.equal(stringsOf(s).length, 2); assert.ok(roped(U(s, 'e1')), 'the first one holds');
   assert.equal(performAbility(s, U(s, 'p0'), 3, 4), null, 'two actions a turn');
+  assert.ok(!abilityTargets({ ...s, turnNumber: s.turnNumber + 1 }, U(s, 'p0')).some((t) => t.unitId === 'e1' && t.how === 'u:e2'));
+  for (let n = stringsOf(s).length; n <= STRING.max; n++) { delete U(s, 'p0').acted; tie(s, 'p0', n % 2 ? 'e1' : 'e2'); }
+  assert.equal(stringsOf(s).length, STRING.max); assert.ok(!roped(U(s, 'e1')), 'the oldest one is gone');
   endTurn(s); s.ap = 20; U(s, 'p0').hp = 1; performAttack(s, U(s, 'e1'), U(s, 'p0'), dull); assert.equal(stringsOf(s).length, 0);
   assert.deepEqual(cloneState(s), JSON.parse(JSON.stringify(s)));
 });

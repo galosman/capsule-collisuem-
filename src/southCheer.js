@@ -3,8 +3,7 @@
 // child cuts into the party (MOTHER_STEP): "that's not the problem here down south". After that comes The Night Walk.
 // Data only: the place, the people, every word. The idea and the order are Justin's, all lines in here are Claude's placeholders.
 //
-// It is a chapter of its own (testers) because the smuggler himself isn't made yet. When he is: put ...CHEER_STEPS behind his fight
-// in southFactory.js (JOB_MISSION, plus CHEER_ART), and take the chapter `southCheer` out of campaign.js and campaignSave.js.
+// It is a chapter of its own (testers) and stays one: the story run chains the chapters by id.
 // Nobody in here may say who the smuggler is or what became of him, and nobody may name what the mother is afraid of (tested).
 import { YARD_ZONE } from './southFactory.js';
 import { MOTHER_STEP } from './motherScene.js';

@@ -21,7 +21,7 @@ test('every step can be reached on foot', () => {
   }
 });
 test('testers only, between Rafi and London Beak, every line has a speaker', () => {
-  const at = (id) => CHAPTER_IDS.indexOf(id); assert.ok(CHAPTERS.southJob.preview && MISSIONS.southJob === JOB_MISSION && JOB_MISSION.part && at('rafiRoad') + 1 === at('southJob') && at('southJob') + 1 === at('southCheer') && at('southCheer') + 1 === at('beakHunt'));
+  const at = (id) => CHAPTER_IDS.indexOf(id); assert.ok(CHAPTERS.southJob.preview && MISSIONS.southJob === JOB_MISSION && !JOB_MISSION.part && at('rafiRoad') + 1 === at('southJob') && at('southJob') + 1 === at('southCheer') && at('southCheer') + 1 === at('beakHunt'));
   const used = new Set(JOB_MISSION.steps.flatMap((s) => (s.k === 'scene' ? [s.id] : s.k === 'search' ? Object.values(s.spots) : s.scene ? [s.scene] : [])));
   for (const [id, lines] of Object.entries(JOB_SCENES)) { assert.ok(used.has(id), id + ' never plays'); assert.equal(CAMPAIGN_SCENES[id], lines); for (const l of lines) { assert.ok(SPEAKERS[l.who] || l.who === 'narrator', id + ' ' + l.who); assert.ok(l.text.length < 220, l.text); } }
   for (const s of Object.values(JOB_SPEAKERS)) assert.ok(fs.existsSync(new URL('../' + s.img, import.meta.url)), s.img);
@@ -36,7 +36,8 @@ test('Justin’s lines are in the briefing, in his order', () => {
 test('nobody gives the smuggler or the killer away', () => {
   const all = JSON.stringify([JOB_SCENES, JOB_ZONES, JOB_UNITS, JOB_MISSION]);
   assert.ok(!/london beak|\bbeak\b|killer|murder|serpent|seaperiar|storm city/i.test(all));
-  assert.ok(!Object.values(JOB_SPEAKERS).some((s) => /boss|smuggler king/i.test(s.name)) && !JOB_MISSION.steps.some((s) => s.zone === 'facfoundry' && s.k === 'battle'));
+  assert.ok(!Object.values(JOB_SPEAKERS).some((s) => /boss|smuggler king/i.test(s.name)) );
+  assert.equal(JOB_MISSION.steps.at(-2).fight, 'facboss');
 });
 test('the yard: his whistle calls more men, his fall ends it', () => {
   const s = fight('facyard'); assert.equal(s.goal.who, 'smForeman'); const n = s.units.filter((u) => u.team === 'enemy').length;
