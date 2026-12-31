@@ -423,7 +423,7 @@ function abilityOptions(state, ctx, prof, u) {
     const ring = ((state.win && state.win.spots) || []).flatMap((p) => p.tiles || []), stuckHere = (f) => !!(f.status && f.status.stun) || !!f.frozen || isRooted(f);
     const likely = (f, area) => (stuckHere(f) ? REIGN.held : cfgOf(f).isSymbol ? REIGN.base : tilesOf(f).some((p) => ring.some((q) => q.x === p.x && q.z === p.z)) ? REIGN.spot : REIGN.stay) * (tilesOf(f).some((p) => area.some((q) => q.x === p.x && q.z === p.z)) ? 1 : 0);
     for (const t of targets) {
-      if (t.idle) continue; let v = -REIGN.cost;
+      if (t.idle) continue; let v = -REIGN.cost * ab.cost / 3;
       for (const f of ctx.foes) if (!isDome(f)) { const p = likely(f, t.area); if (p) v += hitValue(state, f, ab.dmg) * (isProp(f) ? 0.3 : p) * (rainOn(state, f.team, tilesOf(f)) ? 0.3 : 1); }
       if (!best || v > best.score) best = { score: v, action: act(t) };
     }

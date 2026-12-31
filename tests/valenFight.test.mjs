@@ -158,3 +158,14 @@ test('Sora hits from two tiles away, her heal still needs her next to them (v2.2
   s.board = s.board.map((r) => r.map(() => 'Plains')); a.x = 4; a.z = 4; b.x = 6; b.z = 4; k.x = 2; k.z = 4; k.hp = 40; a.hp = a.maxHp;
   assert.ok(attackTargets(s, a).some((f) => f.id === b.id)); assert.ok(!abilityTargets(s, a).some((t) => t.unitId === k.id));
 });
+
+test('the Cassius of this fight has Arrow Reign, for free, with lower numbers of his own; if it takes Therma down the fight is lost (v2.260)', () => {
+  const c = CONFIG.monsters.undeadCassius; assert.equal(c.ability.id, 'arrowReign'); assert.equal(c.ability.cost, 0); assert.ok(c.ability.dmg === 24 && c.ability.every === 3);
+  assert.ok(c.hp < 58 && c.atk < 17 && c.def < 13);
+  const s = start(); let guard = 0; while ((s.goal.phase || 0) < 1 && guard++ < 8) { for (const u of s.units) if (u.team === 'player') u.hp = u.maxHp; next(s); phaseShift(s); }
+  const k = s.units.find((u) => u.type === 'undeadCassius'), t = her(s), sora = s.units.find((u) => u.type === 'warSora'); s.board = s.board.map((r) => r.map(() => 'Plains'));
+  let i = 0; for (const u of s.units) { u.x = i++ % 10; u.z = 9; } Object.assign(k, { x: 2, z: 2 }); Object.assign(t, { x: 5, z: 5 }); Object.assign(sora, { x: 6, z: 5 }); delete s.rain; delete k.reignAt; delete k.abilityUsed;
+  s.turn = 'enemy'; s.ap = 5; for (let n = 0; n < 30 && !s.rain; n++) { const a = planAction(s, 'enemy', 'normal', () => 0.5); if (!applyAction(s, a, () => 0.5) || s.turn !== 'enemy') break; }
+  assert.ok(s.rain && s.rain.length === 1, 'the computer uses it although Valen eats the AP'); assert.ok(s.rain[0].tiles.length === 9);
+  s.turn = 'player'; Object.assign(t, { x: s.rain[0].x, z: s.rain[0].z, hp: 5 }); const ev = [].concat(endTurn(s)); assert.ok(ev.some((e) => e && e.type === 'rain')); assert.equal(s.winner, 'enemy'); assert.equal(s.winReason, 'escort');
+});

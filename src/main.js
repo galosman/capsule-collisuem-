@@ -168,7 +168,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.259.0';
+const VERSION = '2.260.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -6593,7 +6593,7 @@ function frame() {
     if (v.status.stun) { v.status.stun.material.rotation -= dt * 4; v.status.stun.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(T * 11)); }
     if (v.status.stim) v.status.stim.scale.setScalar(1 + 0.06 * Math.sin(T * 9));
   }
-  quotaUI.frame(T, dt); if (!busy || !started) { ventLook.sync(state); reignLook.sync(rains(state)); } else reignLook.keep((id) => (U(id) || {}).alive); ventLook.frame(T, dt); reignLook.frame(T);
+  quotaUI.frame(T, dt); if (!busy || !started) { ventLook.sync(state); reignLook.sync(rains(state), state.tell ? state.tell.tiles : []); } else reignLook.keep((id) => (U(id) || {}).alive); ventLook.frame(T, dt); reignLook.frame(T);
   for (const q of zoneGroup.children) { q.material.opacity = 0.5 + 0.18 * Math.sin(T * (q.userData.zone === 'maelstrom' ? 5 : 2.2)); }
   for (const m of overlays.values()) if (m.visible && m.userData.mode === 'special') { const k = 0.5 + 0.5 * Math.sin(T * 5); m.material.opacity = 0.55 + 0.45 * k; m.scale.setScalar(1 + 0.07 * k); }
   for (const f of board ? board.anim : []) f(T);

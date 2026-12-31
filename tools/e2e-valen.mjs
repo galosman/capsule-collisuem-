@@ -52,6 +52,16 @@ if (process.env.SORA) {
   ok(foe.d === 2 && await ev((f) => window.__capsule.state.units.find((u) => u.id === f.id).hp < f.hp, foe), 'Sora hits from two tiles away');
   ok(!logs.filter((l) => !/^\[warning\]/.test(l)).length, 'no errors'); await browser.close(); process.exit();
 }
+// ARROWS=1 = only this part: the undead Cassius marks an area in phase 2, and it comes down on whoever stays (v2.260)
+if (process.env.ARROWS) {
+  ok(await reach(1), 'phase 2'); await wait(300); await click('#ppSkip'); ok(await mine(), 'back to the fight'); await strong();
+  await ev(() => { const c = window.__capsule, s = c.state, by = (t) => s.units.find((u) => u.type === t), k = by('undeadCassius'), b = by('valenBoss'); s.board = s.board.map((r) => r.map(() => 'Plains')); s.units.forEach((u) => { if (u.team === 'enemy' && u !== k && u !== b) { u.alive = false; u.hp = 0; } });
+    const put = [[4, 5], [5, 5], [4, 6], [5, 6]]; s.units.filter((u) => u.team === 'player' && !u.isSymbol && u.type !== 'symbol').forEach((u, i) => { [u.x, u.z] = put[i]; }); Object.assign(k, { x: 2, z: 3, alive: true, hp: 48 }); Object.assign(b, { x: 8, z: 1 }); delete s.rain; delete s.tell; delete k.reignAt; c.syncViews(); c.endTurn(); });
+  ok(await until(() => window.__capsule.reign().marks.enemy === 9, null, 60000), 'nine red tiles'); ok(await mine(), 'my turn'); await wait(700); await shot('arrows-marked'); console.log(await page.textContent('#hint'));
+  const was = await ev(() => { const s = window.__capsule.state, r = s.rain[0], l = s.units.filter((u) => u.team === 'player' && u.alive && r.tiles.some((t) => t.x === u.x && t.z === u.z)).map((u) => [u.id, u.hp]); window.__capsule.endTurn(); return l; }); await until(() => /Arrow Reign/.test(JSON.stringify(window.__capsule.logRows().slice(-6))) && !window.__capsule.reign().marks.enemy, null, 30000); await shot('arrows-land');
+  ok(await mine(), 'the fight goes on'); const now = await ev(() => window.__capsule.state.units.map((u) => [u.id, u.hp])); ok(was.length > 0 && was.every(([id, hp]) => now.find((q) => q[0] === id)[1] <= hp - 24), 'everybody who stayed is hurt: ' + JSON.stringify(was));
+  ok(!logs.filter((l) => !/^\[warning\]/.test(l)).length, 'no errors ' + logs.slice(0, 3).join('|')); await browser.close(); process.exit();
+}
 // DEAD=1 = only this part: his ULT and the skeletons. Run it next to the full test.
 if (process.env.DEAD) {
 ok(await reach(1), 'phase 2'); await wait(300); await click('#ppSkip'); ok(await mine(), 'skipped'); ok(await song('blackened-pier'), 'the ice too, from where it was: ' + await ev(() => window.__capsule.musicTrack().at.toFixed(1)) + ' s'); await wait(400);

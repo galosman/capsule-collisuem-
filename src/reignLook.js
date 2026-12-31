@@ -14,21 +14,22 @@ const arrow = () => canvas(32, 256, (g) => {   // tip at the bottom
 });
 
 export function createReignLook(scene) {
-  const group = new THREE.Group(); scene.add(group); let shown = '', list = [], tex = null, texA = null;
+  const group = new THREE.Group(); scene.add(group); let shown = '', list = [], lap = [], tex = null, texA = null;
   const wipe = () => { for (const m of group.children) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } group.clear(); };
   return {
     // list = rains(state). Called when somebody calls the arrows, when they have landed, and by frame() while nothing else plays.
-    sync(l) {
-      const k = l.map((r) => r.by + ':' + r.x + ',' + r.z).join('|'); list = l; if (k === shown) return; shown = k; wipe(); if (!l.length) return;
+    // over = the tiles a boss shows for his own attack (state.tell): both land there, so theirs is drawn smaller on top of the purple (v2.260).
+    sync(l, over = []) {
+      const k = l.map((r) => r.by + ':' + r.x + ',' + r.z).join('|') + (l.length ? '/' + over.map((t) => t.x + ',' + t.z).join(' ') : ''); list = l; lap = over; if (k === shown) return; shown = k; wipe(); if (!l.length) return;
       tex = tex || { enemy: mark('rgba(214,22,40,.62)', '#ffd0c8'), player: mark('rgba(38,104,190,.55)', '#cfe6ff') };
       for (const team of ['player', 'enemy']) {
         const tiles = [...new Map(l.filter((r) => r.team === team).flatMap((r) => r.tiles).map((t) => [t.x + ',' + t.z, t])).values()]; if (!tiles.length) continue;
         const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(TS - 0.05, TS - 0.05).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex[team], transparent: true, depthWrite: false, toneMapped: false }), tiles.length), M = new THREE.Matrix4();
-        tiles.forEach((t, i) => { const p = world(t.x, t.z); m.setMatrixAt(i, M.makeTranslation(p.x, p.y + (team === 'enemy' ? 0.082 : 0.078), p.z)); }); m.renderOrder = 2; m.frustumCulled = false; m.userData.team = team; group.add(m);
+        tiles.forEach((t, i) => { const p = world(t.x, t.z), both = team === 'enemy' && over.some((q) => q.x === t.x && q.z === t.z), k = both ? 0.66 : 1; m.setMatrixAt(i, M.makeScale(k, 1, k).setPosition(p.x, p.y + (both ? 0.12 : team === 'enemy' ? 0.082 : 0.078), p.z)); }); m.renderOrder = over.length ? 4 : 2; m.frustumCulled = false; m.userData.team = team; group.add(m);
       }
     },
     // While something plays, only a caster who falls takes his marks away.
-    keep(alive) { if (list.some((r) => !alive(r.by))) this.sync(list.filter((r) => alive(r.by))); },
+    keep(alive) { if (list.some((r) => !alive(r.by))) this.sync(list.filter((r) => alive(r.by)), lap); },
     aims: (id) => list.some((r) => r.by === id),
     frame(T) { for (const m of group.children) m.material.opacity = 0.84 + 0.16 * Math.sin(T * 4); },
     // The volley: an item for fx.add. They come in at a slant, stick in the ground and fade.

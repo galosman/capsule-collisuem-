@@ -19,15 +19,17 @@
 import { STRING_ABILITY } from './stringLoop.js';
 import { BONES } from './deadCall.js';
 import { RED_ARC } from './rage.js';
+import { ARROW_REIGN } from './arrowReign.js';
 
 const FACE = 'assets/sprites/', WON = 'won:valen';
 
 /* ------------------------------ how hard it is ------------------------------ */
 // Easier: lower `hp` first, then `ap`, then the `dmg` of the big attacks. Check with: node tools/valen-sim.mjs 80 (HP=, ATK=.. try other numbers)
 export const VALEN = {
-  hp: 330, atk: 29, def: 20, playerAp: 8, ap: 5,
+  hp: 300, atk: 29, def: 20, playerAp: 8, ap: 5,
   ice: { below: 0.72, turn: 3, ap: 5 },        // phase 2 at 72% health, or in round 3. How he calls the dead: deadCall.js
-  fire: { below: 0.55, ap: 7, strike: { n: 2, part: 0.45 }, heal: 0.7 }   // phase 3 at 55%: two teammates lose 45% (never the last point)
+  fire: { below: 0.55, ap: 7, strike: { n: 2, part: 0.45 }, heal: 0.7 },   // phase 3 at 55%: two teammates lose 45% (never the last point)
+  reign: { cost: 0, range: 5 }   // Cassius' Arrow Reign here: free like the First Maiden's skill, or Valen would never leave him the AP for it
 };
 const HINT = 'Get off the purple';
 const FIELD_TELL = { first: 2, every: 2, attacks: [
@@ -35,7 +37,7 @@ const FIELD_TELL = { first: 2, every: 2, attacks: [
   { kind: 'cross', name: 'Crimson Cross', dmg: 28, hint: HINT, chip: 'CRIMSON CROSS · OFF THE PURPLE' }
 ] };
 const ICE_TELL = { every: 2, attacks: [
-  { kind: 'marks', n: 3, name: 'Rain of Arrows', dmg: 24, hint: HINT, chip: 'ARROWS · SPREAD OUT' },
+  { kind: 'marks', n: 3, name: 'Falling Swords', dmg: 24, hint: HINT, chip: 'SWORDS · SPREAD OUT' },
   { kind: 'band', width: 2, name: 'Crimson Charge', dmg: 26, hint: HINT, chip: 'CHARGE · OFF THE PURPLE' }
 ] };
 const FIRE_TELL = { every: 2, attacks: [
@@ -182,8 +184,9 @@ export const VALEN_UNITS = {
   },
   // Cassius is still a PLACEHOLDER fighter: Justin decides his kit. Neither of them has words yet.
   undeadCassius: {
-    name: 'Former King Cassius', element: 'Neutral', human: true, hp: 58, atk: 17, def: 13, move: 2, range: 1, crit: 0, model: 'undeadCassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
-    role: 'Undead Royal Ally', trait: 'Undead. Valen can call him back for two turns after he falls. (Placeholder fighter: his real skills are still open.)'
+    name: 'Former King Cassius', element: 'Neutral', human: true, hp: 48, atk: 13, def: 10, move: 2, range: 1, crit: 0, model: 'undeadCassius', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
+    role: 'Undead Royal Ally', trait: 'Undead. Valen can call him back for two turns after he falls. When his arm goes up, look at the red tiles: arrows land there as you end your turn.',
+    ability: { ...ARROW_REIGN, ...VALEN.reign }
   },
   undeadMaiden: {
     name: 'First Maiden', element: 'Neutral', human: true, hp: 42, atk: 15, def: 8, move: 3, range: 1, crit: 0, movement: 'stride', model: 'undeadMaiden', coat: 0x6a8a8a, hat: 0x3a4a4c, unitClass: 'melee',
