@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, endTurn, cfgOf, cloneState, livingUnits, decideByHealth } from '../src/rules.js';
-import { QUOTA, fillFor, fillNow, inCircle, nextMark } from '../src/quotaMode.js';
+import { QUOTA, circlePlan, fillFor, fillNow, inCircle, nextMark } from '../src/quotaMode.js';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ARENAS } from '../src/arenas.js';
@@ -94,4 +94,11 @@ test('a Quota made as the timer runs out moves the circle, so the hit waits a ro
   const s = ot(); apart(s); s.win.score.player = 49; put(s, 'player', 1); s.win.clock.left = 1;
   const ev = round(s); assert.ok(ev.find((e) => e.type === 'fill').made); assert.ok(!ev.some((e) => e.hits)); assert.equal(s.win.clock.left, 1);
   apart(s); assert.ok(round(s).some((e) => e.hits));
+});
+
+test('circlePlan says when the circle goes away', () => {
+  const s = make({ winOpts: { overtime: true } }); assert.deepEqual(circlePlan(s), { clock: false, left: 0, last: false, moves: false });
+  put(s, 'player', 3); s.win.score.player = 40; assert.ok(circlePlan(s).moves, 'a Quota is about to be made'); s.win.score.player = 90; assert.ok(!circlePlan(s).moves, 'the winning one moves nothing');
+  s.win.score.player = 0; Object.assign(s.win.clock, { over: true, left: 2 }); assert.deepEqual(circlePlan(s), { clock: true, left: 2, last: false, moves: false });
+  s.win.clock.left = 1; const p = circlePlan(s), no = s.win.no; assert.ok(p.last && p.moves); round(s); assert.equal(s.win.no, no + 1);
 });

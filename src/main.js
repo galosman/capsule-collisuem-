@@ -159,7 +159,7 @@ import { initPrefight } from './prefightUI.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.245.0';
+const VERSION = '2.246.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3502,7 +3502,7 @@ function syncMen() {
 }
 const goalGroup = new THREE.Group(); scene.add(goalGroup);
 const SPOT_COLOR = { none: 0xffc83a, both: 0xffffff, player: 0x3aa0ff, enemy: 0xff4a3a };
-const spotKey = () => (state.win ? state.win.spots.map((sp) => sp.round ? ['round', state.board.length, started, sp.cx, state.win.next && state.win.next.cx].join() : heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
+const spotKey = () => (state.win ? state.win.spots.map((sp) => sp.round ? ['round', state.board.length, started, sp.cx, state.win.next && state.win.next.cx, state.win.clock && state.win.clock.over && state.win.clock.left].join() : heldBy(state, sp) + sp.tiles.map((t) => t.x + '.' + t.z).join()).join('|') : '');
 function syncGoal() {
   goalGroup.userData.spots = spotKey();
   syncMen();
@@ -3637,7 +3637,7 @@ async function playObjective(ev) {
 }
 
 const quotaUI = createQuotaUI({
-  TS, camera, sfx, banner, log: logLine, state: () => state, started: () => started, kick: (n) => fx.kick(n), text: (s, p, o) => fx.text(s, p, o),
+  TS, camera, sfx, banner, tween, picking: () => !!sel, rebuild: () => { syncGoal(); paintGoalChip(); }, log: logLine, state: () => state, started: () => started, kick: (n) => fx.kick(n), text: (s, p, o) => fx.text(s, p, o),
   heightAt: (x, z) => { const h = (SIZE - 1) / 2; return terrainHeight(Math.round(x / TS + h), Math.round(z / TS + h)); },
   hurt: (id, dmg, hp) => { const u = U(id), v = views.get(id); if (!u || !v) return; fx.text('-' + dmg, up(uPos(u), 0.8), { color: '#ff9a8a', size: 1.1 }); flashUnit(v); setFrac(v, hp / u.maxHp); },
   wait: (tiles) => camWait(tiles, 150), free: camFree, look: (tiles) => { for (let i = 0; i < 3 && camMode !== 'close'; i++) cycleCam(); camUser(false); camLook(tiles); }
@@ -3664,6 +3664,7 @@ function moveLine(ev) {
   return '<b>' + nm(u) + '</b> ' + (ev.skill ? 'uses ' + ev.skill : 'moves') + ' ' + n + ' tile' + (n === 1 ? '' : 's') + (ev.heal ? ' and heals ' + ev.heal + ' in the forest' : '') + '.';
 }
 async function beginTurn(events, tk) {
+  quotaUI.begin(events);
   keepFight();
   if (tk === runToken) blog.turn(state.turnNumber, state.turn);
   for (const ev of events) {

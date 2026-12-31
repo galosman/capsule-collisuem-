@@ -36,6 +36,15 @@ export const nextMark = (s, team) => Math.min(100, (Math.floor(s.win.score[team]
 // What `team` would add if the round ended now. It stops at the Quota it is working on.
 export const fillNow = (s, team) => { const a = inCircle(s, team), b = inCircle(s, opposing(team)); return a > b ? Math.min(fillFor(a), nextMark(s, team) - s.win.score[team]) : 0; };
 
+// What to tell the player about the circle right now: `clock` = overtime runs, `left` = rounds until the heavy hit (this one included),
+// `last` = it hits as this round ends, so everybody has to stand in the lit circle now; `moves` = the circle is gone after this round
+// if nobody moves any more (the hit lands, or somebody fills their Quota).
+export function circlePlan(s) {
+  const w = s.win, c = w.clock && w.clock.over ? w.clock : null, last = !!c && c.left === 1;
+  const filled = ['player', 'enemy'].some((t) => { const add = fillNow(s, t), m = nextMark(s, t); return add > 0 && m < 100 && w.score[t] + add >= m; });
+  return { clock: !!c, left: c ? c.left : 0, last, moves: !w.stay && (last || filled) };
+}
+
 // Where the circle lies after `no` Quotas: the middle, one side, the other side, the middle...
 function circleAt(n, w, no) { const shift = w.stay ? 0 : [0, w.flip, -w.flip][no % 3] * Math.min(QUOTA.side, Math.floor((n - 1) / 2 - 2.5)), c = (n - 1) / 2 + shift; return { id: 'circle', round: true, cx: c, cz: c, tiles: circleTiles(n, shift) }; }
 
