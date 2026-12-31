@@ -154,13 +154,13 @@ import { FIELD_UNITS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
-import { foeFor, fieldOf, KINDS, kindFor, REROLL, canReroll, atGate, rankName, hidesSquad, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
+import { foeFor, fieldOf, KINDS, kindFor, REROLL, canReroll, atGate, rankName, hidesSquad, subsOf, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
 import { initPrefight } from './prefightUI.js';
 import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.249.1';
+const VERSION = '2.250.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -721,7 +721,7 @@ function buildWorld() {
 // v2.218 a random foe whose drawings only load when somebody fields them (`foe` in deadKing.js): fetch them, then swap the stand-in piece.
 let artDue = null;
 function foeArt() {
-  const types = new Set(state.units.filter((u) => CONFIG.monsters[u.type].foe).map((u) => u.type)), here = state; if (!art.ink || !types.size) return;
+  const types = new Set([...state.units, ...benchOf(state, 'player'), ...benchOf(state, 'enemy')].filter((u) => CONFIG.monsters[u.type].foe).map((u) => u.type)), here = state; if (!art.ink || !types.size) return;
   loadLazyArt(withForms([...types])).then(() => { if (state && here.units.length && state.units.some((u) => types.has(u.type))) artDue = types; });
 }
 function lateArt() { if (busy || !artDue) return; for (const u of state.units) { const v = u.alive && artDue.has(u.type) && views.get(u.id); if (v && !v.ink && hasSpriteArt(u.type)) swapView(u); } artDue = null; }
@@ -4166,7 +4166,7 @@ function undo() {
 
 /* ------------------------------ placement + subs ------------------------------ */
 // Justin 2026-12-25: choose where your capsules start inside your commander's safe zone, and swap people from the bench there
-// during the fight. Rules and numbers: safeZone.js, screens: subsUI.js. On trial: Skirmish, testers only, switches in the menu.
+// during the fight. Rules and numbers: safeZone.js, screens: subsUI.js. Skirmish: on trial, testers only, switches in the menu. Ranked: subs for everybody, no placement.
 const homesOk = () => TESTER && settings.mode === 'skirmish' && settings.win !== 'quick' && !window.__e2eNoSubs;
 const subCost = () => (homesOk() ? (settings.subs === 0 ? 0 : SAFE.cost) : 0);   // 0 = no subs
 const placeOn = () => homesOk() && settings.place !== false;
@@ -4205,6 +4205,15 @@ function myBench(taken, n) {
   const free = ROSTER.filter((t) => benchable(t, taken) && profile.isUnlocked(t)), out = (settings.bench || []).filter((t) => free.includes(t)).slice(0, n);
   for (const t of free) { if (out.length >= n) break; if (!out.includes(t) && !CONFIG.monsters[t].roster) out.push(t); }
   return out;
+}
+// Ranked (v2.250, Justin: "implement the sub system for ranked"): subs in every fight, for everybody. The bench is picked on the pre-game
+// page and nobody is placed by hand, so the next fight stays one tap away.
+const rankBench = () => (window.__e2eNoSubs ? [] : myBench(myTeam(), benchSize(squadN())));
+const benchCards = (taken, on) => ROSTER.filter((t) => benchable(t, taken) && profile.isUnlocked(t)).map((t) => { const c = CONFIG.monsters[t]; return { type: t, name: c.name, pic: tilePic(t) || monsterThumb(t, 'player', 128), sub: c.hp + ' HP · ' + c.atk + ' ATK', far: 'range ' + c.range, on: on === t }; });
+// Somebody takes seat i; whoever sat elsewhere on the bench changes seats. Returns the new bench.
+function seatOn(list, i, type) {
+  const j = list.indexOf(type); if (j >= 0) [list[i], list[j]] = [list[j], list[i]]; else list[i] = type;
+  settings.bench = [...list, ...(settings.bench || []).filter((t) => !list.includes(t))].slice(0, 3); saveSettings(); sfx.select(); return list;
 }
 // createState, then once more with the benches (who is on the field decides who can sit there); same seed, same fight.
 function withHomes(setup, squad) {
@@ -4256,13 +4265,12 @@ function placeStart() {
 function openSeat(i) {
   if (!placing || !benchOf(state, 'player').length) return;
   const bench = benchOf(state, 'player').map((u) => u.type), taken = fielding(state, 'player'); sfx.select();
-  subsUI.openPicker(i, ROSTER.filter((t) => benchable(t, taken) && profile.isUnlocked(t)).map((t) => { const c = CONFIG.monsters[t]; return { type: t, name: c.name, pic: tilePic(t) || monsterThumb(t, 'player', 128), sub: c.hp + ' HP · ' + c.atk + ' ATK', far: 'range ' + c.range, on: bench[i] === t }; }));
+  subsUI.openPicker(i, benchCards(taken, bench[i]));
 }
 function takeSeat(i, type) {
+  if (pre && pre.isOpen) { seatOn(rankBench(), i, type); myLazyArt([type]); pre.paint(); return; }
   if (!placing) return;
-  const list = benchOf(state, 'player').map((u) => u.type), j = list.indexOf(type);
-  if (j >= 0) [list[i], list[j]] = [list[j], list[i]]; else list[i] = type;
-  settings.bench = [...list, ...(settings.bench || []).filter((t) => !list.includes(t))].slice(0, 3); saveSettings(); sfx.select();
+  const list = seatOn(benchOf(state, 'player').map((u) => u.type), i, type);
   placing.setup.subs.bench.player = list; state.bench.player = createState(placing.setup).bench.player;
   myLazyArt([type]).then(() => { if (placing) refreshUI(); }); refreshUI();
 }
@@ -5335,8 +5343,10 @@ pre = initPrefight({
   data: () => {
     const rec = profile.rank, me = portraitEntry(profile.commander);
     return { rec, stop: profile.rankStop, foe: foeCard(foeFor(rec)), note: rankNote, gold: ex.save.gold, cost: REROLL.cost, can: canReroll(rec), left: leftRanked(),
-      me: { name: COMMANDERS[profile.commander].name, img: me ? me.src : monsterThumb('symbol', 'player', 128, profile.commander) }, team: myTeam().map((t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t) })) };
+      me: { name: COMMANDERS[profile.commander].name, img: me ? me.src : monsterThumb('symbol', 'player', 128, profile.commander) }, team: myTeam().map((t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t) })), bench: rankBench().map((t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t) })) };
   },
+  picking: () => subsUI.picking(),
+  seat: (i) => { const b = rankBench(); sfx.select(); subsUI.openPicker(i, benchCards(myTeam(), b[i])); },
   reroll: () => { if (leftRanked() || !canReroll(profile.rank) || !ex.save.spend(REROLL.cost)) return false; profile.rerollRank(); paintMenu(); return true; },
   team: () => openTeam(), commander: () => $('btnCommander').click(),
   // An unfinished fight counts as lost the moment another one starts. That can change who is waiting, so show it before going in.
@@ -5649,6 +5659,7 @@ function newGame() {
   const rs = foe && foe.rival >= 0 ? rivalSetup(foe.rival) : ladder && !wild ? rivalSetup(stageIdx) : wild && wild.boss ? bossSetup(wild.rival) : null;
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   const setup = { ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: pack ? firstSlots(profile.team) : profile.teamFor(sq), enemy: pack ? pack.team : wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, field: fieldOpt() };
+  if (foe && !window.__e2eNoSubs) { setup.subs = subsOf(foe, rankBench()); myLazyArt(setup.subs.bench.player); }
   state = homes ? withHomes(setup, sq) : createState(setup);
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (pack ? pack.theme : wild && ex.zone.arenaTheme) state.theme = pack ? pack.theme : ex.zone.arenaTheme;
@@ -5669,6 +5680,7 @@ function newGame() {
   if (foe) logLine('Ranked, ' + rankName(profile.rank.div) + (foe.gate ? '. <b>Rank-up fight.</b> ' : '. <b>' + foe.size + 'v' + foe.size + ' ' + KINDS[foe.kind].name + ':</b> ' + KINDS[foe.kind].how + ' ') + foe.word + '.');
   else if (!wild) logLine(ladder ? 'Stage ' + stage.id + ': ' + stage.name + '. ' + stage.rules + '.' : 'Duel begins. Protect your ' + (state.field && state.field.player ? 'advisor ' + ADVISORS[state.field.player.advisor].name + ': ' + COMMANDERS[state.field.player.cmd].name + ' leads from the field.' : 'commander.') + (CARDS_ON && profile.deck.length ? ' Deck: ' + profile.deck.length + ' card' + (profile.deck.length > 1 ? 's' : '') + '.' : '') + (enemyCards.length ? ' The enemy brings ' + enemyCards.length + ' cards.' : ''));
   if (opts.bigTurns && opts.bigTurns.first) logLine('You go first, so your fighters start with a shield of ' + opts.bigTurns.first.hp + '. It holds until the end of your turn ' + opts.bigTurns.first.turns + '.', 'p');
+  if (setup.subs && foe) logLine('SUBS: pick somebody standing in your blue zone near your commander, then SUB. ' + SAFE.cost + ' AP, one per turn.', 'p');
   if (!wild && !foe && isQuick()) { match.goal = QUICK_GOALS[Math.floor(Math.random() * QUICK_GOALS.length)]; logLine('⭐ Bonus: ' + goalText(match.goal) + '.', 'p'); }
   if (pack) logLine('Quick Quota: your first three go in. Change the order in Edit Team.', 'p');
   if (camMode === 'close' && !settings.camTip) { settings.camTip = 1; saveSettings(); logLine('Drag to slide the map, pinch to zoom. <b>CAM</b> shows the whole board.'); }

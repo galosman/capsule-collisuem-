@@ -13,6 +13,7 @@ import { distanceField } from './ai.js';
 
 export const SAFE = {
   reach: 4,      // steps from the base's start tile (no diagonals): nobody starts closer to the enemy than the old front row did
+  small: 3,      // the same on the tiny 6x6 boards of a 3v3, or half the board would be a safe zone
   field: 3,      // the same around a commander who fights on the field: they walk far, so theirs is smaller
   cost: 1,       // AP for a sub (Justin 2026-12-29: the last AP of a turn is still good for a quick sub)
   bench: [1, 1, 1, 2, 2, 2, 3, 3]   // seats on the bench by squad size, 1v1 to 8v8. Both sides see each other's bench.
@@ -20,15 +21,16 @@ export const SAFE = {
 export const benchSize = (squad) => SAFE.bench[Math.min(squad, SAFE.bench.length) - 1];
 
 const within = (h, reach, x, z) => !!h && Math.abs(x - h.x) + Math.abs(z - h.z) <= reach;
+const reachOf = (s) => (s.board.length <= 7 ? SAFE.small : SAFE.reach);
 // The corner where the fight starts (placement).
-export const inStartZone = (s, team, x, z) => within(s.home && s.home[team], SAFE.reach, x, z);
+export const inStartZone = (s, team, x, z) => within(s.home && s.home[team], reachOf(s), x, z);
 // The middle of the zone during the fight. Walking zones: the commander on the field, else the base piece (it can walk too, and it
 // is where the zone falls back to when the one on the field is down). Otherwise the tile where the base started.
 export function zoneAt(s, team) {
   const h = s.home && s.home[team]; if (!h) return null;
-  const w = s.subs && s.subs.walk; if (!(w === true || (w && w[team]))) return { x: h.x, z: h.z, reach: SAFE.reach };
+  const w = s.subs && s.subs.walk; if (!(w === true || (w && w[team]))) return { x: h.x, z: h.z, reach: reachOf(s) };
   const f = fieldLeader(s, team), c = f || symbolOf(s, team) || h;
-  return { x: c.x, z: c.z, reach: f ? SAFE.field : SAFE.reach };
+  return { x: c.x, z: c.z, reach: f ? SAFE.field : reachOf(s) };
 }
 export const inZoneTile = (s, team, x, z) => { const c = zoneAt(s, team); return !!c && within(c, c.reach, x, z); };
 export function zoneTiles(s, team, inside = inZoneTile) {

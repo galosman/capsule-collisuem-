@@ -6,12 +6,13 @@
 // Like Marvel Rivals: divisions III, II, I of 100 points each, a 30 point cushion under zero before you drop a division, a shield
 // that charges with losses and saves you from one drop (Gold and below), and a top rank that only counts points, without an end.
 // Ours: a rival of the Coliseum guards the door to every new rank. Once beaten, the door stays open, also after a drop.
-import { mulberry32, randomTeam, withoutLeader, bigTurnsFor, CONFIG } from './rules.js';
+import { mulberry32, randomTeam, withoutLeader, bigTurnsFor, CONFIG, ORIGINAL_TEAM } from './rules.js';
 import { STAGES } from './ladder.js';
 import { RIVALS } from './ladderRivals.js';
 import { COMMANDER_IDS } from './commanders.js';
 import { WIN_MODES } from './objectives.js';
 import { quickRule } from './quickQuota.js';
+import { SAFE, benchSize, randomBench } from './safeZone.js';
 import './quotaMode.js';
 
 /* ---------------------------------- 1. the rank ---------------------------------- */
@@ -162,6 +163,11 @@ export function draft(tries, rng, kind = 'duel') {
   const by = RATING_OF[kind], size = KINDS[kind].size;
   let best = null; for (let i = 0; i < tries; i++) { const t = randomTeam(size, rng); if (!best || rate(t, by) > rate(best, by)) best = t; } return best;
 }
+// v2.250 subs in every ranked fight (Justin): the bench of the opponent, picked as carefully as their squad.
+export function draftBench(team, tries, rng, kind = 'duel') {
+  const by = RATING_OF[kind], n = benchSize(KINDS[kind].size);
+  let best = null; for (let i = 0; i < tries; i++) { const b = randomBench(team, n, rng); if (!best || rate(b, by) > rate(best, by)) best = b; } return best;
+}
 // Who guards the door to rank i + 1: the five rivals in their order, the champion twice.
 export const gateRival = (rank) => Math.min(rank, RIVALS.length - 1);
 // The opponent waiting at this record. Always the same one until the fight is over, so backing out doesn't reroll it.
@@ -170,12 +176,15 @@ export function foeFor(rec) {
   const visit = rec.div === LEGEND && kind === 'duel' && Math.floor(rec.n / 3) % 2 === 1;   // in Legend a rival drops by in every second duel
   const play = playOf(door ? i + 1 : i, kind), cmd = COMMANDER_IDS[Math.floor(rng() * COMMANDER_IDS.length)], field = K.fields[Math.floor(rng() * K.fields.length)];
   const base = { ...play, kind, size: K.size, gate: door, seed: Math.floor(rng() * 1e9) };
-  if (door || visit) { const r = door ? gateRival(i) : Math.floor(rng() * RIVALS.length); return { ...base, rival: r, name: RIVALS[r].name, stage: r, team: null, style: STAGES[r].style }; }   // rivals keep their own squad for now
-  return { ...base, cmd, ...field, team: withoutLeader(draft(play.draft, rng, kind), cmd), style: null };
+  if (door || visit) { const r = door ? gateRival(i) : Math.floor(rng() * RIVALS.length); return { ...base, rival: r, name: RIVALS[r].name, stage: r, team: null, bench: draftBench(ORIGINAL_TEAM, play.draft, rng, kind), style: STAGES[r].style }; }   // rivals keep their own squad for now
+  const team = withoutLeader(draft(play.draft, rng, kind), cmd);
+  return { ...base, cmd, ...field, team, bench: draftBench(team, play.draft, rng, kind), style: null };
 }
 // v2.249 (Justin): once you are out of Bronze you see who waits and their playstyle (playstyle.js) before the fight, not their squad.
 export const HIDE_FROM = 1;   // index in RANKS: 1 = Silver
 export const hidesSquad = (rec) => rankIndex(rec.div) >= HIDE_FROM;
+// createState's `subs` for this fight: the same rules for both, the safe zone walks along with the commander. mine = the player's bench.
+export const subsOf = (f, mine) => ({ cost: SAFE.cost, walk: true, bench: { player: mine, enemy: f.bench } });
 // What createState needs for this fight's board and rules (game, title board and sims all use it).
 export function fieldOf(f) {
   const K = KINDS[f.kind], place = f.stage >= 0 ? { mapRows: STAGES[f.stage].map, arena: STAGES[f.stage].arena || null } : { map: f.map };

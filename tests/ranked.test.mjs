@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft, reroll, canReroll, REROLL } from '../src/ranked.js';
+import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, subsOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft, reroll, canReroll, REROLL } from '../src/ranked.js';
 import { DEMO } from '../src/demo.js';
 import { QUICK } from '../src/quickQuota.js';
-import { ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
+import { benchOf, benchable, inZoneTile, SAFE } from '../src/safeZone.js';
+import { ORIGINAL_TEAM, squadCost, ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
 import { createForesight } from '../src/foresight.js';
 import { createProfile } from '../src/profile.js';
 import { applyAction } from './helpers.mjs';
@@ -106,4 +107,14 @@ test('the re-roll: another kind of fight with the same commander, for this fight
   const door = at({ div: 2, pts: 100 }); assert.ok(!canReroll(door)); assert.equal(kindFor({ ...door, swap: 'quick' }), 'duel');
   assert.ok(REROLL.win > 0 && REROLL.win < REROLL.cost);
   const st = mem(), p = createProfile(st); p.rerollRank(); assert.equal(kindFor(createProfile(st).rank), kindFor(p.rank)); assert.notEqual(kindFor(p.rank), 'quick');
+});
+test('subs in every ranked fight: a full, legal bench for both at every rank, 1 / 2 / 2 seats, a small zone on the small board', () => {
+  for (let div = 0; div <= LEGEND; div += 2) for (let n = 0; n < 6; n++) for (const pts of [0, 100]) {
+    const rec = at({ div, n, pts, gate: Math.floor(div / DIVS), seed: 7 + n }), f = foeFor(rec), team = f.team || ORIGINAL_TEAM, seats = { quick: 1, duel: 2, circle: 2 }[f.kind];
+    assert.equal(f.bench.length, seats); assert.equal(new Set(f.bench).size, seats); for (const t of f.bench) assert.ok(benchable(t, team), t + ' ' + team);
+    const mine = ROSTER.filter((t) => squadCost(t) === 1), s = createState({ ...fieldOf(f), subs: subsOf(f, mine.slice(-seats)), seed: 4, teams: { player: mine.slice(0, KINDS[f.kind].size), enemy: f.team }, commanders: { player: 'cleo', enemy: f.cmd || 'mist' } });
+    assert.deepEqual(benchOf(s, 'enemy').map((u) => u.type), f.bench); assert.equal(benchOf(s, 'player').length, seats); assert.equal(s.subs.cost, SAFE.cost); assert.ok(s.subs.walk);
+    for (const u of s.units.filter((q) => f.kind === 'quick' && !q.id.endsWith('symbol'))) assert.ok(inZoneTile(s, u.team, u.x, u.z), 'the start tiles are inside');
+    if (f.kind === 'quick') assert.ok(!inZoneTile(s, 'player', s.home.player.x + 2, s.home.player.z - 2), 'not half the board');
+  }
 });
