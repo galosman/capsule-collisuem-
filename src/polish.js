@@ -56,6 +56,7 @@ body.rush #btnSpeed{outline:3px solid #ffd75a;outline-offset:1px}
 #preview .pvHow{display:flex;gap:8px;justify-content:center;margin:2px 0 6px}#preview .pvHow button{min-height:44px;padding:0 14px;font-size:12.5px;font-weight:900;opacity:.6}#preview .pvHow button.on{opacity:1;outline:2px solid #c98a2e;outline-offset:1px}
 #preview .kob.maybe{background:#7a2433;box-shadow:none}
 #setPanel #setTime{min-width:84px;font-size:11.5px;padding-left:6px;padding-right:6px}
+#setPanel .srow.vo{display:none}body.hasVoices #setPanel .srow.vo{display:flex}   /* only once there are recordings */
 html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #glNote{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:40;padding:14px 18px;border-radius:14px;text-align:center;font-weight:800;color:#e8f2ff;display:none;max-width:80vw}
 #glNote.show{display:block}
@@ -78,6 +79,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
     row('setPath', 'Move path preview', 'Tap a blue tile to see the route, tap again to go') +
     row('setJuice', 'Impact effects', 'Ink splashes, hit-stop, ULT cut-ins and finishes') +
     row('setChat', 'Character dialog', 'Short lines between your commander and capsules') +
+    row('setVoices', 'Fight voices', 'Short shouts: hi, what, dangerous. Movies keep their sound').replace('srow', 'srow vo') +
     '<div class="srow"><div class="tx">Focus fade<small>Other pieces fade when you pick one</small></div><input id="setFocus" type="range" min="0" max="1" step="0.05" aria-label="Focus fade strength"><span class="fv" id="setFocusV"></span></div>' +
     '<label class="srow sub" id="setFoesRow"><input id="setFadeFoes" type="checkbox"><span class="tx">Fade enemies too<small>Off: only your own pieces fade</small></span></label>' +
     '<div class="srow"><div class="tx">Graphics<small id="setQualS"></small></div><button id="setQual">AUTO</button></div>' +
@@ -88,7 +90,7 @@ export function initPolish({ settings, saveSettings, sfx, onChange, onLog = null
   document.getElementById('hud').appendChild(panel);
   soundRows.add(document.getElementById('setSound'));
 
-  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter' };
+  const toggles = { setDanger: 'danger', setPath: 'pathPreview', setJuice: 'juice', setChat: 'chatter', setVoices: 'voices' };
   // v2.157 timed shots and parries: who wants them easier picks it here, bosses and Ranked included
   const TIME_TXT = { standard: 'Timed shots and parries at full speed', relaxed: 'More time, and a ! when to tap', auto: 'No tapping: always a good hit or a parry, never the gold bonus' };
   const paintTime = () => { const v = TIME_TXT[settings.timing] ? settings.timing : 'standard', b = document.getElementById('setTime'); b.textContent = v.toUpperCase(); b.classList.toggle('on', v !== 'standard'); document.getElementById('setTimeS').textContent = TIME_TXT[v]; };

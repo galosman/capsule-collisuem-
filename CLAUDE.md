@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.252.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.253.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -703,6 +703,11 @@ Current version: **2.252.0** (marker: `<meta name="game-version">`, "VERSION x.y
 - Nobody on top of anybody in talk scenes (v2.251, Justin 2026-12-31: "spread out players for cut scenes", "as soon as I talk she walks to a nearby chair"; how = Claude's picks): `src/staging.js` (pure) measures who covers whom the way the city camera sees it (`cover`; a neighbour on the diagonal x+1, z+1 stands exactly BEHIND). When a scene starts the player takes a step aside if needed and every companion walks to a spot of their own, and stays there until the talk is over (`blockScene`, `seat`, `stroll` in explore.js). In a new place they already stand there. Works for every scene by itself.
   - Scene line fields: `at` = the player now WALKS there, `up` = height of a chair, `mates: { type: [x, z, turn, drawing, height] }` = a companion's own place (sushi counter: `PLACES` in rafiRoad.js). Sitting drawing `perch` for Seraphina + Lucien, cut out of their standing one by `python3 -I tools/cut-perch.py` (run it again after a redrawn idle sheet).
   - New story people: never on the diagonal behind each other and not in two cells side by side. Test `tests/staging.test.mjs`, `tools/e2e-staging.mjs W H tag` opens every story scene and fails on an overlap (ONLY=rafiRoad,southJob | sushi, SHOTS=1, ART=classic, URL env without a query for live; run the missions side by side).
+- Voice lines in fights (v2.253, Justin 2026-12-31: "basic voice lines like what?, seriously, hi, ahhh, dangerous!"; REAL people only, never AI voices): SILENT until recordings are in, then the switch ⚙ Fight voices shows up by itself. They run on the Voices slider.
+  - `src/barks.js` = the 8 lines (the first five are Justin's, Ow / Boom / Too easy Claude's), when each plays, who is a man / woman / beast / silent (a new character: add them there), pitch per character for borrowed voices. One recording set under `everyone` is enough for all.
+  - The one call from anywhere: `bark(unitId, line, n)` in main.js (n = crits so far in this attack). Never awaited.
+  - Recordings: `python3 -I tools/voice-lines.py RECORDING.m4a everyone|man|woman|beast|<character id>` cuts one phone recording with all lines (its header says how to record), writes `assets/audio/voices/` + voices.json. Originals go to /mnt/project-files/voices/.
+  - Tests `tests/barks.test.mjs`, `tools/e2e-barks.mjs W H tag` (hummed stand-ins; HAS=1 once real ones exist, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

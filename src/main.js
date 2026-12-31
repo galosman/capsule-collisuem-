@@ -66,6 +66,7 @@ import { readMix, levels, flip, initSoundRows } from './soundMix.js';
 import { createTuner, ratioFor, LEVELS, LOWEST, QUALITY_MODES } from './quality.js';
 import { initPcControls } from './pcControls.js';
 import { initChatter } from './chatter.js';
+import { createBarks, pickLine, HARD_HIT } from './barks.js';
 import { diveIn } from './serpentTricks.js';
 import { createBattleLog } from './battleLog.js';
 import { createGamepad, pickDir, DIRV } from './gamepad.js';
@@ -160,7 +161,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.252.0';
+const VERSION = '2.253.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -188,7 +189,7 @@ const stageOpen = (cleared, i) => DEV ? i >= 0 && i < STAGES.length : isUnlocked
 
 /* ----------------------------- settings ----------------------------- */
 const SKEY = 'capsule.settings.v2' + (DEV ? '.dev' : DEMO_ON ? '.demo' : '');
-const settings = { difficulty: 'normal', map: 'classic', mode: 'skirmish', stage: 0, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, quality: 'auto', timing: 'standard' };
+const settings = { difficulty: 'normal', map: 'classic', mode: 'skirmish', stage: 0, cam: 'close', field: {}, squad: 5, win: 'quota', danger: false, pathPreview: true, juice: true, art: 'ink', focusFade: 0.6, fadeFoes: true, chatter: true, voices: true, quality: 'auto', timing: 'standard' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { /* private mode */ }
 // v2.70.2 (Justin): Focus fade starts on Medium. Saves still on the old Light default (never moved the slider) move up;
 // anyone who moved it keeps their pick (the slider stamps focusSet).
@@ -707,7 +708,7 @@ function buildWorld() {
   // ^ v2.100 Therma's close-up, ready before the first ULT
   if (fx.brush) fx.brush.clear(); if (aura) aura.clear();
   if (state.units.some((u) => isBones(u) || CONFIG.monsters[u.type].recall)) loadClip(BONE_SOUND, 'fx');
-  seeThru.clear(boardHolder); if (chat) chat.reset(); pair.reset();
+  seeThru.clear(boardHolder); if (chat) chat.reset(); voices.reset(); picked.clear(); pair.reset();
   disposeTree(boardHolder); boardHolder.clear(); disposeTree(unitGroup); unitGroup.clear(); views.clear(); hitboxes.length = 0; aim = aimPick = null;
   applyArena(themeOf(state), state.board.length);
   if (state.night) nightfall();   // v2.180 a city fight after dark
@@ -1461,7 +1462,7 @@ function drawPath(s) {
 
 /* ------------------------------ selection ------------------------------ */
 let lockId = null;   // a piece the d-pad locked the camera on (enemies: no selection, the camera still follows it)
-function select(id) { coach.note('select'); pendMove = null; lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); }
+function select(id) { coach.note('select'); pendMove = null; lockId = null; sel = id; insp = id; target = null; aim = aimPick = null; ringId = id; ringColor = 0xffe08a; sfx.select(); refreshUI(); barkPick(id); }
 function inspectEnemy(id) { lockId = null; sel = null; target = null; insp = id; ringId = null; sfx.select(); refreshUI(); }
 function deselect() { pendMove = null; lockId = null; if (sel || insp) sfx.deselect(); sel = insp = target = null; aim = aimPick = null; ringId = null; refreshUI(); }
 
@@ -2257,14 +2258,17 @@ const whoIs = (u) => u.adv || u.cmd || u.type;   // an advisor holding the back 
 const talker = (u) => ({ id: u.id, who: whoIs(u), name: nm(u), leader: !u.adv && !!u.cmd });
 // `forId`: only that piece may react (the one who was shielded or healed)
 function sayFor(kind, id = null, forId = null) {
+  if (kind === 'start') readyVoices();
   if (!chat || !started || state.winner || (match.mode === 'mission' && (STORY_BATTLES[match.fight] || {}).quiet)) return;
   const u = id && U(id); if (kind !== 'start' && (!u || u.team !== 'player' || isProp(u))) return;
   const side = state.units.filter((o) => o.team === 'player' && o.alive && !isProp(o) && (!forId || o.id === forId || o === u));
-  chat.note(kind, u ? talker(u) : null, side.map(talker));
+  return chat.note(kind, u ? talker(u) : null, side.map(talker));
 }
 function sayDeath(v, by) {
   const u = v && U(v.id); if (!u || isProp(u)) return;
-  if (u.team === 'player') sayFor('fall', u.id); else sayFor('ko', by);
+  bark(u.id, 'ahhh');
+  const said = u.team === 'player' ? sayFor('fall', u.id) : sayFor('ko', by), k = by && U(by), tk = runToken;
+  if (!said && k && k.team !== u.team) setTimeout(() => { if (tk === runToken) bark(by, 'ko'); }, 900);   // after the scream; not when the bubble already has a line for it
 }
 function sayFace(u) {
   const id = whoIs(u), e = portraitEntry(id);
@@ -2283,6 +2287,27 @@ chat = initChatter({
     return { name: nm(u), img: sayFace(u), seen, x: (sayV.x * k * 0.5 + 0.5) * innerWidth, y: (-sayV.y * k * 0.5 + 0.5) * innerHeight };
   }
 });
+
+/* ------------------------------ voice lines (v2.253) ------------------------------ */
+// "Hi!", "Ahhh!", "Dangerous!": which lines, who sounds like whom and how to add recordings = barks.js. Silent without recordings.
+const picked = new Map();   // who was picked how often (pickLine)
+const voices = createBarks({ now: () => performance.now(), play: (url, rate) => playClip(url, 0.9, { rate }), load: (url) => loadClip(url) });
+fetch('assets/audio/voices/voices.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then((h) => { voices.setHave(h); document.body.classList.toggle('hasVoices', voices.any); }).catch(() => {});
+const voiceId = (u) => (cfgOf(u).isSymbol && state.rival && state.rival.team === u.team ? state.rival.id : whoIs(u));
+// The one call for a character's voice, from anywhere: bark(unitId, line, n). n = how many crits in this attack so far.
+// Never awaited, never pauses anything. true = somebody is heard.
+function bark(id, line, n = 1) {
+  const u = id && U(id); if (!voices.any || settings.voices === false || !u || !started || menuOpen || isProp(u) || unseen(u)) return false;
+  if (cine || (uf && uf.info.active) || glassesShot.info.active || (match.mode === 'mission' && (STORY_BATTLES[match.fight] || {}).quiet)) return false;
+  if (rush && (line === 'ow' || line === 'seriously')) return false;   // fast forward: only what matters
+  return voices.say(u.id, voiceId(u), line, { sure: line === 'crit' && n > 1 });
+}
+function barkPick(id) {
+  const u = U(id); if (!voices.any || !u || !started) return;
+  const p = pickLine(picked, id, performance.now(), playerCanAct() && !canStillAct(state, u));
+  if (settings.voices !== false && !menuOpen && !(chat && chat.talking)) voices.say(id, voiceId(u), p.line, { sure: p.sure });
+}
+const readyVoices = () => { if (voices.any && settings.voices !== false) voices.ready(state.units.filter((u) => !isProp(u)).map(voiceId)); };
 
 /* ------------------------------ Ultimate Finish (v2.35) ------------------------------ */
 // A ULT "arms" a finish window for the rest of that turn (Justin: two tiers, scored with points). Every KO the ULT's
@@ -2569,7 +2594,7 @@ function cutFx(v, ev, p) {
   if (ev.cut) { v.cut = ev.cut / U(v.id).maxHp; v.dirty = true; sfx.swoosh(); fx.text('HEALTH CUT', up(p, -0.55), { color: '#ff4a55', size: 0.7, life: 1.2 }); }
   if (ev.cutKill) { sfx.crit(); fx.slash(up(p, 0.8), 0xff2a34, { size: 2.6 }); fx.text('PREY', up(p, 0.9), { color: '#ff2a34', size: 1.1, life: 1.3 }); }
 }
-function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) sayFor('hurt', v.id); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
+function setFrac(v, frac) { if (frac > 0 && frac < 0.3 && v.frac >= 0.3) { sayFor('hurt', v.id); bark(v.id, 'dangerous'); } else if (frac > 0 && v.frac - frac >= HARD_HIT) bark(v.id, 'ow'); if (v.flash && frac < v.frac - 1e-6) v.flashT = 0.32; v.frac = Math.max(0, frac); }   // commanders flash white when hit
 
 let koHow = '';   // 'strike' while a Counter-Strike lands (bestPlay.js)
 // v2.177 cleansed: they drop their weapon and are gone, no fall. The piece can come back (undo), so everything is put back at the end.
@@ -2717,6 +2742,7 @@ async function playAttack(ev) {
   });
   const impact = () => {
     sfx[ev.crit ? 'crit' : 'hit']();
+    if ((ev.aim === 'miss' || ev.guard === 'parry') && !ev.killed) bark(ev.attackerId, 'seriously');
     if (ev.aim === 'gold' || ev.aim === 'green') sfx.bright();
     else if (ev.aim === 'miss') fx.text('MISSED SHOT', up(pd, 0.5), { color: '#c9d6ea', size: 0.7, life: 0.8 });
     if (ev.guard === 'parry') { sfx.parry(); fx.text('PARRY!', up(pd, 0.5), { color: '#7fd4ff', size: 0.9, life: 0.9 }); fx.ring(pd, 0x7fd4ff, { max: 2.2, life: 0.45 }); }
@@ -3227,6 +3253,7 @@ async function playTell(ev) {
   logLine('<b>' + nm(u) + '</b> gets ready: <b>' + tellName(ev) + '</b>' + (/!$/.test(tellName(ev)) ? ' ' : '. ') + (ev.hint || (ev.kind === 'coil' ? 'Get out of the purple ring' : 'Leave the purple tiles or get behind something tall')) + ' before you end your turn. Nobody can parry it.', 'e');
   const R = match.mode === 'mission' && (STORY_BATTLES[match.fight] || {}).rants, say = R && R[ev.name];   // v2.232 the battle's `rants`: what the boss shouts as it shows this attack
   if (say) { const g = state.goal, n = g.ranted = g.ranted || {}, i = n[ev.name] = (n[ev.name] || 0) + 1, q = say[(i - 1) % say.length]; chat.stop(); chat.tell(q.map((text) => ({ id: u.id, text }))); logNote('<b>' + nm(u) + '</b>: “' + q.join(' ') + '”', 'e', 'say'); }
+  { const t = new Set((ev.tiles || []).map((q) => q.x + ',' + q.z)), near = livingUnits(state, 'player').find((o) => !isProp(o) && tilesOf(o).some((q) => t.has(q.x + ',' + q.z))); if (near && !say) bark(near.id, 'dangerous'); }
   await sleep(800);
 }
 // v2.169 somebody only just got off the purple: he turns, and it moves onto them. Still your turn, so they can go on.
@@ -6693,7 +6720,7 @@ window.__capsule = {
     return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
   },
   select: (id) => select(id), attack: (a, d) => playerAttack(a, d),
-  chat: () => chat, say: (k, id, f) => sayFor(k, id, f),
+  chat: () => chat, say: (k, id, f) => sayFor(k, id, f), voices, bark: (id, l, n) => bark(id, l, n),
   thumb: (type, team, n, cmd) => monsterThumb(type, team, n, cmd),
   auto: () => ({ on: autoOn, running: autoRun === runToken, set: setAuto }), quit: () => quitFight(), tester: TESTER, practice: () => ({ on: prac(), tool: pracTool, opts: pracOpts(), act: pracAct, set: pracSet }), tapTile: (x, z) => { const o = unitAt(state, x, z); if (playerCanAct()) handleHit(o ? { unitId: o.id } : { x, z }); },
   playAction: (a, team = 'enemy') => playAiAction(a, team, runToken), ringShown: () => selRing.visible,   // tests: one computer action on screen
