@@ -23,7 +23,7 @@ import { isHero, personOf, crossDamage } from './heroes.js';
 import { createPairPlay } from './pairPlay.js';
 import { createRioPlay, paintPoster } from './rioPlay.js';
 import { RIO } from './rio.js';
-import { mendees, hunterOf, watchLane, laneShot, watchDamage, deadEyeDmg } from './rules.js';
+import { mendees, hunterOf, watchLane, laneShot, leavesCover, watchDamage, deadEyeDmg } from './rules.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domeAt, domeSpot, domeTiles } from './domes.js';
 import { createDomePlay, domeHint, stackText } from './domePlay.js';
 import { SAFE, autoPlace, atHome, benchOf, benchSize, benchable, canPlace, inStartZone, inZoneTile, zoneAt, performSub, place, placeTiles, randomBench, subBlocked, subHp, subOptions } from './safeZone.js';
@@ -165,7 +165,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.256.0';
+const VERSION = '2.257.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1395,6 +1395,7 @@ function refreshUI() {
   else if (steamAt(s, pendMove)) h = 'Steam comes up there next round · tap again to move · ' + pendMove.cost + ' AP';
   else if (tooClose(s, pendMove)) h = 'Too close: he turns after you · tap again to move · ' + pendMove.cost + ' AP';
   else if (inLine(s, pendMove)) h = inLine(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
+  else if (outOfCover(s, pendMove)) h = outOfCover(s, pendMove) + ' · tap again · ' + pendMove.cost + ' AP';
   else if (s && overStop(s, pendMove)) h = overStop(s, pendMove) + ' · tap again to move · ' + pendMove.cost + ' AP';
   else if (pendMove) h = 'Tap the glowing tile again to move here · ' + pendMove.cost + ' AP';
   else if (ultMode === 'row') h = 'Tap any tile to choose ' + (ultDef(state, 'player').rows ? 'the middle row' : 'a row') + ' for ' + ultDef(state, 'player').name;
@@ -2556,6 +2557,7 @@ async function walkPath(ev, v, fx, sfx) {
   v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame(restFrame(v)); }
   if (ev.skill) fx.text(ev.skill.toUpperCase(), up(prev, 0.35), { color: '#d9b8ff', size: 0.6, life: 1.0 });
   if (ev.heal) { sfx.heal(); fx.text('+' + ev.heal, prev, { color: '#8df0a7' }); fx.burst(up(prev, 0.5), 0x8df0a7, { count: 14, speed: 1.4 }); }
+  if (ev.bare) fx.text('OUT OF COVER', up(prev, 0.4), { color: '#ff9a7a', size: 0.6, life: 1.3 });   // v2.257 hit and walked off: Orphan Man can't step in
   if (ev.post) {   // v2.44 Orphan Man left / returned to his post: Remote Interception off / on
     const side = U(ev.unitId).team === 'player' ? 'p' : 'e', back = ev.post === 'back';
     fx.text(back ? 'INTERCEPTION ON' : 'INTERCEPTION OFF', up(prev, 0.4), { color: back ? '#9fd8ff' : '#ff9a7a', size: 0.6, life: 1.3 });
@@ -2902,7 +2904,7 @@ async function redirectFx(h, at) {
     const t = U(h.unitId || h.defenderId), sd = sideOf(t), n = t ? '<b>' + nm(t) + '</b>' : '';
     if (t && h.ward) blog.defer(n + '\'s ward soaks ' + h.ward + '.', sd, 'minor');
     if (t && h.absorbed) blog.defer(n + ' absorbs ' + h.absorbed + '.', sd, 'minor');
-    if (t && h.icpt && U(h.icpt.unitId)) blog.defer('<b>' + nm(U(h.icpt.unitId)) + '</b> intercepts the hit on ' + nm(t) + ' and takes ' + h.icpt.damage + '.', sd, 'minor');
+    if (t && h.icpt && U(h.icpt.unitId)) blog.defer('<b>' + nm(U(h.icpt.unitId)) + '</b> intercepts ' + (h.damage > 0 ? 'half of ' : '') + 'the hit on ' + nm(t) + ' and takes ' + h.icpt.damage + '.', sd, 'minor');
     for (const q of h.ties || []) if (t && U(q.unitId)) blog.defer('<b>' + nm(U(q.unitId)) + '</b> feels ' + q.damage + ' of it through the string' + (q.killed ? ' and falls' : '') + '.', sideOf(U(q.unitId)), 'minor');
     if (t && h.contract && U(h.contract.unitId)) blog.defer('<b>' + nm(U(h.contract.unitId)) + '</b> takes ' + h.contract.damage + ' for ' + nm(t) + ' (Dual Contract).', sd, 'minor');
   }
@@ -2910,7 +2912,7 @@ async function redirectFx(h, at) {
   if (h.icpt && !h.icpt.killed) sayFor('help', h.icpt.unitId, h.defenderId || h.unitId);
   if (h.absorbed) fx.text('ABSORBED ' + h.absorbed, up(at, -0.55), { color: '#ff7088', size: 0.55, life: 1.0 });
   if (h.calmCut) fx.text('CLEAR HEAD', up(at, -0.55), { color: '#9fe0ff', size: 0.5, life: 0.9 });
-  for (const [r, word, col] of [[h.icpt, 'INTERCEPTED', 0x9fd8ff], [h.contract, 'CONTRACT', 0xffb347], ...(h.ties || []).map((q) => [q, q.kind === 'share' ? 'SPLIT' : 'STRING', 0xffd98a])]) {
+  for (const [r, word, col] of [[h.icpt, h.damage > 0 ? 'HALF BLOCKED' : 'INTERCEPTED', 0x9fd8ff], [h.contract, 'CONTRACT', 0xffb347], ...(h.ties || []).map((q) => [q, q.kind === 'share' ? 'SPLIT' : 'STRING', 0xffd98a])]) {
     if (!r) continue;
     const u = U(r.unitId), v = views.get(r.unitId); if (!u || !v) continue;
     const p = uPos(u);
@@ -3368,6 +3370,8 @@ function inLine(s, p) {
   const r = reachable(state, s), k = key(p.x, p.z), w = laneShot(state, s, r.paths.get(k) || (r.special.get(k) || {}).path || [p]);
   return w ? nm(w.by) + ' has that line: he shoots for ' + watchDamage(state, w.by, s) : '';
 }
+// v2.257 hit, then walk on: Orphan Man can't cover them any more
+function outOfCover(s, p) { const c = s && p && leavesCover(state, s, p.x, p.z); return c ? 'Hit and walk: ' + nm(c) + ' can\'t cover them' : ''; }
 const tooClose = (s, p) => !!(s && p && follows(state.tell, s, p.x, p.z));
 async function playStrike(ev) {
   const u = U(ev.unitId), v = views.get(ev.unitId); if (!u || !v) return;
@@ -4937,6 +4941,7 @@ function gpHint(h) {
   if (steamAt(U(sel), pendMove)) return 'Steam comes up there next round · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (tooClose(U(sel), pendMove)) return 'Too close: he turns after you · Ⓐ again to move · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (inLine(U(sel), pendMove)) return inLine(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
+  if (outOfCover(U(sel), pendMove)) return outOfCover(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (overStop(U(sel), pendMove)) return overStop(U(sel), pendMove) + ' · Ⓐ again · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (pendMove) return 'Ⓐ again to move here · ' + pendMove.cost + ' AP · Ⓑ cancel';
   if (sel) return 'Ⓐ move / attack · Ⓧ skill · Ⓑ back · LB RB squad · ☰ end turn';

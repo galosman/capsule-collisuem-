@@ -50,7 +50,7 @@ export const COMMANDERS = {
   orphan: {
     id: 'orphan', name: 'Orphan Man', hp: 150, district: 'The Cellar', title: 'The Nameless Architect', colors: { primary: '#8C8C96', accent: '#1A1A1F', glow: 0x9fd8ff },
     unlockAt: 5,
-    passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +1 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 35% of the blow himself. He stops intercepting below a quarter of his HP. It all works only from his post: if he walks off his starting tile, the passive switches off until he goes back.' },
+    passive: { name: 'Remote Interception', desc: 'He fortifies his squad: your monsters get +1 DEF. Twice per enemy turn, when a monster of yours within 3 tiles of him is hit, he throws up a barrier: it takes nothing and he takes 35% of the blow himself. In squads of up to 3 he does it once per turn and stops only half of the blow. Whoever attacks and then walks on isn\'t covered until your next turn. He stops intercepting below a quarter of his HP. It all works only from his post: if he walks off his starting tile, the passive switches off until he goes back.' },
     ult: { id: 'ward', name: 'Architect\'s Ward', kind: 'self', charge: 95, uses: 2, short: 'A shield on your whole team', desc: 'Every monster of yours gets a shield that soaks the next 45 damage, until the end of your next turn.' },
     bio: 'A former architect who woke in a dark orphanage cellar after a failed Quota drove a village mad and the staff fled. His curse strips away solo offense: he can only equip, fortify and protect. So he trained the five orphans with him into one interlocking unit, and his battered watch shows only raw, shifting numbers. He hides his real name so the kids never come looking for him once their curses are broken.'
   },
@@ -137,5 +137,7 @@ export const CMD = {
   thermaCalm: 0.10, calmTurns: 1, hypeTurns: 2, hypeDmg: 0.25, hypeMove: 1, glassesHeal: 0,
   kaelStore: 2, kaelAbsorb: 0.1, waveMin: 12, waveMax: 24, waveReach: 2,
   seraMove: 0, seraFirst: 0.10,
-  orphanDef: 1, orphanReach: 3, orphanBlocks: 2, orphanShare: 0.35, wardHp: 45, wardTurns: 2
+  orphanDef: 1, orphanReach: 3, orphanBlocks: 2, orphanShare: 0.35, orphanRan: true,
+  orphanSmall: { upTo: 3, blocks: 1, stops: 0.5 },   // squads of up to 3
+  wardHp: 45, wardTurns: 2
 };

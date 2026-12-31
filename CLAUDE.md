@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.256.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.257.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -718,6 +718,11 @@ Current version: **2.256.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Bonus only for double / triple hits, `STREAK` in multiHit.js: +3 ULT charge per crit; two crits in one attack knock the victim 1 tile back (`shove` in rules.js, event `push` on the last hit, `shoved` in main.js): no damage, never off the board, into a gap or a wall, never commanders, bosses, two-tile giants or people on a string. It can throw somebody out of the circle, onto lava, or out of the Knight's reach (no counter then).
   - fx.text: `vivid` = the colour exactly as given, `only` = replaces the last one of that name; words that are too long get smaller letters (they used to be cut off).
   - Sims with and without the bonus (`STREAK='{"pip":0,"shove":9}'` for newcomer-sim, 560 to 600 fights each, Quick Quota / 3v3): Fiend 42 / 62, Hunter 44 / 44, Young Kael 56 / 61, Rio 57 / 61%, all within 1 point. Tests `tests/multiHit.test.mjs`, `tools/e2e-crits.mjs W H tag` (FILM=26 = pictures step by step, ART=classic, URL env without a query for live).
+- Orphan Man's cover, no more 3v3 camp (v2.257, Justin 2026-12-31: "can still set up a nasty camp game", unbeatable with Rio, he abused it with the Flame Dragon; ends the hold on nerfing him; how = Claude's picks). Replaces older notes about how often he blocks.
+  - Squads of up to 3 (`CMD.orphanSmall`, `orphanRule(s)`): one block per enemy turn and it stops only HALF of the blow, he takes 35% of that half. From 4v4 on two full blocks as before. The squad character: half in small squads too.
+  - Every size, both versions: whoever attacks (or uses a skill that hits) and THEN walks on has no cover until their own next turn (`u.ran`, `leavesCover`, free walks like Rio's count). The path preview warns, OUT OF COVER as they walk, HALF BLOCKED in 3v3.
+  - `tools/camp-sim.mjs` = one side camps around its base like a person (steps out, hits, steps back), header explains it. Rio + Flame Dragon in Quick Quota against somebody who plays well but doesn't camp (SMART=1): 98 to 100% with him before, 65 to 70% now (60 to 71% with Kael or Cleo, 63% with his blocks off). Against the game's own computer that camp still wins about 90%, whoever leads (77 to 92%): the computer walks into camps, that is an AI matter, not his. His ULT made no difference there. As a squad character 78 before, 68 now. 5v5 duel 59 before, 57 now, circle mode 55 and 55.
+  - Tests `tests/orphanCover.test.mjs`, `tools/e2e-orphancover.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

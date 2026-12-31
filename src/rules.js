@@ -1233,6 +1233,17 @@ function wipeBoosts(o) { const had = hasBoost(o); delete o.hype; delete o.fume; 
 // v2.44 (Justin): commanders can walk (never attack). Orphan Man's Remote Interception and the DEF bonus only work
 // while he stands on his starting tile; a field Orphan Man (no `home`) keeps them wherever he is.
 export const atPost = (c) => !c.home || (c.x === c.home.x && c.z === c.home.z);
+// How his barrier works at this squad size (v2.257): {blocks per enemy turn, reach, stops = share of the blow}.
+export const orphanRule = (s) => ((s.squad || TEAM_SIZE) <= CMD.orphanSmall.upTo ? { reach: CMD.orphanReach, ...CMD.orphanSmall } : { blocks: CMD.orphanBlocks, reach: CMD.orphanReach, stops: 1 });
+// v2.257 (Justin 2026-12-31: a camp of hit and run people around him felt unbeatable): whoever attacks and then walks on has left his
+// barrier until their own next turn (`u.ran`, set in performMove). Walk first, then hit, and he covers you.
+const struckNow = (s, u) => u.attackedAt === turnStamp(s) || (u.abilityUsed === turnStamp(s) && isStrike(abilityOf(u)));
+// Would walking to x, z cost this piece his cover? (path preview, the sign on screen)
+export function leavesCover(s, u, x, z) {
+  if (!CMD.orphanRan || u.ran || cfgOf(u).isSymbol || u.cmd || isProp(u) || !struckNow(s, u)) return null;
+  const at = { x, z };
+  return livingUnits(s, u.team).find((c) => c !== u && !c.frozen && (c.cmd === 'orphan' ? s.cmd && s.cmd[u.team] === 'orphan' && atPost(c) && chebyshev(c, at) <= CMD.orphanReach : CONFIG.monsters[c.type].stepsIn && chebyshev(c, at) <= CONFIG.monsters[c.type].stepsIn.reach)) || null;
+}
 function syncPost(s, c) {
   if (c.cmd !== 'orphan' || !c.home) return null;
   const away = !atPost(c);
@@ -1268,25 +1279,25 @@ function hooks(s, d, damage, byTeam, ev) {
     damage -= cut; ev.absorbed = cut; g0.pen = (g0.pen || 0) + cut * CMD.kaelStore;
   }
   if (lead === 'therma' && damage > 1 && !d.cmd && !cfgOf(d).isSymbol) { const cut = Math.max(1, Math.round(damage * CMD.thermaCalm)); damage -= cut; ev.calmCut = cut; }   // Clear Head
-  if (lead === 'orphan' && damage > 0 && !d.cmd && !cfgOf(d).isSymbol) {
+  if (lead === 'orphan' && damage > 0 && !(d.ran && CMD.orphanRan) && !d.cmd && !cfgOf(d).isSymbol) {
     const c = s.units.find((u) => u.alive && u.team === d.team && u.cmd);
-    const g = s.ult && s.ult[d.team], stamp = turnStamp(s);
-    const take = c ? Math.min(c.hp, Math.max(1, Math.round(damage * CMD.orphanShare))) : 0;
-    if (c && g && !c.frozen && atPost(c) && !(g.icpt && g.icpt.at === stamp && g.icpt.n >= CMD.orphanBlocks) && chebyshev(c, d) <= CMD.orphanReach && c.hp - take >= c.maxHp * 0.25) {
-      g.icpt = { at: stamp, n: (g.icpt && g.icpt.at === stamp ? g.icpt.n : 0) + 1 };
+    const g = s.ult && s.ult[d.team], stamp = turnStamp(s), rule = orphanRule(s), n = g && g.icpt && g.icpt.at === stamp ? g.icpt.n : 0;
+    const stop = Math.ceil(damage * rule.stops), take = c ? Math.min(c.hp, Math.max(1, Math.round(stop * CMD.orphanShare))) : 0;
+    if (c && g && !c.frozen && atPost(c) && n < rule.blocks && chebyshev(c, d) <= rule.reach && c.hp - take >= c.maxHp * 0.25) {
+      g.icpt = { at: stamp, n: n + 1 };
       c.hp -= take; charge(s, byTeam, c, take);
-      ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: c.hp <= 0, saved: damage };
+      ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: c.hp <= 0, saved: stop };
       if (c.hp <= 0) { c.alive = false; if (cfgOf(c).isSymbol) { s.winner = byTeam; s.winReason = 'symbol'; } }
-      damage = 0;
+      damage -= stop;
     }
   }
-  if (damage > 0 && !d.cmd && !cfgOf(d).isSymbol) for (const c of livingUnits(s, d.team)) {   // v2.228 Orphan Man on the squad steps in, wherever he stands
+  if (damage > 0 && !(d.ran && CMD.orphanRan) && !d.cmd && !cfgOf(d).isSymbol) for (const c of livingUnits(s, d.team)) {   // v2.228 Orphan Man on the squad steps in, wherever he stands
     const st = CONFIG.monsters[c.type].stepsIn; if (!st || c === d || c.frozen) continue;
-    const at = turnStamp(s), n = c.steps && c.steps.at === at ? c.steps.n : 0, take = Math.min(c.hp, Math.max(1, Math.round(damage * st.share)));
+    const at = turnStamp(s), n = c.steps && c.steps.at === at ? c.steps.n : 0, stop = Math.ceil(damage * orphanRule(s).stops), take = Math.min(c.hp, Math.max(1, Math.round(stop * st.share)));
     if (n >= st.times || chebyshev(c, d) > st.reach || sealed(s, c, d) || c.hp - take < c.maxHp * 0.25) continue;
     c.steps = { at, n: n + 1 }; c.hp -= take; charge(s, byTeam, c, take);
-    ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: false, saved: damage };
-    damage = 0; break;
+    ev.icpt = { unitId: c.id, damage: take, hpAfter: c.hp, killed: false, saved: stop };
+    damage -= stop; break;
   }
   if (lead === 'cleo' && damage > 1 && d.cmd === 'cleo' && g0 && g0.contract !== turnStamp(s)) {   // once per enemy turn
     g0.contract = turnStamp(s);
@@ -2376,6 +2387,8 @@ export function performMove(state, unit, x, z) {
   const path = sp ? sp.path : r.paths.get(key(x, z));
   const from = { x: unit.x, z: unit.z };
   if (freeMove) unit.free.move = false; else state.ap -= cost;
+  const bare = leavesCover(state, unit, x, z) ? true : undefined;
+  if (struckNow(state, unit)) unit.ran = true;   // hit and walked off: Orphan Man can't cover them (hooks)
   unit.x = x; unit.z = z; unit.movedAt = turnStamp(state);
   const mz = medicOf(state, unit); if (mz) { mz.x = x; mz.z = z; }
   // Tiles travelled this turn (Phattra's No One's Vessel counts them).
@@ -2406,7 +2419,7 @@ export function performMove(state, unit, x, z) {
     follow = { by: state.tell.by, tiles: state.tell.tiles.slice() };
   }
   const post = away == null || away === wasAway ? undefined : away ? 'left' : 'back';   // Orphan Man left / returned to his post
-  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow, snap, react };
+  return { type: 'move', unitId: unit.id, from, to: { x, z }, path, cost, heal, style: sp ? sp.style : 'walk', skill: sp ? sp.name : null, post, snare, follow, snap, react, bare };
 }
 
 // Switches the active team, refills AP, applies start-of-turn lava damage.
@@ -2462,7 +2475,7 @@ export function endTurn(state) {
   if (state.late && state.late[next]) { state.ap = Math.max(1, state.ap - state.late[next]); delete state.late[next]; }   // Stolen Minute
   const events = [...calmed0, { type: 'turn', team: next, turnNumber: state.turnNumber }];
   // Commanders: Last March ends with the turn; the team's own Fogfall lifts when its turn comes round.
-  for (const u of state.units) { delete u.free; delete u.encore; delete u.drug; delete u.chain; delete u.cut; }
+  for (const u of state.units) { if (u.team === next) delete u.ran; delete u.free; delete u.encore; delete u.drug; delete u.chain; delete u.cut; }
   // Glacier Walls melt when their builder's turn comes round for the last time.
   const melted = [];
   for (const w of state.units) if (w.alive && w.life && w.team === next && !isDome(w) && --w.life <= 0) { w.alive = false; w.hp = 0; w.downed = true; melted.push(w.id); }

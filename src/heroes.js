@@ -52,7 +52,7 @@ export const HEROES = {
   },
   orphan: {
     ...base, name: 'Orphan Man', hp: 140, atk: 20, def: 27, move: 4, range: 1, crit: 0, model: 'symbol', cmdBody: 'orphan', stepsIn: { reach: 2, share: 0.35, times: 1 },
-    role: 'The Nameless Architect', trait: 'Human (Neutral). Takes 2 squad slots. Light hits, strong protection. Remote Interception: once per enemy turn a hit on one of yours within 2 tiles does nothing to them and he takes 35% of it, unless that would leave him under a quarter of his health. Can\'t be on the squad while he is your commander.',
+    role: 'The Nameless Architect', trait: 'Human (Neutral). Takes 2 squad slots. Light hits, strong protection. Remote Interception: once per enemy turn a hit on one of yours within 2 tiles does nothing to them and he takes 35% of it, unless that would leave him under a quarter of his health. In squads of up to 3 he stops only half of the hit. Whoever attacks and then walks on isn\'t covered until your next turn. Can\'t be on the squad while he is your commander.',
     ability: { id: 'aegis', name: 'Shield Projection', kind: 'ally', cost: 2, range: 3, desc: 'Projects a barrier onto a friend within 3 tiles: the next hit on them does half damage (lasts until your next turn).' }
   },
   cleo: {

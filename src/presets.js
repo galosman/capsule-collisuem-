@@ -25,7 +25,7 @@ export const PRESETS = {
     squad: ['bram', 'kira', 'forestGolem', 'ironKnight', 'flameDragon', 'kaelYoung', 'seaSerpent'],
     tips: [
       "Use Bram's Hold the Line at the end of your turn: friends right next to him take 30% less damage.",
-      "Orphan Man catches hits for friends within 3 tiles of him. Don't walk him off his starting tile, or it stops.",
+      "Orphan Man catches hits for friends within 3 tiles of him. Walk first, then attack: hit and run gets no cover.",
       'Let enemies come to you, then hit whoever arrives first. Kira reaches 2 tiles, so she can stay behind Bram.'
     ]
   },
