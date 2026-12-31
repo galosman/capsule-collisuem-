@@ -43,6 +43,7 @@ export function cleanRank(d, seed = 1) {
   const div = int(d.div, 0, LEGEND), rec = { div, pts: int(d.pts, div ? -CUSHION : 0, div === LEGEND ? 1e6 : DIV_POINTS), shield: int(d.shield, 0, SHIELD), gate: Math.max(rankIndex(div), int(d.gate, 0, RANKS.length - 1)) };
   for (const k of ['wins', 'losses', 'n']) rec[k] = int(d[k], 0, 1e6);
   rec.streak = int(d.streak, -1e4, 1e4); rec.seed = int(d.seed, 1, 2 ** 31) || seed;
+  if (KIND_IDS.includes(d.swap)) rec.swap = d.swap;
   rec.best = Math.max(div, int(d.best, 0, LEGEND)); rec.bestPts = rec.best === LEGEND ? Math.max(div === LEGEND ? rec.pts : 0, int(d.bestPts, 0, 1e6)) : 0;
   if (rec.pts >= DIV_POINTS && div < LEGEND && !atGate(rec)) rec.pts = DIV_POINTS - 1;
   return rec;
@@ -59,7 +60,8 @@ export function stakes(rec) {
 // The demo's climb has a last step (demo.js `rankStop`): once reached the rank is safe, fights go on just for fun.
 export const atStop = (rec, stop = null) => stop != null && rec.div >= stop;
 // result: 'win' | 'loss' | 'draw'. stop = the last division of a climb that ends (null = the full game). Returns { rec, delta, move: 'up' | 'down' | 'shield' | 'gate' | 'stop' | null, rank: a new rank (not only a division) }.
-export function settle(old, result, stop = null) {
+export function settle(from, result, stop = null) {
+  const { swap, ...old } = from;   // a re-roll is for one fight
   if (atStop(old, stop)) return { rec: { ...old, n: old.n + 1, wins: old.wins + (result === 'win'), losses: old.losses + (result === 'loss') }, delta: 0, move: null, rank: false };
   const rec = { ...old, n: old.n + 1 }, st = stakes(old), door = atGate(old); let move = null;
   if (result === 'win') {
@@ -132,8 +134,19 @@ function bag(seed, no) {
   for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
   return b;
 }
-export function kindFor(rec) {
-  if (atGate(rec)) return 'duel';
+export function kindFor(rec) { return atGate(rec) ? 'duel' : rec.swap || dealt(rec); }
+// v2.245 the re-roll (Justin: "if you don't wanna play 3v3 you can change it to something else"), paid with the gold of Story mode.
+// win = what a won ranked fight pays, so somebody who only plays Ranked can buy one too.
+export const REROLL = { cost: 40, win: 20 };
+export const canReroll = (rec) => !atGate(rec);
+// The same commander waits in another kind of fight: first the kind that doesn't come next anyway, then the third, then the first one
+// again. Going round brings back the very same fight, so nobody can shop for an easy opponent. The kinds after it come as dealt.
+export function reroll(rec) {
+  const own = dealt(rec), next = dealt({ ...rec, n: rec.n + 1 }), ring = [own, ...KIND_IDS.filter((k) => k !== own).sort((a, b) => (a === next) - (b === next))];
+  const { swap, ...rest } = rec, to = ring[(ring.indexOf(kindFor(rec)) + 1) % ring.length];
+  return to === own ? rest : { ...rest, swap: to };
+}
+function dealt(rec) {
   const no = Math.floor(rec.n / 3); let b = KIND_IDS, last = KIND_IDS[2];   // the first three ever: small, regular, big
   for (let i = 1; i <= no; i++) { b = bag(rec.seed, i); if (b[0] === last) b.reverse(); last = b[2]; }
   return b[rec.n % 3];

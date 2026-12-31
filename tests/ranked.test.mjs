@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft } from '../src/ranked.js';
+import { RANKS, DIVS, LEGEND, SHIELD, freshRank, cleanRank, settle, stakes, atGate, rankName, foeFor, fieldOf, kindFor, playOf, KINDS, KIND_IDS, FOES, RATING, RATING_OF, draft, reroll, canReroll, REROLL } from '../src/ranked.js';
 import { DEMO } from '../src/demo.js';
 import { QUICK } from '../src/quickQuota.js';
 import { ROSTER, isValidTeam, mulberry32, createState } from '../src/rules.js';
@@ -92,4 +92,18 @@ test('each kind brings its own rules, the same for both; in a 3v3 whoever goes f
     if (f.kind === 'circle') assert.ok(s.win.clock, 'overtime');
   }
   for (let i = 0; i < RANKS.length; i++) for (const k of KIND_IDS) { const p = playOf(i, k); assert.ok(p.word && p.draft >= 1); if (k !== 'duel') assert.ok(p.think, 'double AP would think on its own otherwise'); }
+});
+
+test('the re-roll: another kind of fight with the same commander, for this fight only, never for a rank-up fight', () => {
+  for (let seed = 1; seed < 12; seed++) for (let n = 0; n < 12; n++) {
+    const a = at({ seed, n, div: 4, gate: 2 }), b = reroll(a), c = reroll(b), d = reroll(c);
+    assert.equal(new Set([a, b, c].map(kindFor)).size, 3); assert.notEqual(kindFor(b), kindFor(at({ seed, n: n + 1, div: 4, gate: 2 })), 'not what comes next anyway');
+    assert.deepEqual(d, a, 'round it goes to the same fight'); assert.deepEqual(foeFor(d), foeFor(a));
+    assert.equal(foeFor(b).cmd, foeFor(a).cmd); assert.ok(isValidTeam(foeFor(b).team, KINDS[kindFor(b)].size));
+    for (const w of ['win', 'loss', 'draw']) assert.deepEqual(settle(b, w), settle(a, w), 'the same points, and the next fights come as dealt');
+    assert.equal(settle(b, 'win').rec.swap, undefined); assert.equal(cleanRank(b).swap, b.swap); assert.equal(cleanRank({ ...a, swap: 'x' }).swap, undefined);
+  }
+  const door = at({ div: 2, pts: 100 }); assert.ok(!canReroll(door)); assert.equal(kindFor({ ...door, swap: 'quick' }), 'duel');
+  assert.ok(REROLL.win > 0 && REROLL.win < REROLL.cost);
+  const st = mem(), p = createProfile(st); p.rerollRank(); assert.equal(kindFor(createProfile(st).rank), kindFor(p.rank)); assert.notEqual(kindFor(p.rank), 'quick');
 });

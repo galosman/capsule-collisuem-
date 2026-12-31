@@ -26,7 +26,7 @@ const nowLine = (rec, stop) => (atStop(rec, stop) ? '<b class="hot">You made it 
     : rec.div === LEGEND ? 'No ceiling. Every 100 points the climb gets steeper.' : (DIV_POINTS - rec.pts) + ' points to ' + (atStop({ div: rec.div + 1 }, stop) ? rankName(rec.div + 1) + ', the top of the demo.' : rec.div % DIVS === DIVS - 1 && rec.gate <= rankIndex(rec.div) ? 'your rank-up fight.' : rankName(rec.div + 1) + '.'));
 
 // The three kinds of fight, the one that is up next lit. Not buttons: the game picks.
-const kindRow = (kind) => '<div class="rkKinds">' + KIND_IDS.map((id) => '<span' + (id === kind ? ' class="on"' : '') + '><b>' + KINDS[id].size + 'v' + KINDS[id].size + '</b> ' + KINDS[id].name + '</span>').join('') + '</div><p class="rkHow">' + KINDS[kind].how + '</p>';
+export const kindRow = (kind) => '<div class="rkKinds">' + KIND_IDS.map((id) => '<span' + (id === kind ? ' class="on"' : '') + '><b>' + KINDS[id].size + 'v' + KINDS[id].size + '</b> ' + KINDS[id].name + '</span>').join('') + '</div><p class="rkHow">' + KINDS[kind].how + '</p>';
 // foe: { name, sub, img, px, quote, map, team: [{name, img}], play }
 export function rankCardHTML(rec, foe, note = '', stop = null) {
   const st = stakes(rec), n = rankIndex(rec.div), done = atStop(rec, stop), last = stop == null ? RANKS.length - 1 : rankIndex(stop);
@@ -41,10 +41,10 @@ export function rankCardHTML(rec, foe, note = '', stop = null) {
     (rec.div < SHIELD_UNTIL && !done ? '<br>Shield <span class="rkSh">' + '●'.repeat(rec.shield) + '○'.repeat(SHIELD - rec.shield) + '</span> ' + (rec.shield >= SHIELD ? 'ready: it saves you from one drop.' : 'charges with every loss, then saves you from one drop.') : '') + '</div>';
 }
 
-export function rankResultHTML(before, s, next, stop = null) {
+export function rankResultHTML(before, s, next, stop = null, gold = 0) {
   const r = s.rec, done = atStop(r, stop), title = s.move === 'stop' ? 'TOP OF THE DEMO' : s.move === 'up' ? (s.rank ? 'RANK UP!' : 'PROMOTED') : s.move === 'down' ? 'DEMOTED' : s.move === 'shield' ? 'SHIELD BROKEN' : s.move === 'gate' ? 'RANK-UP FIGHT NEXT' : '';
   return '<div class="rkRow">' + badge(r.div, 64) + '<div class="rkTx">' + (title ? '<b class="rkMove ' + (s.move === 'down' ? 'dn' : s.move === 'shield' ? '' : 'up') + '">' + title + '</b>' : '') + '<h3 style="color:' + rankOf(r).color + '">' + rankName(r.div).toUpperCase() + '</h3>' + bar(r, stop) +
-    (done ? '' : '<div class="rkPts"><b class="' + (s.delta >= 0 ? 'up' : 'dn') + '">' + (s.delta >= 0 ? '+' : '−') + Math.abs(s.delta) + '</b> · ' + points(r) + '</div>') + '<p>' + (s.move === 'shield' ? 'Your shield saved you from dropping to ' + rankName(before.div - 1) + '.' : nowLine(r, stop)) + '</p></div></div>' + (next ? '<p class="rkNext"><b>' + (atGate(r) ? 'RANK-UP FIGHT' : 'NEXT') + ' · ' + KINDS[next.kind].size + 'v' + KINDS[next.kind].size + ' ' + KINDS[next.kind].name + '</b> against ' + esc(next.name) + '</p>' : '');
+    (done ? '' : '<div class="rkPts"><b class="' + (s.delta >= 0 ? 'up' : 'dn') + '">' + (s.delta >= 0 ? '+' : '−') + Math.abs(s.delta) + '</b> · ' + points(r) + (gold ? ' · <b class="hot">◆ +' + gold + ' gold</b>' : '') + '</div>') + '<p>' + (s.move === 'shield' ? 'Your shield saved you from dropping to ' + rankName(before.div - 1) + '.' : nowLine(r, stop)) + '</p></div></div>' + (next ? '<p class="rkNext"><b>' + (atGate(r) ? 'RANK-UP FIGHT' : 'NEXT') + ' · ' + KINDS[next.kind].size + 'v' + KINDS[next.kind].size + ' ' + KINDS[next.kind].name + '</b> against ' + esc(next.name) + '</p>' : '');
 }
 
 const css = `

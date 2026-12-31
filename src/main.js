@@ -154,11 +154,12 @@ import { FIELD_UNITS } from './fieldCommanders.js';
 import { STORY_UNITS } from './storyUnits.js';
 import { initMenuLive } from './menuLive.js';
 import { createSeeThrough, matsOn, matsOff, setAlpha } from './seeThrough.js';
-import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
+import { foeFor, fieldOf, KINDS, kindFor, REROLL, canReroll, atGate, rankName, rankIndex, RANKS, LEGEND, DIVS } from './ranked.js';
+import { initPrefight } from './prefightUI.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.244.2';
+const VERSION = '2.245.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -228,7 +229,7 @@ const inStory = () => !(started && (match.mode === 'practice' || match.mode === 
 let runPaid = false, inkGot = [], col = null;   // runPaid: this fight has been counted; inkGot: looks caught in it
 let shuffled = Math.floor(Math.random() * 9);   // a mode with little boards deals another one every fight
 const daily = createDailySave(store);   // the results of the Daily Fights
-let dailyUI = null;
+let dailyUI = null, pre = null;
 const profile = createProfile(store, { unlockAll: DEV, demo: DEMO_ON ? DEMO : null, story: inStory });
 const NEW_UNITS = () => [...Object.keys(HUMANS), ...ORPHAN_IDS, ...ROSTER.filter((t) => CONFIG.monsters[t].roster && HUMAN_UNLOCK[t] && HUMAN_UNLOCK[t].stage)];   // announced on the result screen when they can join your Story team
 const campaign = createCampaignSave(store);   // v2.64 story campaign: own key, never touches the profile or the city saves
@@ -4652,6 +4653,8 @@ function gpRoot() {
   if ((e = $('wmOv'))) return { el: e, back: mapTap };
   if ((e = vis('cgOv'))) return { el: e, back: x(e) };
   if ((e = vis('cmOv'))) return { el: e, back: x(e) };
+  if ((e = vis('team'))) return { el: e, back: () => $('btnTeamBack').click() };
+  if ((e = vis('prefight'))) return { el: e, back: pre.close };
   if ((e = vis('daily'))) return { el: e, back: () => $('dyBack').click() };
   if ((e = vis('flex'))) return { el: e, back: () => col.closeFlex() };
   if ((e = vis('ready'))) return { el: e, back: () => $('rdClose').click() };
@@ -5230,21 +5233,35 @@ function paintRanked() {
   $('rankCard').innerHTML = rankCardHTML(rec, foeCard(foeFor(rec)), rankNote, profile.rankStop) + (DEV ? '<div class="seg xtra" style="margin-top:9px"><button id="btnDevRank">DEV: NEXT RANK</button><button id="btnDevDoor">DEV: RANK-UP FIGHT</button><button id="btnDevKind">DEV: NEXT KIND</button></div>' : '');
   pages.fold($('rankCard'), 'rank');
   if (!DEV) return;
-  const jump = (div, pts, gate) => { profile.setRank({ ...rec, div, pts, gate, streak: 0 }); idleKey = null; sfx.select(); paintMenu(); }, i = rankIndex(rec.div);
+  const jump = (div, pts, gate) => { profile.setRank({ ...rec, swap: null, div, pts, gate, streak: 0 }); idleKey = null; sfx.select(); paintMenu(); }, i = rankIndex(rec.div);
   $('btnDevRank').addEventListener('click', () => { const n = (i + 1) % RANKS.length; jump(n * DIVS, 0, n); });
-  $('btnDevKind').addEventListener('click', () => { profile.setRank({ ...rec, n: rec.n + 1 }); idleKey = null; sfx.select(); paintMenu(); });
+  $('btnDevKind').addEventListener('click', () => { profile.setRank({ ...rec, swap: null, n: rec.n + 1 }); idleKey = null; sfx.select(); paintMenu(); });
   $('btnDevDoor').addEventListener('click', () => { const n = Math.min(i, RANKS.length - 2); jump(n * DIVS + DIVS - 1, 100, n); });
 }
 $('segClimb').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.climb = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 // A ranked fight is over (or you walked out of it): exactly once per fight.
-function settleRanked(result) { if (!match.foe || match.paid) return null; match.paid = true; const before = profile.rank, s = profile.settleRank(result); rankNote = ''; return { before, s, gift: ex.save.rankGift(profile.rank.best) }; }
+function settleRanked(result) { if (!match.foe || match.paid) return null; match.paid = true; const before = profile.rank, s = profile.settleRank(result), gold = result === 'win' ? REROLL.win : 0; if (gold) ex.save.addGold(gold); rankNote = ''; return { before, s, gold, gift: ex.save.rankGift(profile.rank.best) }; }
 function paintRankResult(r) {
   let box = $('resultRank'); if (!box) { box = document.createElement('div'); box.id = 'resultRank'; $('resultText').after(box); }
   box.classList.toggle('hidden', !r); if (!r) return;
-  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec)), profile.rankStop) + (r.gift ? '<p class="rkNext"><b>★ STORY LEVEL ' + ex.save.level + '</b> A present for your promotion. Spend the point in Story mode, YOUR PASSIVE.</p>' : ''); blog.add('Ranked: ' + (profile.rankDone ? rankName(r.s.rec.div) + ', the top of the demo.' : (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.'), r.s.delta >= 0 ? 'p' : 'e');
+  box.innerHTML = rankResultHTML(r.before, r.s, foeCard(foeFor(r.s.rec)), profile.rankStop, r.gold) + (r.gift ? '<p class="rkNext"><b>★ STORY LEVEL ' + ex.save.level + '</b> A present for your promotion. Spend the point in Story mode, YOUR PASSIVE.</p>' : ''); blog.add('Ranked: ' + (profile.rankDone ? rankName(r.s.rec.div) + ', the top of the demo.' : (r.s.delta >= 0 ? '+' : '−') + Math.abs(r.s.delta) + ' points. ' + rankName(r.s.rec.div) + '.'), r.s.delta >= 0 ? 'p' : 'e');
 }
 const ladderStageIdx = () => Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
-function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else newGame(); }
+function startFight() { wildEnc = null; if (settings.mode === 'story' && ex) { if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); return; } if (settings.mode === 'ladder' && !onRanked() && pf) pf.showRival(ladderStageIdx(), { onFight: newGame }); else if (onRanked() && !window.__e2eNoPre) { sfx.select(); pre.open(); } else newGame(); }
+// v2.245 the pre-game page of Ranked (prefightUI.js): from the menu and from NEXT FIGHT on the result screen.
+const leftRanked = () => !!waiting && waiting.match.mode === 'ranked' && !waiting.state.winner;
+pre = initPrefight({
+  sfx, unlock,
+  data: () => {
+    const rec = profile.rank, me = portraitEntry(profile.commander);
+    return { rec, stop: profile.rankStop, foe: foeCard(foeFor(rec)), note: rankNote, gold: ex.save.gold, cost: REROLL.cost, can: canReroll(rec), left: leftRanked(),
+      me: { name: COMMANDERS[profile.commander].name, img: me ? me.src : monsterThumb('symbol', 'player', 128, profile.commander) }, team: myTeam().map((t) => ({ name: CONFIG.monsters[t].name, img: tilePic(t) || monsterThumb(t) })) };
+  },
+  reroll: () => { if (leftRanked() || !canReroll(profile.rank) || !ex.save.spend(REROLL.cost)) return false; profile.rerollRank(); paintMenu(); return true; },
+  team: () => openTeam(), commander: () => $('btnCommander').click(),
+  // An unfinished fight counts as lost the moment another one starts. That can change who is waiting, so show it before going in.
+  fight: () => { if (leftRanked()) { dropWaiting(true); paintMenu(); return false; } wildEnc = null; newGame(); updateMusic(); return true; }
+});
 
 function paintLadder() {
   const bar = $('ladderBar'); bar.innerHTML = '';
@@ -5455,7 +5472,7 @@ function paintMenu() {
   if (ex) $('btnExplore').querySelector('span').textContent = newStory() ? (campaign.started(PROLOGUE) ? 'CONTINUE THE STORY' : 'START THE STORY') : 'EXPLORE ' + placeNow().short;
   if (!confirmQuit) $('btnQuit').textContent = prac() ? 'LEAVE PRACTICE' : inGame && match.mode === 'ranked' && !profile.rankDone ? 'QUIT (COUNTS AS A LOSS)' : inGame && match.mode === 'daily' && !match.free ? 'QUIT (USES UP YOUR TRY)' : 'QUIT FIGHT';
   { const n = document.querySelectorAll('.mTiles>button:not(.hidden)').length; document.querySelector('.mTiles').style.setProperty('--cols', n === 6 || n === 5 ? 3 : 4); }   // no lonely tile in a row
-  menuFramed();
+  menuFramed(); if (pre) pre.paint();
 }
 $('segMode').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.mode = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
 $('segDiff').addEventListener('click', (e) => { const v = e.target.closest('button'); if (!v) return; settings.difficulty = v.dataset.v; saveSettings(); sfx.select(); paintMenu(); });
@@ -5732,7 +5749,7 @@ function idleSpec() {
   const lad = settings.mode === 'ladder';
   const si = Math.max(0, Math.min(STAGES.length - 1, !DEV && profile.ladderCleared < settings.stage ? profile.ladderCleared : settings.stage));
   const foe = onRanked() ? foeFor(profile.rank) : null;
-  return { lad: lad && !foe, si, foe, key: [foe ? 'R' + profile.rank.n + '.' + profile.rank.div : lad ? 'L' + si : idleMap() + squadN() + (winPick() || ''), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.'), myTeam().map(profile.variantOf).join('.'), profile.ringOn].join('|') };
+  return { lad: lad && !foe, si, foe, key: [foe ? 'R' + profile.rank.n + '.' + profile.rank.div + foe.kind : lad ? 'L' + si : idleMap() + squadN() + (winPick() || ''), myTeam().join('.'), profile.commander, (fieldOpt() || {}).player ? fieldOpt().player.advisor : '', profile.skins.join('.'), myTeam().map(profile.variantOf).join('.'), profile.ringOn].join('|') };
 }
 // v2.41 field commander: { player: { advisor } } when the player's commander fights on the board.
 // Story mode: the title board shows the arena of the zone you'll explore.
@@ -6027,7 +6044,7 @@ function backToHub() {
   menuOpen = true; $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   ex.enter(); updateMusic();
 }
-$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player' && !match.solo; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else newGame(); });
+$('btnAgain').addEventListener('click', () => { if (match.mode === 'mission' && mission) { const won = state.winner === 'player' && !match.solo; if (won) backToMission(); else { $('result').classList.add('hidden'); retryMission(); } } else if (match.mode === 'wild' && wildEnc) backToHub(); else if (match.mode === 'ranked' && !window.__e2eNoPre) { $('btnToMenu').click(); startFight(); } else newGame(); });
 $('btnNext').addEventListener('click', () => { const n = nextStage(match.stage); if (n !== null && stageOpen(profile.ladderCleared, n)) { settings.stage = n; saveSettings(); } startFight(); });
 $('btnToMenu').addEventListener('click', () => { $('result').classList.add('hidden'); if (match.mode === 'mission') closeMission(); if (match.mode === 'wild' || match.mode === 'mission' || match.mode === 'daily') { wildEnc = null; match = { mode: 'skirmish', stage: null, ai: settings.difficulty, style: null }; } if (started && state.winner) resetToIdle(); openMenu(); });
 $('btnExplore').addEventListener('click', () => { unlock(); if (started && !state.winner) return; if (newStory()) { beginStory(); return; } sfx.select(); if (started) resetToIdle(); backToHub(); });
