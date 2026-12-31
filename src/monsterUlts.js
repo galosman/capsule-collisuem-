@@ -58,7 +58,9 @@ export const MONSTER_ULTS = {
   ...HERO_ULTS2   // v2.228 Kael, Seraphina, Orphan Man, Cleo on the squad, all four over at once
 };
 
-export const monsterUltOf = (type) => { const m = MONSTER_ULTS[type]; return m && (m.slots || 1) >= ULT_RULE.slots ? m : null; };
+// Story versions with the same ULT as the playable one: grown Sera in her story fights. huntSeraphina (London Beak) has none on purpose.
+const SAME = { roadSera: 'seraphina' };
+export const monsterUltOf = (type) => { const m = MONSTER_ULTS[SAME[type] || type]; return m && (m.slots || 1) >= ULT_RULE.slots ? m : null; };
 // An ULT by its id. Several characters can share one kind, so the caster decides whose name and numbers count.
 export const ultById = (id, type = null) => (type && MONSTER_ULTS[type] && MONSTER_ULTS[type].id === id ? MONSTER_ULTS[type] : Object.values(MONSTER_ULTS).find((m) => m.id === id) || null);
 export const MONSTER_ULT_TYPES = Object.keys(MONSTER_ULTS);

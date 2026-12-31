@@ -29,7 +29,7 @@
   "reuse": {
    "ult": {"from": "idle", "i": [0, 1, 2, 3, 2, 3, 2, 3], "fps": 8, "once": true}, "release": {"from": "attack", "i": [2, 2, 3, 4, 5], "fps": 8, "once": true},
    "skill": {"from": "attack", "i": [0, 0, 1, 2, 2, 3, 4], "fps": 10, "once": true},
-   "bend": {"from": "ko", "i": [1]}, "kneel": {"from": "ko", "i": [2]}, "sit": {"from": "ko", "i": [3]}, "lean": {"from": "ko", "i": [4]}, "lie": {"from": "ko", "i": [5]}
+   "bend": {"from": "ko", "i": [1]}, "kneel": {"from": "ko", "i": [2]}, "land": {"from": "ko", "i": [2]}, "leap": {"from": "walk", "i": [0]}, "fist": {"from": "attack", "i": [0]}, "sit": {"from": "ko", "i": [3]}, "lean": {"from": "ko", "i": [4]}, "lie": {"from": "ko", "i": [5]}
   }
  },
  "phattra": {

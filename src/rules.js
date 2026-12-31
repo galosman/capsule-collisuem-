@@ -29,7 +29,7 @@ import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
 import { RECALL, BONES } from './deadCall.js';
-import { HERO_ULTS2, crossDamage, personOf } from './heroes.js';
+import { HERO_ULTS2, HALT, crossDamage, personOf } from './heroes.js';
 import { STRING, stringsOf, endOf, spotOf } from './stringLoop.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
@@ -841,6 +841,11 @@ export function cfgOf(u) {
     if (!sc) stepCache.set(c, sc = {});
     c = sc[k] || (sc[k] = { ...c, move: Math.min(c.move, u.free.steps) });
   }
+  if (halted(u)) {   // v2.243 Seraphina's slam: their Quota stands still
+    let ac = haltCache.get(c);
+    if (!ac) { ac = { ...c, atk: Math.round(c.atk * (1 - HALT.cut)), def: Math.round(c.def * (1 - HALT.cut)) }; haltCache.set(c, ac); }
+    c = ac;
+  }
   if (held(u) || tired(u)) {   // v2.199 feet frozen to the floor, v2.203 worn out from flying
     let hc = heldCache.get(c);
     if (!hc) { hc = { ...c, move: 0 }; heldCache.set(c, hc); }
@@ -851,6 +856,9 @@ export function cfgOf(u) {
   if (!w) { w = { ...c, flying: true }; wingCache.set(c, w); }
   return w;
 }
+// Quota stopped: no skills, no ULTs, weaker, until their next turn is over. They still walk and hit.
+export const halted = (u) => !!(u && u.status && u.status.halt);
+const haltCache = new WeakMap();
 const stepCache = new Map(), aliasCache = new Map(), heldCache = new Map(), leashCache = new Map(), secondCache = new Map();
 const second2 = (c) => { let k = secondCache.get(c); if (!k) { k = { ...c, ability: c.ability2 }; secondCache.set(c, k); } return k; };
 // v2.233 Two skills on one character (`ability2`, so far only Sphinx & Bull). Everything about a skill asks cfgOf(u).ability; while `u.sk2` is
@@ -981,11 +989,12 @@ export const ultThisTurn = (s, team) => !!(s.ult && s.ult[team] && s.ult[team].a
 function spendUlt(s, team, key) { const g = s.ult[team]; g.at = turnStamp(s); g.from = { ...g.from, [key]: g.meter }; }
 export const ultLeft = (s, team) => (s.ult && s.ult[team] && commanderOfTeam(s, team) ? Math.max(0, usesOf(s, team) - Number(s.ult[team].used || 0)) : 0);
 export const ultUsed = (s, team) => !!commanderOfTeam(s, team) && !ultLeft(s, team);
-export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && !ultThisTurn(s, team) && (cooldownOf(s, team) ? !ultCd(s, team) : ultPoints(s, team) >= chargeOf(s, team)) && !cmdFrozen(s, team);
+export const ultReady = (s, team) => !!commanderOfTeam(s, team) && !ultUsed(s, team) && !ultThisTurn(s, team) && (cooldownOf(s, team) ? !ultCd(s, team) : ultPoints(s, team) >= chargeOf(s, team)) && !cmdFrozen(s, team) && !cmdHalted(s, team);
 // Life-Break (Phattra): a frozen unit can't move, attack, use abilities, parry or counter until the freezer's
 // next turn starts. A frozen Commander can't use its ULT. ultCd = turns until a cooldown active is ready again.
 export const isFrozen = (u) => !!(u && u.frozen);
 const cmdFrozen = (s, team) => { const c = s.units.find((u) => u.team === team && u.cmd); return !!(c && (c.frozen || !c.alive)); };   // a fallen field commander can't ULT
+export const cmdHalted = (s, team) => s.units.some((u) => u.team === team && u.cmd && u.alive && halted(u));
 export const ultCd = (s, team) => (s.ult && s.ult[team] && s.ult[team].cd) || 0;
 // Phattra's passive: this unit moved 2+ tiles this turn, so its attacks deal +15%.
 export const vesselBonus = (s, u) => ((u.lead === 'phattra' && !u.cmd) || !!CONFIG.monsters[u.type].vessel) && !!u.trek && u.trek.at === turnStamp(s) && u.trek.n >= CMD.phattraDashTiles;
@@ -1176,7 +1185,7 @@ export const hyped = (u) => !!u.hype;
 function cleanse(u) {
   const had = hasAilment(u);
   delete u.frozen; delete u.burn;
-  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.roped; delete u.status.iced; delete u.status.leash; }
+  if (u.status) { delete u.status.stun; delete u.status.mark; delete u.status.spot; delete u.status.calm; delete u.status.hush; delete u.status.jam; delete u.status.chill; delete u.status.rime; delete u.status.roped; delete u.status.iced; delete u.status.leash; delete u.status.halt; }
   if (u.elx && u.elx.by !== u.team) delete u.elx;
   return had;
 }
@@ -1371,6 +1380,8 @@ export function performUlt(s, team, target = {}) {
     if (ult.id === 'crimsonWave') {
       ev.damage = waveDamage(s, team); s.ult[team].pen = 0;
       for (const f of victims) { const r = hit(s, { team }, f, grow(s, team, f, ev.damage)); if (r) ev.hits.push(r); if (s.winner) break; }
+    } else if (ult.id === 'slam') {   // v2.243 Seraphina jumps in from the base
+      for (const f of victims) { const r = hit(s, { team }, f, grow(s, team, f, ult.dmg)); if (r) ev.hits.push(r); if (halt(s, f)) ev.units.push(f.id); if (s.winner) break; }
     } else if (ult.id === 'inkStorm') {
       for (const f of victims) {
         const r = hit(s, { team }, f, grow(s, team, f, ult.dmg)); if (r) ev.hits.push(r); if (s.winner) break;
@@ -1519,9 +1530,11 @@ export const mUltRunning = (s, u) => { const id = monsterUltOf(u.type).id; retur
 export const mUltReady = (s, team) => !ultThisTurn(s, team) && mUltUnits(s, team).some((u) => mUltCharged(s, u) && !mUltBlocked(s, u));
 // Living monsters of the team that still have an unused ULT (frozen/stunned ones included; see mUltBlocked).
 export const mUltUnits = (s, team) => (commanderOfTeam(s, team) ? livingUnits(s, team).filter((u) => monsterUltOf(u.type) && !isProp(u) && !cfgOf(u).isSymbol && !mUltSpent(s, u)) : []);
+const halt = (s, f) => f.alive && !isProp(f) && !cfgOf(f).solid && (setStatus(f, 'halt', nextStamp(s, f.team)), true);
 export function mUltBlocked(s, u) {
   if (u.frozen) return 'frozen';
   if (stunned(s, u)) return 'stunned';
+  if (halted(u)) return 'halted';
   if (mUltRunning(s, u)) return 'active';
   if (monsterUltOf(u.type).id === 'reSummon' && !fallenOf(s, u.team).some((f) => !isBones(f))) return 'nobody down';   // skeletons alone never use it up
   return null;
@@ -1574,10 +1587,18 @@ export function jetTiles(s, from, [dx, dz], reach) {
 }
 // The stream that covers the tapped tile (the four never overlap).
 export const jetAt = (s, from, reach, x, z) => JET_DIRS.map((d) => jetTiles(s, from, d, reach)).find((l) => l.some((t) => t.x === x && t.z === z)) || null;
+// Where Seraphina can land: free ground within reach, over anybody and anything, but not into or out of a dome. Held or on a string she can only
+// come down where she stands.
+export function slamSpots(s, u, m = monsterUltOf(u.type)) {
+  const out = [{ x: u.x, z: u.z }]; if (held(u) || onLeash(s, u) || treeRooted(s, u)) return out;
+  for (let z = Math.max(0, u.z - m.range); z <= Math.min(SIZE - 1, u.z + m.range); z++) for (let x = Math.max(0, u.x - m.range); x <= Math.min(SIZE - 1, u.x + m.range); x++) if ((x !== u.x || z !== u.z) && standsOn(u, terrainAt(s, x, z)) && !unitAt(s, x, z) && !sealed(s, u, { x, z })) out.push({ x, z });
+  return out;
+}
 export function mUltTargets(s, u) {
   const m = monsterUltOf(u.type); if (!m) return [];
   if (m.kind !== 'tile') return [{ x: u.x, z: u.z }];
   if (m.reach) return JET_DIRS.flatMap((d) => jetTiles(s, u, d, m.reach));
+  if (m.play === 'slam') return slamSpots(s, u, m);
   const out = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (chebyshev(u, { x, z }) <= m.range && !sealed(s, u, { x, z })) out.push({ x, z });
   return out;
@@ -1624,12 +1645,12 @@ export function mUltArea(s, u, x, z, m = monsterUltOf(u.type)) {
 }
 const onTiles = (tiles, o) => tilesOf(o).some((q) => tiles.some((t) => t.x === q.x && t.z === q.z));
 // Who the ULTs of Kael, Seraphina, Orphan Man, Cleo and Phattra catch (heroes.js), on both sides. The commander at the back never counts among one's own.
-export const atOnce = (type) => !!HERO_ULTS2[type] || (monsterUltOf(type) || {}).play === 'quake' || (monsterUltOf(type) || {}).play === 'deadeye';
+export const atOnce = (type) => !!HERO_ULTS2[type] || ['quake', 'slam', 'deadeye'].includes((monsterUltOf(type) || {}).play);
 export function heroCaught(s, u, x = u.x, z = u.z) {
   if (monsterUltOf(u.type).play === 'deadeye') return deadEye(s, u);
   const m = monsterUltOf(u.type), tiles = mUltArea(s, u, x, z, m), own = livingUnits(s, u.team).filter((o) => !isProp(o) && !cfgOf(o).isSymbol);
   const inA = (o) => onTiles(tiles, o), foes = m.play === 'ward' ? [] : livingUnits(s, opposing(u.team)).filter((o) => !beyond(null, o) && !fogged(s, o) && inA(o));
-  return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'quake' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
+  return { own: m.play === 'ward' ? own : m.play === 'wave' || m.play === 'quake' || m.play === 'slam' || m.play === 'break' ? [] : own.filter(inA), foes: m.play === 'break' ? foes.filter((o) => breakable(s, o)) : m.play === 'rewrite' ? foes.filter((o) => !isProp(o) && !cfgOf(o).isSymbol && !isBoss(s, o)) : foes, tiles };
 }
 // v2.240 Rio (rio.js). Who Dead-Eye hits: everybody he sees within its radius, and his contract wherever they are. `tiles` = what he sees.
 function deadEye(s, u) {
@@ -1641,7 +1662,7 @@ function deadEye(s, u) {
 export const deadEyeDmg = (u, f, m = monsterUltOf(u.type)) => (f.id === u.contract ? m.marked : m.dmg);
 // Who holds a contract on `f` (Rio alive), and the lines Quick-Draw covers right now.
 export const hunterOf = (s, f) => s.units.find((r) => r.alive && r.contract === f.id && r.team !== f.team) || null;
-export const watchLane = (s, r) => (r.alive && r.status && r.status.watch && r.status.watch.shots > 0 && !r.frozen && !stunned(s, r) ? laneTiles(r, r.status.watch.dir, r.status.watch.len, s.board, s) : []);
+export const watchLane = (s, r) => (r.alive && r.status && r.status.watch && r.status.watch.shots > 0 && !halted(r) && !r.frozen && !stunned(s, r) ? laneTiles(r, r.status.watch.dir, r.status.watch.len, s.board, s) : []);
 // The first Quick-Draw line of theirs somebody would walk onto on this path: {by, i (step), at} or null.
 export function laneShot(s, u, path) {
   const lanes = []; for (const r of livingUnits(s, opposing(u.team))) { const lane = watchLane(s, r); if (lane.length && !shut(s, r, u)) lanes.push([r, lane]); }
@@ -1663,7 +1684,7 @@ function knock(s, u, f, dmg, [dx, dz], ev) {
   else if (fell) { ev.pushes.push({ unitId: f.id, from, to: { x, z }, fell: true }); r.fell = true; r.damage += f.hp; f.hp = 0; f.alive = false; r.killed = true; r.hpAfter = 0; checkWipeout(s); }
 }
 // They turn into the beast for the rest of the fight: 0 AP, no action, the same share of health.
-export const canTurn = (s, u) => !!CONFIG.monsters[u.type].turnsInto && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u);
+export const canTurn = (s, u) => !!CONFIG.monsters[u.type].turnsInto && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u) && !halted(u);
 export function performTurn(s, u) {
   if (!u || !canTurn(s, u)) return null;
   const from = u.type, to = CONFIG.monsters[from].turnsInto, share = u.hp / u.maxHp;
@@ -1680,6 +1701,10 @@ function heroUlt(s, u, m, x, z, ev) {
       if (s.winner) break; knock(s, { team: u.team }, f, grow(s, u.team, f, m.dmg), [Math.sign(f.x - u.x), Math.sign(f.z - u.z)], ev);
       if (f.alive && !isProp(f) && !cfgOf(f).isSymbol && !f.cmd) f.burn = { dmg: PAIR.burn, turns: PAIR.burnTurns, by: u.team };
     }
+  } else if (m.play === 'slam') {   // she is there before it hits
+    ev.from = { x: u.x, z: u.z }; u.x = x; u.z = z; ev.halted = []; ev.damage = m.dmg;
+    for (const f of foes) { if (s.winner) break; const r = hit(s, { team: u.team }, f, grow(s, u.team, f, m.dmg)); if (!r) continue; ev.hits.push(r); if (!r.fogged && halt(s, f)) ev.halted.push(f.id); }
+    if (!s.winner) checkReach(s, u);
   } else if (m.play === 'wave') strike(crossDamage(u, m));
   else if (m.play === 'burst') { ev.freed = own.filter((o) => cleanse(o)).map((o) => o.id); strike(m.dmg); }
   else if (m.play === 'ward') for (const o of own) { setStatus(o, 'ward', { hp: m.ward, turns: m.turns }); ev.units.push(o.id); }
@@ -2328,6 +2353,7 @@ export function endTurn(state) {
     if (st.jam && st.jam.by === state.turn && --st.jam.turns <= 0) delete st.jam;
     if (st.calm && st.calm === ending) delete st.calm;
     if (st.hush && st.hush.until === ending) delete st.hush;
+    if (st.halt && st.halt === ending) delete st.halt;
     if (st.fired && u.team === state.turn) delete st.fired;
     if (st.still && u.team !== state.turn) delete st.still;
     if (st.masterstroke && u.team === state.turn) delete st.masterstroke;
@@ -2526,6 +2552,7 @@ export function abilityBlocked(state, u) {
   if (stunned(state, u)) return 'stunned';
   if (calmed(state, u)) return 'calm';
   if (jammed(u)) return 'jammed';
+  if (halted(u)) return 'halted';
   if (isDodge(state) && u.team === 'player' && !dodgeReady(state)) return 'notyet';
   if (ab.id === 'longShot' && livingUnits(state, opposing(u.team)).some((f) => !isProp(f) && chebyshev(f, u) === 1)) return 'close';
   if (ab.id === 'raise' && bonesUp(state, u.team) >= ab.max) return 'max';
@@ -2680,7 +2707,7 @@ export function kingNeeds(s, u, k) {
   if (k.hp < k.maxHp * 0.8 && u.served !== 'heal' && !phaseWaits(s)) return 'heal';   // while he only waits for his next phase, a heal would hold it up
   return 'power';
 }
-export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime || a.status.roped || a.status.leash)) || (a.elx && a.elx.by !== a.team));
+export const hasAilment = (a) => !!(a.frozen || a.burn || (a.status && (a.status.stun || a.status.mark || a.status.spot || a.status.calm || a.status.hush || a.status.jam || a.status.chill || a.status.rime || a.status.roped || a.status.leash || a.status.halt)) || (a.elx && a.elx.by !== a.team));
 
 function hit(state, source, d, damage, abilityId = null) {
   if (fogged(state, d) && source.team !== d.team) return { unitId: d.id, damage: 0, killed: false, shielded: false, fogged: true, hpAfter: d.hp, at: { x: d.x, z: d.z } };
@@ -2845,7 +2872,7 @@ function abilityGoes(state, u, x, z, how) {
     a.hp += heal;
     const cleansed = hasAilment(a);
     delete a.frozen; delete a.burn;
-    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; delete a.status.leash; }
+    if (a.status) { delete a.status.stun; delete a.status.mark; delete a.status.spot; delete a.status.hush; delete a.status.jam; delete a.status.chill; delete a.status.rime; delete a.status.iced; delete a.status.leash; delete a.status.halt; }
     if (a.elx && a.elx.by !== a.team) delete a.elx;
     ev.targetId = a.id; ev.cleansed = cleansed;
     ev.heals.push({ unitId: a.id, heal, hpAfter: a.hp, at: { x: a.x, z: a.z } });

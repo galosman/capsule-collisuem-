@@ -213,9 +213,9 @@ export function initCommanderUI(ctx) {
     }
     if (u.kind === 'area' && (u.modes || u.shape || u.fixed)) {   // v2.39 Glasses Off (CALM / HYPE) and Crimson Wave (+ cross)
       const A = pickArea, dome = u.id === 'quotaDome' && A.x != null ? ctx.domeInfo(u.id, A.x, A.z) : null, caught = A.x != null ? ctx.areaCaught(A.x, A.z, A.size, A.effect) : null;
-      const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + (u.fixed ? ' caught' : ' hit for <b>' + s.pen + '</b>');
+      const who = A.effect === 'hype' ? 'of yours hyped' : A.effect === 'calm' ? 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + ' calmed' : 'enem' + (caught && caught.foes === 1 ? 'y' : 'ies') + (u.id === 'slam' ? ' hit for <b>' + u.dmg + '</b>, no skills or ULTs next turn' : u.fixed ? ' caught' : ' hit for <b>' + s.pen + '</b>');
       const n = caught ? (A.effect === 'hype' ? caught.mine : caught.foes) : 0;
-      const what = u.modes ? (A.effect === 'hype' ? 'Yours: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies can\'t attack or use abilities next turn.') : u.fixed ? esc(u.short || u.desc) : '<b>' + s.pen + '</b> damage to every enemy in the cross.';
+      const what = u.modes ? (A.effect === 'hype' ? 'Yours: +' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move, this turn and next.' : 'Enemies can\'t attack or use abilities next turn.') : u.fixed ? esc(u.short || u.desc).replace(/[^.]$/, '$&.') : '<b>' + s.pen + '</b> damage to every enemy in the cross.';
       aimBar({ s, name: u.name, text: dome ? dome.text : caught ? '<b>' + n + '</b> ' + who + '.' + (ctx.ultWarn(A) || '') : what + ' Tap the board or a face.',
         flip: u.modes ? [A.effect.toUpperCase(), () => { A.effect = u.modes[(u.modes.indexOf(A.effect) + 1) % u.modes.length]; paint(); ctx.refresh(); }] : null,
         use: ['USE', caught && !(dome && dome.why)], go: () => { const t = { x: A.x, z: A.z, effect: A.effect }; close(); ctx.use(t); } });

@@ -4,6 +4,13 @@
 // This replaces the "fights from the field with an advisor" switch in the free modes; the field versions in fieldCommanders.js stay for Story mode.
 // The ids are the commanders' ids on purpose: drawings, ink colours, aura, voice lines, finish art and the demo's list count for both.
 // Free modes only, not part of Story mode (HUMAN_UNLOCK in humansData.js). Skills, ULTs and numbers are Claude's picks.
+// v2.243 Seraphina's jump slam (Justin 2026-12-30: "a jump physical aoe splash move that straight stops quotas for a turn so no abilities and
+// slightly lower attack and defense for the enemy"). Whoever it hits is HALTED (status.halt) until the end of their own next turn: no skills, no
+// ULTs, `cut` less ATK and DEF; walking and normal attacks still work. The same for the commander at the back (commanders.js, SLAM_HOME), who
+// jumps in from the base and back again. All numbers are Claude's picks.
+export const HALT = { cut: 0.2 };
+const pct = Math.round(HALT.cut * 100);
+export const SLAM_HOME = { size: 3, dmg: 18 };
 export const HERO_ULTS2 = {
   kael: {
     id: 'waveField', play: 'wave', name: 'Crimson Wave', kind: 'tile', slots: 2, charge: 80, uses: 1, range: 3, radius: 2, shape: 'cross', dmg: 14, dmgMax: 26, color: 0xe0304a,
@@ -11,9 +18,9 @@ export const HERO_ULTS2 = {
     desc: 'Drives the baton down on a tile within 3: everybody of theirs in a cross that reaches 2 tiles in each direction takes 14 damage, up to 26 the more health he has lost.'
   },
   seraphina: {
-    id: 'masterpiece', play: 'burst', name: 'Masterpiece', kind: 'self', slots: 2, charge: 75, uses: 1, radius: 2, dmg: 18, color: 0x58bfff,
-    short: 'Blue fire hurts them, frees yours',
-    desc: 'Blue fire over everybody within 2 tiles of her: enemies take 18 damage, your people lose everything that holds or weakens them.'
+    id: 'masterpiece', play: 'slam', name: 'Masterpiece', kind: 'tile', slots: 2, charge: 75, uses: 1, range: 3, radius: 1, dmg: 20, color: 0x58bfff,
+    short: 'Jumps in, stops every Quota it hits',
+    desc: `Leaps to a free tile within 3, over anybody and anything, and lands with her fist: every enemy next to it takes 20 damage and their Quota stops until their next turn is over. No skills, no ULTs, ${pct}% less attack and defense. They can still walk and hit. She stays where she lands.`
   },
   orphan: {
     id: 'wardField', play: 'ward', name: 'Architect\'s Ward', kind: 'self', slots: 2, charge: 80, uses: 1, ward: 25, turns: 2, color: 0x9fd8ff,

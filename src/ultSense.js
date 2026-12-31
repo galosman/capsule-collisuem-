@@ -14,25 +14,26 @@
 //   'wave'    a cross of damage somewhere in reach                          'burst'   damage around the caster, friends freed (dmg, radius)
 //   'deadeye' everybody the caster sees nearby, its contract wherever they are (dmg, marked, radius)
 //   'quake'   3x3 around the caster or a tile next to it: damage, fire, everybody thrown back
+//   'slam'    leaps to a free tile, hurts everybody next to it and stops their skills and ULTs for a turn (dmg, range, radius)
 //   'ward'    a shield on everybody of theirs (ward)                        'rewrite' a square: friends stronger, foes jammed (range, radius)
 //   'frenzy'  hits harder and drinks the damage back (steal, drain)    'pool'   hurts and slows a square of foes (dmg, range, radius)
 // A new kind of ULT needs a new `play` with a case in setUp / lastCast, and one in spotBonus if standing somewhere matters.
 import {
-  fallenOf, isBones, heroCaught, hasAilment, jammed,
+  fallenOf, isBones, heroCaught, hasAilment, jammed, halted, mUltTargets,
   CONFIG, SIZE, cfgOf, chebyshev, opposing, livingUnits, isProp, movableTiles, attackTargets, swingsLeft, stunned, elementalMultiplier,
-  deadEyeDmg, mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, panicFoes, barKey
+  deadEyeDmg, ultReady, mUltReady, mUltUnits, mUltCharged, mUltBlocked, monsterUltOf, ultPoints, zonesOf, jetTiles, JET_DIRS, panicList, panicFoes, barKey
 } from './rules.js';
 import { MONSTER_ULTS } from './monsterUlts.js';
 import { worthCalling } from './deadCall.js';
 import { sealed } from './domes.js';
-import { crossDamage } from './heroes.js';
+import { crossDamage, HALT } from './heroes.js';
 
 export const SENSE = {
-  need: { flames: 24, grove: 26, pool: 30, jet: 34, break: 26, panic: 46, quake: 34, deadeye: 36, drug: 30, dead: 22, wave: 34, burst: 32, ward: 34, rewrite: 30 },   // what a cast has to be worth
+  need: { flames: 24, grove: 26, pool: 30, jet: 34, break: 26, panic: 46, quake: 34, slam: 36, deadeye: 36, drug: 30, dead: 22, wave: 34, burst: 32, ward: 34, rewrite: 30 },   // what a cast has to be worth
   kill: 20, commander: 8, later: 0.7,                        // a KO, the enemy commander caught, a hit that only comes next turn
   walk: 4, risk: 0.6, better: 14,                            // price of an AP spent walking, of a point of extra danger; how much better the spot has to be
   // Only one ULT per turn, so the stronger one goes first (points of win rate one cast brings, tools/ult-sim.mjs).
-  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, dead: 8, wave: 7, quake: 7, deadeye: 7, burst: 6.5, ward: 5, rewrite: 4.5, break: 6.5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
+  worth: { frenzy: 10, flames: 7.5, grove: 6.5, pool: 4, jet: 7, panic: 7, drug: 5, dead: 8, wave: 7, quake: 7, slam: 6.5, deadeye: 7, burst: 6.5, ward: 5, rewrite: 4.5, break: 6.5, kael: 8, seraphina: 6, phattra: 5, orphan: 4.5, cleo: 3, therma: 2 },
   gather: 0.2, stay: 0.3, flee: 0.32, burn: 0.12             // spotBonus, in scores per point
 };
 const byId = Object.fromEntries(Object.values(MONSTER_ULTS).map((m) => [m.id, m]));
@@ -86,6 +87,13 @@ export function spotBonus(s, R, u, x, z) {
     for (const a of R.mine) if (a !== g && !cfgOf(a).isSymbol && chebyshev(a, { x, z }) <= cfgOf(a).move) v += SENSE.gather * shelter(R, m, a, a.x, a.z) * (chebyshev(a, { x, z }) <= m.radius ? 1 : 0.5);
   } else if (g && inZone(around(g), x, z)) v += SENSE.gather * shelter(R, m, u, x, z);
   return v;
+}
+
+// What it is worth to stop somebody's Quota for a turn (Seraphina): weaker blows, no skill, an ULT that has to wait.
+export function stopWorth(s, R, f) {
+  if (isProp(f) || halted(f)) return 0;
+  const c = cfgOf(f), meets = R.mine.some((b) => chebyshev(f, b) <= c.move + c.range + 1), ult = f.cmd ? ultReady(s, f.team) : mUltUnits(s, f.team).includes(f) && mUltCharged(s, f);
+  return (c.atk * HALT.cut + c.def * HALT.cut + (c.ability ? 6 : 0)) * (meets ? 1 : 0.4) + (ult ? 10 : 0);
 }
 
 // The best thing to do with a charged ULT right now: {score, action} or null.
@@ -148,6 +156,14 @@ export function setUp(s, R, patient = true) {
         const here = { ...u, x: p.x, z: p.z }, risk = p.cost ? SENSE.risk * (m.play === 'wave' ? 0.6 : 1) * (R.danger(u, p.x, p.z) - home) + SENSE.better : 0;
         const at = m.play === 'burst' || eye ? [p] : []; if (m.play === 'quake') for (let z = p.z - 1; z <= p.z + 1; z++) for (let x = p.x - 1; x <= p.x + 1; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE && !sealed(s, here, { x, z })) at.push({ x, z }); if (m.play === 'wave') for (let z = p.z - m.range; z <= p.z + m.range; z++) for (let x = p.x - m.range; x <= p.x + m.range; x++) if (x >= 0 && z >= 0 && x < SIZE && z < SIZE && !sealed(s, here, { x, z }) && R.foes.some((f) => f.x === x || f.z === z)) at.push({ x, z });
         for (const q of at) { const gain = worth(here, q.x, q.z); if (gain < bar(s, u)) continue; const v = gain - SENSE.walk * p.cost - risk; if (v > 0 && (!top || v > top.v)) top = { v, p, q }; }
+      }
+      if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.q.x, top.q.z));
+    } else if (m.play === 'slam') {   // where she comes down; walking first only if that brings a much better spot into reach
+      const home = R.danger(u, u.x, u.z), seen = new Map(); let top = null; if (stuck) continue;
+      const land = (q) => { const k = q.x + ',' + q.z; if (!seen.has(k)) { const g = heroCaught(s, u, q.x, q.z).foes.reduce((n, f) => n + Math.min(f.hp, m.dmg) + (f.hp <= m.dmg ? SENSE.kill : stopWorth(s, R, f)) + (cfgOf(f).isSymbol ? SENSE.commander : 0), 0); seen.set(k, { g, v: g - SENSE.risk * 0.6 * (R.danger(u, q.x, q.z) - home) }); } return seen.get(k); };
+      for (const p of spots) for (const q of mUltTargets(s, { ...u, x: p.x, z: p.z })) {
+        if (!R.foes.some((f) => chebyshev(f, q) <= 2)) continue;
+        const l = land(q); if (l.g < bar(s, u)) continue; const v = l.v - SENSE.walk * p.cost - (p.cost ? SENSE.better : 0); if (v > 0 && (!top || v > top.v)) top = { v, p, q };
       }
       if (top) take(top.v, top.p.cost ? { type: 'move', unitId: u.id, x: top.p.x, z: top.p.z } : cast(top.q.x, top.q.z));
     } else if (m.play === 'break') {   // the turns they lose, most of all somebody who would have hit us

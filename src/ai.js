@@ -23,7 +23,7 @@ import {
   rewriteVictims, pileOnFoes, pileDamage, spotted, SPOT_MULT, hasAilment, mendees, canSwap, fogged, stealthy, STEALTH, ultAreaVictims, waveDamage, formationAllies, turnStamp, ultMaxSize, lastCallKills, lifeLeft, canSnap, arcOptions
 } from './rules.js';
 import { COMMANDERS, CMD } from './commanders.js';
-import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood } from './ultSense.js';
+import { readUlts, spotBonus, setUp, lastCast, outranked, drinks, wantsBlood, stopWorth } from './ultSense.js';
 import { subOptions, subHp } from './safeZone.js';
 import { domesOf, domeAt, isDome, sealed, underDome } from './domes.js';
 import { winModeOf, goalPull, goalHit } from './objectives.js';
@@ -790,18 +790,7 @@ function ultOption(state, team) {
     if (turnStart(state, team) && mine.filter((u) => threatened(state, team, u)).length >= 2) return { score: 55, action: { type: 'ult' } };
     return null;
   }
-  if (id === 'seraphina') {
-    // Masterstroke: the strongest monster that can reach a foe this turn gets a free move + DEF-ignoring attack.
-    if (!turnStart(state, team)) return null;
-    let best = null;
-    for (const { unitId } of ultTargets(state, team)) {
-      const u = unitById(state, unitId), c = cfgOf(u);
-      if (!foes.some((f) => chebyshev(f, u) <= c.move + c.range)) continue;
-      const v = c.atk + (u.frozen || (u.status && u.status.stun) ? 12 : 0);
-      if (!best || v > best.v) best = { v, unitId };
-    }
-    return best ? { score: 55, action: { type: 'ult', target: { unitId: best.unitId } } } : null;
-  }
+  if (id === 'seraphina') return slamBest(state, team);
   if (id === 'uplink') {
     // Double AP is best spent at the start of a turn with foes close enough to fight.
     if (turnStart(state, team) && mine.some((u) => threatened(state, team, u))) return { score: 60, action: { type: 'ult' } };
@@ -959,6 +948,15 @@ function waveBest(state, team) {
   }
   if (best && (best.n >= 2 || best.sc >= 40) && (dmg >= 18 || best.sc >= 40)) return { score: 20 + best.sc / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } };
   return null;
+}
+// v2.243 Seraphina's jump slam from the base: the 3x3 where it hurts most and stops the most.
+function slamBest(state, team) {
+  const dmg = ultDef(state, team).dmg, R = { mine: livingUnits(state, team).filter((u) => !isProp(u)) }; let best = null;
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    let v = 0; for (const f of ultAreaVictims(state, team, { x, z, size: 3, effect: 'slam' })) v += Math.min(f.hp, dmg) + (f.hp <= dmg ? 25 : stopWorth(state, R, f));
+    if (v && (!best || v > best.v)) best = { v, x, z };
+  }
+  return best && best.v >= 44 ? { score: 20 + best.v / 2, action: { type: 'ult', target: { x: best.x, z: best.z } } } : null;
 }
 // ULTs that are cast as the last thing in a turn: the Golem's grove, once everybody has gathered in it (ultSense.js), and
 // the old Fogfall, when the Commander or 2+ monsters are in reach.

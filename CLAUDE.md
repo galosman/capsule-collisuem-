@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.242.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.243.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -73,7 +73,7 @@ Current version: **2.242.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Cleo (Ambitious Queen, Right Border): Dual Contract (once per enemy turn 15% of a hit on her goes to her healthiest adjacent monster; +5% dmg, humans +10%, +1 move first turn); Rewrite the Quota charge 80, lasts to the end of her 3rd turn, own caught units +10%.
   - Therma: Clear Head (monsters -10% dmg taken, own units cleansed at her turn start); Glasses Off (kind 'area', 3x3, modes CALM = caught enemies can't attack/ability next turn, HYPE = own caught units +25% dmg, +1 move for 2 turns), charge 65. AI `glassesBest`.
   - Kael: Penalty Absorption (-20% dmg taken, absorbed x2 stored as `pen`); Crimson Wave (cross, reach 2, 18-36 dmg by pen), charge 70. AI `waveBest`.
-  - Seraphina: Quota Energy (each monster's first basic attack per turn +10%, can't be guarded/parried; `struckAt`); Masterstroke (kind 'ally', cleanse + free move + DEF-ignoring attack), charge 90.
+  - Seraphina: Quota Energy (each monster's first basic attack per turn +10%, can't be guarded/parried; `struckAt`); (her ULT is a jump slam since v2.243) Masterstroke (kind 'ally', cleanse + free move + DEF-ignoring attack), charge 90.
   - Orphan Man (Nameless Architect, photo assets/avatars/orphan.webp): Remote Interception (+3 DEF; 2x per enemy turn a hit on an ally within 3 → ally 0, he takes 15%; stops under 25% HP); Architect's Ward (all monsters 45-dmg shield until end of his next turn), charge 65. No rage any more.
   - Phattra: no +1 move; Life-Break cooldown 4, can't target Commanders.
   - v2.44 (Justin): commanders CAN walk (Symbol move 1, rules always allowed it) but never attack; card text fixed. Orphan Man's Remote Interception + +3 DEF only work while the Symbol commander stands on its start tile (`u.home`, `atPost`, `syncPost` sets `u.leadAway` on his team in performMove; move event `post: 'left'|'back'` → INTERCEPTION OFF/ON text + log). Field Orphan Man (no `home`) is unaffected. Flaky on this test machine since v2.40 (Playwright tap timing): e2e32 'tapping the board places the square'.
@@ -671,6 +671,13 @@ Current version: **2.242.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - `src/storyRun.js` (pure) = `RUN.parts`: seraphina, seraRoad, rafiRoad, southJob, southCheer, beakHunt (which ends with the press conference). When the part you are at ends, however you got into it, a card leads to the next one or back to the menu; the place is saved (`run` in campaignSave.js). A part that is still `part` (S Class without its boss) doesn't stop the run. A part whose mission is gone is skipped, so chapters can be merged.
   - Another whole story = the same with another list (today there is one RUN, `storyRun` in main.js). A part begun by a run has the flag `run`: scene lines with `when: 'run'` / `until: 'run'` fit it to what came before (bh-arrive: they are in the South already; Claude's lines).
   - Tests `tests/storyRun.test.mjs`, `tools/e2e-storyrun.mjs W H tag` plays all of it with skips and the dev WIN button in about 4 minutes (FROM=3 TO=4 = only those, run them side by side; ART=classic, URL env without a query for live).
+- Seraphina's jump slam (v2.243, Justin 2026-12-30: "a jump physical aoe splash move that straight stops quotas for a turn so no abilities and slightly lower attack and defense for the enemy"; replaces every older note about Masterpiece as a burst that frees friends, and Masterstroke). Numbers in heroes.js: `HERO_ULTS2.seraphina`, `SLAM_HOME`, `HALT`; all of them are Claude's picks.
+  - On the field (`play: 'slam'`, squad character + `roadSera` in her story fights): leaps to a free tile within 3 and stays there, 20 damage to every enemy in the 3x3. `huntSeraphina` (London Beak) has none on purpose, that fight is unchanged. Clean Slate + Art Cleanse stay.
+  - As the commander (`performUlt` id 'slam', 'area'): out of the base into any 3x3 and back, 18 damage, twice per fight, never the enemy commander. At 14 damage she won only 45% of duels.
+  - Quota stopped = `status.halt` (`halted(u)`, `cmdHalted`): no skills, no transform, no ULT (a commander caught by the squad character: their ULT waits too), -20% ATK and DEF, until their next turn is over; they still walk and hit. Clean Slate, Offering and commander Therma's Clear Head take it off. A new way to use a Quota has to ask `halted`.
+  - Jump drawings are borrowed (manifest `reuse` leap / fist / land). When Justin's sheet comes (prompt: /mnt/project-files/commanders/seraphina-grown/jump-slam-prompt.md), cut real ones under those names and drop the lines.
+  - Sims: squad character 5v5 54 to 56%, Quick Quota 56 to 59%; commander in duels 66 to 47% (others 46 to 53), circle about 52%. Rafi's bandits a bit stronger to keep that fight as hard (71%, was 67).
+  - Tests `tests/heroes.test.mjs`, `tools/e2e-slam.mjs W H tag` (ART=classic, URL env without a query for live). e2e32 "empty meter: the list" failed before this too.
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

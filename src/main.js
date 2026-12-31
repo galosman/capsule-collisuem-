@@ -93,7 +93,8 @@ import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
-import { atOnce, canTurn, performTurn, second, hitCost } from './rules.js';   // v2.233 Sphinx & Bull
+import { atOnce, canTurn, performTurn, second, hitCost, halted, cmdHalted } from './rules.js';   // v2.233 Sphinx & Bull, v2.243 a stopped Quota
+import { HALT } from './heroes.js';
 import { PAIR } from './sphinxBull.js';
 import { STRING, spotOf, stringsOf, endOf } from './stringLoop.js';
 import { stringFelt, isBoss, onLeash } from './rules.js';
@@ -157,7 +158,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.242.0';
+const VERSION = '2.243.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -545,6 +546,9 @@ function statusSprite(kind) {
       g.beginPath(); g.arc(64, 64, 40, 0, 7); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 17, 0, 7); g.stroke();
       g.lineWidth = 7; for (const [a, b, cc, d] of [[64, 6, 64, 34], [64, 94, 64, 122], [6, 64, 34, 64], [94, 64, 122, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(cc, d); g.stroke(); }
       g.fillStyle = '#ff2a3a'; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill();
+    } else if (kind === 'halt') {   // v2.243 Seraphina's slam: a watch that has stopped
+      g.shadowColor = '#0a1a2a'; g.shadowBlur = 8; g.fillStyle = '#e9f6ff'; g.strokeStyle = '#1f6fae'; g.lineWidth = 9; g.beginPath(); g.arc(64, 70, 44, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#1f6fae'; g.fillRect(55, 6, 18, 16); g.shadowBlur = 0; g.fillStyle = '#d02a3a'; g.fillRect(46, 48, 13, 44); g.fillRect(69, 48, 13, 44);
     } else if (kind === 'spot') {   // v2.33 Spotted: a gold eye
       g.strokeStyle = '#ffd24a'; g.shadowColor = '#ffb21a'; g.shadowBlur = 12; g.lineWidth = 7;
       g.beginPath(); g.moveTo(10, 64); g.quadraticCurveTo(64, 14, 118, 64); g.quadraticCurveTo(64, 114, 10, 64); g.stroke();
@@ -582,6 +586,7 @@ function statusSprite(kind) {
   else if (kind === 'spot') { sp.scale.set(0.62, 0.62, 1); sp.position.y = 1.55; }
   else if (kind === 'wings') { sp.scale.set(1.25, 1.25, 1); sp.position.y = 0.72; sp.renderOrder = 3; sp.material.depthTest = true; }
   else if (kind === 'bounty') { sp.material.userData.ghost = true;   /* stays solid while its owner is faded */ sp.scale.set(0.56, 0.56, 1); sp.center.set(1.35, 0.5); sp.position.y = 1.5; }
+  else if (kind === 'halt') { sp.scale.set(0.56, 0.56, 1); }
   else if (kind === 'tired') { sp.scale.set(0.6, 0.6, 1); }
   else if (kind === 'land') { sp.scale.set(0.6, 0.6, 1); }
   else if (kind.startsWith('el-')) { sp.scale.set(0.42, 0.42, 1); sp.position.set(0.42, 1.25, 0); }
@@ -595,9 +600,9 @@ function syncStatus() {
     // v2.33: Spotted eye, Rewrite the Quota wings + element ring (one key per element so a new shift swaps the ring).
     const extra = u.alive && u.elx ? ['el-' + u.elx.el] : [];
     for (const k of Object.keys(v.status)) if (k.startsWith('el-') && !extra.includes(k) && v.status[k]) { v.root.remove(v.status[k]); v.status[k].material.dispose(); v.status[k] = null; }
-    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'leash', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', 'bounty', ...extra]) {
+    for (const k of ['fortify', 'aegis', 'charge', 'stim', 'mark', 'stun', 'spot', 'wings', 'ward', 'calm', 'hype', 'masterstroke', 'line', 'jam', 'leash', 'hush', 'fired', 'still', 'rime', 'iced', 'tired', 'land', 'bounty', 'halt', ...extra]) {
       const on = u.alive && (k === 'wings' ? !!u.wings : k === 'bounty' ? !!hunterOf(state, u) : k === 'land' ? mustLand(state, u) : k === 'hype' ? !!u.hype : k.startsWith('el-') ? true : !!(u.status && u.status[k]) && !(u.status.iced && (k === 'stun' || k === 'rime')));
-      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k === 'bounty' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
+      if (on && !v.status[k] && (k === 'mark' || k === 'stun' || k === 'spot' || k === 'wings' || k === 'tired' || k === 'land' || k === 'bounty' || k === 'halt' || k.startsWith('el-'))) { const m = statusSprite(k); m.userData.kind = k; if (k === 'tired' || k === 'land' || k === 'halt') m.position.set(0, (v.ink ? v.ink.h : 1.35) + 0.5, 0); v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k] && (k === 'rime' || k === 'iced')) { const m = iceOn(k, v.ink ? v.ink.h : v.giant ? 2 : 1.5, v.giant ? 1.8 : 1); m.userData.kind = k; v.root.add(m); v.status[k] = m; continue; }
       if (on && !v.status[k]) {
         const m = new THREE.Mesh(k === 'charge' ? chargeGeo : bubbleGeo, STATUS_MAT[k]);
@@ -1291,6 +1296,8 @@ function refreshUI() {
     if (p.pierce) txt += ' · <span class="adv">ROOT BREAKER ½ DEF</span>';
     if (p.vessel) txt += ' · <span class="adv">NO ONE\'S VESSEL +15%</span>';
     if (isFrozen(t)) txt += ' · <span class="adv">FROZEN: no guard, no counter</span>';
+    if (halted(t)) txt += ' · <span class="adv">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% DEF</span>';
+    if (halted(s)) txt += ' · <span class="res">QUOTA STOPPED: −' + Math.round(100 * HALT.cut) + '% ATK</span>';
     if (t.status && t.status.mark) txt += ' · <span class="adv">MARKED +25%</span>';
     if (p.spot) txt += ' · <span class="adv">SPOTTED ×2</span>';
     if (p.dagger) txt += ' · <span class="adv">HIDDEN DAGGER ×2</span>';
@@ -1327,7 +1334,7 @@ function refreshUI() {
     const why = abilityBlocked(state, s), none = !why && !abilityTargets(state, s).length;
     btnX.classList.remove('hidden'); btnX.disabled = !!why || none; btnX.classList.toggle('on', !!aim || !!(ab.again && !why && !none));
     btnX.style.fontSize = /\w{10,}/.test(aimName(s)) && innerWidth < 900 ? '10px' : '';   // a long word has to fit in one line
-    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
+    btnX.textContent = aim ? (aimPick ? 'CONFIRM ' + aimName(s).toUpperCase() : 'CANCEL') : '✦ ' + ab.name.toUpperCase() + (s.drug ? ' · FREE ×' + s.drug : ab.again ? ' AGAIN · FREE' : ab.cost ? ' · ' + ab.cost + ' AP' : ' · FREE') + (why === 'used' ? ' (USED)' : why === 'charging' ? ' (CHARGING)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'notyet' ? '' : why === 'on' ? ' (ACTIVE)' : why === 'done' ? ' (DONE)' : why === 'max' ? ' (' + ab.max + ' ARE UP)' : why === 'rest' ? ' (IN ' + raiseRest(state, s) + (raiseRest(state, s) > 1 ? ' TURNS)' : ' TURN)') : why === 'close' ? ' (TOO CLOSE)' : why === 'hp' ? ' (LOW HP)' : none ? ' (' + noTargetText(ab, true) + ')' : '');
     btnA.classList.toggle('hidden', btnA.classList.contains('hidden') || !!aim);
   } else if (act && s && s.alive && s.id === (domer() || {}).id && !ultMode) {   // your commander's own button: the domes
     const d = domesNow(); btnX.classList.remove('hidden', 'on'); btnX.disabled = !d.ready; btnX.textContent = '✦ DOMES' + (d.why ? ' · ' + d.why : '');
@@ -1361,7 +1368,7 @@ function refreshUI() {
   else if (autoOn && state.turn === 'player') h = 'Auto play: STOP to take over'; else if (canRush()) h = gp.on ? 'Enemy turn · hold RT for 4x' : pc.mouse ? 'Enemy turn · hold Space for 4x' : 'Enemy turn · hold the screen for 4x'; else if (state.turn === 'enemy' || busy) h = 'Enemy turn…';
   else if (stuck) h = 'No actions left — end your turn';
   else if (t && !btnA.classList.contains('hidden')) h = 'Tap the enemy again or press Attack to confirm';
-  else if (ultMode === 'mtile') { const um = monsterUltOf((U(cu && cu.unit()) || {}).type) || {}, set = cu && cu.tile(); h = set ? 'Press USE for ' + um.name + ', or tap ' + (um.reach ? 'another side' : 'another gold tile') : um.reach ? 'Tap the side she should set on fire' : 'Tap a gold tile: ' + um.name + ' goes there'; }
+  else if (ultMode === 'mtile') { const um = monsterUltOf((U(cu && cu.unit()) || {}).type) || {}, set = cu && cu.tile(); h = set ? 'Press USE for ' + um.name + ', or tap ' + (um.reach ? 'another side' : 'another gold tile') : um.reach ? 'Tap the side she should set on fire' : um.play === 'slam' ? 'Tap a gold tile: she jumps there' : 'Tap a gold tile: ' + um.name + ' goes there'; }
   else if (ultMode === 'shield') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the map where the dome should go';
   else if (ultMode === 'dome') h = cu && cu.area() && cu.area().x != null ? 'Tap another tile to move the dome, or put it up' : 'Tap the board to place the dome';
   else if (ultMode === 'mself' || ultMode === 'aura') h = 'Press USE in the ULT panel to unleash it';
@@ -1701,8 +1708,8 @@ const showMonsterUlt = steady(monsterUltScene);   // ULTs, finishes and scripted
 async function monsterUltScene(ev, fx) {
   armFinish(ev.team, { kind: 'mult', unitId: ev.unitId });
   const u = U(ev.unitId), v = views.get(ev.unitId), m = monsterUltOf(u.type), col = m.color, mine = ev.team === 'player';
-  const p = uPos(u), at = world(ev.at.x, ev.at.z);
-  ringId = u.id; ringColor = 0xffc23a; focusOn(ev.at.x === u.x && ev.at.z === u.z ? [u] : [u, ev.at], 0.5);
+  const p = ev.from ? world(ev.from.x, ev.from.z) : uPos(u), at = world(ev.at.x, ev.at.z);   // Seraphina already stands where she lands
+  ringId = u.id; ringColor = 0xffc23a; if (ev.from) focusOn([ev.from, ev.at], 0.5); else focusOn(ev.at.x === u.x && ev.at.z === u.z ? [u] : [u, ev.at], 0.5);
   logLine('<b>' + nm(u) + '</b> unleashes <b>' + m.name + '</b>!', mine ? 'p' : 'e');
   if (v) v.flashT = 0.5;
   const dead = ev.id === 'reSummon'; if (dead) for (const id of ev.ids) { const o = views.get(id); if (o) o.root.visible = false; }   // his drawings and his aura come after the cut-in (playDead)
@@ -1732,7 +1739,7 @@ async function monsterUltScene(ev, fx) {
     for (let i = 0; i < 3; i++) { fx.ring(at, col, { max: 2.2 + i, life: 0.6 }); await sleep(90); }
     fx.burst(up(at, 0.3), col, { count: 40, speed: 2.4, size: 0.3, life: 1 });
   }
-  if (ev.id !== 'meltdown' && ev.play !== 'quake' && ev.play !== 'deadeye') await playMultHits(ev, col);
+  if (ev.id !== 'meltdown' && ev.play !== 'quake' && ev.play !== 'deadeye' && ev.play !== 'slam') await playMultHits(ev, col);
   logLine(ev.id === 'panic' ? (ev.iced.length ? 'Frozen solid until their next turn is over: ' + ev.iced.map((id) => nm(U(id))).join(', ') + '.' : 'Nobody was close enough to freeze.') : ev.id === 'humanDrug' ? ev.times + ' free, stronger uses of Glasses Off this turn.' : ev.play ? heroUltLog(ev, m) : ev.id === 'meltdown' ? 'The ground burns for ' + (m.turns - 1) + ' more turns.' : m.name + ' lasts ' + m.turns + ' turns.', mine ? 'p' : 'e');
   await sleep(250);
   if (ultPose && v.ink.state === 'ult') v.ink.setFrame(restFrame(v));
@@ -1740,6 +1747,7 @@ async function monsterUltScene(ev, fx) {
 // v2.228 Kael, Seraphina, Orphan Man and Cleo as characters (heroes.js): the same look as their ULT from the back line, hits come after it.
 async function playHeroUlt(ev, u, m, fx) {
   const col = m.color, hex = '#' + col.toString(16).padStart(6, '0'), p = uPos(u);
+  if (ev.play === 'slam') { await playSlam(views.get(u.id), p0(ev.from), p, ev, col, fx); return; }
   if (ev.play === 'quake') { await pair.quake(ev, u, views.get(u.id), fx); return; }
   if (ev.play === 'deadeye') { await rio.deadEye(ev, u, fx); return; }
   if (ev.play === 'ward') sfx.block(); else for (const t of ev.area) { const q = world(t.x, t.z); if (fx.inked) fx.dab(q, col); else fx.ring(q, col, { max: 1.15, life: 0.58 }); fx.burst(up(q, 0.15), col, { count: 8, speed: 1.4, size: 0.2, life: 0.6 }); if (ev.play === 'wave') await sleep(30); }
@@ -1748,7 +1756,34 @@ async function playHeroUlt(ev, u, m, fx) {
   if (ev.play === 'ward') await mark(ev.units, 'SHIELD ' + m.ward, hex); else if (ev.play === 'burst') await mark(ev.freed, 'FREED', '#dff4ff'); else if (ev.play === 'rewrite') { await mark(ev.units, 'STRONGER', '#ffcf6b'); await mark(ev.jammed, 'JAMMED', '#c9a6ff'); } else if (ev.play === 'break') await mark(ev.units, 'FROZEN', '#9ff5d0');
   syncStatus(); await sleep(160);
 }
+// v2.243 Seraphina jumps, comes down with her fist of fire, and every Quota around her stops. `back` = the commander, who returns to the base.
+// Drawings: leap, fist and land (manifest, borrowed from her walk, attack and knock-out until there is a sheet of the jump itself).
+const p0 = (t) => world(t.x, t.z);
+async function playSlam(v, from, to, ev, col, fx, back = false) {
+  const I = v && v.ink, pose = (k) => { if (I && I.has(k)) { v.castUntil = gameNow() + 9000; I.setFrame(k); } }, tk = runToken;
+  const jump = async (a, b, high, fight) => {
+    if (!v) return; const far = a.distanceTo(b); if (far > 0.05) await faceTo(v, a, b, 90);
+    pose('land'); sfx.windup(); await tween(fight ? 170 : 90, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.2 * k, 1 + 0.12 * k));
+    sfx.swoosh(); fx.ring(a, col, { max: 1.5, life: 0.4 }); fx.burst(up(a, 0.1), col, { count: 16, speed: 1.8, size: 0.2, life: 0.5 }); pose('leap');
+    await tween((fight ? 330 : 240) + far * 35, (k) => { const e = ease.out(k); v.root.position.lerpVectors(a, b, e * 0.72); v.root.position.y = a.y + e * high; v.body.scale.set(1 - 0.08 * e, 1 + 0.12 * e, 1 - 0.08 * e); });
+    const top = v.root.position.clone(); if (fight) { pose('fist'); await tween(130, (k) => { v.root.position.y = top.y + Math.sin(k * Math.PI) * 0.12; }); }
+    await tween(fight ? 130 : 180, (k) => v.root.position.lerpVectors(top, b, k * k)); v.root.position.copy(b); v.body.scale.set(1, 1, 1);
+  };
+  await jump(from, to, 2.6, true); if (tk !== runToken) return;
+  pose('land'); sfx.stomp(1.2); sfx.crit(); fx.kick(0.6); fx.flash(up(to, 0.5), 0xe4f6ff, { size: 4.4 }); fx.crack(to, col, { size: 5, hold: 2.2 });
+  for (const t of ev.area) { const w = world(t.x, t.z), d = w.clone().sub(to).setY(0); fx.burst(up(w, 0.2), col, { count: 14, speed: 2.8, size: 0.28, life: 0.7 }); if (d.lengthSq() > 0.01) fx.burst(up(w, 0.1), 0xff4a5a, { count: 5, speed: 2, size: 0.18, life: 0.6 }); }
+  for (let i = 0; i < 2; i++) { fx.ring(to, i ? 0xffffff : col, { max: 2.4 + i, life: 0.65 }); }
+  if (v) await tween(170, (k) => v.body.scale.set(1 + 0.14 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.14 * (1 - k)));
+  const hits = (ev.hits || []).filter((h) => !h.fogged); await Promise.all(hits.map(async (h, i) => { await sleep(i * 55); await abilityHitFx(h, col, true); }));
+  syncStatus();
+  for (const id of ev.halted || ev.units || []) { const o = U(id), w = views.get(id); if (!o || !o.alive || unseen(o)) continue; const q = uPos(o); fx.ring(q, 0x8fd4ff, { max: 1.3, life: 0.6 }); if (w) w.dirty = true; fx.text('STOPPED', up(q, 1.25), { color: '#bfe6ff', size: 0.72, life: 1.5 }); await sleep(70); }
+  await finishHits(hits, col); if (tk !== runToken) return; await sleep(260);
+  if (back) { await jump(to, from, 1.8, false); if (tk !== runToken) return; if (v && v.facing !== undefined) { v.facing = initialFacing(U(v.id)); v.root.rotation.y = v.facing; } }
+  if (v) { v.castUntil = 0; if (I) I.setFrame(restFrame(v)); }
+}
+const stopText = (hits, on, mine) => { const n = on.length; return (hits.length ? hits.filter((h) => !h.fogged).map((h) => nm(U(h.unitId)) + ' −' + h.damage).join(', ') : 'nobody was there') + (n ? '. ' + n + (n === 1 ? ' Quota' : ' Quotas') + ' stopped until ' + (mine ? 'their' : 'your') + ' next turn is over: no skills, no ULTs, ' + Math.round(100 * HALT.cut) + '% weaker.' : '.'); };
 function heroUltLog(ev, m) {
+  if (ev.play === 'slam') return m.name + ': ' + stopText(ev.hits, ev.halted, ev.team === 'player');
   const n = (l, one, more) => l.length + ' ' + (l.length === 1 ? one : more), foes = (l) => n(l, ev.team === 'player' ? 'enemy' : 'of yours', ev.team === 'player' ? 'enemies' : 'of yours');
   if (ev.play === 'quake') return m.name + ': ' + (ev.hits.length ? pair.list(ev.hits.filter((h) => !h.fogged)) + '. Whoever still stands burns for 2 turns.' : 'nobody was there.');
   if (ev.play === 'deadeye') return m.name + ': ' + (rio.list(ev.hits.filter((h) => !h.fogged)) || 'nobody in sight') + '.';
@@ -2112,6 +2147,9 @@ async function ultScene(ev) {
       syncStatus();
       logLine(ultName + ': ' + ev.units.length + (ev.effect === 'hype' ? ' of ' + (mine ? 'yours' : 'theirs') + ' hyped (+' + Math.round(CMD.hypeDmg * 100) + '% damage, +1 move).' : ' enem' + (ev.units.length === 1 ? 'y' : 'ies') + ' calmed: no attacks or abilities next turn.'), mine ? 'p' : 'e');
     }
+  } else if (ev.id === 'slam') {   // v2.243 Seraphina jumps in from the base and back
+    await playSlam(cv, sp, world(ev.x, ev.z), ev, 0x58bfff, fx, true);
+    logLine(ultName + ': ' + stopText(ev.hits, ev.units, mine), mine ? 'p' : 'e');
   } else if (ev.id === 'masterstroke') {
     const u = U(ev.unitId), p = uPos(u), v = views.get(u.id), fx = onlySeen(fxAll, u);
     for (let i = 1; i <= 8; i++) { const q = sp.clone().lerp(p, i / 8); fx.burst(up(q, 0.9), i % 2 ? 0xfff0b0 : 0xffffff, { count: 6, speed: 0.8, size: 0.2, life: 0.5 }); await sleep(25); }
@@ -4175,7 +4213,7 @@ function aimPlan() {
   if (ultMode === 'row') for (const u of foes) best(u, [{ x: u.x, z: u.z }], (t) => sandsVictims(state, 'player', t.z));
   if (ultMode === 'mtile') {
     const pu = U(cu.unit()), m = pu && monsterUltOf(pu.type), ok = pu ? mUltTargets(state, pu) : [];
-    if (m) for (const u of m.play === 'rewrite' ? [...foes, ...mine] : foes) best(u, near(u, m.radius || 1).filter((t) => ok.some((q) => q.x === t.x && q.z === t.z)), (t) => { if (!atOnce(pu.type)) return has(mUltArea(state, pu, t.x, t.z)).filter((o) => o.team === 'enemy'); const c = heroCaught(state, pu, t.x, t.z); return seen([...c.foes, ...c.own]); });
+    if (m) for (const u of m.play === 'rewrite' ? [...foes, ...mine] : foes) best(u, near(u, m.radius || 1).filter((t) => ok.some((q) => q.x === t.x && q.z === t.z)).map((t) => ({ ...t, even: m.play === 'slam' })), (t) => { if (!atOnce(pu.type)) return has(mUltArea(state, pu, t.x, t.z)).filter((o) => o.team === 'enemy'); const c = heroCaught(state, pu, t.x, t.z); return seen([...c.foes, ...c.own]); });
   }
   if (ultMode === 'area' && ultDef(state, 'player').id !== 'quotaDome') {
     const a = cu.area(), n = ultDef(state, 'player').size || a.size;
@@ -5071,6 +5109,7 @@ function heroText(u, at = u) {
   const m = monsterUltOf(u.type), c = heroCaught(state, u, at.x, at.z), names = (l) => l.filter((o) => !unseen(o)).map(nm).join(', '), foes = names(c.foes), own = names(c.own);
   if (m.play === 'quake') return foes ? '<b>' + m.dmg + '</b> damage, burning and thrown back: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'deadeye') return foes ? '<b>' + c.foes.filter((o) => !unseen(o)).map((o) => nm(o) + ' ' + deadEyeDmg(u, o, m)).join(', ') + '</b> damage' + (c.foes.some((o) => o.id === u.contract) ? '.' : '. With a contract on somebody they would take ' + m.marked + '.') : 'Nobody in sight within ' + m.radius + ' tiles.';
+  if (m.play === 'slam') return foes ? '<b>' + m.dmg + '</b> damage, no skills or ULTs for a turn: <b>' + foes + '</b>. She lands here and stays.' : 'She lands here, but nobody stands next to it.';
   if (m.play === 'wave') return foes ? '<b>' + crossDamage(u, m) + '</b> damage: <b>' + foes + '</b>.' : 'Nobody stands there.';
   if (m.play === 'burst') return (foes ? '<b>' + m.dmg + '</b> damage: <b>' + foes + '</b>.' : 'No enemy is close enough.') + ' Your people nearby are freed from whatever holds or weakens them.';
   if (m.play === 'ward') return 'A shield for the next ' + m.ward + ' damage: <b>' + own + '</b>.';
@@ -5098,11 +5137,11 @@ cu = initCommanderUI({
     const id = state.cmd.player, c = COMMANDERS[id], def = ultDef(state, 'player'), cool = def.cooldown || 0, turnUsed = ultThisTurn(state, 'player');
     const me = symbolOf(state, 'player'), cd = ultCd(state, 'player'), used = ultUsed(state, 'player'), frozen = !!(me && isFrozen(me)), down = !!(state.field && state.field.player && !fieldLeader(state, 'player'));   // v2.63 fallen field commander = his ULT is gone
     // Everybody on the team who has a ULT, commander first; why = what keeps it from being used right now.
-    const options = [{ key: 'cmd', cmd: id, ult: def, name: def.name, who: c.name, short: def.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : def.uses || 1, left: ultLeft(state, 'player') }];
+    const options = [{ key: 'cmd', cmd: id, ult: def, name: def.name, who: c.name, short: def.short || '', ready: ultReady(state, 'player'), gone: used || down, why: down ? 'FALLEN' : used ? 'USED' : frozen ? 'FROZEN' : cmdHalted(state, 'player') ? 'STOPPED' : cd ? 'CD ' + cd : turnUsed ? 'NEXT TURN' : ultReady(state, 'player') ? null : ultPct(state, 'player') + '%', pct: cool ? Math.round(100 * (1 - cd / cool)) : ultPct(state, 'player'), uses: cool ? 1 : def.uses || 1, left: ultLeft(state, 'player') }];
     for (const u of state.units) {
       const m = u.team === 'player' && !u.cmd && !isProp(u) && monsterUltOf(u.type); if (!m) continue;
       const dead = m.play === 'dead', spent = mUltSpent(state, u), gone = spent || !u.alive, no = gone ? null : mUltBlocked(state, u), full = mUltCharged(state, u) && !turnUsed;
-      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: dead && !gone ? deadLine(u) : m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : dead && no === 'nobody down' ? (mUltCharged(state, u) ? 'FULL' : mUltPct(state, u) + '%') : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
+      options.push({ key: u.id, type: u.type, name: m.name, who: nm(u), short: dead && !gone ? deadLine(u) : m.short, gone, ready: !gone && !no && full, why: spent ? 'USED' : !u.alive ? 'FALLEN' : no ? (justIn(state, u) ? 'NEXT TURN' : dead && no === 'nobody down' ? (mUltCharged(state, u) ? 'FULL' : mUltPct(state, u) + '%') : no === 'halted' ? 'STOPPED' : no.toUpperCase()) : full ? null : turnUsed && mUltCharged(state, u) ? 'NEXT TURN' : mUltPct(state, u) + '%', pct: mUltPct(state, u), uses: m.uses, left: mUltLeft(state, u) });
     }
     const open = options.filter((o) => !o.gone), pct = Math.min(100, Math.max(0, ...open.map((o) => o.pct)));
     return { cmd: id, options, turnUsed, left: options.some((o) => !o.gone), ready: options.some((o) => o.ready), pct, domes: domesNow(), maxSize: ultMaxSize(state, 'player'), pen: def.id === 'crimsonWave' ? waveDamage(state, 'player') : 0, cd: down ? 0 : cd, frozen, down, canAct: playerCanAct() };
@@ -6137,7 +6176,7 @@ function paintTwo(s) {
   const b = $('btnTwo'), ok = s && s.alive && s.team === 'player' && !aim, turn = ok && canTurn(state, s), ab = ok && !turn && cfgOf(s).ability2; b.classList.toggle('hidden', !turn && !ab); b.classList.toggle('on', turn); if (turn) { b.disabled = false; b.textContent = '✦ TRANSFORM · FREE'; }
   if (!ab) return;
   const why = second(s, () => abilityBlocked(state, s)), none = !why && !second(s, () => abilityTargets(state, s).length); b.disabled = !!why || none;
-  b.textContent = '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'jammed' ? ' (JAMMED)' : why === 'done' ? ' (DONE)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why ? ' (NOT NOW)' : none ? ' (NOBODY IN REACH)' : '');
+  b.textContent = '✦ ' + ab.name.toUpperCase() + ' · ' + ab.cost + ' AP' + (why === 'used' ? ' (USED)' : why === 'ap' ? ' (NEED ' + ab.cost + ')' : why === 'stunned' ? ' (STUNNED)' : why === 'jammed' ? ' (JAMMED)' : why === 'halted' ? ' (STOPPED)' : why === 'done' ? ' (DONE)' : why === 'fresh' ? ' (NEXT TURN)' : why === 'calm' ? ' (CALMED)' : why ? ' (NOT NOW)' : none ? ' (NOBODY IN REACH)' : '');
 }
 async function twoNow() {
   const u = sel && U(sel), tk = runToken; if (!playerCanAct() || !u) return;

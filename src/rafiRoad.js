@@ -277,15 +277,15 @@ export const RAFI_UNITS = {
     ability: { id: 'soothe', name: 'Calming Voice', kind: 'enemy', cost: SOOTHE.cost, range: SOOTHE.range, once: true, desc: 'Talks an enemy within ' + SOOTHE.range + ' tiles down: they can\'t attack or use skills on their next turn, and their own anger is gone. Everybody else who has to listen gets angrier: +' + Math.round(100 * SOOTHE.anger) + '% damage for the rest of the fight, up to ' + SOOTHE.cap + ' times. Once per turn.' }
   },
   pineChief: {
-    name: 'Bandit Chief', element: 'Neutral', human: true, hp: 124, atk: 25, def: 12, move: 2, range: 1, crit: 0.05, model: 'pineChief', coat: 0x5a2430, hat: 0x2a1a1c, unitClass: 'melee', weakQuota: CLEANSE.captain,
+    name: 'Bandit Chief', element: 'Neutral', human: true, hp: 146, atk: 25, def: 12, move: 2, range: 1, crit: 0.05, model: 'pineChief', coat: 0x5a2430, hat: 0x2a1a1c, unitClass: 'melee', weakQuota: CLEANSE.captain,
     role: 'Bruiser', trait: 'Human (Neutral). Came for a handcart, got a conversation. ' + weak(CLEANSE.captain)
   },
   pineBrute: {
-    name: 'Bandit Brute', element: 'Neutral', human: true, hp: 96, atk: 23, def: 12, move: 2, range: 1, crit: 0.05, model: 'pineBrute', coat: 0x4a3a2c, hat: 0x2a2018, unitClass: 'melee', weakQuota: CLEANSE.goon,
+    name: 'Bandit Brute', element: 'Neutral', human: true, hp: 112, atk: 25, def: 12, move: 2, range: 1, crit: 0.05, model: 'pineBrute', coat: 0x4a3a2c, hat: 0x2a2018, unitClass: 'melee', weakQuota: CLEANSE.goon,
     role: 'Bruiser', trait: 'Human (Neutral). Has been thinking about his mother for an hour. ' + weak(CLEANSE.goon)
   },
   pineSlinger: {
-    name: 'Rock Thrower', element: 'Neutral', human: true, hp: 68, atk: 20, def: 8, move: 3, range: 2, crit: 0.05, model: 'pineSlinger', coat: 0x3c4a3a, hat: 0x202820, unitClass: 'melee', weakQuota: CLEANSE.goon,
+    name: 'Rock Thrower', element: 'Neutral', human: true, hp: 72, atk: 21, def: 8, move: 3, range: 2, crit: 0.05, model: 'pineSlinger', coat: 0x3c4a3a, hat: 0x202820, unitClass: 'melee', weakQuota: CLEANSE.goon,
     role: 'Thrower', trait: 'Human (Neutral). The rock was not the first plan. ' + weak(CLEANSE.goon)
   },
   pineRunner: {

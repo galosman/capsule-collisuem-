@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/quotaMode.js';
-import { CONFIG, ROSTER, createState, endTurn, unitById, isValidTeam, squadCost, monsterUltOf, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, performAttack, previewDamage, withoutLeader, heroCaught, stunned, hasBoost, teamSlots, livingUnits, performMove, movableTiles, thawed } from '../src/rules.js';
+import { CONFIG, ROSTER, createState, endTurn, unitById, isValidTeam, squadCost, monsterUltOf, performAbility, abilityTargets, abilityBlocked, performMonsterUlt, performAttack, previewDamage, withoutLeader, heroCaught, stunned, hasBoost, teamSlots, livingUnits, performMove, movableTiles, thawed, cfgOf, halted, ultReady, mUltTargets } from '../src/rules.js';
 import { planAction } from '../src/ai.js';
 import { HERO_IDS, HEROES, HERO_ULTS2, crossDamage, personOf } from '../src/heroes.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
@@ -64,11 +64,28 @@ const ult = (hero, x, z, prep, cmds) => { const s = start(hero, cmds), u = put(P
 test('the four ULTs', () => {
   let r = ult('kael', 3, 3, (s, u) => { u.hp = 60; put(E(s, 'ironKnight'), 3, 1); put(E(s, 'forestGolem'), 5, 3); put(E(s, 'shadowFiend'), 4, 4); });
   assert.deepEqual(r.ev.hits.map((h) => h.unitId).sort(), ['enemy-forestGolem', 'enemy-ironKnight'], 'a cross'); assert.equal(r.ev.damage, crossDamage({ hp: 60, maxHp: r.u.maxHp }));
-  r = ult('seraphina', 3, 5, (s) => { put(E(s, 'ironKnight'), 3, 3); put(P(s, 'ironKnight'), 4, 5).status = { mark: { by: 'enemy', turns: 2 } }; }); assert.ok(r.ev.hits.length === 1 && r.ev.freed.includes('player-ironKnight'));
   r = ult('orphan', 3, 5); assert.equal(r.ev.units.length, 4); assert.ok(P(r.s, 'ironKnight').status.ward.hp === 25 && !unitById(r.s, 'player-symbol').status?.ward);
   r = ult('cleo', 3, 3, (s) => { put(E(s, 'ironKnight'), 3, 2); put(P(s, 'ironKnight'), 3, 4); }); assert.ok(P(r.s, 'ironKnight').hype && E(r.s, 'ironKnight').status.jam);
   assert.equal(performMonsterUlt(r.s, r.u, 3, 3), null, 'once');
 });
+test('Seraphina jumps in: 20 damage, no skills, no ULTs, weaker, until their next turn is over', () => {
+  const full = {}, r = ult('seraphina', 3, 3, (s) => { put(E(s, 'forestGolem'), 3, 2); put(E(s, 'shadowFiend'), 4, 4); put(E(s, 'symbol'), 2, 2); put(E(s, 'ironKnight'), 5, 3); put(P(s, 'ironKnight'), 3, 4); s.ult.enemy.meter = 500; full.k = cfgOf(E(s, 'forestGolem')); full.hit = previewDamage(s, P(s, 'ironKnight'), E(s, 'forestGolem')).normal; }, { player: 'therma', enemy: 'kael' });
+  const s = r.s, k = E(s, 'forestGolem'), f = E(s, 'shadowFiend'), sym = E(s, 'symbol');
+  assert.ok(r.u.x === 3 && r.u.z === 3, 'she stays where she lands'); assert.deepEqual(r.ev.from, { x: 3, z: 5 });
+  assert.deepEqual(r.ev.halted.slice().sort(), ['enemy-forestGolem', 'enemy-shadowFiend', 'enemy-symbol']); assert.equal(k.maxHp - k.hp, Math.round(HERO_ULTS2.seraphina.dmg * 0.9), '20, minus what commander Kael takes off'); assert.ok(!halted(E(s, 'ironKnight')) && !halted(P(s, 'ironKnight')));
+  assert.equal(cfgOf(k).atk, Math.round(full.k.atk * 0.8)); assert.equal(cfgOf(k).def, Math.round(full.k.def * 0.8)); assert.equal(cfgOf(k).move, full.k.move); assert.ok(previewDamage(s, P(s, 'ironKnight'), k).normal > full.hit);
+  endTurn(s); s.ap = 9; assert.equal(abilityBlocked(s, k), 'halted'); assert.equal(abilityTargets(s, k).length, 0); assert.ok(!ultReady(s, 'enemy'), 'their commander\'s ULT waits'); assert.ok(movableTiles(s, f).length > 0); assert.ok(performAttack(s, k, r.u, noCrit).length, 'normal attacks still work');
+  endTurn(s); assert.ok(!halted(k) && !halted(f) && !halted(sym)); assert.equal(cfgOf(k).atk, full.k.atk);
+});
+test('commander Therma: her people shake the stop off at the start of their turn, like every other ailment', () => {
+  const r = ult('seraphina', 3, 3, (s) => put(E(s, 'forestGolem'), 3, 2)), g = E(r.s, 'forestGolem'); assert.ok(halted(g)); endTurn(r.s); assert.ok(!halted(g));
+});
+test('Seraphina lands on free ground only, over people and walls, never out of a dome or off a string', () => {
+  const s = start('seraphina'), u = put(P(s, 'seraphina'), 3, 5); put(E(s, 'ironKnight'), 3, 4); s.board[3][3] = 'Water'; s.board[4][4] = 'Pillar'; const has = (x, z) => mUltTargets(s, u).some((t) => t.x === x && t.z === z);
+  assert.ok(has(3, 5) && has(3, 2) && !has(3, 4) && !has(3, 3) && !has(4, 4) && !has(3, 1)); u.status = { rime: 'x' }; assert.deepEqual(mUltTargets(s, u), [{ x: 3, z: 5 }]); delete u.status;
+  const m = P(s, 'ironKnight'); m.status = { halt: '9:player' }; m.hp -= 5; put(m, 4, 5); s.ap = 9; assert.ok(performAbility(s, u, 4, 5)); assert.ok(!halted(m), 'Clean Slate takes it off');
+});
+test('grown Sera has it in her story fights, not against London Beak', () => { assert.equal(monsterUltOf('roadSera'), HERO_ULTS2.seraphina); assert.equal(monsterUltOf('huntSeraphina'), null); });
 test('Phattra: harder after a run, Life-Bind, Life-Break freezes nobody twice in a row and never a commander', () => {
   let s = start('phattra'), u = put(P(s, 'phattra'), 3, 6), f = put(E(s, 'forestGolem'), 3, 3); const plain = previewDamage(s, u, f).normal; performMove(s, u, 3, 4); assert.ok(previewDamage(s, u, f).normal > plain * 1.2);
   assert.ok(!abilityTargets(s, u).some((t) => t.unitId === 'enemy-symbol')); performAbility(s, u, 3, 3); assert.ok(f.status.jam);

@@ -5,6 +5,8 @@
 // other way round, so nobody is simply better: check a change with tools/commander-health-sim.mjs.
 
 // Meter gain: per HP of damage your monsters deal / take, and per monster of yours KO'd.
+import { HALT, SLAM_HOME } from './heroes.js';
+
 export const ULT_GAIN = { dealt: 0.3, taken: 0.22, ko: 16 };
 
 export const COMMANDERS = {
@@ -42,7 +44,7 @@ export const COMMANDERS = {
     id: 'seraphina', name: 'Seraphina', hp: 130, district: 'Azurea', title: 'The Great · Sentinel of Azurea', colors: { primary: '#F4E2A8', accent: '#FFFFFF', glow: 0xfff0b0 },
     unlockAt: 4,
     passive: { name: 'Quota Energy', desc: 'Precise, artistic combat: each of your monsters\' first basic attack of a turn hits +10% and cannot be guarded or parried.' },
-    ult: { id: 'masterstroke', name: 'Masterstroke', kind: 'ally', charge: 75, uses: 2, short: 'One of yours: cleansed, free move + attack', desc: 'Pick one of your monsters: every curse on it dissolves, and it gets a free move and a free attack this turn. Its next basic attack ignores DEF.' },
+    ult: { id: 'slam', name: 'Masterpiece', kind: 'area', fixed: true, size: SLAM_HOME.size, dmg: SLAM_HOME.dmg, effect: 'slam', charge: 75, uses: 2, short: 'A jump slam that stops their Quotas', desc: `She leaps from the base into any 3×3 and back: every enemy there takes ${SLAM_HOME.dmg} damage and their Quota stops until their next turn is over. No skills, no ULTs, ${Math.round(HALT.cut * 100)}% less attack and defense. Not the enemy commander.` },
     bio: 'An art student who took a deadly contract to escape her father\'s impossible inherited Quota. The system passed her failure to her best friend Lucien, so she serves the Arbiters as an Enforcer to keep her alive. Cold on the surface, she is quietly hunting a way to dismantle the Quota system, and she may be the one who can re-weave the curses for good.'
   },
   orphan: {

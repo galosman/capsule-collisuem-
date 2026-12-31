@@ -91,24 +91,17 @@ test('Kael Penalty Absorption: 20% less damage, absorbed x2 stored; Crimson Wave
   assert.equal(kh - k.hp, wd); assert.equal(sh - se.hp, wd); assert.equal(penalty(s, 'player'), 0);
 });
 
-test('Seraphina Quota Energy: first basic attack each turn +10% and unguardable; Masterstroke = cleanse, free move + attack, ignores DEF', () => {
+test('Seraphina Quota Energy: first basic attack each turn +10% and unguardable; Masterpiece = a slam from the base that stops Quotas', () => {
   const s = arena({ player: 'seraphina', enemy: 'phattra' }, { 'player-flameDragon': [3, 4], 'enemy-forestGolem': [3, 3] });
   const d = U(s, 'player-flameDragon'), g = U(s, 'enemy-forestGolem');
   const p1 = previewDamage(s, d, g);
   assert.equal(p1.first, true); assert.equal(p1.guard, 1, 'Golem auto guard skipped');
   performAttack(s, d, g, () => 0.99);
   assert.equal(previewDamage(s, d, g).first, false, 'only the first attack');
-  d.status = { stun: 'x' }; d.frozen = { by: 'enemy' };
-  assert.ok(ultTargets(s, 'player').some((t) => t.unitId === d.id));
-  assert.ok(!ultTargets(s, 'player').some((t) => t.unitId === g.id));
-  fill(s, 'player'); s.ap = 0;
-  const ev = performUlt(s, 'player', { unitId: d.id });
-  assert.equal(ev.id, 'masterstroke'); assert.ok(ev.cleansed); assert.equal(d.frozen, undefined);
-  assert.ok(d.free.move && d.free.attack);
-  const ms = previewDamage(s, d, g); assert.equal(ms.masterstroke, true);
-  d.attackedAt = null; const hp = g.hp;
-  assert.ok(performAttack(s, d, g, () => 0.99)); assert.equal(s.ap, 0, 'free attack');
-  assert.ok(hp - g.hp >= ms.normal - 1); assert.equal(d.status.masterstroke, undefined, 'used up');
+  fill(s, 'player'); const hp = g.hp, c = U(s, 'player-symbol'), at = [c.x, c.z];
+  const ev = performUlt(s, 'player', { x: 3, z: 3 });
+  assert.equal(ev.id, 'slam'); assert.equal(hp - g.hp, COMMANDERS.seraphina.ult.dmg); assert.deepEqual(ev.units, [g.id]); assert.deepEqual([c.x, c.z], at, 'back at the base');
+  endTurn(s); assert.equal(abilityBlocked(s, g), 'halted'); endTurn(s); assert.ok(!g.status.halt);
 });
 
 test('Orphan Man: +DEF, Remote Interception (twice per enemy turn, within 3, stops when low), Architect\'s Ward', () => {

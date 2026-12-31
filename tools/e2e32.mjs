@@ -88,17 +88,9 @@ await page.tap('#ultUse'); await page.waitForTimeout(3500);
 ok(await ev((id) => { const u = window.__capsule.state.units.find((v) => v.id === id); return !!(u.elx && u.elx.el === 'Water'); }, row.id), 'enemy in the square turned Water');
 ok(await ev(() => window.__capsule.state.ult.player.used), 'Rewrite used');
 
-// v2.39 Seraphina: Masterstroke picks one of our monsters on the board.
+// Seraphina's ULT: tools/e2e-slam.mjs. Her start here is what the next checks need.
 await ev(() => window.__capsule.profile.setCommander('seraphina'));
 await start('http://game.test/index.html?dev');
-await fill('player'); await page.tap('#ultBtn'); await page.waitForTimeout(200); await pickCmd(); await page.waitForTimeout(1200); // bird's-eye camera glide
-const kn = await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return { x: u.x, z: u.z }; });
-const kp = await ev(([x, z]) => window.__capsule.screenOf(x, z, 0.4), [kn.x, kn.z]);
-await page.touchscreen.tap(kp.x, kp.y); await page.waitForTimeout(300);
-ok((await page.textContent('#ultPanel')).includes('Chosen'), 'tapping our Knight picks it for Masterstroke');
-await shot('masterstroke-pick');
-await page.tap('#ultUse'); await page.waitForTimeout(2500);
-ok(await ev(() => { const u = window.__capsule.state.units.find((v) => v.id === 'player-ironKnight'); return !!(u.free && u.free.attack && u.status && u.status.masterstroke); }), 'Knight gets a free move + attack and Masterstroke');
 
 // Enemy AI: the old Grace kit (rival Old Thorne) with a fallen monster revives it at the start of its turn.
 await ev(() => { const c = window.__capsule, s = c.state; s.cmd.enemy = 'grace'; const u = s.units.find((v) => v.id === 'enemy-flameDragon'); u.hp = 0; u.alive = false; c.views.get(u.id).root.visible = false; s.ult.enemy.meter = 999; s.ult.enemy.used = 0; s.ult.enemy.from = {}; delete s.ult.enemy.at; });
