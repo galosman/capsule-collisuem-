@@ -6,8 +6,8 @@ import { pace } from './pace.js';
 
 export const STEPS = [
   { punch: 0.16, roll: 0, stop: 70, kick: 0.3, size: 1.35, color: '#ffd75a', word: 'CRIT', bits: 42 },
-  { punch: 0.3, roll: 0.03, stop: 100, kick: 0.45, size: 1.7, color: '#ff9a2e', word: 'CRIT ×2', bits: 60 },
-  { punch: 0.4, roll: -0.05, stop: 140, kick: 0.6, size: 2.05, color: '#ff4a36', word: 'CRIT ×3', bits: 80 }
+  { punch: 0.3, roll: 0.03, stop: 100, kick: 0.45, size: 1.45, color: '#ff9a2e', word: 'CRIT ×2', bits: 60 },
+  { punch: 0.4, roll: -0.05, stop: 140, kick: 0.6, size: 1.55, color: '#ff4a36', word: 'CRIT ×3', bits: 80 }
 ];
 export const IN = 50, OUT = 230;   // ms: the jump in, the glide back (the freeze is held in between)
 export const stepOf = (ev) => (ev.crit ? STEPS[Math.min(STEPS.length, ev.streak || 1) - 1] : null);
