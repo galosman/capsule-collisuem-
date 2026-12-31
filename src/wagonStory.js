@@ -159,7 +159,7 @@ export const DASH = [['carpet', 'LEFT!'], ['bro', 'You can\'t see anything!'], [
 // The same market after hours. The short way south is closed, so you pull her past the dealers, the bar and the ring.
 
 export const WAGON_ZONE = {
-  ...MARKET, id: 'marketWagon', tester: undefined, travel: undefined, trader: null, encounters: [{ id: 'bondguards', type: 'bondCaptain', x: 28.5, z: 23.4, name: 'Bond Office Guards', human: true, team: [], gold: 0, blurb: 'They want to see the carpet.', when: 'seen:wag-out', looks: { bondCaptain: { art: 'mkRedCloak', name: 'Guard Captain' } } }],
+  ...MARKET, id: 'marketWagon', tester: undefined, travel: undefined, trader: null, encounters: [{ id: 'bondguards', type: 'bondCaptain', x: 27, z: 23.4, name: 'Bond Office Guards', human: true, team: [], gold: 0, blurb: 'They want to see the carpet.', when: 'seen:wag-out', looks: { bondCaptain: { art: 'mkRedCloak', name: 'Guard Captain' } } }],
   caches: [], preview: undefined, scenes: undefined, spots: [], exits: [], menuSub: 'STORY · THE CARPET', walker: 'cleoBrother',
   spawn: { x: 7.5, z: 22.7, face: Math.PI },
   cells: [...MARKET.cells,
@@ -178,7 +178,7 @@ export const WAGON_ZONE = {
     { id: 'shut', art: 'mkBrute', x: 12, z: 21, coat: 0x4a3a30, lines: ['Closed tonight. Council guests. Go round.', 'Round. As in, not here.'] },
     { id: 'buyer', art: 'mkDealer', x: 11, z: 5, coat: 0x4a3a2c, hat: 0x1c1814, lines: ['Twelve hours is a good price. Think about it.'] },
     { id: 'vial', art: 'mkVial', x: 2, z: 12, coat: 0x4a3a4c, lines: ['Bottled hours. Yesterday\'s are cheaper.'] },
-    { id: 'pleader', art: 'mkPleader', x: 2, z: 17, coat: 0x5a5046, lines: ['I only sold a Tuesday. Then I sold the rest.'] },
+    { id: 'pleader', art: 'mkPleader', x: 2, z: 15, coat: 0x5a5046, lines: ['I only sold a Tuesday. Then I sold the rest.'] },
     { id: 'noble', art: 'mkNoble', x: 28, z: 5, coat: 0x2a2438, hat: 0x1c1828, lines: ['Not a word to the Council.', 'I am never here.'] },
     { id: 'barkeep', x: 25, z: 2, coat: 0x5a3a2a, lines: ['We don\'t serve carpets.'] },
     { id: 'lookout', art: 'mkLookout', x: 26, z: 4, coat: 0x3a3a30, lines: ['I hear everything from here.', 'Funny squeak, that.'], until: 'seen:wag-wheel' },

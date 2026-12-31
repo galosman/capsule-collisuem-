@@ -160,7 +160,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.250.0';
+const VERSION = '2.251.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -6661,6 +6661,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  startMission,
   gallery: galleryState, ultRule: ULT_RULE,
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,
   fallenMarks: () => fallenGroup.children.filter((s) => s.visible).length, rings: () => [...rings.keys()].map((k) => DROP_IDS.find((id) => k.endsWith(id))), syncViews, setArc: (k) => { setArcShape(k); refreshUI(); }, spriteLoadsLeft, campaign, get mission() { return mission; }, forceEnd: (w, why = 'goal') => { state.winner = w; state.winReason = why; finishGame(); },

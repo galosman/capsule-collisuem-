@@ -17,6 +17,7 @@ import { createArrival } from './arrivalCard.js';
 import { createChant } from './chant.js';
 import { boardTexture, clockTexture, tickClock, signMesh } from './storySigns.js';
 import { townsperson } from './townsperson.js';
+import { stagePlayer, stageMates, wayTo, cover } from './staging.js';
 import { ZONES, placeAt, zoneOf, buildGrid, isSolid, cellAt, moveCircle, findPath, nearestInteractable, entityCentre, RANGE, isOpen, exitOpen, rematch, stillThere, WALKABLE } from './hubZones.js';
 import { fightLevel } from './storyPassive.js';
 import { SCENES, SPEAKERS } from './story.js';
@@ -1358,7 +1359,7 @@ export function initExplore(deps) {
     const was = built, crim = zone.crimson, dark = zone.dark, hush = zone.hushed; useZone();
     ensureBuilt(); goal = mission.goal(); paintGoal();
     if (built !== was) {
-      if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; } });
+      if (was && was.mates) built.mates.forEach((o, i) => { const w = was.mates[i]; if (w) { o.x = w.x; o.z = w.z; o.face = w.face; o.spot = w.spot; } });
       if (gridSolidAt(me.x, me.z)) { me.x = zone.spawn.x; me.z = zone.spawn.z; }
       paintSky(); whoIsOut(0, true); syncEntities(); paintRadarBase(); applyView(); near = null;
       if (((zone.dark && !dark) || (zone.hushed && !hush)) && deps.onZone) deps.onZone(zone);
@@ -1556,7 +1557,8 @@ export function initExplore(deps) {
     // Gold and caches found on the way belong to the same purse as everywhere else.
     const w = worldSave; mission = m; goal = null; built = null;
     save = Object.defineProperty({ ...m.save, addGold: w.addGold, spend: w.spend, cache: w.cache, openCache: w.openCache, offers: w.offers, buy: w.buy, get where() { return m.save.where; } }, 'gold', { get: () => w.gold });
-    useZone(); document.body.classList.add('mission');
+    useZone(); const st = m.step(); if (st && st.stand) save.setPos(zone.id, ...st.stand);   // v2.251 straight into the middle of the story: the scene starts where it is meant to
+    document.body.classList.add('mission');
     enter();
   }
   function endMission() {
@@ -1588,10 +1590,44 @@ export function initExplore(deps) {
   const named = (t) => (deps.heroName ? t.replace(/\{name\}/g, deps.heroName()) : t);
   const outfitOf = (who) => { const u = SPEAKERS[who] && SPEAKERS[who].unit, sk = u && wornSkin(u, 'player'); return sk && sk.art; };
   const speakerImg = (who) => who === 'you' ? deps.thumb('symbol', 'player', 96, roamer()) : outfitOf(who) ? 'assets/sprites/' + outfitOf(who) + '.png' : SPEAKERS[who] && SPEAKERS[who].img ? SPEAKERS[who].img : who === 'orphan' ? deps.thumb('symbol', 'player', 96, 'orphan') : who === 'enforcer' ? deps.thumb('enforcer', 'enemy', 96) : who === 'narrator' ? '' : portraitURL(who);
-  function stageOf(l) {
+  /* v2.251 who stands where in a talk (staging.js): nobody covers anybody. The player takes a step aside if they have to, the
+     companions walk to a spot of their own and stay there until the talk is over. `snap` = they already stand there. */
+  function figures() {
+    const at = (p) => ({ x: p.x + W / 2, z: p.z + H / 2 }), out = [];
+    for (const o of built.npcs) if (o.p.root.visible && !o.run && !o.n.pose && !o.n.far) out.push({ id: o.n.id, ...(o.go ? { x: o.go.tx + W / 2, z: o.go.tz + H / 2 } : at(o.p.root.position)) });
+    for (const o of built.encs) if (o.v.root.visible) out.push({ id: o.e.id, ...at(o.v.root.position) });
+    if (built.trader) out.push({ id: 'trader', ...at(built.trader.root.position) });
+    return out;
+  }
+  function strollTo(o, to, face) {
+    const pts = wayTo(grid, o, to); if (!pts || pts.length > 9) return false;
+    o.trip = { pts, to, face }; return true;
+  }
+  function stroll(o, dt) {   // one step on the way; true while walking
+    const t = o.trip; if (!t) return false;
+    const p = t.pts[0], dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), st = SPEED * 0.8 * dt;
+    if (d > st) { o.x += dx / d * st; o.z += dz / d * st; o.face = Math.atan2(dx, dz); return true; }
+    o.x = p.x; o.z = p.z; t.pts.shift(); if (t.pts.length) return true;
+    if (t.face !== undefined) o.face = t.face; o.trip = null; return false;
+  }
+  function seat(o, spot, snap) {
+    if (o.spot && Math.hypot(o.spot.x - spot.x, o.spot.z - spot.z) < 0.05) { o.spot = { ...o.spot, ...spot }; return; }
+    o.spot = spot; if (snap || !strollTo(o, spot, spot.face)) { o.trip = null; o.x = spot.x; o.z = spot.z; if (spot.face !== undefined) o.face = spot.face; }
+  }
+  function offChair(o) { if (!gridSolidAt(o.x, o.z)) return; const c = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1]].find(([x, z]) => !gridSolidAt(o.x + x, o.z + z)); if (c) { o.x += c[0]; o.z += c[1]; } }
+  function blockScene(snap, placed = false) {
+    if (!built) return;
+    const ppl = figures(), look = (p) => { const f = scene && scene.focus || ppl.reduce((a, q) => (!a || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? q : a), null), t = f && Math.hypot(f.x - p.x, f.z - p.z) < 9 ? f : me; return Math.atan2(t.x - p.x, t.z - p.z); };
+    if (!placed && !me.trip && !me.pose) { const p = stagePlayer(grid, me, ppl); if (p) { if (snap || !strollTo(me, p, look(p))) { me.x = p.x; me.z = p.z; } } }
+    const free = built.mates.filter((o) => !o.spot || !o.spot.pose), sat = built.mates.filter((o) => o.spot && o.spot.pose).map((o) => o.spot);
+    stageMates(grid, me.trip ? me.trip.to : me, free.map((o) => ({ x: o.x, z: o.z, keep: o.spot })), [...ppl, ...sat]).forEach((p, i) => { if (p !== free[i].spot) seat(free[i], { x: p.x, z: p.z, face: look(p) }, snap); });
+  }
+  function stageOf(l, quick = false) {
     if (l.focus !== undefined) scene.focus = l.focus;
     if (l.zoom) scene.zoom = l.zoom;   // v2.168 closer, for the rest of the talk
-    if (l.at) { me.x = l.at[0]; me.z = l.at[1]; me.face = l.at[2]; }   // [x, z, turn] = the player steps over there
+    if (l.at) { if (quick || !strollTo(me, { x: l.at[0], z: l.at[1] }, l.at[2])) { me.trip = null; me.x = l.at[0]; me.z = l.at[1]; me.face = l.at[2]; } me.up = l.up || 0; }   // [x, z, turn] = the player walks over there; `up` = height of the chair they sit on
+    if (l.mates && built) for (const [type, m] of Object.entries(l.mates)) { const o = built.mates.find((q) => q.type === type); if (o) seat(o, { x: m[0], z: m[1], face: m[2], pose: m[3], up: m[4] || 0 }, quick); }   // v2.251 { type: [x, z, turn, drawing, height] } = a companion takes that place, a chair for example
+    if (l.at && !quick) blockScene(false, true);
     if (l.pose) me.pose = l.pose;   // v2.177 the player stays in this drawing until the scene ends (sits by the fire)
   }
   // v2.177 `choice` on a line: [{label, sub, set: mission flag, cost: gold, charm: painting}]. A choice already made (a reload in
@@ -1642,12 +1678,14 @@ export function initExplore(deps) {
       path = null; pending = null; if (built) built.marker.visible = false;
       if (pov) { pov = false; applyView(); }
       document.body.classList.add('xScene'); sceneEl.classList.remove('hidden');
-      scene.i = nextLine(0); showLine(); if (deps.onScene) deps.onScene(id);
+      scene.i = nextLine(0); showLine(); blockScene(false); if (deps.onScene) deps.onScene(id);
     });
   }
   function endScene() {
     const s = scene; if (!s) return; chant.stop();
-    save.see(s.id); scene = null; me.pose = null;
+    save.see(s.id); scene = null; me.pose = null; me.up = 0;
+    if (me.trip) { me.x = me.trip.to.x; me.z = me.trip.to.z; me.trip = null; }
+    offChair(me);
     document.body.classList.remove('xScene'); sceneEl.classList.add('hidden');
     if (s.pov) { pov = true; camYaw = me.face; applyView(); }
     paintCounts(); paintRadar(); if (deps.onScene) deps.onScene(null);
@@ -1664,7 +1702,7 @@ export function initExplore(deps) {
   // SKIP goes to the end, or to the next thing you have to decide.
   function skipScene() {
     if (!scene) return; const cur = scene.lines[scene.i]; if (cur.choice) { scene.t = 99; return; }
-    let i = scene.i; while ((i = nextLine(i + 1)) < scene.lines.length) { stageOf(scene.lines[i]); if (scene.lines[i].choice) { scene.i = i; showLine(); scene.t = 99; return; } }
+    let i = scene.i; while ((i = nextLine(i + 1)) < scene.lines.length) { stageOf(scene.lines[i], true); if (scene.lines[i].choice) { scene.i = i; showLine(); scene.t = 99; return; } }
     endScene();
   }
   sceneEl.addEventListener('click', (e) => { if (e.target.id === 'xSkip') return; advance(); });
@@ -1848,7 +1886,7 @@ export function initExplore(deps) {
       if (d < 0.12) { path.shift(); if (!path.length) { built.marker.visible = false; arrive(); } }
       else { mx = dx / d; mz = dz / d; mag = Math.min(1, d / (SPEED * dt + 1e-6)); if (mag < 0.16) mag = 0.16; }
     } else mag = 0;
-    me.moving = mag > 0.15 && (mx || mz);
+    me.moving = mag > 0.15 && (mx || mz); const strolling = !!scene && stroll(me, dt);
     if (me.moving) {
       const step = SPEED * (zone.pace || 1) * (chase ? RUN : flee ? FLEE_RUN : haul.speed) * mag * dt, before = { x: me.x, z: me.z };
       const p = moveCircle(flee ? flee.walk : grid, me, mx * step, mz * step, 0.28); me.x = p.x; me.z = p.z;
@@ -1863,14 +1901,17 @@ export function initExplore(deps) {
     const pl = built.pl;
     pl.root.position.set(X(me.x), 0, Z(me.z)); pl.root.rotation.y = me.face;
     if (pl.ud.cmdAnim) pl.ud.cmdAnim(T, dt);
-    pl.body.position.y = me.moving ? Math.abs(Math.sin(T * 11 * (zone.pace || 1))) * 0.06 : Math.sin(T * 2) * 0.015;
+    pl.body.position.y = strolling ? 0 : me.up ? me.up : me.moving ? Math.abs(Math.sin(T * 11 * (zone.pace || 1))) * 0.06 : Math.sin(T * 2) * 0.015;
     pl.body.rotation.x = me.moving && !zone.pace ? 0.1 : 0;
     if (zone.stomp) stomp(dt);
     if (built.wagon || built.roll || zone.whispers || haul.busy) haul.step(dt, thunk, busy || !!scene);
-    if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.pose && pl.ud.ink.has(me.pose) ? me.pose : me.moving ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
+    if (pl.ud.ink && pl.ud.ink.has && pl.ud.ink.has('walk')) { pl.ud.ink.setFrame(me.pose && !strolling && pl.ud.ink.has(me.pose) ? me.pose : me.moving || strolling ? 'walk' : 'idle'); pl.ud.ink.tick(T); }
     // Story companions keep a step behind you.
     for (const o of built.mates) {
-      const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz);
+      if (o.spot && !scene && !busy) { o.spot = null; o.trip = null; offChair(o); }   // the talk is over: they come along again
+      const dx = me.x - o.x, dz = me.z - o.z, d = Math.hypot(dx, dz), held = !!o.spot;
+      if (held) o.moving = stroll(o, dt);
+      else {
       o.moving = d > (o.moving ? 1.0 : 1.35);
       if (d > 6 || isSolid(grid, Math.floor(o.x), Math.floor(o.z))) { o.x = me.x; o.z = me.z; }
       else if (o.moving) { const st = Math.min(d - 0.9, SPEED * (chase ? RUN : flee ? FLEE_RUN : 1) * 1.08 * dt), p = moveCircle(flee ? flee.walk : grid, o, dx / d * st, dz / d * st, 0.2); o.x = p.x; o.z = p.z; o.face = Math.atan2(dx, dz); }
@@ -1878,12 +1919,14 @@ export function initExplore(deps) {
         if (q === o) continue; const i = built.mates.indexOf(o), ax = o.x - q.x, az = o.z - q.z, a = Math.hypot(ax, az), gap = 0.95; if (a >= gap) continue;
         const an = a > 0.05 ? Math.atan2(ax, az) : i * 2.1 + 0.6, st = Math.min(gap - a, 2.2 * dt), p = moveCircle(flee ? flee.walk : grid, o, Math.sin(an) * st, Math.cos(an) * st, 0.2); o.x = p.x; o.z = p.z;
       }
-      if (zone.whispers && !o.moving && !pov) {   // v2.148 one companion: once they stop he stands beside you on the screen, never in front of you
-        const side = (o.x - me.x) - (o.z - me.z); if (Math.abs(side) < 1.1) { const k = (side > 0.15 ? 1 : -1) * 1.4 * dt, p = moveCircle(grid, o, k, -k, 0.2); o.x = p.x; o.z = p.z; }
+      if (!o.moving && !pov && !chase && !flee) {   // v2.148 once you stop they stand beside you on the screen, never in front of you (v2.251 everywhere, two of them left and right)
+        const i = built.mates.indexOf(o), side = (o.x - me.x) - (o.z - me.z), to = built.mates.length > 1 ? (i % 2 ? 1 : -1) : side > 0.15 ? 1 : -1;
+        if (side * to < 1.3 && i < 2) { const k = to * 1.4 * dt, p = moveCircle(grid, o, k, -k, 0.2); o.x = p.x; o.z = p.z; }
+      }
       }
       o.v.root.position.set(X(o.x), 0, Z(o.z)); o.v.root.rotation.y = o.face; if (zone.whispers) o.v.root.visible = !pov || Math.hypot(X(o.x) - povPos.x, Z(o.z) - povPos.z) > 3.4; if (zone.party) o.v.root.visible = !pov;   // his men would fill the view from behind him
-      o.v.body.position.y = o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
-      if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
+      const rest = held && !o.moving && o.spot.pose; o.v.body.position.y = rest ? o.spot.up : o.moving ? Math.abs(Math.sin(T * 11 + 1)) * 0.06 : Math.sin(T * 2 + 1) * 0.015;
+      if (o.v.ud.ink && o.v.ud.ink.has && o.v.ud.ink.has('walk')) { o.v.ud.ink.setFrame(rest && o.v.ud.ink.has(rest) ? rest : o.moving ? 'walk' : 'idle'); o.v.ud.ink.tick(T); }
     }
     if (chase && !busy && !scene) runChase(dt);
     if (flee && !scene && (!busy || flee.done)) runFlee(dt);
@@ -1980,11 +2023,12 @@ export function initExplore(deps) {
     if (late.length) setTimeout(() => toast('⚙ <b>' + late.join(', ') + '</b> joined your roster for battles you already won · add them in Edit Team', 3200), 400);
     const p = save.pos(zone.id);
     if (p && !gridSolidAt(p.x, p.z)) { me.x = p.x; me.z = p.z; me.face = p.face; } else { me.x = zone.spawn.x; me.z = zone.spawn.z; me.face = zone.spawn.face; }
-    path = null; pending = null; built.marker.visible = false; near = null;
+    path = null; pending = null; built.marker.visible = false; near = null; me.trip = null;
+    for (const o of built.mates) { o.x = me.x; o.z = me.z; o.spot = null; o.trip = null; }   // they came along: not where you stood in the last place
     document.body.classList.toggle('xRoom', !!zone.room);
     $('xZoneName').textContent = zone.name.toUpperCase(); if (zone.trader) $('xShopName').textContent = zone.trader.name.toUpperCase();
     paintSky(); whoIsOut(0, true);
-    camYaw = me.face; lookPitch = 0; haul.reset();
+    camYaw = me.face; lookPitch = 0; haul.reset(); if (mission) blockScene(true);
     syncEntities(); paintRadarBase(); paintCounts(); paintSquad(); applyView(); placeCamera(true); refreshErrands();
   }
   function enter() {
@@ -2033,6 +2077,8 @@ export function initExplore(deps) {
     get crowd() { const c = built && built.scene.getObjectByName('crowd'); return c && { ready: c.visible, list: c.userData.crowd.list, grid: c.userData.crowd.grid }; },
     stop() { path = null; pending = null; if (built) built.marker.visible = false; },
     // Test hooks.
+    // v2.251 pairs of people who cover each other on the screen right now, and whether somebody is still walking to their spot
+    get crush() { if (!built) return null; const l = [{ id: 'YOU', x: me.x, z: me.z }, ...built.mates.map((o) => ({ id: o.type, x: o.x, z: o.z })), ...figures()], out = []; l.forEach((a, i) => l.slice(i + 1).forEach((b) => { const c = cover(a, b); if (c > 0.15) out.push(a.id + '+' + b.id + ' ' + c.toFixed(2)); })); return { walking: !!me.trip || built.mates.some((o) => o.trip), pairs: out, all: l }; },
     haul,
     get dark() { return dark(); }, get hour() { return hourNow(); }, setHour(h) { worldSave.setHour(h); if (built) { paintSky(); whoIsOut(0, true); } },
     get watcher() { const w = built && built.watcher; return w && { i: w.i, a: w.a }; },

@@ -22,7 +22,7 @@ export const pressZone = (CITY) => ({   // CITY = Therma City (campaignZones.js 
   spots: [{ id: 'stage', x: 11.5, z: 8.6, r: 1.6, act: 'GO UP', sub: 'EVERYBODY IS LOOKING', glint: true, until: UP }],
   npcs: [
     { id: 'p-therma', art: 'cmd:therma', x: 8, z: 6, face: 0, lines: ['Good, you came. Up here, next to Lucien.'] },
-    { id: 'p-brother', art: 'huntBrother', scale: 0.92, x: 5, z: 7, face: 0, lines: ['I only came because you said there’d be a chair.'] },
+    { id: 'p-brother', art: 'huntBrother', scale: 0.92, x: 4, z: 7, face: 0, lines: ['I only came because you said there’d be a chair.'] },
     { id: 'p-kwame', art: 'kwame', scale: 0.92, x: 6, z: 7, face: 0, lines: ['Stage is clear. Exits are clear. My schedule is not.'] },
     { id: 'p-lucien', art: 'huntLucien', x: 10, z: 7, face: 0, lines: ['There’s so many of them. Why are there so many of them?'] },
     { id: 'p-reporter', art: 'tcAdriana', scale: 0.92, x: 7, z: 9, face: Math.PI, lines: ['Is this thing on? It’s on. We’re live.'] }
@@ -46,7 +46,7 @@ export const PRESS_SCENES = {
     S('…I said sometimes.')
   ],
   'pc-stage': [
-    { who: 'prReporter', text: 'We’re live from Civic Hall, where the Mayor is about to speak. And yes, that’s her. That’s the Art Cleanser.', focus: STAGE, zoom: 1.6, at: [11.5, 7.5, 0], flash: 3 },
+    { who: 'prReporter', text: 'We’re live from Civic Hall, where the Mayor is about to speak. And yes, that’s her. That’s the Art Cleanser.', focus: STAGE, zoom: 1.6, at: [12.1, 7.1, 0], flash: 3 },
     T('For months people in the South didn’t make it home, and nobody wrote it down. These four went there. Since that night, everybody has made it home.', { flash: 2 }),
     T('Kwame. He was awake for three days and he won’t admit it.'),
     K('I took a nap.'),
@@ -63,7 +63,7 @@ export const PRESS_SCENES = {
     S('Because then it’s over for him, and not for anybody else. That’s, um. That’s all. Thank you.')
   ],
   'pc-snatch': [
-    L('“That’s all”?! Oh no. No no no. Give me that.', { go: ['p-lucien', 9, 7], play: ['p-lucien', 'attack'], mic: 'p-lucien', focus: STAGE, zoom: 1.9, at: [11.5, 7.5, 0] }),
+    L('“That’s all”?! Oh no. No no no. Give me that.', { go: ['p-lucien', 9.5, 6], play: ['p-lucien', 'attack'], mic: 'p-lucien', focus: STAGE, zoom: 1.9, at: [12.1, 7.1, 0] }),
     L('SERA THE GREAT!', { shout: 1, quake: 0.25 }),
     S('Lucy. Lucy, no.'),
     L('SERA THE GREAT!', { shout: 1, quake: 0.35 }),

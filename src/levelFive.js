@@ -68,7 +68,7 @@ export const LEVEL5_ZONE = {
   npcs: [
     { id: 'friend', art: 'cmd:hero', x: 12, z: 11, lines: ['I have never seen you smile before.', 'Go on. I\'ll watch the fire.'], until: 'won:level5' },
     { id: 'kira', art: 'kira', x: 10, z: 7, lines: ['I keep waiting for somebody to say I got it wrong.'], until: 'won:level5' },
-    { id: 'talia', art: 'talia', x: 7, z: 10, lines: ['She said jump, I jumped. Easy.'], until: 'won:level5' },
+    { id: 'talia', art: 'talia', x: 6, z: 10, lines: ['She said jump, I jumped. Easy.'], until: 'won:level5' },
     { id: 'bram', art: 'bram', x: 13, z: 10, lines: ['I\'m not putting it down again until somebody tells me where it goes.'], until: 'won:level5' },
     { id: 'ezra', art: 'ezra', x: 5, z: 7, lines: ['Good sight lines here. One way in.'], until: 'won:level5' },
     { id: 'jude', art: 'jude', x: 8, z: 11, lines: ['Music would be nice. Give me ten minutes and that radio.'], until: 'won:level5' },

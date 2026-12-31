@@ -35,7 +35,7 @@ export const PINE_ROAD = {
     { id: 'r-chief', art: 'pineChief', scale: 0.98, x: 17, z: 7, face: Math.PI / 2, lines: ['Keep walking.'], until: ['seen:pr-ring'] },
     { id: 'r-brute', art: 'pineBrute', scale: 0.95, x: 21, z: 7, face: -Math.PI / 2, lines: ['He asked me about my mother.'], until: [WON] },
     { id: 'r-slinga', art: 'pineSlinger', scale: 0.92, x: 18, z: 10, face: 0, lines: ['Make him stop.'], until: [WON] },
-    { id: 'r-slingb', art: 'pineSlinger', scale: 0.92, x: 20, z: 6, face: 0, lines: ['An hour. A whole hour.'], until: [WON] }
+    { id: 'r-slingb', art: 'pineSlinger', scale: 0.92, x: 21, z: 5, face: 0, lines: ['An hour. A whole hour.'], until: [WON] }
   ],
   scenes: {}
 };
@@ -80,6 +80,8 @@ export const RAFI_SPEAKERS = {
 };
 const line = (who) => (text, more) => ({ who, text, ...more });
 const S = line('roadSera'), L = line('roadLucien'), N = line('narrator'), R = line('roadRafi'), C = line('roadChief'), D = line('roadSlinger'), K = line('roadKwame'), T = line('roadTherma'), NA = line('roadNadia'), SO = line('roadSora'), CO = line('roadCook'), G = line('roadGuest');
+// v2.251 (Justin: "as soon as I talk she walks to a nearby chair"): both of them sit down at the counter, an empty stool between them.
+const PLACES = { at: [4.74, 4.74, Math.PI], pose: 'perch', up: 0.12, mates: { roadLucien: [2.74, 4.74, Math.PI, 'perch', 0.12] } };
 const RING = { x: 19, z: 8 }, TABLE = { x: 11, z: 8 }, DOOR = { x: 10.5, z: 2.5 };
 export const RAFI_SCENES = {
   'pr-arrive': [
@@ -143,7 +145,7 @@ export const RAFI_SCENES = {
     L('I haven’t felt my legs since the bandits and I’m still going to beat you to that counter.')
   ],
   'pr-order': [
-    CO('Two? Sit. What’ll it be?', { at: [5.5, 4.6, Math.PI] }),
+    CO('Two? Sit. What’ll it be?', PLACES),
     S('Hm.', {
       choice: [
         { label: 'ONE OF EVERYTHING', sub: 'It was a long road', set: 'everything' },
@@ -172,7 +174,7 @@ export const RAFI_SCENES = {
     L('Hi! We’re at the sushi place.', { show: 'radio' })
   ],
   'pr-fetch': [
-    N('Four minutes later the door opens. The man in it is built like the door.', { focus: DOOR, zoom: 1.25 }),
+    N('Four minutes later the door opens. The man in it is built like the door.', { focus: DOOR, zoom: 1.25, ...PLACES }),
     K('Seraphina. Lucien. My name is Kwame. The mayor of Therma City requests your—'),
     N('He walks straight into the lantern.'),
     K('…presence.'),

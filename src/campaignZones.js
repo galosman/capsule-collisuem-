@@ -123,16 +123,16 @@ export const CAMPAIGN_ZONES = {
       { id: 'orphanMan', art: 'cmd:orphan', x: 9, z: 5, lines: ['Find another corner.'], until: 'won:breakout' },
       // the four who don't make it out
       { id: 'pip', art: 'kidPip', scale: 0.56, coat: 0x8a5a3a, x: 4, z: 7, lines: ['Her sleeve is warm.', 'Is it morning yet?'] },
-      { id: 'wren', art: 'kidWren', scale: 0.64, coat: 0x4a6a48, x: 3, z: 6, lines: ['My dad\'s coming to get me. He is.'] },
-      { id: 'moss', art: 'kidMoss', scale: 0.68, coat: 0x6a4668, x: 3, z: 9, lines: ['Shh. If we\'re quiet they forget about us.'] },
+      { id: 'wren', art: 'kidWren', scale: 0.64, coat: 0x4a6a48, x: 2, z: 6, lines: ['My dad\'s coming to get me. He is.'] },
+      { id: 'moss', art: 'kidMoss', scale: 0.68, coat: 0x6a4668, x: 2, z: 9, lines: ['Shh. If we\'re quiet they forget about us.'] },
       { id: 'finch', art: 'kidFinch', scale: 0.6, coat: 0x8a7a3a, x: 4, z: 9, lines: ['I had a dog. I hope somebody\'s feeding him.'] },
       // on the stairs once the door is open
       { id: 'out-man', art: 'cmd:orphan', x: 7, z: 3, lines: ['Go!'], when: 'won:breakout' },
       { id: 'out-kira', art: 'kira', scale: 0.76, x: 5, z: 3, lines: ['Pip, hold on to me!'], when: 'won:breakout' },
       { id: 'out-bram', art: 'bram', scale: 0.78, x: 4, z: 4, lines: ['I\'ve got the door!'], when: 'won:breakout' },
-      { id: 'out-talia', art: 'talia', scale: 0.7, x: 6, z: 2, lines: ['Come on!'], when: 'won:breakout' },
+      { id: 'out-talia', art: 'talia', scale: 0.7, x: 7, z: 1, lines: ['Come on!'], when: 'won:breakout' },
       { id: 'out-ezra', art: 'ezra', scale: 0.72, x: 8, z: 5, lines: ['It\'s clear.'], when: 'won:breakout' },
-      { id: 'out-jude', art: 'jude', scale: 0.68, x: 5, z: 2, lines: ['Go, go, go!'], when: 'won:breakout' }
+      { id: 'out-jude', art: 'jude', scale: 0.68, x: 5, z: 1, lines: ['Go, go, go!'], when: 'won:breakout' }
     ],
     scenes: {}
   },

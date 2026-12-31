@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.250.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.251.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -700,6 +700,9 @@ Current version: **2.250.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Quick-tap box (Justin: "Lucien doesn't have the quick tap box for her abilities ... idk who else"; read as the faces of the ULT bar): `#quickBox` in the info card's place while any skill is aimed, a face per person it can go on (×n = how many it catches), arrows for directions and free tiles; tap = aim, same one again = go; LB / RB, arrows, Tab, number keys walk it. `quickPlan()` in main.js builds it from `abilityTargets`, so a new skill has it by itself. Skills on oneself have none.
   - v2.249.1 (Justin: tapping yourself was the only way out, "but some abilities activate on yourself"): with something picked, a tap on the character themselves always backs out and never uses the skill, for every skill (first lines of `aimTap`). With nothing picked it picks them if the skill can. To use it on them: CONFIRM or their face in the box. On a pad A still confirms, B backs out.
   - Test `tools/e2e-cancel.mjs W H tag` (PART=all = every character's box, ART=classic, URL env without a query for live).
+- Nobody on top of anybody in talk scenes (v2.251, Justin 2026-12-31: "spread out players for cut scenes", "as soon as I talk she walks to a nearby chair"; how = Claude's picks): `src/staging.js` (pure) measures who covers whom the way the city camera sees it (`cover`; a neighbour on the diagonal x+1, z+1 stands exactly BEHIND). When a scene starts the player takes a step aside if needed and every companion walks to a spot of their own, and stays there until the talk is over (`blockScene`, `seat`, `stroll` in explore.js). In a new place they already stand there. Works for every scene by itself.
+  - Scene line fields: `at` = the player now WALKS there, `up` = height of a chair, `mates: { type: [x, z, turn, drawing, height] }` = a companion's own place (sushi counter: `PLACES` in rafiRoad.js). Sitting drawing `perch` for Seraphina + Lucien, cut out of their standing one by `python3 -I tools/cut-perch.py` (run it again after a redrawn idle sheet).
+  - New story people: never on the diagonal behind each other and not in two cells side by side. Test `tests/staging.test.mjs`, `tools/e2e-staging.mjs W H tag` opens every story scene and fails on an overlap (ONLY=rafiRoad,southJob | sushi, SHOTS=1, ART=classic, URL env without a query for live; run the missions side by side).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

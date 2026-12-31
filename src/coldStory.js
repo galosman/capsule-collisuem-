@@ -167,7 +167,7 @@ export const COLD_ZONE = {
     { id: 'barkeep', x: 25, z: 2, coat: 0x5a3a2a, lines: ['I pour. I don\'t listen.'] },
     { id: 'hood1', shy: true, art: 'mkRedCloak', x: 23, z: 4, coat: 0x3a3a30, lines: ['Seat\'s taken.'] },
     { id: 'hood2', shy: true, art: 'mkVial', x: 18, z: 22, coat: 0x3a3a30, lines: ['Wrong person.'], walk: [[18, 22], [24, 22]] },
-    { id: 'lookout', art: 'mkLookout', x: 27, z: 22, coat: 0x3a3a30, lines: ['Table\'s free. Don\'t take long.'], until: 'seen:cold-guards' },
+    { id: 'lookout', art: 'mkLookout', x: 26, z: 22, coat: 0x3a3a30, lines: ['Table\'s free. Don\'t take long.'], until: 'seen:cold-guards' },
     { id: 'teller', art: 'bondTeller', x: 28, z: 22, coat: 0x4a4038, hat: 0x2a2420, lines: ['Sign or leave.'] }
   ],
   labels: [{ text: 'BOND TABLE', x: 29.5, z: 22, y: 2.6, until: 'seen:cold-walk' }]

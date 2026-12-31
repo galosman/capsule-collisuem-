@@ -100,7 +100,7 @@ export const TOLL_STORY = {
     { id: 'q-boss', art: 'bridgeCaptain', scale: 0.98, x: 16, z: 11, face: -Math.PI / 2, lines: ['Next!'], until: ['seen:tr-boss'] },
     { id: 'q-boss2', art: 'bridgeCaptain', scale: 0.98, x: 17, z: 10, face: 0, lines: ['Pleasure doing business.', 'Tell your friends. Tell them to bring gold.'], when: PAID },
     { id: 'q-man', art: 'bridgeHauler', scale: 0.92, x: 17, z: 13, face: -Math.PI / 2, lines: ['Back of the queue.'], until: ['seen:tr-boss'] },
-    { id: 'q-runner', art: 'bridgeRunner', scale: 0.92, x: 15, z: 10, face: -Math.PI / 2, lines: ['Sixty. Exact change.'], until: ['seen:tr-boss'] },
+    { id: 'q-runner', art: 'bridgeRunner', scale: 0.92, x: 14, z: 10, face: -Math.PI / 2, lines: ['Sixty. Exact change.'], until: ['seen:tr-boss'] },
     { id: 'q-free', art: 'bridgeRunner', scale: 0.92, x: 14, z: 10, lines: ['It stopped. The ticking. It really stopped.', 'I’m going home. I’ve got a home.'], when: 'freed' }
   ],
   scenes: {}
