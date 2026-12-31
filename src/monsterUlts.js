@@ -54,7 +54,7 @@ export const MONSTER_ULTS = {
   valen: DEAD_KING_ULT,   // over at once: brings fallen teammates back
   thermaIce: PANIC,   // over at once: it has no `turns`, whoever is close misses a turn
   rio: DEAD_EYE,   // v2.240: everybody in sight, over at once
-  sphinxBullBig: OVERDRIVE,   // v2.233 Sphinx & Bull, once they have turned
+  sphinxBullBig: OVERDRIVE,   // v2.233 Puffy & Ruffy, once they have turned
   ...HERO_ULTS2   // v2.228 Kael, Seraphina, Orphan Man, Cleo on the squad, all four over at once
 };
 

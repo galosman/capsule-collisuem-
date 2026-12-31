@@ -4,10 +4,10 @@
 // Justin's story (2026-12-30): Rafi was sent to calm a Quota beast, meant to be low level, nothing one of Therma's assistants couldn't
 // handle. Sera and Lucien run into it first; that is how Rafi ends up with the bandits. A basic cat and a dog just sit there in the forest,
 // Lucy runs up to them, Sera notices the Quota watches, the cat swings at Lucy. A short fight that ends with Sera's CLEANSE. "Are they dead?"
-// Then they transform and the cat talks: nobody ever cared for them. PUFFY = the cat, ROOFY = the dog, who only says "Roof roof!".
+// Then they transform and the cat talks: nobody ever cared for them. PUFFY = the cat, RUFFY = the dog, who only says "Roof roof!".
 // Their owner had a Quota to take better care of her animals. She missed it one day, and the animals killed her, and went back to normal.
 // In their demon form they are not the same animals. Afterwards Therma finds out it was a B class: "should've sent Rafi with a team".
-// This is the STORY BOSS with its own numbers; the playable Sphinx & Bull is somewhere else on purpose. The attack names are Justin's too.
+// This is the STORY BOSS with its own numbers; the playable pair (sphinxBull.js) is somewhere else on purpose. The attack names are Justin's too.
 // Claude's picks: the tracks, the numbers, the water bowls and that they run off, that each watch alone reads low level and only both
 // together make a B class, that Nadia finds the owner's file, and the lines that aren't in Justin's text.
 //
@@ -83,7 +83,7 @@ export const BEAST_SCENES = {
     L('How does a cat even GET a Quota?'),
     S('It doesn’t. Somebody missed one. And these two are what came of it.'),
     N('Lucien fills her paint cup with water, and then the lid. One for the cat. One for the dog.', { focus: { x: 21.5, z: 6.5 }, zoom: 1.35 }),
-    L('There. Your OWN water bowl, Puffy. And yours, Roofy.'),
+    L('There. Your OWN water bowl, Puffy. And yours, Ruffy.'),
     N('For a moment the cat almost looks grateful. The dog says “Roof.”'),
     N('Sera draws both watches in her book, down to the last number.', { show: 'petWatches' }),
     N('A branch snaps. The cat hops on, and they’re gone between the pines before anybody can reach them.', { run: ['b-pet', 25.5, 8], focus: { x: 23, z: 7 } }),
@@ -113,7 +113,7 @@ export const PET = {
 export const PET_BATTLE = {
   id: 'petbeast', name: 'Low Level', theme: 'pineroad', arenaName: 'The Deep Woods', cmd: 'hero', slots: 3, ap: { player: 7, enemy: PET.small.ap }, lead: 'roadSera',
   lend: ['roadLucien'], fit: [], pick: ['roadLucien'], music: 'coldTalk', enemy: ['petBeast'], noSymbol: ['enemy'],
-  goalText: 'Wear the two of them down, then finish it with Seraphina’s Art Cleanse.', chip: 'WEAR THEM DOWN', washChip: 'NOW · SERAPHINA’S ART CLEANSE', phaseChips: ['WEAR THEM DOWN', 'PUFFY & ROOFY · CALM THEM DOWN'], phaseWait: 'WAIT FOR IT · NEXT ROUND',
+  goalText: 'Wear the two of them down, then finish it with Seraphina’s Art Cleanse.', chip: 'WEAR THEM DOWN', washChip: 'NOW · SERAPHINA’S ART CLEANSE', phaseChips: ['WEAR THEM DOWN', 'PUFFY & RUFFY · CALM THEM DOWN'], phaseWait: 'WAIT FOR IT · NEXT ROUND',
   winTitle: 'GOOD KITTY. GOOD BOY.', win: 'Under all that Quota there were just a cat and a dog.', lose: 'That was not low level. Try again.',
   goal: {
     kind: 'beat', who: 'petBeast', hero: 'roadSera', key: false,
@@ -121,13 +121,13 @@ export const PET_BATTLE = {
       music: 'beastFight',   // Justin: the cat and dog track plays until they transform
       below: PET.gate, by: 'cleanse', become: 'petBeastBig', ap: PET.big.ap,
       tell: { every: 2, attacks: [
-        { kind: 'prey', name: 'Fetch This!', dmg: PET.fetch, hint: 'Roofy goes after whoever stands most alone. Get off the purple', chip: 'FETCH THIS! · GET OFF THE PURPLE' },
+        { kind: 'prey', name: 'Fetch This!', dmg: PET.fetch, hint: 'Ruffy goes after whoever stands most alone. Get off the purple', chip: 'FETCH THIS! · GET OFF THE PURPLE' },
         { kind: 'ring', reach: 2, name: 'Our Own Water Bowl!', dmg: PET.bowl, hint: 'Fire all around them, two tiles wide. Step back', chip: 'WATER BOWL! · STEP BACK' },
         { kind: 'marks', n: 2, name: 'Two-Legs’ Leash', dmg: PET.leash, hint: 'Puffy aims at two spots at once. Spread out and leave the purple', chip: 'LEASH · LEAVE BOTH SPOTS' }
       ] }
     }]
   },
-  // what Puffy shouts when an attack shows, one line after the other; Roofy adds his part
+  // what Puffy shouts when an attack shows, one line after the other; Ruffy adds his part
   rants: {
     'Fetch This!': [['You PRETEND to throw the ball. We remember!', 'Roof!'], ['No more pretending! FETCH THIS!', 'Roof roof!']],
     'Our Own Water Bowl!': [['ONE water bowl! For BOTH of us! He DROOLS in it!', 'Roof.'], ['Our! Own! Water! BOWL!', 'ROOF!']],
@@ -138,7 +138,7 @@ export const PET_BATTLE = {
     { focus: 'both' }, { say: ['Seraphina', '…'] }, { wait: 500 }, { focus: 'boss' },
     { music: 'phase' }, { become: true }, { blast: ['boss', 0x8a4ad8] },
     { say: ['Puffy', 'Look at us. LOOK at us! No one has ever cared for us!'] }, { say: ['Puffy', 'When we want a walk, we want a WALK! When we want food, we want FOOD!'] },
-    { say: ['Puffy', 'And I want my KITTY STUFF! Isn’t that right, Roofy?'] }, { say: ['Roofy', 'Roof! Roof!'] },
+    { say: ['Puffy', 'And I want my KITTY STUFF! Isn’t that right, Ruffy?'] }, { say: ['Ruffy', 'Roof! Roof!'] },
     { focus: 'both' }, { say: ['Lucien', 'WHAT?'] }, { say: ['Seraphina', 'What the hell is this?'] }
   ]],
   rows: [
@@ -161,7 +161,7 @@ export const PET_UNITS = {
     role: 'Low level', trait: 'A cat sitting on a dog, each with a broken Quota watch. Wear them down, then Seraphina’s Art Cleanse washes it off.'
   },
   petBeastBig: {
-    name: 'Puffy & Roofy', element: 'Neutral', hp: big.hp, atk: big.atk, def: big.def, move: 4, range: 1, crit: 0.05, tall: 2, unitClass: 'melee', shrinks: 'petBeast',
+    name: 'Puffy & Ruffy', element: 'Neutral', hp: big.hp, atk: big.atk, def: big.def, move: 4, range: 1, crit: 0.05, tall: 2, unitClass: 'melee', shrinks: 'petBeast',
     role: 'Not low level', trait: 'The Quota they carry is far too strong to be washed off. Their big attacks show in purple a turn ahead: Fetch This!, Our Own Water Bowl!, Two-Legs’ Leash.'
   }
 };

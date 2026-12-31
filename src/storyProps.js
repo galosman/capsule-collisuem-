@@ -6,7 +6,7 @@ const band = (y, dir) => {   // a small scorched leather strap, like the cuff on
   return s + '<path d="M122 ' + (y + dir * 14) + 'l8 ' + dir * 62 + 'M178 ' + (y + dir * 20) + 'l-6 ' + dir * 50 + '" stroke="#6b5a49" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>';
 };
 export const PROPS = {
-  // Sera's drawing of the two broken Quota watches (v2.232, quotaBeast.js), cut from Justin's picture of Sphinx and Bull.
+  // Sera's drawing of the two broken Quota watches (v2.232, quotaBeast.js), cut from Justin's picture of Puffy and Ruffy.
   petWatches: '<img src="assets/cutscenes/pet_watches.webp" alt="A page of Sera\'s book: the cat\'s watch and the dog\'s watch, both at minus one minute fourteen">',
   // Rafi's radio (v2.185), with the one light that means everybody can hear you.
   radio: '<svg viewBox="0 0 260 340" role="img" aria-label="A small muddy radio with a red light on"><defs><radialGradient id="raGlow"><stop offset="0" stop-color="#ff5a4a" stop-opacity=".8"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></radialGradient></defs>'

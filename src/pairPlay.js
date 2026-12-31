@@ -1,4 +1,4 @@
-// Sphinx & Bull on screen (v2.233, numbers and words: sphinxBull.js): how they turn into the beast, Bull's charge, the leash, the ULT,
+// Puffy & Ruffy on screen (v2.233, numbers and words: sphinxBull.js): how they turn into the beast, Ruffy's charge, the leash, the ULT,
 // and people being thrown back (`pushed`, also used by the Enforcer's slam).   const pair = createPairPlay({...}) in main.js
 import * as THREE from '../vendor/three.module.min.js';
 import { PAIR_WORDS } from './sphinxBull.js';
@@ -7,7 +7,7 @@ const VIOLET = 0x9a4aff, DARK = 0x4a2478, FIRE = 0xff7a3a;
 export function createPairPlay(k) {
   const { unit, views, at, posAt, world, up, name, unseen, sfx, tween, ease, wait, faceTo, hit, finish, rest, log, sync, camWait, chat, alive } = k;
   const side = (u) => (u.team === 'player' ? 'p' : 'e'), said = new Set();
-  // Sphinx shouts, Bull barks. The change and the ULT always, the two skills once per fight.
+  // Puffy shouts, Ruffy barks. The change and the ULT always, the two skills once per fight.
   function say(u, what) {
     const c = chat(); if (!c || unseen(u) || (said.has(u.id + what) && what !== 'ult')) return; said.add(u.id + what);
     c.stop(); c.tell(PAIR_WORDS[what].map((text) => ({ id: u.id, text })));
@@ -41,7 +41,7 @@ export function createPairPlay(k) {
     for (let i = 0; i < 2; i++) { fx.ring(p, VIOLET, { max: 2 + i, life: 0.7 }); await wait(120); }
     say(u, 'transform'); await wait(420);
   }
-  // Fetch This!: Bull lowers his head and charges into the three tiles in front.
+  // Fetch This!: Ruffy lowers his head and charges into the three tiles in front.
   async function fetch(ev, u, v, fx) {
     const p = at(u), c = ev.lane.reduce((a, t) => a.add(world(t.x, t.z)), new THREE.Vector3()).multiplyScalar(1 / ev.lane.length).setY(p.y), run = c.clone().sub(p).multiplyScalar(0.6), I = v.ink;
     say(u, 'fetch'); await faceTo(v, p, c, 120); sfx.windup();
@@ -69,7 +69,7 @@ export function createPairPlay(k) {
     if (I) I.setFrame(rest(v)); await finish(ev.hits, VIOLET);
     log('<b>' + name(u) + '</b> leashes ' + name(t) + ': ' + ev.hits.map((h) => h.damage + (h.killed ? ' (KO)' : '')).join('') + (ev.leashed ? ', 1 less move next turn' : '') + '.', side(u));
   }
-  // -00:01:14 Overdrive: Sphinx lights the watch, the beams hit the ground on her third drawing, everybody flies.
+  // -00:01:14 Overdrive: Puffy lights the watch, the beams hit the ground on her third drawing, everybody flies.
   async function quake(ev, u, v, fx) {
     const c = world(ev.at.x, ev.at.z), p = at(u), I = v && v.ink, S = I && I.seq('ult'); say(u, 'ult');
     if (v && (ev.at.x !== u.x || ev.at.z !== u.z)) await faceTo(v, p, c, 110);

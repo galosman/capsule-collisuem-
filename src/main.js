@@ -93,7 +93,7 @@ import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
-import { atOnce, canTurn, performTurn, second, hitCost, halted, cmdHalted } from './rules.js';   // v2.233 Sphinx & Bull, v2.243 a stopped Quota
+import { atOnce, canTurn, performTurn, second, hitCost, halted, cmdHalted } from './rules.js';   // v2.233 Puffy & Ruffy, v2.243 a stopped Quota
 import { HALT } from './heroes.js';
 import { PAIR } from './sphinxBull.js';
 import { STRING, spotOf, stringsOf, endOf } from './stringLoop.js';
@@ -158,7 +158,7 @@ import { foeFor, fieldOf, KINDS, kindFor, atGate, rankName, rankIndex, RANKS, LE
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.244.0';
+const VERSION = '2.244.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -6214,7 +6214,7 @@ async function playRage(ev, tk = runToken) {
   fx.text('BERSERK', up(p, 1.3), { color: '#ff3a3a', size: 1.1, life: 1.4 });
   await sleep(420);
 }
-/* ---- v2.233 Sphinx & Bull (sphinxBull.js, pairPlay.js): the button next to ABILITY turns them, later it is their second skill ---- */
+/* ---- v2.233 Puffy & Ruffy (sphinxBull.js, pairPlay.js): the button next to ABILITY turns them, later it is their second skill ---- */
 const pair = createPairPlay({
   unit: U, views, at: uPos, posAt, world, up, name: nm, unseen, sfx, tween, ease, wait: sleep, faceTo, hit: abilityHitFx, finish: finishHits, rest: restFrame, log: logLine, sync: syncStatus, camWait, scene,
   chat: () => chat, swap: swapView, powerUp, powerRelease, alive: () => { const tk = runToken; return () => tk === runToken; }

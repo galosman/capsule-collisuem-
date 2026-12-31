@@ -1,7 +1,7 @@
 // Capsule Coliseum — tactical AI (pure, no DOM / Three.js).
 // planAction() looks at the current state and returns ONE next action for `team`:
 //   {type:'attack', attackerId, defenderId} | {type:'move', unitId, x, z} | {type:'ability', unitId, x, z} |
-//   {type:'shield', unitId, size, x, z} (Therma's dome) | {type:'snap', unitId} (London Beak) | {type:'turn', unitId} (Sphinx & Bull) | {type:'end'}
+//   {type:'shield', unitId, size, x, z} (Therma's dome) | {type:'snap', unitId} (London Beak) | {type:'turn', unitId} (Puffy & Ruffy) | {type:'end'}
 // The caller applies it with the normal rules and asks again until it says 'end'.
 
 import { follows } from './bossTells.js';
@@ -731,7 +731,7 @@ function candidates(state, team, prof, rng) {
       if (near && state.ap >= 3 && !quiet) consider(1.5 + near * 1.5, { type: 'snap', unitId: u.id });
     }
     let hit = 0;
-    if (canTurn(state, u) && ctx.foes.some((f) => !isProp(f) && chebyshev(f, u) <= CONFIG.monsters[c.turnsInto].move + 2)) consider(28, { type: 'turn', unitId: u.id });   // v2.233 Sphinx & Bull: somebody to bite (else lastOption, after a run on the pets' quick legs)
+    if (canTurn(state, u) && ctx.foes.some((f) => !isProp(f) && chebyshev(f, u) <= CONFIG.monsters[c.turnsInto].move + 2)) consider(28, { type: 'turn', unitId: u.id });   // v2.233 Puffy & Ruffy: somebody to bite (else lastOption, after a run on the pets' quick legs)
     if (state.ap >= hitCost(u) || (u.free && u.free.attack)) {
       for (const t of attackTargets(state, u)) { const v = attackScore(state, ctx, prof, u, u, t); hit = Math.max(hit, v); consider(v, { type: 'attack', attackerId: u.id, defenderId: t.id }); }
     }

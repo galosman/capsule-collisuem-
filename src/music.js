@@ -196,7 +196,7 @@ export const THEMES = {
     lead: { vol: 0.048, type: 'sawtooth', density: 0.6, oct: 2, cutoff: 2800 }
   },
   // Justin's two songs of 2026-12-30. coldTalk: serious, dark talk and the colder missions (sceneMusic.js + `music` on a mission's steps); it goes on
-  // where it was, so a scene, the fight after it and the talk in the middle are one piece. beastFight: Puffy and Roofy transform.
+  // where it was, so a scene, the fight after it and the talk in the middle are one piece. beastFight: Puffy and Ruffy transform.
   coldTalk: {
     track: { src: 'assets/music/cat-dog-talk.mp3', loop: 28.8, gain: 0.7 },   // 16 bars; recorded much quieter than the other songs, hence the gain
     name: 'Cat Dog Talk', bpm: 100, root: 45, mode: 'harmonic', prog: [0, 0, 5, 4],

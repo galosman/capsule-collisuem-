@@ -1,4 +1,4 @@
-// v2.233 Sphinx & Bull: Edit Team tile, both cards, transform, Fetch This!, the leash, Respect Us!, the ULT, taps past the tall drawing, a demo and Story lock.
+// v2.233 Puffy & Ruffy: Edit Team tile, both cards, transform, Fetch This!, the leash, Respect Us!, the ULT, taps past the tall drawing, a demo and Story lock.
 // node tools/e2e-sphinxbull.mjs 390 844 portrait   (URL env without a query for live, ART=classic)
 import path from 'path'; import fs from 'fs';
 import { launch, installRoutes, watch, SCRATCH } from './lib.mjs';
@@ -13,7 +13,7 @@ const free = () => until(() => !window.__capsule.busy, null, 40000), txt = (s) =
 await page.goto(BASE + (classic ? '?art=classic' : ''), { waitUntil: 'load' }); await until(() => !!window.__capsule); await wait(600);   // a regular player, no ?dev
 console.log('version', await ev(() => window.__capsule.version)); ok(await ev(() => window.__capsule.profile.isUnlocked('sphinxBull')), 'open to a regular player');
 await ev(() => { const c = window.__capsule; c.settings.map = 'classic'; c.settings.squad = 5; c.profile.setCommander('therma'); c.profile.setTeam(['sphinxBull', 'ironKnight', 'forestGolem', 'shadowFiend']); });
-await click('#btnTeam'); await wait(900); const T = await ev(() => { const l = [...document.querySelectorAll('.mtile')].filter((x) => /^Sphinx & Bull/.test(x.querySelector('.nm').firstChild.textContent)); l[0].scrollIntoView({ block: 'center' }); return { n: l.length, badge: l[0].querySelector('.badge').textContent, text: l[0].textContent }; });
+await click('#btnTeam'); await wait(900); const T = await ev(() => { const l = [...document.querySelectorAll('.mtile')].filter((x) => /^Puffy & Ruffy/.test(x.querySelector('.nm').firstChild.textContent)); l[0].scrollIntoView({ block: 'center' }); return { n: l.length, badge: l[0].querySelector('.badge').textContent, text: l[0].textContent }; });
 ok(T.n === 1 && T.badge === 'IN' && /2 team slots/.test(T.text) && /★ ULT/.test(T.text), 'one tile: two slots, an ULT, ' + T.badge); await wait(500); await shot('team'); await page.keyboard.press('Escape'); await wait(300);
 await click('#btnStart'); await until(() => window.__capsule.started); await wait(2200);
 const place = (type, at, foe = [3, 3]) => ev(([y, me, f]) => { const c = window.__capsule, s = c.state; s.board = s.board.map((r) => r.map(() => 'Plains')); s.ap = 9; const u = s.units.find((q) => q.team === 'player' && /^sphinx/.test(q.type)); window.__u = u; Object.assign(u, { x: me[0], z: me[1] }); s.actions = s.actions || 0; delete u.acted; delete u.abilityUsed; delete u.abilityUsed2; delete u.movedAt;

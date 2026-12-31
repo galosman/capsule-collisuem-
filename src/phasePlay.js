@@ -13,7 +13,7 @@ import { gameNow } from './pace.js';
 import { stageEl } from './holdPlay.js';
 import { NAME_COL } from './escapePlay.js';
 
-const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a', Seraphina: '#8fd8ff', Lucien: '#ffd0e0', Puffy: '#c890ff', Roofy: '#ffb070' };
+const COL = { ...NAME_COL, Therma: '#6ec8ff', Kwame: '#ffc46a', Sora: '#9fe8d8', Nadia: '#b8a8ff', Valen: '#ff7a7a', Seraphina: '#8fd8ff', Lucien: '#ffd0e0', Puffy: '#c890ff', Ruffy: '#ffb070' };
 
 // Valen's ULT (Justin's 12 drawings, loop `ult`): sword up, into the ground, the cold fire, the screams, then the blade points forward.
 // Resolves just after he points: that is when the dead stand up; the drawings run on by themselves. Also used when he calls them back later (playWave).

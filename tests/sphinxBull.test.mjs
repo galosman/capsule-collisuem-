@@ -1,4 +1,4 @@
-// v2.233 Sphinx & Bull (src/sphinxBull.js): two forms, two skills, Respect Us!, the ULT.
+// v2.233 Puffy & Ruffy (src/sphinxBull.js): two forms, two skills, Respect Us!, the ULT.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

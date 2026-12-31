@@ -57,7 +57,7 @@ export const STORY_UNITS = {
   },
   ...DEAD_KINGS,   // v2.218 Valen, First Maiden, Cassius for everybody (deadKing.js)
   ...HEROES,   // v2.228 Kael, Seraphina, Orphan Man, Cleo as two-slot characters (heroes.js)
-  ...SPHINX_BULL,   // v2.233 Sphinx & Bull, two forms (sphinxBull.js)
+  ...SPHINX_BULL,   // v2.233 Puffy & Ruffy, two forms (sphinxBull.js)
   ...RIO_UNITS,   // v2.240 Rio, the bounty hunter (rio.js)
   ...CITY_TEAM,   // v2.229 Kwame and Sora for everybody (cityTeam.js)
   lucienHealer: ART_NURSE,   // v2.204 Lucien the art nurse (artNurse.js), a normal capsule for everybody

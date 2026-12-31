@@ -861,7 +861,7 @@ export const halted = (u) => !!(u && u.status && u.status.halt);
 const haltCache = new WeakMap();
 const stepCache = new Map(), aliasCache = new Map(), heldCache = new Map(), leashCache = new Map(), secondCache = new Map();
 const second2 = (c) => { let k = secondCache.get(c); if (!k) { k = { ...c, ability: c.ability2 }; secondCache.set(c, k); } return k; };
-// v2.233 Two skills on one character (`ability2`, so far only Sphinx & Bull). Everything about a skill asks cfgOf(u).ability; while `u.sk2` is
+// v2.233 Two skills on one character (`ability2`, so far only Puffy & Ruffy). Everything about a skill asks cfgOf(u).ability; while `u.sk2` is
 // set that is the second one. second(u, fn) = fn with the second skill in hand; performAbility and the AI's actions name it with how: 's2'.
 export function second(u, fn) { const was = u.sk2; u.sk2 = 1; try { return fn(); } finally { if (was) u.sk2 = was; else delete u.sk2; } }
 // What a normal attack costs this one (Nip & Scratch: 1 AP).
@@ -2959,7 +2959,7 @@ function abilityGoes(state, u, x, z, how) {
       if (ab.id === 'flameBurst' && f.alive && !isProp(f) && !cfgOf(f).isSymbol) f.burn = { ...FIRE.burn, by: u.team };
       if (state.winner) break;
     }
-  } else if (ab.id === 'fetch') {   // v2.233 Sphinx & Bull: the three tiles in front, everybody one tile back
+  } else if (ab.id === 'fetch') {   // v2.233 Puffy & Ruffy: the three tiles in front, everybody one tile back
     ev.dir = t.dir; ev.lane = t.lane; ev.pushes = [];
     for (const f of [...new Set(foesOn(state, u, t.lane))]) { if (state.winner) break; knock(state, u, f, abilityDamage(state, u, f, ab.mult), t.dir, ev); }
   } else if (ab.id === 'leash') {
