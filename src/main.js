@@ -160,7 +160,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.251.0';
+const VERSION = '2.252.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2422,6 +2422,25 @@ async function shotOnTheWay(ev, step) {
   await rio.reaction(ev, fx); v.walk = on; if (!r.hit.killed && v.ink && step && v.ink.has('walk')) v.ink.setFrame('walk');
   return !!r.hit.killed;
 }
+// v2.252 (Justin: "speed up grid movement with a sharp ease-out slide"): the whole way is one move that starts at full speed and
+// brakes on the last tile, instead of a fresh step per tile. A long way takes barely longer than a short one.
+const DASH = { start: 80, walk: 55, stride: 42, fly: 60 }, dashMs = (kinds) => kinds.reduce((n, k) => n + DASH[k], DASH.start);
+async function dash(v, from, run, color, fx, sfx) {
+  const kinds = run.map(({ q }) => (q.fly ? 'fly' : q.stride ? 'stride' : 'walk')), pts = [from, ...run.map((r) => r.p)], len = pts.slice(1).map((p, i) => p.distanceTo(pts[i]) || 1e-4), all = len.reduce((a, b) => a + b, 0);
+  const team = (U(v.id) || {}).team, last = run.length - 1; let at = -1, smears = 0;
+  await tween(dashMs(kinds), (k) => {
+    let d = all * (1 - Math.pow(1 - k, 2.4)), i = 0; while (i < last && d > len[i]) d -= len[i++];
+    if (i !== at) {   // onto the next tile: turn, a step, a little dust
+      const a = pts[i], b = pts[i + 1]; if (at >= 0 && at !== i) fx.burst(up(a, 0.08), kinds[i] === 'walk' ? 0xcfe3ff : color, { count: 4, speed: 0.7, size: 0.14, life: 0.35, gravity: 0.4 });
+      at = i; faceTo(v, a, b, 50); sfx[kinds[i] === 'walk' ? 'step' : 'swoosh'](); if (v.ink) v.ink.lean = -screenSide(b.clone().sub(a), v.sign || 1) * 0.17;
+    }
+    const f = Math.min(1, d / len[i]); v.root.position.lerpVectors(pts[i], pts[i + 1], f);
+    if (kinds[i] === 'fly') v.root.position.y += (i ? 0.6 : 0.6 * f) * (i === last ? 1 - f : 1) + Math.sin(f * Math.PI) * 0.12; else v.root.position.y += Math.sin(f * Math.PI) * 0.09;
+    if (v.ink && !unseen(U(v.id)) && smears < Math.min(3, run.length) && k > smears * 0.18 + 0.06) { smears++; inkSmear(v, team); }
+  });
+  const end = pts[pts.length - 1]; v.root.position.copy(end);
+  fx.burst(up(end, 0.08), kinds[last] === 'walk' ? 0xcfe3ff : color, { count: 7, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.5 });
+}
 async function walkPath(ev, v, fx, sfx) {
   const mt = U(ev.unitId).type, world = (x, z) => posAt(mt, x, z);
   const dest = world(ev.to.x, ev.to.z);
@@ -2430,11 +2449,11 @@ async function walkPath(ev, v, fx, sfx) {
   if (v.ink && v.ink.has('walk')) v.ink.setFrame('walk');   // v2.50.1 pose frames: walk while moving
   if (ev.style === 'leap' || ev.style === 'fly') {
     const from = prev.clone(), high = ev.style === 'fly' ? 1.5 : 1.15;
-    await faceTo(v, from, dest, 90);
+    await faceTo(v, from, dest, 60);
     sfx.windup(); if (SHADOWY.has(U(v.id).type)) fx.smoke(from, inkFor(U(v.id)), { size: 1.8 }); fx.ring(from, color, { max: 1.4, life: 0.4 });
-    await tween(110, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.22 * k, 1 + 0.12 * k));
+    await tween(70, (k) => v.body.scale.set(1 + 0.12 * k, 1 - 0.22 * k, 1 + 0.12 * k));
     fx.burst(up(from, 0.1), color, { count: 14, speed: 1.6, size: 0.18, life: 0.5 });
-    const dur = 300 + from.distanceTo(dest) * 70;
+    const dur = 220 + from.distanceTo(dest) * 45;
     await tween(dur, (k) => {
       v.root.position.lerpVectors(from, dest, ease.out(k) * 0.6 + k * 0.4);
       v.root.position.y += Math.sin(k * Math.PI) * high;
@@ -2442,7 +2461,7 @@ async function walkPath(ev, v, fx, sfx) {
     });
     v.root.position.copy(dest); sfx.hit();
     fx.ring(dest, color, { max: 1.9, life: 0.5 }); fx.burst(up(dest, 0.1), color, { count: 22, speed: 2.2, size: 0.2, life: 0.55 }); fx.kick(0.1);
-    await tween(150, (k) => v.body.scale.set(1 + 0.15 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.15 * (1 - k)));
+    await tween(90, (k) => v.body.scale.set(1 + 0.15 * (1 - k), 1 - 0.2 * (1 - k), 1 + 0.15 * (1 - k)));
     v.body.scale.set(1, 1, 1);
     prev = dest; if (await shotOnTheWay(ev)) return;
   } else if (ev.style === 'slide') {
@@ -2450,40 +2469,31 @@ async function walkPath(ev, v, fx, sfx) {
     for (const step of ev.path) {
       const to = world(step.x, step.z), from = prev.clone();
       faceTo(v, from, to, 60);
-      await tween(95, (k) => { v.root.position.lerpVectors(from, to, k); });
+      await tween(70, (k) => { v.root.position.lerpVectors(from, to, k); });
       fx.burst(up(to, 0.08), color, { count: 6, speed: 0.9, size: 0.16, life: 0.45, gravity: 0.2 }); prev = to;
       if (await shotOnTheWay(ev, step)) return;
     }
     fx.ring(dest, color, { max: 1.3, life: 0.4 });
   } else {
-    for (const step of ev.path) {
-      const to = world(step.x, step.z), from = prev.clone();
+    for (let i = 0; i < ev.path.length; i++) {
+      const step = ev.path[i], to = world(step.x, step.z), from = prev.clone();
       if (step.hop) {   // Hop: a high arc over the skipped tile
-        await faceTo(v, from, to, 80); sfx.windup();
-        await tween(90, (k) => v.body.scale.set(1 + 0.1 * k, 1 - 0.18 * k, 1 + 0.1 * k));
-        await tween(300, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.95; v.body.scale.set(1, 1 + 0.08 * Math.sin(k * Math.PI), 1); });
+        await faceTo(v, from, to, 60); sfx.windup();
+        await tween(60, (k) => v.body.scale.set(1 + 0.1 * k, 1 - 0.18 * k, 1 + 0.1 * k));
+        await tween(220, (k) => { v.root.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k)); v.root.position.y += Math.sin(k * Math.PI) * 0.95; v.body.scale.set(1, 1 + 0.08 * Math.sin(k * Math.PI), 1); });
         v.body.scale.set(1, 1, 1); sfx.step(); fx.ring(to, color, { max: 1.3, life: 0.35 }); fx.burst(up(to, 0.08), 0xcfe3ff, { count: 8, speed: 1, size: 0.15, life: 0.4, gravity: 0.5 });
+        prev = to;
       } else if (step.slide) {   // Ice: a frictionless glide
         sfx.swoosh();
-        await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); });
+        await tween(130, (k) => { v.root.position.lerpVectors(from, to, k); });
         fx.burst(up(to, 0.06), 0xdff4ff, { count: 10, speed: 1.2, size: 0.14, life: 0.45, gravity: 0.3 });
         fx.text('SLIDE', up(to, 0.2), { color: '#bfe8ff', size: 0.5, life: 0.6 });
-      } else if (step.fly) {   // Flying: a glide that clears water, trees and low walls
-        faceTo(v, from, to, 60); sfx.swoosh(); if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.12;
-        const i = ev.path.indexOf(step), h0 = i === 0 ? 0 : 0.6, h1 = i === ev.path.length - 1 ? 0 : 0.6;
-        if (i === 0) fx.burst(up(from, 0.08), color, { count: 8, speed: 1.1, size: 0.15, life: 0.4, gravity: 0.3 });
-        await tween(150, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += h0 + (h1 - h0) * k + Math.sin(k * Math.PI) * 0.12; });
-      } else if (step.stride) {   // Stride: a quick dash
-        faceTo(v, from, to, 60); sfx.swoosh(); if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.16;
-        await tween(105, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * 0.08; });
-        fx.burst(up(to, 0.08), color, { count: 5, speed: 0.8, size: 0.14, life: 0.35, gravity: 0.3 });
-      } else {
-        faceTo(v, from, to, 90); sfx.step();   // v2.46: facing turns while walking, so steps chain without a stop
-        if (v.ink) v.ink.lean = -screenSide(to.clone().sub(from), v.sign || 1) * 0.09;
-        await tween(165, (k) => { v.root.position.lerpVectors(from, to, k); v.root.position.y += Math.sin(k * Math.PI) * (v.ink ? 0.13 : 0.2); });
-        fx.burst(up(to, 0.08), 0xcfe3ff, { count: 4, speed: 0.6, size: 0.14, life: 0.4, gravity: 0.5 });
+        prev = to;
+      } else {   // walk, stride, fly: one sharp dash over all these steps, up to where a shot stops it
+        const run = [step]; while (i + 1 < ev.path.length && !(ev.react && ev.path[ev.react.i] === ev.path[i])) { const n = ev.path[i + 1]; if (n.hop || n.slide) break; run.push(n); i++; }
+        await dash(v, from, run.map((q) => ({ q, p: world(q.x, q.z) })), color, fx, sfx); prev = v.root.position.clone();
       }
-      prev = to; if (await shotOnTheWay(ev, step)) return;
+      if (await shotOnTheWay(ev, ev.path[i])) return;
     }
   }
   v.root.position.copy(prev); if (v.ink) { leanTo(v, 0, 140); if (v.ink.state === 'walk') v.ink.setFrame(restFrame(v)); }
@@ -2550,7 +2560,9 @@ function flashUnit(v, ms = 90) {
   v.flashTimer = after(ms, () => { for (const [o, m] of v.flashing || []) o.material = m; v.flashing = null; });
 }
 let freezeUntil = 0;
-async function hitStop(ms = 55) { if (!settings.juice || fx.reduced) return; freezeUntil = performance.now() + ms / pace(); await sleep(ms); }
+// v2.252 (Justin: "a tiny 3-4 frame freeze-frame on impact"): every hit freezes the picture. All lengths in ms, one frame = 17.
+const HIT_STOP = { hit: 52, crit: 70, ko: 84 }, stopFor = (h) => (h.killed ? HIT_STOP.ko : h.crit || h.aim === 'gold' ? HIT_STOP.crit : HIT_STOP.hit);
+async function hitStop(ms = HIT_STOP.hit) { if (!settings.juice || fx.reduced) return; const t = Math.max(34, ms / pace()); freezeUntil = performance.now() + t; await new Promise((r) => setTimeout(r, t)); }   // never under two frames, or 2x would lose it
 const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
 // London Beak's health cut: the bottom of the bar goes black, and whoever reaches the line dies on the spot.
 function cutFx(v, ev, p) {
@@ -2739,8 +2751,7 @@ async function playAttack(ev) {
     if (A.ink) leanTo(A, 0, 220);
     await fx.projectile(up(pa, 0.9), up(pd, 0.85), fx.inked ? inkFor(a) : color, next ? 220 : 330);
     impact();
-    if (ev.crit || ev.killed || ev.aim === 'gold') await hitStop(ev.killed ? 60 : 50);
-    else if (D.ink) await hitStop(30);
+    await hitStop(stopFor(ev));
   } else {
     const end = pa.clone().lerp(pd, 0.55);
     if (A.ink && !atkSeq) A.ink.setFrame('attack');
@@ -2753,8 +2764,7 @@ async function playAttack(ev) {
       else if (k > trails * 0.3 && trails < 4) { trails++; fx.streak(up(A.root.position, 0.6), color, { size: 0.7 }); }
     });
     impact();
-    if (ev.crit || ev.killed) await hitStop(ev.killed ? 60 : 50);
-    else if (A.ink || D.ink) await hitStop(40);   // every ink melee hit lands with a short freeze
+    await hitStop(stopFor(ev));
     // follow-through: hold the pose for a beat, then spring home with a small overshoot
     if (!more) tween(A.ink ? 280 : 170, (k) => {
       if (!A.ink) { A.root.position.lerpVectors(end, pa, ease.out(k)); return; }
@@ -2826,7 +2836,7 @@ async function abilityHitFx(h, color, big = false) {
   if (h.spot) { fx.text('SPOTTED ×2', up(p, -0.55), { color: '#ffd24a', size: 0.66, life: 1.1 }); syncStatus(); }
   setFrac(v, h.hpAfter / U(h.unitId).maxHp); v.dirty = true; cutFx(v, h, p);
   redirectFx(h, p);
-  if (h.killed) await hitStop(60);
+  if (h.killed || performance.now() > freezeUntil + 160) await hitStop(stopFor(h));   // a skill that catches five people freezes once, not five times
 }
 async function finishHits(hits, color) {
   await sleep(260);
