@@ -85,7 +85,7 @@ export const sfx = {
   move: () => { tone(300, 0.07, { type: 'square', vol: 0.04 }); tone(360, 0.07, { type: 'square', vol: 0.04, delay: 0.07 }); },
   windup: () => tone(220, 0.16, { type: 'sawtooth', vol: 0.05, slide: 260 }),
   hit: () => { noise(0.18, { vol: 0.22, freq: 1800 }); tone(150, 0.16, { type: 'square', vol: 0.12, slide: -90 }); tone(90, 0.2, { vol: 0.22, slide: -50 }); },
-  crit: () => { noise(0.3, { vol: 0.3, freq: 2600 }); tone(110, 0.3, { type: 'sawtooth', vol: 0.16, slide: -60 }); tone(75, 0.32, { vol: 0.26, slide: -40 }); tone(1568, 0.5, { vol: 0.07, delay: 0.06 }); tone(2093, 0.6, { vol: 0.06, delay: 0.1 }); },
+  crit: (n = 1) => { const up = n > 1 ? 1 + 0.19 * (n - 1) : 1; if (n > 1) { noise(0.16, { vol: 0.12 * n, freq: 5200 }); tone(55, 0.45, { vol: 0.14 * n, slide: -25 }); tone(1046 * up, 0.3, { type: 'square', vol: 0.035, slide: 500 }); } noise(0.3, { vol: 0.3, freq: 2600 }); tone(110, 0.3, { type: 'sawtooth', vol: 0.16, slide: -60 }); tone(75, 0.32, { vol: 0.26, slide: -40 }); tone(1568 * up, 0.5, { vol: 0.07, delay: 0.06 }); tone(2093 * up, 0.6, { vol: 0.06, delay: 0.1 }); },
   shoot: () => tone(520, 0.3, { type: 'sine', vol: 0.09, slide: 380 }),
   death: () => { noise(0.5, { vol: 0.25, freq: 900 }); tone(200, 0.55, { type: 'sawtooth', vol: 0.12, slide: -150 }); },
   heal: () => { tone(520, 0.12, { vol: 0.08 }); tone(780, 0.18, { vol: 0.08, delay: 0.1 }); },

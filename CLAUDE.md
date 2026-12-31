@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.253.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.254.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -708,6 +708,10 @@ Current version: **2.253.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - The one call from anywhere: `bark(unitId, line, n)` in main.js (n = crits so far in this attack). Never awaited.
   - Recordings: `python3 -I tools/voice-lines.py RECORDING.m4a everyone|man|woman|beast|<character id>` cuts one phone recording with all lines (its header says how to record), writes `assets/audio/voices/` + voices.json. Originals go to /mnt/project-files/voices/.
   - Tests `tests/barks.test.mjs`, `tools/e2e-barks.mjs W H tag` (hummed stand-ins; HAS=1 once real ones exist, URL env without a query for live).
+- Crits (v2.254, Justin 2026-12-31: "turn a crit, or landing back-to-back crits in one combo, into a real spectacle", camera punch-in, voice bark, small bonus; how = Claude's picks): `src/critShow.js` `STEPS` = what the 1st, 2nd, 3rd crit of ONE attack do on screen (how far the camera jumps in, tilt, freeze, number size + colour; speed lines at the edges from the 2nd). Off with Impact effects. The camera only moves for the render (`crits.apply` / `restore`), nothing else notices.
+  - Bonus only for double / triple hits, `STREAK` in multiHit.js: +3 ULT charge per crit; two crits in one attack knock the victim 1 tile back (`shove` in rules.js, event `push` on the last hit, `shoved` in main.js): no damage, never off the board, into a gap or a wall, never commanders, bosses, two-tile giants or people on a string. It can throw somebody out of the circle, onto lava, or out of the Knight's reach (no counter then).
+  - fx.text: `vivid` = the colour exactly as given, `only` = replaces the last one of that name; words that are too long get smaller letters (they used to be cut off).
+  - Sims with and without the bonus (`STREAK='{"pip":0,"shove":9}'` for newcomer-sim, 560 to 600 fights each, Quick Quota / 3v3): Fiend 42 / 62, Hunter 44 / 44, Young Kael 56 / 61, Rio 57 / 61%, all within 1 point. Tests `tests/multiHit.test.mjs`, `tools/e2e-crits.mjs W H tag` (FILM=26 = pictures step by step, ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

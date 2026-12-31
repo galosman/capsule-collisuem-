@@ -92,6 +92,7 @@ import { FIRE } from './fireTherma.js';
 import { MEND } from './artNurse.js';
 import { GLASSES, hushOf, fireOf, stillOf } from './glasses.js';
 import { HITS, HIT_WORD, shareOf, critKill } from './multiHit.js';
+import { createCritShow, stepOf } from './critShow.js';
 import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles, shieldOdds, formOf, moodOf } from './thermaMoods.js';
 import { shieldBlocked, performShield, shieldOf } from './rules.js';
 import { atOnce, canTurn, performTurn, second, hitCost, halted, cmdHalted } from './rules.js';   // v2.233 Puffy & Ruffy, v2.243 a stopped Quota
@@ -161,7 +162,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.253.0';
+const VERSION = '2.254.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -2586,7 +2587,7 @@ function flashUnit(v, ms = 90) {
 }
 let freezeUntil = 0;
 // v2.252 (Justin: "a tiny 3-4 frame freeze-frame on impact"): every hit freezes the picture. All lengths in ms, one frame = 17.
-const HIT_STOP = { hit: 52, crit: 70, ko: 84 }, stopFor = (h) => (h.killed ? HIT_STOP.ko : h.crit || h.aim === 'gold' ? HIT_STOP.crit : HIT_STOP.hit);
+const HIT_STOP = { hit: 52, crit: 70, ko: 84 }, stopFor = (h) => Math.max(h.killed ? HIT_STOP.ko : h.crit || h.aim === 'gold' ? HIT_STOP.crit : HIT_STOP.hit, h.crit ? stepOf(h).stop : 0);   // crit streaks hold longer (critShow.js)
 async function hitStop(ms = HIT_STOP.hit) { if (!settings.juice || fx.reduced) return; const t = Math.max(34, ms / pace()); freezeUntil = performance.now() + t; await new Promise((r) => setTimeout(r, t)); }   // never under two frames, or 2x would lose it
 const dmgColor = (ev) => (ev.crit ? '#ffd75a' : ev.mult > 1 ? '#ffb347' : ev.mult < 1 ? '#a9c4e6' : '#ffffff');
 // London Beak's health cut: the bottom of the bar goes black, and whoever reaches the line dies on the spot.
@@ -2706,11 +2707,24 @@ function attackLine(ev) {
   if (ev.strike) return a + 'parries and Counter-Strikes ' + d + ' for ' + ev.damage + '.';
   if (ev.pile) return a + 'piles on ' + d + ' for ' + ev.damage + '.';
   if (ev.combo) {   // v2.205 a double / triple hit is one line
-    const c = ev.combo, one = c[0], notes = [one.spot && 'SPOTTED ×2 on the first', one.aim === 'gold' && 'BULLSEYE +' + one.bonus, one.aim === 'green' && 'CRITICAL +' + one.bonus, one.aim === 'miss' && 'missed shot', one.guard === 'parry' && 'first hit PARRIED', one.guard === 'guard' && 'guarded', one.guard === 'fallback' && 'braced'].filter(Boolean);
+    const c = ev.combo, one = c[0], notes = [one.spot && 'SPOTTED ×2 on the first', one.aim === 'gold' && 'BULLSEYE +' + one.bonus, one.aim === 'green' && 'CRITICAL +' + one.bonus, one.aim === 'miss' && 'missed shot', one.guard === 'parry' && 'first hit PARRIED', one.guard === 'guard' && 'guarded', one.guard === 'fallback' && 'braced', c.some((h) => h.pip) && 'ULT +' + c.reduce((n, h) => n + (h.pip || 0), 0), ev.push && 'knocked back'].filter(Boolean);
     return a + 'hits ' + d + (c.length > 1 ? ' ' + c.length + ' times' : '') + ' for ' + ev.total + [...(c.length > 1 ? [c.map((h) => h.damage + (h.crit ? ' crit!' : '')).join(' + ')] : one.crit ? ['crit!'] : []), ...notes].join(', ').replace(/^.+$/, ' ($&)') + '.';
   }
   const tag = [ev.spot && 'SPOTTED ×2', ev.dagger && 'HIDDEN DAGGER ×2', ev.crit && 'crit!', ev.aim === 'gold' && 'BULLSEYE +' + ev.bonus, ev.aim === 'green' && 'CRITICAL +' + ev.bonus, ev.aim === 'miss' && 'missed shot', ev.guard === 'guard' && 'guarded', ev.guard === 'parry' && 'PARRIED', ev.guard === 'fallback' && 'braced'].filter(Boolean);
   return a + (ev.counter ? 'counters' : 'hits') + ' ' + d + ' for ' + ev.damage + (tag.length ? ' (' + tag.join(', ') + ')' : '') + '.';
+}
+// v2.254 crits (critShow.js): camera punch-in, longer freeze, louder numbers.
+const crits = createCritShow({ calm: () => !settings.juice || fx.reduced });
+function ultPip(ev, A, pa) {   // what the crits of this attack added to the ULTs
+  const n = ev.combo.reduce((k, h) => k + (h.pip || 0), 0); if (!n) return;
+  fx.text('ULT +' + n, up(pa, 0.1), { color: '#ffd23a', size: 0.8, life: 1.2, vivid: true }); fx.ring(pa, 0xffd24a, { max: 1.3, life: 0.4 });
+  const b = $('ultBtn'); if (U(ev.attackerId).team === 'player' && settings.juice && b && b.animate) b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+}
+// Two crits in one attack: straight from the blow they fly to the tile the state has them on.
+async function shoved(D, ev, at, lean = 0) {
+  sfx.swoosh(); fx.text('KNOCKED BACK', up(at, -0.75), { color: '#ffb066', size: 0.8, life: 1.1, vivid: true });
+  if (D.ink) tween(420, (k) => { D.ink.lean = lean * 0.5 * (1 - k) * Math.cos(k * 9); }).then(() => { D.ink.lean = 0; });
+  await pair.pushed([ev.push], fx); D.body.scale.set(1, 1, 1); fx.kick(0.18); syncStatus();
 }
 async function playAttack(ev) {
   const A = views.get(ev.attackerId), D = views.get(ev.defenderId); if (!A || !D) return;
@@ -2741,8 +2755,8 @@ async function playAttack(ev) {
     if (A.ink) A.ink.lean = sx * 0.2 * e;
   });
   const impact = () => {
-    sfx[ev.crit ? 'crit' : 'hit']();
-    if ((ev.aim === 'miss' || ev.guard === 'parry') && !ev.killed) bark(ev.attackerId, 'seriously');
+    const cs = stepOf(ev); if (cs) { sfx.crit(ev.streak || 1); crits.hit(ev, pd); bark(ev.attackerId, 'crit', ev.streak || 1); } else sfx.hit();
+    if ((ev.aim === 'miss' || ev.guard === 'parry') && !ev.killed && !ev.crit) bark(ev.attackerId, 'seriously');
     if (ev.aim === 'gold' || ev.aim === 'green') sfx.bright();
     else if (ev.aim === 'miss') fx.text('MISSED SHOT', up(pd, 0.5), { color: '#c9d6ea', size: 0.7, life: 0.8 });
     if (ev.guard === 'parry') { sfx.parry(); fx.text('PARRY!', up(pd, 0.5), { color: '#7fd4ff', size: 0.9, life: 0.9 }); fx.ring(pd, 0x7fd4ff, { max: 2.2, life: 0.45 }); }
@@ -2752,14 +2766,15 @@ async function playAttack(ev) {
     if (ev.aim === 'gold') fx.text('BULLSEYE!', up(pd, 0.5), { color: '#ffd75a', size: 0.9, life: 1.0 });
     else if (ev.aim === 'green') fx.text('CRITICAL!', up(pd, 0.5), { color: '#5df0a0', size: 0.85, life: 1.0 });
     const mid = up(pd, 0.8);
-    fx.burst(mid, color, { count: ev.crit ? 42 : 24, speed: ev.crit ? 3.8 : 2.7, size: ev.crit ? 0.3 : 0.22 });
+    fx.burst(mid, color, { count: cs ? cs.bits : 24, speed: ev.crit ? 3.8 : 2.7, size: ev.crit ? 0.3 : 0.22 });
     fx.burst(mid, 0xffffff, { count: 8, speed: 1.8, size: 0.14, life: 0.4 });
     if (!fx.inked) fx.ring(pd, color, { max: ev.crit ? 2.7 : 1.9 }); fx.flash(mid, 0xffffff, { size: ev.crit ? 3.2 : 2.1 });
-    fx.kick(ev.crit ? 0.3 : 0.12); flashUnit(D);
+    fx.kick(cs ? cs.kick : 0.12); flashUnit(D);
     fx.splash(pd, inkFor(a), { dir: lungeDir, tier: Math.min(ev.killed ? 2 : 3, splashTier(ev.damage, ev)), heavy: !ev.ranged && HEAVY.has(a.type), wave: wets(a), smoke: SHADOWY.has(a.type) && !ev.ranged ? pa : null, side: sx });
     if (!ev.ranged && !(fx.inked && wets(a))) fx.slash(mid, fx.inked ? inkFor(a) : color, { size: ev.crit ? 2.2 : 1.7, side: sx });
     if (next && ev.last) fx.text(HIT_WORD[ev.of] + ' ' + ev.total, up(pd, 0.55 + lift), { color: '#ffe9a8', size: 0.8, life: 1.2 });
-    fx.text((ev.crit ? 'CRIT  ' : '') + '-' + ev.damage, lift ? up(pd, lift) : pd, { color: dmgColor(ev), size: ev.crit || ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
+    fx.text((cs ? cs.word + '  ' : '') + '-' + ev.damage, lift ? up(pd, lift) : pd, { vivid: !!cs, only: cs ? 'crit' : null, color: cs ? cs.color : dmgColor(ev), size: cs ? cs.size : ev.killed ? 1.35 : ev.mult > 1 ? 1.15 : 1.0 });
+    if (ev.last) ultPip(ev, A, pa);
     if (next) ; else if (ev.mult > 1) fx.text('SUPER EFFECTIVE', up(pd, -0.55), { color: '#ffb347', size: 0.62, life: 1.1 });
     else if (ev.mult < 1) fx.text('RESISTED', up(pd, -0.55), { color: '#9db8d8', size: 0.62, life: 1.1 });
     setFrac(D, ev.hpAfter / U(ev.defenderId).maxHp); D.dirty = true; cutFx(D, ev, pd);
@@ -2804,7 +2819,8 @@ async function playAttack(ev) {
   if (A.ink && !more) A.ink.setFrame(restFrame(A));
   // reaction
   const base = pd.clone(), kb = lungeDir.clone().multiplyScalar(ev.crit || ev.killed ? 0.38 : 0.24);
-  if (roof) await sleep(200); else await tween(more ? 110 : D.ink ? 380 : 260, (k) => {
+  if (ev.push) await shoved(D, ev, pd, -sx);
+  else if (roof) await sleep(200); else await tween(more ? 110 : D.ink ? 380 : 260, (k) => {
     const sq = Math.sin(k * Math.PI);
     if (D.ink) {   // STATE_03 recoil: a crisp jolt away from the hit, a rocking tilt, then a damped settle
       const j = k < 0.16 ? ease.out(k / 0.16) : 1 - ease.inOut((k - 0.16) / 0.84);
@@ -2813,7 +2829,7 @@ async function playAttack(ev) {
     } else { const s = Math.sin(k * 30) * 0.07 * (1 - k); D.root.position.set(base.x + s, base.y, base.z + s * 0.6); }
     D.body.scale.set(1 + 0.12 * sq, 1 - 0.2 * sq, 1 + 0.12 * sq);
   });
-  if (!roof) { D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0; }
+  if (!roof && !ev.push) { D.body.scale.set(1, 1, 1); D.root.position.copy(base); if (D.ink) D.ink.lean = 0; }
   koHow = ev.strike ? 'strike' : ''; if (ev.killed) await deathAnim(D, color); koHow = '';
   if (more) return;
   A.root.position.copy(pa);
@@ -6503,8 +6519,10 @@ function frame() {
   else if (camLast === 'pov') for (const v of views.values()) if (v.hp.sprite.visible && v.root.visible && (v.id === povId || v.root.position.distanceToSquared(camera.position) < 20)) { v.hp.sprite.visible = false; hidHp.push(v); }
   const hidSt = [];   // v2.49: hidden enemy assassins are invisible
   if (state && started) for (const u of state.units) if (unseen(u)) { const v = views.get(u.id); if (v && v.root.visible) { v.root.visible = false; hidSt.push(v); } }
+  if (!cine) crits.apply(camera);
   renderer.render(scene, camera);
   if (aura) aura.after(renderer, camera);
+  crits.restore(camera);
   for (const v of hidSt) v.root.visible = true;
   for (const v of hidHp) v.hp.sprite.visible = true;
   for (const v of hidCine) v.root.visible = true;
@@ -6698,6 +6716,7 @@ window.__capsuleReady = true;
 
 // Small read-only hook for automated testing (and curious players).
 window.__capsule = {
+  crits,
   startMission,
   gallery: galleryState, ultRule: ULT_RULE,
   musicNear, travel, stills: stillsState, call: callState, passive: passiveUI,

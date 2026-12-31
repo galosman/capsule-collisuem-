@@ -24,7 +24,7 @@ import { MOOD, LOCKED, SHIELD, shieldSize, shieldTiles } from './thermaMoods.js'
 import { GLASSES, GLASSES_FREE, hushOf, fireOf, stillOf, glassesMult } from './glasses.js';
 import { PAIR } from './sphinxBull.js';
 import { RIO } from './rio.js';
-import { HITS, HIT_WORD, hitsOf, hitText, shareOf } from './multiHit.js';
+import { HITS, HIT_WORD, hitsOf, hitText, shareOf, STREAK } from './multiHit.js';
 import { setupWin, objectiveTurn, winModeOf } from './objectives.js';
 import { SAFE, subBlocked } from './safeZone.js';
 import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBetween, sealed, underDome, domeSpot, domeTiles, stackBonus, addStack } from './domes.js';
@@ -1713,6 +1713,14 @@ function knock(s, u, f, dmg, [dx, dz], ev) {
   if (free) { f.x = x; f.z = z; if (mz) { mz.x = x; mz.z = z; } ev.pushes.push({ unitId: f.id, from, to: { x, z } }); }
   else if (fell) { ev.pushes.push({ unitId: f.id, from, to: { x, z }, fell: true }); r.fell = true; r.damage += f.hp; f.hp = 0; f.alive = false; r.killed = true; r.hpAfter = 0; checkWipeout(s); }
 }
+// v2.254 A crit streak (STREAK in multiHit.js): one tile straight back, no damage and no fall. Returns {unitId, from, to} or null.
+function shove(s, a, f) {
+  const far = chebyshev(a, f) || 1, step = (d) => Math.sign(d) * Math.round(Math.abs(d) / far), dx = step(f.x - a.x), dz = step(f.z - a.z), x = f.x + dx, z = f.z + dz;
+  if (isProp(f) || cfgOf(f).isSymbol || f.cmd || isGiant(f) || isBoss(s, f) || treeCut(s, f) < 1 || onLeash(s, f) || roped(f) || !(dx || dz)) return null;
+  if (!inBounds(x, z) || unitAt(s, x, z) || !standsOn(f, terrainAt(s, x, z)) || sealed(s, f, { x, z })) return null;
+  const from = { x: f.x, z: f.z }, mz = medicOf(s, f); f.x = x; f.z = z; if (mz) { mz.x = x; mz.z = z; }
+  return { unitId: f.id, from, to: { x, z } };
+}
 // They turn into the beast for the rest of the fight: 0 AP, no action, the same share of health.
 export const canTurn = (s, u) => !!CONFIG.monsters[u.type].turnsInto && u.alive && !s.winner && s.turn === u.team && !u.frozen && !stunned(s, u) && !halted(u);
 export function performTurn(s, u) {
@@ -2260,7 +2268,11 @@ export function performAttack(state, attacker, defender, rng = Math.random, timi
   }
   const hits = hitsOf(attacker.type), part = hits > 1 ? { i: 0 } : null, events = [];
   do { events.push(resolveHit(state, attacker, defender, false, rng, timing, part)); } while (part && ++part.i < hits && !state.winner && defender.alive && attacker.alive);
-  if (part) Object.assign(events[events.length - 1], { last: true, total: events.reduce((n, e) => n + e.damage, 0), combo: events.map((e) => ({ damage: e.damage, crit: e.crit, spot: e.spot, guard: e.guard, aim: e.aim, bonus: e.bonus })) });
+  if (part) {   // v2.254 crit streaks: a bit of ULT charge per crit, two of them throw the victim one tile back
+    let n = 0; for (const e of events) if (e.crit) { e.streak = ++n; if (state.ult && state.ult[attacker.team] && commanderOfTeam(state, attacker.team)) { gain(state, attacker.team, STREAK.pip); e.pip = STREAK.pip; } }
+    if (n >= STREAK.shove && defender.alive && !state.winner) { const p = shove(state, attacker, defender); if (p) events[events.length - 1].push = p; }
+  }
+  if (part) Object.assign(events[events.length - 1], { last: true, total: events.reduce((n, e) => n + e.damage, 0), combo: events.map((e) => ({ damage: e.damage, crit: e.crit, pip: e.pip, spot: e.spot, guard: e.guard, aim: e.aim, bonus: e.bonus })) });
   if (!state.winner && defender.alive && attacker.alive && timing.parry === 'perfect' && dc0.parryType === 'timed' &&
       dc0.counterStrike && chebyshev(defender, attacker) <= dc0.range) {
     const damage = Math.min(attacker.hp, dc0.counterStrike);

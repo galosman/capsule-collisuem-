@@ -10,10 +10,12 @@ import { ARENA_ORDER } from '../src/arenas.js';
 import { COMMANDER_IDS } from '../src/commanders.js';
 import { createForesight } from '../src/foresight.js';
 import { QUICK, quickRule } from '../src/quickQuota.js';
+import { STREAK } from '../src/multiHit.js';   // STREAK='{"pip":0,"shove":9}' = without the bonus for crits (v2.254)
 import { applyAction, bonesGo } from '../tests/helpers.mjs';
 openTesterUnits(); const types = process.argv[2].split(','); for (const t of types) if (!ROSTER.includes(t)) ROSTER.push(t);   // Therma's forms on their own
 const E = process.env, size = E.CIRCLE ? 6 : E.QUICK ? QUICK.squad : +(E.SIZE || 5), BOARDS = ['quickKhemet', 'quickAshford', 'quickAzurea'], FROM = +(E.FROM || 0);
 const N = Number(process.argv[3] || 200); Object.assign(CONFIG.monsters[types[0]], JSON.parse(process.env.STATS || '{}')); if (E.ABILITY) Object.assign(CONFIG.monsters[types[0]].ability, JSON.parse(E.ABILITY)); if (E.BONE) Object.assign(CONFIG.monsters.boneSoldier, JSON.parse(E.BONE));   // ABILITY='{"every":3}' BONE='{"atk":12}'
+if (E.STREAK) Object.assign(STREAK, JSON.parse(E.STREAK));
 if (E.ULT) Object.assign(MONSTER_ULTS[types[0]], JSON.parse(E.ULT));   // ULT='{"charge":90}'
 // A person who wants one form: talks in one direction whenever there is a listener, the big dome helps it along, then every skill and ULT of the form.
 function onPurpose(s, team, want, rng) {

@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, performAttack, previewDamage, attackTargets, actionsLeft, cloneState, CONFIG, guardFactor, cfgOf, performTurn } from '../src/rules.js';
-import { HITS, HIT_WORD, shareOf, critKill } from '../src/multiHit.js';
+import { HITS, HIT_WORD, STREAK, shareOf, critKill } from '../src/multiHit.js';
 import { forecastAttack } from '../src/forecast.js';
+import { STEPS, IN, OUT, punchAt, stepOf } from '../src/critShow.js';
 
 const no = () => 0.99, sum = (l) => l.reduce((a, b) => a + b, 0), blows = (evs) => evs.filter((e) => e.of).map((e) => e.damage);
 function duel(a, d, o = {}) {
@@ -50,4 +51,18 @@ test('Orphan Man catches two hits, the third gets through', () => {
 test('it stops when they fall, and the Knight counters once', () => {
   const { s, at, df } = duel('kaelYoung', 'seaSerpent'); df.hp = 1; assert.equal(performAttack(s, at, df, no).filter((e) => e.of).length, 1);
   const k = duel('kaelYoung', 'ironKnight'); assert.equal(performAttack(k.s, k.at, k.df, no).filter((e) => e.counter).length, 1); assert.ok(attackTargets(k.s, k.at).length);
+});
+
+test('crit streaks: ULT charge per crit, two crits throw them one tile back', () => {
+  const run = (crits, o = {}, type = 'kaelYoung', foe = 'seaSerpent') => { const { s, at, df } = duel(type, foe, { commanders: { player: 'cleo', enemy: 'kael' } }); if (o.wall) s.board[2][3] = o.wall; if (o.edge) { at.z = 1; df.z = 0; } if (o.hp) df.hp = o.hp; const m = s.ult.player.meter; let i = 0; const evs = performAttack(s, at, df, () => (crits.includes(i++) ? 0 : 0.99)), hits = evs.filter((e) => e.of); return { s, at, df, hits, evs, extra: s.ult.player.meter - m - sum(blows(evs)) * 0.3 }; };
+  const one = run([1]); assert.ok(Math.abs(one.extra - STREAK.pip) < 0.01); assert.ok(!one.hits.some((e) => e.push)); assert.equal(one.df.z, 3); assert.equal(one.hits[1].streak, 1);
+  const two = run([0, 2]); assert.ok(Math.abs(two.extra - 2 * STREAK.pip) < 0.01); assert.deepEqual(two.hits[2].push, { unitId: two.df.id, from: { x: 3, z: 3 }, to: { x: 3, z: 2 } }); assert.equal(two.df.z, 2); assert.equal(two.hits[2].streak, 2);
+  assert.deepEqual(two.hits[2].combo.map((c) => c.pip || 0), [3, 0, 3]);
+  for (const o of [{ wall: 'Pillar' }, { wall: 'Void' }, { edge: true }]) { const r = run([0, 1, 2], o); assert.ok(!r.hits[2].push && r.df.alive, JSON.stringify(o)); }
+  assert.equal(run([0, 1], {}, 'kaelYoung', 'ironKnight').evs.filter((e) => e.counter).length, 0);   // thrown out of the Knight's reach: no counter
+  const { s, at } = duel('kaelYoung', 'seaSerpent'), base = s.units.find((u) => u.team === 'enemy' && cfgOf(u).isSymbol); s.units.find((u) => u.x === 3 && u.z === 3).x = 6; base.x = 3; base.z = 3; assert.ok(!performAttack(s, at, base, () => 0).some((e) => e.push)); assert.equal(base.z, 3);
+});
+test('the camera punch-in: in at once, held for the freeze, back to nothing', () => {
+  for (const s of STEPS) { assert.equal(punchAt(0, s.stop), 0); assert.equal(punchAt(IN, s.stop), 1); assert.equal(punchAt(IN + s.stop, s.stop), 1); assert.equal(punchAt(IN + s.stop + OUT, s.stop), 0); }
+  assert.equal(stepOf({ crit: false }), null); assert.equal(stepOf({ crit: true }), STEPS[0]); assert.equal(stepOf({ crit: true, streak: 3 }), STEPS[2]);
 });

@@ -105,26 +105,30 @@ export class Fx {
     });
   }
 
-  text(str, pos, { color = '#ffffff', size = 1.0, life = 1.05, rise = 0.9 } = {}) {
+  text(str, pos, { color = '#ffffff', size = 1.0, life = 1.05, rise = 0.9, vivid = false, only = null } = {}) {
+    // vivid = the colour exactly as given (the others go through the film look and come out paler); only = replaces the last one with the same name
+    if (only) { this.lastText = this.lastText || {}; if (this.lastText[only]) this.lastText[only].gone = true; }
+    const me = { gone: false }; if (only) this.lastText[only] = me;
     const c = document.createElement('canvas'); c.width = 384; c.height = 96;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d'), fit = (weight, px, face) => { g.font = weight + ' ' + px + 'px ' + face; const w = g.measureText(str).width; if (w > 356) g.font = weight + ' ' + Math.floor(px * 356 / w) + 'px ' + face; };   // long words get smaller letters, not cut-off ones
     if (this.ink) {   // bold numerals in a wet black brush outline with a paper halo
-      g.font = '900 56px "Arial Black","Helvetica Neue",Impact,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      fit('900', 56, '"Arial Black","Helvetica Neue",Impact,system-ui,sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.strokeStyle = 'rgba(243,234,216,.9)'; g.lineWidth = 20; g.strokeText(str, 192, 50);
       g.strokeStyle = '#15120e'; g.lineWidth = 12; g.strokeText(str, 192, 50); g.lineWidth = 9; g.strokeText(str, 193.5, 51.5);
       g.fillStyle = color; g.fillText(str, 192, 50);
     } else {
-    g.font = '800 54px system-ui,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    fit('800', 54, 'system-ui,-apple-system,sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.strokeStyle = '#0b1220'; g.lineWidth = 11; g.strokeText(str, 192, 50);
     g.fillStyle = color; g.fillText(str, 192, 50);
     }
     const tex = new THREE.CanvasTexture(c);
-    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    if (vivid) tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: !vivid });
     const sp = new THREE.Sprite(m); sp.scale.set(1.9 * size, 0.475 * size, 1); sp.position.copy(pos); sp.position.y += 1.9; sp.renderOrder = 20; this.group.add(sp);
     const y0 = sp.position.y; let age = 0;
     this.add({
       update: (dt) => {
-        age += dt; const k = Math.min(1, age / life);
+        if (me.gone) return false; age += dt; const k = Math.min(1, age / life);
         sp.position.y = y0 + ease.out(k) * rise + (k < 0.2 ? Math.sin(k / 0.2 * Math.PI) * 0.18 : 0);
         // pop: shoots up to ~125% in the first 10%, settles back to 100% by 25%
         const pop = k < 0.1 ? 0.45 + (k / 0.1) * 0.8 : k < 0.25 ? 1.25 - ((k - 0.1) / 0.15) * 0.25 : 1;
