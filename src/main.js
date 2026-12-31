@@ -160,7 +160,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.249.0';
+const VERSION = '2.249.1';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -1387,6 +1387,7 @@ function refreshUI() {
   else if (aim && s && abilityOf(s).id === 'stringLoop') h = aimPick ? 'Tap another end, or Confirm' : 'Tap who to tie, then the other end';
   else if (aim && s && aimPick && aimPick.how) h = 'Pick fire up or calm down, then Confirm' + (s.drug ? ' · ' + s.drug + ' free' : '');
   else if (aim && s && s.drug) h = (aimPick ? 'Tap again or press Confirm' : 'Enemies calm down, yours fire up') + ' · ' + s.drug + ' free';
+  else if (aim && s && aimPick && covers(s, aimPick.x, aimPick.z)) h = gp.on ? 'Press Confirm to use ' + aimName(s) : 'Confirm, or tap ' + nm(s) + ' to go back';
   else if (aim && s) h = aimPick ? 'Tap again or press Confirm to use ' + aimName(s) : abilityOf(s).cage ? 'Tap a gold tile for a wall, or a person to lock them in ice' : 'Gold tiles: pick a target for ' + abilityOf(s).name;
   else if (s && s.alive && justIn(state, s)) h = cfgOf(s).name + ' just came in and can act from your next turn on';
   else if (s && s.alive && stunned(state, s)) h = cfgOf(s).name + (s.status && s.status.iced ? ' is frozen solid and misses this turn' : ' is stunned — it skips this turn');
@@ -1639,7 +1640,7 @@ function startAim(two = false) {
   aimPick = abilityOf(s).kind === 'self' || tg.every((t) => t.how && !t.to) ? { x: tg[0].x, z: tg[0].z, how: tg[0].how } : null;   // alone with nobody in reach: only she herself is left
   sfx.select(); refreshUI();
 }
-// Two choices on one tile (Therma alone: fire herself up or calm down): another tap on her, or the buttons in the preview, switch between them.
+// Two choices on one tile (Therma alone: fire herself up or calm down): the buttons in the preview switch between them (on a pad A does).
 function setHow(s, x, z, how) {
   const list = abilityTargets(state, s).filter((t) => t.how && t.x === x && t.z === z).map((t) => t.how); if (!list.length) return;
   aimPick = { x, z, how: list.includes(how) ? how : list[0] }; sfx.select(); refreshUI();
@@ -1656,6 +1657,9 @@ function stringTap(s, tg, u, x, z) {
 function aimTap(hit) {
   const s = U(aim), tg = abilityTargets(state, s);
   let x, z; if (hit.unitId) { const u = U(hit.unitId); const on = tg.find((p) => covers(u, p.x, p.z)); x = on ? on.x : u.x; z = on ? on.z : u.z; } else { x = hit.x; z = hit.z; }
+  // v2.249.1 (Justin) with something picked, a tap on the character themselves is always the way out: it never uses the skill, not even one that
+  // can land on them (CONFIRM or their face in the quick-tap box does that). A pad has B for it, its A keeps confirming.
+  if (aimPick && !gp.on && (hit.unitId ? hit.unitId === s.id : covers(s, x, z))) { cancelAim(); return true; }
   if (abilityOf(s).id === 'stringLoop') return stringTap(s, tg, hit.unitId && U(hit.unitId), x, z);
   const t = tg.find((p) => p.x === x && p.z === z);
   if (!t) return false;
@@ -4430,9 +4434,9 @@ function pick(cx, cy, raw = false) {
   const seen = [...new Set(raycaster.intersectObjects(hitboxes, false).map((h) => h.object.userData.unitId))].map(U).filter((u) => u && u.alive && !unseen(u));
   const g = groundAt(), modes = litNow(), all = anyTileMode(), s = U(sel);
   const want = (u) => (all ? true : modes === TAP_GOLD ? tilesOf(u).some((t) => litTile(t.x, t.z, TAP_GOLD)) : !!(s && s.team === 'player' && u.team !== 'player' && tilesOf(u).some((t) => litTile(t.x, t.z, ['attack']))));
-  const units = seen.map((u) => ({ id: u.id, d: isDome(u) ? 1e4 : offUnit(u, cx, cy), want: want(u), self: u.id === sel && !all }));   // a dome only when nobody inside it was meant
+  const units = seen.map((u) => ({ id: u.id, d: isDome(u) ? 1e4 : offUnit(u, cx, cy), want: want(u), self: u.id === sel && !all && !(aim && aimPick) }));   // a dome only when nobody inside it was meant
   // a 2-slot character's far half has no body part to hit: its tiles count as itself
-  const on = g && seenAt(g.x, g.z); if (on && views.has(on.id) && !units.some((q) => q.id === on.id)) units.push({ id: on.id, d: offUnit(on, cx, cy), want: want(on), self: on.id === sel && !all });
+  const on = g && seenAt(g.x, g.z); if (on && views.has(on.id) && !units.some((q) => q.id === on.id)) units.push({ id: on.id, d: offUnit(on, cx, cy), want: want(on), self: on.id === sel && !all && !(aim && aimPick) });
   if (raw) { units.sort((a, b) => a.d - b.d); return units.length ? { unitId: units[0].id } : g; }
   if (!g && !units.length && !overlays.size) return null;
   const mid = g && scrOf(world(g.x, g.z)), tile = g && { ...g, use: !on && (all || litTile(g.x, g.z, modes)), d: Math.hypot(mid.x - cx, mid.y - cy) };
