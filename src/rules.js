@@ -32,6 +32,7 @@ import { DOME, DOMES_CONFIG, DOME_KINDS, isDome, domesOf, domeIn, domeAt, domeBe
 import { RECALL, BONES } from './deadCall.js';
 import { HERO_ULTS2, HALT, crossDamage, personOf } from './heroes.js';
 import { STRING, stringsOf, stringsBy, tiedPair, endOf, spotOf } from './stringLoop.js';
+import { noteCamp, watchCamps } from './campWatch.js';
 import { CUT, cutsWith, LAST_CALL_AGAIN, RAGE, ARC, arcLanes } from './rage.js';
 export { MONSTER_ULTS, ULT_RULE, monsterUltOf, ultById };
 // No DOM and no Three.js in here, so everything can be unit-tested in Node.
@@ -741,7 +742,7 @@ export function withoutLeader(types, cmd, size = null) {
 
 // teams: optional { player: [5 types], enemy: [5 types] }; a missing or invalid side uses the original 5.
 // map: 'classic' | 'random' | an arena id from arenas.js. arena: look + twist for a custom mapRows (ladder).
-export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null, ults = null, domes = null } = {}) {
+export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = null, apBy = null, symbolHpMult = null, teams = null, arena = null, commanders = null, rival = null, field = null, squad = null, story = null, win = null, winOpts = null, bigTurns = false, actions = ACTIONS, boss = null, grown = null, cpu = null, subs = null, ults = null, domes = null, breakCamps = false } = {}) {
   const ar = ARENAS[arena || map] && ARENAS[arena || map].rows ? ARENAS[arena || map] : null;
   setBoardSize(mapRows ? mapRows.length : ar ? ar.rows.length : 8);
   const board = mapRows ? parseMap(mapRows) : ar ? parseMap(ar.rows) : map === 'random' ? generateBoard(seed) : parseMap(CLASSIC_MAP);
@@ -820,6 +821,7 @@ export function createState({ map = 'classic', seed = 1, cards = {}, mapRows = n
   if (rival && cm[rival.team]) st.rival = { team: rival.team, id: rival.id, name: rival.name };
   if (win && !story) setupWin(st, win, { flip: seed % 2 ? 1 : -1, ...winOpts });   // another way to win (objectives.js)
   if (subs) { st.home = home; st.bench = bench; st.subs = { cost: subs.cost === undefined ? SAFE.cost : subs.cost, at: {}, ...(subs.walk ? { walk: subs.walk } : {}) }; }   // safe zones, placement and the bench (safeZone.js)
+  if (breakCamps) watchCamps(st, breakCamps);   // v2.258 the computer adapts to a team that camps (campWatch.js)
   if (cpu) st.cpu = { ...cpu };   // sides that parry by chance
   if (domes) { st.domes = {}; for (const t of ['player', 'enemy']) if (domes[t] && cm[t]) st.domes[t] = { cd: 0, n: 0 }; }   // the commander's domes (domes.js)
   if (st.swap && Object.values(st.swap).includes('quotaDome')) st.domes = st.domes || {};   // found as an ULT: no Wood / Steel / Ice Dome needed
@@ -2450,6 +2452,7 @@ export function endTurn(state) {
     if (st.chill && u.team === state.turn && --st.chill.turns <= 0) delete st.chill;
     if (st.ward && u.team === state.turn && --st.ward.turns <= 0) delete st.ward;
   }
+  noteCamp(state, state.turn, SIZE);   // v2.258 does this side sit around its base? (campBreaker.js)
   const lostWings = [];
   // v2.33 Rewrite the Quota: element shifts and wings count down on the caster's turns; Cleo's opening rush ends.
   for (const u of state.units) {

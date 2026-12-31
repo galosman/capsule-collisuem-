@@ -54,6 +54,7 @@ import { initCommanderUI } from './commanderUI.js';
 import { planAction, boneStep } from './ai.js';
 import { autoAction, tilesFor } from './autoPlay.js';
 import { createForesight, thinksAhead } from './foresight.js';
+import { camping, camped } from './campWatch.js';
 import { Fx, tween, sleep, ease } from './fx.js';
 import { setPace, pace, gameNow, after, steady } from './pace.js';
 import { InkFx, inkOf, splashTier, HEAVY, SHADOWY } from './inkFx.js';
@@ -165,7 +166,7 @@ import { playstyle, STYLES } from './playstyle.js';
 import { rankCardHTML, rankResultHTML, injectRankStyles } from './rankedUI.js';
 import { rivalOf, portraitHTML, rivalCardHTML, rivalQuoteHTML, preloadRivals, injectRivalStyles } from './rivals.js';
 
-const VERSION = '2.257.0';
+const VERSION = '2.258.0';
 const $ = (id) => document.getElementById(id);
 injectRivalStyles(); preloadRivals(); injectRankStyles();
 // Dev mode (open the game with ?dev in the URL): every ladder stage is open, and progress,
@@ -3923,8 +3924,15 @@ async function endPlayerTurn() {
 async function camWait(list, extra = 0) { const ms = focusOn(list, 0.148); if (ms) await sleep(ms + extra); }
 const mind = createForesight();   // double AP: the computer thinks a whole turn ahead (foresight.js), a little between two pictures
 const nextPicture = (tk) => new Promise((go) => { let on = true; const done = () => { if (on) { on = false; go(tk === runToken); } }; requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 60); });
+// v2.258: said once per fight, when it starts to play against a camp.
+function sayCamp() {
+  if (match.campSaid || !camping(state, 'player') || !thinksAhead(state, match.ai, match.think)) return;
+  match.campSaid = 1; const s = symbolOf(state, 'enemy');
+  if (s) fx.text('THEY ADAPT', up(uPos(s), 1.9), { color: '#ff6b81', size: 0.6, life: 1.6 });
+  logLine(state.turnNumber === 1 ? (settings.camper ? 'You camped in your last fight. <b>They came prepared.</b>' : 'Shooters with cover: <b>they expect a camp</b> and keep out of your reach.') : 'They see you are camping around your base. <b>They stop running into it.</b>', 'e');
+}
 async function runEnemyTurn(tk) {
-  busy = true; let guard = 0; mind.forget();
+  busy = true; let guard = 0; mind.forget(); sayCamp();
   if (isHold(state)) {   // v2.88 Level 5: he doesn't plan, he walks up and hits (holdPlay.js)
     if (await hold.turn(tk) === 'go' && tk === runToken) { ringId = null; await beginTurn(endTurn(state), tk); }
     return;
@@ -4169,6 +4177,7 @@ function finishGame() {
   if (prac()) { pracStandUp(); return; }   // v2.69 practice never ends, pays nothing and saves nothing
   if (storyEnding(runToken) || caughtEnding(runToken) || phaseEnding(runToken) || fallEnding(runToken)) return;
   busy = true; cancelAuto(); sel = insp = target = null; ringId = null; refreshUI();
+  if (state.breakCamps && !!settings.camper !== camped(state, 'player')) { settings.camper = camped(state, 'player'); saveSettings(); }
   const w = state.winner, tk = runToken; catchInk(w === 'player'); const run = endRun(w === 'player' ? 'win' : w === 'enemy' ? 'loss' : 'draw'); shuffled += 1 + Math.floor(Math.random() * 2);
   keepFight();
   setTimeout(() => {
@@ -5823,6 +5832,7 @@ function newGame() {
   const enemyCmd = wild && !wild.boss ? null : rs ? rs.kit : foe ? foe.cmd : COMMANDER_IDS[Math.floor(Math.random() * COMMANDER_IDS.length)];
   const setup = { ...opts, cpu: { enemy: match.ai }, seed: (Math.random() * 1e9) | 0, cards: { player: CARDS_ON ? profile.equipped() : [], enemy: enemyCards }, teams: { player: pack ? firstSlots(profile.team) : profile.teamFor(sq), enemy: pack ? pack.team : wild ? wild.team : foe ? foe.team : sq !== TEAM_SIZE ? randomTeam(sq) : null }, commanders: { player: profile.commander, enemy: enemyCmd }, rival: rs ? rs.rival : null, field: fieldOpt() };
   if (foe && !window.__e2eNoSubs) { setup.subs = subsOf(foe, rankBench()); myLazyArt(setup.subs.bench.player); }
+  if (!wild && opts.win === 'quick') setup.breakCamps = { tries: foe && foe.think.plans < 3 ? 6 : 0, ready: !!settings.camper };   // v2.258 it adapts to a team that sits around its base (campBreaker.js)
   state = homes ? withHomes(setup, sq) : createState(setup);
   if (wild && wild.looks) for (const u of state.units) if (u.team === 'enemy' && wild.looks[u.type]) u.alias = wild.looks[u.type].name;
   if (pack ? pack.theme : wild && ex.zone.arenaTheme) state.theme = pack ? pack.theme : ex.zone.arenaTheme;

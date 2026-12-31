@@ -2,7 +2,7 @@
 
 Owner: Justin (mostly on iPhone; does not want to edit code or learn GitHub; never ask for passwords/tokens).
 Repo: galosman/capsule-collisuem-, branch `main`, live at https://galosman.github.io/capsule-collisuem-/ (GitHub Pages, static, `.nojekyll`).
-Current version: **2.257.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
+Current version: **2.258.0** (marker: `<meta name="game-version">`, "VERSION x.y.z" on the menu, `VERSION` in `src/main.js`).
 
 ## Rules for working on this project
 - Commit to `main` and push; never claim a deployment worked until the live page is verified. If the page-reading tool returns a stale copy, say so and ask Justin to reload and look for the version marker.
@@ -723,6 +723,11 @@ Current version: **2.257.0** (marker: `<meta name="game-version">`, "VERSION x.y
   - Every size, both versions: whoever attacks (or uses a skill that hits) and THEN walks on has no cover until their own next turn (`u.ran`, `leavesCover`, free walks like Rio's count). The path preview warns, OUT OF COVER as they walk, HALF BLOCKED in 3v3.
   - `tools/camp-sim.mjs` = one side camps around its base like a person (steps out, hits, steps back), header explains it. Rio + Flame Dragon in Quick Quota against somebody who plays well but doesn't camp (SMART=1): 98 to 100% with him before, 65 to 70% now (60 to 71% with Kael or Cleo, 63% with his blocks off). Against the game's own computer that camp still wins about 90%, whoever leads (77 to 92%): the computer walks into camps, that is an AI matter, not his. His ULT made no difference there. As a squad character 78 before, 68 now. 5v5 duel 59 before, 57 now, circle mode 55 and 55.
   - Tests `tests/orphanCover.test.mjs`, `tools/e2e-orphancover.mjs W H tag` (ART=classic, URL env without a query for live).
+- The computer breaks camps (v2.258, Justin 2026-12-31: "work on the cpu adjusting and adapting to the camping problem especially with a ranged team with a healer/defender next to them or double range like rio and dragon"; how = Claude's picks): 3v3 Quick Quota only, Skirmish (not Easy) + Ranked. `src/campWatch.js` = who camps + ALL numbers, `src/campBreaker.js` = the turns it plays then (hit and walk back out of reach, or stay out), called by foresight.js.
+  - It lost because it ran into the first volley on turn 1. So it comes prepared when your squad is made for it (`campSquad`: shooters with a healer / defender) or you camped in your last fight (`settings.camper`), and notices anybody else after two turns at home. Two turns away from home and it plays normally again. THEY ADAPT + one log line, once per fight.
+  - createState `breakCamps: {tries, ready}`. Off everywhere else. Daily: hand-picked fights. Circle mode: a camp loses there by itself (0 of 40). Duels: tried many ways in 3v3 and 5v5, it only made both sides sit and wait (66% draws); a 5v5 duel camp wins about 63% against the normal computer.
+  - Sims `node tools/camp-sim.mjs rio,flameDragon 200 orphan` (ADAPT=0 = before, KNOWN=1, DEEP=.. = thinking of a rank): 88 to 60%; against Silver / Legend thinking 86 / 80 to 63%; Ezra + Lucien 56 to 46%. Squads that don't camp: ranked as hard as before (rank-sim, CAMPS=0 to compare).
+  - Tests `tests/campBreaker.test.mjs`, `tools/e2e-camp.mjs W H tag` (ART=classic, URL env without a query for live).
 - Quit Fight (menu, two taps): `quitFight()` in main.js resets to an idle board and the menu; no reward, no win/loss recorded (same as Restart).
 - Test hook: `window.__capsule` (state, views, select, screenOf, profile, match, quit, musicTheme).
 

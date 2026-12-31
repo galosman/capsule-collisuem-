@@ -8,6 +8,8 @@
 import { cloneState, endTurn, livingUnits, cfgOf, isProp, isBones, opposing, unitById, performMove, performAttack, performAbility, performUlt, performMonsterUlt, performSnap, performTurn, performDome, performShield } from './rules.js';
 import { performSub } from './safeZone.js';
 import { planAction, DIFFICULTY } from './ai.js';
+import { counter } from './campBreaker.js';
+import { camping } from './campWatch.js';
 
 // Per difficulty: whole turns tried at the start / after a surprise. Easy doesn't think ahead. slice = ms of thinking between two pictures.
 export const FORESIGHT = { normal: { plans: 3, again: 2 }, hard: { plans: 10, again: 5 }, slice: 8 };
@@ -63,10 +65,13 @@ export function createForesight() {
 
   // Generator: yields after every single step, returns the best turn as [{seen, action}].
   function* think(state, team, rng, style, tries, look = 1, worth = WORTH) {
-    let best = null; const seen = new Set();
-    for (let i = 0; i < tries; i++) {
+    let best = null; const seen = new Set(), extra = camping(state, opposing(team)) ? state.breakCamps : 0;
+    for (let i = 0; i < (extra || tries); i++) {
       const s = cloneState(state), steps = [];
-      for (let g = 0; g < 60 && !s.winner && s.turn === team; g++) {
+      if (extra) {   // they camp: only turns made to break it (campBreaker.js); its usual ones look good and walk into the next volley
+        yield* counter(s, team, i, rng, { act, standing, style, push: (action) => steps.push({ seen: picture(s), action }) });
+        if (!s.winner) steps.push({ seen: picture(s), action: { type: 'end' } });
+      } else for (let g = 0; g < 60 && !s.winner && s.turn === team; g++) {
         const before = picture(s), a = planAction(s, team, WAYS[i % WAYS.length], rng, style);
         yield;
         steps.push({ seen: before, action: a });
@@ -74,7 +79,7 @@ export function createForesight() {
       }
       const end = picture(s); if (seen.has(end)) continue; seen.add(end);
       if (!s.winner) endTurn(s);
-      for (let ply = 0; ply < look && !s.winner; ply++) {   // what would they do about it? (look 2: and what could I do then?)
+      for (let ply = 0; ply < (extra ? 1 : look) && !s.winner; ply++) {   // what would they do about it? (look 2: and what could I do then?)
         const who = s.turn;
         for (let g = 0; g < 60 && !s.winner && s.turn === who; g++) {
           const a = planAction(s, who, REPLY, noCrit);
